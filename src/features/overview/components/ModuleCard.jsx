@@ -1,0 +1,18 @@
+import { Button, Card, StatusTag, Text } from '@shared/components'
+
+export default function ModuleCard({ name, tag, desc, count }) {
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-2 h-[20px]">
+        <Text as="h3" variant="cardTitle" className="whitespace-pre-line">{name}</Text>
+        <StatusTag>{tag}</StatusTag>
+      </div>
+      <Text variant="desc" tone="muted" className="mt-[14px] whitespace-pre-line">{desc}</Text>
+      <Text variant="body" tone="body" className="mt-[14px]">Enabled for {count} of 12 companies</Text>
+      <div className="mt-[12px] flex gap-[8px]">
+        <Button>Configure</Button>
+        <Button>Roles</Button>
+      </div>
+    </Card>
+  )
+}
