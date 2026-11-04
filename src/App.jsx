@@ -18,68 +18,77 @@ const stats = [
   ['Uptime, 30 days', '99.9%'],
 ]
 
+// [title, badge, description, enabled count]
 const modules = [
-  ['CRM', 'on', 'Leads, clients, quotations, site visits, follow-ups', 10],
-  ['HRMS', 'on', 'Attendance, labour contractors, payroll, leave, documents', 11],
-  ['Project management', 'on', 'Sites, schedules, progress photos, snags, daily reports', 12],
-  ['Procurement', 'on', 'Material requests, RFQs, purchase orders, vendor ratings', 9],
-  ['Store and inventory', 'on', 'Goods received, issues, stock counts, transfers', 9],
-  ['Finance', 'on', 'Bills, running bills, petty cash, budgets, payments', 7],
-  ['Dashboards and reports', 'on', 'Role views, custom reports, Excel export, daily digest', 12],
-  ['WhatsApp and AI', 'on', 'Channels, templates, parsing review queue, languages', 12],
-  ['Quality and safety', 'new', 'Inspection checklists, incidents, toolbox talks, permits, near misses', 8],
-  ['Documents and drawings', 'new', 'Drawing versions, approvals, RFIs, contracts', 8],
-  ['Equipment and machinery', 'new', 'Owned and rented machines, fuel logs, maintenance, hours', 6],
-  ['Subcontractors', 'new', 'Work orders, measurements, running bills, retention', 9],
-  ['Client billing', 'new', 'Measurements, RA bills, client certification, receivables', 6],
+  ['CRM', 'Module on', 'Leads, clients, quotations, site visits,\nfollow-ups', 10],
+  ['HRMS', 'Module on', 'Attendance, labour contractors, payroll,\nleave, documents', 11],
+  ['Project management', 'Module on', 'Sites, schedules, progress photos, snags,\ndaily reports', 12],
+  ['Procurement', 'Module on', 'Material requests, RFQs, purchase orders,\nvendor ratings', 9],
+  ['Store and inventory', 'Module on', 'Goods received, issues, stock counts,\ntransfers', 9],
+  ['Finance', 'Module on', 'Bills, running bills, petty cash, budgets,\npayments', 7],
+  ['Dashboards and\nreports', 'Module\non', 'Role views, custom reports, Excel export,\ndaily digest', 12],
+  ['WhatsApp and AI', 'Module on', 'Channels, templates, parsing review\nqueue, languages', 12],
+  ['Quality and safety', 'New', 'Inspection checklists, incidents, toolbox\ntalks, permits, near misses', 8],
+  ['Documents and drawings', 'New', 'Drawing versions, approvals, RFIs,\ncontracts', 8],
+  ['Equipment and\nmachinery', 'New', 'Owned and rented machines, fuel logs,\nmaintenance, hours', 6],
+  ['Subcontractors', 'New', 'Work orders, measurements, running bills,\nretention', 9],
+  ['Client billing', 'New', 'Measurements, RA bills, client\ncertification, receivables', 6],
 ]
 
 const tools = [
-  ['Approval workflow builder', 'Set approval chains and amount limits per company'],
-  ['India compliance', 'GST, TDS, PF and ESI, BOCW cess, state minimum wages'],
-  ['Integrations', 'Tally, Excel import, payroll and accounting links'],
-  ['Onboarding tools', 'Setup wizard, bulk import, templates by company type'],
-  ['Notification centre', 'Choose which events send WhatsApp, email or in-app alerts'],
-  ['Custom fields and forms', 'Extra fields on reports, requests and checklists'],
-  ['Support and releases', 'Tickets, announcements, feature flags, staged rollouts'],
-  ['Audit log', 'Every admin action, with logged view-as-admin for support'],
+  ['Approval workflow builder', 'Set approval chains and amount limits\nper company'],
+  ['India compliance', 'GST, TDS, PF and ESI, BOCW cess,\nstate minimum wages'],
+  ['Integrations', 'Tally, Excel import, payroll and\naccounting links'],
+  ['Onboarding tools', 'Setup wizard, bulk import, templates\nby company type'],
+  ['Notification centre', 'Choose which events send WhatsApp,\nemail or in-app alerts'],
+  ['Custom fields and forms', 'Extra fields on reports, requests and\nchecklists'],
+  ['Support and releases', 'Tickets, announcements, feature\nflags, staged rollouts'],
+  ['Audit log', 'Every admin action, with logged view-\nas-admin for support'],
 ]
 
 const cols = ['CRM', 'HRMS', 'Proj', 'Proc', 'Store', 'Fin', 'Dash', 'WA', 'Qual', 'Docs', 'Equip', 'Sub']
+const colWidths = [45, 59, 37, 48, 47, 34, 48, 36, 45, 48, 53, 64]
 const accessRows = [
   ['Company A', 'Growth', [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
-  ['Company B', 'Starter', [1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0]],
-  ['Company C', 'Growth', [1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1]],
-  ['Company D', 'Pilot', [0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0]],
+  ['Company B', 'Starter', [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1]],
+  ['Company C', 'Growth', [1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1]],
+  ['Company D', 'Pilot', [0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0]],
   ['Company E', 'Starter', [1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1]],
 ]
 
 const attention = [
-  ['Company C number offline', 'Urgent', 'text-red-700'],
-  ['Messages in AI review queue', '14', 'text-neutral-900'],
-  ['Company E payment failed', 'Billing', 'text-amber-700'],
-  ['Company D has no reports today', 'Adoption', 'text-amber-700'],
+  ['Company C number offline', 'Urgent', 'text-[#b3261e]'],
+  ['Messages in AI review queue', '14', 'text-ink'],
+  ['Company E payment failed', 'Billing', 'text-[#9a5a06]'],
+  ['Company D has no reports today', 'Adoption', 'text-[#9a5a06]'],
 ]
 
-const bars = [38, 44, 52, 49, 63, 70, 80]
+const bars = [64, 71, 81, 76, 93, 104, 112]
 
-const card = 'bg-white border border-neutral-200 rounded-lg'
-const btn = 'bg-white border border-neutral-300 rounded-md text-[11px] font-medium px-3 py-1.5 hover:bg-neutral-50'
+const card = 'bg-white border border-line rounded-[10px]'
+const btn =
+  'inline-flex items-center justify-center h-[38px] px-[17px] bg-white border border-[#d4d4cd] rounded-lg text-[13px] font-medium text-ink leading-none cursor-default'
 
 function Sidebar() {
   return (
-    <aside className="w-[170px] shrink-0 bg-sidebar text-[#cfd9d5] text-[11px] h-screen sticky top-0 overflow-y-auto px-2 pt-5 pb-6">
-      <div className="px-2 mb-4">
-        <div className="text-[8px] tracking-wider text-[#8fa39c]">PLATFORM</div>
-        <div className="text-[15px] font-semibold text-white">Super admin</div>
+    <aside className="no-scroll w-[240px] shrink-0 bg-sidebar h-screen sticky top-0 overflow-y-auto px-[14px] pt-[22px] pb-[24px] text-[13.5px]">
+      <div className="px-[10px] mb-[6px]">
+        <div className="text-[10px] font-medium tracking-[0.09em] text-[#7f958e] leading-[14px]">PLATFORM</div>
+        <div className="text-[20px] font-semibold text-white leading-[28px] mt-[2px]">Super admin</div>
       </div>
       {navGroups.map((g) => (
-        <div key={g.label} className="mb-3">
-          <div className="px-2 mb-1 text-[8px] tracking-wider text-[#8fa39c]">{g.label}</div>
+        <div key={g.label}>
+          <div className="px-[10px] mt-[7px] h-[24px] flex items-center text-[10px] font-medium tracking-[0.09em] text-[#7f958e]">
+            {g.label}
+          </div>
           {g.items.map((item) => (
             <div
               key={item}
-              className={`px-2 py-[6px] rounded-md ${item === 'Overview' ? 'bg-[#243e3c] text-white font-medium' : ''}`}
+              className={`h-[35.6px] px-[10px] flex items-center rounded-lg ${
+                item === 'Overview'
+                  ? 'bg-sidebar-active text-white font-semibold'
+                  : 'text-[#d3dcd8] font-normal'
+              }`}
             >
               {item}
             </div>
@@ -90,20 +99,25 @@ function Sidebar() {
   )
 }
 
-function ModuleCard({ name, status, desc, count }) {
+function ModuleCard({ name, badge, desc, count }) {
+  const isNew = badge === 'New'
   return (
-    <div className={`${card} p-4 flex flex-col`}>
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-[13px] font-semibold leading-tight">{name}</h3>
-        <span className="text-[9px] font-semibold text-brand text-right shrink-0 max-w-[40px] leading-tight">
-          {status === 'on' ? 'Module on' : 'New'}
+    <div className={`${card} p-[18px] pb-[18px]`}>
+      <div className="flex items-start justify-between gap-2 h-[20px]">
+        <h3 className="text-[16px] font-semibold leading-[20px] text-ink whitespace-pre-line">{name}</h3>
+        <span
+          className={`text-[11px] font-semibold text-brand leading-[14px] pt-[3px] text-right whitespace-pre-line ${
+            isNew ? '' : ''
+          }`}
+        >
+          {badge}
         </span>
       </div>
-      <p className="mt-2 text-[10.5px] leading-snug text-neutral-500 min-h-[30px]">{desc}</p>
-      <p className="mt-3 text-[10.5px] text-neutral-700">Enabled for {count} of 12 companies</p>
-      <div className="mt-2 flex gap-2">
-        <button className={btn}>Configure</button>
-        <button className={btn}>Roles</button>
+      <p className="mt-[14px] text-[12.5px] leading-[18.5px] text-muted whitespace-pre-line">{desc}</p>
+      <p className="mt-[14px] text-[13px] leading-[18px] text-body">Enabled for {count} of 12 companies</p>
+      <div className="mt-[12px] flex gap-[8px]">
+        <span className={btn}>Configure</span>
+        <span className={btn}>Roles</span>
       </div>
     </div>
   )
@@ -111,72 +125,86 @@ function ModuleCard({ name, status, desc, count }) {
 
 export default function App() {
   return (
-    <div className="flex min-h-screen bg-canvas">
+    <div className="flex min-h-screen bg-canvas font-sans">
       <Sidebar />
-      <main className="flex-1 min-w-0 px-6 py-5 w-full">
+      <main className="flex-1 min-w-0 px-[34px] pt-[28px] pb-[40px]">
+        {/* Header */}
         <header className="flex items-start justify-between">
           <div>
-            <h1 className="text-[22px] font-semibold leading-tight">Control center</h1>
-            <p className="text-[11px] text-neutral-600">Sample data for illustration</p>
+            <h1 className="text-[28px] font-semibold leading-[34px] tracking-[-0.01em] text-ink">Control center</h1>
+            <p className="text-[13px] leading-[18px] text-muted mt-[1px]">Sample data for illustration</p>
           </div>
-          <div className="flex gap-2">
-            <input
-              readOnly
-              placeholder="Search companies, users, sites"
-              className="w-[165px] text-[11px] bg-white border border-neutral-300 rounded-md px-3 py-2 placeholder:text-neutral-500"
-            />
-            <button className="bg-brand text-white text-[11px] font-semibold rounded-md px-4">New company</button>
+          <div className="flex items-center gap-[12px] mt-[3px]">
+            <div className="w-[260px] h-[42px] bg-white border border-[#d6d6cf] rounded-lg px-[16px] flex items-center text-[13.5px] text-muted">
+              Search companies, users, sites
+            </div>
+            <div className="h-[42px] px-[20px] bg-brand text-white text-[13.5px] font-semibold rounded-lg flex items-center">
+              New company
+            </div>
           </div>
         </header>
 
-        <section className="grid grid-cols-5 gap-3 mt-4">
+        {/* Stats */}
+        <section className="grid grid-cols-5 gap-[16px] mt-[24px]">
           {stats.map(([l, v]) => (
-            <div key={l} className={`${card} px-4 py-3`}>
-              <div className="text-[11px] text-neutral-600">{l}</div>
-              <div className="text-[26px] font-semibold leading-tight">{v}</div>
+            <div key={l} className={`${card} px-[18px] py-[16px] h-[91px]`}>
+              <div className="text-[13.5px] leading-[18px] text-body">{l}</div>
+              <div className="text-[32px] font-medium leading-[40px] tracking-[-0.01em] text-ink mt-[1px]">{v}</div>
             </div>
           ))}
         </section>
 
-        <h2 className="mt-5 mb-2 text-[13px] font-semibold">Business modules</h2>
-        <section className="grid grid-cols-4 gap-3">
-          {modules.map(([name, status, desc, count]) => (
-            <ModuleCard key={name} name={name} status={status} desc={desc} count={count} />
+        {/* Business modules */}
+        <h2 className="mt-[22px] mb-[10px] text-[16px] font-semibold leading-[24px] text-ink">Business modules</h2>
+        <section className="grid grid-cols-4 gap-[16px]">
+          {modules.map(([name, badge, desc, count]) => (
+            <ModuleCard key={name} name={name} badge={badge} desc={desc} count={count} />
           ))}
         </section>
 
-        <h2 className="mt-5 mb-2 text-[13px] font-semibold">Platform tools</h2>
-        <section className="grid grid-cols-4 gap-3">
+        {/* Platform tools */}
+        <h2 className="mt-[28px] mb-[10px] text-[16px] font-semibold leading-[24px] text-ink">Platform tools</h2>
+        <section className="grid grid-cols-4 gap-[16px]">
           {tools.map(([name, desc]) => (
-            <div key={name} className={`${card} p-4`}>
-              <h3 className="text-[12px] font-semibold">{name}</h3>
-              <p className="mt-1.5 text-[10px] leading-snug text-neutral-500 min-h-[28px]">{desc}</p>
-              <button className={`${btn} mt-3`}>Open</button>
+            <div key={name} className={`${card} p-[18px]`}>
+              <h3 className="text-[14px] font-semibold leading-[20px] text-ink">{name}</h3>
+              <p className="mt-[6px] text-[12px] leading-[18px] text-muted whitespace-pre-line">{desc}</p>
+              <div className="mt-[16px]">
+                <span className={`${btn} h-[40px]`}>Open</span>
+              </div>
             </div>
           ))}
         </section>
 
-        <section className="grid grid-cols-[1fr_250px] gap-3 mt-3">
-          <div className={`${card} p-4 overflow-hidden`}>
-            <h3 className="text-[12px] font-semibold mb-3">Module access by company</h3>
-            <div className="overflow-x-auto pb-1">
-              <table className="w-full text-[10px] border-collapse">
+        {/* Bottom row */}
+        <section className="grid grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)] gap-[16px] mt-[16px] items-start">
+          <div className={`${card} thin-scroll overflow-x-auto`}>
+            <div className="p-[18px] pb-[14px] w-max min-w-full">
+              <h3 className="text-[14px] font-semibold leading-[21px] text-ink mb-[8px]">Module access by company</h3>
+              <table className="table-fixed border-collapse text-[13px]" style={{ width: 116 + 73 + colWidths.reduce((a, b) => a + b, 0) }}>
+                <colgroup>
+                  <col style={{ width: 116 }} />
+                  <col style={{ width: 73 }} />
+                  {colWidths.map((w, i) => (
+                    <col key={i} style={{ width: w }} />
+                  ))}
+                </colgroup>
                 <thead>
-                  <tr className="text-neutral-500 text-left">
-                    <th className="font-normal py-2 pr-4">Company</th>
-                    <th className="font-normal py-2 pr-4">Plan</th>
+                  <tr className="text-[11.5px] text-muted text-left">
+                    <th className="font-normal h-[33px] align-middle">Company</th>
+                    <th className="font-normal align-middle">Plan</th>
                     {cols.map((c) => (
-                      <th key={c} className="font-normal py-2 pr-3">{c}</th>
+                      <th key={c} className="font-normal align-middle">{c}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {accessRows.map(([co, plan, flags]) => (
-                    <tr key={co} className="border-t border-neutral-200">
-                      <td className="py-[9px] pr-4 whitespace-nowrap">{co}</td>
-                      <td className="py-[9px] pr-4">{plan}</td>
+                    <tr key={co} className="border-t border-line h-[40px]">
+                      <td className="text-ink whitespace-nowrap">{co}</td>
+                      <td className="text-body">{plan}</td>
                       {flags.map((f, i) => (
-                        <td key={i} className={`py-[9px] pr-3 ${f ? 'text-brand font-semibold' : 'text-neutral-500'}`}>
+                        <td key={i} className={f ? 'text-brand font-semibold' : 'text-[#8a8a85]'}>
                           {f ? 'On' : 'Off'}
                         </td>
                       ))}
@@ -187,24 +215,24 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3">
-            <div className={`${card} p-4`}>
-              <h3 className="text-[12px] font-semibold mb-2">Needs attention</h3>
+          <div className="flex flex-col gap-[16px]">
+            <div className={`${card} p-[18px]`}>
+              <h3 className="text-[14px] font-semibold leading-[21px] text-ink mb-[6px]">Needs attention</h3>
               {attention.map(([t, v, c]) => (
-                <div key={t} className="flex justify-between py-1 text-[10px] text-neutral-700">
+                <div key={t} className="flex justify-between items-center h-[26px] text-[12.5px] text-body">
                   <span>{t}</span>
                   <span className={`font-semibold ${c}`}>{v}</span>
                 </div>
               ))}
             </div>
-            <div className={`${card} p-4`}>
-              <h3 className="text-[12px] font-semibold mb-3">Messages, last 7 days</h3>
-              <div className="flex items-end gap-2 h-[78px]">
+            <div className={`${card} p-[18px]`}>
+              <h3 className="text-[14px] font-semibold leading-[21px] text-ink">Messages, last 7 days</h3>
+              <div className="flex items-end gap-[11px] h-[112px] mt-[14px]">
                 {bars.map((h, i) => (
                   <div
                     key={i}
-                    style={{ height: `${h}px` }}
-                    className={`flex-1 rounded-[3px] ${i === bars.length - 1 ? 'bg-brand' : 'bg-[#9dcdbd]'}`}
+                    style={{ height: h }}
+                    className={`flex-1 rounded-[3px] ${i === bars.length - 1 ? 'bg-[#0f6b4c]' : 'bg-[#9ccfbd]'}`}
                   />
                 ))}
               </div>
