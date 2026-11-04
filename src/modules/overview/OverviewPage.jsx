@@ -12,12 +12,18 @@ export default function OverviewPage() {
     <>
       <header className="flex items-start justify-between">
         <div>
-          <Text as="h1" variant="title">Control center</Text>
-          <Text variant="body" tone="muted" className="mt-[1px]">Sample data for illustration</Text>
+          <Text as="h1" variant="title">
+            Control center
+          </Text>
+          <Text variant="body" tone="muted" className="mt-[1px]">
+            Sample data for illustration
+          </Text>
         </div>
         <div className="flex items-center gap-[12px] mt-[3px]">
           <SearchField placeholder="Search companies, users, sites" />
-          <Button variant="primary" size="xl">New company</Button>
+          <Button variant="primary" size="xl">
+            New company
+          </Button>
         </div>
       </header>
 

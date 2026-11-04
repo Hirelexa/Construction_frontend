@@ -10,15 +10,35 @@ export const stats = [
 export const modules = [
   ['CRM', 'Module on', 'Leads, clients, quotations, site visits,\nfollow-ups', 10],
   ['HRMS', 'Module on', 'Attendance, labour contractors, payroll,\nleave, documents', 11],
-  ['Project management', 'Module on', 'Sites, schedules, progress photos, snags,\ndaily reports', 12],
+  [
+    'Project management',
+    'Module on',
+    'Sites, schedules, progress photos, snags,\ndaily reports',
+    12,
+  ],
   ['Procurement', 'Module on', 'Material requests, RFQs, purchase orders,\nvendor ratings', 9],
   ['Store and inventory', 'Module on', 'Goods received, issues, stock counts,\ntransfers', 9],
   ['Finance', 'Module on', 'Bills, running bills, petty cash, budgets,\npayments', 7],
-  ['Dashboards and\nreports', 'Module\non', 'Role views, custom reports, Excel export,\ndaily digest', 12],
+  [
+    'Dashboards and\nreports',
+    'Module\non',
+    'Role views, custom reports, Excel export,\ndaily digest',
+    12,
+  ],
   ['WhatsApp and AI', 'Module on', 'Channels, templates, parsing review\nqueue, languages', 12],
-  ['Quality and safety', 'New', 'Inspection checklists, incidents, toolbox\ntalks, permits, near misses', 8],
+  [
+    'Quality and safety',
+    'New',
+    'Inspection checklists, incidents, toolbox\ntalks, permits, near misses',
+    8,
+  ],
   ['Documents and drawings', 'New', 'Drawing versions, approvals, RFIs,\ncontracts', 8],
-  ['Equipment and\nmachinery', 'New', 'Owned and rented machines, fuel logs,\nmaintenance, hours', 6],
+  [
+    'Equipment and\nmachinery',
+    'New',
+    'Owned and rented machines, fuel logs,\nmaintenance, hours',
+    6,
+  ],
   ['Subcontractors', 'New', 'Work orders, measurements, running bills,\nretention', 9],
   ['Client billing', 'New', 'Measurements, RA bills, client\ncertification, receivables', 6],
 ]
@@ -34,7 +54,20 @@ export const tools = [
   ['Audit log', 'Every admin action, with logged view-\nas-admin for support'],
 ]
 
-export const accessColumns = ['CRM', 'HRMS', 'Proj', 'Proc', 'Store', 'Fin', 'Dash', 'WA', 'Qual', 'Docs', 'Equip', 'Sub']
+export const accessColumns = [
+  'CRM',
+  'HRMS',
+  'Proj',
+  'Proc',
+  'Store',
+  'Fin',
+  'Dash',
+  'WA',
+  'Qual',
+  'Docs',
+  'Equip',
+  'Sub',
+]
 export const accessColumnWidths = [45, 59, 37, 48, 47, 34, 48, 36, 45, 48, 53, 64]
 export const accessRows = [
   ['Company A', 'Growth', [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],

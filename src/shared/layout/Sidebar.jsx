@@ -19,7 +19,9 @@ export default function Sidebar({ active = 'Overview' }) {
               key={item}
               className={cn(
                 'h-[35.6px] px-[10px] flex items-center rounded-control text-nav',
-                item === active ? 'bg-sidebar-active text-white font-semibold' : 'text-sidebar-text',
+                item === active
+                  ? 'bg-sidebar-active text-white font-semibold'
+                  : 'text-sidebar-text',
               )}
             >
               {item}
