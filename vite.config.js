@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@shared': fileURLToPath(new URL('./src/shared', import.meta.url)),
-      '@features': fileURLToPath(new URL('./src/features', import.meta.url)),
+      '@modules': fileURLToPath(new URL('./src/modules', import.meta.url)),
     },
   },
 })
