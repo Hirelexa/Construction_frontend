@@ -1,12 +1,22 @@
+type Stat = readonly [label: string, value: string]
+type ModuleSummary = readonly [
+  name: string,
+  tag: string,
+  description: string,
+  enabledCompanyCount: number,
+]
+type Tool = readonly [name: string, description: string]
+type AccessRow = readonly [company: string, plan: string, flags: readonly (0 | 1)[]]
+type AttentionItem = readonly [text: string, value: string, tone: 'danger' | 'ink' | 'warning']
+
 export const stats = [
   ['Companies', '12'],
   ['Live sites', '47'],
   ['Active users', '1,380'],
   ['Messages today', '8,420'],
   ['Uptime, 30 days', '99.9%'],
-]
+] satisfies readonly Stat[]
 
-// [title, tag, description, enabled count]
 export const modules = [
   ['CRM', 'Module on', 'Leads, clients, quotations, site visits,\nfollow-ups', 10],
   ['HRMS', 'Module on', 'Attendance, labour contractors, payroll,\nleave, documents', 11],
@@ -41,7 +51,7 @@ export const modules = [
   ],
   ['Subcontractors', 'New', 'Work orders, measurements, running bills,\nretention', 9],
   ['Client billing', 'New', 'Measurements, RA bills, client\ncertification, receivables', 6],
-]
+] satisfies readonly ModuleSummary[]
 
 export const tools = [
   ['Approval workflow builder', 'Set approval chains and amount limits\nper company'],
@@ -52,7 +62,7 @@ export const tools = [
   ['Custom fields and forms', 'Extra fields on reports, requests and\nchecklists'],
   ['Support and releases', 'Tickets, announcements, feature\nflags, staged rollouts'],
   ['Audit log', 'Every admin action, with logged view-\nas-admin for support'],
-]
+] satisfies readonly Tool[]
 
 export const accessColumns = [
   'CRM',
@@ -67,22 +77,25 @@ export const accessColumns = [
   'Docs',
   'Equip',
   'Sub',
-]
-export const accessColumnWidths = [45, 59, 37, 48, 47, 34, 48, 36, 45, 48, 53, 64]
+] as const
+
+export const accessColumnWidths = [
+  45, 59, 37, 48, 47, 34, 48, 36, 45, 48, 53, 64,
+] satisfies readonly number[]
+
 export const accessRows = [
   ['Company A', 'Growth', [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
   ['Company B', 'Starter', [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1]],
   ['Company C', 'Growth', [1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1]],
   ['Company D', 'Pilot', [0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0]],
   ['Company E', 'Starter', [1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1]],
-]
+] satisfies readonly AccessRow[]
 
-// [text, value, tone]
 export const attention = [
   ['Company C number offline', 'Urgent', 'danger'],
   ['Messages in AI review queue', '14', 'ink'],
   ['Company E payment failed', 'Billing', 'warning'],
   ['Company D has no reports today', 'Adoption', 'warning'],
-]
+] satisfies readonly AttentionItem[]
 
-export const messageBars = [64, 71, 81, 76, 93, 104, 112]
+export const messageBars = [64, 71, 81, 76, 93, 104, 112] satisfies readonly number[]

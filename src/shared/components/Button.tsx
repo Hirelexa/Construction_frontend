@@ -1,3 +1,4 @@
+import type { ButtonHTMLAttributes } from 'react'
 import { cn } from '../utils/cn'
 
 const variants = {
@@ -11,6 +12,11 @@ const sizes = {
   xl: 'h-[42px] px-[20px] text-input',
 }
 
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: keyof typeof variants
+  size?: keyof typeof sizes
+}
+
 /** The one button used everywhere. Change look here, not per page. */
 export default function Button({
   variant = 'outline',
@@ -18,7 +24,7 @@ export default function Button({
   className,
   children,
   ...props
-}) {
+}: ButtonProps) {
   return (
     <button
       type="button"

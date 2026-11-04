@@ -1,3 +1,4 @@
+import { createElement, type HTMLAttributes } from 'react'
 import { cn } from '../utils/cn'
 
 // variant -> font size / line height / weight (defined in styles/theme.css)
@@ -25,18 +26,27 @@ const tones = {
   white: 'text-white',
 }
 
+export type TextVariant = keyof typeof variants
+export type TextTone = keyof typeof tones
+
+type TextProps = HTMLAttributes<HTMLElement> & {
+  as?: 'div' | 'h1' | 'h2' | 'h3' | 'label' | 'p' | 'span' | 'strong'
+  variant?: TextVariant
+  tone?: TextTone
+}
+
 /** Typography primitive: <Text as="h2" variant="heading">Title</Text> */
 export default function Text({
-  as: Tag = 'p',
+  as = 'p',
   variant = 'body',
   tone = 'ink',
   className,
   children,
   ...props
-}) {
-  return (
-    <Tag className={cn(variants[variant], tones[tone], className)} {...props}>
-      {children}
-    </Tag>
+}: TextProps) {
+  return createElement(
+    as,
+    { ...props, className: cn(variants[variant], tones[tone], className) },
+    children,
   )
 }

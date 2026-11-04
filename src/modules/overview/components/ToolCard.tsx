@@ -1,6 +1,11 @@
 import { Button, Card, Text } from '@shared/components'
 
-export default function ToolCard({ name, desc }) {
+type ToolCardProps = {
+  name: string
+  desc: string
+}
+
+export default function ToolCard({ name, desc }: ToolCardProps) {
   return (
     <Card>
       <Text as="h3" variant="subheading">

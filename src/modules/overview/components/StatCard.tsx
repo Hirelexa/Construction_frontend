@@ -1,8 +1,13 @@
 import { Card, Text } from '@shared/components'
 
-export default function StatCard({ label, value }) {
+type StatCardProps = {
+  label: string
+  value: string
+}
+
+export default function StatCard({ label, value }: StatCardProps) {
   return (
-    <Card padded={false} className="px-[18px] py-[16px] h-[91px]">
+    <Card padded={false} className="px-card py-grid h-[91px]">
       <Text variant="body" tone="body" className="text-input">
         {label}
       </Text>

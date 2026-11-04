@@ -1,6 +1,9 @@
+import type { InputHTMLAttributes } from 'react'
 import { cn } from '../utils/cn'
 
-export default function SearchField({ placeholder, className, ...props }) {
+type SearchFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'readOnly'>
+
+export default function SearchField({ placeholder, className, ...props }: SearchFieldProps) {
   return (
     <input
       readOnly

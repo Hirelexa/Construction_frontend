@@ -1,6 +1,13 @@
 import { Button, Card, StatusTag, Text } from '@shared/components'
 
-export default function ModuleCard({ name, tag, desc, count }) {
+type ModuleCardProps = {
+  name: string
+  tag: string
+  desc: string
+  count: number
+}
+
+export default function ModuleCard({ name, tag, desc, count }: ModuleCardProps) {
   return (
     <Card>
       <div className="flex items-start justify-between gap-2 h-[20px]">

@@ -1,8 +1,12 @@
 import { navGroups } from './navigation'
 import { cn } from '../utils/cn'
 
+type SidebarProps = {
+  active?: string
+}
+
 /** Static sidebar: items are plain text, only "Overview" is active. */
-export default function Sidebar({ active = 'Overview' }) {
+export default function Sidebar({ active = 'Overview' }: SidebarProps) {
   return (
     <aside className="no-scroll w-[240px] shrink-0 bg-sidebar h-screen sticky top-0 overflow-y-auto px-[14px] pt-[22px] pb-[24px]">
       <div className="px-[10px] mb-[6px]">

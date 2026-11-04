@@ -31,4 +31,4 @@ export const navGroups = [
       'Security and data',
     ],
   },
-]
+] satisfies readonly { label: string; items: readonly string[] }[]

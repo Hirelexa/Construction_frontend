@@ -35,6 +35,13 @@
   --radius-card: 10px;
   --radius-control: 8px;
 
+  /* ---------- Shared layout spacing ---------- */
+  --spacing-card: 18px;
+  --spacing-grid: 16px;
+  --spacing-section: 22px;
+  --spacing-page-x: 34px;
+  --spacing-page-y: 28px;
+
   /* ---------- Typography: size / line-height / weight / tracking ---------- */
   --text-title: 28px;
   --text-title--line-height: 34px;

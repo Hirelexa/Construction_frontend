@@ -1,16 +1,39 @@
-# React + Vite
+# Construction Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Frontend prototype for the construction platform, built with React, TypeScript,
+Vite, and Tailwind CSS.
 
-Currently, two official plugins are available:
+## Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```sh
+npm ci
+npm run dev
+```
 
-## React Compiler
+## Quality checks
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```sh
+npm run check
+```
 
-## Expanding the ESLint configuration
+This runs ESLint, the test suite, TypeScript checking, and a production build.
+The test step collects V8 coverage and writes an HTML report to `coverage/`.
+Run `npm run test:coverage` to collect coverage without running the other checks.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Source structure
+
+- `src/app/` owns app composition, providers, and route definitions.
+- `src/modules/` contains feature modules. Each module exposes its app-facing
+  API through `index.ts`; modules must not import one another's internals.
+- `src/shared/` contains reusable UI, layout, design tokens, and utilities.
+- Tests live beside the code they cover; shared test setup is in `src/test/`.
+
+The `@shared/*` and `@modules/*` aliases are configured in Vite and
+`tsconfig.json`. Keep those mappings in sync when adding aliases.
+
+Reusable colors, typography, radii, and layout spacing belong in
+`src/shared/styles/theme.css`. Use those tokens for repeated design values and
+keep one-off geometry local to the component that owns it.
+
+The shared Vitest setup in `src/test/setup.ts` configures Testing Library
+cleanup and matchers; keep it while tests depend on those defaults.

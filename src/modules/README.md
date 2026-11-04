@@ -5,15 +5,21 @@ module lives inside it: pages, components, data/api, hooks.
 
 Rules
 
-- Import UI building blocks and design tokens from `@shared/...` only. Never hard-code
-  colours, font sizes, weights or button styles inside a module.
-- Need a new look (colour, text size, button size)? Add it to `src/shared/styles/theme.css`
+- Import UI building blocks from `@shared/components` and `@shared/utils/...`.
+- Use semantic design tokens from `src/shared/styles/theme.css` for reusable
+  colors, typography, spacing, and radii. Keep one-off layout values local.
+- Need a reusable visual treatment? Add it to `src/shared/styles/theme.css`
   or `src/shared/components/` so every module gets it.
 - Modules should not import from other modules; promote shared pieces to `src/shared`.
+- Expose each module's supported API from its `index.ts`; app-level code should
+  not import module internals directly.
 
 Layout of a module (see `overview/`):
 
     modules/crm/
-      CrmPage.jsx
-      data.js
+      index.ts
+      CrmPage.tsx
+      data.ts
       components/
+
+App-level routing should import module pages from their public entry points.

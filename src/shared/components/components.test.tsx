@@ -32,7 +32,7 @@ describe('Button', () => {
 describe('Card', () => {
   it('has padding by default', () => {
     render(<Card data-testid="c">x</Card>)
-    expect(screen.getByTestId('c')).toHaveClass('p-[18px]', 'bg-surface')
+    expect(screen.getByTestId('c')).toHaveClass('p-card', 'bg-surface')
   })
   it('can drop padding', () => {
     render(
@@ -40,7 +40,7 @@ describe('Card', () => {
         x
       </Card>,
     )
-    expect(screen.getByTestId('c')).not.toHaveClass('p-[18px]')
+    expect(screen.getByTestId('c')).not.toHaveClass('p-card')
   })
 })
 
