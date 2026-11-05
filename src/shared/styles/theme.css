@@ -26,6 +26,16 @@
   --color-danger: #b3261e;
   --color-warning: #9a5a06;
 
+  --color-success: #10704f;
+  --color-success-soft: #e3f1ea;
+  --color-warning-soft: #fbf0d9;
+  --color-danger-soft: #fbe4e2;
+  --color-info: #1d5fa8;
+  --color-info-soft: #e1ecf8;
+  --color-neutral-soft: #ecece6;
+  --color-overlay: rgb(21 41 42 / 0.45);
+  --color-hover: #f3f3ee;
+
   --color-sidebar: #15292a;
   --color-sidebar-active: #223b38;
   --color-sidebar-text: #d3dcd8;

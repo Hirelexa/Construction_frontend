@@ -53,6 +53,9 @@ export const modules = [
   ['Client billing', 'New', 'Measurements, RA bills, client\ncertification, receivables', 6],
 ] satisfies readonly ModuleSummary[]
 
+/** Module cards that open a real page. */
+export const moduleRoutes: Record<string, string | undefined> = { CRM: '/crm' }
+
 export const tools = [
   ['Approval workflow builder', 'Set approval chains and amount limits\nper company'],
   ['India compliance', 'GST, TDS, PF and ESI, BOCW cess,\nstate minimum wages'],

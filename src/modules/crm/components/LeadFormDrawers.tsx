@@ -1,0 +1,182 @@
+import { useState } from 'react'
+import { Button, Drawer, FormField, Input, Select, Textarea, useToast } from '@shared/components'
+import { CURRENT_USER_ID, SOURCES, SUB_SOURCES } from '../constants'
+import { createLead, importLeadRows } from '../services/leadService'
+import { readRows } from '../spreadsheet'
+import { useDb } from '../store'
+
+const TEMPLATE = 'firstName,lastName,mobile,email\nAsha,Rao,9876543210,asha@example.com\n'
+
+/** TODO(design): not in reference — minimal add-lead form. */
+export function AddLeadDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return open ? <AddLeadForm onClose={onClose} /> : null
+}
+
+function AddLeadForm({ onClose }: { onClose: () => void }) {
+  const db = useDb()
+  const toast = useToast()
+  const [f, setF] = useState({
+    firstName: '',
+    lastName: '',
+    mobile: '',
+    email: '',
+    source: '',
+    subSource: '',
+    campaign: '',
+    owner: '',
+    description: '',
+  })
+  const [touched, setTouched] = useState(false)
+  const set = (k: keyof typeof f, v: string) =>
+    setF({ ...f, [k]: v, ...(k === 'source' ? { subSource: '' } : {}) })
+  const err = (k: 'firstName' | 'mobile' | 'source' | 'subSource') =>
+    touched && !f[k] ? 'Required' : undefined
+  const valid = f.firstName && f.mobile && f.source && f.subSource
+
+  return (
+    <Drawer
+      open
+      title="Add lead"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setTouched(true)
+              if (!valid) return
+              createLead(CURRENT_USER_ID, {
+                firstName: f.firstName,
+                lastName: f.lastName,
+                mobile: f.mobile,
+                email: f.email,
+                source: f.source,
+                subSource: f.subSource,
+                campaign: f.campaign || undefined,
+                ownerId: db.users.find((u) => u.name === f.owner)?.id,
+                description: f.description,
+              })
+              toast('Lead added')
+              onClose()
+            }}
+          >
+            Add lead
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <FormField label="First name" required error={err('firstName')}>
+          <Input value={f.firstName} onChange={(e) => set('firstName', e.target.value)} />
+        </FormField>
+        <FormField label="Last name">
+          <Input value={f.lastName} onChange={(e) => set('lastName', e.target.value)} />
+        </FormField>
+        <FormField label="Mobile" required error={err('mobile')}>
+          <Input
+            inputMode="numeric"
+            value={f.mobile}
+            onChange={(e) => set('mobile', e.target.value)}
+          />
+        </FormField>
+        <FormField label="Email">
+          <Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} />
+        </FormField>
+        <FormField label="Source" required error={err('source')}>
+          <Select
+            options={SOURCES}
+            placeholder="Select Source"
+            value={f.source}
+            onChange={(e) => set('source', e.target.value)}
+          />
+        </FormField>
+        <FormField label="Sub Source" required error={err('subSource')}>
+          <Select
+            options={SUB_SOURCES[f.source] ?? []}
+            placeholder="Select Sub Source"
+            value={f.subSource}
+            onChange={(e) => set('subSource', e.target.value)}
+          />
+        </FormField>
+        <FormField label="Campaign">
+          <Input value={f.campaign} onChange={(e) => set('campaign', e.target.value)} />
+        </FormField>
+        <FormField label="Lead owner">
+          <Select
+            options={db.users.map((u) => u.name)}
+            placeholder="Select owner"
+            value={f.owner}
+            onChange={(e) => set('owner', e.target.value)}
+          />
+        </FormField>
+        <FormField label="Description">
+          <Textarea value={f.description} onChange={(e) => set('description', e.target.value)} />
+        </FormField>
+      </div>
+    </Drawer>
+  )
+}
+
+/** TODO(design): not in reference — CSV import drawer. */
+export function BulkImportDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const toast = useToast()
+  const [error, setError] = useState('')
+  const [rows, setRows] = useState<string[][]>([])
+  if (!open) return null
+
+  const template = () => {
+    if (typeof URL.createObjectURL !== 'function') return
+    const url = URL.createObjectURL(new Blob([TEMPLATE], { type: 'text/csv' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'leads-template.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <Drawer
+      open
+      title="Bulk import"
+      subtitle="Upload a CSV file of leads"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            disabled={rows.length === 0}
+            onClick={() => {
+              const n = importLeadRows(CURRENT_USER_ID, rows)
+              if (n === 0)
+                return setError('No valid rows found. Each row needs a first name and mobile.')
+              toast(`${n} leads imported`)
+              onClose()
+            }}
+          >
+            Import
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <button type="button" className="self-start text-body text-brand" onClick={template}>
+          Download template
+        </button>
+        <FormField label="CSV or XLSX file" error={error}>
+          <input
+            type="file"
+            accept=".csv,.xlsx"
+            aria-label="CSV or XLSX file"
+            onChange={async (e) => {
+              const file = e.target.files?.[0]
+              setError('')
+              setRows(file ? await readRows(file) : [])
+            }}
+          />
+        </FormField>
+      </div>
+    </Drawer>
+  )
+}
