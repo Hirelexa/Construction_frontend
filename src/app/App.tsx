@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import AppShell from '@shared/layout/AppShell'
+import { CrmModule } from '@modules/crm'
 import { OverviewPage } from '@modules/overview'
 
 function NotFoundPage() {
@@ -16,6 +17,7 @@ export default function App() {
     <AppShell>
       <Routes>
         <Route path="/" element={<OverviewPage />} />
+        <Route path="/crm/*" element={<CrmModule />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AppShell>

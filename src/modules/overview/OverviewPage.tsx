@@ -1,5 +1,5 @@
 import { Button, SearchField, SectionHeading, Text } from '@shared/components'
-import { modules, stats, tools } from './data'
+import { moduleRoutes, modules, stats, tools } from './data'
 import StatCard from './components/StatCard'
 import ModuleCard from './components/ModuleCard'
 import ToolCard from './components/ToolCard'
@@ -36,7 +36,14 @@ export default function OverviewPage() {
       <SectionHeading>Business modules</SectionHeading>
       <section className="grid grid-cols-1 gap-grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {modules.map(([name, tag, desc, count]) => (
-          <ModuleCard key={name} name={name} tag={tag} desc={desc} count={count} />
+          <ModuleCard
+            key={name}
+            name={name}
+            tag={tag}
+            desc={desc}
+            count={count}
+            to={moduleRoutes[name]}
+          />
         ))}
       </section>
 

@@ -32,3 +32,17 @@ export const navGroups = [
     ],
   },
 ] satisfies readonly { label: string; items: readonly string[] }[]
+
+/** Items that have a real page. Everything else is still a placeholder. */
+export const navRoutes: Record<string, string> = { Overview: '/', CRM: '/crm' }
+
+/** Sub-navigation shown under CRM while inside the CRM module. */
+export const crmNav = {
+  label: 'Sales',
+  items: [
+    ['Leads', '/crm/leads'],
+    ['Opportunities', '/crm/opportunities'],
+    ['Bookings', '/crm/bookings'],
+    ['Documents', '/crm/documents'],
+  ],
+} as const

@@ -1,3 +1,5 @@
+import type { KeyboardEvent, MouseEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Button, Card, StatusTag, Text } from '@shared/components'
 
 type ModuleCardProps = {
@@ -5,11 +7,30 @@ type ModuleCardProps = {
   tag: string
   desc: string
   count: number
+  /** when set, the whole card navigates here */
+  to?: string
 }
 
-export default function ModuleCard({ name, tag, desc, count }: ModuleCardProps) {
+export default function ModuleCard({ name, tag, desc, count, to }: ModuleCardProps) {
+  const navigate = useNavigate()
+  const link = to
+    ? {
+        role: 'link',
+        tabIndex: 0,
+        'aria-label': name.replaceAll('\n', ' '),
+        className: 'cursor-pointer transition-colors hover:border-brand focus-visible:border-brand',
+        onClick: () => navigate(to),
+        onKeyDown: (e: KeyboardEvent) => {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault()
+            navigate(to)
+          }
+        },
+      }
+    : {}
+  const stop = (e: MouseEvent) => e.stopPropagation()
   return (
-    <Card>
+    <Card {...link}>
       <div className="flex items-start justify-between gap-2">
         <Text as="h3" variant="cardTitle" className="min-w-0 flex-1 whitespace-pre-line">
           {name}
@@ -23,8 +44,8 @@ export default function ModuleCard({ name, tag, desc, count }: ModuleCardProps) 
         Enabled for {count} of 12 companies
       </Text>
       <div className="mt-[12px] flex gap-[8px]">
-        <Button>Configure</Button>
-        <Button>Roles</Button>
+        <Button onClick={stop}>Configure</Button>
+        <Button onClick={stop}>Roles</Button>
       </div>
     </Card>
   )
