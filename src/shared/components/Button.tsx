@@ -4,6 +4,8 @@ import { cn } from '../utils/cn'
 const variants = {
   outline: 'bg-surface border border-line-button text-foreground-ink',
   primary: 'bg-brand border border-brand text-white font-semibold',
+  disabled:
+    'opacity-50 cursor-not-allowed bg-surface border border-line-input text-foreground-muted',
 }
 
 const sizes = {
