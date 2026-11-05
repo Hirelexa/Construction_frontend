@@ -10,8 +10,8 @@ type ModuleCardProps = {
 export default function ModuleCard({ name, tag, desc, count }: ModuleCardProps) {
   return (
     <Card>
-      <div className="flex items-start justify-between gap-2 h-[20px]">
-        <Text as="h3" variant="cardTitle" className="whitespace-pre-line">
+      <div className="flex items-start justify-between gap-2">
+        <Text as="h3" variant="cardTitle" className="min-w-0 flex-1 whitespace-pre-line">
           {name}
         </Text>
         <StatusTag>{tag}</StatusTag>

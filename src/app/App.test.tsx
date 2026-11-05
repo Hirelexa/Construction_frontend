@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from './App'
 import AppProviders from './AppProviders'
@@ -24,5 +24,16 @@ describe('app routes', () => {
     renderApp()
 
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  })
+
+  it('provides a collapsible navigation menu for narrow layouts', () => {
+    renderApp()
+
+    const menu = screen.getByText('Menu')
+    const disclosure = menu.closest('details')
+
+    expect(disclosure).not.toHaveAttribute('open')
+    fireEvent.click(menu)
+    expect(disclosure).toHaveAttribute('open')
   })
 })

@@ -7,7 +7,7 @@ const tableWidth = COMPANY_W + PLAN_W + accessColumnWidths.reduce((a, b) => a + 
 
 export default function ModuleAccessTable() {
   return (
-    <Card padded={false} className="thin-scroll overflow-x-auto">
+    <Card padded={false} className="thin-scroll min-w-0 max-w-full overflow-x-auto">
       <div className="p-card pb-[14px] w-max min-w-full">
         <Text as="h3" variant="subheading" className="leading-[21px] mb-[8px]">
           Module access by company

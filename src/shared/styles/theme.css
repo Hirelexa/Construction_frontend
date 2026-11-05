@@ -6,7 +6,7 @@
  */
 @theme {
   /* ---------- Font family ---------- */
-  --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
 
   /* ---------- Colours ---------- */
   --color-canvas: #f3f3ee; /* page background */
@@ -50,7 +50,7 @@
 
   --text-stat: 32px;
   --text-stat--line-height: 40px;
-  --text-stat--font-weight: 500;
+  --text-stat--font-weight: 600;
   --text-stat--letter-spacing: -0.01em;
 
   --text-brand-name: 20px;

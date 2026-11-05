@@ -31,7 +31,7 @@ export const modules = [
   ['Finance', 'Module on', 'Bills, running bills, petty cash, budgets,\npayments', 7],
   [
     'Dashboards and\nreports',
-    'Module\non',
+    'Module on',
     'Role views, custom reports, Excel export,\ndaily digest',
     12,
   ],

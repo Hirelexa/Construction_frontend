@@ -5,26 +5,22 @@ type SidebarProps = {
   active?: string
 }
 
-/** Static sidebar: items are plain text, only "Overview" is active. */
-export default function Sidebar({ active = 'Overview' }: SidebarProps) {
+function NavigationGroups({ active }: SidebarProps) {
   return (
-    <aside className="no-scroll w-[240px] shrink-0 bg-sidebar h-screen sticky top-0 overflow-y-auto px-[14px] pt-[22px] pb-[24px]">
-      <div className="px-[10px] mb-[6px]">
-        <div className="text-eyebrow text-sidebar-muted">PLATFORM</div>
-        <div className="text-brand-name text-white mt-[2px]">Super admin</div>
-      </div>
+    <nav aria-label="Main navigation">
       {navGroups.map((group) => (
         <div key={group.label}>
-          <div className="px-[10px] mt-[7px] h-[24px] flex items-center text-eyebrow text-sidebar-muted">
+          <div className="mt-2 flex h-6 items-center px-[10px] text-eyebrow text-sidebar-muted">
             {group.label}
           </div>
           {group.items.map((item) => (
             <div
               key={item}
+              aria-current={item === active ? 'page' : undefined}
               className={cn(
-                'h-[35.6px] px-[10px] flex items-center rounded-control text-nav',
+                'flex h-[36px] items-center rounded-control px-[10px] text-nav',
                 item === active
-                  ? 'bg-sidebar-active text-white font-semibold'
+                  ? 'bg-sidebar-active font-semibold text-white'
                   : 'text-sidebar-text',
               )}
             >
@@ -33,6 +29,35 @@ export default function Sidebar({ active = 'Overview' }: SidebarProps) {
           ))}
         </div>
       ))}
-    </aside>
+    </nav>
+  )
+}
+
+/** Static sidebar: items are plain text, only "Overview" is active. */
+export default function Sidebar({ active = 'Overview' }: SidebarProps) {
+  return (
+    <>
+      <aside className="no-scroll hidden h-screen w-[240px] shrink-0 overflow-y-auto bg-sidebar px-[14px] pt-[22px] pb-[24px] lg:sticky lg:top-0 lg:block">
+        <div className="mb-[6px] px-[10px]">
+          <div className="text-eyebrow text-sidebar-muted">PLATFORM</div>
+          <div className="mt-[2px] text-brand-name text-white">Super admin</div>
+        </div>
+        <NavigationGroups active={active} />
+      </aside>
+
+      <header className="bg-sidebar px-4 py-3 text-white sm:px-6 lg:hidden">
+        <div className="flex items-center justify-between gap-4">
+          <div className="text-brand-name">Super admin</div>
+          <details className="group relative">
+            <summary className="cursor-pointer rounded-control border border-sidebar-muted px-3 py-2 text-nav">
+              Menu
+            </summary>
+            <div className="absolute top-full right-0 z-10 mt-2 max-h-[70vh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-line bg-sidebar p-3 shadow-lg">
+              <NavigationGroups active={active} />
+            </div>
+          </details>
+        </div>
+      </header>
+    </>
   )
 }
