@@ -147,7 +147,7 @@ export function oppColumns({ onCall }: { onCall: (leadId: string) => void }): Co
       ),
     }),
     col('oppId', 'Opportunity ID', (r) => r.opportunityId),
-    col('stage', 'Stage', (r) => r.stage, { render: (r) => <Badge tone="info">{r.stage}</Badge> }),
+    col('stage', 'Stage', (r) => r.stage, { render: (r) => <Badge tone="amber">{r.stage}</Badge> }),
     col('status', 'Status', (r) => r.status, {
       render: (r) => <Badge tone={oppStatusTone(r.status)}>{r.status}</Badge>,
     }),
@@ -178,7 +178,7 @@ export function oppColumns({ onCall }: { onCall: (leadId: string) => void }): Co
       width: 200,
       render: (r) =>
         r.latestCall ? (
-          <Link to={`/crm/opportunities/${r.id}?tab=calls`} className="text-info">
+          <Link to={`/crm/opportunities/${r.id}?tab=calls`} className="text-[#2563EB]">
             {r.latestCall}
           </Link>
         ) : (

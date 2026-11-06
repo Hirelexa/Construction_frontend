@@ -61,7 +61,7 @@ export function Modal(props: OverlayProps) {
   if (!props.open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
-      <Panel {...props} className={cn('w-full max-w-[560px] rounded-card', props.className)} />
+      <Panel {...props} className={cn('w-full max-w-[560px] rounded-[10px]', props.className)} />
     </div>
   )
 }
@@ -72,7 +72,7 @@ export function Drawer(props: OverlayProps) {
   if (!props.open) return null
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-overlay">
-      <Panel {...props} className={cn('h-full w-full max-w-[460px]', props.className)} />
+      <Panel {...props} className={cn('h-full w-full max-w-[420px]', props.className)} />
     </div>
   )
 }

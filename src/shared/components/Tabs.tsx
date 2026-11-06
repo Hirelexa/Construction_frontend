@@ -25,7 +25,7 @@ export default function Tabs({
       role="tablist"
       aria-label={label}
       className={cn(
-        'flex gap-2',
+        'flex gap-[6px]',
         pill ? 'flex-wrap' : 'thin-scroll overflow-x-auto border-b border-line',
       )}
     >
@@ -43,22 +43,22 @@ export default function Tabs({
               'inline-flex max-w-[180px] shrink-0 items-center gap-2 text-button',
               pill
                 ? cn(
-                    'h-[32px] rounded-full border px-[12px]',
+                    'h-[26px] rounded-full border px-[10px] !text-[12px]',
                     on
-                      ? 'border-sidebar bg-sidebar text-white'
+                      ? 'border-brand-dark bg-brand-dark text-white'
                       : 'border-line-button bg-surface text-foreground-ink',
                   )
                 : cn(
                     'h-[40px] border-b-2 px-[12px]',
                     on
-                      ? 'border-brand font-semibold text-foreground-ink'
+                      ? 'border-brand-dark text-foreground-ink'
                       : 'border-transparent text-foreground-muted',
                   ),
             )}
           >
             <span className="truncate">{t.label}</span>
             {t.count !== undefined && (
-              <Badge tone={on && !pill ? 'dark' : on ? 'outline' : 'neutral'}>{t.count}</Badge>
+              <Badge tone={on && !pill ? 'dark' : on ? 'onDark' : 'neutral'}>{t.count}</Badge>
             )}
           </button>
         )

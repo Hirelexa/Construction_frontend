@@ -180,7 +180,7 @@ export default function BookingsPage() {
   const withTip = columns.map((c) => (c.id === 'tsc' ? { ...c, header: 'TSC' } : c))
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex h-full min-h-0 flex-col gap-4">
       <header>
         <Text as="h1" variant="title">
           Bookings

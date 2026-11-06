@@ -64,7 +64,7 @@ export function NameCell({ name, to, favourite, onCall, onFavourite }: NameCellP
 /** Count that links to a detail tab when non-zero. */
 export function CountLink({ n, to }: { n: number; to: string }) {
   return n > 0 ? (
-    <Link to={to} className="text-info underline">
+    <Link to={to} className="text-[#2563EB] underline">
       {n}
     </Link>
   ) : (
@@ -73,5 +73,7 @@ export function CountLink({ n, to }: { n: number; to: string }) {
 }
 
 export function OppStatusChip({ status }: { status: string }) {
-  return <Badge tone="success">{status}</Badge>
+  return (
+    <Badge tone={status === 'Won' ? 'won' : status === 'Lost' ? 'lost' : 'info'}>{status}</Badge>
+  )
 }

@@ -9,7 +9,7 @@ import MessagesChart from './components/MessagesChart'
 
 export default function OverviewPage() {
   return (
-    <>
+    <div className="px-4 pt-5 pb-8 sm:px-6 sm:pt-7 lg:px-page-x lg:pt-page-y lg:pb-[40px]">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <Text as="h1" variant="title">
@@ -61,6 +61,6 @@ export default function OverviewPage() {
           <MessagesChart />
         </div>
       </section>
-    </>
+    </div>
   )
 }

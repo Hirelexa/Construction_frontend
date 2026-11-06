@@ -263,7 +263,7 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
       width: 200,
       render: (r) =>
         r.latestCall ? (
-          <Link to={`/crm/leads/${r.id}?tab=calls`} className="text-info">
+          <Link to={`/crm/leads/${r.id}?tab=calls`} className="text-[#2563EB]">
             {r.latestCall}
           </Link>
         ) : (

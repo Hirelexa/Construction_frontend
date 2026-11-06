@@ -52,9 +52,9 @@ export default function DataTable<T>({
   const stickyBg = 'sticky bg-surface group-hover:bg-hover'
 
   return (
-    <div className="thin-scroll max-h-[70vh] overflow-auto rounded-card border border-line bg-surface">
+    <div className="thin-scroll min-h-0 overflow-auto rounded-card border border-line bg-surface">
       <table className="w-full border-collapse text-body">
-        <thead className="sticky top-0 z-20 bg-surface text-left text-label text-foreground-muted">
+        <thead className="sticky top-0 z-20 bg-surface text-left text-label uppercase text-foreground-muted">
           <tr className="border-b border-line">
             {selectable && (
               <th className="sticky left-0 z-30 w-[40px] bg-surface px-3 py-2">

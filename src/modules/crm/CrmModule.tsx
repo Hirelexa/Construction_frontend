@@ -12,19 +12,21 @@ import OpportunitiesPage from './pages/OpportunitiesPage'
 export default function CrmModule() {
   return (
     <ToastProvider>
-      <Routes>
-        <Route element={<CrmLayout />}>
-          <Route index element={<Navigate to="leads" replace />} />
-          <Route path="leads" element={<LeadsPage />} />
-          <Route path="leads/:leadId" element={<EntityDetailPage kind="lead" />} />
-          <Route path="opportunities" element={<OpportunitiesPage />} />
-          <Route path="opportunities/:oppId" element={<EntityDetailPage kind="opportunity" />} />
-          <Route path="bookings" element={<BookingsPage />} />
-          <Route path="bookings/:bookingId" element={<BookingDetailPage />} />
-          <Route path="documents" element={<DocumentsPage />} />
-          <Route path="*" element={<Navigate to="leads" replace />} />
-        </Route>
-      </Routes>
+      <div className="h-full overflow-hidden">
+        <Routes>
+          <Route element={<CrmLayout />}>
+            <Route index element={<Navigate to="leads" replace />} />
+            <Route path="leads" element={<LeadsPage />} />
+            <Route path="leads/:leadId" element={<EntityDetailPage kind="lead" />} />
+            <Route path="opportunities" element={<OpportunitiesPage />} />
+            <Route path="opportunities/:oppId" element={<EntityDetailPage kind="opportunity" />} />
+            <Route path="bookings" element={<BookingsPage />} />
+            <Route path="bookings/:bookingId" element={<BookingDetailPage />} />
+            <Route path="documents" element={<DocumentsPage />} />
+            <Route path="*" element={<Navigate to="leads" replace />} />
+          </Route>
+        </Routes>
+      </div>
     </ToastProvider>
   )
 }

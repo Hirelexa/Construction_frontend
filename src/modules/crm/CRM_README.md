@@ -27,9 +27,9 @@ hidden system tabs are stored in `localStorage` per entity (`crm:*` keys).
   via `activityService.logActivity`.
 - `store.ts` + `seed.ts` – in-memory database (`useDb()` subscribes). Seed reproduces the
   reference counts (3328 leads, 321 opportunities, ...; asserted in `crm.test.tsx`).
-- Shared primitives added to `@shared/components`: Badge, Field (Input/Select/Textarea/Checkbox/FormField),
-  Modal/Drawer, Popover, MultiSelect, Tabs, EmptyState, ProgressRing, Toast, CopyButton,
-  Pagination, DataTable, Timeline, SectionNav, Avatar, InlineEditField.
+- UI comes from `@shared/components` and the tokens in `src/shared/styles/theme.css`, which now
+  carry the Section 0A look (colours, Inter, type scale, radii). Exact chip/avatar colours live in
+  `Badge.tsx` and `Avatar.tsx`; CRM maps statuses to chip tones in `constants.ts`.
 
 ## Swapping the mock for a real API
 
@@ -46,6 +46,7 @@ chatbot conversation panel, booking Joint Purchaser / Bank / Proof of Payment se
 
 ## Notes on the previously missing features
 
+- Sidebar: lock/unlock toggle collapses to an icon rail (hover expands); state in `localStorage`.
 - Tables: drag a header edge to resize columns; reorder columns by drag-and-drop (or arrows) in the Columns popover.
 - Project switcher: Cedar holds all seed data; Maple and Birch start empty (`store.ts` scopes `useDb`).
 - Import accepts CSV and XLSX (`read-excel-file`); Export offers CSV and XLSX (`write-excel-file`).

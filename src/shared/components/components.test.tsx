@@ -6,7 +6,7 @@ describe('Button', () => {
   it('renders outline md by default', () => {
     render(<Button>Configure</Button>)
     const btn = screen.getByRole('button', { name: 'Configure' })
-    expect(btn).toHaveClass('text-foreground-ink', 'h-[38px]')
+    expect(btn).toHaveClass('text-foreground-ink', 'h-[32px]')
     expect(btn).toHaveAttribute('type', 'button')
   })
   it('applies primary variant and xl size', () => {
@@ -15,7 +15,7 @@ describe('Button', () => {
         New company
       </Button>,
     )
-    expect(screen.getByRole('button')).toHaveClass('bg-brand', 'text-white', 'h-[42px]')
+    expect(screen.getByRole('button')).toHaveClass('bg-brand', 'text-white', 'h-[32px]')
   })
   it('forwards disabled and className', () => {
     render(

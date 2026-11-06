@@ -129,7 +129,7 @@ export default function DataListPage<T>({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex h-full min-h-0 flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <Text as="h1" variant="title">
           {title}

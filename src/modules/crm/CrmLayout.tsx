@@ -29,8 +29,8 @@ export default function CrmLayout() {
   )
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface px-3 py-2">
+    <div className="flex h-full flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2">
         <div className="flex items-center gap-3">
           <Popover
             trigger={({ toggle }) => (
@@ -90,7 +90,9 @@ export default function CrmLayout() {
           </Popover>
         </div>
       </div>
-      <Outlet />
+      <div className="no-scroll min-h-0 flex-1 overflow-y-auto p-4">
+        <Outlet />
+      </div>
     </div>
   )
 }

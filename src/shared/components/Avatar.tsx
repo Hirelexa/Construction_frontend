@@ -1,11 +1,13 @@
 import { cn } from '../utils/cn'
 
 const palette = [
-  'bg-info-soft text-info',
-  'bg-success-soft text-success',
-  'bg-warning-soft text-warning',
-  'bg-danger-soft text-danger',
-  'bg-neutral-soft text-foreground-body',
+  'bg-[#FEE2E2] text-[#B91C1C]',
+  'bg-[#CFFAFE] text-[#0E7490]',
+  'bg-[#FEF3C7] text-[#B45309]',
+  'bg-[#EDE9FE] text-[#6D28D9]',
+  'bg-[#DCFCE7] text-[#15803D]',
+  'bg-[#CCFBF1] text-[#0F766E]',
+  'bg-[#FCE7F3] text-[#BE185D]',
 ]
 
 /** Initials in a coloured circle; colour is derived from the name so it is stable. */
@@ -30,7 +32,7 @@ export default function Avatar({
       aria-hidden="true"
       style={{ width: size, height: size }}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full text-tag',
+        'inline-flex shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
         tone,
         className,
       )}

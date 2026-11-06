@@ -6,57 +6,59 @@
  */
 @theme {
   /* ---------- Font family ---------- */
-  --font-sans: 'Inter Variable', 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
 
   /* ---------- Colours ---------- */
-  --color-canvas: #f3f3ee; /* page background */
+  --color-canvas: #ffffff; /* page background */
   --color-surface: #ffffff; /* cards, inputs, buttons */
-  --color-line: #e3e3dc; /* card + table borders */
-  --color-line-input: #d6d6cf; /* input border */
-  --color-line-button: #d4d4cd; /* outline button border */
+  --color-line: #e5e7eb; /* card + table borders */
+  --color-line-input: #e5e7eb; /* input border */
+  --color-line-button: #e5e7eb; /* outline button border */
 
-  --color-foreground-ink: #1b1b19; /* headings, strong text */
-  --color-foreground-body: #3f3f3b; /* normal text */
-  --color-foreground-muted: #6c6c66; /* descriptions, table headers */
-  --color-foreground-off: #8a8a85; /* "Off" state */
+  --color-foreground-ink: #111827; /* headings, strong text */
+  --color-foreground-body: #374151; /* normal text */
+  --color-foreground-muted: #6b7280; /* descriptions, table headers */
+  --color-foreground-off: #9ca3af; /* "Off" state */
 
-  --color-brand: #10704f; /* primary green */
-  --color-brand-dark: #0f6b4c; /* highlighted chart bar */
-  --color-brand-light: #9ccfbd; /* normal chart bar */
-  --color-danger: #b3261e;
-  --color-warning: #9a5a06;
+  --color-brand: #1f2937; /* primary green */
+  --color-brand-dark: #111827; /* highlighted chart bar */
+  --color-brand-light: #a3e635; /* normal chart bar */
+  --color-danger: #dc2626;
+  --color-warning: #854d0e;
 
-  --color-success: #10704f;
-  --color-success-soft: #e3f1ea;
-  --color-warning-soft: #fbf0d9;
-  --color-danger-soft: #fbe4e2;
-  --color-info: #1d5fa8;
-  --color-info-soft: #e1ecf8;
-  --color-neutral-soft: #ecece6;
-  --color-overlay: rgb(21 41 42 / 0.45);
-  --color-hover: #f3f3ee;
+  --color-success: #166534;
+  --color-success-soft: #dcfce7;
+  --color-warning-soft: #fef9c3;
+  --color-danger-soft: #fee2e2;
+  --color-info: #1e40af;
+  --color-info-soft: #dbeafe;
+  --color-neutral-soft: #f3f4f6;
+  --color-overlay: rgb(17 24 39 / 0.4);
+  --color-hover: #f9fafb;
 
-  --color-sidebar: #15292a;
+  --color-sidebar: #111827;
   --color-sidebar-active: #223b38;
   --color-sidebar-text: #d3dcd8;
   --color-sidebar-muted: #7f958e;
 
   /* ---------- Radius ---------- */
-  --radius-card: 10px;
-  --radius-control: 8px;
+  --radius-card: 8px;
+  --radius-control: 6px;
 
   /* ---------- Shared layout spacing ---------- */
-  --spacing-card: 18px;
+  --spacing-card: 16px;
   --spacing-grid: 16px;
   --spacing-section: 22px;
   --spacing-page-x: 34px;
   --spacing-page-y: 28px;
 
   /* ---------- Typography: size / line-height / weight / tracking ---------- */
-  --text-title: 28px;
-  --text-title--line-height: 34px;
+  --text-title: 18px;
+  --text-title--line-height: 28px;
   --text-title--font-weight: 600;
-  --text-title--letter-spacing: -0.01em;
+  --text-title--letter-spacing: 0;
 
   --text-stat: 32px;
   --text-stat--line-height: 40px;
@@ -71,7 +73,7 @@
   --text-heading--line-height: 24px;
   --text-heading--font-weight: 600;
 
-  --text-card-title: 16px;
+  --text-card-title: 14px;
   --text-card-title--line-height: 20px;
   --text-card-title--font-weight: 600;
 
@@ -84,23 +86,25 @@
   --text-nav--font-weight: 400;
 
   --text-body: 13px;
-  --text-body--line-height: 18px;
+  --text-body--line-height: 20px;
 
-  --text-input: 13.5px;
-  --text-input--line-height: 18px;
+  --text-input: 13px;
+  --text-input--line-height: 20px;
 
-  --text-desc: 12.5px;
-  --text-desc--line-height: 18.5px;
+  --text-desc: 12px;
+  --text-desc--line-height: 16px;
 
   --text-caption: 12px;
-  --text-caption--line-height: 18px;
+  --text-caption--line-height: 16px;
 
-  --text-label: 11.5px;
+  --text-label: 11px;
   --text-label--line-height: 16px;
+  --text-label--font-weight: 500;
+  --text-label--letter-spacing: 0.02em;
 
-  --text-tag: 11px;
-  --text-tag--line-height: 14px;
-  --text-tag--font-weight: 600;
+  --text-tag: 12px;
+  --text-tag--line-height: 16px;
+  --text-tag--font-weight: 500;
 
   --text-eyebrow: 10px;
   --text-eyebrow--line-height: 14px;
@@ -108,7 +112,7 @@
   --text-eyebrow--letter-spacing: 0.09em;
 
   --text-button: 13px;
-  --text-button--line-height: 1;
+  --text-button--line-height: 16px;
   --text-button--font-weight: 500;
 }
 
@@ -116,7 +120,8 @@
 html,
 body,
 #root {
-  min-height: 100%;
+  height: 100%;
+  overflow: hidden; /* the page never scrolls; <main> scrolls inside the viewport */
 }
 
 body {
@@ -125,6 +130,7 @@ body {
   color: var(--color-foreground-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
   -moz-osx-font-smoothing: grayscale;
 }
 

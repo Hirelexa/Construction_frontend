@@ -107,28 +107,28 @@ export const INSIGHTS_ENABLED = false
 
 export const statusTone = (s: LeadStatus): BadgeTone =>
   ({
-    'Not Contacted': 'warning',
+    'Not Contacted': 'notContacted',
     Active: 'info',
-    Interested: 'info',
-    'Requested Callback': 'info',
-    'Converted to Opportunity': 'success',
-    Lost: 'danger',
-    'Junk/Invalid': 'danger',
+    Interested: 'purple',
+    'Requested Callback': 'purple',
+    'Converted to Opportunity': 'teal',
+    Lost: 'lost',
+    'Junk/Invalid': 'junk',
   })[s] as BadgeTone
 
 export const ratingTone = (r: string): BadgeTone =>
   (
     ({
-      Cold: 'info',
-      Warm: 'warning',
-      Hot: 'danger',
-      Hold: 'neutral',
-      Booked: 'success',
+      Cold: 'cold',
+      Warm: 'warm',
+      Hot: 'hot',
+      Hold: 'hold',
+      Booked: 'bookedOutline',
     }) as Record<string, BadgeTone>
   )[r] ?? 'outline'
 
 export const bookingTone = (s: BookingStatus): BadgeTone =>
-  s === 'Booking Approved' ? 'success' : s === 'Booking Cancelled' ? 'danger' : 'warning'
+  s === 'Booking Approved' ? 'approved' : s === 'Booking Cancelled' ? 'cancelled' : 'warning'
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024
 export const MAX_FILES = 7

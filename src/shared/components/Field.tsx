@@ -7,10 +7,10 @@ import type {
 import { cn } from '../utils/cn'
 
 const control =
-  'w-full rounded-control border border-line-input bg-surface px-[12px] text-input text-foreground-ink outline-none placeholder:text-foreground-muted focus:border-brand disabled:opacity-50'
+  'w-full rounded-control border border-line-input bg-surface px-[12px] text-input text-foreground-ink outline-none placeholder:text-foreground-off focus:border-brand-dark focus:ring-2 focus:ring-brand-dark disabled:opacity-50'
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(control, 'h-[38px]', className)} {...props} />
+  return <input className={cn(control, 'h-[32px]', className)} {...props} />
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
@@ -24,7 +24,7 @@ type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
 
 export function Select({ options, placeholder, className, ...props }: SelectProps) {
   return (
-    <select className={cn(control, 'h-[38px]', className)} {...props}>
+    <select className={cn(control, 'h-[32px]', className)} {...props}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => (
         <option key={o} value={o}>
