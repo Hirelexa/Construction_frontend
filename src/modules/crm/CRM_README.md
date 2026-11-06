@@ -46,7 +46,6 @@ chatbot conversation panel, booking Joint Purchaser / Bank / Proof of Payment se
 
 ## Notes on the previously missing features
 
-- Sidebar: lock/unlock toggle collapses to an icon rail (hover expands); state in `localStorage`.
 - Tables: drag a header edge to resize columns; reorder columns by drag-and-drop (or arrows) in the Columns popover.
 - Project switcher: Cedar holds all seed data; Maple and Birch start empty (`store.ts` scopes `useDb`).
 - Import accepts CSV and XLSX (`read-excel-file`); Export offers CSV and XLSX (`write-excel-file`).

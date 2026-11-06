@@ -130,18 +130,10 @@ body {
 
 /* ---------- Utilities ---------- */
 .thin-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #8c8c88 transparent;
+  scrollbar-width: none;
 }
 .thin-scroll::-webkit-scrollbar {
-  height: 4px;
-}
-.thin-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.thin-scroll::-webkit-scrollbar-thumb {
-  background: #8c8c88;
-  border-radius: 4px;
+  display: none;
 }
 
 .no-scroll {
