@@ -117,7 +117,7 @@ const rowClass = (on: boolean, rail: boolean) =>
     'group relative mx-[8px] flex items-center rounded-[6px] text-[14px] hover:bg-[#F3F4F6]',
     rail ? 'h-[40px] justify-center' : 'h-[36px] gap-[10px] px-[12px]',
     on
-      ? 'bg-[#F9FAFB] font-semibold text-[#111827] before:absolute before:top-0 before:-left-[8px] before:h-full before:w-[3px] before:rounded-r-[2px] before:bg-[#297D67]'
+      ? 'bg-[#DCE7EB] font-semibold text-[#111827] before:absolute before:top-0 before:-left-[8px] before:h-full before:w-[3px] before:rounded-r-[2px] before:bg-[#297D67]'
       : 'font-medium text-[#1F2937]',
   )
 
