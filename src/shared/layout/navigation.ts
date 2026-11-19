@@ -1,48 +1,33 @@
-export const navGroups = [
-  { label: 'PLATFORM', items: ['Overview', 'Companies', 'Users and roles'] },
-  {
-    label: 'MODULES',
-    items: [
-      'CRM',
-      'HRMS',
-      'Projects',
-      'Procurement',
-      'Store',
-      'Finance',
-      'Dashboards',
-      'Quality and safety',
-      'Documents',
-      'Equipment',
-      'Subcontractors',
-      'Client billing',
-    ],
-  },
-  {
-    label: 'SYSTEM',
-    items: [
-      'WhatsApp and AI',
-      'Approvals',
-      'Compliance',
-      'Integrations',
-      'Notifications',
-      'Billing',
-      'Support and releases',
-      'Audit log',
-      'Security and data',
-    ],
-  },
-] satisfies readonly { label: string; items: readonly string[] }[]
+import {
+  Building2,
+  Home,
+  LayoutGrid,
+  Megaphone,
+  TrendingUp,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 
-/** Items that have a real page. Everything else is still a placeholder. */
-export const navRoutes: Record<string, string> = { Overview: '/', CRM: '/crm' }
+/**
+ * Module label for unit inventory (flats and parking). It clashes in meaning with BOQ Studio's
+ * "Inventory" (construction material); change the label here once a new name is chosen.
+ */
+export const INVENTORY_LABEL = 'Inventory'
 
-/** Sub-navigation shown under CRM while inside the CRM module. */
-export const crmNav = {
-  label: 'Sales',
-  items: [
-    ['Leads', '/crm/leads'],
-    ['Opportunities', '/crm/opportunities'],
-    ['Bookings', '/crm/bookings'],
-    ['Documents', '/crm/documents'],
-  ],
-} as const
+export type RailItem = { id: string; label: string; to: string; match: string; icon: LucideIcon }
+
+/** Side rail, in the order of the reference design. */
+export const railItems: readonly RailItem[] = [
+  { id: 'dashboard', label: 'Dashboard', to: '/dashboard', match: '/dashboard', icon: LayoutGrid },
+  { id: 'marketing', label: 'Marketing', to: '/marketing', match: '/marketing', icon: Megaphone },
+  { id: 'sales', label: 'Sales', to: '/crm/leads', match: '/crm', icon: TrendingUp },
+  {
+    id: 'inventory',
+    label: INVENTORY_LABEL,
+    to: '/inventory',
+    match: '/inventory',
+    icon: Building2,
+  },
+  { id: 'finance', label: 'Finance', to: '/finance/invoices', match: '/finance', icon: Wallet },
+  { id: 'owners', label: 'Owners', to: '/owners/bookings', match: '/owners', icon: Home },
+]

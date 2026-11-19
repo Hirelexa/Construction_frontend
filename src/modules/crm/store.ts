@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { PROJECTS, SEED_PROJECT_ID } from './constants'
+import { getProjectId, resetProject, SEED_PROJECT_ID, setProject, useProject } from '@shared/project/project'
 import { createSeed, type Db } from './seed'
 
 /**
@@ -27,40 +27,17 @@ export function mutate<T>(fn: (draft: Db) => T): T {
 
 export function resetDb(): void {
   db = createSeed()
-  projectId = SEED_PROJECT_ID
+  resetProject()
   listeners.forEach((l) => l())
 }
 
-const PROJECT_KEY = 'crm:project'
-let projectId: string = (() => {
-  try {
-    const saved = window.localStorage.getItem(PROJECT_KEY)
-    return PROJECTS.some((p) => p.id === saved) ? (saved as string) : SEED_PROJECT_ID
-  } catch {
-    return SEED_PROJECT_ID
-  }
-})()
-
-export function setProject(id: string): void {
-  projectId = id
-  try {
-    window.localStorage.setItem(PROJECT_KEY, id)
-  } catch {
-    /* storage unavailable */
-  }
-  listeners.forEach((l) => l())
-}
-
-export const useProject = () => {
-  const id = useSyncExternalStore(subscribe, () => projectId)
-  return PROJECTS.find((p) => p.id === id) ?? PROJECTS[0]
-}
+export { setProject, useProject }
 
 let scoped: { source: Db; view: Db } | null = null
 
 /** Data for the selected project: the seeded project sees everything, others see an empty CRM. */
 function getScopedDb(): Db {
-  if (projectId === SEED_PROJECT_ID) return db
+  if (getProjectId() === SEED_PROJECT_ID) return db
   if (scoped?.source !== db) {
     scoped = {
       source: db,
@@ -85,7 +62,7 @@ function getScopedDb(): Db {
 }
 
 export const useDb = (): Db => {
-  useSyncExternalStore(subscribe, () => projectId)
+  useProject()
   return useSyncExternalStore(subscribe, getScopedDb)
 }
 

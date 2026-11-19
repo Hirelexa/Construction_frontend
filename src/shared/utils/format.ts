@@ -1,0 +1,68 @@
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** Parse `YYYY-MM-DD` (or a full ISO string) without timezone surprises. */
+function parse(iso: string) {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return { y, m: m - 1, d }
+}
+
+/** 17 Nov */
+export const fmtDay = (iso: string): string => {
+  const { m, d } = parse(iso)
+  return `${d} ${MONTHS[m]}`
+}
+
+/** 17 Nov 2026 */
+export const fmtDayYear = (iso: string): string => `${fmtDay(iso)} ${parse(iso).y}`
+
+/** 17 Nov, 6:52 PM (time part optional) */
+export function fmtDayTime(iso: string): string {
+  const time = iso.slice(11, 16)
+  if (!time) return fmtDay(iso)
+  const [h, mi] = time.split(':').map(Number)
+  const hh = h % 12 === 0 ? 12 : h % 12
+  return `${fmtDay(iso)}, ${hh}:${String(mi).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+export const monthKey = (iso: string): string => iso.slice(0, 7)
+export const monthLabel = (key: string): string => MONTHS[Number(key.slice(5, 7)) - 1]
+
+export const addDays = (iso: string, days: number): string => {
+  const { y, m, d } = parse(iso)
+  const date = new Date(Date.UTC(y, m, d + days))
+  return date.toISOString().slice(0, 10)
+}
+
+export const daysBetween = (fromIso: string, toIso: string): number => {
+  const a = parse(fromIso)
+  const b = parse(toIso)
+  return Math.round((Date.UTC(b.y, b.m, b.d) - Date.UTC(a.y, a.m, a.d)) / 86400000)
+}
+
+/** ₹1,12,00,000 */
+export const inr = (n: number): string =>
+  `${n < 0 ? '−' : ''}₹${Math.abs(Math.round(n)).toLocaleString('en-IN')}`
+
+/** Signed amount for ledgers: +₹1,00,000 / −₹1,180 */
+export const inrSigned = (n: number): string => `${n < 0 ? '−' : '+'}${inr(Math.abs(n))}`
+
+/** ₹10.47 Cr, ₹38.4 L, ₹4,500 */
+export function inrShort(n: number, digits = 2): string {
+  const abs = Math.abs(n)
+  const sign = n < 0 ? '−' : ''
+  if (abs >= 1e7) return `${sign}₹${(abs / 1e7).toFixed(digits)} Cr`
+  if (abs >= 1e5) return `${sign}₹${(abs / 1e5).toFixed(1)} L`
+  return `${sign}₹${Math.round(abs).toLocaleString('en-IN')}`
+}
+
+/** Crore value only, no symbol: 4.1 */
+export const toCr = (n: number, digits = 2): string => (n / 1e7).toFixed(digits)
+
+export const pct = (part: number, whole: number, digits = 0): number =>
+  whole === 0 ? 0 : Number(((part / whole) * 100).toFixed(digits))
+
+/** 1.2 MB / 340 KB */
+export const fileSize = (bytes: number): string =>
+  bytes >= 1048576
+    ? `${(bytes / 1048576).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`

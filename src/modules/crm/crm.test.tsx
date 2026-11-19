@@ -109,12 +109,9 @@ describe('services', () => {
 })
 
 describe('crm ui', () => {
-  it('opens CRM from the Control center card without triggering Configure', () => {
-    renderAt('/')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Configure' })[0])
-    expect(screen.getByRole('heading', { name: 'Control center' })).toBeInTheDocument()
-    const card = document.querySelector<HTMLElement>('div[role="link"]')!
-    fireEvent.keyDown(card, { key: 'Enter' })
+  it('opens Sales from the side rail', () => {
+    renderAt('/dashboard')
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Sales' }))
     expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/crm/leads')
     expect(screen.getAllByRole('link', { name: 'Bookings' }).length).toBeGreaterThan(0)

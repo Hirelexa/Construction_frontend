@@ -11,13 +11,7 @@ import type {
 
 export const TODAY = '2026-11-05T10:00:00'
 export const CURRENT_USER_ID = 'u2'
-export const PROJECTS = [
-  { id: 'p1', name: 'Cedar' },
-  { id: 'p2', name: 'Maple' },
-  { id: 'p3', name: 'Birch' },
-]
-/** All seed data belongs to this project; other projects start empty. */
-export const SEED_PROJECT_ID = 'p1'
+export { PROJECTS, SEED_PROJECT_ID } from '@shared/project/project'
 
 export const LEAD_STATUSES: LeadStatus[] = [
   'Not Contacted',
