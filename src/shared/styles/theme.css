@@ -129,6 +129,12 @@ body,
   min-height: 100%;
 }
 
+/* Stop the whole page rubber-banding / shifting when a trackpad swipe reaches an edge. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   background: var(--color-canvas);

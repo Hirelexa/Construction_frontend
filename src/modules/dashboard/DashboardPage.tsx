@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Calendar, Phone, Send, Landmark } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Calendar, ChevronDown, Phone, Send, Landmark } from 'lucide-react'
 import {
   Avatar,
   Badge,
   Button,
   Card,
+  MenuItem,
   Modal,
   PageHeader,
+  Popover,
   ProgressBar,
   StackedBar,
   useToast,
@@ -27,6 +29,13 @@ import {
 } from '@shared/data/selectors'
 import { fmtDay, fmtDayYear, inrShort, pct, inr } from '@shared/utils/format'
 import { useProject } from '@shared/project/project'
+
+type ChannelGroup = 'all' | 'physical' | 'digital'
+const GROUPS: { id: ChannelGroup; label: string; note: string }[] = [
+  { id: 'all', label: 'All channels', note: 'all channels' },
+  { id: 'physical', label: 'Physical marketing', note: 'physical marketing' },
+  { id: 'digital', label: 'Digital marketing', note: 'digital marketing' },
+]
 
 const greeting = () => {
   const h = new Date().getHours()
@@ -55,19 +64,29 @@ export default function DashboardPage() {
   const d = useDataset()
   const project = useProject()
   const toast = useToast()
+  const navigate = useNavigate()
   const [share, setShare] = useState(false)
+  const [group, setGroup] = useState<ChannelGroup>('all')
 
   const model = useMemo(() => {
     const counts = unitCounts(d.units)
     const sold = counts.booked + counts.registered
     const totals = financeTotals(invoiceViews(d))
-    const month = funnel(channelStats(d, 'month'))
+    const stats = channelStats(d, 'month')
+    const month = funnel(stats)
+    const inGroup = (kind: string, g: ChannelGroup) =>
+      g === 'all' || (g === 'physical' ? kind === 'offline' : kind !== 'offline')
+    const byGroup = {
+      all: month,
+      physical: funnel(stats.filter((s) => inGroup(s.channel.kind, 'physical'))),
+      digital: funnel(stats.filter((s) => inGroup(s.channel.kind, 'digital'))),
+    }
     const cash = cashSummary(d)
     const towers = towerStats(d.units)
     const chase = collectionsToChase(invoiceViews(d))
-    return { counts, sold, totals, month, cash, towers, chase, recon: reconSummary(d) }
+    return { counts, sold, totals, month, byGroup, cash, towers, chase, recon: reconSummary(d) }
   }, [d])
-  const { counts, sold, totals, month, cash, towers, chase, recon } = model
+  const { counts, sold, totals, month, byGroup, cash, towers, chase, recon } = model
   const collectedPct = pct(totals.received, totals.invoiced)
   const soldPct = pct(sold, d.units.length)
   const leadToBooking = month.leads ? Number(((month.bookings / month.leads) * 100).toFixed(1)) : 0
@@ -122,18 +141,20 @@ export default function DashboardPage() {
     `${month.leads} leads, ${month.visits} site visits and ${month.bookings} bookings this month. ` +
     `Cash in hand ${inrShort(cash.cashInHand)}; ${totals.overdueCount} invoices overdue (${inrShort(totals.overdue)}).`
 
+  const picked = GROUPS.find((g) => g.id === group) ?? GROUPS[0]
+  const shown = byGroup[group]
   const bars = [
-    { label: 'Leads', value: month.leads, note: 'all channels', tone: 'brand' as const },
+    { label: 'Leads', value: shown.leads, note: picked.note, tone: 'brand' as const },
     {
       label: 'Site visits',
-      value: month.visits,
-      note: `${pct(month.visits, month.leads, 1)}% of leads`,
+      value: shown.visits,
+      note: `${pct(shown.visits, shown.leads, 1)}% of leads`,
       tone: 'brand' as const,
     },
     {
       label: 'Bookings',
-      value: month.bookings,
-      note: `${pct(month.bookings, month.visits, 0)}% of visits`,
+      value: shown.bookings,
+      note: `${pct(shown.bookings, shown.visits, 0)}% of visits`,
       tone: 'brand' as const,
     },
   ]
@@ -212,9 +233,39 @@ export default function DashboardPage() {
               <Eyebrow>This month</Eyebrow>
               <h3 className="text-heading">Lead to booking</h3>
             </div>
-            <Link to="/marketing">
-              <Button className="h-[30px] px-[10px] text-caption">By channel</Button>
-            </Link>
+            <Popover
+              align="right"
+              trigger={({ toggle }) => (
+                <Button className="h-[30px] px-[10px] text-caption" onClick={toggle}>
+                  {group === 'all' ? 'By channel' : picked.label}
+                  <ChevronDown size={12} className="ml-1" />
+                </Button>
+              )}
+            >
+              {(close) => (
+                <>
+                  {GROUPS.map((g) => (
+                    <MenuItem
+                      key={g.id}
+                      onClick={() => {
+                        setGroup(g.id)
+                        close()
+                      }}
+                    >
+                      {g.label}
+                    </MenuItem>
+                  ))}
+                  <MenuItem
+                    onClick={() => {
+                      close()
+                      navigate('/marketing')
+                    }}
+                  >
+                    Open marketing
+                  </MenuItem>
+                </>
+              )}
+            </Popover>
           </div>
           <div className="mt-4 flex flex-col gap-4">
             {bars.map((b) => (
@@ -225,7 +276,7 @@ export default function DashboardPage() {
                 <span>{b.label}</span>
                 <div>
                   <ProgressBar
-                    value={month.leads ? (b.value / month.leads) * 100 : 0}
+                    value={shown.leads ? (b.value / shown.leads) * 100 : 0}
                     tone="brand"
                     className="h-[14px]"
                   />
