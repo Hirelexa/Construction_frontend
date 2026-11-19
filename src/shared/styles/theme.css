@@ -6,43 +6,53 @@
  */
 @theme {
   /* ---------- Font family ---------- */
-  --font-sans: 'Inter Variable', 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', 'Segoe UI', ui-sans-serif,
+    system-ui, sans-serif;
 
   /* ---------- Colours ---------- */
-  --color-canvas: #f3f3ee; /* page background */
+  --color-canvas: #f5f6fa; /* page background */
   --color-surface: #ffffff; /* cards, inputs, buttons */
-  --color-line: #e3e3dc; /* card + table borders */
-  --color-line-input: #d6d6cf; /* input border */
-  --color-line-button: #d4d4cd; /* outline button border */
+  --color-line: #e6e8f0; /* card + table borders */
+  --color-line-input: #d9dce8; /* input border */
+  --color-line-button: #d9dce8; /* outline button border */
 
-  --color-foreground-ink: #1b1b19; /* headings, strong text */
-  --color-foreground-body: #3f3f3b; /* normal text */
-  --color-foreground-muted: #6c6c66; /* descriptions, table headers */
-  --color-foreground-off: #8a8a85; /* "Off" state */
+  --color-foreground-ink: #161b3a; /* headings, strong text */
+  --color-foreground-body: #3d4468; /* normal text */
+  --color-foreground-muted: #6b7194; /* descriptions, table headers */
+  --color-foreground-off: #8a8fa8; /* "Off" state */
 
-  --color-brand: #10704f; /* primary green */
-  --color-brand-dark: #0f6b4c; /* highlighted chart bar */
-  --color-brand-light: #9ccfbd; /* normal chart bar */
-  --color-danger: #b3261e;
-  --color-warning: #9a5a06;
+  --color-brand: #4169e2; /* primary green */
+  --color-brand-dark: #16214e; /* highlighted chart bar */
+  --color-brand-light: #aeb7d6; /* normal chart bar */
+  --color-danger: #c0392b;
+  --color-warning: #a45a0a;
 
-  --color-success: #10704f;
-  --color-success-soft: #e3f1ea;
-  --color-warning-soft: #fbf0d9;
-  --color-danger-soft: #fbe4e2;
-  --color-info: #1d5fa8;
-  --color-info-soft: #e1ecf8;
-  --color-neutral-soft: #ecece6;
-  --color-overlay: rgb(21 41 42 / 0.45);
-  --color-hover: #f3f3ee;
+  --color-success: #1a8a4f;
+  --color-success-soft: #e0f5ea;
+  --color-warning-soft: #fdeedd;
+  --color-danger-soft: #fdeaea;
+  --color-info: #3558d4;
+  --color-info-soft: #e4e9fc;
+  --color-neutral-soft: #eceef5;
+  --color-overlay: rgb(22 33 78 / 0.45);
+  --color-hover: #f1f3ff;
 
-  --color-sidebar: #15292a;
-  --color-sidebar-active: #223b38;
-  --color-sidebar-text: #d3dcd8;
-  --color-sidebar-muted: #7f958e;
+  --color-sidebar: #16214e;
+  --color-sidebar-active: #4169e2;
+  --color-sidebar-text: #cfd5ee;
+  --color-sidebar-muted: #8d97c4;
+
+  --color-navy: #16214e; /* hero / highlighted cards */
+  --color-mint: #87d6a7; /* positive bars, open for booking */
+  --color-teal: #93d9d1; /* booked */
+  --color-peach: #f7b27a; /* outflow, on hold */
+  --color-lavender: #aeb7d6; /* registered */
+  --color-pale: #f1f3ff; /* soft blue surface */
+  --color-grid-off: #e5e8ef; /* not released */
 
   /* ---------- Radius ---------- */
-  --radius-card: 10px;
+  --radius-card: 12px;
   --radius-control: 8px;
 
   /* ---------- Shared layout spacing ---------- */

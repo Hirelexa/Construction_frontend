@@ -1,6 +1,13 @@
-import { Route, Routes } from 'react-router-dom'
-import AppShell from '@shared/layout/AppShell'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { ToastProvider } from '@shared/components'
+import ProjectGate from '@shared/layout/ProjectGate'
+import ProjectShell from '@shared/layout/ProjectShell'
 import { CrmModule } from '@modules/crm'
+import { DashboardPage } from '@modules/dashboard'
+import { FinanceModule } from '@modules/finance'
+import { InventoryPage } from '@modules/inventory'
+import { MarketingPage } from '@modules/marketing'
+import { OwnersModule } from '@modules/owners'
 import { OverviewPage } from '@modules/overview'
 
 function NotFoundPage() {
@@ -14,12 +21,56 @@ function NotFoundPage() {
 
 export default function App() {
   return (
-    <AppShell>
-      <Routes>
-        <Route path="/" element={<OverviewPage />} />
-        <Route path="/crm/*" element={<CrmModule />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </AppShell>
+    <ProjectShell>
+      <ToastProvider>
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProjectGate>
+                <DashboardPage />
+              </ProjectGate>
+            }
+          />
+          <Route
+            path="/marketing"
+            element={
+              <ProjectGate>
+                <MarketingPage />
+              </ProjectGate>
+            }
+          />
+          <Route
+            path="/inventory"
+            element={
+              <ProjectGate>
+                <InventoryPage />
+              </ProjectGate>
+            }
+          />
+          <Route
+            path="/finance/*"
+            element={
+              <ProjectGate>
+                <FinanceModule />
+              </ProjectGate>
+            }
+          />
+          <Route
+            path="/owners/*"
+            element={
+              <ProjectGate>
+                <OwnersModule />
+              </ProjectGate>
+            }
+          />
+          <Route path="/crm/*" element={<CrmModule />} />
+          {/* The platform-level control center is no longer in the main navigation. */}
+          <Route path="/overview" element={<OverviewPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </ToastProvider>
+    </ProjectShell>
   )
 }

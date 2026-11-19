@@ -19,20 +19,10 @@ function renderAt(path: string) {
 beforeEach(() => resetDb())
 
 describe('remaining CRM features', () => {
-  it('collapses the sidebar to an icon rail and back', () => {
-    renderAt('/crm/leads')
-    fireEvent.click(screen.getByRole('button', { name: 'Unlock Sidebar' }))
-    expect(screen.getAllByLabelText('Leads').length).toBeGreaterThan(0)
-    const aside = document.querySelector('aside')!
-    fireEvent.mouseEnter(aside)
-    fireEvent.click(screen.getByRole('button', { name: 'Lock Sidebar' }))
-    expect(screen.getByRole('button', { name: 'Unlock Sidebar' })).toBeInTheDocument()
-  })
-
   it('switches project and scopes the data', () => {
     renderAt('/crm/leads')
     fireEvent.click(screen.getByRole('button', { name: 'Project switcher' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Maple' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Maple/ }))
     expect(screen.getByRole('tab', { name: /All Leads/ })).toHaveTextContent('0')
     expect(screen.getByRole('button', { name: 'Project switcher' })).toHaveTextContent('Maple')
   })
