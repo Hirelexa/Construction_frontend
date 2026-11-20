@@ -52,7 +52,7 @@ export default function LeadsPage() {
       <LogCallDrawer
         leadId={callLead}
         onClose={() => setCallLead(null)}
-        onSavedAndList={() => navigate('/crm/leads')}
+        onSavedAndList={() => navigate('/sales/leads')}
       />
       <AddLeadDrawer open={add === 'one'} onClose={() => setAdd(null)} />
       <BulkImportDrawer open={add === 'bulk'} onClose={() => setAdd(null)} />

@@ -137,7 +137,7 @@ export function oppColumns({ onCall }: { onCall: (leadId: string) => void }): Co
       render: (r) => (
         <NameCell
           name={r.name}
-          to={`/crm/opportunities/${r.id}`}
+          to={`/sales/opportunities/${r.id}`}
           favourite={r.isFavourite}
           onCall={() => onCall(r.leadId)}
           onFavourite={() =>
@@ -162,11 +162,11 @@ export function oppColumns({ onCall }: { onCall: (leadId: string) => void }): Co
     }),
     col('tasks', 'Tasks', (r) => String(r.tasksCount), {
       width: 80,
-      render: (r) => <CountLink n={r.tasksCount} to={`/crm/opportunities/${r.id}?tab=tasks`} />,
+      render: (r) => <CountLink n={r.tasksCount} to={`/sales/opportunities/${r.id}?tab=tasks`} />,
     }),
     col('notes', 'Notes', (r) => String(r.notesCount), {
       width: 80,
-      render: (r) => <CountLink n={r.notesCount} to={`/crm/opportunities/${r.id}?tab=notes`} />,
+      render: (r) => <CountLink n={r.notesCount} to={`/sales/opportunities/${r.id}?tab=notes`} />,
     }),
     col('createdBy', 'Created By', (r) => r.createdByName),
     col('createdAt', 'Created Date', (r) => fmtDate(r.createdAt)),
@@ -178,7 +178,7 @@ export function oppColumns({ onCall }: { onCall: (leadId: string) => void }): Co
       width: 200,
       render: (r) =>
         r.latestCall ? (
-          <Link to={`/crm/opportunities/${r.id}?tab=calls`} className="text-info">
+          <Link to={`/sales/opportunities/${r.id}?tab=calls`} className="text-info">
             {r.latestCall}
           </Link>
         ) : (

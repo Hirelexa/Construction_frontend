@@ -16,7 +16,7 @@ const listeners = new Set<() => void>()
 
 let selected: string = (() => {
   try {
-    const saved = window.localStorage.getItem(KEY) ?? window.localStorage.getItem('crm:project')
+    const saved = window.localStorage.getItem(KEY)
     return PROJECTS.some((p) => p.id === saved) ? (saved as string) : SEED_PROJECT_ID
   } catch {
     return SEED_PROJECT_ID
@@ -34,7 +34,6 @@ export function setProject(id: string): void {
   selected = id
   try {
     window.localStorage.setItem(KEY, id)
-    window.localStorage.setItem('crm:project', id)
   } catch {
     /* storage unavailable */
   }

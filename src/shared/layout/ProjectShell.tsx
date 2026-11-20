@@ -12,9 +12,9 @@ import { railItems } from './navigation'
 const PAGES: readonly [string, string][] = [
   ['Dashboard', '/dashboard'],
   ['Marketing', '/marketing'],
-  ['Sales · Leads', '/crm/leads'],
-  ['Sales · Opportunities', '/crm/opportunities'],
-  ['Sales · Bookings', '/crm/bookings'],
+  ['Sales · Leads', '/sales/leads'],
+  ['Sales · Opportunities', '/sales/opportunities'],
+  ['Sales · Bookings', '/sales/bookings'],
   ['Inventory', '/inventory'],
   ['Finance · Invoices & payments', '/finance/invoices'],
   ['Finance · Cash flow & P&L', '/finance/cash-flow'],

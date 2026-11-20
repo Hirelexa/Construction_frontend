@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import App from '../../app/App'
-import AppProviders from '../../app/AppProviders'
+import App from '../../../app/App'
+import AppProviders from '../../../app/AppProviders'
 import { InsightsTab } from './detail/SimpleTabs'
 import { importLeadRows } from './services/leadService'
 import { getDb, resetDb } from './store'
@@ -18,9 +18,9 @@ function renderAt(path: string) {
 
 beforeEach(() => resetDb())
 
-describe('remaining CRM features', () => {
+describe('remaining sales features', () => {
   it('switches project and scopes the data', () => {
-    renderAt('/crm/leads')
+    renderAt('/sales/leads')
     fireEvent.click(screen.getByRole('button', { name: 'Project switcher' }))
     fireEvent.click(screen.getByRole('button', { name: /^Maple/ }))
     expect(screen.getByRole('tab', { name: /All Leads/ })).toHaveTextContent('0')
@@ -28,7 +28,7 @@ describe('remaining CRM features', () => {
   })
 
   it('resizes a column by dragging its header edge', () => {
-    renderAt('/crm/leads')
+    renderAt('/sales/leads')
     const handle = screen.getByRole('separator', { name: 'Resize Source' })
     fireEvent.mouseDown(handle, { clientX: 100 })
     fireEvent.mouseMove(document, { clientX: 220 })
@@ -37,7 +37,7 @@ describe('remaining CRM features', () => {
   })
 
   it('reorders columns by drag and drop', () => {
-    renderAt('/crm/leads')
+    renderAt('/sales/leads')
     fireEvent.click(screen.getByRole('button', { name: /Columns/ }))
     const items = screen.getAllByRole('listitem').filter((li) => li.draggable)
     fireEvent.dragStart(items[2])
@@ -56,7 +56,7 @@ describe('remaining CRM features', () => {
   })
 
   it('exports to xlsx from the Export menu', async () => {
-    renderAt('/crm/leads')
+    renderAt('/sales/leads')
     fireEvent.click(screen.getByRole('button', { name: /Export/ }))
     expect(screen.getByRole('button', { name: 'CSV (.csv)' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Excel (.xlsx)' }))
@@ -72,7 +72,7 @@ describe('remaining CRM features', () => {
   })
 
   it('shows joint purchaser, bank and payment details on a booking', () => {
-    renderAt(`/crm/bookings/${getDb().bookings[0].id}`)
+    renderAt(`/sales/bookings/${getDb().bookings[0].id}`)
     expect(screen.getByText('HDFC Bank')).toBeInTheDocument()
     expect(screen.getByText('Test Co-Applicant')).toBeInTheDocument()
     expect(screen.getByText('CHQ-000231')).toBeInTheDocument()

@@ -68,12 +68,12 @@ export default function DataListPage<T>({
   const filterState = useMemo(() => parseFilters(params.get('filters')), [params])
 
   const defaultCols = columns.filter((c) => c.defaultVisible !== false).map((c) => c.id)
-  const [visible, setVisible] = usePersistentState<string[]>(`crm:cols:${entity}`, defaultCols)
+  const [visible, setVisible] = usePersistentState<string[]>(`sales:cols:${entity}`, defaultCols)
   const [customTabs, setCustomTabs] = usePersistentState<CustomTab[]>(
-    `crm:customTabs:${entity}`,
+    `sales:customTabs:${entity}`,
     [],
   )
-  const [hiddenTabs, setHiddenTabs] = usePersistentState<string[]>(`crm:hiddenTabs:${entity}`, [])
+  const [hiddenTabs, setHiddenTabs] = usePersistentState<string[]>(`sales:hiddenTabs:${entity}`, [])
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)

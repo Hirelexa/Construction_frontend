@@ -449,7 +449,7 @@ export function OpportunityTab({ leadId }: { leadId: string }) {
           key={o.id}
           className="flex items-center justify-between rounded-card border border-line p-3 text-body"
         >
-          <Link to={`/crm/opportunities/${o.id}`} className="font-medium text-info">
+          <Link to={`/sales/opportunities/${o.id}`} className="font-medium text-info">
             {o.opportunityId}
           </Link>
           <span>

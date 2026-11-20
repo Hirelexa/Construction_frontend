@@ -1,1 +1,7 @@
-export { default as CrmModule } from './CrmModule'
+// Public API of the CRM module. App code imports from here, never from a feature folder directly.
+export { DashboardPage } from './dashboard'
+export { FinanceModule } from './finance'
+export { InventoryPage } from './inventory'
+export { MarketingPage } from './marketing'
+export { OwnersModule } from './owners'
+export { SalesModule } from './sales'

@@ -16,10 +16,13 @@ Rules
 
 Layout of a module (see `overview/`):
 
-    modules/crm/
+    modules/overview/
       index.ts
-      CrmPage.tsx
+      OverviewPage.tsx
       data.ts
       components/
+
+A module can group several features, each in its own folder with its own `index.ts`
+(see `crm/`). Features inside one module do not import each other either.
 
 App-level routing should import module pages from their public entry points.
