@@ -10,6 +10,12 @@ npm ci
 npm run dev
 ```
 
+## Commit checks
+
+`npm ci` installs a git pre-commit hook (`.githooks/pre-commit`) that runs the Prettier check, ESLint,
+the TypeScript check and the tests. A commit is refused if any of them fails. Run the same checks by hand
+with `npm run format:check && npm run lint && npm run typecheck && npm test`.
+
 ## Quality checks
 
 ```sh

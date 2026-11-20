@@ -1,0 +1,8 @@
+#!/bin/sh
+# Refuse the commit unless formatting, lint, types and tests pass. Skipped only with `git commit --no-verify`.
+set -e
+echo "pre-commit: format, lint, typecheck, tests"
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
