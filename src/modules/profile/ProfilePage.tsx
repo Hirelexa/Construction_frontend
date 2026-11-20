@@ -1,3 +1,5 @@
+import { ChevronRight, Settings2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Avatar, Card, PageHeader } from '@shared/components'
 
 const DETAILS = [
@@ -29,6 +31,19 @@ export default function ProfilePage() {
           ))}
         </dl>
       </Card>
+      <Link
+        to="/admin/site-configuration"
+        className="flex items-center gap-3 rounded-card border border-line bg-surface p-card hover:bg-hover"
+      >
+        <Settings2 size={18} className="text-brand" />
+        <span className="flex-1">
+          <span className="block text-subheading">Site configuration</span>
+          <span className="block text-caption text-foreground-muted">
+            Roles, permissions, users and audit log
+          </span>
+        </span>
+        <ChevronRight size={16} className="text-foreground-muted" />
+      </Link>
     </div>
   )
 }
