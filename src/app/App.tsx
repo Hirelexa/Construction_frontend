@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import RequireAuth from '@shared/auth/RequireAuth'
 import { ToastProvider } from '@shared/components'
 import ProjectGate from '@shared/layout/ProjectGate'
 import ProjectShell from '@shared/layout/ProjectShell'
@@ -11,6 +12,7 @@ import {
   OwnersModule,
   SalesModule,
 } from '@modules/crm'
+import { SignInPage } from '@modules/auth'
 import { ProfilePage } from '@modules/profile'
 import { OverviewPage } from '@modules/overview'
 
@@ -83,8 +85,23 @@ function ProjectApp() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/admin/*" element={<AdminModule />} />
-      <Route path="*" element={<ProjectApp />} />
+      <Route path="/sign-in" element={<SignInPage />} />
+      <Route
+        path="/admin/*"
+        element={
+          <RequireAuth>
+            <AdminModule />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="*"
+        element={
+          <RequireAuth>
+            <ProjectApp />
+          </RequireAuth>
+        }
+      />
     </Routes>
   )
 }

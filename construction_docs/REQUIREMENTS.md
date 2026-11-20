@@ -1,4 +1,4 @@
-# Bonsai OS: Final UI Requirements (v2, for review)
+# Construction OS: Final UI Requirements (v2, for review)
 
 **Status:** DRAFT. Waiting for approval before any build work starts.
 **Sources:** `Bonsai OS — module screens.pdf` (8 reference screens, read-only, will not be edited), the 2026-11-19 product review call (transcript in this folder, git-ignored), and the module notes added on 2026-11-19.

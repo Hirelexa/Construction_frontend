@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Car } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card, useToast, type BadgeTone } from '@shared/components'
+import { useSession } from '@shared/auth/session'
 import { holdUnit, releaseHold, setUnitOpenForBooking } from '@shared/data/store'
 import { UNIT_STATUS_LABEL, unitPrice } from '@shared/data/selectors'
 import type { Unit, UnitStatus } from '@shared/data/types'
@@ -27,6 +28,7 @@ const Row = ({ label, value, strong }: { label: string; value: string; strong?: 
 /** Right-hand panel: price breakup, open-for-booking switch, hold and book actions. */
 export default function SelectedFlat({ unit }: { unit: Unit }) {
   const toast = useToast()
+  const userName = useSession()?.name ?? 'Unknown user'
   const [booking, setBooking] = useState(false)
   const switchable = unit.status === 'open' || unit.status === 'not_released'
   const base = unit.saleable * unit.rate
@@ -132,7 +134,7 @@ export default function SelectedFlat({ unit }: { unit: Unit }) {
           <Button
             disabled={unit.status !== 'open'}
             onClick={() => {
-              holdUnit(unit.id, 'Praveena K')
+              holdUnit(unit.id, userName)
               toast(`${unit.id} held for 48 h`)
             }}
           >

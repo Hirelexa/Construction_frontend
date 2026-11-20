@@ -17,6 +17,13 @@ npm run dev
 - **pre-commit** runs the Prettier check, ESLint, the TypeScript check and the tests. A failing check refuses the commit.
 - **pre-push** runs `npm run check`, the same command as CI, so a push that would fail CI is refused.
 
+## Sign-in (prototype)
+
+The app opens at `/sign-in`; every other route needs a session. Credentials are checked in the browser
+(`src/modules/auth/authService.ts`, one demo account shown on the sign-in page) and the session lives in
+`src/shared/auth/session.ts`. When the backend has auth, replace `authenticate` with an API call. The
+route guard only controls what the UI shows; authorisation must be enforced by the backend.
+
 ## Quality checks
 
 ```sh
