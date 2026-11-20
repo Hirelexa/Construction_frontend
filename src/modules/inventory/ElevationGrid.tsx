@@ -18,7 +18,7 @@ type Props = {
 }
 
 /** Depth of the building's roof and side wall, in px (oblique projection at 45°). */
-const DEPTH = 22
+const DEPTH = 18
 /** One floor = 22px window + 3px slab. Used to draw floor lines on the side wall. */
 const FLOOR_PITCH = 25
 const FACADE_PAD = 8
@@ -49,7 +49,7 @@ const sideStyle: CSSProperties = {
 export default function ElevationGrid({ units, stats, matches, selectedId, onSelect }: Props) {
   return (
     <>
-      <div className="thin-scroll flex items-stretch gap-10 overflow-x-auto px-1 pt-2 pb-3 xl:justify-around">
+      <div className="thin-scroll flex items-stretch gap-6 overflow-x-auto px-1 pt-2 pb-3 xl:justify-around">
         {stats.map((t) => {
           const floors = Array.from({ length: t.floors }, (_, i) => t.floors - i)
           return (
@@ -115,7 +115,7 @@ export default function ElevationGrid({ units, stats, matches, selectedId, onSel
                                 aria-pressed={u.id === selectedId}
                                 onClick={() => onSelect(u.id)}
                                 className={cn(
-                                  'flex h-[22px] w-[26px] cursor-pointer items-center justify-center rounded-[4px] text-[10px] font-semibold',
+                                  'flex h-[22px] w-[24px] cursor-pointer items-center justify-center rounded-[4px] text-[10px] font-semibold',
                                   'shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_0_rgb(45_60_35/0.08)] transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-[0_3px_6px_-2px_rgb(45_60_35/0.35)]',
                                   UNIT_CELL[u.status],
                                   !matches(u) && 'opacity-25',
