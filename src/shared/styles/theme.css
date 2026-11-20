@@ -120,6 +120,50 @@
   --text-button: 13px;
   --text-button--line-height: 1;
   --text-button--font-weight: 500;
+
+  /* ---------- Motion (first-visit welcome screen) ---------- */
+  --animate-rise: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-sway: sway 24s ease-in-out infinite;
+  --animate-drift: drift 18s ease-in-out infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    50% {
+      translate: 0 -10px;
+    }
+  }
+  @keyframes sway {
+    0%,
+    100% {
+      transform: rotateY(-40deg);
+    }
+    50% {
+      transform: rotateY(-6deg);
+    }
+  }
+  @keyframes drift {
+    0%,
+    100% {
+      transform: translate(0, 0) scale(1);
+    }
+    50% {
+      transform: translate(36px, -24px) scale(1.1);
+    }
+  }
 }
 
 /* ---------- Base ---------- */

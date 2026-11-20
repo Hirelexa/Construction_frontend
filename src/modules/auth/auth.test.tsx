@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
@@ -39,7 +39,7 @@ describe('signed out', () => {
     // One wordmark on the navy panel and one above the form.
     expect(screen.getAllByText(/^Construction/, { selector: 'span' })).toHaveLength(2)
     expect(document.body.textContent).toContain('Construction OS follows leads')
-    expect(document.body.textContent).toContain('continue to Construction OS')
+    expect(document.body.textContent).toContain('Welcome to Construction OS')
     expect(document.body.textContent).not.toMatch(/bonsai/i)
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
@@ -122,6 +122,51 @@ describe('signed out', () => {
     window.sessionStorage.setItem('auth:session', '{"name":"x"}')
     renderApp('/sign-in')
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+})
+
+describe('first visit and returning visits', () => {
+  beforeEach(() => endSession())
+
+  it('shows the rich welcome screen on the first visit', () => {
+    renderApp('/sign-in')
+    expect(screen.getByTestId('welcome-scene')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('shows a quiet sign-in after the device has signed in once', async () => {
+    renderApp('/sign-in')
+    submit(DEMO_CREDENTIALS.email, DEMO_CREDENTIALS.password)
+    await screen.findByRole('navigation', { name: 'Main navigation' })
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByText('Welcome back.')).toBeInTheDocument()
+    expect(screen.queryByTestId('welcome-scene')).not.toBeInTheDocument()
+  })
+
+  it('a failed attempt does not count as having signed in', async () => {
+    renderApp('/sign-in')
+    submit(DEMO_CREDENTIALS.email, 'wrong-password')
+    await screen.findByRole('alert')
+    expect(window.localStorage.getItem('auth:returning')).toBeNull()
+  })
+
+  it('lets a reviewer force either layout with ?welcome', () => {
+    window.localStorage.setItem('auth:returning', '1')
+    renderApp('/sign-in?welcome=1')
+    expect(screen.getByTestId('welcome-scene')).toBeInTheDocument()
+    cleanup()
+    renderApp('/sign-in?welcome=0')
+    expect(screen.queryByTestId('welcome-scene')).not.toBeInTheDocument()
+  })
+
+  it('does not change layout while a sign-in is in flight', async () => {
+    renderApp('/sign-in')
+    submit(DEMO_CREDENTIALS.email, DEMO_CREDENTIALS.password)
+    expect(screen.getByTestId('welcome-scene')).toBeInTheDocument()
+    await screen.findByRole('navigation', { name: 'Main navigation' })
   })
 })
 
