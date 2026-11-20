@@ -7,17 +7,8 @@ import { useDataset } from '../data/store'
 import { financeTotals, invoiceViews, reconSummary } from '../data/selectors'
 import { PROJECTS, setProject, useProject } from '../project/project'
 import { cn } from '../utils/cn'
+import IsoIcon from './IsoIcon'
 import { railItems } from './navigation'
-
-/** Soft per-section colours for the raised 3D rail icons (light → base → deep, plus shadow glow). */
-const RAIL_TONES: Record<string, { light: string; base: string; deep: string; glow: string }> = {
-  dashboard: { light: '#9fd27a', base: '#5f9c3f', deep: '#3f7a27', glow: 'rgb(79 138 54 / 0.55)' },
-  marketing: { light: '#ffcf8a', base: '#f0a43c', deep: '#cc7f1c', glow: 'rgb(214 135 30 / 0.5)' },
-  sales: { light: '#8fd8e4', base: '#35a6bb', deep: '#1f7f93', glow: 'rgb(31 127 147 / 0.5)' },
-  inventory: { light: '#b9b0f0', base: '#8676d8', deep: '#6152b8', glow: 'rgb(97 82 184 / 0.5)' },
-  finance: { light: '#9cc6f5', base: '#4c8fdc', deep: '#2f6db8', glow: 'rgb(47 109 184 / 0.5)' },
-  owners: { light: '#f6b3c3', base: '#e07893', deep: '#bf5672', glow: 'rgb(191 86 114 / 0.5)' },
-}
 
 const PAGES: readonly [string, string][] = [
   ['Dashboard', '/dashboard'],
@@ -229,39 +220,19 @@ export default function ProjectShell({ children }: PropsWithChildren) {
           >
             {railItems.map((item) => {
               const on = pathname.startsWith(item.match)
-              const Icon = item.icon
-              const tone = RAIL_TONES[item.id] ?? RAIL_TONES.dashboard
               return (
                 <Link
                   key={item.id}
                   to={item.to}
                   aria-current={on ? 'page' : undefined}
                   className={cn(
-                    'group flex min-w-0 flex-1 flex-col items-center gap-[5px] rounded-[12px] py-[6px] text-[10.5px] font-medium transition-colors duration-150 sm:w-[64px] sm:flex-none sm:py-[8px]',
+                    'group flex min-w-0 flex-1 flex-col items-center gap-[2px] rounded-[12px] pt-[4px] pb-[6px] text-[10.5px] font-medium transition-colors duration-150 sm:w-[64px] sm:flex-none sm:pt-[6px] sm:pb-[8px]',
                     on
                       ? 'bg-white font-semibold text-foreground-ink shadow-[0_6px_14px_-8px_rgb(45_60_35/0.45)] ring-1 ring-line'
                       : 'text-sidebar-text hover:bg-white/60 hover:text-foreground-ink',
                   )}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'relative flex h-[34px] w-[34px] items-center justify-center rounded-[11px] text-white transition-transform duration-150 ease-out',
-                      on ? 'scale-[1.06]' : 'group-hover:-translate-y-[2px]',
-                    )}
-                    style={{
-                      background: `linear-gradient(150deg, ${tone.light} 0%, ${tone.base} 55%, ${tone.deep} 100%)`,
-                      boxShadow: `inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -2px 0 rgb(0 0 0 / 0.14), 0 ${on ? 6 : 4}px ${on ? 12 : 8}px -4px ${tone.glow}`,
-                    }}
-                  >
-                    {/* glossy highlight on the upper half of the tile */}
-                    <span className="pointer-events-none absolute inset-x-[3px] top-[2px] h-[45%] rounded-[9px] bg-gradient-to-b from-white/40 to-white/0" />
-                    <Icon
-                      size={17}
-                      strokeWidth={2.1}
-                      className="relative drop-shadow-[0_1px_1px_rgb(0_0_0/0.25)]"
-                    />
-                  </span>
+                  <IsoIcon id={item.id} active={on} />
                   {item.label}
                 </Link>
               )
