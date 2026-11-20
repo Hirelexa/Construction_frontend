@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { ToastProvider } from '@shared/components'
 import ProjectGate from '@shared/layout/ProjectGate'
 import ProjectShell from '@shared/layout/ProjectShell'
+import { AdminModule } from '@modules/admin'
 import {
   DashboardPage,
   FinanceModule,
@@ -10,6 +11,7 @@ import {
   OwnersModule,
   SalesModule,
 } from '@modules/crm'
+import { ProfilePage } from '@modules/profile'
 import { OverviewPage } from '@modules/overview'
 
 function NotFoundPage() {
@@ -21,7 +23,7 @@ function NotFoundPage() {
   )
 }
 
-export default function App() {
+function ProjectApp() {
   return (
     <ProjectShell>
       <ToastProvider>
@@ -69,10 +71,20 @@ export default function App() {
           />
           <Route path="/sales/*" element={<SalesModule />} />
           {/* The platform-level control center is no longer in the main navigation. */}
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/overview" element={<OverviewPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </ToastProvider>
     </ProjectShell>
+  )
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/admin/*" element={<AdminModule />} />
+      <Route path="*" element={<ProjectApp />} />
+    </Routes>
   )
 }

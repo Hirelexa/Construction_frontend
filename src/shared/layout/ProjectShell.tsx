@@ -227,7 +227,9 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             })}
           </nav>
           <div className="mt-auto">
-            <Avatar name="Praveena K" size={34} className="bg-info-soft text-info" />
+            <Link to="/profile" aria-label="Profile">
+              <Avatar name="Praveena K" size={34} className="bg-info-soft text-info" />
+            </Link>
           </div>
         </aside>
         <main className="min-w-0 flex-1 px-4 pt-5 pb-8 sm:px-6 sm:pt-6 lg:px-8">{children}</main>
