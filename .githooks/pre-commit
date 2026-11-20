@@ -1,8 +1,26 @@
 #!/bin/sh
-# Refuse the commit unless formatting, lint, types and tests pass. Skipped only with `git commit --no-verify`.
-set -e
-echo "pre-commit: format, lint, typecheck, tests"
-npm run format:check
-npm run lint
-npm run typecheck
-npm test
+# Refuses the commit unless formatting, lint, types and tests pass.
+# Install: `npm ci` (the prepare script points git at .githooks/). Full CI parity runs in .githooks/pre-push.
+
+if [ ! -d node_modules ]; then
+  echo "pre-commit: node_modules is missing. Run 'npm ci' first." >&2
+  exit 1
+fi
+
+run() {
+  echo ""
+  echo "> $*"
+  if ! "$@"; then
+    echo "" >&2
+    echo "Commit blocked: '$*' failed. Fix it and commit again." >&2
+    exit 1
+  fi
+}
+
+run npm run format:check
+run npm run lint
+run npm run typecheck
+run npm test
+
+echo ""
+echo "pre-commit: all checks passed."
