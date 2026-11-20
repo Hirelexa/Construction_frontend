@@ -1,5 +1,5 @@
-import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
-import { cn } from '@shared/utils/cn'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { ModuleTabs } from '@shared/components'
 import BookingsPage from './BookingsPage'
 import DirectoryPage from './DirectoryPage'
 
@@ -11,26 +11,8 @@ const TABS = [
 /** Owners routes, mounted at /owners/* by the app. */
 export default function OwnersModule() {
   return (
-    <div className="flex flex-col gap-4">
-      <nav
-        aria-label="Owners sections"
-        className="inline-flex w-fit gap-1 rounded-full border border-line bg-surface p-[3px]"
-      >
-        {TABS.map(([label, to]) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              cn(
-                'rounded-full px-[14px] py-[6px] text-caption font-medium',
-                isActive ? 'bg-pale text-brand' : 'text-foreground-body',
-              )
-            }
-          >
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+    <div className="flex flex-col gap-5">
+      <ModuleTabs label="Owners sections" tabs={TABS} />
       <Routes>
         <Route index element={<Navigate to="bookings" replace />} />
         <Route path="bookings" element={<BookingsPage />} />

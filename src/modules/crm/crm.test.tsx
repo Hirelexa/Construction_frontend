@@ -111,7 +111,11 @@ describe('services', () => {
 describe('crm ui', () => {
   it('opens Sales from the side rail', () => {
     renderAt('/dashboard')
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Sales' }))
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', {
+        name: 'Sales',
+      }),
+    )
     expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/crm/leads')
     expect(screen.getAllByRole('link', { name: 'Bookings' }).length).toBeGreaterThan(0)

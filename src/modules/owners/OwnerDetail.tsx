@@ -52,26 +52,30 @@ export default function OwnerDetail({ owner }: { owner: OwnerView }) {
         </div>
       </div>
 
-      <Tabs items={TABS} active={tab} onChange={setTab} label="Owner sections" />
+      <Tabs items={TABS} active={tab} onChange={setTab} label="Owner sections" variant="line" />
 
       {tab === 'profile' && (
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-3 rounded-card border border-line bg-canvas p-3">
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-card border border-line bg-canvas p-4">
             <Field label="Phone" value={owner.phone} />
-            <Field label="Email" value={owner.email} />
             <Field
               label="PAN"
               value={owner.pan ? `${owner.pan.slice(0, 4)}••••${owner.pan.slice(-1)}` : ''}
             />
+            <div className="col-span-2">
+              <Field label="Email" value={owner.email} />
+            </div>
+            <div className="col-span-2">
+              <Field
+                label="Home loan"
+                value={
+                  first?.loanBank
+                    ? `${first.loanBank} · ${inrShort(first.loanAmount ?? 0, 0)}`
+                    : 'Self-funded'
+                }
+              />
+            </div>
             <Field label="Possession" value={first?.possession ?? ''} />
-            <Field
-              label="Home loan"
-              value={
-                first?.loanBank
-                  ? `${first.loanBank} · ${inrShort(first.loanAmount ?? 0, 0)}`
-                  : 'Self-funded'
-              }
-            />
             <Field label="Relationship manager" value={owner.rm} />
             <div className="col-span-2">
               <Field label="Address" value={owner.address} />

@@ -1,4 +1,4 @@
-import { Button, SearchField, SectionHeading, Text } from '@shared/components'
+import { Button, PageHeader, SearchField, SectionHeading } from '@shared/components'
 import { moduleRoutes, modules, stats, tools } from './data'
 import StatCard from './components/StatCard'
 import ModuleCard from './components/ModuleCard'
@@ -10,22 +10,19 @@ import MessagesChart from './components/MessagesChart'
 export default function OverviewPage() {
   return (
     <>
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <Text as="h1" variant="title">
-            Control center
-          </Text>
-          <Text variant="body" tone="muted" className="mt-[1px]">
-            Sample data for illustration
-          </Text>
-        </div>
-        <div className="mt-[3px] flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-          <SearchField placeholder="Search companies, users, sites" />
-          <Button variant="primary" size="xl" className="w-full sm:w-auto">
-            New company
-          </Button>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="Platform"
+        title="Control center"
+        subtitle="Sample data for illustration"
+        actions={
+          <>
+            <SearchField placeholder="Search companies, users, sites" />
+            <Button variant="primary" size="lg">
+              New company
+            </Button>
+          </>
+        }
+      />
 
       <section className="mt-6 grid grid-cols-2 gap-grid sm:grid-cols-3 xl:grid-cols-5">
         {stats.map(([label, value]) => (

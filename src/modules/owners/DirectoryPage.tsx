@@ -129,14 +129,17 @@ export default function DirectoryPage() {
         />
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div>
           {view === 'cards' ? (
             <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Owners">
               {filtered.slice(0, 30).map((o) => (
                 <li key={o.id}>
                   <Card
-                    className={cn('cursor-pointer', o.id === selected?.id && 'border-brand')}
+                    className={cn(
+                      'h-full cursor-pointer transition-colors hover:border-brand-light',
+                      o.id === selected?.id && 'border-brand ring-1 ring-brand',
+                    )}
                     onClick={() => select(o.id)}
                     role="button"
                     tabIndex={0}
@@ -186,9 +189,9 @@ export default function DirectoryPage() {
               <div className="thin-scroll overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-body">
                   <thead>
-                    <tr className="text-label uppercase text-foreground-muted">
+                    <tr className="bg-canvas text-label uppercase text-foreground-muted">
                       {['Owner', 'Phone', 'Units', 'KYC', 'Loan', 'RM'].map((h) => (
-                        <th key={h} className="border-b border-line px-4 py-2 font-medium">
+                        <th key={h} className="border-b border-line px-4 py-3 font-semibold">
                           {h}
                         </th>
                       ))}

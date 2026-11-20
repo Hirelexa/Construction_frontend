@@ -1,5 +1,5 @@
-import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
-import { cn } from '@shared/utils/cn'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { ModuleTabs } from '@shared/components'
 import CashFlowPage from './CashFlowPage'
 import InvoicesPage from './InvoicesPage'
 import ReconciliationPage from './ReconciliationPage'
@@ -13,26 +13,8 @@ const TABS = [
 /** Finance routes, mounted at /finance/* by the app. */
 export default function FinanceModule() {
   return (
-    <div className="flex flex-col gap-4">
-      <nav
-        aria-label="Finance sections"
-        className="inline-flex w-fit gap-1 rounded-full border border-line bg-surface p-[3px]"
-      >
-        {TABS.map(([label, to]) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              cn(
-                'rounded-full px-[14px] py-[6px] text-caption font-medium',
-                isActive ? 'bg-pale text-brand' : 'text-foreground-body',
-              )
-            }
-          >
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+    <div className="flex flex-col gap-5">
+      <ModuleTabs label="Finance sections" tabs={TABS} />
       <Routes>
         <Route index element={<Navigate to="invoices" replace />} />
         <Route path="invoices" element={<InvoicesPage />} />

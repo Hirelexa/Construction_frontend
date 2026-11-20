@@ -81,11 +81,7 @@ export default function InvoicesPage() {
         actions={
           <>
             <Button onClick={() => setMsOpen(true)}>Milestones</Button>
-            <Button
-              variant="primary"
-              className="bg-navy border-navy"
-              onClick={() => setRaiseOpen(true)}
-            >
+            <Button variant="primary" onClick={() => setRaiseOpen(true)}>
               <Plus size={14} className="mr-2" /> Raise invoice
             </Button>
           </>
@@ -120,7 +116,7 @@ export default function InvoicesPage() {
         />
       </Card>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
         <Card className="flex flex-col gap-3">
           <label className="relative block">
             <Search size={14} className="absolute top-[12px] left-3 text-foreground-muted" />
@@ -147,19 +143,23 @@ export default function InvoicesPage() {
                   onClick={() => setSelectedId(v.id)}
                   aria-pressed={v.id === selected?.id}
                   className={cn(
-                    'flex w-full items-start justify-between gap-3 rounded-control px-3 py-3 text-left',
-                    v.id === selected?.id ? 'bg-pale' : 'hover:bg-hover',
+                    'flex w-full flex-col gap-1 rounded-control border-l-[3px] px-3 py-3 text-left',
+                    v.id === selected?.id
+                      ? 'border-brand bg-pale'
+                      : 'border-transparent hover:bg-hover',
                   )}
                 >
-                  <span className="min-w-0">
-                    <span className="block text-subheading">{v.buyer}</span>
-                    <span className="block truncate text-caption text-foreground-muted">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-subheading">{v.buyer}</span>
+                    <span className="shrink-0 text-subheading tabular-nums">{inr(v.amount)}</span>
+                  </span>
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate text-caption text-foreground-muted">
                       {v.number} · {v.unit} · {dueNote(v)}
                     </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-subheading">{inr(v.amount)}</span>
-                    <Badge tone={STATUS_TONE[v.status]}>{v.status}</Badge>
+                    <span className="shrink-0">
+                      <Badge tone={STATUS_TONE[v.status]}>{v.status}</Badge>
+                    </span>
                   </span>
                 </button>
               </li>

@@ -112,7 +112,7 @@ function Notifications() {
           aria-label="Notifications"
           title="Notifications"
           onClick={toggle}
-          className="relative flex h-[38px] w-[38px] items-center justify-center rounded-control border border-line text-foreground-body hover:bg-hover"
+          className="relative flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-control border border-line text-foreground-body transition-colors hover:border-brand-light hover:bg-hover"
         >
           <Bell size={17} />
           <span className="absolute top-[8px] right-[9px] h-[7px] w-[7px] rounded-full bg-danger" />
@@ -152,7 +152,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
 
   return (
     <div className="min-h-screen bg-canvas font-sans">
-      <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
+      <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-line bg-surface/90 px-3 backdrop-blur-md sm:px-4">
         <Link to="/dashboard" aria-label="Bonsai housing" className="shrink-0">
           <img src={logo} alt="Bonsai housing" className="h-[34px] w-auto" />
         </Link>
@@ -163,7 +163,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
               type="button"
               aria-label="Project switcher"
               onClick={toggle}
-              className="flex items-center gap-2 rounded-control border border-line px-2 py-1 text-left"
+              className="flex cursor-pointer items-center gap-2 rounded-control border border-line px-2 py-1 text-left transition-colors hover:border-brand-light hover:bg-hover"
             >
               <span className="flex h-[28px] w-[28px] items-center justify-center rounded-control bg-pale text-tag text-brand">
                 {project.name.slice(0, 2).toUpperCase()}
@@ -194,7 +194,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
           type="button"
           onClick={() => setSearchOpen(true)}
           aria-label="Search or jump to"
-          className="flex h-[38px] w-[38px] items-center gap-2 rounded-control border border-line px-[11px] text-foreground-muted hover:bg-hover sm:w-[300px]"
+          className="flex h-[38px] w-[38px] cursor-pointer items-center gap-2 rounded-control border border-line bg-canvas/60 px-[11px] text-foreground-muted transition-colors hover:border-brand-light hover:bg-hover sm:w-[300px]"
         >
           <Search size={15} className="shrink-0" />
           <span className="hidden flex-1 text-left text-body sm:block">Search or jump to…</span>
@@ -205,8 +205,18 @@ export default function ProjectShell({ children }: PropsWithChildren) {
         <Notifications />
       </header>
       <div className="flex">
-        <aside className="no-scroll sticky top-[58px] flex h-[calc(100vh-58px)] w-[64px] shrink-0 flex-col items-center gap-1 overflow-y-auto bg-sidebar py-3 sm:w-[72px]">
-          <nav aria-label="Main navigation" className="flex flex-col items-center gap-1">
+        <aside
+          className={cn(
+            // phones: bottom tab bar
+            'no-scroll fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-sidebar/95 px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] backdrop-blur',
+            // tablet and up: left rail
+            'sm:sticky sm:top-[58px] sm:inset-x-auto sm:bottom-auto sm:h-[calc(100vh-58px)] sm:w-[76px] sm:shrink-0 sm:flex-col sm:items-center sm:gap-1 sm:overflow-y-auto sm:border-t-0 sm:border-r sm:bg-sidebar sm:px-0 sm:py-3 sm:backdrop-blur-none',
+          )}
+        >
+          <nav
+            aria-label="Main navigation"
+            className="flex w-full justify-around sm:flex-col sm:items-center sm:justify-start sm:gap-1"
+          >
             {railItems.map((item) => {
               const on = pathname.startsWith(item.match)
               const Icon = item.icon
@@ -216,21 +226,25 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                   to={item.to}
                   aria-current={on ? 'page' : undefined}
                   className={cn(
-                    'flex w-[56px] flex-col items-center gap-[3px] rounded-card py-[9px] text-[10.5px] font-medium sm:w-[60px]',
-                    on ? 'bg-sidebar-active text-white' : 'text-sidebar-text hover:bg-white/10',
+                    'flex min-w-0 flex-1 flex-col items-center gap-[3px] rounded-[10px] py-[7px] text-[10.5px] font-medium transition-colors duration-150 sm:w-[62px] sm:flex-none sm:py-[9px]',
+                    on
+                      ? 'bg-sidebar-active text-white shadow-[0_4px_10px_-4px_rgb(79_138_54/0.6)]'
+                      : 'text-sidebar-text hover:bg-white/80 hover:text-brand',
                   )}
                 >
-                  <Icon size={18} aria-hidden="true" />
+                  <Icon size={18} aria-hidden="true" strokeWidth={on ? 2.2 : 1.9} />
                   {item.label}
                 </Link>
               )
             })}
           </nav>
-          <div className="mt-auto">
+          <div className="mt-auto hidden sm:block">
             <Avatar name="Praveena K" size={34} className="bg-info-soft text-info" />
           </div>
         </aside>
-        <main className="min-w-0 flex-1 px-4 pt-5 pb-8 sm:px-6 sm:pt-6 lg:px-8">{children}</main>
+        <main className="min-w-0 flex-1 px-4 pt-5 pb-24 sm:px-6 sm:pt-6 sm:pb-10 lg:px-8">
+          <div className="mx-auto w-full max-w-[1520px]">{children}</div>
+        </main>
       </div>
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>

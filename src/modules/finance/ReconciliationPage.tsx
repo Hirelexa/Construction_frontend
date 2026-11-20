@@ -139,17 +139,20 @@ export default function ReconciliationPage() {
             ]}
           />
         </div>
-        <div className="mt-4 hidden grid-cols-[1fr_36px_1fr_150px] gap-3 text-eyebrow uppercase text-foreground-muted lg:grid">
+        <div className="mt-5 hidden grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)_200px] gap-3 border-b border-line pb-2 text-eyebrow uppercase text-foreground-muted lg:grid">
           <span>Bank statement</span>
           <span />
           <span>Our books</span>
-          <span />
+          <span className="text-right">Action</span>
         </div>
-        <ul className="mt-2 flex flex-col gap-3" aria-label="Reconciliation lines">
+        <ul className="mt-3 flex flex-col gap-3" aria-label="Reconciliation lines">
           {lines.map((l) => {
             const matched = l.state === 'matched'
             return (
-              <li key={l.id} className="grid items-center gap-3 lg:grid-cols-[1fr_36px_1fr_150px]">
+              <li
+                key={l.id}
+                className="grid items-center gap-3 lg:grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)_200px]"
+              >
                 <BankCard line={l} />
                 <span
                   className={cn(
@@ -176,19 +179,19 @@ export default function ReconciliationPage() {
                 ) : (
                   <Empty text={l.suggestion?.label ?? 'Nothing in books'} />
                 )}
-                <div className="flex gap-2 lg:justify-end">
+                <div className="flex gap-2 whitespace-nowrap lg:justify-end">
                   {l.proposed ? (
                     <>
                       <Button
                         variant="primary"
-                        className="h-[32px] px-[12px]"
+                        className="h-[34px] px-[14px]"
                         disabled={recon.closed}
                         onClick={() => (acceptMatch(l.id), toast('Match confirmed'))}
                       >
                         Match
                       </Button>
                       <Button
-                        className="h-[32px] border-transparent px-[10px]"
+                        className="h-[34px] px-[12px]"
                         disabled={recon.closed}
                         onClick={() => (rejectMatch(l.id), toast('Marked as not a match'))}
                       >
@@ -197,7 +200,7 @@ export default function ReconciliationPage() {
                     </>
                   ) : l.state === 'review' ? (
                     <Button
-                      className="h-[32px] px-[12px]"
+                      className="h-[34px] w-full px-[12px] lg:w-[150px]"
                       disabled={recon.closed}
                       onClick={() => act(l)}
                     >
@@ -212,7 +215,10 @@ export default function ReconciliationPage() {
           })}
           {showBookOnly &&
             recon.bookOnly.map((k) => (
-              <li key={k.id} className="grid items-center gap-3 lg:grid-cols-[1fr_36px_1fr_150px]">
+              <li
+                key={k.id}
+                className="grid items-center gap-3 lg:grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)_200px]"
+              >
                 <Empty text="Not on statement yet" />
                 <span className="hidden h-[30px] w-[30px] items-center justify-center justify-self-center rounded-full bg-warning-soft text-warning lg:flex">
                   <Unlink size={14} />
@@ -228,7 +234,7 @@ export default function ReconciliationPage() {
                     </div>
                   </div>
                 </div>
-                <div className="lg:text-right">
+                <div className="whitespace-nowrap lg:text-right">
                   <Badge tone="warning">{k.kind}</Badge>
                 </div>
               </li>
@@ -245,7 +251,10 @@ export default function ReconciliationPage() {
         </p>
       </Card>
 
-      <section className="rounded-card bg-navy p-5 text-white" aria-label="Reconciliation summary">
+      <section
+        className="rounded-card bg-navy p-5 text-navy-ink"
+        aria-label="Reconciliation summary"
+      >
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(11,auto)] sm:items-end sm:gap-3">
           {[
             ['Books', inr(s.books)],
@@ -261,19 +270,19 @@ export default function ReconciliationPage() {
             ['Bank statement', inr(recon.statementBalance)],
           ].map(([label, value], i) =>
             value === '' ? (
-              <span key={i} className="hidden pb-1 text-[18px] text-white/60 sm:block">
+              <span key={i} className="hidden pb-1 text-[18px] text-navy-ink/60 sm:block">
                 {label}
               </span>
             ) : (
               <div key={i}>
-                <div className="text-caption text-white/60">{label}</div>
+                <div className="text-caption text-navy-ink/60">{label}</div>
                 <div className="text-subheading">{value}</div>
               </div>
             ),
           )}
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-caption text-white/70">
+          <p className="text-caption text-navy-ink/70">
             {recon.closed
               ? `${monthName} is closed. Entries are locked.`
               : open
@@ -293,7 +302,7 @@ export default function ReconciliationPage() {
               type="button"
               disabled={!canClose}
               onClick={() => (closeMonth(), toast(`${monthName} closed`))}
-              className="h-[38px] rounded-control bg-white/15 px-4 text-button text-white disabled:cursor-not-allowed disabled:opacity-60 enabled:bg-brand"
+              className="h-[38px] rounded-control bg-navy-ink/10 px-4 text-button text-navy-ink/60 disabled:cursor-not-allowed enabled:bg-brand enabled:text-white"
             >
               {recon.closed ? `${monthName} closed` : `Close ${monthName}`}
             </button>

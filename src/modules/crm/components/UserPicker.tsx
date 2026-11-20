@@ -24,10 +24,10 @@ export default function UserPicker({
           type="button"
           onClick={toggle}
           aria-label={placeholder}
-          className="inline-flex items-center gap-1 text-body"
+          className="-mx-1 inline-flex items-center gap-1 rounded-control px-1 py-[2px] text-left text-body whitespace-nowrap hover:bg-neutral-soft"
         >
           {current ? current.name : <span className="text-foreground-muted">{placeholder}</span>}
-          <ChevronDown size={14} />
+          <ChevronDown size={14} className="shrink-0 text-foreground-muted" />
         </button>
       )}
     >

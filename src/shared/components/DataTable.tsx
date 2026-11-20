@@ -54,10 +54,10 @@ export default function DataTable<T>({
   return (
     <div className="thin-scroll max-h-[70vh] overflow-auto rounded-card border border-line bg-surface">
       <table className="w-full border-collapse text-body">
-        <thead className="sticky top-0 z-20 bg-surface text-left text-label text-foreground-muted">
-          <tr className="border-b border-line">
+        <thead className="sticky top-0 z-20 bg-canvas text-left text-label text-foreground-muted shadow-[inset_0_-1px_0_var(--color-line)]">
+          <tr>
             {selectable && (
-              <th className="sticky left-0 z-30 w-[40px] bg-surface px-3 py-2">
+              <th className="sticky left-0 z-30 w-[44px] bg-canvas px-4 py-3">
                 <Checkbox aria-label="Select page" checked={allOn} onChange={toggleAll} />
               </th>
             )}
@@ -66,9 +66,9 @@ export default function DataTable<T>({
                 key={c.id}
                 style={{ minWidth: widths[c.id] ?? c.width ?? 140, width: widths[c.id] }}
                 className={cn(
-                  'relative whitespace-nowrap px-3 py-2 font-medium',
-                  i === 0 && 'sticky z-30 bg-surface',
-                  i === 0 && (selectable ? 'left-[40px]' : 'left-0'),
+                  'relative whitespace-nowrap px-3 py-3 font-semibold tracking-[0.02em]',
+                  i === 0 && 'sticky z-30 bg-canvas',
+                  i === 0 && (selectable ? 'left-[44px]' : 'left-0'),
                 )}
               >
                 {c.header}
@@ -78,7 +78,7 @@ export default function DataTable<T>({
                   aria-label={`Resize ${c.header}`}
                   title="Drag to resize"
                   onMouseDown={(e) => startResize(c.id, widths[c.id] ?? c.width ?? 140, e)}
-                  className="absolute top-0 right-0 h-full w-[6px] cursor-col-resize hover:bg-line-input"
+                  className="absolute top-[25%] right-0 h-1/2 w-[5px] cursor-col-resize rounded-full transition-colors hover:bg-brand-light"
                 />
               </th>
             ))}
@@ -87,10 +87,18 @@ export default function DataTable<T>({
         <tbody>
           {rows.map((row) => {
             const k = rowKey(row)
+            const isOn = !!selected?.has(k)
+            const cellBg = isOn ? 'sticky bg-pale' : stickyBg
             return (
-              <tr key={k} className="group border-b border-line last:border-0 hover:bg-hover">
+              <tr
+                key={k}
+                className={cn(
+                  'group border-b border-line transition-colors duration-100 last:border-0',
+                  isOn ? 'bg-pale' : 'hover:bg-hover',
+                )}
+              >
                 {selectable && (
-                  <td className={cn(stickyBg, 'left-0 z-10 px-3 py-2')}>
+                  <td className={cn(cellBg, 'left-0 z-10 px-4 py-3')}>
                     <Checkbox
                       aria-label={`Select row ${k}`}
                       checked={selected.has(k)}
@@ -102,10 +110,10 @@ export default function DataTable<T>({
                   <td
                     key={c.id}
                     className={cn(
-                      'px-3 py-2 align-middle text-foreground-body',
-                      i === 0 && stickyBg,
-                      i === 0 && 'z-10',
-                      i === 0 && (selectable ? 'left-[40px]' : 'left-0'),
+                      'px-3 py-3 align-middle text-foreground-body',
+                      i === 0 && cellBg,
+                      i === 0 && 'z-10 font-medium text-foreground-ink',
+                      i === 0 && (selectable ? 'left-[44px]' : 'left-0'),
                     )}
                   >
                     {c.render(row)}

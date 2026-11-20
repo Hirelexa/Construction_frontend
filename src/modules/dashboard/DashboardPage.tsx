@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Calendar, ChevronDown, Phone, Send, Landmark } from 'lucide-react'
 import {
@@ -10,8 +10,6 @@ import {
   Modal,
   PageHeader,
   Popover,
-  ProgressBar,
-  StackedBar,
   useToast,
 } from '@shared/components'
 import { useDataset } from '@shared/data/store'
@@ -25,10 +23,14 @@ import {
   reconSummary,
   towerStats,
   unitCounts,
+  UNIT_STATUS_LABEL,
   type InvoiceView,
 } from '@shared/data/selectors'
 import { fmtDay, fmtDayYear, inrShort, pct, inr } from '@shared/utils/format'
 import { useProject } from '@shared/project/project'
+import { cn } from '@shared/utils/cn'
+import { AgingBar, CashBridge, Funnel, Ring, Skyline, StatusDonut, StatusLegend } from './charts'
+import { STATUS_FILL, STATUS_ORDER } from './chartColors'
 
 type ChannelGroup = 'all' | 'physical' | 'digital'
 const GROUPS: { id: ChannelGroup; label: string; note: string }[] = [
@@ -37,19 +39,37 @@ const GROUPS: { id: ChannelGroup; label: string; note: string }[] = [
   { id: 'digital', label: 'Digital marketing', note: 'digital marketing' },
 ]
 
-const greeting = () => {
-  const h = new Date().getHours()
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+const longDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
+/** Shared card header so every card's eyebrow, title and action sit on the same lines. */
+function CardHead({
+  eyebrow,
+  title,
+  action,
+}: {
+  eyebrow: string
+  title: string
+  action?: ReactNode
+}) {
+  return (
+    <div className="flex min-h-[44px] items-start justify-between gap-3">
+      <div>
+        <div className="text-eyebrow uppercase text-foreground-muted">{eyebrow}</div>
+        <h3 className="mt-[2px] text-heading text-foreground-ink">{title}</h3>
+      </div>
+      {action}
+    </div>
+  )
 }
 
-const weekday = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`)
-    .toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
-    .toUpperCase()
-
-function Eyebrow({ children }: { children: string }) {
-  return <div className="text-eyebrow uppercase text-foreground-muted">{children}</div>
-}
+const smallBtn = 'h-[30px] px-[10px] text-caption'
 
 function Remind({ row }: { row: InvoiceView }) {
   const toast = useToast()
@@ -159,28 +179,16 @@ export default function DashboardPage() {
     },
   ]
 
-  const tile = (label: string, value: string, bar: number, note: string, color: string) => (
-    <div>
-      <div className="flex items-center justify-between text-caption">
-        <span className="text-white/80">{label}</span>
-        <span className="font-semibold text-white">{value}</span>
-      </div>
-      <div className="mt-2 h-[6px] rounded-full bg-white/15">
-        <div
-          className={`h-full rounded-full ${color}`}
-          style={{ width: `${Math.min(100, bar)}%` }}
-        />
-      </div>
-      <div className="mt-1 text-tag font-normal text-white/60">{note}</div>
-    </div>
+  const tile = (label: string, value: number, note: string, color: string, scaleMax = 100) => (
+    <Ring value={value} label={label} note={note} color={color} scaleMax={scaleMax} />
   )
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow="Dashboard"
-        title={`${greeting()}, Praveena`}
-        subtitle={`Here is how ${project.name} is doing today.`}
+        eyebrow={`${project.name} · Project overview`}
+        title="Welcome back, Praveena"
+        subtitle={`Your summary of sales, collections and site activity for ${longDate(d.today)}.`}
         actions={
           <Button onClick={() => setShare(true)}>
             <Send size={14} className="mr-2" /> Share update
@@ -188,117 +196,145 @@ export default function DashboardPage() {
         }
       />
 
-      <section className="grid gap-6 rounded-card bg-navy p-6 text-white lg:grid-cols-[1.1fr_1fr]">
-        <div>
-          <div className="text-eyebrow uppercase text-white/60">
-            {project.name} · {weekday(d.today)} {fmtDayYear(d.today).toUpperCase()}
+      <section
+        aria-label="Project snapshot"
+        className="relative overflow-hidden rounded-card border border-[#d6e6c8] bg-navy text-navy-ink"
+      >
+        {/* faint blueprint grid — the site-plan texture behind the snapshot */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.35]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgb(79 138 54 / 0.12) 1px, transparent 1px), linear-gradient(to bottom, rgb(79 138 54 / 0.12) 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+          }}
+        />
+        <div className="relative grid grid-cols-1 items-center gap-8 p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,430px)] lg:p-8">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-eyebrow uppercase text-navy-ink/70 ring-1 ring-navy-ink/10">
+              <span className="h-[6px] w-[6px] rounded-full bg-brand" />
+              Project snapshot · {project.name}
+            </div>
+            <h2 className="mt-3 text-[30px] leading-[36px] font-semibold tracking-[-0.02em]">
+              {soldPct}% sold · {collectedPct}% collected
+            </h2>
+            <p className="mt-2 max-w-[460px] text-body text-navy-ink/75">
+              {sold} of {d.units.length} flats are sold. Of the {inrShort(totals.invoiced)} invoiced
+              since June, {inrShort(totals.received)} has been received.
+            </p>
+            <div className="mt-6 grid grid-cols-1 gap-4 rounded-card bg-white/60 p-4 ring-1 ring-white sm:grid-cols-3">
+              {tile(
+                'Flats sold',
+                soldPct,
+                `${sold} of ${d.units.length} · ${counts.open} open`,
+                'var(--color-chart-registered)',
+              )}
+              {tile(
+                'Collected',
+                collectedPct,
+                `${inrShort(totals.pending)} pending`,
+                'var(--color-brand)',
+              )}
+              {tile(
+                'Lead to booking',
+                leadToBooking,
+                `${month.bookings} of ${month.leads} this month`,
+                'var(--color-chart-booked)',
+                25,
+              )}
+            </div>
           </div>
-          <h2 className="mt-2 text-[30px] leading-[36px] font-semibold">
-            {soldPct}% sold, {collectedPct}% collected.
-          </h2>
-          <p className="mt-2 max-w-[420px] text-body text-white/75">
-            {sold} of {d.units.length} flats are sold. Of the {inrShort(totals.invoiced)} invoiced
-            since June, {inrShort(totals.received)} is in the bank.
-          </p>
-        </div>
-        <div className="grid gap-4 self-center sm:grid-cols-3">
-          {tile(
-            'Flats sold',
-            `${sold} / ${d.units.length}`,
-            soldPct,
-            `${counts.open + counts.not_released + counts.hold} unsold, ${counts.open} open`,
-            'bg-brand',
-          )}
-          {tile(
-            'Collected',
-            `${collectedPct}%`,
-            collectedPct,
-            `${inrShort(totals.pending)} pending`,
-            'bg-mint',
-          )}
-          {tile(
-            'Lead to booking',
-            `${leadToBooking}%`,
-            leadToBooking * 4,
-            `${month.bookings} of ${month.leads} this month`,
-            'bg-peach',
-          )}
+          <figure className="flex flex-col items-center gap-3">
+            <Skyline units={d.units} />
+            <StatusLegend className="justify-center" />
+            <figcaption className="sr-only">
+              Each cell is one flat; colour shows its status. Hover a cell for the flat number.
+            </figcaption>
+          </figure>
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card>
-          <div className="flex items-start justify-between">
-            <div>
-              <Eyebrow>This month</Eyebrow>
-              <h3 className="text-heading">Lead to booking</h3>
-            </div>
-            <Popover
-              align="right"
-              trigger={({ toggle }) => (
-                <Button className="h-[30px] px-[10px] text-caption" onClick={toggle}>
-                  {group === 'all' ? 'By channel' : picked.label}
-                  <ChevronDown size={12} className="ml-1" />
-                </Button>
-              )}
-            >
-              {(close) => (
-                <>
-                  {GROUPS.map((g) => (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="flex flex-col">
+          <CardHead
+            eyebrow="This month"
+            title="Lead to booking"
+            action={
+              <Popover
+                align="right"
+                trigger={({ toggle }) => (
+                  <Button className={smallBtn} onClick={toggle}>
+                    {group === 'all' ? 'By channel' : picked.label}
+                    <ChevronDown size={12} className="ml-1" />
+                  </Button>
+                )}
+              >
+                {(close) => (
+                  <>
+                    {GROUPS.map((g) => (
+                      <MenuItem
+                        key={g.id}
+                        onClick={() => {
+                          setGroup(g.id)
+                          close()
+                        }}
+                      >
+                        {g.label}
+                      </MenuItem>
+                    ))}
                     <MenuItem
-                      key={g.id}
                       onClick={() => {
-                        setGroup(g.id)
                         close()
+                        navigate('/marketing')
                       }}
                     >
-                      {g.label}
+                      Open marketing
                     </MenuItem>
-                  ))}
-                  <MenuItem
-                    onClick={() => {
-                      close()
-                      navigate('/marketing')
-                    }}
-                  >
-                    Open marketing
-                  </MenuItem>
-                </>
-              )}
-            </Popover>
-          </div>
-          <div className="mt-4 flex flex-col gap-4">
-            {bars.map((b) => (
-              <div
-                key={b.label}
-                className="grid grid-cols-[80px_1fr_40px] items-center gap-3 text-body"
-              >
-                <span>{b.label}</span>
-                <div>
-                  <ProgressBar
-                    value={shown.leads ? (b.value / shown.leads) * 100 : 0}
-                    tone="brand"
-                    className="h-[14px]"
-                  />
-                  <div className="mt-1 text-tag font-normal text-foreground-muted">{b.note}</div>
-                </div>
-                <span className="text-right text-subheading">{b.value}</span>
-              </div>
-            ))}
+                  </>
+                )}
+              </Popover>
+            }
+          />
+          <div className="mt-4 flex flex-1 flex-col">
+            <Funnel stages={bars.map(({ label, value, note }) => ({ label, value, note }))} />
           </div>
         </Card>
 
-        <Card>
-          <Eyebrow>Your day</Eyebrow>
-          <h3 className="text-heading">Today</h3>
-          <ul className="mt-3 flex flex-col">
+        <Card className="flex flex-col">
+          <CardHead
+            eyebrow="Your day"
+            title="Today's schedule"
+            action={
+              <span className="rounded-full bg-pale px-[10px] py-[3px] text-tag text-brand">
+                {agenda.length} items
+              </span>
+            }
+          />
+          <ol className="relative mt-3 flex flex-col">
+            {/* the day's spine */}
+            <span
+              aria-hidden="true"
+              className="absolute top-3 bottom-3 left-[61px] w-px bg-line-input"
+            />
             {agenda.map((a) => (
               <li
                 key={a.time}
-                className="grid grid-cols-[44px_32px_1fr] items-center gap-2 border-t border-line py-[10px] first:border-t-0"
+                className="relative grid grid-cols-[46px_32px_minmax(0,1fr)] items-start gap-3 py-[10px]"
               >
-                <span className="text-body text-foreground-muted">{a.time}</span>
-                <span className="flex h-[28px] w-[28px] items-center justify-center rounded-control bg-pale text-brand">
+                <span className="pt-[6px] text-caption font-semibold tabular-nums text-foreground-muted">
+                  {a.time}
+                </span>
+                <span
+                  className={cn(
+                    'relative z-10 flex h-[32px] w-[32px] items-center justify-center rounded-full ring-4 ring-surface',
+                    a.icon === 'call'
+                      ? 'bg-warning-soft text-warning'
+                      : a.icon === 'bank'
+                        ? 'bg-info-soft text-info'
+                        : 'bg-pale text-brand',
+                  )}
+                >
                   {a.icon === 'visit' ? (
                     <Calendar size={14} />
                   ) : a.icon === 'call' ? (
@@ -307,141 +343,162 @@ export default function DashboardPage() {
                     <Landmark size={14} />
                   )}
                 </span>
-                <span>
-                  <span className="block text-subheading">{a.title}</span>
-                  <span className="block text-caption text-foreground-muted">{a.sub}</span>
+                <span className="min-w-0 rounded-control px-2 py-1 transition-colors hover:bg-hover">
+                  <span className="block truncate text-subheading">{a.title}</span>
+                  <span className="block truncate text-caption text-foreground-muted">{a.sub}</span>
                 </span>
               </li>
             ))}
-          </ul>
+          </ol>
         </Card>
 
-        <Card>
-          <div className="flex items-start justify-between">
+        <Card className="flex flex-col">
+          <CardHead
+            eyebrow="Project to date"
+            title="Cash in hand"
+            action={
+              <Link to="/finance/cash-flow">
+                <Button className={smallBtn}>Money map</Button>
+              </Link>
+            }
+          />
+          <div className="mt-3 flex items-end justify-between gap-3">
             <div>
-              <Eyebrow>Project to date</Eyebrow>
-              <h3 className="text-heading">Cash in hand</h3>
+              <div className="text-stat tabular-nums text-foreground-ink">
+                {inrShort(cash.cashInHand)}
+              </div>
+              <div className="text-caption text-foreground-muted">Invested + inflow − outflow</div>
             </div>
-            <Link to="/finance/cash-flow">
-              <Button className="h-[30px] px-[10px] text-caption">Money map</Button>
-            </Link>
-          </div>
-          <div className="mt-3 text-[32px] leading-[38px] font-semibold">
-            {inrShort(cash.cashInHand)}
-          </div>
-          <div className="text-caption text-foreground-muted">Invested + inflow − outflow</div>
-          <hr className="my-3 border-line" />
-          <div className="grid grid-cols-2 gap-3 text-body">
-            <div>
-              <div className="text-caption text-foreground-muted">Invested</div>
-              <div className="text-subheading">{inrShort(cash.invested)}</div>
-            </div>
-            <div>
-              <div className="text-caption text-foreground-muted">Inflow</div>
-              <div className="text-subheading text-success">{inrShort(cash.inflow)}</div>
-            </div>
-            <div>
-              <div className="text-caption text-foreground-muted">Outflow</div>
-              <div className="text-subheading">{inrShort(cash.outflow)}</div>
-            </div>
-            <div>
-              <div className="text-caption text-foreground-muted">Net this month</div>
+            <div className="text-right">
+              <div className="text-tag font-normal text-foreground-muted">Net this month</div>
               <div
-                className={`text-subheading ${netThisMonth >= 0 ? 'text-success' : 'text-danger'}`}
+                className={cn(
+                  'inline-flex items-center rounded-full px-[10px] py-[3px] text-caption font-semibold tabular-nums',
+                  netThisMonth >= 0 ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger',
+                )}
               >
-                {netThisMonth >= 0 ? '+' : '−'}
+                {netThisMonth >= 0 ? '▲ +' : '▼ −'}
                 {inrShort(Math.abs(netThisMonth))}
               </div>
             </div>
           </div>
+          <div className="mt-auto pt-4">
+            <CashBridge
+              invested={cash.invested}
+              inflow={cash.inflow}
+              outflow={cash.outflow}
+              cash={cash.cashInHand}
+              fmt={(n) => inrShort(n)}
+            />
+          </div>
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-        <Card>
-          <div className="flex items-start justify-between">
-            <div>
-              <Eyebrow>Inventory</Eyebrow>
-              <h3 className="text-heading">Availability by tower</h3>
-            </div>
-            <Link to="/inventory">
-              <Button className="h-[30px] px-[10px] text-caption">Elevations</Button>
-            </Link>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="flex flex-col">
+          <CardHead
+            eyebrow="Inventory"
+            title="Availability by tower"
+            action={
+              <Link to="/inventory">
+                <Button className={smallBtn}>Elevations</Button>
+              </Link>
+            }
+          />
+          <div className="mt-4 flex items-center gap-5">
+            <StatusDonut counts={counts} total={d.units.length} />
+            <ul className="flex min-w-0 flex-1 flex-col gap-[7px] text-caption">
+              {STATUS_ORDER.map((s) => (
+                <li key={s} className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-[10px] w-[10px] shrink-0 rounded-[3px] ring-1 ring-black/5"
+                    style={{ background: STATUS_FILL[s] }}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-foreground-body">
+                    {UNIT_STATUS_LABEL[s]}
+                  </span>
+                  <span className="font-semibold tabular-nums text-foreground-ink">
+                    {counts[s]}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="mt-4 flex flex-col gap-3">
+          <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
             {towers.map((t) => (
               <div
                 key={t.tower}
-                className="grid grid-cols-[64px_1fr_110px] items-center gap-3 text-body"
+                className="grid grid-cols-[62px_minmax(0,1fr)_56px] items-center gap-3"
               >
-                <span>Tower {t.tower}</span>
-                <StackedBar
-                  segments={[
-                    { value: t.counts.registered, className: 'bg-lavender', label: 'Registered' },
-                    { value: t.counts.booked, className: 'bg-teal', label: 'Booked' },
-                    { value: t.counts.hold, className: 'bg-peach', label: 'On hold' },
-                    { value: t.counts.open, className: 'bg-mint', label: 'Open for booking' },
-                    {
-                      value: t.counts.not_released,
-                      className: 'bg-grid-off',
-                      label: 'Not released',
-                    },
-                  ]}
-                />
-                <span className="text-right text-caption text-foreground-muted">
-                  {t.counts.open} open · {t.flats} flats
+                <span className="text-caption font-semibold text-foreground-ink">
+                  Tower {t.tower}
+                </span>
+                <div
+                  className="flex h-[10px] gap-[2px] overflow-hidden rounded-full"
+                  role="img"
+                  aria-label={`Tower ${t.tower}: ${STATUS_ORDER.map((s) => `${t.counts[s]} ${UNIT_STATUS_LABEL[s]}`).join(', ')}`}
+                >
+                  {STATUS_ORDER.filter((s) => t.counts[s] > 0).map((s) => (
+                    <span
+                      key={s}
+                      title={`${UNIT_STATUS_LABEL[s]}: ${t.counts[s]}`}
+                      style={{ flexGrow: t.counts[s], background: STATUS_FILL[s] }}
+                    />
+                  ))}
+                </div>
+                <span className="text-right text-tag font-normal tabular-nums text-foreground-muted">
+                  {t.counts.open} open
                 </span>
               </div>
             ))}
           </div>
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-caption text-foreground-muted">
-            {[
-              ['bg-lavender', 'Registered'],
-              ['bg-teal', 'Booked'],
-              ['bg-peach', 'On hold'],
-              ['bg-mint', 'Open for booking'],
-              ['bg-grid-off', 'Not released'],
-            ].map(([c, l]) => (
-              <span key={l} className="flex items-center gap-[6px]">
-                <span className={`h-[9px] w-[9px] rounded-full ${c}`} />
-                {l}
-              </span>
-            ))}
-          </div>
         </Card>
 
-        <Card>
-          <div className="flex items-start justify-between">
-            <div>
-              <Eyebrow>Finance</Eyebrow>
-              <h3 className="text-heading">Collections to chase</h3>
-            </div>
-            <Link to="/finance/invoices">
-              <Button className="h-[30px] px-[10px] text-caption">All invoices</Button>
-            </Link>
-          </div>
-          <ul className="mt-2 flex flex-col">
+        <Card className="flex flex-col lg:col-span-2">
+          <CardHead
+            eyebrow="Finance"
+            title="Collections to chase"
+            action={
+              <Link to="/finance/invoices">
+                <Button className={smallBtn}>All invoices</Button>
+              </Link>
+            }
+          />
+          <ul className="mt-3 flex flex-col">
             {chase.map((r) => (
               <li
                 key={r.id}
-                className="flex items-center gap-3 border-t border-line py-[10px] first:border-t-0"
+                className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 border-t border-line py-3 first:border-t-0 first:pt-1 sm:grid-cols-[32px_minmax(0,1fr)_140px_120px_auto]"
               >
                 <Avatar name={r.buyer} size={32} className="bg-pale text-brand" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0">
                   <div className="truncate text-subheading">{r.buyer}</div>
                   <div className="truncate text-caption text-foreground-muted">
                     {r.unit} · {r.milestone}
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-subheading">{inr(r.balance)}</div>
+                  <div className="text-subheading tabular-nums">{inr(r.balance)}</div>
+                  <div className="sm:hidden">
+                    {r.status === 'Overdue' ? (
+                      <Badge tone="danger">{r.daysLate} days late</Badge>
+                    ) : (
+                      <Badge tone="warning">Due {fmtDay(r.dueOn)}</Badge>
+                    )}
+                  </div>
+                </div>
+                <div className="hidden flex-col items-end gap-[6px] sm:flex">
                   {r.status === 'Overdue' ? (
                     <Badge tone="danger">{r.daysLate} days late</Badge>
                   ) : (
                     <Badge tone="warning">Due {fmtDay(r.dueOn)}</Badge>
                   )}
+                  {r.daysLate > 0 && <AgingBar days={r.daysLate} />}
                 </div>
-                <Remind row={r} />
+                <div className="hidden sm:block">
+                  <Remind row={r} />
+                </div>
               </li>
             ))}
             {chase.length === 0 && (

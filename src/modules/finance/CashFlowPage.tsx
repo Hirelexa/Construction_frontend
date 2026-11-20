@@ -53,13 +53,17 @@ const Strip = ({
   dark?: boolean
 }) => (
   <div
-    className={`rounded-card border p-4 ${dark ? 'border-navy bg-navy text-white' : 'border-line bg-surface'}`}
+    className={`rounded-card border p-4 ${dark ? 'border-navy bg-navy text-navy-ink' : 'border-line bg-surface'}`}
   >
-    <div className={`text-eyebrow uppercase ${dark ? 'text-white/60' : 'text-foreground-muted'}`}>
+    <div
+      className={`text-eyebrow uppercase ${dark ? 'text-navy-ink/60' : 'text-foreground-muted'}`}
+    >
       {label}
     </div>
     <div className="mt-1 text-[26px] leading-[32px] font-semibold">{value}</div>
-    <div className={`text-caption ${dark ? 'text-white/70' : 'text-foreground-muted'}`}>{note}</div>
+    <div className={`text-caption ${dark ? 'text-navy-ink/70' : 'text-foreground-muted'}`}>
+      {note}
+    </div>
   </div>
 )
 const Op = ({ children }: { children: string }) => (
@@ -91,7 +95,7 @@ function quarterly(months: readonly MonthlyCash[]): Group[] {
 }
 
 function CashChart({ groups }: { groups: readonly Group[] }) {
-  const W = 640
+  const W = 860
   const H = 320
   const mid = 150
   const maxUp = Math.max(1, ...groups.map((g) => Math.max(g.investment, g.moneyIn)))
@@ -195,8 +199,8 @@ function Waterfall({
 }: {
   rows: { label: string; value: number; kind: 'total' | 'cost' | 'subtotal' | 'profit' }[]
 }) {
-  const W = 640
-  const H = 260
+  const W = 1200
+  const H = 240
   const base = 30
   const max = Math.max(...rows.map((r) => Math.abs(r.value)), 1)
   const slot = (W - 20) / rows.length
@@ -211,13 +215,13 @@ function Waterfall({
       viewBox={`0 0 ${W} ${H + base}`}
       role="img"
       aria-label="Profit and loss waterfall"
-      className="w-full"
+      className="w-full max-h-[340px]"
     >
       <line x1="10" x2={W - 10} y1={H} y2={H} stroke="var(--color-line-input)" />
       {rows.map((r, i) => {
         const h = Math.max(3, (Math.abs(r.value) / max) * (H - 50))
-        const x = 10 + slot * i + slot * 0.18
-        const w = slot * 0.64
+        const w = Math.min(slot * 0.5, 72)
+        const x = 10 + slot * i + (slot - w) / 2
         const y = r.kind === 'cost' ? H - h : H - h
         return (
           <g key={r.label}>
@@ -330,7 +334,7 @@ export default function CashFlowPage() {
         .
       </p>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card>
           <div className="flex items-start justify-between gap-3">
             <div>

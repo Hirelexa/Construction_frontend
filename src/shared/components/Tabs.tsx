@@ -26,7 +26,9 @@ export default function Tabs({
       aria-label={label}
       className={cn(
         'flex gap-2',
-        pill ? 'flex-wrap' : 'thin-scroll overflow-x-auto border-b border-line',
+        pill
+          ? 'no-scroll -mx-4 overflow-x-auto px-4 pb-[2px] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0'
+          : 'thin-scroll overflow-x-auto border-b border-line',
       )}
     >
       {items.map((t) => {
@@ -40,19 +42,19 @@ export default function Tabs({
             title={t.label}
             onClick={() => onChange(t.id)}
             className={cn(
-              'inline-flex max-w-[180px] shrink-0 items-center gap-2 text-button',
+              'inline-flex max-w-[200px] shrink-0 cursor-pointer items-center gap-2 text-button whitespace-nowrap transition-colors duration-150',
               pill
                 ? cn(
                     'h-[32px] rounded-full border px-[12px]',
                     on
-                      ? 'border-sidebar bg-sidebar text-white'
-                      : 'border-line-button bg-surface text-foreground-ink',
+                      ? 'border-brand bg-pale text-brand font-semibold'
+                      : 'border-line-button bg-surface text-foreground-body hover:border-brand-light hover:bg-hover',
                   )
                 : cn(
-                    'h-[40px] border-b-2 px-[12px]',
+                    '-mb-px h-[40px] border-b-2 px-[12px]',
                     on
-                      ? 'border-brand font-semibold text-foreground-ink'
-                      : 'border-transparent text-foreground-muted',
+                      ? 'border-brand font-semibold text-brand'
+                      : 'border-transparent text-foreground-muted hover:text-foreground-ink',
                   ),
             )}
           >

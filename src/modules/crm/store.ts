@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { getProjectId, resetProject, SEED_PROJECT_ID, setProject, useProject } from '@shared/project/project'
+import {
+  getProjectId,
+  resetProject,
+  SEED_PROJECT_ID,
+  setProject,
+  useProject,
+} from '@shared/project/project'
 import { createSeed, type Db } from './seed'
 
 /**

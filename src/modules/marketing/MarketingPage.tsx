@@ -42,17 +42,17 @@ const STAGE_TONE: Record<LeadStage, BadgeTone> = {
 
 function ChannelCard({ s, max }: { s: ChannelStat; max: number }) {
   return (
-    <Card className="flex flex-col gap-2">
+    <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="truncate text-subheading">{s.channel.name}</h3>
         <Badge tone={STATE_TONE[s.channel.state]}>{s.channel.state}</Badge>
       </div>
       <div>
-        <span className="text-[28px] leading-[32px] font-semibold">{s.leads}</span>{' '}
+        <span className="text-[28px] leading-[32px] font-semibold tabular-nums">{s.leads}</span>{' '}
         <span className="text-caption text-foreground-muted">leads</span>
       </div>
       <ProgressBar value={max ? (s.leads / max) * 100 : 0} label={`${s.channel.name} leads`} />
-      <div className="mt-1 grid grid-cols-3 gap-1 text-[11.5px]">
+      <div className="mt-auto grid grid-cols-3 gap-2 border-t border-line pt-3 text-[11.5px]">
         <div>
           <div className="text-foreground-muted">Spend</div>
           <div className="text-subheading">{s.spend ? inr(s.spend) : '—'}</div>
@@ -172,44 +172,47 @@ export default function MarketingPage() {
         )}
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Channels">
-        {stats.map((s) => (
-          <ChannelCard key={s.channel.id} s={s} max={max} />
-        ))}
-        <div className="rounded-card bg-navy p-card text-white">
-          <div className="flex items-center justify-between">
+      <section
+        aria-label="All channels"
+        className="grid gap-5 rounded-card bg-navy p-5 text-navy-ink sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] lg:items-center lg:px-7"
+      >
+        <div>
+          <div className="flex items-center gap-2">
             <h3 className="text-subheading">All channels</h3>
-            <span className="rounded-full bg-white/15 px-2 py-[2px] text-tag">
+            <span className="rounded-full bg-white px-2 py-[2px] text-tag">
               {range === 'month' ? 'This month' : 'Quarter'}
             </span>
           </div>
-          <div className="mt-2">
-            <span className="text-[28px] leading-[32px] font-semibold">{total.leads}</span>{' '}
-            <span className="text-caption text-white/70">leads</span>
-          </div>
-          <div className="mt-2 h-[8px] rounded-full bg-white/20">
-            <div className="h-full w-full rounded-full bg-brand" />
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-caption">
-            <div>
-              <div className="text-white/60">Spend</div>
-              <div className="text-subheading">{inr(total.spend)}</div>
-            </div>
-            <div>
-              <div className="text-white/60">Per lead</div>
-              <div className="text-subheading">
-                {total.leads ? inr(Math.round(total.spend / total.leads)) : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-white/60">Bookings</div>
-              <div className="text-subheading">{total.bookings}</div>
-            </div>
+          <div className="mt-1">
+            <span className="text-[30px] leading-[36px] font-semibold tabular-nums">
+              {total.leads}
+            </span>{' '}
+            <span className="text-caption text-navy-ink/70">leads</span>
           </div>
         </div>
+        {(
+          [
+            ['Spend', inr(total.spend)],
+            ['Per lead', total.leads ? inr(Math.round(total.spend / total.leads)) : '—'],
+            ['Bookings', String(total.bookings)],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label} className="lg:border-l lg:border-navy-ink/15 lg:pl-6">
+            <div className="text-caption text-navy-ink/60">{label}</div>
+            <div className="mt-1 text-[20px] leading-[26px] font-semibold tabular-nums">
+              {value}
+            </div>
+          </div>
+        ))}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Channels">
+        {stats.map((s) => (
+          <ChannelCard key={s.channel.id} s={s} max={max} />
+        ))}
+      </section>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card>
           <div className="flex items-start justify-between gap-3">
             <div>

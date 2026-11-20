@@ -11,7 +11,7 @@ import {
   Pagination,
   Popover,
   Input,
-  Text,
+  PageHeader,
   type Column,
 } from '@shared/components'
 import { BOOKING_STATUSES, bookingTone } from '../constants'
@@ -181,14 +181,7 @@ export default function BookingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header>
-        <Text as="h1" variant="title">
-          Bookings
-        </Text>
-        <Text variant="body" tone="muted">
-          All bookings in {project.name}
-        </Text>
-      </header>
+      <PageHeader eyebrow="Sales" title="Bookings" subtitle={`All bookings in ${project.name}`} />
       <div className="flex flex-wrap items-center gap-2">
         <Input
           className="sm:w-[320px]"
@@ -225,7 +218,7 @@ export default function BookingsPage() {
           onApply={apply('sales')}
         />
         <span
-          className="inline-flex items-center gap-1 text-caption text-foreground-muted"
+          className="inline-flex items-center gap-1 text-caption text-foreground-muted lg:ml-auto"
           title="Total Sale Consideration"
         >
           <Info size={12} /> TSC = Total Sale Consideration

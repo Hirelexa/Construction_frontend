@@ -18,7 +18,6 @@ export default function ModuleCard({ name, tag, desc, count, to }: ModuleCardPro
         role: 'link',
         tabIndex: 0,
         'aria-label': name.replaceAll('\n', ' '),
-        className: 'cursor-pointer transition-colors hover:border-brand focus-visible:border-brand',
         onClick: () => navigate(to),
         onKeyDown: (e: KeyboardEvent) => {
           if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
@@ -30,7 +29,10 @@ export default function ModuleCard({ name, tag, desc, count, to }: ModuleCardPro
     : {}
   const stop = (e: MouseEvent) => e.stopPropagation()
   return (
-    <Card {...link}>
+    <Card
+      {...link}
+      className={`flex h-full flex-col ${to ? 'cursor-pointer transition-colors hover:border-brand focus-visible:border-brand' : ''}`}
+    >
       <div className="flex items-start justify-between gap-2">
         <Text as="h3" variant="cardTitle" className="min-w-0 flex-1 whitespace-pre-line">
           {name}
@@ -43,7 +45,7 @@ export default function ModuleCard({ name, tag, desc, count, to }: ModuleCardPro
       <Text variant="body" tone="body" className="mt-[14px]">
         Enabled for {count} of 12 companies
       </Text>
-      <div className="mt-[12px] flex gap-[8px]">
+      <div className="mt-auto flex gap-[8px] pt-[12px]">
         <Button onClick={stop}>Configure</Button>
         <Button onClick={stop}>Roles</Button>
       </div>

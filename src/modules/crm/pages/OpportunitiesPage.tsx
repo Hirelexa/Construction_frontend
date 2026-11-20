@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { LayoutGrid, List } from 'lucide-react'
-import { Badge, Button } from '@shared/components'
+import { Badge } from '@shared/components'
 import { CURRENT_USER_ID, STAGES } from '../constants'
 import LogCallDrawer from '../components/LogCallDrawer'
 import DataListPage from '../list/DataListPage'
@@ -85,6 +85,7 @@ export default function OpportunitiesPage() {
       <DataListPage
         entity="opportunity"
         title="Opportunities"
+        subtitle="Qualified buyers moving from site visit to booking."
         rows={rows}
         rowKey={(r) => r.id}
         tabs={oppTabs}
@@ -94,21 +95,32 @@ export default function OpportunitiesPage() {
         bulkActions={oppBulkActions}
         board={view === 'board' ? (filtered) => <Board rows={filtered} /> : undefined}
         headerActions={
-          <div role="group" aria-label="View" className="flex gap-1">
-            <Button
-              aria-label="List view"
-              aria-pressed={view === 'list'}
-              onClick={() => setView('list')}
-            >
-              <List size={16} />
-            </Button>
-            <Button
-              aria-label="Board view"
-              aria-pressed={view === 'board'}
-              onClick={() => setView('board')}
-            >
-              <LayoutGrid size={16} />
-            </Button>
+          <div
+            role="group"
+            aria-label="View"
+            className="inline-flex rounded-control border border-line bg-surface p-[3px]"
+          >
+            {(
+              [
+                ['list', 'List view', 'List', List],
+                ['board', 'Board view', 'Board', LayoutGrid],
+              ] as const
+            ).map(([id, aria, text, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                aria-label={aria}
+                aria-pressed={view === id}
+                onClick={() => setView(id)}
+                className={`inline-flex h-[32px] items-center gap-2 rounded-[6px] px-3 text-button ${
+                  view === id
+                    ? 'bg-pale text-brand'
+                    : 'text-foreground-muted hover:text-foreground-ink'
+                }`}
+              >
+                <Icon size={15} /> {text}
+              </button>
+            ))}
           </div>
         }
       />

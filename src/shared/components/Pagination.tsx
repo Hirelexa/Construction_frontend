@@ -3,6 +3,9 @@ import { cn } from '../utils/cn'
 import { pageWindow } from '../utils/pageWindow'
 import { Select } from './Field'
 
+const pageBtn =
+  'inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-control px-2 text-foreground-body transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
+
 type PaginationProps = {
   page: number
   rows: number
@@ -45,12 +48,15 @@ export default function Pagination({
             aria-label="Previous page"
             disabled={page <= 1}
             onClick={() => onPage(page - 1)}
+            className={pageBtn}
           >
             <ChevronLeft size={16} />
           </button>
           {pageWindow(page, pages).map((n, i) =>
             n === '…' ? (
-              <span key={`e${i}`}>…</span>
+              <span key={`e${i}`} className="px-1 text-foreground-off">
+                …
+              </span>
             ) : (
               <button
                 key={n}
@@ -58,8 +64,9 @@ export default function Pagination({
                 aria-current={n === page ? 'page' : undefined}
                 onClick={() => onPage(n)}
                 className={cn(
-                  'h-7 min-w-7 rounded-control px-2',
-                  n === page && 'bg-sidebar text-white',
+                  pageBtn,
+                  'tabular-nums',
+                  n === page && 'bg-brand font-semibold text-white hover:bg-brand',
                 )}
               >
                 {n}
@@ -71,6 +78,7 @@ export default function Pagination({
             aria-label="Next page"
             disabled={page >= pages}
             onClick={() => onPage(page + 1)}
+            className={pageBtn}
           >
             <ChevronRight size={16} />
           </button>

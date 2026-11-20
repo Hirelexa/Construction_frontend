@@ -41,16 +41,18 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section id={id} className="scroll-mt-4">
-      <Card>
-        <Text as="h2" variant="heading">
-          {title}
-        </Text>
-        {hint && (
-          <Text variant="desc" tone="muted" className="mb-4">
-            {hint}
+    <section id={id} className="scroll-mt-20">
+      <Card className="p-5">
+        <div className="mb-4 border-b border-line pb-3">
+          <Text as="h2" variant="heading">
+            {title}
           </Text>
-        )}
+          {hint && (
+            <Text variant="desc" tone="muted">
+              {hint}
+            </Text>
+          )}
+        </div>
         {children}
       </Card>
     </section>
@@ -133,7 +135,7 @@ export default function BookingDetailPage() {
         </button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
         <SectionNav sections={SECTIONS} />
         <div className="flex min-w-0 flex-col gap-4">
           <Section

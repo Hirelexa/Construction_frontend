@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Download, FileText, Plus, Trash2 } from 'lucide-react'
-import { Button, EmptyState, Tabs, Text, useToast } from '@shared/components'
+import { Button, EmptyState, PageHeader, Tabs, useToast } from '@shared/components'
 import AddDocumentsDrawer from '../components/AddDocumentsDrawer'
 import { DOCUMENT_TYPES } from '../constants'
 import { fmtDate } from '../format'
@@ -25,17 +25,12 @@ export default function DocumentsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Text as="h1" variant="title">
-            Documents
-          </Text>
-          <Text variant="body" tone="muted">
-            Brochures, cost sheets, plans and agreements for this project, in one place.
-          </Text>
-        </div>
-        {db.documents.length > 0 && add}
-      </header>
+      <PageHeader
+        eyebrow="Sales"
+        title="Documents"
+        subtitle="Brochures, cost sheets, plans and agreements for this project, in one place."
+        actions={db.documents.length > 0 ? add : undefined}
+      />
 
       {db.documents.length === 0 ? (
         <EmptyState
@@ -59,33 +54,43 @@ export default function DocumentsPage() {
               })),
             ]}
           />
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col overflow-hidden rounded-card border border-line bg-surface">
             {docs.map((d) => (
               <li
                 key={d.id}
-                className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-3 text-body"
+                className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 border-t border-line px-4 py-3 text-body first:border-t-0 md:grid-cols-[36px_minmax(0,1fr)_160px_80px_220px_auto]"
               >
-                <FileText size={18} />
-                <span className="min-w-0 flex-1 truncate font-medium">{d.fileName}</span>
-                <span className="text-foreground-muted">{d.type}</span>
-                <span className="text-foreground-muted">{size(d.sizeBytes)}</span>
-                <span className="text-foreground-muted">
+                <span className="flex h-[36px] w-[36px] items-center justify-center rounded-control bg-pale text-brand">
+                  <FileText size={17} />
+                </span>
+                <span className="min-w-0 truncate font-medium text-foreground-ink">
+                  {d.fileName}
+                </span>
+                <span className="hidden text-foreground-muted md:block">{d.type}</span>
+                <span className="hidden tabular-nums text-foreground-muted md:block">
+                  {size(d.sizeBytes)}
+                </span>
+                <span className="hidden truncate text-foreground-muted md:block">
                   {userName(db, d.uploadedById)} · {fmtDate(d.uploadedAt)}
                 </span>
-                <button
-                  type="button"
-                  aria-label={`Download ${d.fileName}`}
-                  onClick={() => toast('Download started')}
-                >
-                  <Download size={16} />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Delete ${d.fileName}`}
-                  onClick={() => deleteProjectDocument(d.id)}
-                >
-                  <Trash2 size={16} />
-                </button>
+                <span className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label={`Download ${d.fileName}`}
+                    onClick={() => toast('Download started')}
+                    className="flex h-[32px] w-[32px] items-center justify-center rounded-control text-foreground-muted hover:bg-hover hover:text-brand"
+                  >
+                    <Download size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${d.fileName}`}
+                    onClick={() => deleteProjectDocument(d.id)}
+                    className="flex h-[32px] w-[32px] items-center justify-center rounded-control text-foreground-muted hover:bg-danger-soft hover:text-danger"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </span>
               </li>
             ))}
           </ul>

@@ -7,10 +7,10 @@ import {
   DataTable,
   MenuItem,
   Modal,
+  PageHeader,
   Pagination,
   Popover,
   Tabs,
-  Text,
   useToast,
   type Column,
 } from '@shared/components'
@@ -26,6 +26,7 @@ import { usePersistentState } from './usePersistentState'
 type DataListPageProps<T> = {
   entity: 'lead' | 'opportunity'
   title: string
+  subtitle?: string
   rows: readonly T[]
   rowKey: (row: T) => string
   tabs: readonly TabDef<T>[]
@@ -50,6 +51,7 @@ function parseFilters(raw: string | null): FilterState {
 export default function DataListPage<T>({
   entity,
   title,
+  subtitle,
   rows,
   rowKey,
   tabs,
@@ -130,12 +132,7 @@ export default function DataListPage<T>({
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <Text as="h1" variant="title">
-          {title}
-        </Text>
-        <div className="flex items-center gap-2">{headerActions}</div>
-      </header>
+      <PageHeader eyebrow="Sales" title={title} subtitle={subtitle} actions={headerActions} />
 
       <Tabs
         label={`${title} tabs`}

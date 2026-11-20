@@ -133,7 +133,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
         title="AI Message & Email Generator"
         aria-label="AI Message & Email Generator"
         onClick={() => setOverlay('ai')}
-        className="fixed right-6 bottom-6 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-brand text-white shadow-lg"
+        className="fixed right-5 bottom-[84px] z-30 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-brand text-white shadow-[0_10px_24px_-6px_rgb(79_138_54/0.55)] transition-transform hover:scale-105 sm:right-6 sm:bottom-6"
       >
         <Sparkles size={20} />
       </button>

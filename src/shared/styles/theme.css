@@ -11,45 +11,58 @@
     system-ui, sans-serif;
 
   /* ---------- Colours ---------- */
-  --color-canvas: #f5f6fa; /* page background */
+  /* Soft light-green palette inspired by the Bonsai Housing brand: fresh leaf green on
+     a pale green-tinted canvas, charcoal text, muted lavender accent. */
+  --color-canvas: #f6f9f2; /* page background */
   --color-surface: #ffffff; /* cards, inputs, buttons */
-  --color-line: #e6e8f0; /* card + table borders */
-  --color-line-input: #d9dce8; /* input border */
-  --color-line-button: #d9dce8; /* outline button border */
+  --color-line: #e2eadb; /* card + table borders */
+  --color-line-input: #d3dec9; /* input border */
+  --color-line-button: #d3dec9; /* outline button border */
 
-  --color-foreground-ink: #161b3a; /* headings, strong text */
-  --color-foreground-body: #3d4468; /* normal text */
-  --color-foreground-muted: #6b7194; /* descriptions, table headers */
-  --color-foreground-off: #8a8fa8; /* "Off" state */
+  --color-foreground-ink: #2d332a; /* headings, strong text */
+  --color-foreground-body: #4a5245; /* normal text */
+  --color-foreground-muted: #6f7869; /* descriptions, table headers */
+  --color-foreground-off: #969e8f; /* "Off" state */
 
-  --color-brand: #4169e2; /* primary green */
-  --color-brand-dark: #16214e; /* highlighted chart bar */
-  --color-brand-light: #aeb7d6; /* normal chart bar */
-  --color-danger: #c0392b;
-  --color-warning: #a45a0a;
+  --color-brand: #4f8a36; /* primary green (readable with white text) */
+  --color-brand-dark: #3f6f2b; /* highlighted chart bar */
+  --color-brand-light: #c3dcb0; /* normal chart bar */
+  --color-danger: #c0503f;
+  --color-warning: #a8670f;
 
-  --color-success: #1a8a4f;
-  --color-success-soft: #e0f5ea;
-  --color-warning-soft: #fdeedd;
-  --color-danger-soft: #fdeaea;
-  --color-info: #3558d4;
-  --color-info-soft: #e4e9fc;
-  --color-neutral-soft: #eceef5;
-  --color-overlay: rgb(22 33 78 / 0.45);
-  --color-hover: #f1f3ff;
+  --color-success: #4a8530;
+  --color-success-soft: #e8f3df;
+  --color-warning-soft: #fcf1e2;
+  --color-danger-soft: #fcecea;
+  --color-info: #6a63a8; /* soft lavender accent */
+  --color-info-soft: #efedf8;
+  --color-neutral-soft: #eef1ea;
+  --color-overlay: rgb(45 60 35 / 0.35);
+  --color-hover: #f1f7eb;
 
-  --color-sidebar: #16214e;
-  --color-sidebar-active: #4169e2;
-  --color-sidebar-text: #cfd5ee;
-  --color-sidebar-muted: #8d97c4;
+  --color-sidebar: #eaf3e1; /* light green rail */
+  --color-sidebar-active: #4f8a36;
+  --color-sidebar-text: #45633a;
+  --color-sidebar-muted: #7f9a70;
 
-  --color-navy: #16214e; /* hero / highlighted cards */
-  --color-mint: #87d6a7; /* positive bars, open for booking */
-  --color-teal: #93d9d1; /* booked */
-  --color-peach: #f7b27a; /* outflow, on hold */
-  --color-lavender: #aeb7d6; /* registered */
-  --color-pale: #f1f3ff; /* soft blue surface */
-  --color-grid-off: #e5e8ef; /* not released */
+  --color-navy: #e4f0d9; /* hero / highlighted panels (soft green) */
+  --color-navy-ink: #2f4a24; /* text on those panels */
+  --color-mint: #a8d68a; /* positive bars, open for booking */
+  --color-teal: #9fd2c4; /* booked */
+  --color-peach: #f5c39a; /* outflow, on hold */
+  --color-lavender: #c4bfe6; /* registered */
+  --color-pale: #eff6e8; /* soft green surface */
+  --color-grid-off: #e8ece2; /* not released */
+
+  /* Chart series for flat status. Validated with the dataviz palette checker
+     (lightness band, chroma, CVD + normal-vision separation) in stack order:
+     registered → booked → on hold → open. Amber is < 3:1 on white, so every
+     chart using it carries a legend with counts. */
+  --color-chart-registered: #7a6cd1;
+  --color-chart-booked: #2b9fb3;
+  --color-chart-hold: #e9a23b;
+  --color-chart-open: #3d8b2c;
+  --color-chart-unreleased: #dfe5d8;
 
   /* ---------- Radius ---------- */
   --radius-card: 12px;
@@ -65,8 +78,8 @@
   /* ---------- Typography: size / line-height / weight / tracking ---------- */
   --text-title: 28px;
   --text-title--line-height: 34px;
-  --text-title--font-weight: 600;
-  --text-title--letter-spacing: -0.01em;
+  --text-title--font-weight: 650;
+  --text-title--letter-spacing: -0.02em;
 
   --text-stat: 32px;
   --text-stat--line-height: 40px;
@@ -142,6 +155,70 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Headings use slightly tighter tracking for a crisper, more editorial feel. */
+h1,
+h2,
+h3 {
+  letter-spacing: -0.01em;
+}
+
+/* Numbers line up in columns everywhere (tables, KPIs, amounts). */
+td,
+th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible keyboard focus for links and bare buttons that don't set their own. */
+a:focus-visible,
+button:not([class*='focus-visible']):focus-visible,
+[role='button']:focus-visible,
+[role='link']:focus-visible,
+[role='tab']:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-brand) 45%, transparent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-brand) 22%, transparent);
+}
+
+/* ---------- Motion ---------- */
+@keyframes anim-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes anim-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@keyframes anim-slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+.anim-fade {
+  animation: anim-fade 160ms ease-out;
+}
+.anim-pop {
+  animation: anim-pop 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.anim-slide {
+  animation: anim-slide 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }
 
 /* ---------- Utilities ---------- */

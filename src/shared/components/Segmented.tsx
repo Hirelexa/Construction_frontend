@@ -29,8 +29,10 @@ export default function Segmented<T extends string>({
           aria-pressed={o.id === value}
           onClick={() => onChange(o.id)}
           className={cn(
-            'rounded-[6px] px-[12px] py-[5px] text-caption font-medium',
-            o.id === value ? 'bg-surface text-foreground-ink shadow-sm' : 'text-foreground-muted',
+            'cursor-pointer rounded-[6px] px-[12px] py-[5px] text-caption font-medium whitespace-nowrap transition-colors duration-150',
+            o.id === value
+              ? 'bg-surface text-brand shadow-sm ring-1 ring-line'
+              : 'text-foreground-muted hover:text-foreground-ink',
           )}
         >
           {o.label}
