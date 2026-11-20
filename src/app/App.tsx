@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { ToastProvider } from '@shared/components'
 import ProjectGate from '@shared/layout/ProjectGate'
 import ProjectShell from '@shared/layout/ProjectShell'
+import { AdminModule } from '@modules/admin'
 import { CrmModule } from '@modules/crm'
 import { DashboardPage } from '@modules/dashboard'
 import { FinanceModule } from '@modules/finance'
@@ -19,7 +20,7 @@ function NotFoundPage() {
   )
 }
 
-export default function App() {
+function ProjectApp() {
   return (
     <ProjectShell>
       <ToastProvider>
@@ -72,5 +73,14 @@ export default function App() {
         </Routes>
       </ToastProvider>
     </ProjectShell>
+  )
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/admin/*" element={<AdminModule />} />
+      <Route path="*" element={<ProjectApp />} />
+    </Routes>
   )
 }
