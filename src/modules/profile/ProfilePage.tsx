@@ -14,6 +14,7 @@ export default function ProfilePage() {
     ['Name', session.name],
     ['Email', session.email],
     ['Role', session.roleLabel],
+    ['Organization', session.organization],
     ['Projects', session.projects],
   ] as const
 

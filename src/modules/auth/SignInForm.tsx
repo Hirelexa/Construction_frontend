@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { AlertCircle, Eye, EyeOff } from 'lucide-react'
-import { startSession } from '@shared/auth/session'
 import { Button, Checkbox, FormField, Input } from '@shared/components'
 import { cn } from '@shared/utils/cn'
-import { AuthError, authenticate, DEMO_CREDENTIALS } from './authService'
+import { signIn, signInErrorMessage } from './authService'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -18,7 +17,8 @@ function validate(email: string, password: string): FieldErrors {
 }
 
 /**
- * The sign-in form. On success it starts the session; the page then redirects.
+ * The sign-in form. On success the session starts and the page redirects; this component does not
+ * touch navigation. Failed attempts never reveal why (the backend answers identically).
  */
 export default function SignInForm() {
   const [email, setEmail] = useState('')
@@ -38,9 +38,9 @@ export default function SignInForm() {
     if (found.email || found.password) return
     setBusy(true)
     try {
-      startSession(await authenticate(email, password), remember)
-    } catch (err) {
-      setFormError(err instanceof AuthError ? err.message : 'Something went wrong. Try again.')
+      await signIn(email, password, remember)
+    } catch (error) {
+      setFormError(signInErrorMessage(error))
       setPassword('')
       setBusy(false)
     }
@@ -112,25 +112,6 @@ export default function SignInForm() {
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
-
-      <div className="mt-6 rounded-control bg-pale p-3 text-caption text-foreground-body">
-        <div className="font-semibold text-foreground-ink">Prototype sign-in</div>
-        <div className="mt-[2px] break-all">
-          {DEMO_CREDENTIALS.email} · {DEMO_CREDENTIALS.password}
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEmail(DEMO_CREDENTIALS.email)
-            setPassword(DEMO_CREDENTIALS.password)
-            setErrors({})
-            setFormError(null)
-          }}
-          className="mt-2 font-semibold text-brand hover:underline"
-        >
-          Fill in these details
-        </button>
-      </div>
 
       <p className="mt-6 text-caption text-foreground-muted">
         Need access? Ask your administrator to invite you.

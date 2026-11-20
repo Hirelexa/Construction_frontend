@@ -1,95 +1,134 @@
-import { useSyncExternalStore } from 'react'
+import { ApiError, apiFetch } from '../api/client'
+import { createStore } from '../data/createStore'
 
-/** The signed-in person. Never holds a password or token; the backend will issue those later. */
+/** The signed-in person, as the app uses them. Built from the backend's `GET /auth/me` shape. */
 export type SessionUser = {
   id: string
   name: string
   email: string
   /** Display label, for example "Administrator". */
   roleLabel: string
+  organization: string
+  /** Project-level access is not modelled yet: everyone sees all projects of their organization. */
   projects: string
+  /** `module:action` keys the role holds right now, for example `finance:record`. */
+  permissions: string[]
 }
 
-const KEY = 'auth:session'
-const listeners = new Set<() => void>()
-
-function parse(raw: string | null): SessionUser | null {
-  if (!raw) return null
-  try {
-    const v: unknown = JSON.parse(raw)
-    if (typeof v !== 'object' || v === null) return null
-    const u = v as Record<string, unknown>
-    const fields = ['id', 'name', 'email', 'roleLabel', 'projects'] as const
-    if (!fields.every((f) => typeof u[f] === 'string' && u[f])) return null
-    return {
-      id: u.id as string,
-      name: u.name as string,
-      email: u.email as string,
-      roleLabel: u.roleLabel as string,
-      projects: u.projects as string,
-    }
-  } catch {
-    return null
-  }
+type ApiUser = {
+  id: string
+  name: string
+  email: string
+  role: { name: string }
+  organization: { name: string }
+  permissions: string[]
 }
 
-function read(): SessionUser | null {
-  try {
-    return parse(window.localStorage.getItem(KEY)) ?? parse(window.sessionStorage.getItem(KEY))
-  } catch {
-    return null
-  }
-}
+/** What `POST /auth/login` and `POST /auth/refresh` return. */
+export type ApiSession = { access_token: string; expires_in: number; user: ApiUser }
 
-let current: SessionUser | null = read()
-
-const emit = () => listeners.forEach((l) => l())
-
-const subscribe = (fn: () => void) => {
-  listeners.add(fn)
-  return () => {
-    listeners.delete(fn)
+export function toSessionUser(user: ApiUser): SessionUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    roleLabel: user.role.name,
+    organization: user.organization.name,
+    projects: 'All projects',
+    permissions: user.permissions,
   }
 }
 
 /**
- * Starts a session. `remember` keeps it across browser restarts (localStorage); otherwise it lasts
- * for the tab only (sessionStorage).
+ * `loading` is only the moment between opening the app and finding out whether a refresh cookie is
+ * still good. Nothing is stored in the browser by this code: the access token lives in memory, and
+ * the refresh token is an HttpOnly cookie that scripts cannot read.
  */
-export function startSession(user: SessionUser, remember: boolean): void {
-  current = user
-  try {
-    const keep = remember ? window.localStorage : window.sessionStorage
-    const drop = remember ? window.sessionStorage : window.localStorage
-    drop.removeItem(KEY)
-    keep.setItem(KEY, JSON.stringify(user))
-  } catch {
-    /* storage unavailable: the session lasts until the page is reloaded */
-  }
-  emit()
+export type AuthStatus = 'loading' | 'signed-in' | 'signed-out'
+
+type State = { status: AuthStatus; user: SessionUser | null; accessToken: string | null }
+
+const store = createStore<State>({ status: 'loading', user: null, accessToken: null })
+
+let timer: ReturnType<typeof setTimeout> | undefined
+let inflight: Promise<boolean> | null = null
+// Bumped every time a session ends, so a refresh that was already on its way when the person signed
+// out cannot sign them back in when its answer finally arrives.
+let generation = 0
+
+/** Refresh a minute before the access token expires, never sooner than 5 seconds from now. */
+function scheduleRefresh(expiresInSeconds: number): void {
+  clearTimeout(timer)
+  timer = setTimeout(() => void refreshSession(), Math.max(5, expiresInSeconds - 60) * 1000)
+}
+
+export function startSession(
+  user: SessionUser,
+  accessToken: string,
+  expiresInSeconds: number,
+): void {
+  store.set({ status: 'signed-in', user, accessToken })
+  scheduleRefresh(expiresInSeconds)
 }
 
 export function endSession(): void {
-  current = null
-  try {
-    window.localStorage.removeItem(KEY)
-    window.sessionStorage.removeItem(KEY)
-  } catch {
-    /* storage unavailable */
-  }
-  emit()
+  generation += 1
+  inflight = null
+  clearTimeout(timer)
+  store.set({ status: 'signed-out', user: null, accessToken: null })
 }
 
-export const getSession = (): SessionUser | null => current
+export const getAccessToken = (): string | null => store.get().accessToken
 
-export const useSession = (): SessionUser | null => useSyncExternalStore(subscribe, getSession)
-
-/** Keep every open tab in step: signing out in one tab signs out the others. */
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key === KEY || e.key === null) {
-      current = read()
-      emit()
+/**
+ * Trade the refresh cookie for a new access token. One request at a time, however many callers.
+ * Resolves true when a session is active afterwards. A rejected cookie signs the user out; a network
+ * or server problem keeps them signed in and tries again shortly.
+ */
+export function refreshSession(): Promise<boolean> {
+  if (inflight) return inflight
+  const started = generation
+  const run = (async () => {
+    try {
+      const next = await apiFetch<ApiSession>('/auth/refresh', { method: 'POST' })
+      if (started !== generation) return false // signed out while this was in flight: ignore it
+      startSession(toSessionUser(next.user), next.access_token, next.expires_in)
+      return true
+    } catch (error) {
+      if (started !== generation) return false
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        endSession()
+      } else if (store.get().status === 'signed-in') {
+        scheduleRefresh(90) // try again in 30 seconds
+      }
+      return false
+    } finally {
+      // Only a session ending replaces `inflight`, and that bumps `generation`: so an unchanged
+      // generation means this request is still the current one.
+      if (started === generation) inflight = null
     }
-  })
+  })()
+  inflight = run
+  return run
 }
+
+/** Run once when the app opens: pick the session up again from the refresh cookie, if there is one. */
+export async function restoreSession(): Promise<void> {
+  if (store.get().status === 'signed-in') return
+  store.set({ status: 'loading', user: null, accessToken: null })
+  await refreshSession()
+  if (store.get().status === 'loading') endSession() // server unreachable: show the sign-in page
+}
+
+/** Sign out on the server (best effort) and forget the session here straight away. */
+export async function signOutEverywhere(): Promise<void> {
+  endSession()
+  try {
+    await apiFetch<void>('/auth/logout', { method: 'POST' })
+  } catch {
+    /* the local session is gone either way; the cookie expires on its own */
+  }
+}
+
+export const useSession = (): SessionUser | null => store.use().user
+export const useAuthStatus = (): AuthStatus => store.use().status

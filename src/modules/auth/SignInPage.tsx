@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { useSession } from '@shared/auth/session'
+import { useAuthStatus } from '@shared/auth/session'
+import AppLoading from '@shared/layout/AppLoading'
 import BrandMark, { PRODUCT_NAME } from '@shared/layout/BrandMark'
 import SignInForm from './SignInForm'
 import WelcomePanel from './WelcomePanel'
@@ -19,11 +20,14 @@ function safeRedirect(from: unknown): string {
  * welcome panel (3D scene, motion) beside the form.
  */
 export default function SignInPage() {
-  const session = useSession()
+  const status = useAuthStatus()
   const location = useLocation()
 
+  // Still finding out whether a refresh cookie is good: do not flash the form at a signed-in user.
+  if (status === 'loading') return <AppLoading />
+
   // Signed in (including right after a successful submit): go where the visitor was heading.
-  if (session) {
+  if (status === 'signed-in') {
     return (
       <Navigate to={safeRedirect((location.state as { from?: unknown } | null)?.from)} replace />
     )
