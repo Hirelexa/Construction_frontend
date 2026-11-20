@@ -8,7 +8,6 @@ import {
   Input,
   Modal,
   PageHeader,
-  Segmented,
   Select,
   Textarea,
   useToast,
@@ -18,6 +17,7 @@ import {
   ALL_KEYS,
   MODULES,
   countGranted,
+  describeChanges,
   grantsFrom,
   permissionKey,
   saveSiteConfig,
@@ -26,9 +26,20 @@ import {
   type Role,
   type SiteConfig,
 } from './config'
+import { addAudit } from './audit'
 import Switch from './Switch'
+import { adminUsers } from './users'
 
 const BLANK = 'Blank (no permissions)'
+
+const actionFor = (change: string) =>
+  change.startsWith('Created')
+    ? 'Created role'
+    : change.startsWith('Deleted')
+      ? 'Deleted role'
+      : change.startsWith('Renamed')
+        ? 'Renamed role'
+        : 'Changed permissions'
 
 function AddRoleModal({
   open,
@@ -112,34 +123,28 @@ function AddRoleModal({
 function PermissionCard({
   module,
   role,
-  siteOn,
   onToggle,
   onToggleAll,
 }: {
   module: ModuleDef
   role: Role
-  siteOn: boolean
   onToggle: (key: string, next: boolean) => void
   onToggleAll: (module: ModuleDef, next: boolean) => void
 }) {
   const keys = module.permissions.map((p) => permissionKey(module.id, p.id))
   const granted = keys.filter((k) => role.grants[k]).length
-  const locked = role.system || !siteOn
+  const locked = Boolean(role.system)
   return (
-    <Card className={cn('flex flex-col gap-3', !siteOn && 'opacity-60')}>
+    <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-heading">{module.label}</h3>
           <p className="text-caption text-foreground-muted">{module.summary}</p>
         </div>
         <div className="flex items-center gap-2">
-          {siteOn ? (
-            <Badge tone={granted === 0 ? 'neutral' : 'info'}>
-              {granted} of {keys.length}
-            </Badge>
-          ) : (
-            <Badge tone="warning">Off site-wide</Badge>
-          )}
+          <Badge tone={granted === 0 ? 'neutral' : 'info'}>
+            {granted} of {keys.length}
+          </Badge>
           <Switch
             label={`All ${module.label} permissions`}
             checked={granted === keys.length}
@@ -175,9 +180,15 @@ export default function SiteConfigurationPage() {
   const toast = useToast()
   const saved = siteConfig.use()
   const [draft, setDraft] = useState<SiteConfig>(saved)
-  const [tab, setTab] = useState<'roles' | 'modules'>('roles')
   const [roleId, setRoleId] = useState(saved.roles[0]?.id ?? '')
   const [adding, setAdding] = useState(false)
+
+  const users = adminUsers.use()
+  const counts = useMemo(() => {
+    const out: Record<string, number> = {}
+    users.forEach((u) => (out[u.roleId] = (out[u.roleId] ?? 0) + 1))
+    return out
+  }, [users])
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved])
   const role = draft.roles.find((r) => r.id === roleId) ?? draft.roles[0]
@@ -200,9 +211,8 @@ export default function SiteConfigurationPage() {
   const addRole = (name: string, description: string, copyFrom: Role | undefined) => {
     const id = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`
     const grants = copyFrom ? { ...copyFrom.grants } : grantsFrom(() => false)
-    setDraft((d) => ({ ...d, roles: [...d.roles, { id, name, description, members: 0, grants }] }))
+    setDraft((d) => ({ ...d, roles: [...d.roles, { id, name, description, grants }] }))
     setRoleId(id)
-    setTab('roles')
   }
   const duplicate = (source: Role) => addRole(`${source.name} copy`, source.description, source)
   const remove = (id: string) => {
@@ -214,56 +224,12 @@ export default function SiteConfigurationPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        eyebrow="Admin portal"
-        title="Site configuration"
-        subtitle="Create roles and switch each module and permission on or off. Changes apply once you save."
+        eyebrow="Site configuration"
+        title="Roles & permissions"
+        subtitle="Create roles and switch each permission, or a whole module, on or off for a role. Changes apply once you save."
       />
 
-      <Segmented
-        label="Configuration section"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { id: 'roles', label: 'Roles & permissions' },
-          { id: 'modules', label: 'Modules' },
-        ]}
-      />
-
-      {tab === 'modules' && (
-        <Card padded={false}>
-          <ul className="divide-y divide-line">
-            {MODULES.map((m) => (
-              <li key={m.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div>
-                  <div className="text-subheading">{m.label}</div>
-                  <div className="text-caption text-foreground-muted">{m.summary}</div>
-                </div>
-                <Switch
-                  label={`${m.label} module`}
-                  checked={draft.modules[m.id] !== false}
-                  onChange={(next) =>
-                    setDraft((d) => ({ ...d, modules: { ...d.modules, [m.id]: next } }))
-                  }
-                />
-              </li>
-            ))}
-            {['AI calling', 'HRMS'].map((name) => (
-              <li key={name} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div>
-                  <div className="text-subheading">{name}</div>
-                  <div className="text-caption text-foreground-muted">Not available yet</div>
-                </div>
-                <Badge>Coming soon</Badge>
-              </li>
-            ))}
-          </ul>
-          <p className="border-t border-line px-4 py-3 text-caption text-foreground-muted">
-            A module that is off disappears for every role, whatever the role permissions say.
-          </p>
-        </Card>
-      )}
-
-      {tab === 'roles' && role && (
+      {role && (
         <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
           <Card padded={false} className="overflow-hidden">
             <ul aria-label="Roles" className="divide-y divide-line">
@@ -284,7 +250,7 @@ export default function SiteConfigurationPage() {
                         {r.system && <Lock size={12} className="text-foreground-muted" />}
                       </span>
                       <span className="block text-caption text-foreground-muted">
-                        {r.members} members · {countGranted(r)} of {ALL_KEYS.length}
+                        {counts[r.id] ?? 0} members · {countGranted(r)} of {ALL_KEYS.length}
                       </span>
                     </span>
                   </button>
@@ -340,7 +306,6 @@ export default function SiteConfigurationPage() {
                   key={m.id}
                   module={m}
                   role={role}
-                  siteOn={draft.modules[m.id] !== false}
                   onToggle={toggle}
                   onToggleAll={toggleAll}
                 />
@@ -368,6 +333,7 @@ export default function SiteConfigurationPage() {
           <Button
             variant="primary"
             onClick={() => {
+              describeChanges(saved, draft).forEach((c) => addAudit('Roles', actionFor(c), c))
               saveSiteConfig(draft)
               toast('Site configuration saved')
             }}

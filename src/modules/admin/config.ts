@@ -90,15 +90,10 @@ export type Role = {
   description: string
   /** System roles are locked: they always have every permission. */
   system?: boolean
-  members: number
   grants: Record<string, boolean>
 }
 
-export type SiteConfig = {
-  /** Site-wide switch per module. A module that is off is unavailable to every role. */
-  modules: Record<string, boolean>
-  roles: Role[]
-}
+export type SiteConfig = { roles: Role[] }
 
 export const grantsFrom = (on: (key: string) => boolean): Record<string, boolean> =>
   Object.fromEntries(ALL_KEYS.map((k) => [k, on(k)]))
@@ -106,28 +101,24 @@ export const grantsFrom = (on: (key: string) => boolean): Record<string, boolean
 const onlyViews = (k: string) => k.endsWith('.view')
 
 const SEED: SiteConfig = {
-  modules: Object.fromEntries(MODULES.map((m) => [m.id, true])),
   roles: [
     {
       id: 'admin',
       name: 'Administrator',
       description: 'Full access. Manages roles and site configuration.',
       system: true,
-      members: 2,
       grants: grantsFrom(() => true),
     },
     {
       id: 'project-manager',
       name: 'Project manager',
       description: 'Runs a project end to end, without bank reconciliation.',
-      members: 4,
       grants: grantsFrom((k) => !k.startsWith('finance.reconcile') && k !== 'sales.delete'),
     },
     {
       id: 'sales-executive',
       name: 'Sales executive',
       description: 'Works leads and bookings. Cannot see extended owner data.',
-      members: 12,
       grants: grantsFrom(
         (k) =>
           (k.startsWith('sales.') && k !== 'sales.delete') ||
@@ -141,7 +132,6 @@ const SEED: SiteConfig = {
       id: 'accounts',
       name: 'Accounts',
       description: 'Invoices, payments and reconciliation.',
-      members: 3,
       grants: grantsFrom(
         (k) => k.startsWith('finance.') || k === 'dashboard.view' || k === 'owners.view',
       ),
@@ -150,7 +140,6 @@ const SEED: SiteConfig = {
       id: 'viewer',
       name: 'Viewer',
       description: 'Read-only access to every module.',
-      members: 5,
       grants: grantsFrom(onlyViews),
     },
   ],
@@ -163,7 +152,7 @@ function load(): SiteConfig {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return SEED
     const parsed = JSON.parse(raw) as SiteConfig
-    return Array.isArray(parsed.roles) && parsed.modules ? parsed : SEED
+    return Array.isArray(parsed.roles) ? { roles: parsed.roles } : SEED
   } catch {
     return SEED
   }
@@ -190,3 +179,26 @@ export function resetSiteConfig(): void {
 }
 
 export const countGranted = (role: Role) => ALL_KEYS.filter((k) => role.grants[k]).length
+
+/** Plain-language list of what changed between two configurations (for the audit log). */
+export function describeChanges(before: SiteConfig, after: SiteConfig): string[] {
+  const out: string[] = []
+  for (const role of after.roles) {
+    const old = before.roles.find((r) => r.id === role.id)
+    if (!old) {
+      out.push(`Created role "${role.name}"`)
+      continue
+    }
+    if (old.name !== role.name) out.push(`Renamed role "${old.name}" to "${role.name}"`)
+    const on = ALL_KEYS.filter((k) => role.grants[k] && !old.grants[k]).length
+    const off = ALL_KEYS.filter((k) => !role.grants[k] && old.grants[k]).length
+    if (on || off) {
+      const parts = [on && `${on} enabled`, off && `${off} disabled`].filter(Boolean)
+      out.push(`${role.name}: ${parts.join(', ')}`)
+    }
+  }
+  for (const old of before.roles) {
+    if (!after.roles.some((r) => r.id === old.id)) out.push(`Deleted role "${old.name}"`)
+  }
+  return out
+}
