@@ -214,14 +214,14 @@ export default function DashboardPage() {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-eyebrow uppercase text-navy-ink/70 ring-1 ring-navy-ink/10">
               <span className="h-[6px] w-[6px] rounded-full bg-brand" />
-              Project snapshot · {project.name}
+              Project snapshot
             </div>
             <h2 className="mt-3 text-[30px] leading-[36px] font-semibold tracking-[-0.02em]">
-              {soldPct}% sold · {collectedPct}% collected
+              Sales &amp; collections
             </h2>
             <p className="mt-2 max-w-[460px] text-body text-navy-ink/75">
-              {sold} of {d.units.length} flats are sold. Of the {inrShort(totals.invoiced)} invoiced
-              since June, {inrShort(totals.received)} has been received.
+              Progress to date across all three towers. Hover any flat in the skyline to see its
+              number and status.
             </p>
             <div className="mt-6 grid grid-cols-1 gap-4 rounded-card bg-white/60 p-4 ring-1 ring-white sm:grid-cols-3">
               {tile(
@@ -233,7 +233,7 @@ export default function DashboardPage() {
               {tile(
                 'Collected',
                 collectedPct,
-                `${inrShort(totals.pending)} pending`,
+                `${inrShort(totals.received)} of ${inrShort(totals.invoiced)} invoiced`,
                 'var(--color-brand)',
               )}
               {tile(
