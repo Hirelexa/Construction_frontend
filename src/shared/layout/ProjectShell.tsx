@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
 import { Bell, ChevronDown, Search } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import logo from '../../assets/bonsai-logo.png'
-import { Avatar, Input, MenuItem, Modal, Popover } from '../components'
+import { Input, MenuItem, Modal, Popover } from '../components'
 import { useDataset } from '../data/store'
 import { financeTotals, invoiceViews, reconSummary } from '../data/selectors'
 import { PROJECTS, setProject, useProject } from '../project/project'
 import { cn } from '../utils/cn'
 import { railItems } from './navigation'
+import BrandMark, { PRODUCT_NAME } from './BrandMark'
+import UserMenu from './UserMenu'
 
 const PAGES: readonly [string, string][] = [
   ['Dashboard', '/dashboard'],
@@ -153,8 +154,8 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   return (
     <div className="min-h-screen bg-canvas font-sans">
       <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
-        <Link to="/dashboard" aria-label="Bonsai housing" className="shrink-0">
-          <img src={logo} alt="Bonsai housing" className="h-[34px] w-auto" />
+        <Link to="/dashboard" aria-label={PRODUCT_NAME} className="shrink-0">
+          <BrandMark />
         </Link>
         <span className="hidden h-[34px] w-px bg-line sm:block" />
         <Popover
@@ -227,9 +228,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             })}
           </nav>
           <div className="mt-auto">
-            <Link to="/profile" aria-label="Profile">
-              <Avatar name="Praveena K" size={34} className="bg-info-soft text-info" />
-            </Link>
+            <UserMenu />
           </div>
         </aside>
         <main className="min-w-0 flex-1 px-4 pt-5 pb-8 sm:px-6 sm:pt-6 lg:px-8">{children}</main>

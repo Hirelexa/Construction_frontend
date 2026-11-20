@@ -1,7 +1,8 @@
 import { ArrowLeft, ClipboardList, Settings2, Users } from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
-import logo from '../../assets/bonsai-logo.png'
-import { Avatar, ToastProvider } from '@shared/components'
+import { ToastProvider } from '@shared/components'
+import BrandMark from '@shared/layout/BrandMark'
+import UserMenu from '@shared/layout/UserMenu'
 import { cn } from '@shared/utils/cn'
 import AuditLogPage from './AuditLogPage'
 import SiteConfigurationPage from './SiteConfigurationPage'
@@ -19,7 +20,7 @@ export default function AdminModule() {
     <ToastProvider>
       <div className="min-h-screen bg-canvas font-sans">
         <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
-          <img src={logo} alt="Bonsai housing" className="h-[34px] w-auto" />
+          <BrandMark />
           <Link
             to="/dashboard"
             className="ml-auto flex items-center gap-1 text-caption font-medium text-foreground-body"
@@ -48,9 +49,7 @@ export default function AdminModule() {
               </NavLink>
             ))}
             <div className="ml-auto flex items-center lg:mt-auto lg:ml-0 lg:px-3 lg:pt-3">
-              <Link to="/profile" aria-label="Profile">
-                <Avatar name="Praveena K" size={34} className="bg-info-soft text-info" />
-              </Link>
+              <UserMenu />
             </div>
           </nav>
 

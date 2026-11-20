@@ -28,6 +28,7 @@ import {
   type InvoiceView,
 } from '@shared/data/selectors'
 import { fmtDay, fmtDayYear, inrShort, pct, inr } from '@shared/utils/format'
+import { useSession } from '@shared/auth/session'
 import { useProject } from '@shared/project/project'
 
 type ChannelGroup = 'all' | 'physical' | 'digital'
@@ -63,6 +64,7 @@ function Remind({ row }: { row: InvoiceView }) {
 export default function DashboardPage() {
   const d = useDataset()
   const project = useProject()
+  const firstName = useSession()?.name.split(' ')[0] ?? 'there'
   const toast = useToast()
   const navigate = useNavigate()
   const [share, setShare] = useState(false)
@@ -179,7 +181,7 @@ export default function DashboardPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="Dashboard"
-        title={`${greeting()}, Praveena`}
+        title={`${greeting()}, ${firstName}`}
         subtitle={`Here is how ${project.name} is doing today.`}
         actions={
           <Button onClick={() => setShare(true)}>

@@ -1,6 +1,6 @@
 # CRM module
 
-Everything built for the Bonsai OS requirement lives here. The product UI never says "CRM":
+Everything built for the Construction OS requirement lives here. The product UI never says "CRM":
 it is the code-level name for this group of features.
 
 | Feature     | Route        | Notes                                                      |

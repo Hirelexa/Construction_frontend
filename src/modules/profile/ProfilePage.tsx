@@ -1,32 +1,38 @@
-import { ChevronRight, Settings2 } from 'lucide-react'
+import { ChevronRight, LogOut, Settings2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useSession } from '@shared/auth/session'
+import { useSignOut } from '@shared/auth/useSignOut'
 import { Avatar, Card, PageHeader } from '@shared/components'
 
-const DETAILS = [
-  ['Name', 'Praveena K'],
-  ['Email', 'praveena@example.com'],
-  ['Role', 'Administrator'],
-  ['Projects', 'All projects'],
-] as const
-
-/** Signed-in user's profile. Sample data until sign-in is wired to the backend. */
+/** Signed-in user's profile, with the way to sign out. */
 export default function ProfilePage() {
+  const session = useSession()
+  const signOut = useSignOut()
+  if (!session) return null
+
+  const details = [
+    ['Name', session.name],
+    ['Email', session.email],
+    ['Role', session.roleLabel],
+    ['Projects', session.projects],
+  ] as const
+
   return (
     <div className="flex max-w-[640px] flex-col gap-4">
       <PageHeader eyebrow="Account" title="Profile" subtitle="Your account details." />
       <Card>
         <div className="flex items-center gap-4">
-          <Avatar name="Praveena K" size={56} className="bg-info-soft text-info" />
+          <Avatar name={session.name} size={56} className="bg-info-soft text-info" />
           <div>
-            <div className="text-subheading">Praveena K</div>
-            <div className="text-caption text-foreground-muted">Administrator</div>
+            <div className="text-subheading">{session.name}</div>
+            <div className="text-caption text-foreground-muted">{session.roleLabel}</div>
           </div>
         </div>
         <dl className="mt-4 grid grid-cols-[120px_1fr] gap-y-3 text-body">
-          {DETAILS.map(([k, v]) => (
+          {details.map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-foreground-muted">{k}</dt>
-              <dd>{v}</dd>
+              <dd className="min-w-0 break-words">{v}</dd>
             </div>
           ))}
         </dl>
@@ -44,6 +50,19 @@ export default function ProfilePage() {
         </span>
         <ChevronRight size={16} className="text-foreground-muted" />
       </Link>
+      <button
+        type="button"
+        onClick={signOut}
+        className="flex items-center gap-3 rounded-card border border-line bg-surface p-card text-left hover:bg-danger-soft"
+      >
+        <LogOut size={18} className="text-danger" />
+        <span className="flex-1">
+          <span className="block text-subheading text-danger">Sign out</span>
+          <span className="block text-caption text-foreground-muted">
+            End your session on this device
+          </span>
+        </span>
+      </button>
     </div>
   )
 }
