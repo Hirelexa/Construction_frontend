@@ -36,7 +36,9 @@ describe('signed out', () => {
 
   it('is branded as the product, not as a client', () => {
     renderApp('/sign-in')
-    expect(screen.getByText(/Construction/, { selector: 'span' })).toBeInTheDocument()
+    // One wordmark on the navy panel and one above the form.
+    expect(screen.getAllByText(/^Construction/, { selector: 'span' })).toHaveLength(2)
+    expect(document.body.textContent).toContain('Construction OS follows leads')
     expect(document.body.textContent).toContain('continue to Construction OS')
     expect(document.body.textContent).not.toMatch(/bonsai/i)
     expect(screen.queryByRole('img')).not.toBeInTheDocument()

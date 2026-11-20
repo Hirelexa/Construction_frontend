@@ -9,20 +9,29 @@ const sizes = {
   lg: { box: 'h-[36px] w-[36px]', icon: 20, text: 'text-[20px]' },
 }
 
+/** `light` is for dark backgrounds such as the navy panel on the sign-in page. */
+const tones = {
+  default: { name: 'text-foreground-ink', os: 'text-brand' },
+  light: { name: 'text-white', os: 'text-lavender' },
+}
+
 /**
  * Product logo: icon mark plus the "Construction OS" wordmark. Client (tenant) branding does not
  * belong here; this is the SaaS product's own identity.
  */
 export default function BrandMark({
   size = 'md',
+  tone = 'default',
   className,
 }: {
   size?: keyof typeof sizes
+  tone?: keyof typeof tones
   className?: string
 }) {
   const s = sizes[size]
+  const t = tones[tone]
   return (
-    <span className={cn('inline-flex items-center gap-2', className)}>
+    <span className={cn('inline-flex items-center gap-2 self-start', className)}>
       <span
         aria-hidden="true"
         className={cn(
@@ -32,8 +41,8 @@ export default function BrandMark({
       >
         <HardHat size={s.icon} />
       </span>
-      <span className={cn('font-semibold tracking-[-0.01em] text-foreground-ink', s.text)}>
-        Construction <span className="text-brand">OS</span>
+      <span className={cn('font-semibold tracking-[-0.01em]', t.name, s.text)}>
+        Construction <span className={t.os}>OS</span>
       </span>
     </span>
   )

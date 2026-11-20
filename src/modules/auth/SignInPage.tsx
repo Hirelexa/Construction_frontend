@@ -74,7 +74,7 @@ export default function SignInPage() {
 
   return (
     <div className="grid min-h-screen bg-surface font-sans lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden overflow-hidden bg-navy p-12 text-white lg:flex lg:flex-col lg:justify-center">
+      <aside className="relative hidden overflow-hidden bg-navy p-12 text-white lg:flex lg:flex-col">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-28 -right-24 h-[380px] w-[380px] rounded-full bg-white/5"
@@ -83,13 +83,14 @@ export default function SignInPage() {
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-56 -left-32 h-[440px] w-[440px] rounded-full bg-brand/25"
         />
-        <div className="relative max-w-[470px]">
+        <BrandMark tone="light" className="relative" />
+        <div className="relative my-auto max-w-[470px]">
           <h2 className="text-[34px] leading-[42px] font-semibold tracking-[-0.01em]">
             Every project, one clear picture.
           </h2>
           <p className="mt-3 text-input text-sidebar-text">
-            Follow leads, flats, collections and owners for each development without switching
-            tools.
+            {PRODUCT_NAME} follows leads, flats, collections and owners for each development, so
+            your team never has to switch tools.
           </p>
           <ul className="mt-9 flex flex-col gap-5">
             {FEATURES.map(([Icon, title, hint]) => (
