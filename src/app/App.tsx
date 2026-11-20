@@ -9,6 +9,7 @@ import { FinanceModule } from '@modules/finance'
 import { InventoryPage } from '@modules/inventory'
 import { MarketingPage } from '@modules/marketing'
 import { OwnersModule } from '@modules/owners'
+import { ProfilePage } from '@modules/profile'
 import { OverviewPage } from '@modules/overview'
 
 function NotFoundPage() {
@@ -68,6 +69,7 @@ function ProjectApp() {
           />
           <Route path="/crm/*" element={<CrmModule />} />
           {/* The platform-level control center is no longer in the main navigation. */}
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/overview" element={<OverviewPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

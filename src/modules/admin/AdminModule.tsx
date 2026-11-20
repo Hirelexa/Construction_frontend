@@ -1,7 +1,7 @@
-import { ArrowLeft, ClipboardList, CreditCard, Settings2, Users } from 'lucide-react'
+import { ArrowLeft, ClipboardList, Settings2, Users } from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import logo from '../../assets/bonsai-logo.png'
-import { Avatar, Badge, ToastProvider } from '@shared/components'
+import { Avatar, ToastProvider } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import AuditLogPage from './AuditLogPage'
 import SiteConfigurationPage from './SiteConfigurationPage'
@@ -20,14 +20,12 @@ export default function AdminModule() {
       <div className="min-h-screen bg-canvas font-sans">
         <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
           <img src={logo} alt="Bonsai housing" className="h-[34px] w-auto" />
-          <Badge tone="dark">Admin portal</Badge>
           <Link
             to="/dashboard"
             className="ml-auto flex items-center gap-1 text-caption font-medium text-foreground-body"
           >
             <ArrowLeft size={14} /> Back to app
           </Link>
-          <Avatar name="Praveena K" size={34} className="bg-pale text-brand" />
         </header>
 
         <div className="flex flex-col lg:flex-row">
@@ -49,16 +47,11 @@ export default function AdminModule() {
                 <Icon size={16} /> {label}
               </NavLink>
             ))}
-            {([['Billing', CreditCard]] as const).map(([label, Icon]) => (
-              <span
-                key={label}
-                aria-disabled="true"
-                className="flex items-center gap-2 rounded-control px-3 py-2 text-body whitespace-nowrap text-foreground-off"
-              >
-                <Icon size={16} /> {label}
-                <Badge className="ml-auto">Soon</Badge>
-              </span>
-            ))}
+            <div className="ml-auto flex items-center lg:mt-auto lg:ml-0 lg:px-3 lg:pt-3">
+              <Link to="/profile" aria-label="Profile">
+                <Avatar name="Praveena K" size={34} className="bg-info-soft text-info" />
+              </Link>
+            </div>
           </nav>
 
           <main className="min-w-0 flex-1 p-4 sm:p-6">
