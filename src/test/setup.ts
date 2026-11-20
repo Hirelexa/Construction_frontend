@@ -1,5 +1,23 @@
 import '@testing-library/jest-dom/vitest'
-import { afterEach } from 'vitest'
+import { afterEach, beforeEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
+import { endSession, startSession } from '../shared/auth/session'
 
-afterEach(cleanup)
+// Every test starts signed in as the demo admin; auth tests call endSession() themselves.
+beforeEach(() =>
+  startSession(
+    {
+      id: 'u1',
+      name: 'Praveena K',
+      email: 'praveena@example.com',
+      roleLabel: 'Administrator',
+      projects: 'All projects',
+    },
+    false,
+  ),
+)
+
+afterEach(() => {
+  cleanup()
+  endSession()
+})

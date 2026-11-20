@@ -20,7 +20,7 @@ export type RailItem = { id: string; label: string; to: string; match: string; i
 export const railItems: readonly RailItem[] = [
   { id: 'dashboard', label: 'Dashboard', to: '/dashboard', match: '/dashboard', icon: LayoutGrid },
   { id: 'marketing', label: 'Marketing', to: '/marketing', match: '/marketing', icon: Megaphone },
-  { id: 'sales', label: 'Sales', to: '/crm/leads', match: '/crm', icon: TrendingUp },
+  { id: 'sales', label: 'Sales', to: '/sales/leads', match: '/sales', icon: TrendingUp },
   {
     id: 'inventory',
     label: INVENTORY_LABEL,

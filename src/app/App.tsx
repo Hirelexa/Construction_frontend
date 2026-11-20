@@ -1,13 +1,19 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import RequireAuth from '@shared/auth/RequireAuth'
 import { ToastProvider } from '@shared/components'
 import ProjectGate from '@shared/layout/ProjectGate'
 import ProjectShell from '@shared/layout/ProjectShell'
-import { CrmModule } from '@modules/crm'
-import { DashboardPage } from '@modules/dashboard'
-import { FinanceModule } from '@modules/finance'
-import { InventoryPage } from '@modules/inventory'
-import { MarketingPage } from '@modules/marketing'
-import { OwnersModule } from '@modules/owners'
+import { AdminModule } from '@modules/admin'
+import {
+  DashboardPage,
+  FinanceModule,
+  InventoryPage,
+  MarketingPage,
+  OwnersModule,
+  SalesModule,
+} from '@modules/crm'
+import { SignInPage } from '@modules/auth'
+import { ProfilePage } from '@modules/profile'
 import { OverviewPage } from '@modules/overview'
 
 function NotFoundPage() {
@@ -19,7 +25,7 @@ function NotFoundPage() {
   )
 }
 
-export default function App() {
+function ProjectApp() {
   return (
     <ProjectShell>
       <ToastProvider>
@@ -65,12 +71,37 @@ export default function App() {
               </ProjectGate>
             }
           />
-          <Route path="/crm/*" element={<CrmModule />} />
+          <Route path="/sales/*" element={<SalesModule />} />
           {/* The platform-level control center is no longer in the main navigation. */}
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/overview" element={<OverviewPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </ToastProvider>
     </ProjectShell>
+  )
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/sign-in" element={<SignInPage />} />
+      <Route
+        path="/admin/*"
+        element={
+          <RequireAuth>
+            <AdminModule />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="*"
+        element={
+          <RequireAuth>
+            <ProjectApp />
+          </RequireAuth>
+        }
+      />
+    </Routes>
   )
 }

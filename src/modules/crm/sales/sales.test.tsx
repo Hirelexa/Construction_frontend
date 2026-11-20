@@ -1,0 +1,178 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import App from '../../../app/App'
+import AppProviders from '../../../app/AppProviders'
+import { CURRENT_USER_ID } from './constants'
+import { applyFilters } from './list/filtering'
+import { logCall } from './services/entityService'
+import { convertLead, createLead, listLeadRows, updateLead } from './services/leadService'
+import { listOpportunityRows } from './services/opportunityService'
+import { validateFiles } from './services/documentService'
+import { getDb, resetDb } from './store'
+import { leadFilters, leadTabs } from './pages/leadConfig'
+import { oppTabs } from './pages/oppConfig'
+import { pageWindow } from '@shared/utils/pageWindow'
+
+function renderAt(path: string) {
+  window.localStorage.clear()
+  window.history.pushState({}, '', path)
+  return render(
+    <AppProviders>
+      <App />
+    </AppProviders>,
+  )
+}
+
+beforeEach(() => resetDb())
+
+describe('seed data', () => {
+  it('matches the reference tab counts', () => {
+    const leads = listLeadRows(getDb())
+    const count = (id: string) => leads.filter(leadTabs.find((t) => t.id === id)!.predicate).length
+    expect(leads).toHaveLength(3328)
+    expect(count('lost')).toBe(2874)
+    expect(count('active')).toBe(7)
+    expect(count('junk')).toBe(134)
+    expect(count('notcontacted')).toBe(3)
+    expect(count('qualified')).toBe(310)
+    expect(count('reengaged')).toBe(285)
+    expect(count('favourites')).toBe(0)
+
+    const opps = listOpportunityRows(getDb())
+    const o = (id: string) => opps.filter(oppTabs.find((t) => t.id === id)!.predicate).length
+    expect(opps).toHaveLength(321)
+    expect([o('open'), o('won'), o('lost'), o('favourites'), o('reengaged')]).toEqual([
+      30, 13, 278, 7, 19,
+    ])
+  })
+})
+
+describe('services', () => {
+  it('logs a call with status and rating side effects', () => {
+    const lead = getDb().leads[0]
+    logCall(CURRENT_USER_ID, lead.id, {
+      summary: 'Spoke',
+      status: 'Active',
+      rating: 'Hot',
+      date: '2026-11-05',
+      startTime: '10:00',
+      endTime: '10:02',
+    })
+    const db = getDb()
+    expect(db.leads[0].status).toBe('Active')
+    expect(db.calls.find((c) => c.summary === 'Spoke')?.durationSec).toBe(120)
+    const titles = db.activities.filter((a) => a.entityId === lead.id).map((a) => a.title)
+    expect(titles).toContain('Conversation logged by Praveena Kodali')
+    expect(titles).toContain('Lead status changed from Not Contacted to Active by Praveena Kodali')
+    expect(titles).toContain('Lead Rating added as Hot by Praveena Kodali')
+  })
+
+  it('creates and converts a lead', () => {
+    const lead = createLead(CURRENT_USER_ID, {
+      firstName: 'Zed',
+      mobile: '9999999999',
+      source: 'Manual',
+      subSource: 'Walk-in',
+    })
+    expect(getDb().leads[0].id).toBe(lead.id)
+    const opp = convertLead(CURRENT_USER_ID, lead.id, {
+      ownerId: 'u5',
+      stage: 'Follow Up',
+      preferredBudget: '₹ 40 L',
+      configuration: '2 BHK',
+    })
+    expect(opp.status).toBe('Open')
+    expect(getDb().leads[0].status).toBe('Converted to Opportunity')
+    updateLead(CURRENT_USER_ID, lead.id, { leadOwnerId: 'u3' })
+    expect(getDb().leads[0].leadOwnerId).toBe('u3')
+  })
+
+  it('filters with Is / Is not', () => {
+    const rows = listLeadRows(getDb())
+    const defs = leadFilters()
+    const is = applyFilters(rows, defs, { status: { condition: 'Is', values: ['Active'] } })
+    const not = applyFilters(rows, defs, { status: { condition: 'Is not', values: ['Active'] } })
+    expect(is).toHaveLength(7)
+    expect(not).toHaveLength(3321)
+  })
+
+  it('validates uploads and builds page windows', () => {
+    expect(validateFiles([{ name: 'a.exe', size: 1 }])).toMatch(/unsupported/)
+    expect(validateFiles([{ name: 'a.pdf', size: 30 * 1024 * 1024 }])).toMatch(/20 MB/)
+    expect(
+      validateFiles(Array.from({ length: 8 }, (_, i) => ({ name: `${i}.pdf`, size: 1 }))),
+    ).toMatch(/Up to 7/)
+    expect(validateFiles([{ name: 'a.pdf', size: 1 }])).toBe('')
+    expect(pageWindow(1, 34)).toEqual([1, 2, 3, '…', 34])
+    expect(pageWindow(2, 5)).toEqual([1, 2, 3, 4, 5])
+  })
+})
+
+describe('sales ui', () => {
+  it('opens Sales from the side rail', () => {
+    renderAt('/dashboard')
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', {
+        name: 'Sales',
+      }),
+    )
+    expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/sales/leads')
+    expect(screen.getAllByRole('link', { name: 'Bookings' }).length).toBeGreaterThan(0)
+  })
+
+  it('shows leads with live tab counts and switches tabs', () => {
+    renderAt('/sales')
+    expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /All Leads/ })).toHaveTextContent('3328')
+    fireEvent.click(screen.getByRole('tab', { name: /^Active/ }))
+    expect(screen.getByText(/of 7 results/)).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Vijaykumar' }).length).toBeGreaterThan(0)
+  })
+
+  it('logs a call from the list and bumps the call count', () => {
+    renderAt('/sales/leads?tab=notcontacted')
+    fireEvent.click(screen.getAllByRole('button', { name: /Log a call for Kushal/ })[0])
+    const drawer = screen.getByRole('dialog', { name: 'Log a Call' })
+    const save = within(drawer).getByRole('button', { name: 'Save' })
+    expect(save).toBeDisabled()
+    fireEvent.change(within(drawer).getByPlaceholderText('Enter call summary here'), {
+      target: { value: 'Interested' },
+    })
+    fireEvent.click(save)
+    expect(getDb().calls.some((c) => c.summary === 'Interested')).toBe(true)
+  })
+
+  it('applies a filter from the modal', () => {
+    renderAt('/sales/leads')
+    fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    fireEvent.click(screen.getByLabelText('Active'))
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(screen.getByRole('button', { name: /Filters/ })).toHaveTextContent('1')
+    expect(screen.getByText(/of 7 results/)).toBeInTheDocument()
+  })
+
+  it('renders lead detail tabs and empty states', () => {
+    renderAt(`/sales/leads/${getDb().leads[0].id}`)
+    expect(screen.getByText('System added the lead Kushal')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /Insights/ }))
+    expect(screen.getByText(/not enabled for your account/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /Notes/ }))
+    expect(screen.getByText('No notes available')).toBeInTheDocument()
+  })
+
+  it('lists bookings and opens the form detail', () => {
+    renderAt('/sales/bookings')
+    expect(screen.getByText('All bookings in Cedar')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Search bookings'), { target: { value: '204' } })
+    expect(screen.getByText('Booking Cancelled')).toBeInTheDocument()
+    renderAt(`/sales/bookings/${getDb().bookings[0].id}`)
+    expect(screen.getAllByText('Agreement/ Registration details').length).toBeGreaterThan(0)
+  })
+
+  it('shows the documents empty state', () => {
+    renderAt('/sales/documents')
+    expect(screen.getByText('No documents yet')).toBeInTheDocument()
+  })
+})

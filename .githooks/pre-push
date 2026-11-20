@@ -1,0 +1,15 @@
+#!/bin/sh
+# Runs the exact CI command (format, lint, tests with coverage, typecheck, production build) before a push,
+# so a red pull request is caught locally.
+
+if [ ! -d node_modules ]; then
+  echo "pre-push: node_modules is missing. Run 'npm ci' first." >&2
+  exit 1
+fi
+
+echo "pre-push: npm run check (same as CI)"
+if ! npm run check; then
+  echo "" >&2
+  echo "Push blocked: 'npm run check' failed. CI would fail the same way. Fix it and push again." >&2
+  exit 1
+fi

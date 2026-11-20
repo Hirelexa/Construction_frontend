@@ -1,4 +1,4 @@
-# Bonsai OS: UI Delivery Plan (v2)
+# Construction OS: UI Delivery Plan (v2)
 
 Companion to [REQUIREMENTS.md](REQUIREMENTS.md). **Nothing is built yet; work starts only after the requirements are approved.** Goal: finish the UI on **mock data** first.
 
