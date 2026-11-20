@@ -1,20 +1,118 @@
-import { useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
-import { Avatar, Badge, Button, Card, Chip, PageHeader, Select } from '@shared/components'
+import { useEffect, useMemo, useState } from 'react'
+import { Search, UserPlus } from 'lucide-react'
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Chip,
+  FormField,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  useToast,
+} from '@shared/components'
 import { fmtDayTime } from '@shared/utils/format'
-import { siteConfig } from './config'
-import { adminUsers, setUserRole, setUserStatus, type UserStatus } from './users'
+import { loadSiteConfig, siteConfig } from './config'
+import {
+  adminUsers,
+  inviteUser,
+  loadUsers,
+  resendInvitation,
+  revokeInvitation,
+  setUserRole,
+  setUserStatus,
+  type AdminUser,
+  type UserStatus,
+} from './users'
 
 const STATUSES: readonly ('All' | UserStatus)[] = ['All', 'Active', 'Invited', 'Suspended']
 const TONE = { Active: 'success', Invited: 'info', Suspended: 'danger' } as const
 const UNASSIGNED = 'Unassigned'
 
+function InviteModal({
+  open,
+  roles,
+  onClose,
+  onInvite,
+}: {
+  open: boolean
+  roles: { id: string; name: string }[]
+  onClose: () => void
+  onInvite: (email: string, roleId: string, name: string) => void
+}) {
+  const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
+  const [roleName, setRoleName] = useState('')
+  const role = roles.find((r) => r.name === roleName) ?? roles[roles.length - 1]
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && !!role
+  return (
+    <Modal open={open} title="Invite a person" onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <FormField label="Email">
+          <Input
+            type="email"
+            placeholder="name@company.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </FormField>
+        <FormField label="Name (optional)">
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </FormField>
+        <FormField label="Role">
+          <Select
+            aria-label="Role for the invitation"
+            options={roles.map((r) => r.name)}
+            value={role?.name ?? ''}
+            onChange={(e) => setRoleName(e.target.value)}
+          />
+        </FormField>
+        <p className="text-caption text-foreground-muted">
+          They get an email with a link to set a password. The link works once and expires in 7
+          days.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            disabled={!valid}
+            onClick={() => {
+              onInvite(email, role.id, name)
+              setEmail('')
+              setName('')
+            }}
+          >
+            Send invitation
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 export default function UsersPage() {
+  const toast = useToast()
   const users = adminUsers.use()
   const { roles } = siteConfig.use()
   const [q, setQ] = useState('')
   const [role, setRole] = useState('All roles')
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('All')
+  const [inviting, setInviting] = useState(false)
+
+  useEffect(() => {
+    loadUsers().catch(() => toast('Could not load users'))
+    loadSiteConfig().catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** Run an admin action; the server decides whether it is allowed and says why if not. */
+  const run = (action: () => Promise<void>, done?: string) =>
+    action().then(
+      () => done && toast(done),
+      (error: unknown) => toast(error instanceof Error ? error.message : 'Something went wrong'),
+    )
 
   const roleName = (id: string) => roles.find((r) => r.id === id)?.name ?? UNASSIGNED
   const filtered = useMemo(() => {
@@ -27,12 +125,39 @@ export default function UsersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [users, roles, q, role, status])
 
+  const rowActions = (u: AdminUser) => {
+    if (u.kind === 'invitation') {
+      return (
+        <div className="flex justify-end gap-2">
+          <Button onClick={() => run(() => resendInvitation(u.id), 'Invitation sent again')}>
+            Resend
+          </Button>
+          <Button onClick={() => run(() => revokeInvitation(u.id), 'Invitation revoked')}>
+            Revoke
+          </Button>
+        </div>
+      )
+    }
+    if (u.status === 'Active') {
+      return <Button onClick={() => run(() => setUserStatus(u, 'Suspended'))}>Suspend</Button>
+    }
+    if (u.status === 'Suspended') {
+      return <Button onClick={() => run(() => setUserStatus(u, 'Active'))}>Reactivate</Button>
+    }
+    return null
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="Admin"
         title="Users"
-        subtitle={`${users.length} people across ${roles.length} roles. Changing a role here is recorded in the audit log.`}
+        subtitle={`${users.length} people across ${roles.length} roles. Changes here are recorded in the audit log.`}
+        actions={
+          <Button variant="primary" onClick={() => setInviting(true)}>
+            <UserPlus size={14} className="mr-2" /> Invite person
+          </Button>
+        }
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -78,7 +203,7 @@ export default function UsersPage() {
                 const current = roleName(u.roleId)
                 const names = roles.map((r) => r.name)
                 return (
-                  <tr key={u.id} className="border-b border-line">
+                  <tr key={`${u.kind}-${u.id}`} className="border-b border-line">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <Avatar name={u.name} size={34} className="bg-pale text-brand" />
@@ -94,11 +219,12 @@ export default function UsersPage() {
                       <div className="w-[190px]">
                         <Select
                           aria-label={`Role for ${u.name}`}
+                          disabled={u.kind === 'invitation'}
                           options={current === UNASSIGNED ? [UNASSIGNED, ...names] : names}
                           value={current}
                           onChange={(e) => {
                             const next = roles.find((r) => r.name === e.target.value)
-                            if (next) setUserRole(u, next.id, current, next.name)
+                            if (next) void run(() => setUserRole(u, next.id), 'Role changed')
                           }}
                         />
                       </div>
@@ -110,14 +236,7 @@ export default function UsersPage() {
                     <td className="px-4 py-3 text-foreground-muted">
                       {u.lastActive ? fmtDayTime(u.lastActive) : 'Never'}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      {u.status === 'Active' && (
-                        <Button onClick={() => setUserStatus(u, 'Suspended')}>Suspend</Button>
-                      )}
-                      {u.status === 'Suspended' && (
-                        <Button onClick={() => setUserStatus(u, 'Active')}>Reactivate</Button>
-                      )}
-                    </td>
+                    <td className="px-4 py-3 text-right">{rowActions(u)}</td>
                   </tr>
                 )
               })}
@@ -135,6 +254,16 @@ export default function UsersPage() {
       <p className="text-caption text-foreground-muted">
         {filtered.length} of {users.length} users
       </p>
+
+      <InviteModal
+        open={inviting}
+        roles={roles}
+        onClose={() => setInviting(false)}
+        onInvite={(email, roleId, name) => {
+          setInviting(false)
+          void run(() => inviteUser(email, roleId, name), 'Invitation sent')
+        }}
+      />
     </div>
   )
 }

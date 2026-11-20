@@ -438,7 +438,24 @@ describe('signed in', () => {
   })
 
   it('offers sign out in the admin portal as well', async () => {
-    mockApi({ '/auth/logout': { status: 204 } })
+    mockApi({
+      '/auth/logout': { status: 204 },
+      '/admin/users?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+      '/admin/roles': { body: [] },
+    })
+    startSession(
+      {
+        id: 'u1',
+        name: 'Praveena K',
+        email: 'praveena@example.com',
+        roleLabel: 'Administrator',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: ['users:manage'],
+      },
+      'admin-token',
+      900,
+    )
     renderApp('/admin/users')
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))

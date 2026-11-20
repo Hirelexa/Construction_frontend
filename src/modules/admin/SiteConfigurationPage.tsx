@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Copy, Lock, Plus, Trash2 } from 'lucide-react'
 import {
   Badge,
@@ -17,8 +17,8 @@ import {
   ALL_KEYS,
   MODULES,
   countGranted,
-  describeChanges,
   grantsFrom,
+  loadSiteConfig,
   permissionKey,
   saveSiteConfig,
   siteConfig,
@@ -26,20 +26,10 @@ import {
   type Role,
   type SiteConfig,
 } from './config'
-import { addAudit } from './audit'
 import Switch from './Switch'
-import { adminUsers } from './users'
+import { adminUsers, loadUsers } from './users'
 
 const BLANK = 'Blank (no permissions)'
-
-const actionFor = (change: string) =>
-  change.startsWith('Created')
-    ? 'Created role'
-    : change.startsWith('Deleted')
-      ? 'Deleted role'
-      : change.startsWith('Renamed')
-        ? 'Renamed role'
-        : 'Changed permissions'
 
 function AddRoleModal({
   open,
@@ -179,9 +169,19 @@ function PermissionCard({
 export default function SiteConfigurationPage() {
   const toast = useToast()
   const saved = siteConfig.use()
-  const [draft, setDraft] = useState<SiteConfig>(saved)
+  // Edits are kept apart from what the server holds, so a reload or a save shows the real state.
+  const [edits, setEdits] = useState<SiteConfig | null>(null)
+  const draft = edits ?? saved
+  const setDraft = (next: SiteConfig | ((d: SiteConfig) => SiteConfig)) =>
+    setEdits((prev) => (typeof next === 'function' ? next(prev ?? saved) : next))
   const [roleId, setRoleId] = useState(saved.roles[0]?.id ?? '')
   const [adding, setAdding] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    loadSiteConfig().catch(() => setLoadError('Could not load roles. Try again.'))
+    loadUsers().catch(() => undefined)
+  }, [])
 
   const users = adminUsers.use()
   const counts = useMemo(() => {
@@ -228,6 +228,12 @@ export default function SiteConfigurationPage() {
         title="Roles & permissions"
         subtitle="Create roles and switch each permission, or a whole module, on or off for a role. Changes apply once you save."
       />
+
+      {loadError && (
+        <p role="alert" className="text-body text-danger">
+          {loadError}
+        </p>
+      )}
 
       {role && (
         <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -333,9 +339,14 @@ export default function SiteConfigurationPage() {
           <Button
             variant="primary"
             onClick={() => {
-              describeChanges(saved, draft).forEach((c) => addAudit('Roles', actionFor(c), c))
-              saveSiteConfig(draft)
-              toast('Site configuration saved')
+              saveSiteConfig(draft).then(
+                () => {
+                  setEdits(null)
+                  toast('Site configuration saved')
+                },
+                (error: unknown) =>
+                  toast(error instanceof Error ? error.message : 'Could not save the changes'),
+              )
             }}
           >
             Save changes

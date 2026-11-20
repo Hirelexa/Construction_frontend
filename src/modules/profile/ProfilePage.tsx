@@ -38,19 +38,23 @@ export default function ProfilePage() {
           ))}
         </dl>
       </Card>
-      <Link
-        to="/admin/site-configuration"
-        className="flex items-center gap-3 rounded-card border border-line bg-surface p-card hover:bg-hover"
-      >
-        <Settings2 size={18} className="text-brand" />
-        <span className="flex-1">
-          <span className="block text-subheading">Site configuration</span>
-          <span className="block text-caption text-foreground-muted">
-            Roles, permissions, users and audit log
+      {session.permissions.some((p) =>
+        ['roles:manage', 'users:manage', 'users:invite', 'audit:view'].includes(p),
+      ) && (
+        <Link
+          to="/admin"
+          className="flex items-center gap-3 rounded-card border border-line bg-surface p-card hover:bg-hover"
+        >
+          <Settings2 size={18} className="text-brand" />
+          <span className="flex-1">
+            <span className="block text-subheading">Site configuration</span>
+            <span className="block text-caption text-foreground-muted">
+              Roles, permissions, users and audit log
+            </span>
           </span>
-        </span>
-        <ChevronRight size={16} className="text-foreground-muted" />
-      </Link>
+          <ChevronRight size={16} className="text-foreground-muted" />
+        </Link>
+      )}
       <button
         type="button"
         onClick={signOut}

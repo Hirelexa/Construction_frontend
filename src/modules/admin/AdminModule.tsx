@@ -1,5 +1,6 @@
 import { ArrowLeft, ClipboardList, Settings2, Users } from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { useSession } from '@shared/auth/session'
 import { ToastProvider } from '@shared/components'
 import BrandMark from '@shared/layout/BrandMark'
 import UserMenu from '@shared/layout/UserMenu'
@@ -8,14 +9,30 @@ import AuditLogPage from './AuditLogPage'
 import SiteConfigurationPage from './SiteConfigurationPage'
 import UsersPage from './UsersPage'
 
+/** Each section and the permission(s) that open it; the server enforces the same rules. */
 const NAV = [
-  ['Site configuration', '/admin/site-configuration', Settings2],
-  ['Users', '/admin/users', Users],
-  ['Audit log', '/admin/audit-log', ClipboardList],
+  ['Site configuration', '/admin/site-configuration', Settings2, ['roles:manage']],
+  ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
+  ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
 ] as const
 
 /** Admin portal, mounted at /admin/*. It has its own frame, separate from the project app. */
 export default function AdminModule() {
+  const held = new Set(useSession()?.permissions ?? [])
+  const sections = NAV.filter(([, , , needs]) => needs.some((p) => held.has(p)))
+  if (sections.length === 0) {
+    return (
+      <ToastProvider>
+        <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas font-sans">
+          <h1 className="text-heading">You do not have access to administration</h1>
+          <Link to="/dashboard" className="text-body font-semibold text-brand">
+            Back to app
+          </Link>
+        </div>
+      </ToastProvider>
+    )
+  }
+  const first = sections[0][1].replace('/admin/', '')
   return (
     <ToastProvider>
       <div className="min-h-screen bg-canvas font-sans">
@@ -34,7 +51,7 @@ export default function AdminModule() {
             aria-label="Admin sections"
             className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface p-3 lg:min-h-[calc(100vh-58px)] lg:w-[220px] lg:flex-col lg:border-r lg:border-b-0"
           >
-            {NAV.map(([label, to, Icon]) => (
+            {sections.map(([label, to, Icon]) => (
               <NavLink
                 key={to}
                 to={to}
@@ -56,11 +73,17 @@ export default function AdminModule() {
           <main className="min-w-0 flex-1 p-4 sm:p-6">
             <div className="mx-auto max-w-[1180px]">
               <Routes>
-                <Route index element={<Navigate to="site-configuration" replace />} />
-                <Route path="site-configuration" element={<SiteConfigurationPage />} />
-                <Route path="users" element={<UsersPage />} />
-                <Route path="audit-log" element={<AuditLogPage />} />
-                <Route path="*" element={<Navigate to="site-configuration" replace />} />
+                <Route index element={<Navigate to={first} replace />} />
+                {sections.some(([, to]) => to.endsWith('site-configuration')) && (
+                  <Route path="site-configuration" element={<SiteConfigurationPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('users')) && (
+                  <Route path="users" element={<UsersPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('audit-log')) && (
+                  <Route path="audit-log" element={<AuditLogPage />} />
+                )}
+                <Route path="*" element={<Navigate to={first} replace />} />
               </Routes>
             </div>
           </main>
