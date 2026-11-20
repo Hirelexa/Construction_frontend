@@ -314,7 +314,7 @@ export default function MarketingPage() {
             <div className="text-eyebrow uppercase text-foreground-muted">Lead source</div>
             <h2 className="text-heading">Newest leads and where they came from</h2>
           </div>
-          <Link to="/crm/leads">
+          <Link to="/sales/leads">
             <Button>Open in Sales</Button>
           </Link>
         </div>

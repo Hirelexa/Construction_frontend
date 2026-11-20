@@ -3,7 +3,7 @@ import { Badge, Button, Card, ProgressBar, useToast, type BadgeTone } from '@sha
 import { useDataset } from '@shared/data/store'
 import type { InvoiceView } from '@shared/data/selectors'
 import type { ReconState } from '@shared/data/types'
-import logo from '../../assets/bonsai-logo.png'
+import logo from '../../../assets/bonsai-logo.png'
 import { cn } from '@shared/utils/cn'
 import { daysBetween, fmtDay, fmtDayYear, inr, pct } from '@shared/utils/format'
 

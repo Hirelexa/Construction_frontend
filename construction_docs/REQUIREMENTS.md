@@ -16,7 +16,7 @@ Legend: ✅ screen exists in the PDF · 🟡 in the PDF but needs additions · �
 - **Side nav (icon rail) must match the PDF**, top to bottom: Dashboard, Marketing, ~~Partners~~, Sales, Inventory\*, Finance, Owners, then the user avatar ("PK") at the bottom. Partners is removed per decision, so **6 items**.
   - \*"Inventory" is shown as in the PDF until the new name is decided (see §6). The label lives in one constant so renaming is a one-line change.
 - **Top bar (from the PDF):** Bonsai logo, **project switcher** ("Cedar · 3 towers · 240 flats"), global search "Search or jump to… Ctrl K", notifications bell.
-- Rail item → route: `/dashboard`, `/marketing`, `/sales/*` (existing CRM), `/inventory`, `/finance/*`, `/owners/*`.
+- Rail item → route: `/dashboard`, `/marketing`, `/sales/*` (the Sales feature), `/inventory`, `/finance/*`, `/owners/*`.
 - The existing "Control center" overview and its 25-item text sidebar are retired from the main navigation (decision to confirm, Q1).
 - Formats: ₹ in Indian grouping (₹1,12,00,000; shorthand Cr / L), dates like "17 Nov 2026".
 - Role handling for now: only the **"Preview as"** switch (Project admin / Sales executive) that the PDF already shows on Owners > Bookings. No full permission matrix yet.
@@ -220,7 +220,7 @@ All screens in §9 are built on **mock data** and pass `npm run lint`, `vitest` 
 - Module name stays **Inventory** (one constant: `INVENTORY_LABEL` in `src/shared/layout/navigation.ts`).
 - Mock values do **not** have to match the PDF. Every total on every page is **computed** from one dataset (`src/shared/data`), so pages always agree. The dashboard "sold" count is booked + registered.
 - The other open questions were left on the recommended defaults: PDF navy/blue theme replaces the old teal; Control center retired from the nav (still reachable at `/overview`); extended booking columns = the 16 listed in §7.1; contract template = editable text with `{{placeholders}}`; digital signature out of scope.
-- Routes: `/dashboard`, `/marketing`, `/crm/*` (Sales, unchanged URL), `/inventory`, `/finance/{invoices,cash-flow,reconciliation}`, `/owners/{bookings,directory}`.
+- Routes: `/dashboard`, `/marketing`, `/sales/*` (Sales), `/inventory`, `/finance/{invoices,cash-flow,reconciliation}`, `/owners/{bookings,directory}`.
 
 **Known gaps / deviations**
 - Reconciliation is built from PDF page 6 only; the CTO's recording was not available, so extra states from it are not covered.
@@ -229,3 +229,9 @@ All screens in §9 are built on **mock data** and pass `npm run lint`, `vitest` 
 - Only Cedar has data; Maple and Birch show an empty state in the new modules.
 - Files uploaded in the mock only keep their name and size.
 - Pre-existing: `npm run format:check` flags a few old files (CRLF line endings on this machine), unrelated to this work.
+
+### Code organisation (2026-11-20)
+
+The whole requirement is the **CRM module**: `src/modules/crm/{dashboard,marketing,sales,inventory,finance,owners}`,
+exposed through `@modules/crm`. "CRM" no longer appears in the UI, URLs or storage keys. Sales moved from `/crm/*` to
+`/sales/*` (`src/modules/crm/sales`), and the booking-owner column is now "Sales executive".

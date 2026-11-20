@@ -21,7 +21,7 @@ export function initiateBooking(actor: string, opportunityId: string, unitNumber
       ownerName: leadFullName(lead),
       tsc: 0,
       amountPaid: 0,
-      crmUserId: actor,
+      salesUserId: actor,
       bookingId: `CE${String(db.bookings.length + 1).padStart(3, '0')}`,
       bookingDate: nowIso().slice(0, 10),
       status: 'Form Pending',
