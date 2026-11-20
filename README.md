@@ -24,8 +24,7 @@ The app opens at `/sign-in`; every other route needs a session. Credentials are 
 `src/shared/auth/session.ts`. When the backend has auth, replace `authenticate` with an API call. The
 route guard only controls what the UI shows; authorisation must be enforced by the backend.
 
-A first visit on a device shows the animated welcome screen; after one successful sign-in the device
-gets the quiet sign-in card. Add `?welcome=1` or `?welcome=0` to `/sign-in` to force either one.
+The sign-in page always shows the animated welcome panel (CSS 3D scene) beside the form.
 
 ## Quality checks
 

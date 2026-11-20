@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { AlertCircle, Eye, EyeOff } from 'lucide-react'
-import { markSignedInBefore } from '@shared/auth/returning'
 import { startSession } from '@shared/auth/session'
 import { Button, Checkbox, FormField, Input } from '@shared/components'
 import { cn } from '@shared/utils/cn'
@@ -19,8 +18,7 @@ function validate(email: string, password: string): FieldErrors {
 }
 
 /**
- * The sign-in form, shared by the first-visit welcome screen and the quiet returning-user screen.
- * On success it starts the session; the page then redirects.
+ * The sign-in form. On success it starts the session; the page then redirects.
  */
 export default function SignInForm() {
   const [email, setEmail] = useState('')
@@ -40,9 +38,7 @@ export default function SignInForm() {
     if (found.email || found.password) return
     setBusy(true)
     try {
-      const user = await authenticate(email, password)
-      markSignedInBefore()
-      startSession(user, remember)
+      startSession(await authenticate(email, password), remember)
     } catch (err) {
       setFormError(err instanceof AuthError ? err.message : 'Something went wrong. Try again.')
       setPassword('')
