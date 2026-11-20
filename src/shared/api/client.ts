@@ -17,13 +17,22 @@ export class ApiError extends Error {
   readonly code: string
   /** Seconds to wait before retrying, when the server rate-limited the request. */
   readonly retryAfter: number | undefined
+  /** Field-level messages from a 422, for example the password policy. */
+  readonly details: string[]
 
-  constructor(status: number, code: string, message: string, retryAfter?: number) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    retryAfter?: number,
+    details: string[] = [],
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.retryAfter = retryAfter
+    this.details = details
   }
 }
 
@@ -34,7 +43,9 @@ type RequestOptions = {
   token?: string | null
 }
 
-type ErrorEnvelope = { error?: { code?: string; message?: string } }
+type ErrorEnvelope = {
+  error?: { code?: string; message?: string; details?: { message?: string }[] | null }
+}
 
 function retryAfterSeconds(response: Response): number | undefined {
   const raw = response.headers.get('Retry-After')
@@ -81,6 +92,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       error?.code ?? 'http_error',
       error?.message ?? 'Something went wrong. Try again.',
       retryAfterSeconds(response),
+      (error?.details ?? []).flatMap((d) => (d.message ? [d.message] : [])),
     )
   }
   return data as T

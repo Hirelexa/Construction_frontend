@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { AlertCircle, Eye, EyeOff } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Button, Checkbox, FormField, Input } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import { signIn, signInErrorMessage } from './authService'
@@ -86,11 +87,19 @@ export default function SignInForm() {
           </span>
         </FormField>
 
-        <Checkbox
-          label="Keep me signed in on this device"
-          checked={remember}
-          onChange={(e) => setRemember(e.target.checked)}
-        />
+        <div className="flex items-center justify-between gap-3">
+          <Checkbox
+            label="Keep me signed in on this device"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+          />
+          <Link
+            to="/forgot-password"
+            className="text-caption font-semibold text-brand hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
 
         {formError && (
           <div

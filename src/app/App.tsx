@@ -12,7 +12,7 @@ import {
   OwnersModule,
   SalesModule,
 } from '@modules/crm'
-import { SignInPage } from '@modules/auth'
+import { AcceptInvitePage, ForgotPasswordPage, ResetPasswordPage, SignInPage } from '@modules/auth'
 import { ProfilePage } from '@modules/profile'
 import { OverviewPage } from '@modules/overview'
 
@@ -86,6 +86,9 @@ export default function App() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
+      <Route path="/accept-invite" element={<AcceptInvitePage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route
         path="/admin/*"
         element={
