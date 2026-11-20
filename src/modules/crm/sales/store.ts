@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { getProjectId, resetProject, SEED_PROJECT_ID, setProject, useProject } from '@shared/project/project'
+import {
+  getProjectId,
+  resetProject,
+  SEED_PROJECT_ID,
+  setProject,
+  useProject,
+} from '@shared/project/project'
 import { createSeed, type Db } from './seed'
 
 /**
@@ -35,7 +41,7 @@ export { setProject, useProject }
 
 let scoped: { source: Db; view: Db } | null = null
 
-/** Data for the selected project: the seeded project sees everything, others see an empty CRM. */
+/** Data for the selected project: the seeded project sees everything, others see nothing. */
 function getScopedDb(): Db {
   if (getProjectId() === SEED_PROJECT_ID) return db
   if (scoped?.source !== db) {

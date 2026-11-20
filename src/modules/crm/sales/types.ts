@@ -208,7 +208,7 @@ export type Booking = {
   tsc: number
   amountPaid: number
   salesPersonId?: string
-  crmUserId?: string
+  salesUserId?: string
   bookingId: string
   bookingDate: string
   status: BookingStatus

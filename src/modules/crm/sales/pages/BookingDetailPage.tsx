@@ -64,7 +64,7 @@ export default function BookingDetailPage() {
   if (!b) {
     return (
       <div>
-        <Link to="/crm/bookings">Back to bookings</Link>
+        <Link to="/sales/bookings">Back to bookings</Link>
         <Text as="h1" variant="heading">
           Booking not found
         </Text>
@@ -76,7 +76,7 @@ export default function BookingDetailPage() {
   return (
     <div className="flex flex-col gap-4">
       <Link
-        to="/crm/bookings"
+        to="/sales/bookings"
         className="inline-flex items-center gap-1 text-body text-foreground-muted"
       >
         <ArrowLeft size={14} /> Back
@@ -90,7 +90,7 @@ export default function BookingDetailPage() {
             <Badge tone="dark">Booked</Badge>
           </div>
           <Text variant="body" tone="muted">
-            Initiated By: {userName(db, b.initiatedById)} (CRM)
+            Initiated By: {userName(db, b.initiatedById)} (Sales)
           </Text>
         </div>
         <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">

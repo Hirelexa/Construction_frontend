@@ -115,7 +115,7 @@ export default function BookingsPage() {
       id: 'unit',
       header: 'Unit Number',
       render: (b) => (
-        <Link to={`/crm/bookings/${b.id}`} className="font-medium">
+        <Link to={`/sales/bookings/${b.id}`} className="font-medium">
           {b.unitNumber} • {b.tower}
         </Link>
       ),
@@ -141,7 +141,11 @@ export default function BookingsPage() {
       header: 'Sales Person',
       render: (b) => (b.salesPersonId ? userName(db, b.salesPersonId) : '—'),
     },
-    { id: 'crm', header: 'CRM', render: (b) => (b.crmUserId ? userName(db, b.crmUserId) : '—') },
+    {
+      id: 'salesExec',
+      header: 'Sales executive',
+      render: (b) => (b.salesUserId ? userName(db, b.salesUserId) : '—'),
+    },
     { id: 'bid', header: 'Booking ID', render: (b) => b.bookingId },
     { id: 'date', header: 'Booking Date', render: (b) => fmtDate(b.bookingDate) },
     {
@@ -164,9 +168,11 @@ export default function BookingsPage() {
         >
           {(close) => (
             <>
-              <MenuItem onClick={() => (close(), navigate(`/crm/bookings/${b.id}`))}>View</MenuItem>
+              <MenuItem onClick={() => (close(), navigate(`/sales/bookings/${b.id}`))}>
+                View
+              </MenuItem>
               <MenuItem
-                onClick={() => (close(), navigate(`/crm/bookings/${b.id}?section=agreement`))}
+                onClick={() => (close(), navigate(`/sales/bookings/${b.id}?section=agreement`))}
               >
                 Edit form
               </MenuItem>

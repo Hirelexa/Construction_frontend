@@ -52,7 +52,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
   const opp =
     kind === 'opportunity' ? db.opportunities.find((o) => o.id === params.oppId) : undefined
   const lead = db.leads.find((l) => l.id === (kind === 'lead' ? params.leadId : opp?.leadId))
-  const base = kind === 'lead' ? '/crm/leads' : '/crm/opportunities'
+  const base = kind === 'lead' ? '/sales/leads' : '/sales/opportunities'
 
   if (!lead) {
     return (
@@ -146,7 +146,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
       <ConvertModal
         leadId={overlay === 'convert' ? lead.id : null}
         onClose={close}
-        onConverted={(id) => navigate(`/crm/opportunities/${id}`)}
+        onConverted={(id) => navigate(`/sales/opportunities/${id}`)}
       />
       {overlay === 'note' && <NoteDrawer entityId={lead.id} onClose={close} />}
       {overlay === 'task' && <TaskDrawer entityId={lead.id} onClose={close} />}
@@ -164,7 +164,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
           onConfirm={() => {
             deleteLeads([lead.id])
             toast('Lead deleted')
-            navigate('/crm/leads')
+            navigate('/sales/leads')
           }}
         />
       )}
@@ -174,7 +174,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
           onStart={(unit) => {
             const b = initiateBooking(CURRENT_USER_ID, opp.id, unit)
             toast('Booking initiated')
-            navigate(`/crm/bookings/${b.id}`)
+            navigate(`/sales/bookings/${b.id}`)
           }}
         />
       )}

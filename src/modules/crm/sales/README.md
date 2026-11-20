@@ -1,21 +1,21 @@
-# CRM module
+# Sales feature (part of the CRM module)
 
-Mounted at `/crm/*` by `src/app/App.tsx` through `@modules/crm` (`CrmModule`).
+Mounted at `/sales/*` by `src/app/App.tsx` through `@modules/crm` (`SalesModule`).
 
 ## Routes
 
-| Path                                       | Page                                                                                                                                                   |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/crm`                                     | redirects to `/crm/leads`                                                                                                                              |
-| `/crm/leads?tab=&page=&rows=&filters=`     | Leads list                                                                                                                                             |
-| `/crm/leads/:leadId?tab=`                  | Lead detail (`activities`, `scoring`, `insights`, `reengaged`, `costsheet`, `sitevisits`, `tasks`, `notes`, `calls`, `emails`, `profile`, `documents`) |
-| `/crm/opportunities?tab=&view=list\|board` | Opportunities list / kanban                                                                                                                            |
-| `/crm/opportunities/:oppId?tab=`           | Opportunity detail (adds an `opportunity` tab)                                                                                                         |
-| `/crm/bookings`, `/crm/bookings/:id`       | Bookings list / form detail                                                                                                                            |
-| `/crm/documents`                           | Project documents                                                                                                                                      |
+| Path                                         | Page                                                                                                                                                   |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/sales`                                     | redirects to `/sales/leads`                                                                                                                            |
+| `/sales/leads?tab=&page=&rows=&filters=`     | Leads list                                                                                                                                             |
+| `/sales/leads/:leadId?tab=`                  | Lead detail (`activities`, `scoring`, `insights`, `reengaged`, `costsheet`, `sitevisits`, `tasks`, `notes`, `calls`, `emails`, `profile`, `documents`) |
+| `/sales/opportunities?tab=&view=list\|board` | Opportunities list / kanban                                                                                                                            |
+| `/sales/opportunities/:oppId?tab=`           | Opportunity detail (adds an `opportunity` tab)                                                                                                         |
+| `/sales/bookings`, `/sales/bookings/:id`     | Bookings list / form detail                                                                                                                            |
+| `/sales/documents`                           | Project documents                                                                                                                                      |
 
 List state (tab, page, rows, filters) lives in the URL. Visible columns, custom tabs and
-hidden system tabs are stored in `localStorage` per entity (`crm:*` keys).
+hidden system tabs are stored in `localStorage` per entity (`sales:*` keys).
 
 ## Structure
 
@@ -26,7 +26,7 @@ hidden system tabs are stored in `localStorage` per entity (`crm:*` keys).
 - `services/` – the mock service layer. Every mutation goes through these and writes activities
   via `activityService.logActivity`.
 - `store.ts` + `seed.ts` – in-memory database (`useDb()` subscribes). Seed reproduces the
-  reference counts (3328 leads, 321 opportunities, ...; asserted in `crm.test.tsx`).
+  reference counts (3328 leads, 321 opportunities, ...; asserted in `sales.test.tsx`).
 - Shared primitives added to `@shared/components`: Badge, Field (Input/Select/Textarea/Checkbox/FormField),
   Modal/Drawer, Popover, MultiSelect, Tabs, EmptyState, ProgressRing, Toast, CopyButton,
   Pagination, DataTable, Timeline, SectionNav, Avatar, InlineEditField.

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import App from '../../app/App'
-import AppProviders from '../../app/AppProviders'
+import App from '../../../app/App'
+import AppProviders from '../../../app/AppProviders'
 import { CURRENT_USER_ID } from './constants'
 import { applyFilters } from './list/filtering'
 import { logCall } from './services/entityService'
@@ -108,17 +108,21 @@ describe('services', () => {
   })
 })
 
-describe('crm ui', () => {
+describe('sales ui', () => {
   it('opens Sales from the side rail', () => {
     renderAt('/dashboard')
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Sales' }))
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', {
+        name: 'Sales',
+      }),
+    )
     expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/crm/leads')
+    expect(window.location.pathname).toBe('/sales/leads')
     expect(screen.getAllByRole('link', { name: 'Bookings' }).length).toBeGreaterThan(0)
   })
 
   it('shows leads with live tab counts and switches tabs', () => {
-    renderAt('/crm')
+    renderAt('/sales')
     expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: /All Leads/ })).toHaveTextContent('3328')
     fireEvent.click(screen.getByRole('tab', { name: /^Active/ }))
@@ -127,7 +131,7 @@ describe('crm ui', () => {
   })
 
   it('logs a call from the list and bumps the call count', () => {
-    renderAt('/crm/leads?tab=notcontacted')
+    renderAt('/sales/leads?tab=notcontacted')
     fireEvent.click(screen.getAllByRole('button', { name: /Log a call for Kushal/ })[0])
     const drawer = screen.getByRole('dialog', { name: 'Log a Call' })
     const save = within(drawer).getByRole('button', { name: 'Save' })
@@ -140,7 +144,7 @@ describe('crm ui', () => {
   })
 
   it('applies a filter from the modal', () => {
-    renderAt('/crm/leads')
+    renderAt('/sales/leads')
     fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Status' }))
     fireEvent.click(screen.getByLabelText('Active'))
@@ -150,7 +154,7 @@ describe('crm ui', () => {
   })
 
   it('renders lead detail tabs and empty states', () => {
-    renderAt(`/crm/leads/${getDb().leads[0].id}`)
+    renderAt(`/sales/leads/${getDb().leads[0].id}`)
     expect(screen.getByText('System added the lead Kushal')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: /Insights/ }))
     expect(screen.getByText(/not enabled for your account/)).toBeInTheDocument()
@@ -159,16 +163,16 @@ describe('crm ui', () => {
   })
 
   it('lists bookings and opens the form detail', () => {
-    renderAt('/crm/bookings')
+    renderAt('/sales/bookings')
     expect(screen.getByText('All bookings in Cedar')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Search bookings'), { target: { value: '204' } })
     expect(screen.getByText('Booking Cancelled')).toBeInTheDocument()
-    renderAt(`/crm/bookings/${getDb().bookings[0].id}`)
+    renderAt(`/sales/bookings/${getDb().bookings[0].id}`)
     expect(screen.getAllByText('Agreement/ Registration details').length).toBeGreaterThan(0)
   })
 
   it('shows the documents empty state', () => {
-    renderAt('/crm/documents')
+    renderAt('/sales/documents')
     expect(screen.getByText('No documents yet')).toBeInTheDocument()
   })
 })

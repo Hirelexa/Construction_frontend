@@ -2,14 +2,14 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { cn } from '@shared/utils/cn'
 
 const SECTIONS = [
-  ['Leads', '/crm/leads'],
-  ['Opportunities', '/crm/opportunities'],
-  ['Bookings', '/crm/bookings'],
-  ['Documents', '/crm/documents'],
+  ['Leads', '/sales/leads'],
+  ['Opportunities', '/sales/opportunities'],
+  ['Bookings', '/sales/bookings'],
+  ['Documents', '/sales/documents'],
 ] as const
 
 /** Section tabs + outlet shared by every Sales page (the top bar lives in the project shell). */
-export default function CrmLayout() {
+export default function SalesLayout() {
   return (
     <div className="flex flex-col gap-4">
       <nav

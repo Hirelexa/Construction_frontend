@@ -211,7 +211,7 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
       render: (r) => (
         <NameCell
           name={r.name}
-          to={`/crm/leads/${r.id}`}
+          to={`/sales/leads/${r.id}`}
           favourite={r.isFavourite}
           onCall={() => onCall(r.id)}
           onFavourite={() => toggleFavourite(r.id)}
@@ -238,12 +238,12 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
     col('notes', 'Notes', (r) => String(r.notesCount), {
       visible: true,
       width: 80,
-      render: (r) => <CountLink n={r.notesCount} to={`/crm/leads/${r.id}?tab=notes`} />,
+      render: (r) => <CountLink n={r.notesCount} to={`/sales/leads/${r.id}?tab=notes`} />,
     }),
     col('calls', 'Call Log', (r) => String(r.callCount), {
       visible: true,
       width: 80,
-      render: (r) => <CountLink n={r.callCount} to={`/crm/leads/${r.id}?tab=calls`} />,
+      render: (r) => <CountLink n={r.callCount} to={`/sales/leads/${r.id}?tab=calls`} />,
     }),
     col('createdBy', 'Created By', (r) => r.createdByName, { visible: true }),
     col('createdAt', 'Created Date', (r) => fmtDate(r.createdAt), { visible: true }),
@@ -263,7 +263,7 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
       width: 200,
       render: (r) =>
         r.latestCall ? (
-          <Link to={`/crm/leads/${r.id}?tab=calls`} className="text-info">
+          <Link to={`/sales/leads/${r.id}?tab=calls`} className="text-info">
             {r.latestCall}
           </Link>
         ) : (

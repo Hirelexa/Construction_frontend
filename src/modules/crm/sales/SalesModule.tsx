@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { ToastProvider } from '@shared/components'
-import CrmLayout from './CrmLayout'
+import SalesLayout from './SalesLayout'
 import EntityDetailPage from './detail/EntityDetailPage'
 import BookingDetailPage from './pages/BookingDetailPage'
 import BookingsPage from './pages/BookingsPage'
@@ -8,12 +8,12 @@ import DocumentsPage from './pages/DocumentsPage'
 import LeadsPage from './pages/LeadsPage'
 import OpportunitiesPage from './pages/OpportunitiesPage'
 
-/** All CRM routes, mounted at /crm/* by the app. */
-export default function CrmModule() {
+/** All Sales routes, mounted at /sales/* by the app. */
+export default function SalesModule() {
   return (
     <ToastProvider>
       <Routes>
-        <Route element={<CrmLayout />}>
+        <Route element={<SalesLayout />}>
           <Route index element={<Navigate to="leads" replace />} />
           <Route path="leads" element={<LeadsPage />} />
           <Route path="leads/:leadId" element={<EntityDetailPage kind="lead" />} />

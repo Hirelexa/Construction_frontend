@@ -44,7 +44,7 @@ const QUOTAS: Record<LeadStatus, number> = {
 }
 
 const users: User[] = [
-  ['u1', 'Nithish Reddy', 'CRM'],
+  ['u1', 'Nithish Reddy', 'Sales'],
   ['u2', 'Praveena Kodali', 'Project Admin'],
   ['u3', 'Raghuram Karnati', 'Executive'],
   ['u4', 'Kavitha M', 'Executive'],
@@ -350,7 +350,7 @@ export function createSeed(): Db {
       ownerName: 'PropFlo Test',
       tsc: 4640000,
       amountPaid: 200000,
-      crmUserId: 'u1',
+      salesUserId: 'u1',
       bookingId: 'CE001',
       bookingDate: '2024-12-30',
       status: 'Booking Approved',
