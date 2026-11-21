@@ -396,7 +396,7 @@ export const customerStats = (f: CustomerFilters) =>
 
 export const exportCustomers = (f: CustomerFilters, format: ExportFormat) =>
   authedFetch<Blob>(`/customers/export${query([...customerParams(f), ['format', format]])}`, {
-    as: 'blob',
+    responseAs: 'blob',
   })
 
 export const getCustomer = (id: string) => authedFetch<CustomerDetail>(`/customers/${id}`)
@@ -465,7 +465,7 @@ export const exportBookings = (projectId: string, f: BookingFilters, format: Exp
       ...bookingParams(f),
       ['format', format],
     ])}`,
-    { as: 'blob' },
+    { responseAs: 'blob' },
   )
 
 export const getBookingDetail = (projectId: string, bookingId: string) =>
@@ -534,7 +534,10 @@ export const deleteDocument = (id: string) =>
 
 /** The file. Refused with 409 `document_not_ready` until the virus scan has passed. */
 export const downloadDocument = (id: string) =>
-  authedFetch<Blob>(`/documents/${id}/download`, { as: 'blob', timeoutMs: UPLOAD_TIMEOUT_MS })
+  authedFetch<Blob>(`/documents/${id}/download`, {
+    responseAs: 'blob',
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+  })
 
 // --- contracts ---------------------------------------------------------------------------------
 
@@ -581,7 +584,7 @@ export const generateContract = (projectId: string, bookingId: string, templateI
 export const getContract = (id: string) => authedFetch<ContractDetail>(`/contracts/${id}`)
 
 export const contractPdf = (id: string, copies = 2) =>
-  authedFetch<Blob>(`/contracts/${id}/document?copies=${copies}`, { as: 'blob' })
+  authedFetch<Blob>(`/contracts/${id}/document?copies=${copies}`, { responseAs: 'blob' })
 
 export const attachSignedCopy = (id: string, file: File) =>
   authedFetch<Doc>(`/contracts/${id}/signed-copy`, {

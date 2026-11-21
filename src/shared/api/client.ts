@@ -6,7 +6,8 @@
  * - `X-Requested-With` is a fixed custom header the backend requires on the cookie endpoints
  *   (refresh and logout). A cross-site form or image request cannot send it, which is the CSRF guard.
  * - Errors arrive as `{ error: { code, message, details, request_id } }` and become an `ApiError`.
- * - A `FormData` body is sent as multipart (file uploads); anything else is sent as JSON.
+ * - A `FormData` body is sent as multipart and a `Blob`/`File` body as it is (file uploads); anything
+ *   else is sent as JSON.
  */
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '')
@@ -46,14 +47,17 @@ export class ApiError extends Error {
 
 export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-  /** Sent as JSON, or as multipart when it is a `FormData`. */
+  /**
+   * A JSON value; a `FormData`, sent as multipart; or a `Blob`/`File`, sent as it is (set its
+   * `Content-Type` in `headers`).
+   */
   body?: unknown
   /** Bearer access token for authenticated endpoints. */
   token?: string | null
   /** Extra request headers, for example `Idempotency-Key`. */
   headers?: Record<string, string>
-  /** `blob` for file downloads (CSV, PDF, documents). Errors are still read as JSON. */
-  as?: 'json' | 'blob'
+  /** `blob` for file downloads (CSV, XLSX, PDF, documents). Errors are still read as JSON. */
+  responseAs?: 'json' | 'blob'
   /** Defaults to 15 seconds. File uploads need longer. */
   timeoutMs?: number
 }
@@ -69,14 +73,21 @@ function retryAfterSeconds(response: Response): number | undefined {
 }
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, token, as = 'json', timeoutMs = REQUEST_TIMEOUT_MS } = options
+  const {
+    method = 'GET',
+    body,
+    token,
+    responseAs = 'json',
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  } = options
   const multipart = typeof FormData !== 'undefined' && body instanceof FormData
-  const headers: Record<string, string> = {
-    ...options.headers,
-    'X-Requested-With': 'construction-web',
-  }
-  // The browser sets the multipart Content-Type itself, with the boundary.
-  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
+  const raw = typeof Blob !== 'undefined' && body instanceof Blob
+  const headers: Record<string, string> = {}
+  // The browser sets the multipart Content-Type itself, with the boundary; a raw file's type comes
+  // from the caller's headers.
+  if (body !== undefined && !multipart && !raw) headers['Content-Type'] = 'application/json'
+  Object.assign(headers, options.headers)
+  headers['X-Requested-With'] = 'construction-web' // fixed: the CSRF guard, never overridden
   if (token) headers.Authorization = `Bearer ${token}`
 
   // A request that never answers must not hang the app (or block every later token refresh).
@@ -88,7 +99,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       method,
       headers,
       credentials: 'include',
-      body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
+      body: body === undefined ? undefined : multipart || raw ? body : JSON.stringify(body),
       signal: controller.signal,
     })
   } catch {
@@ -104,7 +115,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
 
   if (response.status === 204) return undefined as T
-  if (response.ok && as === 'blob') return (await response.blob()) as T
+  if (response.ok && responseAs === 'blob') return (await response.blob()) as T
   const data: unknown = await response.json().catch(() => null)
   if (!response.ok) {
     const error = (data as ErrorEnvelope | null)?.error
@@ -120,3 +131,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
   return data as T
 }
+
+/** The server's message when it sent one, otherwise a plain fallback. */
+export const errorMessage = (error: unknown): string =>
+  error instanceof ApiError ? error.message : 'Something went wrong. Try again.'

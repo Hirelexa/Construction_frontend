@@ -98,8 +98,26 @@ const AUDIT = {
       detail: 'wrong password',
       ip: '10.0.0.9',
     },
+    {
+      id: 'e3',
+      created_at: '2026-11-20T09:05:00Z',
+      actor_label: 'Ada Admin',
+      category: 'Inventory',
+      action: 'Opened units for booking',
+      detail: '12 units',
+      ip: '10.0.0.1',
+    },
+    {
+      id: 'e4',
+      created_at: '2026-11-20T09:00:00Z',
+      actor_label: 'Ada Admin',
+      category: 'Marketing',
+      action: 'Voided spend',
+      detail: '9999.00 for 2026-11-10',
+      ip: '10.0.0.1',
+    },
   ],
-  total: 2,
+  total: 4,
   limit: 100,
   offset: 0,
 }
@@ -391,6 +409,18 @@ describe('audit log', () => {
     expect(screen.getByText('Failed sign-in')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Search audit log'), { target: { value: 'zzz' } })
     expect(screen.getByText('No events match')).toBeInTheDocument()
+  })
+
+  it('can filter the Inventory and Marketing events', async () => {
+    api()
+    renderAdmin('/admin/audit-log')
+    await screen.findByText('Updated role')
+    fireEvent.click(screen.getByRole('button', { name: 'Inventory' }))
+    expect(screen.getByText('Opened units for booking')).toBeInTheDocument()
+    expect(screen.queryByText('Voided spend')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+    expect(screen.getByText('Voided spend')).toBeInTheDocument()
+    expect(screen.queryByText('Opened units for booking')).not.toBeInTheDocument()
   })
 
   it('says so when the log cannot be loaded', async () => {

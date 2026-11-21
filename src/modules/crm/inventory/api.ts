@@ -3,7 +3,7 @@
  * docs/INVENTORY_REQUIREMENTS.md). Money and areas arrive as strings so nothing is rounded on the
  * wire; they are turned into numbers here, once, for display only. The server computes every price.
  */
-import { allPages } from '@shared/api/projects'
+import { allPages, findProjectId } from '@shared/api/projects'
 import { authedFetch } from '@shared/auth/authedFetch'
 import type { UnitStatus } from '@shared/data/types'
 
@@ -230,6 +230,8 @@ export async function loadPriceList(projectId: string, towers: ApiTower[]): Prom
     )
     .map(([, row]) => row)
 }
+
+export { findProjectId }
 
 export type Action = 'open' | 'hold_back' | 'hold' | 'release' | 'extend'
 
