@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
 import { InsightsTab } from './detail/SimpleTabs'
@@ -16,7 +16,19 @@ function renderAt(path: string) {
   )
 }
 
-beforeEach(() => resetDb())
+// The real writer starts a download and, 100 ms later, removes its link from `document`. When the
+// test file has finished by then, the environment is already gone and that timer throws "document is
+// not defined" outside any test, which Vitest reports as a failed run. What matters here is that the
+// export was asked for, so the writer is replaced.
+const writeXlsx = vi.hoisted(() => ({
+  toFile: vi.fn<(name: string) => Promise<void>>(async () => undefined),
+}))
+vi.mock('write-excel-file/browser', () => ({ default: vi.fn(() => writeXlsx) }))
+
+beforeEach(() => {
+  resetDb()
+  writeXlsx.toFile.mockClear()
+})
 
 describe('remaining sales features', () => {
   it('switches project and scopes the data', () => {
@@ -60,9 +72,8 @@ describe('remaining sales features', () => {
     fireEvent.click(screen.getByRole('button', { name: /Export/ }))
     expect(screen.getByRole('button', { name: 'CSV (.csv)' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Excel (.xlsx)' }))
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Excel (.xlsx)' })).not.toBeInTheDocument(),
-    )
+    await waitFor(() => expect(writeXlsx.toFile).toHaveBeenCalledWith('leads.xlsx'))
+    expect(screen.queryByRole('button', { name: 'Excel (.xlsx)' })).not.toBeInTheDocument()
   })
 
   it('fetches insights when the feature is enabled', async () => {

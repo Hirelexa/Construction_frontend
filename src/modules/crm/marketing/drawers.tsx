@@ -1,132 +1,85 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
 import {
-  Badge,
   Button,
   Drawer,
   FileDrop,
   FormField,
   Input,
   Modal,
-  Select,
   Textarea,
   useToast,
 } from '@shared/components'
-import {
-  addAsset,
-  addChannel,
-  addSpend,
-  connectChannel,
-  sendCampaign,
-  useDataset,
-} from '@shared/data/store'
-import type { Asset } from '@shared/data/types'
-import { fmtDay, fileSize, inr } from '@shared/utils/format'
+import { errorMessage } from '@shared/api/client'
+import { fmtDay, inr } from '@shared/utils/format'
+import { attachFile, createSpend, fileProblem, newKey, voidSpend, type SpendItem } from './api'
 
-type Props = { open: boolean; onClose: () => void }
+const today = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
-/** Connect a digital source (mock) or add a new physical/offline channel. */
-export function ConnectChannelDrawer({ open, onClose }: Props) {
-  const d = useDataset()
-  const toast = useToast()
-  const [kind, setKind] = useState<'digital' | 'offline'>('digital')
-  const [name, setName] = useState('')
-  const available = d.channels.filter((c) => c.state === 'Not connected')
+// Up to 10 digits and 2 decimals, matching the server's limit of 1,000,000,000.00.
+const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/
 
-  return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      title="Connect channel"
-      subtitle="Bring leads in from another source. Physical sources are logged manually."
-      footer={<Button onClick={onClose}>Close</Button>}
-    >
-      <div className="flex gap-2">
-        <Button
-          variant={kind === 'digital' ? 'primary' : 'outline'}
-          onClick={() => setKind('digital')}
-        >
-          Digital marketing
-        </Button>
-        <Button
-          variant={kind === 'offline' ? 'primary' : 'outline'}
-          onClick={() => setKind('offline')}
-        >
-          Physical marketing
-        </Button>
-      </div>
-      {kind === 'digital' ? (
-        <ul className="mt-4 flex flex-col gap-2">
-          {available.map((c) => (
-            <li
-              key={c.id}
-              className="flex items-center justify-between rounded-control border border-line px-3 py-2"
-            >
-              <span className="text-body">{c.name}</span>
-              <Button
-                onClick={() => {
-                  connectChannel(c.id)
-                  toast(`${c.name} connected`)
-                }}
-              >
-                Connect
-              </Button>
-            </li>
-          ))}
-          {available.length === 0 && (
-            <li className="text-body text-foreground-muted">
-              Every available source is connected.
-            </li>
-          )}
-        </ul>
-      ) : (
-        <div className="mt-4 flex flex-col gap-3">
-          <FormField label="Channel name" required>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Radio, bus shelters, flyers"
-            />
-          </FormField>
-          <Button
-            variant="primary"
-            disabled={!name.trim()}
-            onClick={() => {
-              addChannel(name.trim(), 'offline')
-              toast(`${name.trim()} added`)
-              setName('')
-              onClose()
-            }}
-          >
-            Add channel
-          </Button>
-        </div>
-      )}
-    </Drawer>
-  )
+type AddProps = {
+  open: boolean
+  onClose: () => void
+  projectId: string
+  /** The organization's active channels. */
+  channels: { id: string; name: string }[]
+  onSaved: () => void
 }
 
 /** Log marketing spend against a channel (feeds cost per lead and the P&L). */
-export function AddSpendDrawer({ open, onClose }: Props) {
-  const d = useDataset()
+export function AddSpendDrawer({ open, onClose, projectId, channels, onSaved }: AddProps) {
   const toast = useToast()
-  const channels = d.channels.filter((c) => c.state !== 'Not connected')
-  const [channelId, setChannelId] = useState('')
-  const [date, setDate] = useState(d.today)
+  const [sourceId, setSourceId] = useState('')
+  const [date, setDate] = useState(today)
   const [campaign, setCampaign] = useState('')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
-  const [file, setFile] = useState<string>()
-  const value = Number(amount)
-  const valid = channelId && value > 0 && campaign.trim()
+  const [file, setFile] = useState<File | null>(null)
+  const [fileError, setFileError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  // One key per attempt: pressing Add twice, or retrying after a dropped connection, is one entry.
+  const [key, setKey] = useState(newKey)
+  const valid = sourceId && AMOUNT.test(amount.trim()) && Number(amount) > 0 && date
 
   const reset = () => {
-    setChannelId('')
+    setSourceId('')
     setCampaign('')
     setAmount('')
     setNote('')
-    setFile(undefined)
+    setFile(null)
+    setProblem(null)
+    setKey(newKey())
   }
+
+  const save = async () => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      const entry = await createSpend(projectId, { sourceId, date, amount, campaign, note }, key)
+      let warning = ''
+      if (file) {
+        try {
+          await attachFile(projectId, entry.id, file)
+        } catch (error) {
+          warning = `, but the file was not attached (${errorMessage(error)})`
+        }
+      }
+      toast(`${inr(Number(amount))} added${warning}`)
+      reset()
+      onSaved()
+      onClose()
+    } catch (error) {
+      setProblem(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <Drawer
       open={open}
@@ -136,23 +89,7 @@ export function AddSpendDrawer({ open, onClose }: Props) {
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="primary"
-            disabled={!valid}
-            onClick={() => {
-              addSpend({
-                channelId,
-                date,
-                campaign: campaign.trim(),
-                amount: value,
-                source: file ? 'Invoice' : 'Manual',
-                note,
-              })
-              toast(`${inr(value)} added`)
-              reset()
-              onClose()
-            }}
-          >
+          <Button variant="primary" disabled={!valid || busy} onClick={() => void save()}>
             Add spend
           </Button>
         </>
@@ -162,8 +99,8 @@ export function AddSpendDrawer({ open, onClose }: Props) {
         <FormField label="Channel" required>
           <select
             aria-label="Channel"
-            value={channelId}
-            onChange={(e) => setChannelId(e.target.value)}
+            value={sourceId}
+            onChange={(e) => setSourceId(e.target.value)}
             className="h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input"
           >
             <option value="">Select channel</option>
@@ -175,9 +112,9 @@ export function AddSpendDrawer({ open, onClose }: Props) {
           </select>
         </FormField>
         <FormField label="Date" required>
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
         </FormField>
-        <FormField label="Campaign" required>
+        <FormField label="Campaign">
           <Input
             value={campaign}
             onChange={(e) => setCampaign(e.target.value)}
@@ -185,184 +122,108 @@ export function AddSpendDrawer({ open, onClose }: Props) {
           />
         </FormField>
         <FormField label="Amount (₹)" required>
-          <Input type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <Input
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="e.g. 25000 or 25000.50"
+          />
         </FormField>
         <FormField label="Note">
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
         </FormField>
         <FileDrop
           multiple={false}
-          label={file ?? 'Attach invoice or receipt'}
-          hint="PDF or image"
-          onFiles={(f) => setFile(f[0].name)}
+          accept="application/pdf,image/png,image/jpeg"
+          label={file ? file.name : 'Attach invoice or receipt'}
+          hint="PDF, PNG or JPEG, up to 5 MB"
+          onFiles={([picked]) => {
+            const why = fileProblem(picked)
+            setFileError(why)
+            setFile(why ? null : picked)
+          }}
         />
+        {fileError && (
+          <p role="alert" className="text-caption text-danger">
+            {fileError}
+          </p>
+        )}
+        {problem && (
+          <p role="alert" className="text-body text-danger">
+            {problem}
+          </p>
+        )}
       </div>
     </Drawer>
   )
 }
 
-/** Digital assets library: brochures, plans, images used in campaigns and owner documents. */
-export function AssetsDrawer({ open, onClose }: Props) {
-  const d = useDataset()
-  const toast = useToast()
-  const typeOf = (n: string): Asset['type'] =>
-    /plan/i.test(n)
-      ? 'Floor plan'
-      : /price/i.test(n)
-        ? 'Price list'
-        : /brochure/i.test(n)
-          ? 'Brochure'
-          : /\.(png|jpe?g)$/i.test(n)
-            ? 'Image'
-            : 'Other'
-  return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      title="Digital assets"
-      subtitle="Brochures, floor plans and images you can attach to campaigns."
-    >
-      <FileDrop
-        hint="PDF, JPG or PNG"
-        onFiles={(files) => {
-          files.forEach((f) =>
-            addAsset({
-              name: f.name,
-              type: typeOf(f.name),
-              size: fileSize(f.size),
-              addedAt: d.today,
-            }),
-          )
-          toast(`${files.length} asset${files.length > 1 ? 's' : ''} added`)
-        }}
-      />
-      <ul className="mt-4 flex flex-col gap-2">
-        {d.assets.map((a) => (
-          <li
-            key={a.id}
-            className="flex items-center justify-between rounded-control border border-line px-3 py-2"
-          >
-            <span>
-              <span className="block text-body">{a.name}</span>
-              <span className="block text-caption text-foreground-muted">
-                {a.type} · {a.size} · {fmtDay(a.addedAt)}
-              </span>
-            </span>
-            <Trash2 size={14} className="text-foreground-off" aria-hidden="true" />
-          </li>
-        ))}
-      </ul>
-    </Drawer>
-  )
+type VoidProps = {
+  entry: SpendItem | null
+  projectId: string
+  onClose: () => void
+  onDone: () => void
 }
 
-/** Bulk send wizard (UI only): audience, asset, preview, confirm. */
-export function CampaignModal({ open, onClose }: Props) {
-  const d = useDataset()
+/** Spend is a record: a wrong entry is voided with a reason (and entered again), never edited. */
+export function VoidSpendModal({ entry, projectId, onClose, onDone }: VoidProps) {
   const toast = useToast()
-  const [name, setName] = useState('')
-  const [audience, setAudience] = useState('All leads')
-  const [assetId, setAssetId] = useState('')
-  const [message, setMessage] = useState('')
-  const audiences = [
-    'All leads',
-    ...d.channels
-      .filter((c) => d.leads.some((l) => l.channelId === c.id))
-      .map((c) => `${c.name} leads`),
-  ]
-  const recipients = d.leads.filter(
-    (l) =>
-      !l.duplicateOf &&
-      l.stage !== 'Booked' &&
-      (audience === 'All leads' ||
-        `${d.channels.find((c) => c.id === l.channelId)?.name} leads` === audience),
-  ).length
-  const asset = d.assets.find((a) => a.id === assetId)
+  const [reason, setReason] = useState('')
+  const [problem, setProblem] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const run = async () => {
+    if (!entry) return
+    setBusy(true)
+    try {
+      await voidSpend(projectId, entry.id, reason)
+      toast(`${inr(entry.amount)} on ${entry.source} voided`)
+      setReason('')
+      setProblem(null)
+      onDone()
+      onClose()
+    } catch (error) {
+      setProblem(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <Modal
-      open={open}
+      open={entry !== null}
       onClose={onClose}
-      title="Bulk send"
-      subtitle="Send an offer to a group of leads on WhatsApp."
-      className="max-w-[640px]"
+      title="Void this spend entry"
+      subtitle={
+        entry
+          ? `${inr(entry.amount)} on ${entry.source}, ${fmtDay(entry.date)}. It stays in the log, marked voided, and is left out of every total.`
+          : undefined
+      }
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button
             variant="primary"
-            disabled={!name.trim() || recipients === 0}
-            onClick={() => {
-              sendCampaign({
-                name: name.trim(),
-                audience,
-                assetId: assetId || undefined,
-                sentAt: d.today,
-                recipients,
-              })
-              toast(`Campaign sent to ${recipients} leads`)
-              setName('')
-              setMessage('')
-              onClose()
-            }}
+            disabled={reason.trim().length < 3 || busy}
+            onClick={() => void run()}
           >
-            Send to {recipients} leads
+            Void entry
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-3">
-        <FormField label="Campaign name" required>
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Diwali 5% offer"
-          />
-        </FormField>
-        <FormField label="Audience">
-          <Select
-            aria-label="Audience"
-            options={audiences}
-            value={audience}
-            onChange={(e) => setAudience(e.target.value)}
-          />
-        </FormField>
-        <FormField label="Asset">
-          <select
-            aria-label="Asset"
-            value={assetId}
-            onChange={(e) => setAssetId(e.target.value)}
-            className="h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input"
-          >
-            <option value="">No attachment</option>
-            {d.assets.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </FormField>
-        <FormField label="Message">
-          <Textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder="Hello! Our Diwali offer is live at Cedar…"
-          />
-        </FormField>
-        <div className="rounded-control border border-line bg-canvas p-3 text-body">
-          <div className="text-caption text-foreground-muted">Preview</div>
-          <p className="mt-1">{message || 'Your message appears here.'}</p>
-          {asset && (
-            <Badge tone="info" className="mt-2">
-              {asset.name}
-            </Badge>
-          )}
-        </div>
-        <div className="text-caption text-foreground-muted">
-          Previous campaigns:{' '}
-          {d.campaigns.map((c) => `${c.name} (${c.recipients})`).join(', ') || 'none'}
-        </div>
-      </div>
+      <FormField label="Reason" required>
+        <Input
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="e.g. Typed the wrong amount"
+        />
+      </FormField>
+      {problem && (
+        <p role="alert" className="mt-2 text-body text-danger">
+          {problem}
+        </p>
+      )}
     </Modal>
   )
 }

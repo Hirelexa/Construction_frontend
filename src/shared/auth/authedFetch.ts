@@ -1,7 +1,7 @@
-import { ApiError, apiFetch } from '../api/client'
+import { ApiError, apiFetch, type RequestOptions } from '../api/client'
 import { getAccessToken, refreshSession } from './session'
 
-type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown }
+type Options = Omit<RequestOptions, 'token'>
 
 /**
  * `apiFetch` with the current access token. If the server says the token is no longer good, it
