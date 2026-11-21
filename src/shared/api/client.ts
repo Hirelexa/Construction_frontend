@@ -36,11 +36,16 @@ export class ApiError extends Error {
   }
 }
 
-type RequestOptions = {
+export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  /** A JSON value, or a `Blob`/`File` sent as it is (set its `Content-Type` in `headers`). */
   body?: unknown
   /** Bearer access token for authenticated endpoints. */
   token?: string | null
+  /** Extra request headers, for example `Idempotency-Key`. */
+  headers?: Record<string, string>
+  /** `blob` returns the response body as a `Blob`, for downloads. Errors are still JSON. */
+  responseAs?: 'json' | 'blob'
 }
 
 type ErrorEnvelope = {
@@ -54,9 +59,11 @@ function retryAfterSeconds(response: Response): number | undefined {
 }
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, token } = options
+  const { method = 'GET', body, token, responseAs = 'json' } = options
+  const raw = body instanceof Blob
   const headers: Record<string, string> = { 'X-Requested-With': 'construction-web' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (body !== undefined && !raw) headers['Content-Type'] = 'application/json'
+  Object.assign(headers, options.headers)
   if (token) headers.Authorization = `Bearer ${token}`
 
   // A request that never answers must not hang the app (or block every later token refresh).
@@ -68,7 +75,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       method,
       headers,
       credentials: 'include',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
       signal: controller.signal,
     })
   } catch {
@@ -84,6 +91,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
 
   if (response.status === 204) return undefined as T
+  if (response.ok && responseAs === 'blob') return (await response.blob()) as T
   const data: unknown = await response.json().catch(() => null)
   if (!response.ok) {
     const error = (data as ErrorEnvelope | null)?.error
@@ -97,3 +105,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
   return data as T
 }
+
+/** The server's message when it sent one, otherwise a plain fallback. */
+export const errorMessage = (error: unknown): string =>
+  error instanceof ApiError ? error.message : 'Something went wrong. Try again.'

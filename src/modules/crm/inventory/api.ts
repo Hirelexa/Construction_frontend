@@ -3,10 +3,9 @@
  * docs/INVENTORY_REQUIREMENTS.md). Money and areas arrive as strings so nothing is rounded on the
  * wire; they are turned into numbers here, once, for display only. The server computes every price.
  */
+import { allPages, findProjectId } from '@shared/api/projects'
 import { authedFetch } from '@shared/auth/authedFetch'
 import type { UnitStatus } from '@shared/data/types'
-
-type Page<T> = { items: T[]; total: number; limit: number; offset: number }
 
 export type ApiTower = { id: string; name: string; floors: number; sort_order: number }
 export type ApiUnitType = { id: string; name: string; bedrooms: number | null; sort_order: number }
@@ -57,7 +56,6 @@ type ApiUnitDetail = ApiUnitFull & {
   server_time: string
 }
 type ApiStats = { total: number; rows: { key: string; label: string; count: number }[] }
-type ApiProject = { id: string; name: string }
 type ApiTransition = {
   action: string
   changed: number
@@ -111,24 +109,6 @@ export type Inventory = {
 }
 
 const num = (value: string): number => Number(value)
-
-/** Every page of a list endpoint, in order. Bounded by the server's own page cap. */
-async function allPages<T>(path: string, limit: number): Promise<T[]> {
-  const items: T[] = []
-  for (;;) {
-    const joiner = path.includes('?') ? '&' : '?'
-    const page = await authedFetch<Page<T>>(`${path}${joiner}limit=${limit}&offset=${items.length}`)
-    items.push(...page.items)
-    if (page.items.length === 0 || items.length >= page.total) return items
-  }
-}
-
-/** The backend project whose name matches the selected one, or null. */
-export async function findProjectId(name: string): Promise<string | null> {
-  const projects = await allPages<ApiProject>('/projects', 100)
-  const wanted = name.trim().toLowerCase()
-  return projects.find((p) => p.name.trim().toLowerCase() === wanted)?.id ?? null
-}
 
 const EMPTY_COUNTS: Record<UnitStatus, number> = {
   not_released: 0,
@@ -250,6 +230,8 @@ export async function loadPriceList(projectId: string, towers: ApiTower[]): Prom
     )
     .map(([, row]) => row)
 }
+
+export { findProjectId }
 
 export type Action = 'open' | 'hold_back' | 'hold' | 'release' | 'extend'
 

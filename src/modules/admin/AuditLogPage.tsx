@@ -5,8 +5,21 @@ import { downloadCsv } from '@shared/utils/download'
 import { fmtDayTime } from '@shared/utils/format'
 import { auditLog, loadAuditLog, type AuditCategory } from './audit'
 
-const CATEGORIES: readonly ('All' | AuditCategory)[] = ['All', 'Roles', 'Users', 'Security']
-const TONE = { Roles: 'info', Users: 'neutral', Security: 'warning' } as const
+const CATEGORIES: readonly ('All' | AuditCategory)[] = [
+  'All',
+  'Roles',
+  'Users',
+  'Security',
+  'Inventory',
+  'Marketing',
+]
+const TONE = {
+  Roles: 'info',
+  Users: 'neutral',
+  Security: 'warning',
+  Inventory: 'success',
+  Marketing: 'outline',
+} as const
 const isAlert = (action: string) => action.startsWith('Failed') || action.startsWith('Suspended')
 
 export default function AuditLogPage() {
