@@ -371,20 +371,7 @@ export function closeMonth(): void {
 }
 
 // ---------------------------------------------------------------- Owners
-
-export function addOwnerDocument(
-  doc: Omit<OwnerDocument, 'id' | 'uploadedAt' | 'uploadedBy'>,
-): void {
-  const { id, draft } = nextId('D-')
-  store.set({
-    ...draft,
-    documents: [{ ...doc, id, uploadedAt: TODAY, uploadedBy: 'You' }, ...draft.documents],
-  })
-}
-
-export function removeOwnerDocument(id: string): void {
-  store.update((d) => ({ ...d, documents: d.documents.filter((x) => x.id !== id) }))
-}
+// Owners, their documents and contracts now come from the backend (modules/crm/owners/api.ts).
 
 export function addBooking(
   b: Pick<Booking, 'unitId'> & { ownerName: string; phone: string },
