@@ -1,6 +1,14 @@
 import { daysBetween, nowIso } from '../format'
 import type { Db } from '../seed'
-import { isLive, pushArchive, pushCreate, pushImport, pushNotes, pushPatch } from '../liveLeads'
+import {
+  isLive,
+  pushArchive,
+  pushConvert,
+  pushCreate,
+  pushImport,
+  pushNotes,
+  pushPatch,
+} from '../liveLeads'
 import { mutate, uid } from '../store'
 import type { Lead, LeadStatus, Opportunity, OpportunityStage } from '../types'
 import { logActivity, userName } from './activityService'
@@ -286,6 +294,7 @@ export type ConvertInput = {
 
 /** Convert lead -> opportunity; flips lead status and writes both timeline entries. */
 export function convertLead(actor: string, leadId: string, input: ConvertInput): Opportunity {
+  void pushConvert(leadId, input.ownerId, input.preferredBudget)
   return mutate((db) => {
     const lead = db.leads.find((l) => l.id === leadId)!
     const now = nowIso()

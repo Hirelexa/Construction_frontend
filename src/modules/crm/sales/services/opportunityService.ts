@@ -3,6 +3,7 @@ import { mutate } from '../store'
 import { nowIso } from '../format'
 import type { Lead, Opportunity } from '../types'
 import { logActivity, userName } from './activityService'
+import { pushOpportunityPatch } from '../liveLeads'
 import { leadFullName, listLeadRows, type LeadRow } from './leadService'
 
 export type OppRow = Opportunity & {
@@ -115,6 +116,7 @@ function applyOppPatch(db: Db, actor: string, id: string, patch: OppPatch) {
 
 export function updateOpportunity(actor: string, id: string, patch: OppPatch): void {
   mutate((db) => applyOppPatch(db, actor, id, patch))
+  void pushOpportunityPatch([id], patch)
 }
 
 export function bulkPatchOpportunities(
@@ -123,6 +125,7 @@ export function bulkPatchOpportunities(
   patch: OppPatch,
 ): void {
   mutate((db) => ids.forEach((id) => applyOppPatch(db, actor, id, patch)))
+  void pushOpportunityPatch(ids, patch)
 }
 
 /** Source/campaign live on the lead; opportunities mirror them. */

@@ -17,8 +17,15 @@ import {
   type CreateLeadBody,
   type FieldPatch,
 } from './leadsApi'
-import type { Lead } from './types'
-import { getLiveFor, replaceLeads, setLiveFor } from './store'
+import {
+  convertLeadApi,
+  createBookingApi,
+  loadLiveSales,
+  opportunityAction,
+  stageId,
+} from './salesApi'
+import type { Lead, Opportunity } from './types'
+import { getLiveFor, replaceLeads, replaceSales, setLiveFor } from './store'
 
 let live: { projectId: string; name: string } | null = null
 
@@ -28,7 +35,20 @@ export const liveProjectId = (): string | null => live?.projectId ?? null
 export async function reloadLive(): Promise<void> {
   if (!live) return
   const fresh = await loadLiveLeads(live.name)
-  if (fresh) replaceLeads(fresh.leads, fresh.owners)
+  if (!fresh) return
+  replaceLeads(fresh.leads, fresh.owners)
+  await loadSales(fresh.projectId)
+}
+
+/** Opportunities and bookings. A server without the sales API leaves them empty. */
+async function loadSales(projectId: string): Promise<void> {
+  try {
+    const sales = await loadLiveSales(projectId)
+    replaceSales(sales.opportunities, sales.bookings, sales.owners)
+  } catch (error) {
+    console.error(error)
+    replaceSales([], [])
+  }
 }
 
 /** Run a server change, then show the server's version of the leads (also when it fails). */
@@ -62,6 +82,7 @@ export function useLiveLeads(): LiveState {
           live = { projectId: fresh.projectId, name: project.name }
           setLiveFor(getProjectId())
           replaceLeads(fresh.leads, fresh.owners)
+          await loadSales(fresh.projectId)
           setState('live')
         } else {
           live = null
@@ -142,3 +163,48 @@ export const pushNotes = (ids: readonly string[], text: string) =>
   liveSync(async (projectId) => {
     for (const id of ids.filter(isServerId)) await addNoteApi(projectId, id, text)
   })
+
+export const pushConvert = (leadId: string, ownerId: string, budget: string) =>
+  liveSync((projectId) =>
+    convertLeadApi(projectId, leadId, { ownerId: isServerId(ownerId) ? ownerId : '', budget }),
+  )
+
+export const pushBooking = (leadId: string, unitNumber: string) =>
+  liveSync((projectId) => createBookingApi(projectId, leadId, unitNumber))
+
+/** Send an opportunity edit to the server: a stage move, an owner, closing or reopening. */
+export function pushOpportunityPatch(
+  ids: readonly string[],
+  patch: Partial<Opportunity>,
+): Promise<void> {
+  const server = ids.filter(isServerId)
+  if (!isLive() || server.length === 0) return Promise.resolve()
+  return liveSync(async (projectId) => {
+    if (patch.status === 'Lost') {
+      await opportunityAction(projectId, {
+        action: 'close_lost',
+        opportunity_ids: server,
+        reason: patch.lostReason ?? 'Not interested',
+      })
+    } else if (patch.status === 'Open') {
+      await opportunityAction(projectId, { action: 'reopen', opportunity_ids: server })
+    }
+    if (patch.stage) {
+      const id = stageId(patch.stage)
+      if (id)
+        await opportunityAction(projectId, {
+          action: 'move_stage',
+          opportunity_ids: server,
+          stage_id: id,
+        })
+    }
+    if (patch.ownerId !== undefined) {
+      const owner = patch.ownerId && isServerId(patch.ownerId) ? patch.ownerId : null
+      await opportunityAction(projectId, {
+        action: 'assign',
+        opportunity_ids: server,
+        owner_id: owner,
+      })
+    }
+  })
+}

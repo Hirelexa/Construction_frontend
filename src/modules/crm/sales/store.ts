@@ -7,7 +7,7 @@ import {
   useProject,
 } from '@shared/project/project'
 import { createSeed, type Db } from './seed'
-import type { Lead, User } from './types'
+import type { Booking, Lead, Opportunity, User } from './types'
 
 /**
  * In-memory "database" for the mock service layer. Services read/write it through
@@ -50,6 +50,21 @@ export function setLiveFor(projectId: string | null): void {
   liveFor = projectId
   scoped = null
   listeners.forEach((l) => l())
+}
+
+/** Replace the opportunities and bookings with the server's. */
+export function replaceSales(
+  opportunities: Opportunity[],
+  bookings: Booking[],
+  owners: User[] = [],
+): void {
+  mutate((draft) => {
+    const leadIds = new Set(draft.leads.map((l) => l.id))
+    // An opportunity whose lead is archived is not listed: the lead is not on screen either.
+    draft.opportunities = opportunities.filter((o) => leadIds.has(o.leadId))
+    draft.bookings = bookings
+    draft.users = [...draft.users.filter((u) => !owners.some((o) => o.id === u.id)), ...owners]
+  })
 }
 
 /** Replace the leads with the server's. What hangs off a demo lead (opportunities, notes...) goes. */
