@@ -1,0 +1,726 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import App from '../../../app/App'
+import AppProviders from '../../../app/AppProviders'
+import { startSession } from '../../../shared/auth/session'
+import { resetProject } from '../../../shared/project/project'
+import { apiError, bodyOf, headerOf, mockApi, type Call } from '../../../test/mockApi'
+
+const P = '/projects/pid'
+const PROJECTS = '/projects?limit=100&offset=0'
+const MONTH = new Date().toISOString().slice(0, 7)
+
+const ALL = [
+  'finance:view',
+  'finance:invoice',
+  'finance:payments',
+  'finance:expenses',
+  'finance:manage',
+  'finance:reconcile',
+  'finance:close_period',
+]
+
+const row = (over: Record<string, unknown> = {}) => ({
+  id: 'inv1',
+  invoice_number: 'INV/2026-27/0001',
+  booking_id: 'b1',
+  booking_number: 7,
+  billed_to_name: 'Asha Rao',
+  milestone_name: 'Foundation',
+  issued_on: '2026-11-01',
+  due_date: '2026-11-15',
+  total_amount: '500000.00',
+  received_amount: '200000.00',
+  balance: '300000.00',
+  percent_paid: '40.00',
+  status: 'partly_paid',
+  ...over,
+})
+const LIST = {
+  items: [
+    row(),
+    row({
+      id: 'inv2',
+      invoice_number: 'INV/2026-27/0002',
+      billed_to_name: 'Vikram Shah',
+      received_amount: '0.00',
+      balance: '500000.00',
+      percent_paid: '0.00',
+      status: 'overdue',
+    }),
+  ],
+  next_cursor: null,
+}
+const STATS = {
+  invoiced: '1000000.00',
+  received: '200000.00',
+  pending: '800000.00',
+  overdue: '500000.00',
+  invoice_count: 2,
+  overdue_count: 1,
+}
+const DETAIL = {
+  ...row(),
+  billed_to_address: 'Flat 4B, Cedar Heights',
+  agreement_value: '5000000.00',
+  share_percent: '10.00',
+  taxable_amount: '500000.00',
+  tax_percent: '0.00',
+  tax_amount: '0.00',
+  void_reason: null,
+  timeline: [
+    {
+      allocation_id: 'al1',
+      payment_id: 'p1',
+      receipt_number: 'RC/2026-27/0001',
+      amount: '200000.00',
+      mode: 'upi',
+      reference: 'UTR123',
+      received_on: '2026-11-05',
+      recon_state: 'reconciled',
+    },
+  ],
+  reminders: [],
+}
+const BOOKING = {
+  booking_id: 'b1',
+  booking_number: 7,
+  buyer_name: 'Asha Rao',
+  status: 'active',
+  agreement_value: '5000000.00',
+  invoiced: '500000.00',
+  received: '200000.00',
+  pending: '300000.00',
+  overdue: '0.00',
+  advance: '0.00',
+  milestones: [
+    {
+      id: 'm1',
+      seq: 1,
+      name: 'Foundation',
+      percent: '10.00',
+      amount: '500000.00',
+      trigger: 'on_stage',
+      due_in_days: 7,
+      due_date: null,
+      completed_at: null,
+      invoice_id: null,
+    },
+    {
+      id: 'm2',
+      seq: 2,
+      name: 'Plinth',
+      percent: '10.00',
+      amount: '500000.00',
+      trigger: 'on_stage',
+      due_in_days: 7,
+      due_date: null,
+      completed_at: null,
+      invoice_id: 'inv1',
+    },
+  ],
+  invoices: [row()],
+  payments: [],
+  settlement: null,
+}
+const PICK = [
+  {
+    id: 'b1',
+    booking_number: 7,
+    buyer_name: 'Asha Rao',
+    unit_number: '4B',
+    status: 'active',
+    agreement_value: '5000000.00',
+  },
+]
+
+type Routes = NonNullable<Parameters<typeof mockApi>[0]>
+const routes = (over: Routes = {}): Routes => ({
+  [PROJECTS]: { body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 } },
+  [`${P}/invoices?status=all&limit=20`]: { body: LIST },
+  [`${P}/invoices/stats?status=all`]: { body: STATS },
+  [`${P}/invoices/inv1`]: { body: DETAIL },
+  [`${P}/invoices/inv2`]: {
+    body: { ...DETAIL, ...LIST.items[1], timeline: [], reminders: [] },
+  },
+  [`${P}/bank-accounts`]: { body: [] },
+  ...over,
+})
+
+const posts = (all: Call[], suffix: string) =>
+  all.filter((c) => c.url.endsWith(suffix) && c.init.method === 'POST')
+
+function renderAt(path: string) {
+  window.history.pushState({}, '', path)
+  return render(
+    <AppProviders>
+      <App />
+    </AppProviders>,
+  )
+}
+
+const signInWith = (permissions: string[]) =>
+  startSession(
+    {
+      id: 'u1',
+      name: 'Praveena K',
+      email: 'praveena@example.com',
+      roleLabel: 'Administrator',
+      organization: 'Demo Constructions',
+      projects: 'All projects',
+      permissions,
+    },
+    'test-access-token',
+    900,
+  )
+
+beforeEach(() => {
+  window.localStorage.clear()
+  resetProject()
+  signInWith(ALL)
+})
+
+describe('Finance: invoices and payments', () => {
+  it('shows the server totals and the selected invoice with its payments', async () => {
+    mockApi(routes())
+    renderAt('/finance/invoices')
+    const totals = await screen.findByLabelText('Invoice totals')
+    await waitFor(() =>
+      expect(within(totals).getByText('2 invoices to buyers')).toBeInTheDocument(),
+    )
+    expect(within(totals).getByText('₹8.0 L')).toBeInTheDocument() // pending
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    expect(within(invoice).getByText('Flat 4B, Cedar Heights')).toBeInTheDocument()
+    expect(within(invoice).getByText(/receipt RC\/2026-27\/0001/)).toBeInTheDocument()
+    expect(within(invoice).getByText('Reconciled')).toBeInTheDocument()
+    expect(within(invoice).getByText('40% paid')).toBeInTheDocument()
+    fireEvent.click(within(screen.getByLabelText('Invoices')).getByText('Vikram Shah'))
+    expect(await screen.findByLabelText('Invoice INV/2026-27/0002')).toBeInTheDocument()
+  })
+
+  it('asks the server to filter, rather than filtering what it has', async () => {
+    const { calls } = mockApi(
+      routes({
+        [`${P}/invoices?status=overdue&limit=20`]: {
+          body: { items: [LIST.items[1]], next_cursor: null },
+        },
+        [`${P}/invoices/stats?status=overdue`]: { body: STATS },
+      }),
+    )
+    renderAt('/finance/invoices')
+    await screen.findByText('Vikram Shah')
+    fireEvent.click(screen.getByRole('button', { name: 'Overdue' }))
+    await waitFor(() =>
+      expect(
+        within(screen.getByLabelText('Invoices')).queryByText('Asha Rao'),
+      ).not.toBeInTheDocument(),
+    )
+    expect(calls.some((c) => c.url.endsWith('/invoices?status=overdue&limit=20'))).toBe(true)
+  })
+
+  it('shows the server message when the list cannot be loaded', async () => {
+    mockApi(
+      routes({
+        [`${P}/invoices?status=all&limit=20`]: {
+          status: 500,
+          body: apiError('server_error', 'The database is down.'),
+        },
+      }),
+    )
+    renderAt('/finance/invoices')
+    expect(await screen.findByText('The database is down.')).toBeInTheDocument()
+  })
+
+  it('says so when the project is not in the backend', async () => {
+    mockApi(routes({ [PROJECTS]: { body: { items: [], total: 0, limit: 100, offset: 0 } } }))
+    renderAt('/finance/invoices')
+    expect(await screen.findByText(/is not set up in the backend yet/)).toBeInTheDocument()
+  })
+
+  it('hides what the role cannot do', async () => {
+    signInWith(['finance:view'])
+    mockApi(routes())
+    renderAt('/finance/invoices')
+    await screen.findByLabelText('Invoice INV/2026-27/0001')
+    expect(screen.queryByRole('button', { name: /Raise invoice/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Record payment/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Send reminder/ })).not.toBeInTheDocument()
+  })
+
+  it('records a payment against the invoice with an idempotency key and the amount as typed', async () => {
+    const { calls } = mockApi(
+      routes({
+        [`${P}/bookings/b1/finance`]: { body: BOOKING },
+        [`${P}/payments`]: {
+          status: 201,
+          body: {
+            id: 'p9',
+            receipt_number: 'RC/2026-27/0002',
+            amount: '100000.50',
+            allocated_amount: '100000.50',
+            unallocated: '0.00',
+          },
+        },
+      }),
+    )
+    renderAt('/finance/invoices')
+    await screen.findByLabelText('Invoice INV/2026-27/0001')
+    const [recordOnInvoice] = screen.getAllByRole('button', { name: /Record payment/ }).slice(-1)
+    fireEvent.click(recordOnInvoice)
+    const drawer = await screen.findByRole('dialog', { name: 'Record payment' })
+    const pays = (await within(drawer).findByLabelText('Invoice')) as HTMLSelectElement
+    await waitFor(() => expect(pays.value).toBe('inv1'))
+    fireEvent.change(within(drawer).getByPlaceholderText('300000'), {
+      target: { value: '100000.50' },
+    })
+    fireEvent.change(within(drawer).getByPlaceholderText(/UTR/), { target: { value: 'UTR999' } })
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Record payment' }))
+    await waitFor(() => expect(posts(calls, `${P}/payments`)).toHaveLength(1))
+    const [call] = posts(calls, `${P}/payments`)
+    expect(bodyOf(call)).toMatchObject({
+      booking_id: 'b1',
+      amount: '100000.50',
+      mode: 'bank_transfer',
+      reference: 'UTR999',
+      allocations: [{ invoice_id: 'inv1', amount: '100000.50' }],
+      auto_allocate: false,
+    })
+    expect(headerOf(call, 'Idempotency-Key')).toMatch(/^[A-Za-z0-9_-]{8,100}$/)
+    expect(await screen.findByText(/receipt RC\/2026-27\/0002/)).toBeInTheDocument()
+  })
+
+  it('keeps the same key when the same payment is sent again after a failure', async () => {
+    let attempt = 0
+    const { calls } = mockApi(
+      routes({
+        [`${P}/bookings/b1/finance`]: { body: BOOKING },
+        [`${P}/payments`]: () =>
+          ++attempt === 1
+            ? { status: 500, body: apiError('server_error', 'Try later.') }
+            : {
+                status: 201,
+                body: {
+                  id: 'p9',
+                  receipt_number: 'RC/1',
+                  amount: '1000.00',
+                  allocated_amount: '1000.00',
+                  unallocated: '0.00',
+                },
+              },
+      }),
+    )
+    renderAt('/finance/invoices')
+    await screen.findByLabelText('Invoice INV/2026-27/0001')
+    fireEvent.click(screen.getAllByRole('button', { name: /Record payment/ }).slice(-1)[0])
+    const drawer = await screen.findByRole('dialog', { name: 'Record payment' })
+    await within(drawer).findByLabelText('Invoice')
+    fireEvent.change(within(drawer).getByPlaceholderText('300000'), { target: { value: '1000' } })
+    fireEvent.change(within(drawer).getByPlaceholderText(/UTR/), { target: { value: 'UTR1' } })
+    const submit = () =>
+      fireEvent.click(within(drawer).getByRole('button', { name: 'Record payment' }))
+    submit()
+    expect(await within(drawer).findByText('Try later.')).toBeInTheDocument()
+    submit()
+    await waitFor(() => expect(posts(calls, `${P}/payments`)).toHaveLength(2))
+    const [first, second] = posts(calls, `${P}/payments`)
+    expect(headerOf(second, 'Idempotency-Key')).toBe(headerOf(first, 'Idempotency-Key'))
+  })
+
+  it('will not submit more than the balance, or a payment with no reference', async () => {
+    mockApi(routes({ [`${P}/bookings/b1/finance`]: { body: BOOKING } }))
+    renderAt('/finance/invoices')
+    await screen.findByLabelText('Invoice INV/2026-27/0001')
+    fireEvent.click(screen.getAllByRole('button', { name: /Record payment/ }).slice(-1)[0])
+    const drawer = await screen.findByRole('dialog', { name: 'Record payment' })
+    await within(drawer).findByLabelText('Invoice')
+    fireEvent.change(within(drawer).getByPlaceholderText('300000'), { target: { value: '400000' } })
+    fireEvent.change(within(drawer).getByPlaceholderText(/UTR/), { target: { value: 'UTR1' } })
+    expect(
+      within(drawer).getByText('More than the balance due on this invoice'),
+    ).toBeInTheDocument()
+    expect(within(drawer).getByRole('button', { name: 'Record payment' })).toBeDisabled()
+  })
+
+  it('raises an invoice for a milestone found through the buyer search', async () => {
+    const raised = { ...DETAIL, id: 'inv3', invoice_number: 'INV/2026-27/0003' }
+    let created = false
+    const { calls } = mockApi(
+      routes({
+        [`${P}/finance/bookings?q=Asha&limit=8`]: { body: PICK },
+        [`${P}/bookings/b1/finance`]: { body: BOOKING },
+        // The list shows the new invoice once the server has it.
+        [`${P}/invoices?status=all&limit=20`]: () => ({
+          body: { items: created ? [raised, ...LIST.items] : LIST.items, next_cursor: null },
+        }),
+        [`${P}/invoices`]: () => {
+          created = true
+          return { status: 201, body: raised }
+        },
+        [`${P}/invoices/inv3`]: {
+          body: { ...DETAIL, id: 'inv3', invoice_number: 'INV/2026-27/0003' },
+        },
+      }),
+    )
+    renderAt('/finance/invoices')
+    await screen.findByLabelText('Invoice INV/2026-27/0001')
+    fireEvent.click(screen.getByRole('button', { name: /Raise invoice/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'Raise invoice' })
+    fireEvent.change(within(drawer).getByLabelText('Search buyer'), { target: { value: 'Asha' } })
+    fireEvent.click(await within(drawer).findByText('Flat 4B · #7'))
+    const milestone = (await within(drawer).findByLabelText('Milestone')) as HTMLSelectElement
+    expect(within(milestone).queryByText(/Plinth/)).not.toBeInTheDocument() // already invoiced
+    expect(milestone.value).toBe('m1')
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Raise invoice' }))
+    await waitFor(() => expect(posts(calls, `${P}/invoices`)).toHaveLength(1))
+    const [call] = posts(calls, `${P}/invoices`)
+    expect(bodyOf(call)).toMatchObject({ booking_id: 'b1', milestone_id: 'm1' })
+    expect(bodyOf(call)).not.toHaveProperty('amount') // the server builds the invoice
+    expect(headerOf(call, 'Idempotency-Key')).toBeTruthy()
+    expect(await screen.findByLabelText('Invoice INV/2026-27/0003')).toBeInTheDocument()
+  })
+
+  it('voids an invoice with nothing received, after a reason', async () => {
+    const { calls } = mockApi(
+      routes({
+        [`${P}/invoices/actions`]: {
+          body: { action: 'void', changed: 1, skipped: 0, skipped_items: [] },
+        },
+      }),
+    )
+    renderAt('/finance/invoices')
+    await screen.findByText('Vikram Shah')
+    fireEvent.click(within(screen.getByLabelText('Invoices')).getByText('Vikram Shah'))
+    await screen.findByLabelText('Invoice INV/2026-27/0002')
+    fireEvent.click(screen.getByRole('button', { name: /Void/ }))
+    const dialog = await screen.findByRole('dialog', { name: /Void INV/ })
+    const confirm = within(dialog).getByRole('button', { name: 'Void invoice' })
+    expect(confirm).toBeDisabled()
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Raised in error' } })
+    fireEvent.click(confirm)
+    await waitFor(() => expect(posts(calls, `${P}/invoices/actions`)).toHaveLength(1))
+    expect(bodyOf(posts(calls, `${P}/invoices/actions`)[0])).toMatchObject({
+      action: 'void',
+      invoice_ids: ['inv2'],
+      reason: 'Raised in error',
+    })
+  })
+})
+
+const FLOW = {
+  date_from: '2026-04-01',
+  date_to: '2026-11-22',
+  granularity: 'month',
+  equity: '50000000.00',
+  loans: '20000000.00',
+  invested: '70000000.00',
+  inflow: '30000000.00',
+  outflow: '45000000.00',
+  cash_in_hand: '55000000.00',
+  series: [
+    {
+      period: '2026-10',
+      invested: '0.00',
+      inflow: '10000000.00',
+      outflow: '15000000.00',
+      net: '-5000000.00',
+      cash_in_hand: '50000000.00',
+    },
+  ],
+  outflow_by_head: [{ head: 'Construction', amount: '40000000.00' }],
+  expected_inflow: [{ period: '2026-12', amount: '8000000.00' }],
+}
+const PNL = {
+  date_from: '2026-04-01',
+  date_to: '2026-11-22',
+  revenue: '30000000.00',
+  other_income: '0.00',
+  interest: '0.00',
+  forfeited: '0.00',
+  costs: [],
+  total_costs: '25000000.00',
+  profit: '5000000.00',
+  waterfall: [
+    { label: 'Revenue', amount: '30000000.00', kind: 'revenue' },
+    { label: 'Construction', amount: '25000000.00', kind: 'cost' },
+    { label: 'Net profit', amount: '5000000.00', kind: 'profit' },
+  ],
+  completion_percent: '40.00',
+}
+
+describe('Finance: cash flow and profit and loss', () => {
+  const flow = (over: Routes = {}) =>
+    routes({
+      [`${P}/cash-flow?granularity=month`]: { body: FLOW },
+      [`${P}/profit-loss`]: { body: PNL },
+      ...over,
+    })
+
+  it('shows the server figures, the three tabs, no vendor invoice and no GST filing', async () => {
+    mockApi(flow())
+    renderAt('/finance/cash-flow')
+    expect(await screen.findByText('₹5.50 Cr')).toBeInTheDocument() // cash in hand
+    expect(screen.getByText(/from open invoices/)).toBeInTheDocument()
+    expect(screen.getByText(/40% complete/)).toBeInTheDocument()
+    expect(screen.getByText(/No GST filing here/)).toBeInTheDocument()
+    expect(screen.queryByText(/vendor/i)).toBeNull()
+    const tabs = screen.getByRole('navigation', { name: 'Finance sections' })
+    expect(
+      within(tabs)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Invoices & payments', 'Cash flow & P&L', 'Reconciliation'])
+  })
+
+  it('adds an expense with a key and the amount as typed', async () => {
+    const { calls } = mockApi(
+      flow({
+        [`${P}/expense-heads`]: {
+          body: [
+            {
+              id: 'h1',
+              name: 'Construction',
+              kind: 'operating',
+              is_system: false,
+              is_active: true,
+            },
+            {
+              id: 'h2',
+              name: 'Customer refunds',
+              kind: 'refund',
+              is_system: true,
+              is_active: true,
+            },
+          ],
+        },
+        [`${P}/expenses`]: { status: 201, body: { id: 'x1' } },
+      }),
+    )
+    renderAt('/finance/cash-flow')
+    await screen.findByText('₹5.50 Cr')
+    fireEvent.click(screen.getByRole('button', { name: /Add expense/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'Add expense' })
+    const head = (await within(drawer).findByLabelText('Head')) as HTMLSelectElement
+    await waitFor(() => expect(within(head).getAllByRole('option')).toHaveLength(1)) // no system heads
+    fireEvent.change(within(drawer).getAllByRole('textbox')[0], { target: { value: 'ABC Steel' } })
+    fireEvent.change(within(drawer).getAllByRole('textbox')[1], { target: { value: '12500.75' } })
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Add expense' }))
+    await waitFor(() => expect(posts(calls, `${P}/expenses`)).toHaveLength(1))
+    const [call] = posts(calls, `${P}/expenses`)
+    expect(bodyOf(call)).toMatchObject({ head_id: 'h1', amount: '12500.75', payee: 'ABC Steel' })
+    expect(headerOf(call, 'Idempotency-Key')).toBeTruthy()
+  })
+
+  it('does not offer to record money without the permission', async () => {
+    signInWith(['finance:view'])
+    mockApi(flow())
+    renderAt('/finance/cash-flow')
+    await screen.findByText('₹5.50 Cr')
+    expect(screen.queryByRole('button', { name: /Add expense/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add investment/ })).not.toBeInTheDocument()
+  })
+})
+
+const ACCOUNT = {
+  id: 'a1',
+  name: 'Escrow',
+  bank_name: 'HDFC',
+  account_last4: '4471',
+  account_type: 'escrow',
+  opening_balance: '0.00',
+  opening_date: '2026-04-01',
+  is_active: true,
+}
+const RECON = (over: Record<string, unknown> = {}) => ({
+  account: ACCOUNT,
+  summary: {
+    month: `${MONTH}-01`,
+    status: 'open',
+    total_lines: 3,
+    matched_lines: 1,
+    to_review_lines: 2,
+    book_balance: '1000000.00',
+    bank_balance: '1050000.00',
+    uncleared_deposits: '0.00',
+    unpresented_payments: '0.00',
+    difference: '50000.00',
+    explained: false,
+    can_close: false,
+    ...over,
+  },
+  lines: [
+    {
+      id: 'l1',
+      txn_date: `${MONTH}-03`,
+      description: 'NEFT Asha Rao',
+      reference: 'UTR123',
+      debit: '0.00',
+      credit: '200000.00',
+      balance: null,
+      state: 'to_review',
+      match_id: null,
+      matched_label: null,
+      suggestion: {
+        match_id: 'mt1',
+        kind: 'payment',
+        entry_id: 'p1',
+        label: 'RC/2026-27/0001 · Asha Rao',
+        confidence: 90,
+      },
+    },
+    {
+      id: 'l2',
+      txn_date: `${MONTH}-04`,
+      description: 'Bank charges',
+      reference: null,
+      debit: '250.00',
+      credit: '0.00',
+      balance: null,
+      state: 'to_review',
+      match_id: null,
+      matched_label: null,
+      suggestion: null,
+    },
+  ],
+  uncleared_deposits: [],
+  unpresented_payments: [],
+})
+
+describe('Finance: reconciliation', () => {
+  const recon = (over: Routes = {}) =>
+    routes({
+      [`${P}/bank-accounts`]: { body: [ACCOUNT] },
+      [`${P}/bank-accounts/a1/reconciliation?month=${MONTH}-01&tab=to_review`]: { body: RECON() },
+      ...over,
+    })
+
+  it('asks for a bank account first when there is none', async () => {
+    mockApi(routes())
+    renderAt('/finance/reconciliation')
+    expect(await screen.findByText('No bank account yet')).toBeInTheDocument()
+  })
+
+  it('shows the lines and the difference, and cannot close until it is explained', async () => {
+    mockApi(recon())
+    renderAt('/finance/reconciliation')
+    expect(await screen.findByText('NEFT Asha Rao')).toBeInTheDocument()
+    expect(screen.getByText('RC/2026-27/0001 · Asha Rao')).toBeInTheDocument()
+    expect(screen.getByText(/Unexplained ₹50,000/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Close / })).toBeDisabled()
+  })
+
+  it('confirms a suggested match and records a bank charge through the server', async () => {
+    const { calls } = mockApi(
+      recon({
+        [`${P}/reconciliation/actions`]: {
+          body: { action: 'confirm', confirmed: 1, suggested: 0, rejected: 0, detail: null },
+        },
+      }),
+    )
+    renderAt('/finance/reconciliation')
+    await screen.findByText('NEFT Asha Rao')
+    fireEvent.click(screen.getByRole('button', { name: 'Match' }))
+    await waitFor(() => expect(posts(calls, `${P}/reconciliation/actions`)).toHaveLength(1))
+    expect(bodyOf(posts(calls, `${P}/reconciliation/actions`)[0])).toEqual({
+      action: 'confirm',
+      match_id: 'mt1',
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Record as bank charges' }))
+    await waitFor(() => expect(posts(calls, `${P}/reconciliation/actions`)).toHaveLength(2))
+    expect(bodyOf(posts(calls, `${P}/reconciliation/actions`)[1])).toEqual({
+      action: 'record_charges',
+      line_id: 'l2',
+    })
+  })
+
+  it('closes the month when the server says it can be closed', async () => {
+    const { calls } = mockApi(
+      recon({
+        [`${P}/bank-accounts/a1/reconciliation?month=${MONTH}-01&tab=to_review`]: {
+          body: {
+            ...RECON({ explained: true, can_close: true, difference: '0.00', to_review_lines: 0 }),
+            lines: [],
+          },
+        },
+        [`${P}/reconciliation/periods/actions`]: { body: { status: 'closed' } },
+      }),
+    )
+    renderAt('/finance/reconciliation')
+    const close = await screen.findByRole('button', { name: /^Close / })
+    await waitFor(() => expect(close).toBeEnabled())
+    fireEvent.click(close)
+    await waitFor(() => expect(posts(calls, `${P}/reconciliation/periods/actions`)).toHaveLength(1))
+    expect(bodyOf(posts(calls, `${P}/reconciliation/periods/actions`)[0])).toMatchObject({
+      action: 'close',
+      bank_account_id: 'a1',
+      month: `${MONTH}-01`,
+    })
+  })
+
+  it('checks a statement first and only adds it when it is clean', async () => {
+    const { calls } = mockApi(
+      recon({
+        [`${P}/bank-statements?bank_account_id=a1&dry_run=true`]: {
+          body: {
+            dry_run: true,
+            ok: true,
+            total_rows: 3,
+            new_lines: 2,
+            duplicate_lines: 1,
+            errors: [],
+          },
+        },
+        [`${P}/bank-statements?bank_account_id=a1&dry_run=false`]: {
+          body: {
+            dry_run: false,
+            ok: true,
+            total_rows: 3,
+            new_lines: 2,
+            duplicate_lines: 1,
+            errors: [],
+          },
+        },
+      }),
+    )
+    renderAt('/finance/reconciliation')
+    await screen.findByText('NEFT Asha Rao')
+    fireEvent.click(screen.getByRole('button', { name: /Upload statement/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Upload bank statement' })
+    const csv = new File(['date,description,credit\n'], 'nov.csv', { type: 'text/csv' })
+    fireEvent.change(within(dialog).getByTestId('file-input'), { target: { files: [csv] } })
+    expect(
+      await within(dialog).findByText(/3 rows read: 2 new, 1 already on file/),
+    ).toBeInTheDocument()
+    const [dry] = posts(calls, `${P}/bank-statements?bank_account_id=a1&dry_run=true`)
+    expect(headerOf(dry, 'Content-Type')).toBe('text/csv')
+    expect(dry.init.body).toBe(csv)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add 2 lines' }))
+    await waitFor(() =>
+      expect(posts(calls, `${P}/bank-statements?bank_account_id=a1&dry_run=false`)).toHaveLength(1),
+    )
+  })
+
+  it('lists the problems in a statement and does not offer to add it', async () => {
+    mockApi(
+      recon({
+        [`${P}/bank-statements?bank_account_id=a1&dry_run=true`]: {
+          body: {
+            dry_run: true,
+            ok: false,
+            total_rows: 2,
+            new_lines: 0,
+            duplicate_lines: 0,
+            errors: [{ row: 2, message: 'The date is not valid' }],
+          },
+        },
+      }),
+    )
+    renderAt('/finance/reconciliation')
+    await screen.findByText('NEFT Asha Rao')
+    fireEvent.click(screen.getByRole('button', { name: /Upload statement/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Upload bank statement' })
+    const csv = new File(['x'], 'bad.csv', { type: 'text/csv' })
+    fireEvent.change(within(dialog).getByTestId('file-input'), { target: { files: [csv] } })
+    expect(await within(dialog).findByText('Row 2: The date is not valid')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Add lines' })).toBeDisabled()
+  })
+})

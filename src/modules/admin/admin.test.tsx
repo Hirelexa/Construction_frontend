@@ -11,7 +11,7 @@ import { bodyOf, mockApi, type Call } from '../../test/mockApi'
 const ALL = [
   'dashboard:view',
   'finance:view',
-  'finance:record',
+  'finance:payments',
   'sales:view',
   'users:invite',
   'users:manage',
@@ -210,7 +210,7 @@ describe('roles and permissions', () => {
     const body = bodyOf(hits(calls, 'PATCH', '/admin/roles/r-viewer')[0]) as {
       permissions: string[]
     }
-    expect(body.permissions).toContain('finance:record') // API keys use module:action
+    expect(body.permissions).toContain('finance:payments') // API keys use module:action
     expect(body.permissions).toContain('dashboard:view')
     expect(hits(calls, 'PATCH', '/admin/roles/r-admin')).toHaveLength(0) // locked role untouched
     expect(await screen.findByText('Site configuration saved')).toBeInTheDocument()
