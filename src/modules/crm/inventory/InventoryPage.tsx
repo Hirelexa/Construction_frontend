@@ -1,64 +1,136 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Eye, FileText } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, Card, Checkbox, Chip, PageHeader, Segmented } from '@shared/components'
-import { useDataset } from '@shared/data/store'
-import { UNIT_STATUSES, UNIT_STATUS_LABEL, unitCounts, towerStats } from '@shared/data/selectors'
-import type { Facing, UnitStatus, UnitType } from '@shared/data/types'
+import { Button, Card, Checkbox, Chip, EmptyState, PageHeader, Segmented } from '@shared/components'
+import { useCan } from '@shared/auth/useCan'
+import { UNIT_STATUSES, UNIT_STATUS_LABEL } from '@shared/data/selectors'
+import type { UnitStatus } from '@shared/data/types'
 import { INVENTORY_LABEL } from '@shared/layout/navigation'
+import { useProject } from '@shared/project/project'
+import type { Inventory, Unit } from './api'
 import ElevationGrid from './ElevationGrid'
 import { OpenUnitsModal, PriceListModal } from './modals'
 import ParkingCard from './ParkingCard'
 import SelectedFlat from './SelectedFlat'
 import UnitList from './UnitList'
 import { UNIT_DOT } from './colors'
-
-const TYPES: UnitType[] = ['2 BHK', '3 BHK']
-const FACINGS: Facing[] = ['East', 'West', 'North']
-const DEFAULT_UNIT = 'A-0904'
+import { useInventory } from './useInventory'
 
 function toggle<T>(list: readonly T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item]
 }
 
+function Header({ project, actions }: { project: string; actions?: ReactNode }) {
+  return (
+    <PageHeader
+      eyebrow={INVENTORY_LABEL}
+      title="Units for sale"
+      subtitle={`Flats and car parking in ${project}, floor by floor. Release a unit to Sales by opening it for booking.`}
+      actions={actions}
+    />
+  )
+}
+
 export default function InventoryPage() {
-  const d = useDataset()
+  const project = useProject()
+  // Keyed by project so switching projects starts a fresh load.
+  return <Loader key={project.id} name={project.name} />
+}
+
+function Loader({ name }: { name: string }) {
+  const { state, reload } = useInventory(name)
+  if (state.status === 'ready') {
+    if (state.data.units.length === 0) {
+      return (
+        <div className="flex flex-col gap-5">
+          <Header project={name} />
+          <EmptyState
+            title={`No flats in ${name} yet`}
+            description="An administrator can add towers and flats, or import them from a CSV file."
+          />
+        </div>
+      )
+    }
+    return <InventoryView name={name} data={state.data} rev={state.rev} reload={reload} />
+  }
+  return (
+    <div className="flex flex-col gap-5">
+      <Header project={name} />
+      {state.status === 'loading' && (
+        <Card>
+          <p role="status" className="text-body text-foreground-muted">
+            Loading flats…
+          </p>
+        </Card>
+      )}
+      {state.status === 'no-project' && (
+        <EmptyState
+          title={`${name} is not set up in the backend yet`}
+          description="Ask an administrator to create the project before adding its flats."
+        />
+      )}
+      {state.status === 'error' && (
+        <EmptyState title="Could not load the flats" description={state.message} />
+      )}
+    </div>
+  )
+}
+
+type ViewProps = {
+  name: string
+  data: Inventory
+  rev: number
+  reload: (projectId: string) => Promise<void>
+}
+
+function InventoryView({ name, data, rev, reload }: ViewProps) {
   const [params, setParams] = useSearchParams()
+  const canOpen = useCan('inventory:open')
+  const { units, slots, counts, structure, projectId } = data
   const [statuses, setStatuses] = useState<UnitStatus[]>([...UNIT_STATUSES])
-  const [types, setTypes] = useState<UnitType[]>([...TYPES])
-  const [facings, setFacings] = useState<Facing[]>([])
+  const [types, setTypes] = useState<string[]>(() => structure.unit_types.map((t) => t.id))
+  const [facings, setFacings] = useState<string[]>([])
   const [view, setView] = useState<'elevation' | 'list'>('elevation')
   const [priceList, setPriceList] = useState(false)
   const [openUnits, setOpenUnits] = useState(false)
 
-  const selectedId = params.get('unit') ?? DEFAULT_UNIT
-  const select = (id: string) => setParams({ unit: id }, { replace: true })
-  const counts = useMemo(() => unitCounts(d.units), [d.units])
-  const stats = useMemo(() => towerStats(d.units), [d.units])
-  const unit = d.units.find((u) => u.id === selectedId) ?? d.units[0]
+  // The URL carries the flat's number (A-0904), which is what people recognise.
+  const selected = units.find((u) => u.number === params.get('unit')) ?? units[0]
+  const select = (u: Unit) => setParams({ unit: u.number }, { replace: true })
+  const refresh = useCallback(() => reload(projectId), [reload, projectId])
 
-  const matches = (u: (typeof d.units)[number]) =>
-    statuses.includes(u.status) &&
-    types.includes(u.type) &&
-    (facings.length === 0 || facings.includes(u.facing))
-  const visible = useMemo(
-    () => d.units.filter(matches),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [d.units, statuses, types, facings],
+  const facingOptions = useMemo(() => [...new Set(units.map((u) => u.facing))].sort(), [units])
+  const matches = useCallback(
+    (u: Unit) =>
+      statuses.includes(u.status) &&
+      types.includes(u.typeId) &&
+      (facings.length === 0 || facings.includes(u.facing)),
+    [statuses, types, facings],
   )
+  const visible = useMemo(() => units.filter(matches), [units, matches])
+  const parkingByUnit = useMemo(() => {
+    const map = new Map<string, string[]>()
+    for (const s of slots) {
+      if (s.unitId) map.set(s.unitId, [...(map.get(s.unitId) ?? []), `${s.area} · ${s.bay}`])
+    }
+    return map
+  }, [slots])
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader
-        eyebrow={INVENTORY_LABEL}
-        title="Units for sale"
-        subtitle="Flats and car parking in Cedar, floor by floor. Release a unit to Sales by opening it for booking."
+      <Header
+        project={name}
         actions={
           <>
             <Button onClick={() => setPriceList(true)}>
               <FileText size={14} className="mr-2" /> Price list
             </Button>
-            <Button variant="primary" onClick={() => setOpenUnits(true)}>
+            <Button
+              variant="primary"
+              disabled={!canOpen}
+              title={canOpen ? undefined : 'You need the Open for booking permission'}
+              onClick={() => setOpenUnits(true)}
+            >
               <Eye size={14} className="mr-2" /> Open units for booking
             </Button>
           </>
@@ -91,12 +163,12 @@ export default function InventoryPage() {
           <div>
             <div className="text-eyebrow uppercase text-foreground-muted">Type</div>
             <div className="mt-2 flex flex-col gap-2">
-              {TYPES.map((t) => (
+              {structure.unit_types.map((t) => (
                 <Checkbox
-                  key={t}
-                  checked={types.includes(t)}
-                  onChange={() => setTypes((l) => toggle(l, t))}
-                  label={t}
+                  key={t.id}
+                  checked={types.includes(t.id)}
+                  onChange={() => setTypes((l) => toggle(l, t.id))}
+                  label={t.name}
                 />
               ))}
             </div>
@@ -105,7 +177,7 @@ export default function InventoryPage() {
           <div>
             <div className="text-eyebrow uppercase text-foreground-muted">Facing</div>
             <div className="mt-2 flex flex-wrap gap-2">
-              {FACINGS.map((f) => (
+              {facingOptions.map((f) => (
                 <Chip
                   key={f}
                   active={facings.includes(f)}
@@ -123,7 +195,7 @@ export default function InventoryPage() {
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
                 <div className="text-eyebrow uppercase text-foreground-muted">
-                  Flats · {d.units.length}
+                  Flats · {units.length}
                 </div>
                 <h2 className="text-heading">Tower elevations</h2>
               </div>
@@ -139,24 +211,55 @@ export default function InventoryPage() {
             </div>
             {view === 'elevation' ? (
               <ElevationGrid
-                units={d.units}
-                stats={stats}
+                towers={structure.towers}
+                units={units}
                 matches={matches}
-                selectedId={unit.id}
+                selectedId={selected.id}
                 onSelect={select}
               />
             ) : (
-              <UnitList units={visible} selectedId={unit.id} onSelect={select} />
+              <UnitList
+                units={visible}
+                towers={structure.towers}
+                parking={parkingByUnit}
+                selectedId={selected.id}
+                onSelect={select}
+              />
             )}
           </Card>
-          <ParkingCard parking={d.parking} units={d.units} selected={unit} />
+          <ParkingCard
+            areas={structure.parking_areas}
+            slots={slots}
+            selectedId={selected.id}
+            flatsWithParking={parkingByUnit.size}
+          />
         </div>
 
-        <SelectedFlat unit={unit} />
+        <SelectedFlat
+          key={selected.id}
+          unit={selected}
+          towerName={structure.towers.find((t) => t.id === selected.towerId)?.name ?? ''}
+          projectId={projectId}
+          rev={rev}
+          reload={refresh}
+        />
       </div>
 
-      <PriceListModal open={priceList} onClose={() => setPriceList(false)} units={d.units} />
-      <OpenUnitsModal open={openUnits} onClose={() => setOpenUnits(false)} units={d.units} />
+      <PriceListModal
+        open={priceList}
+        onClose={() => setPriceList(false)}
+        projectId={projectId}
+        projectName={name}
+        towers={structure.towers}
+      />
+      <OpenUnitsModal
+        open={openUnits}
+        onClose={() => setOpenUnits(false)}
+        projectId={projectId}
+        units={units}
+        towers={structure.towers}
+        reload={refresh}
+      />
     </div>
   )
 }
