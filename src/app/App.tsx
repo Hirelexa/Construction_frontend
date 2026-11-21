@@ -21,6 +21,7 @@ import {
 } from '@modules/auth'
 import { ProfilePage } from '@modules/profile'
 import { OverviewPage } from '@modules/overview'
+import { PartnersModule } from '@modules/partners'
 
 function NotFoundPage() {
   return (
@@ -77,6 +78,8 @@ function ProjectApp() {
               </ProjectGate>
             }
           />
+          {/* Partners belong to the organization, not to the selected project. */}
+          <Route path="/partners/*" element={<PartnersModule />} />
           <Route path="/sales/*" element={<SalesModule />} />
           {/* The platform-level control center is no longer in the main navigation. */}
           <Route path="/profile" element={<ProfilePage />} />
