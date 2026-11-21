@@ -1,4 +1,11 @@
-import type { ChannelStat } from '@shared/data/selectors'
+/** One channel on the map. `visitRate` is a percentage (0 to 100). */
+export type Point = {
+  id: string
+  name: string
+  leads: number
+  perLead: number | null
+  visitRate: number
+}
 
 type Box = { x: number; y: number; w: number; h: number }
 
@@ -10,7 +17,7 @@ const CHAR_W = 6.3 // rough width of one semibold character at FONT size
 const LABEL_H = 13
 
 /** Bubble chart: x = cost per lead, y = share of leads that visit, bubble size = number of leads. */
-export default function ValueMap({ stats }: { stats: readonly ChannelStat[] }) {
+export default function ValueMap({ stats }: { stats: readonly Point[] }) {
   const pts = stats.filter((s) => s.perLead && s.leads > 0)
   const W = 900
   const H = 340
@@ -48,7 +55,7 @@ export default function ValueMap({ stats }: { stats: readonly ChannelStat[] }) {
   const labels = [...bubbles]
     .sort((a, b) => b.r - a.r)
     .map((b) => {
-      const text = b.p.channel.name
+      const text = b.p.name
       const w = text.length * CHAR_W
       const h = LABEL_H
       const g = 4
@@ -154,7 +161,7 @@ export default function ValueMap({ stats }: { stats: readonly ChannelStat[] }) {
           .filter((l) => l.far)
           .map((l) => (
             <line
-              key={`lead-${l.b.p.channel.id}`}
+              key={`lead-${l.b.p.id}`}
               x1={l.b.cx}
               y1={l.b.cy}
               x2={Math.min(Math.max(l.b.cx, l.box.x), l.box.x + l.box.w)}
@@ -165,7 +172,7 @@ export default function ValueMap({ stats }: { stats: readonly ChannelStat[] }) {
           ))}
         {bubbles.map(({ p, r, cx, cy }) => (
           <circle
-            key={p.channel.id}
+            key={p.id}
             cx={cx}
             cy={cy}
             r={r}
@@ -174,12 +181,12 @@ export default function ValueMap({ stats }: { stats: readonly ChannelStat[] }) {
             stroke="var(--color-brand)"
             strokeWidth="1.2"
           >
-            <title>{`${p.channel.name}: ₹${(p.perLead as number).toLocaleString('en-IN')} per lead, ${Math.round(p.visitRate)}% visit, ${p.leads} leads`}</title>
+            <title>{`${p.name}: ₹${(p.perLead as number).toLocaleString('en-IN')} per lead, ${Math.round(p.visitRate)}% visit, ${p.leads} leads`}</title>
           </circle>
         ))}
         {labels.map(({ b, text, box }) => (
           <text
-            key={`label-${b.p.channel.id}`}
+            key={`label-${b.p.id}`}
             x={box.x}
             y={box.y + box.h - 3}
             fontSize={FONT}

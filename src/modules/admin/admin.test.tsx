@@ -1,12 +1,150 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
-import { resetAuditLog } from './audit'
-import { resetSiteConfig } from './config'
-import { resetUsers } from './users'
+import { startSession } from '../../shared/auth/session'
+import { siteConfig } from './config'
+import { adminUsers } from './users'
+import { auditLog } from './audit'
+import { bodyOf, mockApi, type Call } from '../../test/mockApi'
 
-function renderAdmin(path = '/admin') {
+const ALL = [
+  'dashboard:view',
+  'finance:view',
+  'finance:record',
+  'sales:view',
+  'users:invite',
+  'users:manage',
+  'roles:manage',
+  'audit:view',
+]
+
+const ROLES = [
+  {
+    id: 'r-admin',
+    name: 'Administrator',
+    description: 'Full access.',
+    is_system: true,
+    permissions: ALL,
+    user_count: 1,
+  },
+  {
+    id: 'r-viewer',
+    name: 'Viewer',
+    description: 'Read only.',
+    is_system: false,
+    permissions: ['dashboard:view', 'finance:view', 'sales:view'],
+    user_count: 1,
+  },
+]
+
+const member = (over: Record<string, unknown>) => ({
+  kind: 'user',
+  last_login_at: '2026-11-20T09:15:00Z',
+  expires_at: null,
+  ...over,
+})
+const MEMBERS = {
+  items: [
+    member({
+      id: 'u1',
+      name: 'Ada Admin',
+      email: 'ada@acme.test',
+      role_id: 'r-admin',
+      role_name: 'Administrator',
+      status: 'active',
+    }),
+    member({
+      id: 'u2',
+      name: 'Vic Viewer',
+      email: 'vic@acme.test',
+      role_id: 'r-viewer',
+      role_name: 'Viewer',
+      status: 'active',
+    }),
+    member({
+      id: 'i1',
+      kind: 'invitation',
+      name: '',
+      email: 'new@acme.test',
+      role_id: 'r-viewer',
+      role_name: 'Viewer',
+      status: 'invited',
+      last_login_at: null,
+      expires_at: '2026-11-27T00:00:00Z',
+    }),
+  ],
+  total: 3,
+  limit: 100,
+  offset: 0,
+}
+const AUDIT = {
+  items: [
+    {
+      id: 'e1',
+      created_at: '2026-11-20T09:15:00Z',
+      actor_label: 'Ada Admin',
+      category: 'Roles',
+      action: 'Updated role',
+      detail: 'Viewer: +finance:record',
+      ip: '10.0.0.1',
+    },
+    {
+      id: 'e2',
+      created_at: '2026-11-20T09:10:00Z',
+      actor_label: 'anonymous',
+      category: 'Security',
+      action: 'Failed sign-in',
+      detail: 'wrong password',
+      ip: '10.0.0.9',
+    },
+    {
+      id: 'e3',
+      created_at: '2026-11-20T09:05:00Z',
+      actor_label: 'Ada Admin',
+      category: 'Inventory',
+      action: 'Opened units for booking',
+      detail: '12 units',
+      ip: '10.0.0.1',
+    },
+    {
+      id: 'e4',
+      created_at: '2026-11-20T09:00:00Z',
+      actor_label: 'Ada Admin',
+      category: 'Marketing',
+      action: 'Voided spend',
+      detail: '9999.00 for 2026-11-10',
+      ip: '10.0.0.1',
+    },
+  ],
+  total: 4,
+  limit: 100,
+  offset: 0,
+}
+
+const method = (init: RequestInit) => init.method ?? 'GET'
+const hits = (calls: Call[], verb: string, suffix: string) =>
+  calls.filter((c) => method(c.init) === verb && c.url.endsWith(suffix))
+
+function api(extra: Record<string, unknown> = {}) {
+  return mockApi({
+    '/admin/roles': (init) =>
+      method(init) === 'POST'
+        ? { status: 201, body: { ...ROLES[1], id: 'r-new' } }
+        : { body: ROLES },
+    '/admin/roles/r-viewer': (init) =>
+      method(init) === 'DELETE' ? { status: 204 } : { body: ROLES[1] },
+    '/admin/users?limit=100': { body: MEMBERS },
+    '/admin/users/u2': { body: {} },
+    '/admin/invitations': { status: 201, body: {} },
+    '/admin/invitations/i1/resend': { body: {} },
+    '/admin/invitations/i1': { status: 204 },
+    '/admin/audit-log?limit=100': { body: AUDIT },
+    ...extra,
+  })
+}
+
+function renderAdmin(path = '/admin/site-configuration') {
   window.history.pushState({}, '', path)
   return render(
     <AppProviders>
@@ -15,64 +153,73 @@ function renderAdmin(path = '/admin') {
   )
 }
 
+function signInWith(permissions: string[]) {
+  startSession(
+    {
+      id: 'u1',
+      name: 'Ada Admin',
+      email: 'ada@acme.test',
+      roleLabel: 'Administrator',
+      organization: 'Acme',
+      projects: 'All projects',
+      permissions,
+    },
+    'admin-token',
+    900,
+  )
+}
+
 const selectRole = (name: RegExp) =>
   fireEvent.click(within(screen.getByRole('list', { name: 'Roles' })).getByText(name))
 
 beforeEach(() => {
-  resetSiteConfig()
-  resetUsers()
-  resetAuditLog()
+  signInWith(ALL)
+  siteConfig.set({ roles: [] })
+  adminUsers.set([])
+  auditLog.set([])
 })
 
 describe('roles and permissions', () => {
-  it('opens the admin portal on roles, outside the project shell', () => {
+  it('loads roles from the server inside the admin portal, outside the project shell', async () => {
+    api()
     renderAdmin()
+    expect(await screen.findByText('Viewer')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Roles & permissions' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Modules' })).not.toBeInTheDocument()
   })
 
-  it('locks the administrator role', () => {
+  it('locks the administrator role', async () => {
+    api()
     renderAdmin()
+    await screen.findByText('Viewer')
     expect(screen.getByRole('switch', { name: 'Finance: Record payments' })).toBeDisabled()
   })
 
-  it('counts members from the users list', () => {
+  it('sends only the changed role to the server when saving', async () => {
+    const { calls } = api()
     renderAdmin()
-    const list = within(screen.getByRole('list', { name: 'Roles' }))
-    expect(list.getByText(/^5 members/)).toBeInTheDocument() // Sales executive
-    expect(list.getByText(/^2 members · 24/)).toBeInTheDocument() // Administrator
-  })
-
-  it('toggles a permission, shows unsaved changes, then saves', () => {
-    renderAdmin()
+    await screen.findByText('Viewer')
     selectRole(/Viewer/)
     const toggle = screen.getByRole('switch', { name: 'Finance: Record payments' })
     expect(toggle).toHaveAttribute('aria-checked', 'false')
-
     fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('region', { name: 'Unsaved changes' })).toBeInTheDocument()
-
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    expect(screen.queryByRole('region', { name: 'Unsaved changes' })).not.toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: 'Finance: Record payments' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    )
+
+    await waitFor(() => expect(hits(calls, 'PATCH', '/admin/roles/r-viewer')).toHaveLength(1))
+    const body = bodyOf(hits(calls, 'PATCH', '/admin/roles/r-viewer')[0]) as {
+      permissions: string[]
+    }
+    expect(body.permissions).toContain('finance:record') // API keys use module:action
+    expect(body.permissions).toContain('dashboard:view')
+    expect(hits(calls, 'PATCH', '/admin/roles/r-admin')).toHaveLength(0) // locked role untouched
+    expect(await screen.findByText('Site configuration saved')).toBeInTheDocument()
   })
 
-  it('switches a whole module on with its master switch', () => {
+  it('discards unsaved changes', async () => {
+    api()
     renderAdmin()
-    selectRole(/Viewer/)
-    fireEvent.click(screen.getByRole('switch', { name: 'All Finance permissions' }))
-    expect(
-      screen.getByRole('switch', { name: 'Finance: Reconcile bank statements' }),
-    ).toHaveAttribute('aria-checked', 'true')
-  })
-
-  it('discards unsaved changes', () => {
-    renderAdmin()
+    await screen.findByText('Viewer')
     selectRole(/Viewer/)
     fireEvent.click(screen.getByRole('switch', { name: 'Finance: Record payments' }))
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
@@ -82,97 +229,204 @@ describe('roles and permissions', () => {
     )
   })
 
-  it('adds a role and rejects a duplicate name', () => {
+  it('creates a role through the server and rejects a duplicate name', async () => {
+    const { calls } = api()
     renderAdmin()
+    await screen.findByText('Viewer')
     fireEvent.click(screen.getByRole('button', { name: 'Add role' }))
     const name = screen.getByPlaceholderText('e.g. Site engineer')
     fireEvent.change(name, { target: { value: 'viewer' } })
     expect(screen.getByText('A role with this name already exists')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Create role' })).toBeDisabled()
-
     fireEvent.change(name, { target: { value: 'Site engineer' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create role' }))
-    expect(
-      within(screen.getByRole('list', { name: 'Roles' })).getByText('Site engineer'),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: 'Sales: View leads and bookings' })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(hits(calls, 'POST', '/admin/roles')).toHaveLength(1))
+    expect(bodyOf(hits(calls, 'POST', '/admin/roles')[0])).toMatchObject({
+      name: 'Site engineer',
+      permissions: [],
+    })
   })
 
-  it('records saved role changes in the audit log', () => {
+  it('shows the reason when the server refuses a change', async () => {
+    api({
+      '/admin/roles/r-viewer': {
+        status: 403,
+        body: {
+          error: { code: 'forbidden', message: 'You cannot grant permissions you do not hold.' },
+        },
+      },
+    })
     renderAdmin()
+    await screen.findByText('Viewer')
     selectRole(/Viewer/)
     fireEvent.click(screen.getByRole('switch', { name: 'Finance: Record payments' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(
+      await screen.findByText('You cannot grant permissions you do not hold.'),
+    ).toBeInTheDocument()
+  })
 
-    fireEvent.click(screen.getByRole('link', { name: /Audit log/ }))
-    const rows = screen.getAllByRole('row')
-    expect(within(rows[1]).getByText('Changed permissions')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('Viewer: 1 enabled')).toBeInTheDocument()
+  it('lists the administration permissions so a role can be given them', async () => {
+    api()
+    renderAdmin()
+    await screen.findByText('Viewer')
+    selectRole(/Viewer/)
+    expect(screen.getByRole('switch', { name: 'Audit log: View audit log' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+    expect(screen.getByRole('switch', { name: 'Users: Invite users' })).toBeInTheDocument()
   })
 })
 
 describe('users', () => {
-  it('lists users with their role and status', () => {
+  it('lists people and pending invitations from the server', async () => {
+    api()
     renderAdmin('/admin/users')
-    expect(screen.getByRole('heading', { name: 'Users' })).toBeInTheDocument()
-    expect(screen.getByText('14 of 14 users')).toBeInTheDocument()
-    expect(screen.getByText('Sandeep Joshi')).toBeInTheDocument()
-    expect(screen.getByLabelText('Role for Meera Nair')).toHaveValue('Sales executive')
+    expect(await screen.findByText('Ada Admin')).toBeInTheDocument()
+    expect(screen.getByText('3 of 3 users')).toBeInTheDocument()
+    expect(screen.getAllByText('new@acme.test')[0]).toBeInTheDocument()
+    expect(screen.getAllByText('Invited').length).toBeGreaterThan(0)
+    expect(screen.getByLabelText('Role for Vic Viewer')).toHaveValue('Viewer')
   })
 
-  it('filters by search, role and status', () => {
+  it('filters by search and status', async () => {
+    api()
     renderAdmin('/admin/users')
-    fireEvent.change(screen.getByLabelText('Search users'), { target: { value: 'divya' } })
-    expect(screen.getByText('1 of 14 users')).toBeInTheDocument()
-
+    await screen.findByText('Ada Admin')
+    fireEvent.change(screen.getByLabelText('Search users'), { target: { value: 'vic' } })
+    expect(screen.getByText('1 of 3 users')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Search users'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Suspended' }))
-    expect(screen.getByText('1 of 14 users')).toBeInTheDocument()
-    expect(screen.getByText('Sandeep Joshi')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'All' }))
-    fireEvent.change(screen.getByLabelText('Filter by role'), { target: { value: 'Viewer' } })
-    expect(screen.getByText('2 of 14 users')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Invited' }))
+    expect(screen.getByText('1 of 3 users')).toBeInTheDocument()
   })
 
-  it('changes a role and suspends a user, both written to the audit log', () => {
+  it('changes a role and suspends a person through the server', async () => {
+    const { calls } = api()
     renderAdmin('/admin/users')
-    fireEvent.change(screen.getByLabelText('Role for Farhan Ali'), {
-      target: { value: 'Accounts' },
+    await screen.findByText('Ada Admin')
+    fireEvent.change(screen.getByLabelText('Role for Vic Viewer'), {
+      target: { value: 'Administrator' },
     })
-    expect(screen.getByLabelText('Role for Farhan Ali')).toHaveValue('Accounts')
+    await waitFor(() => expect(hits(calls, 'PATCH', '/admin/users/u2')).toHaveLength(1))
+    expect(bodyOf(hits(calls, 'PATCH', '/admin/users/u2')[0])).toEqual({ role_id: 'r-admin' })
 
-    const row = screen.getByText('Pooja Singh').closest('tr') as HTMLElement
+    const row = screen.getByText('Vic Viewer').closest('tr') as HTMLElement
     fireEvent.click(within(row).getByRole('button', { name: 'Suspend' }))
-    expect(within(row).getByText('Suspended')).toBeInTheDocument()
+    await waitFor(() => expect(hits(calls, 'PATCH', '/admin/users/u2')).toHaveLength(2))
+    expect(bodyOf(hits(calls, 'PATCH', '/admin/users/u2')[1])).toEqual({ status: 'suspended' })
+  })
 
-    fireEvent.click(screen.getByRole('link', { name: /Audit log/ }))
-    expect(screen.getByText('Farhan Ali: Viewer to Accounts')).toBeInTheDocument()
-    expect(screen.getAllByText('Suspended user').length).toBeGreaterThan(1)
+  it('shows the server reason when a change is refused', async () => {
+    api({
+      '/admin/users/u2': {
+        status: 403,
+        body: {
+          error: { code: 'forbidden', message: 'You cannot change your own role or status.' },
+        },
+      },
+    })
+    renderAdmin('/admin/users')
+    await screen.findByText('Ada Admin')
+    const row = screen.getByText('Vic Viewer').closest('tr') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: 'Suspend' }))
+    expect(
+      await screen.findByText('You cannot change your own role or status.'),
+    ).toBeInTheDocument()
+  })
+
+  it('invites a person, and resends or revokes a pending invitation', async () => {
+    const { calls } = api()
+    renderAdmin('/admin/users')
+    await screen.findByText('Ada Admin')
+    fireEvent.click(screen.getByRole('button', { name: /Invite person/ }))
+    fireEvent.change(screen.getByPlaceholderText('name@company.com'), {
+      target: { value: 'Sam@Acme.test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await waitFor(() => expect(hits(calls, 'POST', '/admin/invitations')).toHaveLength(1))
+    expect(bodyOf(hits(calls, 'POST', '/admin/invitations')[0])).toMatchObject({
+      email: 'Sam@Acme.test',
+    })
+
+    const pending = screen.getAllByText('new@acme.test')[0].closest('tr') as HTMLElement
+    fireEvent.click(within(pending).getByRole('button', { name: 'Resend' }))
+    await waitFor(() => expect(hits(calls, 'POST', '/admin/invitations/i1/resend')).toHaveLength(1))
+    fireEvent.click(within(pending).getByRole('button', { name: 'Revoke' }))
+    await waitFor(() => expect(hits(calls, 'DELETE', '/admin/invitations/i1')).toHaveLength(1))
+  })
+
+  it('will not send an invitation for an invalid email', async () => {
+    const { calls } = api()
+    renderAdmin('/admin/users')
+    await screen.findByText('Ada Admin')
+    fireEvent.click(screen.getByRole('button', { name: /Invite person/ }))
+    fireEvent.change(screen.getByPlaceholderText('name@company.com'), { target: { value: 'nope' } })
+    expect(screen.getByRole('button', { name: 'Send invitation' })).toBeDisabled()
+    expect(hits(calls, 'POST', '/admin/invitations')).toHaveLength(0)
   })
 })
 
 describe('audit log', () => {
-  it('shows events newest first', () => {
+  it('shows what the server recorded, newest first', async () => {
+    api()
     renderAdmin('/admin/audit-log')
-    expect(screen.getByRole('heading', { name: 'Audit log' })).toBeInTheDocument()
+    expect(await screen.findByText('Updated role')).toBeInTheDocument()
     const rows = screen.getAllByRole('row')
-    expect(within(rows[1]).getByText('Viewer: 3 enabled')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Viewer: +finance:record')).toBeInTheDocument()
   })
 
-  it('filters by category and search', () => {
+  it('filters by category and search', async () => {
+    api()
     renderAdmin('/admin/audit-log')
+    await screen.findByText('Updated role')
     fireEvent.click(screen.getByRole('button', { name: 'Security' }))
-    expect(screen.queryByText('Viewer: 3 enabled')).not.toBeInTheDocument()
-    expect(screen.getAllByText('Failed sign-in').length).toBe(2)
-
-    fireEvent.change(screen.getByLabelText('Search audit log'), { target: { value: 'safari' } })
-    expect(screen.getByText('1 of 1 events')).toBeInTheDocument()
-
+    expect(screen.queryByText('Updated role')).not.toBeInTheDocument()
+    expect(screen.getByText('Failed sign-in')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Search audit log'), { target: { value: 'zzz' } })
     expect(screen.getByText('No events match')).toBeInTheDocument()
+  })
+
+  it('can filter the Inventory and Marketing events', async () => {
+    api()
+    renderAdmin('/admin/audit-log')
+    await screen.findByText('Updated role')
+    fireEvent.click(screen.getByRole('button', { name: 'Inventory' }))
+    expect(screen.getByText('Opened units for booking')).toBeInTheDocument()
+    expect(screen.queryByText('Voided spend')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
+    expect(screen.getByText('Voided spend')).toBeInTheDocument()
+    expect(screen.queryByText('Opened units for booking')).not.toBeInTheDocument()
+  })
+
+  it('says so when the log cannot be loaded', async () => {
+    api({ '/admin/audit-log?limit=100': { status: 500, body: {} } })
+    renderAdmin('/admin/audit-log')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the audit log')
+  })
+})
+
+describe('access to the portal', () => {
+  it('only shows the sections the person has permission for', async () => {
+    signInWith(['audit:view'])
+    api()
+    renderAdmin('/admin')
+    await screen.findByText('Updated role')
+    const nav = screen.getByRole('navigation', { name: 'Admin sections' })
+    expect(within(nav).getByRole('link', { name: /Audit log/ })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: /Users/ })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: /Site configuration/ })).not.toBeInTheDocument()
+  })
+
+  it('turns away someone with no administration permission', () => {
+    signInWith(['dashboard:view'])
+    renderAdmin('/admin/users')
+    expect(screen.getByRole('heading', { name: /do not have access/ })).toBeInTheDocument()
+  })
+
+  it('shows the admin link on the profile only to administrators', () => {
+    signInWith(['dashboard:view'])
+    renderAdmin('/profile')
+    expect(screen.queryByRole('link', { name: /Site configuration/ })).not.toBeInTheDocument()
   })
 })

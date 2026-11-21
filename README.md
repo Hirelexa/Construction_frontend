@@ -17,12 +17,24 @@ npm run dev
 - **pre-commit** runs the Prettier check, ESLint, the TypeScript check and the tests. A failing check refuses the commit.
 - **pre-push** runs `npm run check`, the same command as CI, so a push that would fail CI is refused.
 
-## Sign-in (prototype)
+## Sign-in (connected to the backend)
 
-The app opens at `/sign-in`; every other route needs a session. Credentials are checked in the browser
-(`src/modules/auth/authService.ts`, one demo account shown on the sign-in page) and the session lives in
-`src/shared/auth/session.ts`. When the backend has auth, replace `authenticate` with an API call. The
-route guard only controls what the UI shows; authorisation must be enforced by the backend.
+The app opens at `/sign-in`; every other route needs a session. Sign-in calls the backend
+(`POST /api/v1/auth/login`, see `Construction_backend/docs/AUTH_REQUIREMENTS.md`):
+
+- The **access token** (15 minutes) is held in memory only. Nothing about the session is stored in
+  `localStorage` or `sessionStorage`.
+- The **refresh token** is an HttpOnly cookie that scripts cannot read. On every page load
+  `restoreSession()` (in `src/shared/auth/session.ts`) trades it for a new access token, so a reload
+  keeps the person signed in, and the token is refreshed automatically a minute before it expires.
+- Use `authedFetch` (`src/shared/auth/authedFetch.ts`) for authenticated requests: it adds the token and,
+  if the server says it expired, refreshes once and retries.
+- Sign out revokes the session on the server and clears the cookie.
+- The route guard only controls what the UI shows; the backend enforces access on every request.
+
+To run it locally, start the backend (`Construction_backend`: migrate, then `uv run python -m app.cli seed-dev`,
+then the API on port 8000) and sign in with the account the seed command prints. `VITE_API_URL` (see
+`.env.example`) points the frontend at the API; the backend must list the frontend's origin in `CORS_ORIGINS`.
 
 The sign-in page always shows the animated welcome panel (CSS 3D scene) beside the form.
 

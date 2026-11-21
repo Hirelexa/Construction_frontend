@@ -1,14 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Car } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { Badge, Button, Card, useToast, type BadgeTone } from '@shared/components'
-import { useSession } from '@shared/auth/session'
-import { holdUnit, releaseHold, setUnitOpenForBooking } from '@shared/data/store'
-import { UNIT_STATUS_LABEL, unitPrice } from '@shared/data/selectors'
-import type { Unit, UnitStatus } from '@shared/data/types'
-import { fmtDayTime, inr } from '@shared/utils/format'
+import { useCan } from '@shared/auth/useCan'
+import { UNIT_STATUS_LABEL } from '@shared/data/selectors'
+import type { UnitStatus } from '@shared/data/types'
+import { fmtDayTime, inr, toLocalMinute } from '@shared/utils/format'
 import { cn } from '@shared/utils/cn'
-import BookFlatModal from './BookFlatModal'
+import { transition, loadUnitDetail, type Action, type Unit, type UnitDetail } from './api'
+import { errorMessage } from './useInventory'
 
 const TONE: Record<UnitStatus, BadgeTone> = {
   open: 'success',
@@ -25,22 +24,60 @@ const Row = ({ label, value, strong }: { label: string; value: string; strong?: 
   </div>
 )
 
-/** Right-hand panel: price breakup, open-for-booking switch, hold and book actions. */
-export default function SelectedFlat({ unit }: { unit: Unit }) {
+type Props = {
+  unit: Unit
+  towerName: string
+  projectId: string
+  /** Goes up after every reload of the page's data, so the detail is fetched again. */
+  rev: number
+  reload: () => Promise<void>
+}
+
+/** Right-hand panel: price breakup, open-for-booking switch, hold and release. */
+export default function SelectedFlat({ unit, towerName, projectId, rev, reload }: Props) {
   const toast = useToast()
-  const userName = useSession()?.name ?? 'Unknown user'
-  const [booking, setBooking] = useState(false)
+  const canOpen = useCan('inventory:open')
+  const canHold = useCan('inventory:hold')
+  const [busy, setBusy] = useState(false)
+  const [loaded, setLoaded] = useState<{ unitId: string; detail: UnitDetail } | null>(null)
+  const detail = loaded?.unitId === unit.id ? loaded.detail : null
   const switchable = unit.status === 'open' || unit.status === 'not_released'
-  const base = unit.saleable * unit.rate
+
+  useEffect(() => {
+    let live = true
+    loadUnitDetail(projectId, unit.id)
+      .then((d) => live && setLoaded({ unitId: unit.id, detail: d }))
+      .catch(() => undefined) // the numbers from the list stay on screen
+    return () => {
+      live = false
+    }
+  }, [projectId, unit.id, rev])
+
+  /** Send one transition for this flat, then refresh. The server decides whether it is allowed. */
+  const act = async (action: Action, done: string) => {
+    setBusy(true)
+    try {
+      const result = await transition(projectId, action, { unitIds: [unit.id] })
+      toast(result.changed > 0 ? done : (result.firstReason ?? 'Nothing changed'))
+      await reload()
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const money = (n: number | undefined) => (n === undefined ? '—' : inr(n))
 
   return (
     <Card className="flex flex-col gap-3 xl:sticky xl:top-[78px]">
       <div className="flex items-start justify-between">
         <div>
           <div className="text-eyebrow uppercase text-foreground-muted">Selected flat</div>
-          <h2 className="text-[24px] leading-[30px] font-semibold">{unit.id}</h2>
+          <h2 className="text-[24px] leading-[30px] font-semibold">{unit.number}</h2>
           <p className="text-body text-foreground-muted">
-            {unit.type} · floor {unit.floor} · {unit.facing.toLowerCase()} facing
+            {unit.type} · tower {towerName} · floor {unit.floor} · {unit.facing.toLowerCase()}{' '}
+            facing
           </p>
         </div>
         <Badge tone={TONE[unit.status]}>{UNIT_STATUS_LABEL[unit.status]}</Badge>
@@ -48,10 +85,10 @@ export default function SelectedFlat({ unit }: { unit: Unit }) {
 
       <div className="grid grid-cols-2 gap-3 rounded-card border border-line bg-canvas p-3">
         {[
-          ['Carpet', `${unit.carpet.toLocaleString('en-IN')} sq ft`],
+          ['Carpet', detail ? `${detail.carpet.toLocaleString('en-IN')} sq ft` : '—'],
           ['Saleable', `${unit.saleable.toLocaleString('en-IN')} sq ft`],
-          ['Rate', `${inr(unit.rate)} / sq ft`],
-          ['View', unit.view],
+          ['Rate', detail ? `${inr(detail.rate)} / sq ft` : '—'],
+          ['View', detail?.view ?? '—'],
         ].map(([k, v]) => (
           <div key={k}>
             <div className="text-caption text-foreground-muted">{k}</div>
@@ -61,11 +98,13 @@ export default function SelectedFlat({ unit }: { unit: Unit }) {
       </div>
 
       <div className="flex flex-col gap-2">
-        <Row label="Base price" value={inr(base)} />
-        <Row label="Floor rise" value={inr(unit.floorRise)} />
-        {unit.viewCharge > 0 && <Row label="Garden-view charge" value={inr(unit.viewCharge)} />}
+        <Row label="Base price" value={money(detail?.breakup.base)} />
+        <Row label="Floor rise" value={money(detail?.breakup.floorRise)} />
+        {(detail?.breakup.viewCharge ?? 0) > 0 && (
+          <Row label="View charge" value={money(detail?.breakup.viewCharge)} />
+        )}
         <hr className="border-line" />
-        <Row label="Total" value={inr(unitPrice(unit))} strong />
+        <Row label="Total" value={inr(detail?.breakup.total ?? unit.price)} strong />
       </div>
 
       {switchable && (
@@ -76,73 +115,64 @@ export default function SelectedFlat({ unit }: { unit: Unit }) {
               role="switch"
               className="peer sr-only"
               checked={unit.status === 'open'}
-              onChange={(e) => {
-                setUnitOpenForBooking(unit.id, e.target.checked)
-                toast(
-                  e.target.checked
-                    ? `${unit.id} is open for booking`
-                    : `${unit.id} held back from Sales`,
-                )
-              }}
+              disabled={!canOpen || busy}
+              onChange={(e) =>
+                void (e.target.checked
+                  ? act('open', `${unit.number} is open for booking`)
+                  : act('hold_back', `${unit.number} held back from Sales`))
+              }
               aria-label="Open for booking"
             />
-            <span className="relative h-[20px] w-[36px] shrink-0 rounded-full bg-line-input transition peer-checked:bg-brand after:absolute after:top-[2px] after:left-[2px] after:h-[16px] after:w-[16px] after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-[16px]" />
+            <span className="relative h-[20px] w-[36px] shrink-0 rounded-full bg-line-input transition peer-checked:bg-brand peer-disabled:opacity-50 after:absolute after:top-[2px] after:left-[2px] after:h-[16px] after:w-[16px] after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-[16px]" />
             Open for booking
           </label>
           <p className="mt-2 text-caption text-foreground-muted">
-            Sales can book this flat now. Switch off to hold it back.
+            {canOpen
+              ? 'Sales can book this flat now. Switch off to hold it back.'
+              : 'You need the Open for booking permission to change this.'}
           </p>
         </div>
       )}
 
       {unit.status === 'hold' && (
         <div className="rounded-card border border-line bg-warning-soft p-3 text-body text-warning">
-          Held by {unit.heldBy ?? 'a team member'}
-          {unit.holdUntil ? ` until ${fmtDayTime(unit.holdUntil)}` : ''}.
+          Held by {detail?.heldBy ?? 'a team member'}
+          {detail?.holdUntil ? ` until ${fmtDayTime(toLocalMinute(detail.holdUntil))}` : ''}.
         </div>
       )}
 
       <p className="flex items-center gap-2 text-body text-foreground-muted">
         <Car size={15} aria-hidden="true" />
-        {unit.parkingId ? `Comes with parking ${unit.parkingId}` : 'No parking linked'}
+        {detail && detail.parking.length > 0
+          ? `Comes with parking ${detail.parking.join(', ')}`
+          : 'No parking linked'}
       </p>
 
-      {unit.bookingId && (
-        <Link to="/owners/bookings" className="text-body text-brand">
-          Booked as {unit.bookingId} · view in Owners
-        </Link>
-      )}
-
       <div className="flex gap-2">
+        {/* Booking is created by the booking flow, which moves the flat to booked. */}
         <Button
           variant="primary"
-          disabled={unit.status !== 'open' && unit.status !== 'hold'}
-          onClick={() => setBooking(true)}
+          disabled
+          title="Flats are booked from Sales, which is not connected yet"
         >
           Book this flat
         </Button>
         {unit.status === 'hold' ? (
           <Button
-            onClick={() => {
-              releaseHold(unit.id)
-              toast(`Hold released on ${unit.id}`)
-            }}
+            disabled={busy || !(canHold || canOpen)}
+            onClick={() => void act('release', `Hold released on ${unit.number}`)}
           >
             Release hold
           </Button>
         ) : (
           <Button
-            disabled={unit.status !== 'open'}
-            onClick={() => {
-              holdUnit(unit.id, userName)
-              toast(`${unit.id} held for 48 h`)
-            }}
+            disabled={busy || unit.status !== 'open' || !canHold}
+            onClick={() => void act('hold', `${unit.number} is on hold`)}
           >
-            Hold 48 h
+            Hold this flat
           </Button>
         )}
       </div>
-      <BookFlatModal unit={unit} open={booking} onClose={() => setBooking(false)} />
     </Card>
   )
 }

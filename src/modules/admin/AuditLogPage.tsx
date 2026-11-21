@@ -1,16 +1,33 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Download, Search } from 'lucide-react'
 import { Avatar, Badge, Button, Card, Chip, PageHeader } from '@shared/components'
 import { downloadCsv } from '@shared/utils/download'
 import { fmtDayTime } from '@shared/utils/format'
-import { auditLog, type AuditCategory } from './audit'
+import { auditLog, loadAuditLog, type AuditCategory } from './audit'
 
-const CATEGORIES: readonly ('All' | AuditCategory)[] = ['All', 'Roles', 'Users', 'Security']
-const TONE = { Roles: 'info', Users: 'neutral', Security: 'warning' } as const
+const CATEGORIES: readonly ('All' | AuditCategory)[] = [
+  'All',
+  'Roles',
+  'Users',
+  'Security',
+  'Inventory',
+  'Marketing',
+]
+const TONE = {
+  Roles: 'info',
+  Users: 'neutral',
+  Security: 'warning',
+  Inventory: 'success',
+  Marketing: 'outline',
+} as const
 const isAlert = (action: string) => action.startsWith('Failed') || action.startsWith('Suspended')
 
 export default function AuditLogPage() {
   const entries = auditLog.use()
+  const [loadError, setLoadError] = useState(false)
+  useEffect(() => {
+    loadAuditLog().catch(() => setLoadError(true))
+  }, [])
   const [q, setQ] = useState('')
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('All')
 
@@ -25,6 +42,11 @@ export default function AuditLogPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      {loadError && (
+        <p role="alert" className="text-body text-danger">
+          Could not load the audit log. Try again.
+        </p>
+      )}
       <PageHeader
         eyebrow="Admin"
         title="Audit log"

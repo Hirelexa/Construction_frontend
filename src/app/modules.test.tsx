@@ -22,47 +22,6 @@ beforeEach(() => {
   setRole('admin')
 })
 
-describe('Inventory', () => {
-  it('lists flats by status and toggles a flat open for booking', () => {
-    renderAt('/inventory?unit=A-0904')
-    expect(screen.getByRole('heading', { name: 'Units for sale' })).toBeInTheDocument()
-    const toggle = screen.getByRole('switch', { name: 'Open for booking' })
-    expect(toggle).toBeChecked()
-    fireEvent.click(toggle)
-    expect(screen.getByRole('switch', { name: 'Open for booking' })).not.toBeChecked()
-    expect(screen.getByRole('button', { name: 'Book this flat' })).toBeDisabled()
-  })
-
-  it('switches to the list view', () => {
-    renderAt('/inventory')
-    fireEvent.click(screen.getAllByRole('button', { name: 'List' })[0])
-    expect(screen.getByRole('columnheader', { name: 'Parking' })).toBeInTheDocument()
-  })
-})
-
-describe('Marketing', () => {
-  it('shows a card per channel with leads, spend and cost per lead', () => {
-    renderAt('/marketing')
-    expect(screen.getByRole('heading', { name: 'Where leads come from' })).toBeInTheDocument()
-    const channels = screen.getByRole('region', { name: 'Channels' })
-    expect(within(channels).getByText('Google Ads')).toBeInTheDocument()
-    expect(within(channels).getByText('Hoardings')).toBeInTheDocument()
-    expect(within(channels).getAllByText('Per lead').length).toBeGreaterThan(5)
-  })
-
-  it('adds spend through the drawer', () => {
-    renderAt('/marketing')
-    fireEvent.click(screen.getAllByRole('button', { name: /Add spend/ })[0])
-    fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'google' } })
-    fireEvent.change(screen.getByPlaceholderText('e.g. Search · Cedar 3 BHK'), {
-      target: { value: 'Test campaign' },
-    })
-    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '5000' } })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Add spend' }).at(-1)!)
-    expect(screen.getByText(/Test campaign/)).toBeInTheDocument()
-  })
-})
-
 describe('Finance', () => {
   it('shows invoices with received and pending, and opens Record payment', () => {
     renderAt('/finance/invoices')

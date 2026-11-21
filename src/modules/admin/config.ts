@@ -1,4 +1,6 @@
+import { authedFetch } from '@shared/auth/authedFetch'
 import { createStore } from '@shared/data/createStore'
+import { toApiKey, toUiKey, type ApiRole } from './api'
 
 export type Permission = { id: string; label: string; hint: string }
 export type ModuleDef = { id: string; label: string; summary: string; permissions: Permission[] }
@@ -77,6 +79,44 @@ export const MODULES: ModuleDef[] = [
       { id: 'notify', label: 'Send updates to owners', hint: 'Progress notices' },
     ],
   },
+  {
+    id: 'partners',
+    label: 'Partners',
+    summary: 'Channel partners, empanelment and commission rules',
+    permissions: [
+      { id: 'view', label: 'View partners', hint: 'Partner list, profiles and rules' },
+      { id: 'manage', label: 'Manage partners', hint: 'Add, edit, empanel, commission rules' },
+      { id: 'approve', label: 'Approve partners', hint: 'Approve, suspend and terminate' },
+      {
+        id: 'commission_approve',
+        label: 'Approve commissions',
+        hint: 'Approve eligible installments',
+      },
+      { id: 'commission_pay', label: 'Pay commissions', hint: 'Record commission payouts' },
+      { id: 'reveal_bank', label: 'Reveal PAN and bank', hint: 'Full values, audited each time' },
+    ],
+  },
+  {
+    id: 'users',
+    label: 'Users',
+    summary: 'People and invitations',
+    permissions: [
+      { id: 'invite', label: 'Invite users', hint: 'Send, resend and revoke invitations' },
+      { id: 'manage', label: 'Manage users', hint: 'Change roles, suspend and remove people' },
+    ],
+  },
+  {
+    id: 'roles',
+    label: 'Roles',
+    summary: 'Roles and permissions',
+    permissions: [{ id: 'manage', label: 'Manage roles', hint: 'Create and edit roles' }],
+  },
+  {
+    id: 'audit',
+    label: 'Audit log',
+    summary: 'Who changed what',
+    permissions: [{ id: 'view', label: 'View audit log', hint: 'Read and export the log' }],
+  },
 ]
 
 export const permissionKey = (moduleId: string, permissionId: string) =>
@@ -98,107 +138,72 @@ export type SiteConfig = { roles: Role[] }
 export const grantsFrom = (on: (key: string) => boolean): Record<string, boolean> =>
   Object.fromEntries(ALL_KEYS.map((k) => [k, on(k)]))
 
-const onlyViews = (k: string) => k.endsWith('.view')
-
-const SEED: SiteConfig = {
-  roles: [
-    {
-      id: 'admin',
-      name: 'Administrator',
-      description: 'Full access. Manages roles and site configuration.',
-      system: true,
-      grants: grantsFrom(() => true),
-    },
-    {
-      id: 'project-manager',
-      name: 'Project manager',
-      description: 'Runs a project end to end, without bank reconciliation.',
-      grants: grantsFrom((k) => !k.startsWith('finance.reconcile') && k !== 'sales.delete'),
-    },
-    {
-      id: 'sales-executive',
-      name: 'Sales executive',
-      description: 'Works leads and bookings. Cannot see extended owner data.',
-      grants: grantsFrom(
-        (k) =>
-          (k.startsWith('sales.') && k !== 'sales.delete') ||
-          k === 'dashboard.view' ||
-          k === 'inventory.view' ||
-          k === 'inventory.hold' ||
-          k === 'inventory.book',
-      ),
-    },
-    {
-      id: 'accounts',
-      name: 'Accounts',
-      description: 'Invoices, payments and reconciliation.',
-      grants: grantsFrom(
-        (k) => k.startsWith('finance.') || k === 'dashboard.view' || k === 'owners.view',
-      ),
-    },
-    {
-      id: 'viewer',
-      name: 'Viewer',
-      description: 'Read-only access to every module.',
-      grants: grantsFrom(onlyViews),
-    },
-  ],
-}
-
-const STORAGE_KEY = 'admin:site-config'
-
-function load(): SiteConfig {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return SEED
-    const parsed = JSON.parse(raw) as SiteConfig
-    return Array.isArray(parsed.roles) ? { roles: parsed.roles } : SEED
-  } catch {
-    return SEED
+const fromApiRole = (r: ApiRole): Role => {
+  const held = new Set(r.permissions.map(toUiKey))
+  return {
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    system: r.is_system,
+    grants: grantsFrom((k) => held.has(k)),
   }
 }
 
-export const siteConfig = createStore<SiteConfig>(load())
+const keysOf = (role: Role): string[] => ALL_KEYS.filter((k) => role.grants[k]).map(toApiKey)
 
-export function saveSiteConfig(next: SiteConfig): void {
-  siteConfig.set(next)
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-  } catch {
-    /* storage unavailable: the change still applies for this session */
-  }
+/** The organization's roles, as the server has them. Edit a draft, then `saveSiteConfig`. */
+export const siteConfig = createStore<SiteConfig>({ roles: [] })
+
+export async function loadSiteConfig(): Promise<void> {
+  const roles = await authedFetch<ApiRole[]>('/admin/roles')
+  siteConfig.set({ roles: roles.map(fromApiRole) })
 }
 
-export function resetSiteConfig(): void {
-  siteConfig.set(SEED)
-  try {
-    window.localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    /* storage unavailable */
+/**
+ * Save a draft by sending only what changed: new roles are created, changed ones updated, removed
+ * ones deleted. The server enforces every rule and writes the audit log. Throws the first error,
+ * after reloading what the server actually holds.
+ */
+export async function saveSiteConfig(next: SiteConfig): Promise<void> {
+  const saved = siteConfig.get().roles
+  let failure: unknown
+  const attempt = async (call: () => Promise<unknown>) => {
+    try {
+      await call()
+    } catch (error) {
+      failure ??= error
+    }
   }
+  for (const role of next.roles) {
+    const old = saved.find((r) => r.id === role.id)
+    if (!old) {
+      await attempt(() =>
+        authedFetch('/admin/roles', {
+          method: 'POST',
+          body: { name: role.name, description: role.description, permissions: keysOf(role) },
+        }),
+      )
+    } else if (
+      !old.system &&
+      (old.name !== role.name ||
+        old.description !== role.description ||
+        keysOf(old).join() !== keysOf(role).join())
+    ) {
+      await attempt(() =>
+        authedFetch(`/admin/roles/${role.id}`, {
+          method: 'PATCH',
+          body: { name: role.name, description: role.description, permissions: keysOf(role) },
+        }),
+      )
+    }
+  }
+  for (const old of saved) {
+    if (!next.roles.some((r) => r.id === old.id)) {
+      await attempt(() => authedFetch(`/admin/roles/${old.id}`, { method: 'DELETE' }))
+    }
+  }
+  await loadSiteConfig()
+  if (failure) throw failure
 }
 
 export const countGranted = (role: Role) => ALL_KEYS.filter((k) => role.grants[k]).length
-
-/** Plain-language list of what changed between two configurations (for the audit log). */
-export function describeChanges(before: SiteConfig, after: SiteConfig): string[] {
-  const out: string[] = []
-  for (const role of after.roles) {
-    const old = before.roles.find((r) => r.id === role.id)
-    if (!old) {
-      out.push(`Created role "${role.name}"`)
-      continue
-    }
-    if (old.name !== role.name) out.push(`Renamed role "${old.name}" to "${role.name}"`)
-    const on = ALL_KEYS.filter((k) => role.grants[k] && !old.grants[k]).length
-    const off = ALL_KEYS.filter((k) => !role.grants[k] && old.grants[k]).length
-    if (on || off) {
-      const parts = [on && `${on} enabled`, off && `${off} disabled`].filter(Boolean)
-      out.push(`${role.name}: ${parts.join(', ')}`)
-    }
-  }
-  for (const old of before.roles) {
-    if (!after.roles.some((r) => r.id === old.id)) out.push(`Deleted role "${old.name}"`)
-  }
-  return out
-}
