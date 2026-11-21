@@ -173,7 +173,7 @@ function PartnerForm({
   onSaved: (saved: Partner) => void
 }) {
   const me = useSession()
-  const canSetTds = useCan('finance:record')
+  const canSetTds = useCan('finance:payments')
   const canListUsers = useCan('users:manage')
   const [form, setForm] = useState<Form>(() => fromPartner(partner))
   const [touched, setTouched] = useState(false)
