@@ -244,17 +244,21 @@ describe('signed out', () => {
 
     it('ignores a second click while a sign-in is in flight', async () => {
       const gate = deferred<{ body: unknown }>()
-      const { calls } = mockApi({ '/auth/login': () => gate.promise })
+      const { calls } = mockApi({
+        '/auth/login': () => gate.promise,
+        '/auth/sessions': { body: [] }, // the profile page lists them once signed in
+      })
+      const logins = () => calls.filter((c) => c.url.endsWith('/auth/login'))
       renderApp('/profile')
       submit('praveena@example.com', 'a good long password')
       const button = await screen.findByRole('button', { name: 'Signing in…' })
       expect(button).toHaveAttribute('aria-busy', 'true')
       fireEvent.click(button)
       fireEvent.click(button)
-      expect(calls).toHaveLength(1)
+      expect(logins()).toHaveLength(1)
       gate.resolve({ body: apiSession() })
       await screen.findByRole('navigation', { name: 'Main navigation' })
-      expect(calls).toHaveLength(1)
+      expect(logins()).toHaveLength(1)
     })
   })
 })
@@ -389,17 +393,22 @@ describe('signed in', () => {
   })
 
   it('signs out from the profile page and tells the server', async () => {
-    const { calls } = mockApi({ '/auth/logout': { status: 204 } })
+    const { calls } = mockApi({
+      '/auth/logout': { status: 204 },
+      '/auth/sessions': { body: [] },
+    })
+    const logouts = () => calls.filter((c) => c.url.endsWith('/auth/logout'))
     renderApp('/profile')
     fireEvent.click(screen.getByRole('button', { name: /Sign out/ }))
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/sign-in')
     expect(getAccessToken()).toBeNull()
-    await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0].url).toBe(`${API}/auth/logout`)
-    expect(calls[0].init.method).toBe('POST')
-    expect(calls[0].init.credentials).toBe('include')
-    expect(headerOf(calls[0], 'X-Requested-With')).toBe('construction-web')
+    await waitFor(() => expect(logouts()).toHaveLength(1))
+    const [logout] = logouts()
+    expect(logout.url).toBe(`${API}/auth/logout`)
+    expect(logout.init.method).toBe('POST')
+    expect(logout.init.credentials).toBe('include')
+    expect(headerOf(logout, 'X-Requested-With')).toBe('construction-web')
   })
 
   it('forgets the session at once, without waiting for the server', () => {

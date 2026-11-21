@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useSession } from '@shared/auth/session'
 import { useSignOut } from '@shared/auth/useSignOut'
 import { Avatar, Card, PageHeader } from '@shared/components'
+import SecuritySection from './SecuritySection'
 
 /** Signed-in user's profile, with the way to sign out. */
 export default function ProfilePage() {
@@ -38,6 +39,7 @@ export default function ProfilePage() {
           ))}
         </dl>
       </Card>
+      <SecuritySection />
       {session.permissions.some((p) =>
         ['roles:manage', 'users:manage', 'users:invite', 'audit:view'].includes(p),
       ) && (
