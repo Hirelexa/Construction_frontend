@@ -5,7 +5,8 @@
  *   JavaScript can never read.
  * - `X-Requested-With` is a fixed custom header the backend requires on the cookie endpoints
  *   (refresh and logout). A cross-site form or image request cannot send it, which is the CSRF guard.
- * - Errors arrive as `{ error: { code, message, request_id } }` and become an `ApiError`.
+ * - Errors arrive as `{ error: { code, message, details, request_id } }` and become an `ApiError`.
+ * - A `FormData` body is sent as multipart (file uploads); anything else is sent as JSON.
  */
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '')
@@ -19,6 +20,11 @@ export class ApiError extends Error {
   readonly retryAfter: number | undefined
   /** Field-level messages from a 422, for example the password policy. */
   readonly details: string[]
+  /**
+   * The `details` entries exactly as the server sent them, for errors that carry data rather than
+   * messages (for example the possible duplicates of a new customer).
+   */
+  readonly rawDetails: Record<string, unknown>[]
 
   constructor(
     status: number,
@@ -26,6 +32,7 @@ export class ApiError extends Error {
     message: string,
     retryAfter?: number,
     details: string[] = [],
+    rawDetails: Record<string, unknown>[] = [],
   ) {
     super(message)
     this.name = 'ApiError'
@@ -33,18 +40,26 @@ export class ApiError extends Error {
     this.code = code
     this.retryAfter = retryAfter
     this.details = details
+    this.rawDetails = rawDetails
   }
 }
 
-type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+export type RequestOptions = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  /** Sent as JSON, or as multipart when it is a `FormData`. */
   body?: unknown
   /** Bearer access token for authenticated endpoints. */
   token?: string | null
+  /** Extra request headers, for example `Idempotency-Key`. */
+  headers?: Record<string, string>
+  /** `blob` for file downloads (CSV, PDF, documents). Errors are still read as JSON. */
+  as?: 'json' | 'blob'
+  /** Defaults to 15 seconds. File uploads need longer. */
+  timeoutMs?: number
 }
 
 type ErrorEnvelope = {
-  error?: { code?: string; message?: string; details?: { message?: string }[] | null }
+  error?: { code?: string; message?: string; details?: Record<string, unknown>[] | null }
 }
 
 function retryAfterSeconds(response: Response): number | undefined {
@@ -54,21 +69,26 @@ function retryAfterSeconds(response: Response): number | undefined {
 }
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, token } = options
-  const headers: Record<string, string> = { 'X-Requested-With': 'construction-web' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const { method = 'GET', body, token, as = 'json', timeoutMs = REQUEST_TIMEOUT_MS } = options
+  const multipart = typeof FormData !== 'undefined' && body instanceof FormData
+  const headers: Record<string, string> = {
+    ...options.headers,
+    'X-Requested-With': 'construction-web',
+  }
+  // The browser sets the multipart Content-Type itself, with the boundary.
+  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
 
   // A request that never answers must not hang the app (or block every later token refresh).
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
   let response: Response
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
       credentials: 'include',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
       signal: controller.signal,
     })
   } catch {
@@ -84,15 +104,18 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
 
   if (response.status === 204) return undefined as T
+  if (response.ok && as === 'blob') return (await response.blob()) as T
   const data: unknown = await response.json().catch(() => null)
   if (!response.ok) {
     const error = (data as ErrorEnvelope | null)?.error
+    const details = Array.isArray(error?.details) ? error.details : []
     throw new ApiError(
       response.status,
       error?.code ?? 'http_error',
       error?.message ?? 'Something went wrong. Try again.',
       retryAfterSeconds(response),
-      (error?.details ?? []).flatMap((d) => (d.message ? [d.message] : [])),
+      details.flatMap((d) => (typeof d.message === 'string' ? [d.message] : [])),
+      details,
     )
   }
   return data as T

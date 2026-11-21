@@ -1,96 +1,149 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Columns3, Download, FileText, Lock, Plus, Search } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Button,
   Card,
   Checkbox,
+  EmptyState,
   PageHeader,
-  Pagination,
   Popover,
-  Segmented,
-  Select,
+  useToast,
 } from '@shared/components'
-import { useDataset } from '@shared/data/store'
-import { bookingViews, type BookingView } from '@shared/data/selectors'
-import {
-  canSeeExtendedFields,
-  ROLE_LABEL,
-  setRole,
-  useRole,
-  type Role,
-} from '@shared/permissions/role'
+import { useCan } from '@shared/auth/useCan'
 import { cn } from '@shared/utils/cn'
-import { downloadCsv } from '@shared/utils/download'
-import { inrShort } from '@shared/utils/format'
-import AddBookingDrawer from './AddBookingDrawer'
+import { downloadBlob } from '@shared/utils/download'
+import {
+  bookingStats,
+  DEFAULT_SORT,
+  errorMessage,
+  exportBookings,
+  listBookings,
+  PERM,
+  type BookingFilters,
+  type BookingStatus,
+  type KycStatus,
+  type LoanStatus,
+} from './api'
 import BookingDrawer from './BookingDrawer'
 import { BOOKING_COLUMNS } from './columns'
 import ContractTemplateModal from './ContractTemplateModal'
+import { LoadError, Loading, OptionSelect, type Option } from './controls'
+import { useDebounced, useKeyset, useLoad, useTowers } from './hooks'
+import { BOOKING_STATUS_LABEL, KYC_LABEL, KYC_STATUSES, LOAN_LABEL, LOAN_STATUSES } from './labels'
 
-const STATUSES = ['All statuses', 'Booked', 'Agreement signed', 'Registered']
-const TOWERS = ['All towers', 'Tower A', 'Tower B', 'Tower C']
+const PAGE_SIZE = 50
+const ALL = ''
 
-export default function BookingsPage() {
-  const d = useDataset()
-  const role = useRole()
-  const extended = canSeeExtendedFields(role)
-  const views = useMemo(() => bookingViews(d), [d])
-  const [q, setQ] = useState('')
-  const [tower, setTower] = useState(TOWERS[0])
-  const [status, setStatus] = useState(STATUSES[0])
+const STATUS_OPTIONS: Option[] = [
+  { id: ALL, label: 'All statuses' },
+  ...(['booked', 'registered', 'cancelled'] as const).map((s) => ({
+    id: s,
+    label: BOOKING_STATUS_LABEL[s],
+  })),
+]
+const KYC_OPTIONS: Option[] = [
+  { id: ALL, label: 'Any KYC' },
+  ...KYC_STATUSES.map((s) => ({ id: s, label: KYC_LABEL[s] })),
+]
+const LOAN_OPTIONS: Option[] = [
+  { id: ALL, label: 'Any loan status' },
+  ...LOAN_STATUSES.map((s) => ({ id: s, label: LOAN_LABEL[s] })),
+]
+const BASE_SORTS: Option[] = [
+  { id: DEFAULT_SORT, label: 'Newest booking first' },
+  { id: 'booked_on', label: 'Oldest booking first' },
+  { id: '-agreement_value', label: 'Highest value first' },
+  { id: 'unit', label: 'Unit number' },
+  { id: 'buyer', label: 'Buyer name' },
+]
+/** Sorting by these reads extended data, so the server refuses them without the permission. */
+const EXTENDED_SORT_OPTIONS: Option[] = [
+  { id: '-agreement_date', label: 'Latest agreement first' },
+  { id: 'possession_date', label: 'Earliest possession first' },
+  { id: 'loan_status', label: 'Loan status' },
+  { id: 'registration_no', label: 'Registration number' },
+]
+
+type Props = { projectId: string; projectName: string }
+
+export default function BookingsPage({ projectId, projectName }: Props) {
+  const toast = useToast()
+  const extended = useCan(PERM.extended)
+  const canTemplates = useCan(PERM.templates)
+  const towers = useTowers(projectId)
+  const [params, setParams] = useSearchParams()
+  const [search, setSearch] = useState('')
+  const q = useDebounced(search)
+  const [status, setStatus] = useState(ALL)
+  const [tower, setTower] = useState(ALL)
+  const [kyc, setKyc] = useState(ALL)
+  const [loan, setLoan] = useState(ALL)
+  const [sort, setSort] = useState(DEFAULT_SORT)
   const [hidden, setHidden] = useState<Set<string>>(new Set())
-  const [page, setPage] = useState(1)
-  const [rows, setRows] = useState(20)
-  const [openId, setOpenId] = useState<string>()
-  const [adding, setAdding] = useState(false)
   const [template, setTemplate] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const openId = params.get('booking') ?? undefined
 
-  const columns = BOOKING_COLUMNS.filter(
-    (c) => !hidden.has(c.id) && (c.group === 'base' || extended),
+  const filters = useMemo<BookingFilters>(
+    () => ({
+      q,
+      status: status ? [status as BookingStatus] : undefined,
+      towerId: tower ? [tower] : undefined,
+      kyc: kyc ? [kyc as KycStatus] : undefined,
+      // Never send an extended filter or sort without the permission: the server would refuse it.
+      loan: extended && loan ? [loan as LoanStatus] : undefined,
+      sort: extended || BASE_SORTS.some((s) => s.id === sort) ? sort : DEFAULT_SORT,
+    }),
+    [q, status, tower, kyc, loan, sort, extended],
   )
+  const filtered = Boolean(q.trim() || status || tower || kyc || filters.loan)
+
+  const list = useKeyset(
+    useCallback(
+      (cursor: string | null) => listBookings(projectId, filters, cursor, PAGE_SIZE),
+      [projectId, filters],
+    ),
+  )
+  const stats = useLoad(useCallback(() => bookingStats(projectId, filters), [projectId, filters]))
+
+  const available = BOOKING_COLUMNS.filter((c) => c.group === 'base' || extended)
+  const columns = available.filter((c) => !hidden.has(c.id))
   const baseCount = columns.filter((c) => c.group === 'base').length
   const extCount = columns.length - baseCount
 
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    return views
-      .filter((b) => tower === TOWERS[0] || b.unit?.tower === tower.slice(-1))
-      .filter((b) => status === STATUSES[0] || b.status === status)
-      .filter(
-        (b) => !needle || `${b.id} ${b.owner?.name} ${b.unitId}`.toLowerCase().includes(needle),
-      )
-      .sort((a, b) => b.bookedOn.localeCompare(a.bookedOn) || b.id.localeCompare(a.id))
-  }, [views, q, tower, status])
-  const slice = filtered.slice((page - 1) * rows, page * rows)
+  const open = (id: string) => setParams({ booking: id }, { replace: true })
+  const close = () => setParams({}, { replace: true })
+  const refresh = () => {
+    list.reload()
+    stats.reload()
+  }
 
-  const totals = useMemo(
-    () => ({
-      count: views.length,
-      value: views.reduce((s, b) => s + b.agreementValue, 0),
-      received: views.reduce((s, b) => s + b.received, 0),
-      loans: views.filter((b) => b.loanBank).length,
-      pending: views.filter((b) => !b.agreementNo).length,
-    }),
-    [views],
-  )
+  const exportCsv = async () => {
+    setExporting(true)
+    try {
+      downloadBlob('owner-bookings.csv', await exportBookings(projectId, filters))
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setExporting(false)
+    }
+  }
 
-  const exportCsv = () =>
-    downloadCsv(
-      'bookings.csv',
-      columns.map((c) => c.label),
-      filtered.map((b) => columns.map((c) => c.csv(b))),
-    )
-  const open = (b: BookingView) => setOpenId(b.id)
+  const s = stats.state.status === 'ready' ? stats.state.data : null
+  const loans = s?.by_loan_status
+    ? (s.by_loan_status.sanctioned ?? 0) + (s.by_loan_status.disbursed ?? 0)
+    : null
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="Owners"
         title="Bookings"
-        subtitle="Every unit booking with its buyer, agreement and loan details."
+        subtitle={`Every unit booking in ${projectName} with its buyers, KYC, agreement and loan details.`}
         actions={
           <>
-            {extended && (
+            {canTemplates && (
               <Button onClick={() => setTemplate(true)}>
                 <FileText size={13} className="mr-2" /> Contract template
               </Button>
@@ -106,7 +159,7 @@ export default function BookingsPage() {
             >
               {() => (
                 <div className="max-h-[320px] overflow-y-auto p-1">
-                  {BOOKING_COLUMNS.filter((c) => c.group === 'base' || extended).map((c) => (
+                  {available.map((c) => (
                     <div key={c.id} className="py-1">
                       <Checkbox
                         checked={!hidden.has(c.id)}
@@ -125,160 +178,222 @@ export default function BookingsPage() {
                 </div>
               )}
             </Popover>
-            <Button onClick={exportCsv}>
+            <Button disabled={exporting} onClick={() => void exportCsv()}>
               <Download size={13} className="mr-2" /> Export
             </Button>
-            <Button variant="primary" onClick={() => setAdding(true)}>
+            {/* Bookings are created and cancelled in Sales, which has no booking endpoint yet. */}
+            <Button variant="primary" disabled title="Bookings are created in Sales">
               <Plus size={13} className="mr-2" /> Add booking
             </Button>
           </>
         }
       />
 
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-body text-foreground-muted">
-        <span>
-          <strong className="text-foreground-ink">{totals.count}</strong> bookings
-        </span>
-        <span>
-          <strong className="text-foreground-ink">{inrShort(totals.value, 1)}</strong> agreement
-          value
-        </span>
-        <span>
-          <strong className="text-foreground-ink">{inrShort(totals.received, 1)}</strong> received
-        </span>
-        <span>
-          <strong className="text-foreground-ink">{totals.loans}</strong> home loans
-        </span>
-        <span>
-          <strong className="text-foreground-ink">{totals.pending}</strong> agreements pending
-        </span>
-      </p>
+      {s && (
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-body text-foreground-muted">
+          <span>
+            <strong className="text-foreground-ink">{s.total}</strong> bookings
+          </span>
+          <span>
+            <strong className="text-foreground-ink">{s.by_status.booked ?? 0}</strong> booked
+          </span>
+          <span>
+            <strong className="text-foreground-ink">{s.by_status.registered ?? 0}</strong>{' '}
+            registered
+          </span>
+          {(s.by_status.cancelled ?? 0) > 0 && (
+            <span>
+              <strong className="text-foreground-ink">{s.by_status.cancelled}</strong> cancelled
+            </span>
+          )}
+          {loans !== null && (
+            <span>
+              <strong className="text-foreground-ink">{loans}</strong> home loans sanctioned
+            </span>
+          )}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="relative">
           <Search size={14} className="absolute top-[12px] left-3 text-foreground-muted" />
           <input
             aria-label="Search bookings"
-            placeholder="Booking, owner or unit"
-            value={q}
-            onChange={(e) => (setQ(e.target.value), setPage(1))}
+            placeholder="Booking no., buyer or unit"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
             className="h-[38px] w-[240px] rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
           />
         </label>
+        {towers.length > 0 && (
+          <div className="w-[150px]">
+            <OptionSelect
+              label="Tower"
+              className="rounded-full"
+              value={tower}
+              onChange={setTower}
+              options={[
+                { id: ALL, label: 'All towers' },
+                ...towers.map((t) => ({ id: t.id, label: `Tower ${t.name}` })),
+              ]}
+            />
+          </div>
+        )}
         <div className="w-[150px]">
-          <Select
-            aria-label="Tower"
+          <OptionSelect
+            label="Status"
             className="rounded-full"
-            options={TOWERS}
-            value={tower}
-            onChange={(e) => (setTower(e.target.value), setPage(1))}
-          />
-        </div>
-        <div className="w-[170px]">
-          <Select
-            aria-label="Status"
-            className="rounded-full"
-            options={STATUSES}
             value={status}
-            onChange={(e) => (setStatus(e.target.value), setPage(1))}
+            onChange={setStatus}
+            options={STATUS_OPTIONS}
           />
         </div>
-        <div className="ml-auto flex items-center gap-2 text-caption text-foreground-muted">
-          Preview as
-          <Segmented
-            label="Preview as"
-            value={role}
-            onChange={(r: Role) => setRole(r)}
-            options={(Object.keys(ROLE_LABEL) as Role[]).map((r) => ({
-              id: r,
-              label: ROLE_LABEL[r],
-            }))}
+        <div className="w-[160px]">
+          <OptionSelect
+            label="KYC"
+            className="rounded-full"
+            value={kyc}
+            onChange={setKyc}
+            options={KYC_OPTIONS}
+          />
+        </div>
+        {extended && (
+          <div className="w-[170px]">
+            <OptionSelect
+              label="Loan status"
+              className="rounded-full"
+              value={loan}
+              onChange={setLoan}
+              options={LOAN_OPTIONS}
+            />
+          </div>
+        )}
+        <div className="ml-auto w-[220px]">
+          <OptionSelect
+            label="Sort by"
+            className="rounded-full"
+            value={filters.sort ?? DEFAULT_SORT}
+            onChange={setSort}
+            options={extended ? [...BASE_SORTS, ...EXTENDED_SORT_OPTIONS] : BASE_SORTS}
           />
         </div>
       </div>
 
-      <Card padded={false} className="overflow-hidden">
-        <div className="thin-scroll overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left text-body">
-            <thead>
-              <tr className="text-label uppercase text-foreground-muted">
-                <th colSpan={baseCount} className="border-b border-line px-4 py-2 font-medium">
-                  Booking
-                </th>
-                {extCount > 0 && (
-                  <th
-                    colSpan={extCount}
-                    className="border-b border-line bg-success-soft px-4 py-2 text-left font-medium text-success"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Lock size={12} /> Extended fields · project admin access
-                    </span>
+      {list.state.status === 'loading' && <Loading>Loading bookings…</Loading>}
+      {list.state.status === 'error' && (
+        <LoadError title="Could not load the bookings" message={list.state.message} />
+      )}
+      {list.state.status === 'ready' && list.state.data.items.length === 0 && !filtered && (
+        <EmptyState
+          title={`No bookings in ${projectName} yet`}
+          description="Bookings made in Sales appear here with their buyers and agreement details."
+        />
+      )}
+      {list.state.status === 'ready' && (list.state.data.items.length > 0 || filtered) && (
+        <Card padded={false} className="overflow-hidden">
+          <div className="thin-scroll overflow-x-auto">
+            <table className="w-full min-w-[900px] text-left text-body">
+              <thead>
+                <tr className="text-label uppercase text-foreground-muted">
+                  <th colSpan={baseCount} className="border-b border-line px-4 py-2 font-medium">
+                    Booking
                   </th>
-                )}
-              </tr>
-              <tr className="text-label uppercase text-foreground-muted">
-                {columns.map((c) => (
-                  <th
-                    key={c.id}
-                    className={cn(
-                      'whitespace-nowrap border-b border-line px-4 py-2 font-medium',
-                      c.align === 'right' && 'text-right',
-                      c.group === 'extended' && 'bg-success-soft/40',
-                    )}
-                  >
-                    {c.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {slice.map((b) => (
-                <tr
-                  key={b.id}
-                  onClick={() => open(b)}
-                  className="cursor-pointer border-b border-line hover:bg-hover"
-                >
+                  {extCount > 0 && (
+                    <th
+                      colSpan={extCount}
+                      className="border-b border-line bg-success-soft px-4 py-2 text-left font-medium text-success"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Lock size={12} /> Extended fields · restricted access
+                      </span>
+                    </th>
+                  )}
+                </tr>
+                <tr className="text-label uppercase text-foreground-muted">
                   {columns.map((c) => (
-                    <td
+                    <th
                       key={c.id}
                       className={cn(
-                        'whitespace-nowrap px-4 py-3',
+                        'whitespace-nowrap border-b border-line px-4 py-2 font-medium',
                         c.align === 'right' && 'text-right',
-                        c.group === 'extended' && 'bg-success-soft/20',
+                        c.group === 'extended' && 'bg-success-soft/40',
                       )}
                     >
-                      {c.render(b)}
-                    </td>
+                      {c.label}
+                    </th>
                   ))}
                 </tr>
-              ))}
-              {slice.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={columns.length}
-                    className="px-4 py-8 text-center text-foreground-muted"
+              </thead>
+              <tbody>
+                {list.state.data.items.map((b) => (
+                  <tr
+                    key={b.id}
+                    onClick={() => open(b.id)}
+                    className={cn(
+                      'cursor-pointer border-b border-line hover:bg-hover',
+                      b.id === openId && 'bg-pale',
+                    )}
                   >
-                    No bookings match
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <div className="border-t border-line px-4 py-3">
-          <Pagination
-            page={page}
-            rows={rows}
-            total={filtered.length}
-            onPage={setPage}
-            onRows={(n) => (setRows(n), setPage(1))}
-          />
-        </div>
-      </Card>
+                    {columns.map((c) => (
+                      <td
+                        key={c.id}
+                        className={cn(
+                          'whitespace-nowrap px-4 py-3',
+                          c.align === 'right' && 'text-right',
+                          c.group === 'extended' && 'bg-success-soft/20',
+                        )}
+                      >
+                        {c.render(b)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                {list.state.data.items.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={columns.length}
+                      className="px-4 py-8 text-center text-foreground-muted"
+                    >
+                      No bookings match
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 text-body text-foreground-muted">
+            <span>
+              Showing {list.state.data.items.length}
+              {s ? ` of ${s.total}` : ''} bookings
+            </span>
+            {list.state.data.next_cursor && (
+              <Button
+                disabled={list.busy}
+                onClick={() => void list.more().catch((error) => toast(errorMessage(error)))}
+              >
+                {list.busy ? 'Loading…' : 'Load more'}
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
 
-      <BookingDrawer bookingId={openId} onClose={() => setOpenId(undefined)} />
-      <AddBookingDrawer open={adding} onClose={() => setAdding(false)} onCreated={setOpenId} />
-      <ContractTemplateModal open={template} onClose={() => setTemplate(false)} />
+      {openId && (
+        <BookingDrawer
+          key={openId}
+          projectId={projectId}
+          bookingId={openId}
+          onClose={close}
+          onChanged={refresh}
+        />
+      )}
+      {canTemplates && (
+        <ContractTemplateModal
+          open={template}
+          onClose={() => setTemplate(false)}
+          projectId={projectId}
+        />
+      )}
     </div>
   )
 }

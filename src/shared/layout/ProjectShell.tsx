@@ -41,7 +41,8 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
         key: o.id,
         label: o.name,
         hint: 'Owner',
-        to: `/owners/directory?owner=${o.id}`,
+        // The directory reads owners from the backend, so it searches by name, not by local id.
+        to: `/owners/directory?q=${encodeURIComponent(o.name)}`,
       }))
     const units = d.units
       .filter((u) => u.id.toLowerCase().includes(needle))

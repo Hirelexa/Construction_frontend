@@ -1,27 +1,31 @@
 import type { ReactNode } from 'react'
-import { Badge, type BadgeTone } from '@shared/components'
-import type { BookingView } from '@shared/data/selectors'
-import type { BookingStatus } from '@shared/data/types'
+import { Badge } from '@shared/components'
 import { fmtDayYear, inr } from '@shared/utils/format'
+import { money, type BookingRow } from './api'
+import {
+  BOOKING_STATUS_LABEL,
+  BOOKING_STATUS_TONE,
+  bookingRef,
+  KYC_LABEL,
+  KYC_TONE,
+  LOAN_LABEL,
+} from './labels'
 
 export type BookingColumn = {
   id: string
   label: string
+  /** `extended` columns exist only for people with `owners:view_extended`. */
   group: 'base' | 'extended'
   align?: 'right'
-  render: (b: BookingView) => ReactNode
-  /** Plain value for CSV export. */
-  csv: (b: BookingView) => string | number
+  render: (b: BookingRow) => ReactNode
 }
 
-export const STATUS_TONE: Record<BookingStatus, BadgeTone> = {
-  Booked: 'success',
-  'Agreement signed': 'success',
-  Registered: 'neutral',
+const dash = (v: string | null | undefined) => (v ? v : '—')
+const date = (v: string | null | undefined) => (v ? fmtDayYear(v) : '—')
+const rupees = (v: string | null | undefined) => {
+  const n = money(v)
+  return n === null ? '—' : inr(n)
 }
-
-const dash = (v?: string | number) => (v === undefined || v === '' ? '—' : String(v))
-const date = (v?: string) => (v ? fmtDayYear(v) : '—')
 
 /** Base columns (every role) followed by the permission-controlled extended fields. */
 export const BOOKING_COLUMNS: readonly BookingColumn[] = [
@@ -29,175 +33,124 @@ export const BOOKING_COLUMNS: readonly BookingColumn[] = [
     id: 'booking',
     label: 'Booking',
     group: 'base',
-    render: (b) => <strong>{b.id}</strong>,
-    csv: (b) => b.id,
+    render: (b) => <strong>{bookingRef(b.booking_number)}</strong>,
   },
   {
-    id: 'owner',
-    label: 'Owner · Unit',
+    id: 'buyer',
+    label: 'Buyer · Unit',
     group: 'base',
     render: (b) => (
       <span>
-        <span className="block text-subheading">{b.owner?.name}</span>
+        <span className="block text-subheading">{b.buyer_name}</span>
         <span className="block text-caption text-foreground-muted">
-          {b.unitId} · {b.unit?.type}
+          {b.unit.number} · {b.unit.unit_type} · Tower {b.unit.tower}
         </span>
       </span>
     ),
-    csv: (b) => `${b.owner?.name ?? ''} · ${b.unitId}`,
   },
   {
-    id: 'bookedOn',
-    label: 'Booked on',
+    id: 'coOwners',
+    label: 'Co-owners',
     group: 'base',
-    render: (b) => date(b.bookedOn),
-    csv: (b) => b.bookedOn,
+    render: (b) => (b.co_owners.length ? b.co_owners.join(', ') : '—'),
   },
+  { id: 'bookedOn', label: 'Booked on', group: 'base', render: (b) => date(b.booked_on) },
   {
     id: 'value',
     label: 'Agreement value',
     group: 'base',
     align: 'right',
-    render: (b) => inr(b.agreementValue),
-    csv: (b) => b.agreementValue,
+    render: (b) => rupees(b.agreement_value),
   },
   {
-    id: 'received',
-    label: 'Received',
+    id: 'kyc',
+    label: 'KYC',
     group: 'base',
-    align: 'right',
-    render: (b) => inr(b.received),
-    csv: (b) => b.received,
-  },
-  {
-    id: 'balance',
-    label: 'Balance',
-    group: 'base',
-    align: 'right',
-    render: (b) => inr(b.balance),
-    csv: (b) => b.balance,
+    render: (b) => <Badge tone={KYC_TONE[b.kyc_status]}>{KYC_LABEL[b.kyc_status]}</Badge>,
   },
   {
     id: 'status',
     label: 'Status',
     group: 'base',
-    render: (b) => <Badge tone={STATUS_TONE[b.status]}>{b.status}</Badge>,
-    csv: (b) => b.status,
+    render: (b) => (
+      <Badge tone={BOOKING_STATUS_TONE[b.status]}>{BOOKING_STATUS_LABEL[b.status]}</Badge>
+    ),
+  },
+  {
+    id: 'registeredOn',
+    label: 'Registered on',
+    group: 'base',
+    render: (b) => date(b.registered_on),
   },
   {
     id: 'agreementNo',
     label: 'Agreement no.',
     group: 'extended',
-    render: (b) => dash(b.agreementNo ?? 'Pending'),
-    csv: (b) => b.agreementNo ?? '',
+    render: (b) => dash(b.agreement_no),
   },
   {
     id: 'agreementDate',
     label: 'Agreement date',
     group: 'extended',
-    render: (b) => date(b.agreementDate),
-    csv: (b) => b.agreementDate ?? '',
+    render: (b) => date(b.agreement_date),
   },
   {
     id: 'registrationNo',
     label: 'Registration no.',
     group: 'extended',
-    render: (b) => dash(b.registrationNo),
-    csv: (b) => b.registrationNo ?? '',
+    render: (b) => dash(b.registration_no),
   },
   {
     id: 'stampDuty',
     label: 'Stamp duty',
     group: 'extended',
     align: 'right',
-    render: (b) => (b.stampDuty ? inr(b.stampDuty) : '—'),
-    csv: (b) => b.stampDuty ?? '',
-  },
-  {
-    id: 'registrationDate',
-    label: 'Registration date',
-    group: 'extended',
-    render: (b) => date(b.registrationDate),
-    csv: (b) => b.registrationDate ?? '',
-  },
-  {
-    id: 'coOwner',
-    label: 'Co-owner',
-    group: 'extended',
-    render: (b) => dash(b.coOwner),
-    csv: (b) => b.coOwner ?? '',
-  },
-  {
-    id: 'loanBank',
-    label: 'Home loan bank',
-    group: 'extended',
-    render: (b) => dash(b.loanBank),
-    csv: (b) => b.loanBank ?? '',
-  },
-  {
-    id: 'loanAmount',
-    label: 'Loan sanctioned',
-    group: 'extended',
-    align: 'right',
-    render: (b) => (b.loanAmount ? inr(b.loanAmount) : '—'),
-    csv: (b) => b.loanAmount ?? '',
+    render: (b) => rupees(b.stamp_duty),
   },
   {
     id: 'loanStatus',
     label: 'Loan status',
     group: 'extended',
-    render: (b) => b.loanStatus,
-    csv: (b) => b.loanStatus,
+    render: (b) => (b.loan_status ? LOAN_LABEL[b.loan_status] : '—'),
+  },
+  { id: 'loanBank', label: 'Home loan bank', group: 'extended', render: (b) => dash(b.loan_bank) },
+  {
+    id: 'loanAmount',
+    label: 'Loan sanctioned',
+    group: 'extended',
+    align: 'right',
+    render: (b) => rupees(b.loan_sanctioned_amount),
   },
   {
     id: 'corpus',
     label: 'Corpus fund',
     group: 'extended',
     align: 'right',
-    render: (b) => inr(b.corpusFund),
-    csv: (b) => b.corpusFund,
+    render: (b) => rupees(b.corpus_fund),
   },
   {
     id: 'maintenance',
     label: 'Maintenance deposit',
     group: 'extended',
     align: 'right',
-    render: (b) => inr(b.maintenanceDeposit),
-    csv: (b) => b.maintenanceDeposit,
-  },
-  {
-    id: 'kyc',
-    label: 'KYC status',
-    group: 'extended',
-    render: (b) => <Badge tone={b.kyc === 'KYC complete' ? 'success' : 'warning'}>{b.kyc}</Badge>,
-    csv: (b) => b.kyc,
+    render: (b) => rupees(b.maintenance_deposit),
   },
   {
     id: 'parking',
-    label: 'Parking slot',
+    label: 'Parking',
     group: 'extended',
-    render: (b) => dash(b.parking),
-    csv: (b) => b.parking ?? '',
+    render: (b) => (b.parking_slots?.length ? b.parking_slots.join(', ') : '—'),
   },
   {
     id: 'rm',
     label: 'Relationship manager',
     group: 'extended',
-    render: (b) => b.rm,
-    csv: (b) => b.rm,
+    render: (b) => dash(b.relationship_manager),
   },
   {
     id: 'possession',
-    label: 'Possession',
+    label: 'Possession (est.)',
     group: 'extended',
-    render: (b) => b.possession,
-    csv: (b) => b.possession,
-  },
-  {
-    id: 'source',
-    label: 'Lead source',
-    group: 'extended',
-    render: (b) => b.source,
-    csv: (b) => b.source,
+    render: (b) => date(b.possession_date),
   },
 ]

@@ -66,16 +66,27 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'owners',
     label: 'Owners',
-    summary: 'Bookings and owner directory',
+    summary: 'Bookings, owner directory, KYC and contracts',
     permissions: [
-      { id: 'view', label: 'View bookings and owners', hint: 'Base columns' },
+      { id: 'view', label: 'View bookings and owners', hint: 'Base columns, documents, contracts' },
       {
-        id: 'extended',
+        id: 'view_extended',
         label: 'See extended booking fields',
-        hint: 'Loan, KYC, agreement details',
+        hint: 'Agreement, registration, loan and possession details',
       },
-      { id: 'edit', label: 'Edit bookings', hint: 'Update owner and booking data' },
-      { id: 'contract', label: 'Generate contracts', hint: 'Two printable copies' },
+      {
+        id: 'edit',
+        label: 'Edit owners and bookings',
+        hint: 'Add owners, buyers, documents; submit KYC',
+      },
+      { id: 'verify_kyc', label: 'Verify KYC', hint: 'Approve or reject submitted KYC' },
+      { id: 'reveal_pan', label: 'Reveal full PAN', hint: 'Rate limited and audited' },
+      { id: 'contracts', label: 'Generate contracts', hint: 'Printable copies and signed scan' },
+      {
+        id: 'manage_templates',
+        label: 'Manage contract templates',
+        hint: 'New versions; regenerate signed contracts',
+      },
       { id: 'notify', label: 'Send updates to owners', hint: 'Progress notices' },
     ],
   },
