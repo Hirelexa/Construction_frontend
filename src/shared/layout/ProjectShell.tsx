@@ -8,7 +8,7 @@ import { useDataset } from '../data/store'
 import { financeTotals, invoiceViews, reconSummary } from '../data/selectors'
 import { PROJECTS, setProject, useProject } from '../project/project'
 import { cn } from '../utils/cn'
-import NavIcon3D, { NavIconDefs } from './NavIcon3D'
+import NavIcon3D from './NavIcon3D'
 import { railItems } from './navigation'
 import { usePressEffects } from './pressEffects'
 
@@ -318,7 +318,6 @@ export default function ProjectShell({ children }: PropsWithChildren) {
         aria-hidden="true"
         className="page-wash pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px]"
       />
-      <NavIconDefs />
       <ThemeBar />
       <header className="sticky top-0 z-30 border-b border-white/60 bg-canvas/70 backdrop-blur-xl">
         <div className="mx-auto grid max-w-[1600px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">

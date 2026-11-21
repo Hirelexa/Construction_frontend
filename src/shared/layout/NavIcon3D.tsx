@@ -1,184 +1,158 @@
 import type { JSX } from 'react'
 
 /**
- * Main-navigation icons drawn as small two-tone 3D objects in the active palette:
- * brand colour for the main volume, the dark panel colour for secondary parts, lit from the
- * top-left (light top faces, darker sides) with a soft highlight. Gradients are defined once
- * in <NavIconDefs/> and referenced by id, so they follow the palette through CSS variables.
+ * Main-navigation icons as small isometric 3D models built from cubes (after the
+ * "Graphite & Brass" reference dashboard). Each cube has a light top, a mid right face and a
+ * dark left face. Colours come from the active palette: brand (I), secondary (C),
+ * positive (G) and warm accent (A), so the icons follow the colour theme.
  */
 
-const BRAND_LIGHT = 'color-mix(in srgb, var(--color-brand) 45%, white)'
-const PANEL_LIGHT = 'color-mix(in srgb, var(--p-panel) 70%, white)'
+type Tone = { t: string; r: string; l: string }
+const tone = (base: string): Tone => ({
+  t: `color-mix(in srgb, ${base} 68%, white)`,
+  r: base,
+  l: `color-mix(in srgb, ${base} 58%, black)`,
+})
+const I = tone('var(--color-brand)')
+const C = tone('var(--ico-b)')
+const G = tone('var(--ico-c)')
+const A = tone('var(--ico-d)')
 
-/** Shared gradients for every nav icon; render once near the top of the app. */
-export function NavIconDefs() {
-  const stop = (offset: string, color: string, opacity = 1) => (
-    <stop offset={offset} style={{ stopColor: color, stopOpacity: opacity }} />
-  )
+/** Isometric cube: (cx, cy) is the bottom-front corner, w the half-width, h the height. */
+function Cube({ cx, cy, w, h, c }: { cx: number; cy: number; w: number; h: number; c: Tone }) {
+  const T = `${cx},${cy - h - w * 0.5}`
+  const R = `${cx + w},${cy - h}`
+  const B = `${cx},${cy - h + w * 0.5}`
+  const L = `${cx - w},${cy - h}`
+  const BR = `${cx + w},${cy}`
+  const BB = `${cx},${cy + w * 0.5}`
+  const BL = `${cx - w},${cy}`
   return (
-    <svg width="0" height="0" aria-hidden="true" className="absolute">
-      <defs>
-        <linearGradient id="n3-brand" x1="0" y1="0" x2="1" y2="1">
-          {stop('0', BRAND_LIGHT)}
-          {stop('0.55', 'var(--color-brand)')}
-          {stop('1', 'var(--color-brand-dark)')}
-        </linearGradient>
-        <linearGradient id="n3-brand-side" x1="0" y1="0" x2="0" y2="1">
-          {stop('0', 'var(--color-brand-dark)')}
-          {stop('1', 'color-mix(in srgb, var(--color-brand-dark) 75%, black)')}
-        </linearGradient>
-        <linearGradient id="n3-brand-top" x1="0" y1="0" x2="1" y2="0">
-          {stop('0', 'color-mix(in srgb, var(--color-brand) 30%, white)')}
-          {stop('1', BRAND_LIGHT)}
-        </linearGradient>
-        <linearGradient id="n3-panel" x1="0" y1="0" x2="1" y2="1">
-          {stop('0', PANEL_LIGHT)}
-          {stop('1', 'var(--p-panel)')}
-        </linearGradient>
-        <linearGradient id="n3-gloss" x1="0" y1="0" x2="0" y2="1">
-          {stop('0', '#ffffff', 0.55)}
-          {stop('1', '#ffffff', 0)}
-        </linearGradient>
-      </defs>
-    </svg>
+    <>
+      <polygon points={`${L} ${T} ${R} ${B}`} style={{ fill: c.t }} />
+      <polygon points={`${L} ${B} ${BB} ${BL}`} style={{ fill: c.l }} />
+      <polygon points={`${B} ${R} ${BR} ${BB}`} style={{ fill: c.r }} />
+    </>
   )
 }
 
-function Dashboard() {
-  const tile = (x: number, y: number, fill: string) => (
-    <g>
-      <rect x={x} y={y + 1.3} width="8.4" height="8.4" rx="2.4" fill="rgb(0 0 0 / 0.22)" />
-      <rect x={x} y={y} width="8.4" height="8.4" rx="2.4" fill={fill} />
-      <rect x={x + 1} y={y + 0.8} width="6.4" height="3" rx="1.5" fill="url(#n3-gloss)" />
+const Dashboard = () => (
+  <>
+    <Cube cx={24} cy={16} w={8} h={5} c={I} />
+    <Cube cx={14} cy={27} w={7} h={4} c={C} />
+    <Cube cx={34} cy={27} w={7} h={4} c={C} />
+    <Cube cx={24} cy={38} w={8} h={5} c={I} />
+  </>
+)
+
+const Marketing = () => (
+  <>
+    <path
+      d="M31 14 A14 14 0 0 1 31 34"
+      fill="none"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      style={{ stroke: `color-mix(in srgb, var(--ico-b) 70%, white)` }}
+      opacity=".9"
+    />
+    <path
+      d="M36 9 A20 20 0 0 1 36 39"
+      fill="none"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      style={{ stroke: 'var(--ico-b)' }}
+      opacity=".55"
+    />
+    <polygon points="8,24 22,15 22,33" style={{ fill: I.t }} />
+    <polygon points="8,24 22,33 22,38 8,28" style={{ fill: I.l }} />
+    <Cube cx={22} cy={30} w={6} h={10} c={I} />
+  </>
+)
+
+const Sales = () => (
+  <>
+    <Cube cx={12} cy={38} w={6} h={7} c={C} />
+    <Cube cx={24} cy={38} w={6} h={14} c={I} />
+    <Cube cx={36} cy={38} w={6} h={22} c={G} />
+    <path
+      d="M9 20 L22 12 L31 16 L41 6"
+      fill="none"
+      strokeWidth="2.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ stroke: `color-mix(in srgb, var(--ico-d) 70%, white)` }}
+    />
+    <polygon
+      points="41,6 34,6.5 40,12"
+      style={{ fill: `color-mix(in srgb, var(--ico-d) 70%, white)` }}
+    />
+  </>
+)
+
+const WINDOWS: [number, number][] = [
+  [10, 29],
+  [16, 31],
+  [10, 35],
+  [26, 19],
+  [32, 21],
+  [26, 25],
+  [32, 27],
+  [26, 31],
+]
+const Inventory = () => (
+  <>
+    <Cube cx={15} cy={40} w={7} h={16} c={I} />
+    <Cube cx={31} cy={40} w={7} h={26} c={C} />
+    <g opacity=".5" style={{ fill: 'var(--color-canvas)' }}>
+      {WINDOWS.map(([x, y]) => (
+        <rect key={`${x}-${y}`} x={x} y={y} width="3.4" height="3" rx="1" />
+      ))}
     </g>
-  )
-  return (
-    <>
-      {tile(2.6, 2.2, 'url(#n3-brand)')}
-      {tile(13, 2.2, 'url(#n3-panel)')}
-      {tile(2.6, 12.6, 'url(#n3-panel)')}
-      {tile(13, 12.6, 'url(#n3-brand)')}
-    </>
-  )
-}
+  </>
+)
 
-function Marketing() {
-  return (
-    <>
-      {/* handle */}
-      <path d="M7.2 14.6 L10.4 14.6 L11.6 20.4 A1.3 1.3 0 0 1 9.1 21 Z" fill="url(#n3-panel)" />
-      {/* back cap */}
-      <rect x="2.4" y="8.2" width="4.4" height="7.4" rx="1.6" fill="url(#n3-panel)" />
-      {/* horn */}
-      <path d="M6 8.6 L17.4 3.6 L17.4 20.4 L6 15.2 Z" fill="url(#n3-brand)" />
-      {/* mouth: the open end seen at an angle */}
-      <ellipse cx="17.6" cy="12" rx="2.6" ry="8.4" fill="url(#n3-brand-side)" />
-      <ellipse cx="18" cy="12" rx="1.5" ry="6.4" fill="url(#n3-panel)" />
-      <path d="M7 9.4 L16 5.4 L16 7.4 L7 11 Z" fill="url(#n3-gloss)" />
-    </>
-  )
-}
-
-function Sales() {
-  const bar = (x: number, top: number) => (
-    <g>
-      {/* side */}
-      <path d={`M${x + 4.2} ${top} l1.6 -1.2 V19.6 l-1.6 1.2 Z`} fill="url(#n3-brand-side)" />
-      {/* top */}
-      <path d={`M${x} ${top} l1.6 -1.2 h4.2 l-1.6 1.2 Z`} fill="url(#n3-brand-top)" />
-      {/* front */}
-      <rect x={x} y={top} width="4.2" height={20.8 - top} fill="url(#n3-brand)" />
-      <rect x={x + 0.6} y={top + 0.6} width="1.2" height={19.6 - top} fill="url(#n3-gloss)" />
-    </g>
-  )
-  return (
-    <>
-      <rect x="1.6" y="20.4" width="20.8" height="2" rx="1" fill="url(#n3-panel)" />
-      {bar(2.6, 13.2)}
-      {bar(9, 9)}
-      {bar(15.4, 4.4)}
-    </>
-  )
-}
-
-function Inventory() {
-  const windows = []
-  for (let r = 0; r < 4; r++)
-    for (let c = 0; c < 2; c++)
-      windows.push(
-        <rect
-          key={`${r}-${c}`}
-          x={5.6 + c * 3.4}
-          y={8.2 + r * 3}
-          width="2.2"
-          height="1.7"
-          rx="0.4"
-          fill="#ffffff"
-          fillOpacity="0.8"
-        />,
+const Finance = () => (
+  <>
+    {[0, 1, 2].map((i) => {
+      const cy = 36 - i * 8
+      const c = i === 2 ? G : I
+      return (
+        <g key={i}>
+          <ellipse cx="24" cy={cy + 4} rx="13" ry="6.2" style={{ fill: c.l }} />
+          <rect x="11" y={cy - 1} width="26" height="5" style={{ fill: c.r }} />
+          <ellipse cx="24" cy={cy - 1} rx="13" ry="6.2" style={{ fill: c.t }} />
+        </g>
       )
-  return (
-    <>
-      {/* low annex */}
-      <path d="M14.6 13.4 L20.6 13.4 L22 12.2 L16 12.2 Z" fill="url(#n3-panel)" opacity="0.7" />
-      <rect x="14.6" y="13.4" width="6" height="7.8" fill="url(#n3-panel)" />
-      <path d="M20.6 13.4 L22 12.2 V20 L20.6 21.2 Z" fill="var(--p-panel)" />
-      {/* tower: top, side, front */}
-      <path d="M4.2 5.6 L13.6 5.6 L16.2 3.4 L6.8 3.4 Z" fill="url(#n3-brand-top)" />
-      <path d="M13.6 5.6 L16.2 3.4 V19 L13.6 21.2 Z" fill="url(#n3-brand-side)" />
-      <rect x="4.2" y="5.6" width="9.4" height="15.6" fill="url(#n3-brand)" />
-      {windows}
-      <rect x="7.6" y="18" width="2.6" height="3.2" rx="0.4" fill="url(#n3-panel)" />
-    </>
-  )
-}
+    })}
+    {/* rupee mark, drawn as strokes so it adds no text to the link */}
+    <path
+      d="M20.2 15.6 H27.8 M20.2 17.9 H27.8 M21.6 15.6 C25.6 15.6 25.6 20.2 21.6 20.2 H20.6 L26.2 24.4"
+      fill="none"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ stroke: 'color-mix(in srgb, var(--ico-c) 30%, black)' }}
+    />
+  </>
+)
 
-function Finance() {
-  return (
-    <>
-      {/* coins behind */}
-      <ellipse cx="9" cy="5.6" rx="4.4" ry="1.7" fill="var(--color-brand-dark)" />
-      <rect x="4.6" y="3.6" width="8.8" height="2" fill="var(--color-brand-dark)" />
-      <ellipse cx="9" cy="3.6" rx="4.4" ry="1.7" fill="url(#n3-brand-top)" />
-      {/* wallet body */}
-      <rect
-        x="2.4"
-        y="7.4"
-        width="18.4"
-        height="13.6"
-        rx="3.2"
-        fill="rgb(0 0 0 / 0.2)"
-        transform="translate(0 1.2)"
-      />
-      <rect x="2.4" y="7.4" width="18.4" height="13.6" rx="3.2" fill="url(#n3-brand)" />
-      <rect x="3.4" y="8.2" width="16.4" height="3.6" rx="1.8" fill="url(#n3-gloss)" />
-      {/* clasp pocket */}
-      <rect x="13.6" y="11.6" width="8.8" height="5.6" rx="2.2" fill="url(#n3-panel)" />
-      <circle cx="16.6" cy="14.4" r="1.3" fill="#ffffff" fillOpacity="0.9" />
-    </>
-  )
-}
-
-function Owners() {
-  return (
-    <>
-      {/* chimney */}
-      <rect x="15.6" y="3.6" width="2.6" height="5.2" rx="0.5" fill="url(#n3-panel)" />
-      {/* walls */}
-      <rect x="4.6" y="10.2" width="14.8" height="11" rx="1.2" fill="url(#n3-brand)" />
-      <rect x="5.4" y="10.8" width="13.2" height="2.6" rx="1.2" fill="url(#n3-gloss)" />
-      {/* roof */}
-      <path
-        d="M2 11.6 L12 3.2 L22 11.6 A1 1 0 0 1 20.7 13 L12 5.8 L3.3 13 A1 1 0 0 1 2 11.6 Z"
-        fill="url(#n3-panel)"
-      />
-      {/* door and window */}
-      <rect x="9.9" y="14.6" width="4.2" height="6.6" rx="0.8" fill="url(#n3-panel)" />
-      <rect x="15.4" y="13.8" width="2.6" height="2.6" rx="0.5" fill="#ffffff" fillOpacity="0.85" />
-      <rect x="6" y="13.8" width="2.6" height="2.6" rx="0.5" fill="#ffffff" fillOpacity="0.85" />
-    </>
-  )
-}
+const Owners = () => (
+  <>
+    <polygon points="24,6 42,19 24,26 6,19" style={{ fill: A.t }} />
+    <polygon points="6,19 24,26 24,33 6,26" style={{ fill: A.l }} />
+    <polygon points="24,26 42,19 42,26 24,33" style={{ fill: A.r }} />
+    <Cube cx={24} cy={41} w={10} h={6} c={I} />
+    <rect
+      x="21"
+      y="33"
+      width="6"
+      height="8"
+      rx="1.5"
+      opacity=".45"
+      style={{ fill: 'var(--color-canvas)' }}
+    />
+  </>
+)
 
 const ICONS: Record<string, () => JSX.Element> = {
   dashboard: Dashboard,
@@ -193,9 +167,9 @@ export default function NavIcon3D({ id }: { id: string }) {
   const Icon = ICONS[id] ?? Dashboard
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 48 48"
       aria-hidden="true"
-      className="nav-ico3d h-[24px] w-[24px] shrink-0 overflow-visible"
+      className="nav-ico3d h-[30px] w-[30px] shrink-0 overflow-visible"
     >
       <Icon />
     </svg>

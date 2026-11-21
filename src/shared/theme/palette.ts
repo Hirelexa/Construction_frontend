@@ -3,25 +3,39 @@ import { useSyncExternalStore } from 'react'
 /**
  * Colour palettes offered while the brand colours are still being decided. Choosing one sets
  * `data-palette` on <html>; the matching token overrides live in styles/theme.css.
- * `swatch` is only used to draw the picker button (brand, dark panel, accent).
+ * `swatch` is only used to draw the picker button (brand, dark panel, accent); `tone` says
+ * whether the palette is a light or a dark page (dark ones get `data-tone="dark"`).
  */
 export const PALETTES = [
-  { id: 'terracotta', name: 'Terracotta', swatch: ['#a94e2d', '#2a383f', '#dde8ea'] },
-  { id: 'clay-navy', name: 'Clay & Navy', swatch: ['#a2532f', '#1f2c40', '#f1dcc9'] },
-  { id: 'olive-stone', name: 'Olive & Stone', swatch: ['#5f6e2f', '#33383a', '#ece3cf'] },
-  { id: 'burgundy-slate', name: 'Burgundy & Slate', swatch: ['#8c2f39', '#2b3038', '#efdcd6'] },
-  { id: 'sage-walnut', name: 'Sage & Walnut', swatch: ['#4f6e5c', '#3a2f28', '#eee2d0'] },
-  { id: 'ochre-ink', name: 'Ochre & Ink', swatch: ['#94650f', '#1e2733', '#f3e4c0'] },
-  { id: 'copper-pine', name: 'Copper & Pine', swatch: ['#a5552f', '#1f3a33', '#f1d8c4'] },
-  { id: 'steel-sand', name: 'Steel & Sand', swatch: ['#3b6584', '#2a3440', '#efe1c8'] },
-  { id: 'rosewood-taupe', name: 'Rosewood & Taupe', swatch: ['#8a4650', '#3a3431', '#ecdcd2'] },
-  { id: 'moss-clay', name: 'Moss & Clay', swatch: ['#4d6838', '#302a25', '#edcfb9'] },
-  { id: 'bronze-charcoal', name: 'Bronze & Charcoal', swatch: ['#8a6235', '#2c2b2a', '#e8dfcf'] },
+  {
+    id: 'terracotta',
+    name: 'Terracotta',
+    tone: 'light',
+    swatch: ['#a94e2d', '#2a383f', '#dde8ea'],
+  },
+  {
+    id: 'slate-copper',
+    name: 'Slate & Copper',
+    tone: 'dark',
+    swatch: ['#c87a45', '#0e1318', '#5e90a8'],
+  },
+  {
+    id: 'midnight-sand',
+    name: 'Midnight & Sand',
+    tone: 'dark',
+    swatch: ['#c3a46a', '#0b1017', '#4f8390'],
+  },
+  {
+    id: 'bone-ink',
+    name: 'Bone & Ink',
+    tone: 'light',
+    swatch: ['#8a6a32', '#1b1915', '#4e6e63'],
+  },
 ] as const
 
 export type PaletteId = (typeof PALETTES)[number]['id']
 
-const KEY = 'ui:palette'
+const KEY = 'ui:palette:v3'
 const DEFAULT: PaletteId = 'terracotta'
 const listeners = new Set<() => void>()
 
@@ -38,7 +52,9 @@ let current: PaletteId = typeof window === 'undefined' ? DEFAULT : read()
 
 function apply(id: PaletteId) {
   if (typeof document === 'undefined') return
-  document.documentElement.dataset.palette = id
+  const root = document.documentElement
+  root.dataset.palette = id
+  root.dataset.tone = PALETTES.find((p) => p.id === id)?.tone ?? 'light'
 }
 
 /** Call once at start-up so the saved palette is applied before the first paint. */

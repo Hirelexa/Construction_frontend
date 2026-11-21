@@ -144,9 +144,12 @@
 /* ---------- Colour palettes (preview switcher in the top bar) ---------- */
 /* Each palette re-points the brand tokens plus the few non-token colours used by the
    header wash, dark feature panels, flip counters and the dashboard skyline.
-   The app always sets a palette (Terracotta by default); the plain :root values below are
+   The app always sets a palette (Terracotta by default; Slate & Copper, Midnight & Sand and Bone & Ink follow the reference dashboard); the plain :root values below are
    only a fallback, e.g. in unit tests. */
 :root {
+  --ico-b: color-mix(in srgb, var(--p-panel) 45%, #8fb3b8);
+  --ico-c: #6f9f62;
+  --ico-d: #d08f3e;
   --p-panel: #0f3d37;
   --p-accent: #fbe0c8;
   --wash-left: #d4ece4;
@@ -172,40 +175,12 @@
   --sky-podium: #0d302b;
 }
 
-/* Palettes other than Terracotta are defined by five seeds (brand, brand-dark, panel,
-   accent, canvas); every other colour is derived from them here. */
-:root[data-palette] {
-  --color-brand-light: color-mix(in srgb, var(--color-brand) 35%, white);
-  --color-pale: color-mix(in srgb, var(--color-brand) 9%, white);
-  --color-hover: color-mix(in srgb, var(--color-brand) 6%, white);
-  --color-line: color-mix(in srgb, var(--color-brand) 6%, #e4e5e3);
-  --color-sidebar-active: var(--color-brand);
-  --color-navy: var(--p-panel);
-  --wash-left: color-mix(in srgb, var(--color-brand) 17%, white);
-  --wash-right: color-mix(in srgb, var(--p-accent) 75%, white);
-  --wash-top: color-mix(in srgb, var(--color-brand) 5%, var(--color-canvas));
-  --panel-a: color-mix(in srgb, var(--p-panel) 88%, white);
-  --panel-b: var(--p-panel);
-  --panel-c: color-mix(in srgb, var(--p-panel) 78%, black);
-  --panel-glow: color-mix(in srgb, var(--color-brand) 32%, transparent);
-  --panel-surface: color-mix(in srgb, var(--p-panel) 86%, white);
-  --panel-body: color-mix(in srgb, var(--p-panel) 14%, white);
-  --panel-muted: color-mix(in srgb, var(--p-panel) 42%, white);
-  --panel-off: color-mix(in srgb, var(--p-panel) 58%, white);
-  --panel-unreleased: color-mix(in srgb, var(--p-panel) 78%, white);
-  --flip-a: color-mix(in srgb, var(--p-panel) 75%, #1c1c1c);
-  --flip-b: color-mix(in srgb, var(--p-panel) 55%, #111111);
-  --sky-front-a: color-mix(in srgb, var(--p-panel) 76%, white);
-  --sky-front-b: color-mix(in srgb, var(--p-panel) 88%, white);
-  --sky-side-a: var(--p-panel);
-  --sky-side-b: color-mix(in srgb, var(--p-panel) 80%, black);
-  --sky-roof: var(--color-brand);
-  --sky-crown: color-mix(in srgb, var(--color-brand) 70%, white);
-  --sky-podium: color-mix(in srgb, var(--p-panel) 65%, black);
-}
 :root[data-palette='terracotta'] {
   --p-panel: #2a383f;
   --p-accent: #dde8ea;
+  --ico-b: #5f7f8a;
+  --ico-c: #6f8f5c;
+  --ico-d: #c98a3c;
   --color-brand: #a94e2d;
   --color-brand-dark: #7e3820;
   --color-brand-light: #eec4b2;
@@ -238,84 +213,257 @@
   --sky-podium: #1a2428;
 }
 
-:root[data-palette='clay-navy'] {
-  --color-brand: #a2532f;
-  --color-brand-dark: #7a3c21;
-  --p-panel: #1f2c40;
-  --p-accent: #f1dcc9;
-  --color-canvas: #f6f4f2;
+/* ---------- Slate & Copper (dark): cool slate, warm copper ---------- */
+:root[data-palette='slate-copper'] {
+  --color-canvas: #0e1318;
+  --color-surface: #161e26;
+  --color-line: #232e38;
+  --color-line-input: #2f3d4a;
+  --color-line-button: #2f3d4a;
+  --color-foreground-ink: #e9eef3;
+  --color-foreground-body: #b6c2cd;
+  --color-foreground-muted: #8594a2;
+  --color-foreground-off: #5d6b79;
+  --color-brand: #c87a45;
+  --color-brand-dark: #9a5a30;
+  --color-brand-light: #e09c6b;
+  --color-pale: #2a2018;
+  --color-hover: #1b242d;
+  --color-neutral-soft: #1f2830;
+  --color-success: #8cc0ac;
+  --color-success-soft: #1a2b27;
+  --color-warning: #e6bf7d;
+  --color-warning-soft: #2e2618;
+  --color-danger: #d98778;
+  --color-danger-soft: #34201d;
+  --color-info: #b8a2c2;
+  --color-info-soft: #26212c;
+  --color-sidebar-active: #c87a45;
+  --color-navy: #16202a;
+  --color-navy-ink: #e9eef3;
+  --color-mint: #3a5f70;
+  --color-teal: #82502e;
+  --color-peach: #5f4d68;
+  --color-lavender: #3c6656;
+  --color-grid-off: #26313b;
+  --color-chart-registered: #5f9e86;
+  --color-chart-booked: #c87a45;
+  --color-chart-hold: #9a7fa6;
+  --color-chart-open: #5e90a8;
+  --color-chart-unreleased: #46535f;
+  --p-panel: #16202a;
+  --p-accent: #5e90a8;
+  --ico-b: #5e90a8;
+  --ico-c: #5f9e86;
+  --ico-d: #d4a24c;
+  --wash-left: rgb(200 122 69 / 0.2);
+  --wash-right: rgb(94 144 168 / 0.16);
+  --wash-top: #0e1318;
+  --panel-a: #1c2733;
+  --panel-b: #131b23;
+  --panel-c: #0b1016;
+  --panel-glow: rgb(200 122 69 / 0.22);
+  --panel-surface: #1f2b37;
+  --panel-body: #b6c2cd;
+  --panel-muted: #8594a2;
+  --panel-off: #5d6b79;
+  --panel-unreleased: #3a4652;
+  --flip-a: #222c36;
+  --flip-b: #19212a;
+  --sky-front-a: #2c3a47;
+  --sky-front-b: #1f2a35;
+  --sky-side-a: #18212a;
+  --sky-side-b: #10171e;
+  --sky-roof: #c87a45;
+  --sky-crown: #e09c6b;
+  --sky-podium: #0a0e12;
 }
 
-:root[data-palette='olive-stone'] {
-  --color-brand: #5f6e2f;
-  --color-brand-dark: #45511f;
-  --p-panel: #33383a;
-  --p-accent: #ece3cf;
-  --color-canvas: #f5f5f1;
+/* ---------- Midnight & Sand (dark): deep navy, soft gold ---------- */
+:root[data-palette='midnight-sand'] {
+  --color-canvas: #0b1017;
+  --color-surface: #131c27;
+  --color-line: #202b39;
+  --color-line-input: #2c394a;
+  --color-line-button: #2c394a;
+  --color-foreground-ink: #eceff4;
+  --color-foreground-body: #b9c3d1;
+  --color-foreground-muted: #8995a7;
+  --color-foreground-off: #5e6a7c;
+  --color-brand: #c3a46a;
+  --color-brand-dark: #937a4a;
+  --color-brand-light: #dcc392;
+  --color-pale: #252318;
+  --color-hover: #18222f;
+  --color-neutral-soft: #1c2633;
+  --color-success: #8bbea2;
+  --color-success-soft: #18291f;
+  --color-warning: #dfb772;
+  --color-warning-soft: #2c2517;
+  --color-danger: #ce8276;
+  --color-danger-soft: #311f1d;
+  --color-info: #ada3cf;
+  --color-info-soft: #22213a;
+  --color-sidebar-active: #c3a46a;
+  --color-navy: #121c28;
+  --color-navy-ink: #eceff4;
+  --color-mint: #33585f;
+  --color-teal: #786540;
+  --color-peach: #504a72;
+  --color-lavender: #38604a;
+  --color-grid-off: #232e3b;
+  --color-chart-registered: #5e9b79;
+  --color-chart-booked: #c3a46a;
+  --color-chart-hold: #8e82b4;
+  --color-chart-open: #4f8390;
+  --color-chart-unreleased: #44505f;
+  --p-panel: #121c28;
+  --p-accent: #4f8390;
+  --ico-b: #4f8390;
+  --ico-c: #5e9b79;
+  --ico-d: #c8973f;
+  --wash-left: rgb(195 164 106 / 0.18);
+  --wash-right: rgb(79 131 144 / 0.16);
+  --wash-top: #0b1017;
+  --panel-a: #182435;
+  --panel-b: #0f1822;
+  --panel-c: #080d14;
+  --panel-glow: rgb(195 164 106 / 0.2);
+  --panel-surface: #1c293a;
+  --panel-body: #b9c3d1;
+  --panel-muted: #8995a7;
+  --panel-off: #5e6a7c;
+  --panel-unreleased: #364353;
+  --flip-a: #1e2938;
+  --flip-b: #151e2a;
+  --sky-front-a: #283748;
+  --sky-front-b: #1b2737;
+  --sky-side-a: #141e2b;
+  --sky-side-b: #0d151f;
+  --sky-roof: #c3a46a;
+  --sky-crown: #dcc392;
+  --sky-podium: #070b11;
 }
 
-:root[data-palette='burgundy-slate'] {
-  --color-brand: #8c2f39;
-  --color-brand-dark: #66202a;
-  --p-panel: #2b3038;
-  --p-accent: #efdcd6;
-  --color-canvas: #f6f4f4;
+/* ---------- Bone & Ink (light): warm paper, bronze and sage ---------- */
+:root[data-palette='bone-ink'] {
+  --color-canvas: #f1eee7;
+  --color-surface: #ffffff;
+  --color-line: #e2ddd2;
+  --color-line-input: #d3cdc0;
+  --color-line-button: #d3cdc0;
+  --color-foreground-ink: #1b1915;
+  --color-foreground-body: #46423a;
+  --color-foreground-muted: #6c6659;
+  --color-foreground-off: #938c7e;
+  --color-brand: #8a6a32;
+  --color-brand-dark: #6b5126;
+  --color-brand-light: #d8c6a2;
+  --color-pale: #f4ede0;
+  --color-hover: #f7f2e9;
+  --color-neutral-soft: #ece8e0;
+  --color-success: #4f7a4a;
+  --color-success-soft: #e6efe2;
+  --color-warning: #ae742b;
+  --color-warning-soft: #f7ecdc;
+  --color-danger: #a3503e;
+  --color-danger-soft: #f6e6e1;
+  --color-info: #7b6287;
+  --color-info-soft: #efe9f1;
+  --color-sidebar-active: #8a6a32;
+  --color-navy: #1b1f24;
+  --color-navy-ink: #f1eee7;
+  --color-mint: #c7d7d1;
+  --color-teal: #e2d2b2;
+  --color-peach: #dccfe1;
+  --color-lavender: #cbdbc6;
+  --color-grid-off: #e5e1d9;
+  --color-chart-registered: #4f7a4a;
+  --color-chart-booked: #8a6a32;
+  --color-chart-hold: #7b6287;
+  --color-chart-open: #4e6e63;
+  --color-chart-unreleased: #a69f92;
+  --p-panel: #1b1f24;
+  --p-accent: #6f8f84;
+  --ico-b: #4e6e63;
+  --ico-c: #4f7a4a;
+  --ico-d: #ae742b;
+  --wash-left: #ebe0cb;
+  --wash-right: #dbe5df;
+  --wash-top: #f4f1ea;
+  --panel-a: #262b32;
+  --panel-b: #1b1f24;
+  --panel-c: #15171a;
+  --panel-glow: rgb(138 106 50 / 0.28);
+  --panel-surface: #2a2f36;
+  --panel-body: #d6d2c9;
+  --panel-muted: #a39d90;
+  --panel-off: #7c776c;
+  --panel-unreleased: #4a4e55;
+  --flip-a: #262320;
+  --flip-b: #1c1a17;
+  --sky-front-a: #3a4048;
+  --sky-front-b: #2a2f36;
+  --sky-side-a: #21252b;
+  --sky-side-b: #17191d;
+  --sky-roof: #8a6a32;
+  --sky-crown: #b08a4a;
+  --sky-podium: #101215;
 }
 
-:root[data-palette='sage-walnut'] {
-  --color-brand: #4f6e5c;
-  --color-brand-dark: #3a5245;
-  --p-panel: #3a2f28;
-  --p-accent: #eee2d0;
-  --color-canvas: #f4f5f2;
+/* ---------- Dark palettes: shared adjustments ---------- */
+/* palette.ts sets data-tone="dark" for Slate & Copper and Midnight & Sand. These rules fix
+   the few places that assume a light page. */
+:root[data-tone='dark'] {
+  color-scheme: dark;
+  --color-overlay: rgb(0 0 0 / 0.6);
 }
-
-:root[data-palette='ochre-ink'] {
-  --color-brand: #94650f;
-  --color-brand-dark: #6d4a09;
-  --p-panel: #1e2733;
-  --p-accent: #f3e4c0;
-  --color-canvas: #f6f5f1;
+:root[data-tone='dark'] .bg-brand.text-white,
+:root[data-tone='dark'] .bg-foreground-ink.text-white,
+:root[data-tone='dark'] .bg-foreground-ink .text-white {
+  color: var(--color-canvas);
 }
-
-:root[data-palette='copper-pine'] {
-  --color-brand: #a5552f;
-  --color-brand-dark: #7b3e21;
-  --p-panel: #1f3a33;
-  --p-accent: #f1d8c4;
-  --color-canvas: #f5f5f2;
+:root[data-tone='dark'] .bg-foreground-ink .bg-white\/15 {
+  background-color: rgb(0 0 0 / 0.12);
 }
-
-:root[data-palette='steel-sand'] {
-  --color-brand: #3b6584;
-  --color-brand-dark: #284a63;
-  --p-panel: #2a3440;
-  --p-accent: #efe1c8;
-  --color-canvas: #f4f5f6;
+:root[data-tone='dark'] .bg-white,
+:root[data-tone='dark'] .bg-white\/70,
+:root[data-tone='dark'] .bg-white\/75 {
+  background-color: rgb(255 255 255 / 0.05);
 }
-
-:root[data-palette='rosewood-taupe'] {
-  --color-brand: #8a4650;
-  --color-brand-dark: #66323a;
-  --p-panel: #3a3431;
-  --p-accent: #ecdcd2;
-  --color-canvas: #f6f4f3;
+:root[data-tone='dark'] .hover\:bg-white:hover,
+:root[data-tone='dark'] .hover\:bg-white\/80:hover {
+  background-color: rgb(255 255 255 / 0.09);
 }
-
-:root[data-palette='moss-clay'] {
-  --color-brand: #4d6838;
-  --color-brand-dark: #374b28;
-  --p-panel: #302a25;
-  --p-accent: #edcfb9;
-  --color-canvas: #f5f5f1;
+:root[data-tone='dark'] .icon-tile-brand,
+:root[data-tone='dark'] .icon-tile-amber,
+:root[data-tone='dark'] .icon-tile-slate {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-surface) 80%, white 6%) 0%,
+    var(--color-surface) 100%
+  );
+  border-color: rgb(255 255 255 / 0.08);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 4px 10px -5px rgb(0 0 0 / 0.6);
 }
-
-:root[data-palette='bronze-charcoal'] {
-  --color-brand: #8a6235;
-  --color-brand-dark: #654624;
-  --p-panel: #2c2b2a;
-  --p-accent: #e8dfcf;
-  --color-canvas: #f5f4f2;
+:root[data-tone='dark'] .icon-tile-brand {
+  color: var(--color-brand-light);
+}
+:root[data-tone='dark'] .icon-tile-amber {
+  color: var(--color-warning);
+}
+:root[data-tone='dark'] .icon-tile-slate {
+  color: color-mix(in srgb, var(--ico-b) 60%, white);
+}
+:root[data-tone='dark'] .icon-tile svg {
+  filter: none;
+}
+:root[data-tone='dark'] .page-wash {
+  background:
+    radial-gradient(900px 520px at 12% -8%, var(--wash-left), transparent 62%),
+    radial-gradient(760px 480px at 92% 4%, var(--wash-right), transparent 60%), var(--color-canvas);
 }
 
 /* ---------- Base ---------- */
@@ -666,17 +814,19 @@ button.unit-card.unit-card-below::after {
 }
 
 /* ---------- Main navigation icons ---------- */
-/* Two-tone 3D icons (layout/NavIcon3D.tsx) resting on a soft shadow. On hover they tilt
-   toward the viewer, lift and grow slightly, and the shadow deepens. */
+/* Isometric 3D models (layout/NavIcon3D.tsx). On hover they grow, tip slightly and pick up
+   a glow in the brand colour, as in the reference dashboard. */
 .nav-ico3d {
-  filter: drop-shadow(0 1.5px 1.2px rgb(0 0 0 / 0.22));
-  transform: perspective(80px) translateZ(0);
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.25));
   transition:
-    transform 280ms cubic-bezier(0.2, 0.9, 0.3, 1.25),
-    filter 280ms ease-out;
+    transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.4),
+    filter 260ms ease-out;
 }
 .nav-link:hover .nav-ico3d,
 .nav-link:focus-visible .nav-ico3d {
-  transform: perspective(80px) translateY(-2px) rotateX(16deg) scale(1.22);
-  filter: drop-shadow(0 5px 4px rgb(0 0 0 / 0.3));
+  transform: translateY(-2px) scale(1.18) rotate(-5deg);
+  filter: drop-shadow(0 6px 9px color-mix(in srgb, var(--color-brand) 60%, transparent));
+}
+.nav-link[aria-current='page'] .nav-ico3d {
+  filter: drop-shadow(0 4px 7px color-mix(in srgb, var(--ico-b) 55%, transparent));
 }
