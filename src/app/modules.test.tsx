@@ -2,7 +2,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { resetDataset } from '@shared/data/store'
 import { resetProject } from '@shared/project/project'
-import { setRole } from '@shared/permissions/role'
 import App from './App'
 import AppProviders from './AppProviders'
 
@@ -19,7 +18,6 @@ beforeEach(() => {
   window.localStorage.clear()
   resetDataset()
   resetProject()
-  setRole('admin')
 })
 
 describe('Finance', () => {
@@ -54,29 +52,5 @@ describe('Finance', () => {
     }
     expect(screen.getByRole('button', { name: /Close November/ })).toBeEnabled()
     expect(screen.getByText(/Unexplained ₹0/)).toBeInTheDocument()
-  })
-})
-
-describe('Owners', () => {
-  it('shows extended fields to the project admin and hides them from a sales executive', () => {
-    renderAt('/owners/bookings')
-    expect(screen.getByText(/Extended fields · project admin access/i)).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Stamp duty' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Sales executive' }))
-    expect(screen.queryByText(/Extended fields/i)).toBeNull()
-    expect(screen.queryByRole('columnheader', { name: 'Stamp duty' })).toBeNull()
-  })
-
-  it('owner detail has Profile, Units, Payments and Documents but no Communication tab', () => {
-    renderAt('/owners/directory')
-    const tabs = screen.getByRole('tablist', { name: 'Owner sections' })
-    expect(
-      within(tabs)
-        .getAllByRole('tab')
-        .map((t) => t.textContent),
-    ).toEqual(['Profile', 'Units', 'Payments', 'Documents'])
-    expect(screen.queryByRole('tab', { name: /Communication/ })).toBeNull()
-    fireEvent.click(within(tabs).getByRole('tab', { name: 'Documents' }))
-    expect(screen.getByRole('button', { name: 'Upload a scanned document' })).toBeInTheDocument()
   })
 })

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '@shared/api/client'
-import { findProjectId, loadInventory, type Inventory } from './api'
+import { findProjectId } from '@shared/api/projects'
+import { loadInventory, type Inventory } from './api'
 
 type State =
   | { status: 'loading' }

@@ -1,110 +1,136 @@
-import { useMemo, useState } from 'react'
-import { FileText } from 'lucide-react'
-import { Badge, Button, Drawer, Modal, useToast } from '@shared/components'
-import { useDataset } from '@shared/data/store'
-import { bookingViews } from '@shared/data/selectors'
-import { canSeeExtendedFields, useRole } from '@shared/permissions/role'
-import { inr } from '@shared/utils/format'
-import { BOOKING_COLUMNS, STATUS_TONE } from './columns'
-import { downloadContractCopies, fillContract, useContractTemplate } from './contract'
+import { useCallback } from 'react'
+import { Badge, Drawer } from '@shared/components'
+import { fmtDayYear, inr } from '@shared/utils/format'
+import { getBookingDetail, money } from './api'
+import BuyersSection from './BuyersSection'
+import ContractsSection from './ContractsSection'
+import DetailsSection from './DetailsSection'
 import OwnerDocuments from './OwnerDocuments'
+import { useDocuments, useLoad } from './hooks'
+import {
+  BOOKING_STATUS_LABEL,
+  BOOKING_STATUS_TONE,
+  bookingRef,
+  KYC_LABEL,
+  KYC_TONE,
+} from './labels'
 
-type Props = { bookingId?: string; onClose: () => void }
+type Props = {
+  projectId: string
+  bookingId: string
+  onClose: () => void
+  /** Something the bookings list shows changed (buyers or details). */
+  onChanged: () => void
+}
 
-/** Booking detail: base facts, role-gated extended fields, documents and contract generation. */
-export default function BookingDrawer({ bookingId, onClose }: Props) {
-  const d = useDataset()
-  const role = useRole()
-  const toast = useToast()
-  const template = useContractTemplate()
-  const [preview, setPreview] = useState(false)
-  const b = useMemo(() => bookingViews(d).find((x) => x.id === bookingId), [d, bookingId])
-  const extended = canSeeExtendedFields(role)
+/** One booking: buyers, permission-gated extended details, contracts and documents. */
+export default function BookingDrawer({ projectId, bookingId, onClose, onChanged }: Props) {
+  const { state, reload } = useLoad(
+    useCallback(() => getBookingDetail(projectId, bookingId), [projectId, bookingId]),
+  )
+  const docs = useDocuments({ bookingId })
 
-  if (!b) return null
-  const fields = BOOKING_COLUMNS.filter((c) => c.group === 'extended')
-  const filled = fillContract(template, b)
-
-  return (
-    <>
-      <Drawer
-        open
-        onClose={onClose}
-        title={`${b.id} · ${b.owner?.name ?? ''}`}
-        subtitle={`${b.unitId} · ${b.unit?.type} · Tower ${b.unit?.tower}`}
-        className="max-w-[520px]"
-      >
-        <div className="flex items-center justify-between">
-          <Badge tone={STATUS_TONE[b.status]}>{b.status}</Badge>
-          <span className="text-caption text-foreground-muted">Booked on {b.bookedOn}</span>
-        </div>
-        <div className="mt-4 grid grid-cols-3 gap-3 rounded-card border border-line bg-canvas p-3 text-body">
-          <div>
-            <div className="text-caption text-foreground-muted">Agreement value</div>
-            <div className="text-subheading">{inr(b.agreementValue)}</div>
-          </div>
-          <div>
-            <div className="text-caption text-foreground-muted">Received</div>
-            <div className="text-subheading text-success">{inr(b.received)}</div>
-          </div>
-          <div>
-            <div className="text-caption text-foreground-muted">Balance</div>
-            <div className="text-subheading">{inr(b.balance)}</div>
-          </div>
-        </div>
-
-        <h3 className="mt-5 text-subheading">Agreement and loan details</h3>
-        {extended ? (
-          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 text-body">
-            {fields.map((f) => (
-              <div key={f.id}>
-                <dt className="text-caption text-foreground-muted">{f.label}</dt>
-                <dd>{f.render(b)}</dd>
-              </div>
-            ))}
-          </dl>
+  if (state.status !== 'ready') {
+    return (
+      <Drawer open onClose={onClose} title="Booking" className="max-w-[560px]">
+        {state.status === 'loading' ? (
+          <p role="status" className="text-body text-foreground-muted">
+            Loading booking…
+          </p>
         ) : (
-          <p className="mt-2 rounded-control border border-dashed border-line-input p-3 text-body text-foreground-muted">
-            These fields need project admin access.
+          <p role="alert" className="text-body text-foreground-muted">
+            {state.message}
           </p>
         )}
-
-        <h3 className="mt-5 text-subheading">Agreement</h3>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Button onClick={() => setPreview(true)}>
-            <FileText size={13} className="mr-2" /> Generate contract
-          </Button>
-        </div>
-        <div className="mt-4">
-          <OwnerDocuments ownerId={b.ownerId} bookingId={b.id} />
-        </div>
       </Drawer>
+    )
+  }
 
-      <Modal
-        open={preview}
-        onClose={() => setPreview(false)}
-        title={`Agreement · ${b.id}`}
-        subtitle="Placeholders are filled from the booking. Print two copies, sign on paper, then upload the scan."
-        className="max-w-[720px]"
-        footer={
-          <>
-            <Button onClick={() => setPreview(false)}>Close</Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                downloadContractCopies(b, filled)
-                toast('Two copies downloaded')
-              }}
-            >
-              Download 2 copies
-            </Button>
-          </>
-        }
-      >
-        <pre className="max-h-[360px] overflow-y-auto whitespace-pre-wrap rounded-control border border-line bg-canvas p-4 font-sans text-body">
-          {filled}
-        </pre>
-      </Modal>
-    </>
+  const { booking: b, parties, contracts, details } = state.data
+  const ref = bookingRef(b.booking_number)
+  const cancelled = b.status === 'cancelled'
+  const hasPrimary = parties.some((p) => p.role === 'primary')
+  const changed = () => {
+    reload()
+    onChanged()
+  }
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title={`Booking ${ref} · ${b.buyer_name}`}
+      subtitle={`${b.unit.number} · ${b.unit.unit_type} · Tower ${b.unit.tower} · floor ${b.unit.floor}`}
+      className="max-w-[560px]"
+    >
+      <div className="flex flex-col gap-5">
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex gap-2">
+              <Badge tone={BOOKING_STATUS_TONE[b.status]}>{BOOKING_STATUS_LABEL[b.status]}</Badge>
+              <Badge tone={KYC_TONE[b.kyc_status]}>{KYC_LABEL[b.kyc_status]}</Badge>
+            </span>
+            <span className="text-caption text-foreground-muted">
+              Booked on {fmtDayYear(b.booked_on)}
+            </span>
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-3 rounded-card border border-line bg-canvas p-3 text-body">
+            <div>
+              <div className="text-caption text-foreground-muted">Agreement value</div>
+              <div className="text-subheading">{inr(money(b.agreement_value) ?? 0)}</div>
+            </div>
+            <div>
+              <div className="text-caption text-foreground-muted">Saleable area</div>
+              <div className="text-subheading">
+                {(money(b.unit.saleable_area) ?? 0).toLocaleString('en-IN')} sq ft
+              </div>
+            </div>
+            <div>
+              <div className="text-caption text-foreground-muted">Registered on</div>
+              <div className="text-subheading">
+                {b.registered_on ? fmtDayYear(b.registered_on) : '—'}
+              </div>
+            </div>
+          </div>
+          <p className="mt-2 text-caption text-foreground-muted">
+            Payments for this booking are tracked in Finance.
+          </p>
+        </div>
+
+        <BuyersSection
+          projectId={projectId}
+          bookingId={b.id}
+          parties={parties}
+          cancelled={cancelled}
+          onSaved={changed}
+        />
+        <DetailsSection
+          projectId={projectId}
+          bookingId={b.id}
+          details={details}
+          registeredOn={b.registered_on}
+          onSaved={changed}
+          onReload={reload}
+        />
+        <ContractsSection
+          projectId={projectId}
+          bookingId={b.id}
+          bookingLabel={ref}
+          contracts={contracts}
+          blockedReason={
+            cancelled
+              ? 'A cancelled booking cannot have a contract.'
+              : hasPrimary
+                ? null
+                : 'Add a primary buyer before generating a contract.'
+          }
+          onChanged={() => {
+            reload()
+            docs.reload() // a signed copy is a document of the booking
+          }}
+        />
+        <OwnerDocuments owner={{ bookingId: b.id }} docs={docs} />
+      </div>
+    </Drawer>
   )
 }
