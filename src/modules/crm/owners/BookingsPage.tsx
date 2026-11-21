@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Columns3, Download, FileText, Lock, Plus, Search } from 'lucide-react'
+import { Columns3, FileText, Lock, Plus, Search } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Button,
@@ -21,15 +21,17 @@ import {
   listBookings,
   PERM,
   type BookingFilters,
+  type BookingRow,
   type BookingStatus,
+  type ExportFormat,
   type KycStatus,
   type LoanStatus,
 } from './api'
 import BookingDrawer from './BookingDrawer'
 import { BOOKING_COLUMNS } from './columns'
 import ContractTemplateModal from './ContractTemplateModal'
-import { LoadError, Loading, OptionSelect, type Option } from './controls'
-import { useDebounced, useKeyset, useLoad, useTowers } from './hooks'
+import { ExportMenu, LoadError, Loading, OptionSelect, type Option } from './controls'
+import { useDebounced, useKeyset, useLoad, useTowers, type Tower } from './hooks'
 import { BOOKING_STATUS_LABEL, KYC_LABEL, KYC_STATUSES, LOAN_LABEL, LOAN_STATUSES } from './labels'
 
 const PAGE_SIZE = 50
@@ -67,11 +69,25 @@ const EXTENDED_SORT_OPTIONS: Option[] = [
 
 type Props = { projectId: string; projectName: string }
 
+/** Towers seen on booking rows, added to `known`. Returns `known` itself when nothing is new. */
+function withTowers(known: Tower[], rows: readonly BookingRow[]): Tower[] {
+  const fresh = rows
+    .map((b) => ({ id: b.unit.tower_id, name: b.unit.tower }))
+    .filter(
+      (t, i, all) => !known.some((k) => k.id === t.id) && all.findIndex((x) => x.id === t.id) === i,
+    )
+  return fresh.length ? [...known, ...fresh].sort((a, b) => a.name.localeCompare(b.name)) : known
+}
+
 export default function BookingsPage({ projectId, projectName }: Props) {
   const toast = useToast()
   const extended = useCan(PERM.extended)
   const canTemplates = useCan(PERM.templates)
-  const towers = useTowers(projectId)
+  // The project's towers come from Inventory; without that permission, the towers seen on the
+  // bookings themselves are offered instead (only towers that have bookings, which is what matters).
+  const inventoryTowers = useTowers(projectId)
+  const [seenTowers, setSeenTowers] = useState<Tower[]>([])
+  const towers = inventoryTowers.length ? inventoryTowers : seenTowers
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const q = useDebounced(search)
@@ -101,7 +117,11 @@ export default function BookingsPage({ projectId, projectName }: Props) {
 
   const list = useKeyset(
     useCallback(
-      (cursor: string | null) => listBookings(projectId, filters, cursor, PAGE_SIZE),
+      async (cursor: string | null) => {
+        const page = await listBookings(projectId, filters, cursor, PAGE_SIZE)
+        setSeenTowers((known) => withTowers(known, page.items))
+        return page
+      },
       [projectId, filters],
     ),
   )
@@ -119,10 +139,10 @@ export default function BookingsPage({ projectId, projectName }: Props) {
     stats.reload()
   }
 
-  const exportCsv = async () => {
+  const exportFile = async (format: ExportFormat) => {
     setExporting(true)
     try {
-      downloadBlob('owner-bookings.csv', await exportBookings(projectId, filters))
+      downloadBlob(`owner-bookings.${format}`, await exportBookings(projectId, filters, format))
     } catch (error) {
       toast(errorMessage(error))
     } finally {
@@ -178,9 +198,7 @@ export default function BookingsPage({ projectId, projectName }: Props) {
                 </div>
               )}
             </Popover>
-            <Button disabled={exporting} onClick={() => void exportCsv()}>
-              <Download size={13} className="mr-2" /> Export
-            </Button>
+            <ExportMenu disabled={exporting} onExport={(format) => void exportFile(format)} />
             {/* Bookings are created and cancelled in Sales, which has no booking endpoint yet. */}
             <Button variant="primary" disabled title="Bookings are created in Sales">
               <Plus size={13} className="mr-2" /> Add booking

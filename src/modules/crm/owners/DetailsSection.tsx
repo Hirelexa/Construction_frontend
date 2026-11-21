@@ -71,6 +71,7 @@ export default function DetailsSection(props: Props) {
           <Fact label="Relationship manager" value={details.relationship_manager} />
           <Fact label="Possession (est.)" value={day(details.possession_date)} />
           <Fact label="Parking" value={details.parking_slots.join(', ')} />
+          <Fact label="Lead source" value={details.lead_source} />
         </dl>
       )}
     </section>

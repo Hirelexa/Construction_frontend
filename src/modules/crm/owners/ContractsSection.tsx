@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { FileText, Printer } from 'lucide-react'
 import { Badge, Button, Modal, useToast } from '@shared/components'
+import { ApiError } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import { downloadBlob } from '@shared/utils/download'
 import { fmtDayTime, toLocalMinute } from '@shared/utils/format'
@@ -11,6 +12,7 @@ import {
   generateContract,
   getContract,
   PERM,
+  uploadErrorMessage,
   type Contract,
   type ContractDetail,
 } from './api'
@@ -142,6 +144,7 @@ function ContractModal({ contract, bookingLabel, isLatest, onClose, onSigned }: 
   const canAttach = useCan(PERM.contracts)
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
 
   const print = async () => {
     setBusy(true)
@@ -157,13 +160,18 @@ function ContractModal({ contract, bookingLabel, isLatest, onClose, onSigned }: 
   }
 
   const attach = async (file: File) => {
+    if (file.size > 10 * 1024 * 1024) {
+      setRefused(uploadErrorMessage(new ApiError(413, 'payload_too_large', ''), file.name))
+      return
+    }
     setBusy(true)
+    setRefused(null)
     try {
       const doc = await attachSignedCopy(contract.id, file)
       toast('Signed copy attached. Checking for viruses…')
       onSigned(doc.id)
     } catch (error) {
-      toast(errorMessage(error))
+      setRefused(uploadErrorMessage(error, file.name))
     } finally {
       setBusy(false)
     }
@@ -195,6 +203,11 @@ function ContractModal({ contract, bookingLabel, isLatest, onClose, onSigned }: 
       </pre>
       {contract.signed && (
         <p className="mt-2 text-caption text-success">The signed copy is attached.</p>
+      )}
+      {refused && (
+        <p role="alert" className="mt-2 text-caption text-danger">
+          {refused}
+        </p>
       )}
       <input
         ref={input}

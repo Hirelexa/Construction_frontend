@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Download, Mail, Phone, Plus, Search, Send } from 'lucide-react'
+import { Mail, Phone, Plus, Search, Send } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Avatar,
@@ -25,9 +25,10 @@ import {
   type Customer,
   type CustomerFilters,
   type CustomerListItem,
+  type ExportFormat,
   type KycStatus,
 } from './api'
-import { LoadError, Loading, OptionSelect, type Option } from './controls'
+import { ExportMenu, LoadError, Loading, OptionSelect, type Option } from './controls'
 import CustomerForm from './CustomerForm'
 import { useDebounced, useKeyset, useLoad, useTowers } from './hooks'
 import { KYC_LABEL, KYC_STATUSES, KYC_TONE } from './labels'
@@ -94,17 +95,14 @@ export default function DirectoryPage({ projectId, projectName }: Props) {
   const select = (id: string) => setParams({ owner: id }, { replace: true })
 
   const onCustomer = (c: Customer) => {
-    // Write responses do not count units (`units_owned` is 0 there), so keep the listed count.
-    list.patch((all) =>
-      all.map((x) => (x.id === c.id ? { ...x, ...c, units_owned: x.units_owned } : x)),
-    )
+    list.patch((all) => all.map((x) => (x.id === c.id ? { ...x, ...c } : x)))
     stats.reload()
   }
 
-  const exportCsv = async () => {
+  const exportFile = async (format: ExportFormat) => {
     setExporting(true)
     try {
-      downloadBlob('owners.csv', await exportCustomers(filters))
+      downloadBlob(`owners.${format}`, await exportCustomers(filters, format))
     } catch (error) {
       toast(errorMessage(error))
     } finally {
@@ -133,9 +131,7 @@ export default function DirectoryPage({ projectId, projectName }: Props) {
         }
         actions={
           <>
-            <Button disabled={exporting} onClick={() => void exportCsv()}>
-              <Download size={13} className="mr-2" /> Export
-            </Button>
+            <ExportMenu disabled={exporting} onExport={(format) => void exportFile(format)} />
             {canEdit && (
               <Button onClick={() => setAdding(true)}>
                 <Plus size={13} className="mr-2" /> Add owner
@@ -356,7 +352,11 @@ function OwnerCard({ owner: o, selected, onSelect }: CardProps) {
         ))}
         <Badge tone={KYC_TONE[o.kyc_status]}>{KYC_LABEL[o.kyc_status]}</Badge>
         {o.is_nri && <Badge tone="outline">NRI</Badge>}
-        {o.archived && <Badge tone="dark">Archived</Badge>}
+        {o.erased ? (
+          <Badge tone="dark">Erased</Badge>
+        ) : (
+          o.archived && <Badge tone="dark">Archived</Badge>
+        )}
       </div>
       <div className="mt-2 text-caption text-foreground-muted">
         {o.units_owned} unit{o.units_owned === 1 ? '' : 's'} · {o.document_count} document

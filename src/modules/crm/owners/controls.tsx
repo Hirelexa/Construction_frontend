@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
-import { Card, EmptyState } from '@shared/components'
+import { Download } from 'lucide-react'
+import { Button, Card, EmptyState, MenuItem, Popover } from '@shared/components'
 import { cn } from '@shared/utils/cn'
+import type { ExportFormat } from './api'
 
 export type Option = { id: string; label: string }
 
@@ -64,5 +66,32 @@ export function Fact({ label, value }: { label: string; value: ReactNode }) {
       <dt className="text-caption text-foreground-muted">{label}</dt>
       <dd className="break-words text-subheading">{value === '' || value == null ? '—' : value}</dd>
     </div>
+  )
+}
+
+/** "Export" with a choice of CSV or Excel. The server builds the file from the same filters. */
+export function ExportMenu({
+  disabled,
+  onExport,
+}: {
+  disabled?: boolean
+  onExport: (format: ExportFormat) => void
+}) {
+  return (
+    <Popover
+      align="right"
+      trigger={({ toggle }) => (
+        <Button disabled={disabled} onClick={toggle}>
+          <Download size={13} className="mr-2" /> Export
+        </Button>
+      )}
+    >
+      {(close) => (
+        <>
+          <MenuItem onClick={() => (close(), onExport('csv'))}>CSV (.csv)</MenuItem>
+          <MenuItem onClick={() => (close(), onExport('xlsx'))}>Excel (.xlsx)</MenuItem>
+        </>
+      )}
+    </Popover>
   )
 }

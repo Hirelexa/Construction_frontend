@@ -12,11 +12,13 @@ import {
   PERM,
   replaceDocument,
   uploadDocument,
+  uploadErrorMessage,
   type Doc,
   type DocOwner,
   type DocType,
 } from './api'
 import { OptionSelect } from './controls'
+import type { DocumentList } from './hooks'
 import { BOOKING_DOC_TYPES, CUSTOMER_DOC_TYPES, DOC_LABEL, SCAN_LABEL } from './labels'
 
 const MAX_BYTES = 10 * 1024 * 1024
@@ -30,63 +32,78 @@ const SCAN_TONE: Record<Doc['scan_status'], BadgeTone> = {
 
 /** A quick check before uploading. The server checks the real type from the file's first bytes. */
 function problem(file: File): string | null {
-  if (file.size > MAX_BYTES) return `${file.name} is larger than 10 MB.`
+  if (file.size > MAX_BYTES) {
+    return `${file.name} is larger than 10 MB. Scan it at a lower resolution or split it, then upload again.`
+  }
   const ok = TYPES.includes(file.type) || /\.(pdf|png|jpe?g)$/i.test(file.name)
   return ok ? null : `${file.name}: only PDF, PNG and JPEG files are accepted.`
 }
 
 type Props = {
   owner: DocOwner
-  documents: readonly Doc[]
-  /** Called after an upload, replace or delete, and when a file turns out to be still scanning. */
-  onChanged: () => void
+  /** The paged list (`useDocuments`), owned by the parent so it can refresh it too. */
+  docs: DocumentList
+  /** Called after an upload, replace or delete, so the parent can refresh its counts. */
+  onChanged?: () => void
+  /** No uploads or changes (for example an erased customer). */
+  readOnly?: boolean
 }
 
 /** Upload and list the documents of a customer (KYC) or a booking (signed agreement, sale deed). */
-export default function OwnerDocuments({ owner, documents, onChanged }: Props) {
+export default function OwnerDocuments({ owner, docs, onChanged, readOnly = false }: Props) {
   const toast = useToast()
-  const canEdit = useCan(PERM.edit)
+  const canEdit = useCan(PERM.edit) && !readOnly
   const types = 'customerId' in owner ? CUSTOMER_DOC_TYPES : BOOKING_DOC_TYPES
   const [type, setType] = useState<DocType>(types[0])
   const [busy, setBusy] = useState(false)
+  const [refused, setRefused] = useState<string[]>([])
   const [confirming, setConfirming] = useState<string | null>(null)
   const replaceInput = useRef<HTMLInputElement>(null)
   const replacing = useRef<Doc | null>(null)
+  const documents = docs.state.status === 'ready' ? docs.state.data.items : []
   const scanning = documents.some((d) => d.scan_status === 'pending')
+
+  const changed = () => {
+    docs.reload()
+    onChanged?.()
+  }
 
   const upload = async (files: File[]) => {
     setBusy(true)
+    const problems: string[] = []
     let done = 0
     for (const file of files) {
       const why = problem(file)
       if (why) {
-        toast(why)
+        problems.push(why)
         continue
       }
       try {
         await uploadDocument(owner, type, file)
         done += 1
       } catch (error) {
-        toast(`${file.name}: ${errorMessage(error)}`)
+        problems.push(uploadErrorMessage(error, file.name))
       }
     }
     setBusy(false)
+    setRefused(problems)
     if (done > 0) {
       toast(`${done} document${done > 1 ? 's' : ''} uploaded. Checking for viruses…`)
-      onChanged()
+      changed()
     }
   }
 
   const replace = async (doc: Doc, file: File) => {
     const why = problem(file)
-    if (why) return toast(why)
+    if (why) return setRefused([why])
     setBusy(true)
+    setRefused([])
     try {
       await replaceDocument(doc.id, file)
       toast(`${doc.file_name} replaced`)
-      onChanged()
+      changed()
     } catch (error) {
-      toast(errorMessage(error))
+      setRefused([uploadErrorMessage(error, file.name)])
     } finally {
       setBusy(false)
     }
@@ -97,7 +114,7 @@ export default function OwnerDocuments({ owner, documents, onChanged }: Props) {
     try {
       await deleteDocument(doc.id)
       toast('Document removed')
-      onChanged()
+      changed()
     } catch (error) {
       toast(errorMessage(error))
     }
@@ -109,7 +126,7 @@ export default function OwnerDocuments({ owner, documents, onChanged }: Props) {
     } catch (error) {
       if (isApiError(error, 'document_not_ready')) {
         toast(`${doc.file_name} is still being checked for viruses. Try again shortly.`)
-        onChanged()
+        docs.reload()
       } else {
         toast(errorMessage(error))
       }
@@ -138,6 +155,15 @@ export default function OwnerDocuments({ owner, documents, onChanged }: Props) {
           accept={ACCEPT}
           onFiles={(files) => void upload(files)}
         />
+      )}
+      {refused.length > 0 && (
+        <div role="alert" className="mt-2 flex flex-col gap-1">
+          {refused.map((line) => (
+            <p key={line} className="text-caption text-danger">
+              {line}
+            </p>
+          ))}
+        </div>
       )}
       <input
         ref={replaceInput}
@@ -226,16 +252,34 @@ export default function OwnerDocuments({ owner, documents, onChanged }: Props) {
             )}
           </li>
         ))}
-        {documents.length === 0 && (
+        {docs.state.status === 'loading' && (
+          <li role="status" className="py-3 text-center text-body text-foreground-muted">
+            Loading documents…
+          </li>
+        )}
+        {docs.state.status === 'error' && (
+          <li className="py-3 text-center text-body text-foreground-muted">{docs.state.message}</li>
+        )}
+        {docs.state.status === 'ready' && documents.length === 0 && (
           <li className="py-3 text-center text-body text-foreground-muted">No documents yet</li>
         )}
       </ul>
+      {docs.state.status === 'ready' && docs.state.data.next_cursor && (
+        <div className="mt-2 flex justify-center">
+          <Button
+            disabled={docs.busy}
+            onClick={() => void docs.more().catch((error) => toast(errorMessage(error)))}
+          >
+            {docs.busy ? 'Loading…' : 'Load more documents'}
+          </Button>
+        </div>
+      )}
       {scanning && (
         <p className="mt-2 flex items-center gap-2 text-caption text-foreground-muted">
           New files can be downloaded once the virus scan has passed.
           <button
             type="button"
-            onClick={onChanged}
+            onClick={docs.reload}
             className="inline-flex items-center gap-1 font-medium text-brand"
           >
             <RefreshCw size={12} aria-hidden="true" /> Check again

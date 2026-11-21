@@ -153,4 +153,5 @@ export const BOOKING_COLUMNS: readonly BookingColumn[] = [
     group: 'extended',
     render: (b) => date(b.possession_date),
   },
+  { id: 'leadSource', label: 'Lead source', group: 'extended', render: (b) => dash(b.lead_source) },
 ]

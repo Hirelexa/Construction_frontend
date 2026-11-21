@@ -6,7 +6,7 @@ import BuyersSection from './BuyersSection'
 import ContractsSection from './ContractsSection'
 import DetailsSection from './DetailsSection'
 import OwnerDocuments from './OwnerDocuments'
-import { useLoad } from './hooks'
+import { useDocuments, useLoad } from './hooks'
 import {
   BOOKING_STATUS_LABEL,
   BOOKING_STATUS_TONE,
@@ -28,6 +28,7 @@ export default function BookingDrawer({ projectId, bookingId, onClose, onChanged
   const { state, reload } = useLoad(
     useCallback(() => getBookingDetail(projectId, bookingId), [projectId, bookingId]),
   )
+  const docs = useDocuments({ bookingId })
 
   if (state.status !== 'ready') {
     return (
@@ -45,7 +46,7 @@ export default function BookingDrawer({ projectId, bookingId, onClose, onChanged
     )
   }
 
-  const { booking: b, parties, contracts, documents, details } = state.data
+  const { booking: b, parties, contracts, details } = state.data
   const ref = bookingRef(b.booking_number)
   const cancelled = b.status === 'cancelled'
   const hasPrimary = parties.some((p) => p.role === 'primary')
@@ -123,9 +124,12 @@ export default function BookingDrawer({ projectId, bookingId, onClose, onChanged
                 ? null
                 : 'Add a primary buyer before generating a contract.'
           }
-          onChanged={reload}
+          onChanged={() => {
+            reload()
+            docs.reload() // a signed copy is a document of the booking
+          }}
         />
-        <OwnerDocuments owner={{ bookingId: b.id }} documents={documents} onChanged={reload} />
+        <OwnerDocuments owner={{ bookingId: b.id }} docs={docs} />
       </div>
     </Drawer>
   )

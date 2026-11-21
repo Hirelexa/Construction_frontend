@@ -4,6 +4,7 @@ import { fmtDayYear } from '@shared/utils/format'
 import { ApiError } from '@shared/api/client'
 import {
   errorMessage,
+  getPlaceholders,
   getTemplate,
   listTemplates,
   saveTemplate,
@@ -28,6 +29,9 @@ export default function ContractTemplateModal({ open, onClose, projectId }: Prop
 
 function TemplateEditor({ onClose, projectId }: Omit<Props, 'open'>) {
   const list = useLoad(useCallback(() => listTemplates(projectId), [projectId]))
+  // The server's list is the authority; the local copy covers a failed or slow request.
+  const known = useLoad(getPlaceholders)
+  const placeholders = known.state.status === 'ready' ? known.state.data : PLACEHOLDERS
   const templates = list.state.status === 'ready' ? list.state.data : []
   const names = [...new Set(templates.map((t) => t.name))]
   const [picked, setPicked] = useState<string | null>(null)
@@ -68,6 +72,7 @@ function TemplateEditor({ onClose, projectId }: Omit<Props, 'open'>) {
             projectId={projectId}
             name={name}
             versions={templates.filter((t) => t.name === name)}
+            placeholders={placeholders}
             onSaved={(saved) => {
               setPicked(saved)
               list.reload()
@@ -86,11 +91,19 @@ type VersionProps = {
   name: string | null
   /** Newest first. */
   versions: readonly Template[]
+  placeholders: readonly string[]
   onSaved: (name: string) => void
   onClose: () => void
 }
 
-function VersionEditor({ projectId, name, versions, onSaved, onClose }: VersionProps) {
+function VersionEditor({
+  projectId,
+  name,
+  versions,
+  placeholders,
+  onSaved,
+  onClose,
+}: VersionProps) {
   const toast = useToast()
   // The text starts from the version in use, or the newest one when every version is off.
   const currentId = (versions.find((v) => v.is_active) ?? versions[0])?.id ?? null
@@ -163,7 +176,7 @@ function VersionEditor({ projectId, name, versions, onSaved, onClose }: VersionP
         />
       )}
       <p className="text-caption text-foreground-muted">
-        Placeholders: {PLACEHOLDERS.map((p) => `{{${p}}}`).join('  ')}
+        Placeholders: {placeholders.map((p) => `{{${p}}}`).join('  ')}
       </p>
       {error && (
         <p role="alert" className="text-caption text-danger">

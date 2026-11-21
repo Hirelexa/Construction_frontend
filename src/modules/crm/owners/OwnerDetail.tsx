@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Avatar, Badge, Button, Card, Tabs, Textarea, useToast } from '@shared/components'
+import { Avatar, Badge, Button, Card, Modal, Tabs, Textarea, useToast } from '@shared/components'
 import { ApiError } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import { fmtDayYear, inr } from '@shared/utils/format'
@@ -17,7 +17,7 @@ import {
 } from './api'
 import { Fact } from './controls'
 import CustomerForm from './CustomerForm'
-import { useLoad } from './hooks'
+import { useDocuments, useLoad } from './hooks'
 import {
   BOOKING_STATUS_LABEL,
   BOOKING_STATUS_TONE,
@@ -37,6 +37,8 @@ const TABS = [
 
 /** How long a revealed PAN stays on screen. It is never kept anywhere else. */
 const PAN_VISIBLE_MS = 30_000
+/** The name the server gives an erased customer, shown even if an older copy is on screen. */
+const ERASED = 'Erased customer'
 
 type Props = {
   customerId: string
@@ -65,19 +67,17 @@ export default function OwnerDetail({ customerId, projectId, onCustomer }: Props
 
   const owner = state.data
   const changed = (customer: Customer) => {
-    set({ ...owner, ...customer, units_owned: owner.units_owned })
+    set({ ...owner, ...customer })
     onCustomer(customer)
   }
+  const name = owner.erased ? ERASED : owner.full_name
   const live = owner.units.filter((u) => u.booking_status !== 'cancelled')
 
   return (
-    <Card
-      className="flex flex-col gap-4 lg:sticky lg:top-[78px]"
-      aria-label={`${owner.full_name} details`}
-    >
+    <Card className="flex flex-col gap-4 lg:sticky lg:top-[78px]" aria-label={`${name} details`}>
       <div className="flex flex-col items-center text-center">
-        <Avatar name={owner.full_name} size={64} className="bg-pale text-brand text-[18px]" />
-        <h2 className="mt-2 text-heading">{owner.full_name}</h2>
+        <Avatar name={name} size={64} className="bg-pale text-brand text-[18px]" />
+        <h2 className="mt-2 text-heading">{name}</h2>
         <p className="text-caption text-foreground-muted">
           Added {fmtDayYear(owner.created_at)}
           {owner.is_nri ? ' · NRI' : ''}
@@ -89,7 +89,11 @@ export default function OwnerDetail({ customerId, projectId, onCustomer }: Props
             </Badge>
           ))}
           <Badge tone={KYC_TONE[owner.kyc_status]}>{KYC_LABEL[owner.kyc_status]}</Badge>
-          {owner.archived && <Badge tone="dark">Archived</Badge>}
+          {owner.erased ? (
+            <Badge tone="dark">Erased</Badge>
+          ) : (
+            owner.archived && <Badge tone="dark">Archived</Badge>
+          )}
         </div>
       </div>
 
@@ -102,7 +106,17 @@ export default function OwnerDetail({ customerId, projectId, onCustomer }: Props
         label="Owner sections"
       />
 
-      {tab === 'profile' && <Profile key={owner.id} owner={owner} onChanged={changed} />}
+      {tab === 'profile' && (
+        <Profile
+          key={owner.id}
+          owner={owner}
+          onChanged={changed}
+          onErased={(customer) => {
+            changed(customer)
+            reload() // the documents were deleted with the personal data
+          }}
+        />
+      )}
 
       {tab === 'units' && (
         <ul className="flex flex-col gap-2">
@@ -149,25 +163,51 @@ export default function OwnerDetail({ customerId, projectId, onCustomer }: Props
       )}
 
       {tab === 'documents' && (
-        <OwnerDocuments
-          owner={{ customerId: owner.id }}
-          documents={owner.documents}
-          onChanged={reload}
-        />
+        <CustomerDocuments customerId={owner.id} readOnly={owner.erased} onChanged={reload} />
       )}
     </Card>
+  )
+}
+
+/** The documents tab loads its own pages, so it only asks the server when it is opened. */
+function CustomerDocuments(props: {
+  customerId: string
+  readOnly: boolean
+  onChanged: () => void
+}) {
+  const docs = useDocuments({ customerId: props.customerId })
+  return (
+    <OwnerDocuments
+      owner={{ customerId: props.customerId }}
+      docs={docs}
+      readOnly={props.readOnly}
+      onChanged={props.onChanged}
+    />
   )
 }
 
 function Profile({
   owner,
   onChanged,
+  onErased,
 }: {
   owner: CustomerDetail
   onChanged: (customer: Customer) => void
+  onErased: (customer: Customer) => void
 }) {
   const canEdit = useCan(PERM.edit)
+  const canErase = useCan(PERM.erase)
   const [editing, setEditing] = useState(false)
+  const [erasing, setErasing] = useState(false)
+
+  if (owner.erased) {
+    return (
+      <p className="rounded-card border border-line bg-canvas p-3 text-body text-foreground-muted">
+        This customer's personal data was erased on request. The record stays, read-only, because
+        bookings and the audit log point at it.
+      </p>
+    )
+  }
 
   if (editing) {
     return (
@@ -203,11 +243,26 @@ function Profile({
           <Fact label="Address" value={address} />
         </div>
       </dl>
-      {canEdit && (
+      {(canEdit || (canErase && owner.archived)) && (
         <div className="flex flex-wrap gap-2">
-          {!owner.archived && <Button onClick={() => setEditing(true)}>Edit profile</Button>}
-          <ArchiveButton owner={owner} onChanged={onChanged} />
+          {canEdit && !owner.archived && (
+            <Button onClick={() => setEditing(true)}>Edit profile</Button>
+          )}
+          {canEdit && <ArchiveButton owner={owner} onChanged={onChanged} />}
+          {canErase && owner.archived && (
+            <Button onClick={() => setErasing(true)}>Erase personal data</Button>
+          )}
         </div>
+      )}
+      {erasing && (
+        <EraseDialog
+          owner={owner}
+          onClose={() => setErasing(false)}
+          onErased={(customer) => {
+            setErasing(false)
+            onErased(customer)
+          }}
+        />
       )}
       <p className="text-caption text-foreground-muted">
         Calls and WhatsApp with owners are logged in AI calling, not here.
@@ -224,7 +279,7 @@ function Kyc({ owner, onChanged }: { owner: Customer; onChanged: (c: Customer) =
   const [rejecting, setRejecting] = useState(false)
   const [note, setNote] = useState('')
   const status = owner.kyc_status
-  const live = !owner.archived
+  const live = !owner.archived && !owner.erased
 
   const act = async (action: CustomerAction, done: string, withNote?: string) => {
     setBusy(true)
@@ -403,5 +458,65 @@ function ArchiveButton({
     <Button disabled={busy} onClick={() => void run()}>
       {owner.archived ? 'Restore' : 'Archive'}
     </Button>
+  )
+}
+
+/**
+ * Erasure blanks the personal data and deletes the documents; it cannot be undone. The server
+ * allows it only for an archived customer after the retention period, and says when otherwise.
+ */
+function EraseDialog({
+  owner,
+  onClose,
+  onErased,
+}: {
+  owner: Customer
+  onClose: () => void
+  onErased: (customer: Customer) => void
+}) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const erase = async () => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      const result = await customerAction(owner.id, 'erase', { version: owner.version })
+      toast('Personal data erased')
+      onErased(result.customer)
+    } catch (error) {
+      setProblem(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Erase personal data"
+      subtitle={`${owner.full_name} · this cannot be undone`}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={busy} onClick={() => void erase()}>
+            Erase personal data
+          </Button>
+        </>
+      }
+    >
+      <p className="text-body text-foreground-body">
+        The name, phone numbers, email, address, date of birth, PAN and Aadhaar digits are blanked
+        and the customer's documents are deleted. The record stays as "Erased customer" for the
+        cancelled bookings and the audit log, and can no longer be edited or restored.
+      </p>
+      {problem && (
+        <p role="alert" className="mt-3 text-body text-danger">
+          {problem}
+        </p>
+      )}
+    </Modal>
   )
 }

@@ -27,6 +27,7 @@ const EXTENDED = {
   relationship_manager: 'Meena S',
   possession_date: '2028-12-01',
   parking_slots: ['Basement 1 · bay 12'],
+  lead_source: 'Google Ads',
 }
 
 const booking = (extended: boolean) => ({
@@ -39,6 +40,7 @@ const booking = (extended: boolean) => ({
   unit: {
     id: 'u1',
     number: 'A-0101',
+    tower_id: 't1',
     tower: 'A',
     floor: 1,
     unit_type: '2 BHK',
@@ -94,6 +96,7 @@ const customer = (over: Record<string, unknown> = {}) => ({
   kyc_note: null,
   source_lead_id: null,
   archived: false,
+  erased: false,
   units_owned: 1,
   version: 3,
   created_at: '2026-10-01T10:00:00Z',
@@ -160,6 +163,7 @@ const routes = (extended: boolean, over: Routes = {}): Routes => ({
     },
   },
   [`${P}/bookings/b1/owner-details`]: { body: ownerDetails(extended) },
+  '/documents?booking_id=b1&limit=50': { body: { items: [], next_cursor: null } },
   [CUSTOMERS]: {
     body: {
       items: [{ ...customer(), document_count: 1, unit_numbers: ['A-0101'] }],
@@ -168,6 +172,7 @@ const routes = (extended: boolean, over: Routes = {}): Routes => ({
   },
   [CUSTOMER_STATS]: { body: customerStats },
   '/customers/c1': { body: customerDetail() },
+  '/documents?customer_id=c1&limit=50': { body: { items: [], next_cursor: null } },
   ...over,
 })
 
@@ -214,6 +219,7 @@ describe('Owners bookings', () => {
     expect(screen.getByRole('columnheader', { name: 'Agreement value' })).toBeInTheDocument()
     expect(screen.getByText('₹67,50,000')).toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Stamp duty' })).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Lead source' })).toBeNull()
     expect(screen.queryByText(/Extended fields/)).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'Loan status' })).toBeNull()
     const sorts = within(screen.getByRole('combobox', { name: 'Sort by' }))
@@ -243,12 +249,44 @@ describe('Owners bookings', () => {
     expect(await screen.findByRole('columnheader', { name: 'Stamp duty' })).toBeInTheDocument()
     expect(screen.getByText(/Extended fields/)).toBeInTheDocument()
     expect(screen.getByText('₹4,05,000')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Lead source' })).toBeInTheDocument()
+    expect(screen.getByText('Google Ads')).toBeInTheDocument()
     expect(screen.getByText(/home loans sanctioned/)).toHaveTextContent('1 home loans sanctioned')
     fireEvent.change(screen.getByRole('combobox', { name: 'Loan status' }), {
       target: { value: 'sanctioned' },
     })
     expect(await screen.findByText('No bookings match')).toBeInTheDocument()
     expect(callsTo(calls, `${P}/owner-bookings?loan_status=sanctioned&limit=50`)).toHaveLength(1)
+  })
+
+  it('offers the towers seen on the bookings without Inventory, and exports to Excel', async () => {
+    const { calls } = mockApi(
+      routes(false, {
+        [`${P}/owner-bookings?tower_id=t1&limit=50`]: {
+          body: { items: [booking(false)], next_cursor: null },
+        },
+        [`${P}/owner-bookings/stats?tower_id=t1`]: {
+          body: { total: 1, by_status: { booked: 1 }, by_tower: { A: 1 } },
+        },
+        [`${P}/owner-bookings/export?tower_id=t1&format=xlsx`]: { body: 'xlsx' },
+      }),
+    )
+    renderAt('/owners/bookings')
+    const tower = await screen.findByRole('combobox', { name: 'Tower' })
+    expect(
+      within(tower)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['All towers', 'Tower A'])
+    fireEvent.change(tower, { target: { value: 't1' } })
+    await waitFor(() =>
+      expect(callsTo(calls, `${P}/owner-bookings?tower_id=t1&limit=50`)).toHaveLength(1),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Export/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Excel (.xlsx)' }))
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled())
+    expect(callsTo(calls, `${P}/owner-bookings/export?tower_id=t1&format=xlsx`)).toHaveLength(1)
+    expect(calls.some((c) => c.url.endsWith('/structure'))).toBe(false)
   })
 
   it('opens a booking with its buyers and hides the extended details without permission', async () => {
@@ -362,6 +400,9 @@ describe('Owners bookings', () => {
       routes(false, {
         '/contract-templates?project_id=pid&all_versions=true': { body: [template] },
         '/contract-templates/t1': { body: { ...template, body: 'Sold to {{customer_name}}.' } },
+        '/contract-templates/placeholders': {
+          body: { placeholders: ['customer_name', 'possession_date'] },
+        },
         '/contract-templates': {
           status: 422,
           body: {
@@ -380,6 +421,9 @@ describe('Owners bookings', () => {
     const modal = await screen.findByRole('dialog', { name: 'Contract template' })
     const text = await within(modal).findByLabelText('Template text')
     expect(text).toHaveValue('Sold to {{customer_name}}.')
+    // The server's list, not the local fallback (which has no possession_date).
+    expect(await within(modal).findByText(/\{\{possession_date\}\}/)).toBeInTheDocument()
+    expect(within(modal).queryByText(/\{\{project_name\}\}/)).toBeNull()
     fireEvent.change(text, { target: { value: 'Sold to {{customer_name}}, PAN {{buyer_pan}}.' } })
     fireEvent.click(within(modal).getByRole('button', { name: 'Save as new version' }))
     expect(await within(modal).findByRole('alert')).toHaveTextContent(
@@ -412,7 +456,9 @@ describe('Owners bookings', () => {
 
 describe('Owner directory', () => {
   it('lists owners and opens the first one with profile, units, payments and documents', async () => {
-    mockApi(routes(false))
+    const { calls } = mockApi(
+      routes(false, { '/customers/export?project_id=pid&format=csv': { body: 'csv' } }),
+    )
     renderAt('/owners/directory')
     expect(await screen.findByRole('button', { name: 'Open Asha Rao' })).toBeInTheDocument()
     const panel = await screen.findByLabelText('Asha Rao details')
@@ -426,6 +472,11 @@ describe('Owner directory', () => {
     expect(within(panel).queryByRole('button', { name: 'Reveal' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Add owner/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Send update/ })).toBeNull()
+    expect(within(panel).queryByRole('button', { name: 'Erase personal data' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Export/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'CSV (.csv)' }))
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled())
+    expect(callsTo(calls, '/customers/export?project_id=pid&format=csv')).toHaveLength(1)
   })
 
   it('offers the possible duplicates, then adds the owner anyway with the same key', async () => {
@@ -596,13 +647,19 @@ describe('Owner directory', () => {
     let uploaded = false
     const { calls } = mockApi(
       routes(false, {
-        '/customers/c1': () => ({
-          body: customerDetail({}, [
-            doc('d1', 'pan.pdf', 'pending'),
-            doc('d2', 'address.pdf', 'clean'),
-            ...(uploaded ? [doc('d3', 'photo.png', 'pending')] : []),
-          ]),
+        '/documents?customer_id=c1&limit=50': () => ({
+          body: {
+            items: [
+              ...(uploaded ? [doc('d3', 'photo.png', 'pending')] : []),
+              doc('d1', 'pan.pdf', 'pending'),
+              doc('d2', 'address.pdf', 'clean'),
+            ],
+            next_cursor: 'page-2',
+          },
         }),
+        '/documents?customer_id=c1&cursor=page-2&limit=50': {
+          body: { items: [doc('d0', 'old-passport.pdf', 'clean')], next_cursor: null },
+        },
         '/documents/d2/download': {
           status: 409,
           body: apiError('document_not_ready', 'The file has not passed the virus scan yet.'),
@@ -617,7 +674,7 @@ describe('Owner directory', () => {
     const panel = await screen.findByLabelText('Asha Rao details')
     fireEvent.click(within(panel).getByRole('tab', { name: /Documents/ }))
 
-    expect(within(panel).getByText('Scanning')).toBeInTheDocument()
+    expect(await within(panel).findByText('Scanning')).toBeInTheDocument()
     expect(within(panel).getByRole('button', { name: 'Download pan.pdf' })).toBeDisabled()
     expect(within(panel).getByText(/once the virus scan has passed/)).toBeInTheDocument()
 
@@ -635,6 +692,98 @@ describe('Owner directory', () => {
     expect(form.get('customer_id')).toBe('c1')
     expect(form.get('booking_id')).toBeNull()
     expect((form.get('file') as File).name).toBe('photo.png')
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Load more documents' }))
+    expect(await within(panel).findByText('old-passport.pdf')).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Load more documents' })).toBeNull()
+  })
+
+  it('explains an upload the server refuses for its size or a missing length', async () => {
+    signInWith(['owners:view', 'owners:edit'])
+    let posts = 0
+    mockApi(
+      routes(false, {
+        '/documents': () =>
+          ++posts === 1
+            ? { status: 413, body: apiError('payload_too_large', 'The file is too large.') }
+            : {
+                status: 411,
+                body: apiError('length_required', 'Send the upload with a Content-Length.'),
+              },
+      }),
+    )
+    renderAt('/owners/directory')
+    const panel = await screen.findByLabelText('Asha Rao details')
+    fireEvent.click(within(panel).getByRole('tab', { name: /Documents/ }))
+    const input = await within(panel).findByTestId('file-input')
+    const scan = new File(['%PDF-1.4'], 'scan.pdf', { type: 'application/pdf' })
+
+    fireEvent.change(input, { target: { files: [scan] } })
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'scan.pdf is larger than 10 MB.',
+    )
+    fireEvent.change(input, { target: { files: [scan] } })
+    await waitFor(() =>
+      expect(within(panel).getByRole('alert')).toHaveTextContent(
+        'the browser did not send its size',
+      ),
+    )
+    expect(within(panel).getByText('No documents yet')).toBeInTheDocument()
+  })
+
+  it('erases an archived owner after the retention period, behind a confirmation', async () => {
+    signInWith(['owners:view', 'owners:edit', 'owners:manage_templates'])
+    let erased = false
+    let tries = 0
+    const archived = () =>
+      customer({
+        archived: true,
+        erased,
+        full_name: erased ? 'Erased customer' : 'Asha Rao',
+        phone: erased ? null : '+919876543210',
+        version: erased ? 4 : 3,
+      })
+    const { calls } = mockApi(
+      routes(false, {
+        '/customers/c1': () => ({ body: { ...customerDetail(), ...archived() } }),
+        '/customers/c1/actions': () => {
+          if (++tries === 1) {
+            return {
+              status: 409,
+              body: apiError(
+                'conflict',
+                'The retention period has not ended; erasure is possible from 01 Jan 2034.',
+              ),
+            }
+          }
+          erased = true
+          return { body: { customer: archived() } }
+        },
+      }),
+    )
+    renderAt('/owners/directory')
+    const panel = await screen.findByLabelText('Asha Rao details')
+    expect(within(panel).getByRole('button', { name: 'Restore' })).toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Erase personal data' }))
+    const confirm = screen.getByRole('dialog', { name: 'Erase personal data' })
+    expect(callsTo(calls, '/customers/c1/actions', 'POST')).toHaveLength(0)
+
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Erase personal data' }))
+    expect(await within(confirm).findByRole('alert')).toHaveTextContent(
+      'erasure is possible from 01 Jan 2034',
+    )
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Erase personal data' }))
+
+    const gone = await screen.findByLabelText('Erased customer details')
+    expect(screen.queryByRole('dialog', { name: 'Erase personal data' })).toBeNull()
+    expect(within(gone).getByText(/personal data was erased/)).toBeInTheDocument()
+    for (const name of ['Edit profile', 'Restore', 'Archive', 'Erase personal data']) {
+      expect(within(gone).queryByRole('button', { name })).toBeNull()
+    }
+    expect(bodyOf(callsTo(calls, '/customers/c1/actions', 'POST')[1])).toEqual({
+      action: 'erase',
+      version: 3,
+    })
   })
 
   it('shows the server message when the owners cannot be loaded', async () => {

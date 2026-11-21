@@ -1,7 +1,9 @@
 /**
  * The contract placeholders. The server fills them in when a contract is generated and refuses a
- * template that uses any other name (422), so this list only helps people write a template.
- * Keep it in step with `PLACEHOLDERS` in the backend's app/modules/owners/contracts.py.
+ * template that uses any other name (422), so this list only helps people write a template. The
+ * template editor shows the server's list (`GET /contract-templates/placeholders`); this copy is
+ * the fallback when that request fails. Keep it in step with `PLACEHOLDERS` in the backend's
+ * app/modules/owners/contracts.py.
  */
 export const PLACEHOLDERS = [
   'customer_name',

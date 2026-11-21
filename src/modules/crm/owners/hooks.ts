@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { findProjectId } from '@shared/api/projects'
 import { useCan } from '@shared/auth/useCan'
-import { errorMessage, loadTowers, type Keyset } from './api'
+import { errorMessage, listDocuments, loadTowers, type DocOwner, type Keyset } from './api'
 
 export type LoadState<T> =
   { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T }
@@ -120,3 +120,24 @@ export function useDebounced<T>(value: T, ms = 300): T {
   }, [value, ms])
   return settled
 }
+
+const DOCUMENT_PAGE = 50
+
+/** The documents of a customer or a booking, newest first, with "Load more". */
+export function useDocuments(owner: DocOwner) {
+  const customerId = 'customerId' in owner ? owner.customerId : null
+  const bookingId = 'bookingId' in owner ? owner.bookingId : null
+  return useKeyset(
+    useCallback(
+      (cursor: string | null) =>
+        listDocuments(
+          customerId ? { customerId } : { bookingId: bookingId ?? '' },
+          cursor,
+          DOCUMENT_PAGE,
+        ),
+      [customerId, bookingId],
+    ),
+  )
+}
+
+export type DocumentList = ReturnType<typeof useDocuments>

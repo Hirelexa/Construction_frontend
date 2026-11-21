@@ -21,8 +21,12 @@ export const PERM = {
   revealPan: 'owners:reveal_pan',
   contracts: 'owners:contracts',
   templates: 'owners:manage_templates',
+  /** The "manager" action of the requirements is the template permission on the server. */
+  erase: 'owners:manage_templates',
   notify: 'owners:notify',
 } as const
+
+export type ExportFormat = 'csv' | 'xlsx'
 
 export type KycStatus = 'pending' | 'submitted' | 'verified' | 'rejected'
 export type BookingStatus = 'booked' | 'registered' | 'cancelled'
@@ -67,6 +71,8 @@ export type Customer = {
   kyc_note: string | null
   source_lead_id: string | null
   archived: boolean
+  /** Personal data erased: the record stays (bookings point at it) but is read-only. */
+  erased: boolean
   units_owned: number
   version: number
   created_at: string
@@ -105,6 +111,7 @@ export type Doc = {
   created_at: string
 }
 
+/** `documents` holds the first 100 only; `GET /documents` pages through all of them. */
 export type CustomerDetail = Customer & { units: OwnedUnit[]; documents: Doc[] }
 
 export type CustomerStats = {
@@ -157,13 +164,14 @@ export type PossibleMatch = {
 export type PanOwner = { customer_id: string; full_name: string; pan_last4: string | null }
 
 export type CustomerAction =
-  'submit_kyc' | 'verify_kyc' | 'reject_kyc' | 'archive' | 'restore' | 'reveal_pan'
+  'submit_kyc' | 'verify_kyc' | 'reject_kyc' | 'archive' | 'restore' | 'reveal_pan' | 'erase'
 
 // --- bookings ----------------------------------------------------------------------------------
 
 export type UnitRef = {
   id: string
   number: string
+  tower_id: string
   tower: string
   floor: number
   unit_type: string
@@ -200,6 +208,8 @@ export type ExtendedFields = {
   relationship_manager: string | null
   possession_date: string | null
   parking_slots: string[]
+  /** Read from the booking's lead; not editable here. */
+  lead_source: string | null
 }
 
 /** A list row: the extended keys are there only for people with `owners:view_extended`. */
@@ -246,12 +256,16 @@ export type ContractDetail = Contract & {
 /** `version` is 0 while the details have never been saved. */
 export type Details = ExtendedFields & { version: number }
 
-export type DetailsInput = Partial<Omit<ExtendedFields, 'relationship_manager' | 'parking_slots'>>
+/** What `PATCH .../details` takes: the stored facts, not the ones read from elsewhere. */
+export type DetailsInput = Partial<
+  Omit<ExtendedFields, 'relationship_manager' | 'parking_slots' | 'lead_source'>
+>
 
 export type BookingDetail = {
   booking: OwnerBooking
   parties: Party[]
   contracts: Contract[]
+  /** The first 100 only; `GET /documents` pages through all of them. */
   documents: Doc[]
   /** Absent without `owners:view_extended`. */
   details?: Details
@@ -293,6 +307,17 @@ export const errorText = (error: unknown): string =>
 
 export const isApiError = (error: unknown, code: string): error is ApiError =>
   error instanceof ApiError && error.code === code
+
+/** Why an upload was refused, in words a person can act on. */
+export function uploadErrorMessage(error: unknown, fileName: string): string {
+  if (error instanceof ApiError && (error.status === 413 || error.code === 'payload_too_large')) {
+    return `${fileName} is larger than 10 MB. Scan it at a lower resolution or split it, then upload again.`
+  }
+  if (error instanceof ApiError && (error.status === 411 || error.code === 'length_required')) {
+    return `${fileName} was not accepted because the browser did not send its size. Try again; if it keeps happening, use another browser.`
+  }
+  return `${fileName}: ${errorMessage(error)}`
+}
 
 /** A money string from the server as a number, for display. */
 export const money = (value: string | null | undefined): number | null =>
@@ -369,8 +394,10 @@ export const listCustomers = (f: CustomerFilters, cursor: string | null, limit: 
 export const customerStats = (f: CustomerFilters) =>
   authedFetch<CustomerStats>(`/customers/stats${query(customerParams(f))}`)
 
-export const exportCustomers = (f: CustomerFilters) =>
-  authedFetch<Blob>(`/customers/export${query(customerParams(f))}`, { as: 'blob' })
+export const exportCustomers = (f: CustomerFilters, format: ExportFormat) =>
+  authedFetch<Blob>(`/customers/export${query([...customerParams(f), ['format', format]])}`, {
+    as: 'blob',
+  })
 
 export const getCustomer = (id: string) => authedFetch<CustomerDetail>(`/customers/${id}`)
 
@@ -432,10 +459,14 @@ export const bookingStats = (projectId: string, f: BookingFilters) =>
     `${projectPath(projectId)}/owner-bookings/stats${query(bookingParams(f, false))}`,
   )
 
-export const exportBookings = (projectId: string, f: BookingFilters) =>
-  authedFetch<Blob>(`${projectPath(projectId)}/owner-bookings/export${query(bookingParams(f))}`, {
-    as: 'blob',
-  })
+export const exportBookings = (projectId: string, f: BookingFilters, format: ExportFormat) =>
+  authedFetch<Blob>(
+    `${projectPath(projectId)}/owner-bookings/export${query([
+      ...bookingParams(f),
+      ['format', format],
+    ])}`,
+    { as: 'blob' },
+  )
 
 export const getBookingDetail = (projectId: string, bookingId: string) =>
   authedFetch<BookingDetail>(`${projectPath(projectId)}/bookings/${bookingId}/owner-details`)
@@ -469,11 +500,14 @@ export const loadTowers = async (projectId: string) =>
 
 export type DocOwner = { customerId: string } | { bookingId: string }
 
-export const listDocuments = (owner: DocOwner) =>
-  authedFetch<Doc[]>(
+/** A customer's or a booking's documents, newest first, a page at a time. */
+export const listDocuments = (owner: DocOwner, cursor: string | null, limit: number) =>
+  authedFetch<Keyset<Doc>>(
     `/documents${query([
       ['customer_id', 'customerId' in owner ? owner.customerId : undefined],
       ['booking_id', 'bookingId' in owner ? owner.bookingId : undefined],
+      ['cursor', cursor],
+      ['limit', limit],
     ])}`,
   )
 
@@ -514,6 +548,10 @@ export const listTemplates = (projectId: string) =>
   )
 
 export const getTemplate = (id: string) => authedFetch<TemplateDetail>(`/contract-templates/${id}`)
+
+/** The placeholders a template may use, as the server knows them. */
+export const getPlaceholders = async () =>
+  (await authedFetch<{ placeholders: string[] }>('/contract-templates/placeholders')).placeholders
 
 /** Saves a new version and makes it the active one. Unknown placeholders are a 422. */
 export const saveTemplate = (projectId: string, name: string, body: string) =>

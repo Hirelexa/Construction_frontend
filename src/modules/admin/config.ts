@@ -85,7 +85,7 @@ export const MODULES: ModuleDef[] = [
       {
         id: 'manage_templates',
         label: 'Manage contract templates',
-        hint: 'New versions; regenerate signed contracts',
+        hint: 'Also: regenerate signed contracts, erase personal data',
       },
       { id: 'notify', label: 'Send updates to owners', hint: 'Progress notices' },
     ],
