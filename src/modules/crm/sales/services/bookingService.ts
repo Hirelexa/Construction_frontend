@@ -2,6 +2,7 @@ import { nowIso } from '../format'
 import type { Db } from '../seed'
 import { mutate, uid } from '../store'
 import type { Booking } from '../types'
+import { pushBooking } from '../liveLeads'
 import { logActivity, userName } from './activityService'
 import { leadFullName } from './leadService'
 
@@ -13,6 +14,7 @@ export function initiateBooking(actor: string, opportunityId: string, unitNumber
   return mutate((db) => {
     const opp = db.opportunities.find((o) => o.id === opportunityId)!
     const lead = db.leads.find((l) => l.id === opp.leadId)!
+    void pushBooking(lead.id, unitNumber)
     const booking: Booking = {
       id: uid(db, 'b'),
       unitNumber,
