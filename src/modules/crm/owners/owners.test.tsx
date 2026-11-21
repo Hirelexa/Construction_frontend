@@ -285,6 +285,36 @@ describe('Owners bookings', () => {
     })
   })
 
+  it('replaces the buyers as one set with exactly one primary buyer', async () => {
+    signInWith(['owners:view', 'owners:edit'])
+    const { calls } = mockApi(
+      routes(false, {
+        [`${P}/bookings/b1/parties`]: {
+          body: [party('c1', 'Asha Rao', 'co_owner'), party('c2', 'Ravi Rao', 'primary')],
+        },
+      }),
+    )
+    renderAt('/owners/bookings?booking=b1')
+    const drawer = await screen.findByRole('dialog', { name: 'Booking #1001 · Asha Rao' })
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Change buyers' }))
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Remove Asha Rao' }))
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save buyers' }))
+    expect(within(drawer).getByRole('alert')).toHaveTextContent('exactly one primary buyer')
+    expect(callsTo(calls, `${P}/bookings/b1/parties`, 'PUT')).toHaveLength(0)
+
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Change buyers' }))
+    fireEvent.click(within(drawer).getByRole('radio', { name: 'Ravi Rao is the primary buyer' }))
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save buyers' }))
+    expect(await screen.findByText('Buyers saved')).toBeInTheDocument()
+    expect(bodyOf(callsTo(calls, `${P}/bookings/b1/parties`, 'PUT')[0])).toEqual({
+      parties: [
+        { customer_id: 'c1', role: 'co_owner', share_percent: '50.00' },
+        { customer_id: 'c2', role: 'primary', share_percent: '50.00' },
+      ],
+    })
+  })
+
   it('generates a contract, shows the filled text and downloads two copies', async () => {
     signInWith(['owners:view', 'owners:contracts'])
     const contract = {
@@ -451,6 +481,7 @@ describe('Owner directory', () => {
       allow_duplicates: false,
     })
     expect(bodyOf(second)).toMatchObject({ allow_duplicates: true })
+    expect(headerOf(first, 'Idempotency-Key')).toMatch(/^[A-Za-z0-9_-]{8,60}$/)
     expect(headerOf(second, 'Idempotency-Key')).toBe(headerOf(first, 'Idempotency-Key'))
     expect(await screen.findByLabelText('Kiran Rao details')).toBeInTheDocument()
   })
