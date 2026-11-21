@@ -24,6 +24,13 @@ export function fmtDayTime(iso: string): string {
   return `${fmtDay(iso)}, ${hh}:${String(mi).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 
+/** `2026-11-20T09:15:00Z` -> local `2026-11-20T14:45`, the format `fmtDayTime` expects. */
+export function toLocalMinute(iso: string): string {
+  const d = new Date(iso)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 export const monthKey = (iso: string): string => iso.slice(0, 7)
 export const monthLabel = (key: string): string => MONTHS[Number(key.slice(5, 7)) - 1]
 

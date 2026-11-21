@@ -1,73 +1,125 @@
+import { useEffect, useState } from 'react'
 import { Button, Modal, useToast } from '@shared/components'
-import { openUnitsForBooking } from '@shared/data/store'
-import { unitPrice } from '@shared/data/selectors'
-import type { Unit } from '@shared/data/types'
 import { inrShort } from '@shared/utils/format'
+import { loadPriceList, transition, type ApiTower, type PriceRow, type Unit } from './api'
+import { errorMessage } from './useInventory'
 
-type Props = { open: boolean; onClose: () => void; units: readonly Unit[] }
+type PriceListProps = {
+  open: boolean
+  onClose: () => void
+  projectId: string
+  projectName: string
+  towers: readonly ApiTower[]
+}
 
-/** Price list: from-price per tower and type, plus the rate per sq ft. */
-export function PriceListModal({ open, onClose, units }: Props) {
-  const rows = ['A', 'B', 'C'].flatMap((tower) =>
-    (['2 BHK', '3 BHK'] as const).map((type) => {
-      const mine = units.filter((u) => u.tower === tower && u.type === type)
-      const prices = mine.map(unitPrice)
-      return {
-        key: `${tower}-${type}`,
-        tower,
-        type,
-        count: mine.length,
-        rate: mine[0]?.rate ?? 0,
-        saleable: mine[0]?.saleable ?? 0,
-        from: prices.length ? Math.min(...prices) : 0,
-        to: prices.length ? Math.max(...prices) : 0,
-      }
-    }),
-  )
+const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`
+
+/** Price list: from-price per tower and type, plus the rate per sq ft. Loaded when opened. */
+export function PriceListModal({ open, onClose, projectId, projectName, towers }: PriceListProps) {
+  const [rows, setRows] = useState<PriceRow[] | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    loadPriceList(projectId, [...towers])
+      .then((r) => {
+        if (live) setRows(r)
+      })
+      .catch((error: unknown) => {
+        if (live) setFailed(errorMessage(error))
+      })
+    return () => {
+      live = false
+    }
+  }, [open, projectId, towers])
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       title="Price list"
-      subtitle="Cedar · all-inclusive of floor rise and view charges"
+      subtitle={`${projectName} · all-inclusive of floor rise and view charges`}
       className="max-w-[640px]"
     >
-      <table className="w-full text-left text-body">
-        <thead>
-          <tr className="text-label uppercase text-foreground-muted">
-            {['Tower', 'Type', 'Flats', 'Saleable', 'Rate / sq ft', 'Price range'].map((h) => (
-              <th key={h} className="border-b border-line px-2 py-2 font-medium">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.key} className="border-b border-line">
-              <td className="px-2 py-2">Tower {r.tower}</td>
-              <td className="px-2 py-2">{r.type}</td>
-              <td className="px-2 py-2">{r.count}</td>
-              <td className="px-2 py-2">{r.saleable.toLocaleString('en-IN')} sq ft</td>
-              <td className="px-2 py-2">₹{r.rate.toLocaleString('en-IN')}</td>
-              <td className="px-2 py-2">
-                {inrShort(r.from)} – {inrShort(r.to)}
-              </td>
+      {failed ? (
+        <p className="text-body text-foreground-muted">{failed}</p>
+      ) : rows === null ? (
+        <p role="status" className="text-body text-foreground-muted">
+          Loading prices…
+        </p>
+      ) : (
+        <table className="w-full text-left text-body">
+          <thead>
+            <tr className="text-label uppercase text-foreground-muted">
+              {['Tower', 'Type', 'Flats', 'Saleable', 'Rate / sq ft', 'Price range'].map((h) => (
+                <th key={h} className="border-b border-line px-2 py-2 font-medium">
+                  {h}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} className="border-b border-line">
+                <td className="px-2 py-2">Tower {r.tower}</td>
+                <td className="px-2 py-2">{r.type}</td>
+                <td className="px-2 py-2">{r.count}</td>
+                <td className="px-2 py-2">{r.saleable.toLocaleString('en-IN')} sq ft</td>
+                <td className="px-2 py-2">
+                  {r.rateFrom === r.rateTo
+                    ? rupees(r.rateFrom)
+                    : `${rupees(r.rateFrom)} – ${rupees(r.rateTo)}`}
+                </td>
+                <td className="px-2 py-2">
+                  {inrShort(r.from)} – {inrShort(r.to)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </Modal>
   )
 }
 
+type OpenProps = {
+  open: boolean
+  onClose: () => void
+  projectId: string
+  units: readonly Unit[]
+  towers: readonly ApiTower[]
+  reload: () => Promise<void>
+}
+
 /** Bulk action: release every not-yet-released flat to Sales. */
-export function OpenUnitsModal({ open, onClose, units }: Props) {
+export function OpenUnitsModal({ open, onClose, projectId, units, towers, reload }: OpenProps) {
   const toast = useToast()
+  const [busy, setBusy] = useState(false)
   const pending = units.filter((u) => u.status === 'not_released')
-  const byTower = ['A', 'B', 'C'].map(
-    (t) => [t, pending.filter((u) => u.tower === t).length] as const,
+  const byTower = towers.map(
+    (t) => [t.name, pending.filter((u) => u.towerId === t.id).length] as const,
   )
+
+  const run = async () => {
+    setBusy(true)
+    try {
+      // The server picks the flats with the same filter, so it opens exactly what was counted.
+      const result = await transition(projectId, 'open', { status: ['not_released'] })
+      toast(
+        result.skipped > 0
+          ? `${result.changed} flats opened, ${result.skipped} skipped: ${result.firstReason}`
+          : `${result.changed} flats opened for booking`,
+      )
+      onClose()
+      await reload()
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <Modal
       open={open}
@@ -79,12 +131,8 @@ export function OpenUnitsModal({ open, onClose, units }: Props) {
           <Button onClick={onClose}>Cancel</Button>
           <Button
             variant="primary"
-            disabled={pending.length === 0}
-            onClick={() => {
-              const n = openUnitsForBooking(pending.map((u) => u.id))
-              toast(`${n} flats opened for booking`)
-              onClose()
-            }}
+            disabled={pending.length === 0 || busy}
+            onClick={() => void run()}
           >
             Open {pending.length} flats
           </Button>
@@ -97,9 +145,9 @@ export function OpenUnitsModal({ open, onClose, units }: Props) {
           : `${pending.length} flats are not released yet:`}
       </p>
       <ul className="mt-2 text-body text-foreground-muted">
-        {byTower.map(([t, n]) => (
-          <li key={t}>
-            Tower {t}: {n} flats
+        {byTower.map(([name, n]) => (
+          <li key={name}>
+            Tower {name}: {n} flats
           </li>
         ))}
       </ul>

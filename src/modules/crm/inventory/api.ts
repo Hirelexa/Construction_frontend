@@ -1,0 +1,282 @@
+/**
+ * The Inventory page's connection to the backend (`/projects/{id}/...`, see the backend's
+ * docs/INVENTORY_REQUIREMENTS.md). Money and areas arrive as strings so nothing is rounded on the
+ * wire; they are turned into numbers here, once, for display only. The server computes every price.
+ */
+import { authedFetch } from '@shared/auth/authedFetch'
+import type { UnitStatus } from '@shared/data/types'
+
+type Page<T> = { items: T[]; total: number; limit: number; offset: number }
+
+export type ApiTower = { id: string; name: string; floors: number; sort_order: number }
+export type ApiUnitType = { id: string; name: string; bedrooms: number | null; sort_order: number }
+export type ApiArea = { id: string; name: string; sort_order: number }
+export type ApiStructure = {
+  towers: ApiTower[]
+  unit_types: ApiUnitType[]
+  parking_areas: ApiArea[]
+}
+
+type ApiUnitGrid = {
+  id: string
+  number: string
+  tower_id: string
+  unit_type_id: string
+  floor: number
+  position: number
+  facing: string
+  status: UnitStatus
+  saleable_area: string
+  price: string
+}
+type ApiUnitFull = ApiUnitGrid & {
+  tower_name: string
+  unit_type_name: string
+  view_label: string | null
+  carpet_area: string
+  base_rate: string
+  floor_rise_amount: string
+  view_charge_amount: string
+  version: number
+}
+type ApiSlot = {
+  id: string
+  area_id: string
+  area_name: string
+  bay_number: number
+  status: 'free' | 'allotted' | 'separate_sale'
+  unit_id: string | null
+  unit_number: string | null
+  sale_price: string | null
+  version: number
+}
+type ApiUnitDetail = ApiUnitFull & {
+  price_breakup: { base: string; floor_rise: string; view_charge: string; total: string }
+  parking_slots: ApiSlot[]
+  hold: { id: string; held_by_label: string; note: string | null; expires_at: string } | null
+  server_time: string
+}
+type ApiStats = { total: number; rows: { key: string; label: string; count: number }[] }
+type ApiProject = { id: string; name: string }
+type ApiTransition = {
+  action: string
+  changed: number
+  skipped: number
+  skipped_units: { id: string; number: string | null; reason: string }[]
+}
+
+/** A flat as the grid, the list and the selection panel need it. */
+export type Unit = {
+  id: string
+  number: string
+  towerId: string
+  typeId: string
+  type: string
+  floor: number
+  position: number
+  facing: string
+  status: UnitStatus
+  saleable: number
+  price: number
+}
+
+export type Slot = {
+  id: string
+  areaId: string
+  area: string
+  bay: number
+  status: ApiSlot['status']
+  unitId: string | null
+  unitNumber: string | null
+}
+
+export type UnitDetail = {
+  carpet: number
+  saleable: number
+  rate: number
+  view: string | null
+  breakup: { base: number; floorRise: number; viewCharge: number; total: number }
+  heldBy: string | null
+  holdUntil: string | null
+  parking: string[]
+}
+
+export type Inventory = {
+  projectId: string
+  structure: ApiStructure
+  units: Unit[]
+  slots: Slot[]
+  /** Counts per status for the whole project, from the server's grouped query. */
+  counts: Record<UnitStatus, number>
+}
+
+const num = (value: string): number => Number(value)
+
+/** Every page of a list endpoint, in order. Bounded by the server's own page cap. */
+async function allPages<T>(path: string, limit: number): Promise<T[]> {
+  const items: T[] = []
+  for (;;) {
+    const joiner = path.includes('?') ? '&' : '?'
+    const page = await authedFetch<Page<T>>(`${path}${joiner}limit=${limit}&offset=${items.length}`)
+    items.push(...page.items)
+    if (page.items.length === 0 || items.length >= page.total) return items
+  }
+}
+
+/** The backend project whose name matches the selected one, or null. */
+export async function findProjectId(name: string): Promise<string | null> {
+  const projects = await allPages<ApiProject>('/projects', 100)
+  const wanted = name.trim().toLowerCase()
+  return projects.find((p) => p.name.trim().toLowerCase() === wanted)?.id ?? null
+}
+
+const EMPTY_COUNTS: Record<UnitStatus, number> = {
+  not_released: 0,
+  open: 0,
+  hold: 0,
+  booked: 0,
+  registered: 0,
+}
+
+export async function loadInventory(projectId: string): Promise<Inventory> {
+  const base = `/projects/${projectId}`
+  const [structure, grid, slots, stats] = await Promise.all([
+    authedFetch<ApiStructure>(`${base}/structure`),
+    allPages<ApiUnitGrid>(`${base}/units?view=grid`, 1000),
+    allPages<ApiSlot>(`${base}/parking-slots`, 100),
+    authedFetch<ApiStats>(`${base}/units/stats?group_by=status`),
+  ])
+  const typeName = new Map(structure.unit_types.map((t) => [t.id, t.name]))
+  const counts = { ...EMPTY_COUNTS }
+  for (const row of stats.rows) {
+    if (row.key in counts) counts[row.key as UnitStatus] = row.count
+  }
+  return {
+    projectId,
+    structure,
+    counts,
+    units: grid.map((u) => ({
+      id: u.id,
+      number: u.number,
+      towerId: u.tower_id,
+      typeId: u.unit_type_id,
+      type: typeName.get(u.unit_type_id) ?? '',
+      floor: u.floor,
+      position: u.position,
+      facing: u.facing,
+      status: u.status,
+      saleable: num(u.saleable_area),
+      price: num(u.price),
+    })),
+    slots: slots.map(toSlot),
+  }
+}
+
+const toSlot = (s: ApiSlot): Slot => ({
+  id: s.id,
+  areaId: s.area_id,
+  area: s.area_name,
+  bay: s.bay_number,
+  status: s.status,
+  unitId: s.unit_id,
+  unitNumber: s.unit_number,
+})
+
+export async function loadUnitDetail(projectId: string, unitId: string): Promise<UnitDetail> {
+  const d = await authedFetch<ApiUnitDetail>(`/projects/${projectId}/units/${unitId}`)
+  return {
+    carpet: num(d.carpet_area),
+    saleable: num(d.saleable_area),
+    rate: num(d.base_rate),
+    view: d.view_label,
+    breakup: {
+      base: num(d.price_breakup.base),
+      floorRise: num(d.price_breakup.floor_rise),
+      viewCharge: num(d.price_breakup.view_charge),
+      total: num(d.price_breakup.total),
+    },
+    heldBy: d.hold?.held_by_label ?? null,
+    holdUntil: d.hold?.expires_at ?? null,
+    parking: d.parking_slots.map((s) => `${s.area_name} · bay ${s.bay_number}`),
+  }
+}
+
+export type PriceRow = {
+  key: string
+  tower: string
+  type: string
+  count: number
+  saleable: number
+  rateFrom: number
+  rateTo: number
+  from: number
+  to: number
+}
+
+/** The price list: every flat's full pricing, grouped by tower and type. */
+export async function loadPriceList(projectId: string, towers: ApiTower[]): Promise<PriceRow[]> {
+  const units = await allPages<ApiUnitFull>(`/projects/${projectId}/units?view=full`, 100)
+  const order = new Map(towers.map((t, i) => [t.id, i]))
+  const rows = new Map<string, PriceRow>()
+  for (const u of units) {
+    const key = `${u.tower_id}|${u.unit_type_id}`
+    const price = num(u.price)
+    const rate = num(u.base_rate)
+    const row = rows.get(key)
+    if (row) {
+      row.count += 1
+      row.rateFrom = Math.min(row.rateFrom, rate)
+      row.rateTo = Math.max(row.rateTo, rate)
+      row.from = Math.min(row.from, price)
+      row.to = Math.max(row.to, price)
+    } else {
+      rows.set(key, {
+        key,
+        tower: u.tower_name,
+        type: u.unit_type_name,
+        count: 1,
+        saleable: num(u.saleable_area),
+        rateFrom: rate,
+        rateTo: rate,
+        from: price,
+        to: price,
+      })
+    }
+  }
+  return [...rows.entries()]
+    .sort(
+      ([a], [b]) =>
+        (order.get(a.split('|')[0]) ?? 0) - (order.get(b.split('|')[0]) ?? 0) || a.localeCompare(b),
+    )
+    .map(([, row]) => row)
+}
+
+export type Action = 'open' | 'hold_back' | 'hold' | 'release' | 'extend'
+
+export type TransitionOutcome = {
+  changed: number
+  skipped: number
+  /** Why the first skipped flat could not move, when any were skipped. */
+  firstReason: string | null
+}
+
+/** The only way to change a status. One flat or many go through the same server code. */
+export async function transition(
+  projectId: string,
+  action: Action,
+  target: { unitIds: string[] } | { status: UnitStatus[] },
+): Promise<TransitionOutcome> {
+  const body =
+    'unitIds' in target
+      ? { action, unit_ids: target.unitIds }
+      : { action, filters: { status: target.status } }
+  const result = await authedFetch<ApiTransition>(`/projects/${projectId}/units/transitions`, {
+    method: 'POST',
+    body,
+  })
+  return {
+    changed: result.changed,
+    skipped: result.skipped,
+    firstReason: result.skipped_units[0]?.reason ?? null,
+  }
+}

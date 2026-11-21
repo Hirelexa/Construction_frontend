@@ -22,24 +22,6 @@ beforeEach(() => {
   setRole('admin')
 })
 
-describe('Inventory', () => {
-  it('lists flats by status and toggles a flat open for booking', () => {
-    renderAt('/inventory?unit=A-0904')
-    expect(screen.getByRole('heading', { name: 'Units for sale' })).toBeInTheDocument()
-    const toggle = screen.getByRole('switch', { name: 'Open for booking' })
-    expect(toggle).toBeChecked()
-    fireEvent.click(toggle)
-    expect(screen.getByRole('switch', { name: 'Open for booking' })).not.toBeChecked()
-    expect(screen.getByRole('button', { name: 'Book this flat' })).toBeDisabled()
-  })
-
-  it('switches to the list view', () => {
-    renderAt('/inventory')
-    fireEvent.click(screen.getAllByRole('button', { name: 'List' })[0])
-    expect(screen.getByRole('columnheader', { name: 'Parking' })).toBeInTheDocument()
-  })
-})
-
 describe('Marketing', () => {
   it('shows a card per channel with leads, spend and cost per lead', () => {
     renderAt('/marketing')

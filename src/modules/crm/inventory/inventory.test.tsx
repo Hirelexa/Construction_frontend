@@ -1,0 +1,256 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import App from '../../../app/App'
+import AppProviders from '../../../app/AppProviders'
+import { startSession } from '../../../shared/auth/session'
+import { resetProject } from '../../../shared/project/project'
+import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
+
+const P = '/projects/pid'
+const PROJECTS = '/projects?limit=100&offset=0'
+const STATUS: Record<string, string> = {}
+
+const row = (id: string, number: string, floor: number, position: number) => ({
+  id,
+  number,
+  tower_id: 't1',
+  unit_type_id: 'k1',
+  floor,
+  position,
+  facing: 'East',
+  status: STATUS[id],
+  saleable_area: '1100.00',
+  price: '6750000.00',
+})
+const grid = () => ({
+  items: [row('u1', 'A-0101', 1, 1), row('u2', 'A-0102', 1, 2), row('u3', 'A-0201', 2, 1)],
+  total: 3,
+  limit: 1000,
+  offset: 0,
+})
+const detail = (id: string) => ({
+  ...grid().items.find((u) => u.id === id),
+  tower_name: 'A',
+  unit_type_name: '2 BHK',
+  view_label: 'Garden',
+  carpet_area: '900.00',
+  base_rate: '6000.00',
+  floor_rise_amount: '100000.00',
+  view_charge_amount: '50000.00',
+  version: 1,
+  price_breakup: {
+    base: '6600000.00',
+    floor_rise: '100000.00',
+    view_charge: '50000.00',
+    total: '6750000.00',
+  },
+  parking_slots: [
+    { area_name: 'Basement 1', bay_number: 1, id: 's1', area_id: 'a1', status: 'allotted' },
+  ].filter(() => id === 'u1'),
+  hold:
+    id === 'u3'
+      ? {
+          id: 'h1',
+          held_by_label: 'Sia Sales',
+          note: null,
+          expires_at: '2026-11-22T09:30:00Z',
+          extended: false,
+        }
+      : null,
+  server_time: '2026-11-20T09:30:00Z',
+})
+const stats = () => ({
+  group_by: 'status',
+  total: 3,
+  rows: ['not_released', 'open', 'hold', 'booked', 'registered'].map((key) => ({
+    key,
+    label: key,
+    count: Object.values(STATUS).filter((s) => s === key).length,
+  })),
+})
+const slot = (id: string, bay: number, unit: string | null) => ({
+  id,
+  area_id: 'a1',
+  area_name: 'Basement 1',
+  bay_number: bay,
+  status: unit ? 'allotted' : 'free',
+  unit_id: unit ? 'u1' : null,
+  unit_number: unit,
+  sale_price: null,
+  version: 1,
+})
+const done = (action: string) => ({
+  body: { action, changed: 1, skipped: 0, changed_units: [], skipped_units: [] },
+})
+
+type Routes = NonNullable<Parameters<typeof mockApi>[0]>
+const routes = (over: Routes = {}): Routes => ({
+  [PROJECTS]: { body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 } },
+  [`${P}/structure`]: {
+    body: {
+      towers: [{ id: 't1', name: 'A', floors: 2, sort_order: 0 }],
+      unit_types: [{ id: 'k1', name: '2 BHK', bedrooms: 2, sort_order: 0 }],
+      parking_areas: [{ id: 'a1', name: 'Basement 1', sort_order: 0 }],
+    },
+  },
+  [`${P}/units?view=grid&limit=1000&offset=0`]: () => ({ body: grid() }),
+  [`${P}/parking-slots?limit=100&offset=0`]: {
+    body: {
+      items: [slot('s1', 1, 'A-0101'), slot('s2', 2, null)],
+      total: 2,
+      limit: 100,
+      offset: 0,
+    },
+  },
+  [`${P}/units/stats?group_by=status`]: () => ({ body: stats() }),
+  [`${P}/units/u1`]: () => ({ body: detail('u1') }),
+  [`${P}/units/u2`]: () => ({ body: detail('u2') }),
+  [`${P}/units/u3`]: () => ({ body: detail('u3') }),
+  ...over,
+})
+
+const transitions = (calls: Call[]) => calls.filter((c) => c.url.endsWith('/units/transitions'))
+
+function renderAt(path: string) {
+  window.history.pushState({}, '', path)
+  return render(
+    <AppProviders>
+      <App />
+    </AppProviders>,
+  )
+}
+
+const signInWith = (permissions: string[]) =>
+  startSession(
+    {
+      id: 'u1',
+      name: 'Praveena K',
+      email: 'praveena@example.com',
+      roleLabel: 'Administrator',
+      organization: 'Demo Constructions',
+      projects: 'All projects',
+      permissions,
+    },
+    'test-access-token',
+    900,
+  )
+
+beforeEach(() => {
+  Object.assign(STATUS, { u1: 'open', u2: 'not_released', u3: 'hold' })
+  window.localStorage.clear()
+  resetProject()
+  signInWith(['inventory:view', 'inventory:open', 'inventory:hold'])
+})
+
+describe('Inventory page', () => {
+  it('shows the flats, the parking and the price breakup from the server', async () => {
+    mockApi(routes())
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'A-0102 Not released' })).toBeInTheDocument()
+    expect(await screen.findByText('₹67,50,000')).toBeInTheDocument()
+    expect(await screen.findByText('Comes with parking Basement 1 · bay 1')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Open for booking' })).toBeChecked()
+  })
+
+  it('holds a flat back with a transition, then shows the new status', async () => {
+    const { calls } = mockApi(
+      routes({
+        [`${P}/units/transitions`]: () => {
+          STATUS.u1 = 'not_released'
+          return done('hold_back')
+        },
+      }),
+    )
+    renderAt('/inventory?unit=A-0101')
+    fireEvent.click(await screen.findByRole('switch', { name: 'Open for booking' }))
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Open for booking' })).not.toBeChecked(),
+    )
+    expect(bodyOf(transitions(calls)[0])).toEqual({ action: 'hold_back', unit_ids: ['u1'] })
+  })
+
+  it('shows who holds a flat and lets the holder release it', async () => {
+    const { calls } = mockApi(
+      routes({
+        [`${P}/units/transitions`]: () => {
+          STATUS.u3 = 'open'
+          return done('release')
+        },
+      }),
+    )
+    renderAt('/inventory?unit=A-0201')
+    expect(await screen.findByText(/Held by Sia Sales until/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Release hold' }))
+    expect(await screen.findByRole('button', { name: 'Hold this flat' })).toBeInTheDocument()
+    expect(bodyOf(transitions(calls)[0])).toEqual({ action: 'release', unit_ids: ['u3'] })
+  })
+
+  it('tells the person when the server refuses, and changes nothing', async () => {
+    mockApi(
+      routes({
+        [`${P}/units/transitions`]: {
+          status: 409,
+          body: apiError('conflict', 'Another user already holds this flat.'),
+        },
+      }),
+    )
+    renderAt('/inventory?unit=A-0101')
+    fireEvent.click(await screen.findByRole('button', { name: 'Hold this flat' }))
+    expect(await screen.findByText('Another user already holds this flat.')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Open for booking' })).toBeChecked()
+  })
+
+  it('does not offer changes without the permissions', async () => {
+    signInWith(['inventory:view'])
+    mockApi(routes())
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByRole('switch', { name: 'Open for booking' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Hold this flat' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Open units for booking/ })).toBeDisabled()
+  })
+
+  it('opens every unreleased flat with one bulk transition', async () => {
+    const { calls } = mockApi(
+      routes({
+        [`${P}/units/transitions`]: () => {
+          STATUS.u2 = 'open'
+          return done('open')
+        },
+      }),
+    )
+    renderAt('/inventory')
+    fireEvent.click(await screen.findByRole('button', { name: /Open units for booking/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Tower A: 1 flats')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open 1 flats' }))
+    expect(await screen.findByText('1 flats opened for booking')).toBeInTheDocument()
+    expect(bodyOf(transitions(calls)[0])).toEqual({
+      action: 'open',
+      filters: { status: ['not_released'] },
+    })
+  })
+
+  it('lists the flats with their parking in the list view', async () => {
+    mockApi(routes())
+    renderAt('/inventory')
+    await screen.findByRole('heading', { name: 'Tower elevations' })
+    fireEvent.click(screen.getAllByRole('button', { name: 'List' })[0])
+    expect(screen.getByRole('columnheader', { name: 'Parking' })).toBeInTheDocument()
+    expect(screen.getByText('Basement 1 · 1')).toBeInTheDocument()
+  })
+
+  it('says so when the project does not exist in the backend', async () => {
+    mockApi({ [PROJECTS]: { body: { items: [], total: 0, limit: 100, offset: 0 } } })
+    renderAt('/inventory')
+    expect(await screen.findByText('Cedar is not set up in the backend yet')).toBeInTheDocument()
+  })
+
+  it('shows the server message when loading fails', async () => {
+    mockApi({
+      [PROJECTS]: { status: 500, body: apiError('server_error', 'The database is down.') },
+    })
+    renderAt('/inventory')
+    expect(await screen.findByText('The database is down.')).toBeInTheDocument()
+  })
+})
