@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
 import { Bell, ChevronDown, Search } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Input, MenuItem, Modal, Popover } from '../components'
+import { allPages } from '../api/projects'
 import { useDataset } from '../data/store'
-import { financeTotals, invoiceViews, reconSummary } from '../data/selectors'
-import { PROJECTS, setProject, useProject } from '../project/project'
+import { setProject, setProjects, useProject, useProjects } from '../project/project'
 import { cn } from '../utils/cn'
 import { railItems } from './navigation'
 import BrandMark, { PRODUCT_NAME } from './BrandMark'
 import UserMenu from './UserMenu'
+import { useAlerts } from './alerts'
 
 const PAGES: readonly [string, string][] = [
   ['Dashboard', '/dashboard'],
@@ -86,24 +87,9 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
   )
 }
 
-function Notifications() {
-  const d = useDataset()
+function Notifications({ projectId }: { projectId: string }) {
   const navigate = useNavigate()
-  const totals = financeTotals(invoiceViews(d))
-  const recon = reconSummary(d)
-  const newLeads = d.leads.filter(
-    (l) => l.arrivedAt.slice(0, 10) >= d.today && !l.duplicateOf,
-  ).length
-  const items: [string, string, string][] = [
-    [`${totals.overdueCount} invoices are overdue`, 'Open Finance', '/finance/invoices'],
-    [`${recon.toReview} bank lines need review`, 'Open Reconciliation', '/finance/reconciliation'],
-    [
-      `${d.units.filter((u) => u.status === 'hold').length} units are on hold`,
-      'Open Inventory',
-      '/inventory',
-    ],
-    [`${newLeads} new leads today`, 'Open Marketing', '/marketing'],
-  ]
+  const alerts = useAlerts(projectId)
   return (
     <Popover
       align="right"
@@ -117,28 +103,56 @@ function Notifications() {
           className="relative flex h-[38px] w-[38px] items-center justify-center rounded-control border border-line text-foreground-body hover:bg-hover"
         >
           <Bell size={17} />
-          <span className="absolute top-[8px] right-[9px] h-[7px] w-[7px] rounded-full bg-danger" />
+          {alerts.length > 0 && (
+            <span className="absolute top-[8px] right-[9px] h-[7px] w-[7px] rounded-full bg-danger" />
+          )}
         </button>
       )}
     >
       {(close) =>
-        items.map(([title, hint, to]) => (
-          <MenuItem key={title} onClick={() => (close(), navigate(to))}>
-            <span className="block">
-              <span className="block text-body text-foreground-ink">{title}</span>
-              <span className="block text-caption text-foreground-muted">{hint}</span>
-            </span>
-          </MenuItem>
-        ))
+        alerts.length === 0 ? (
+          <p className="px-[10px] py-2 text-body text-foreground-muted">You are all caught up.</p>
+        ) : (
+          alerts.map((a) => (
+            <MenuItem key={a.title} onClick={() => (close(), navigate(a.to))}>
+              <span className="block">
+                <span className="block text-body text-foreground-ink">{a.title}</span>
+                <span className="block text-caption text-foreground-muted">{a.hint}</span>
+              </span>
+            </MenuItem>
+          ))
+        )
       }
     </Popover>
   )
+}
+
+/** Loads the organization's projects once, so the switcher lists what exists on the server. */
+function useLoadProjects(): void {
+  useEffect(() => {
+    let current = true
+    type ApiProject = { id: string; name: string; city?: string | null; code?: string }
+    allPages<ApiProject>('/projects', 100)
+      .then((items) => {
+        if (current) {
+          setProjects(
+            items.map((p) => ({ id: p.id, name: p.name, subtitle: p.city || p.code || '' })),
+          )
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [])
 }
 
 /** Page frame for every module: top bar, project switcher, search, and the icon rail. */
 export default function ProjectShell({ children }: PropsWithChildren) {
   const { pathname } = useLocation()
   const project = useProject()
+  const projects = useProjects()
+  useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
 
   useEffect(() => {
@@ -181,7 +195,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
           )}
         >
           {(close) =>
-            PROJECTS.map((p) => (
+            projects.map((p) => (
               <MenuItem key={p.id} onClick={() => (close(), setProject(p.id))}>
                 <span className="block">
                   <span className="block text-body text-foreground-ink">{p.name}</span>
@@ -204,10 +218,10 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             Ctrl K
           </kbd>
         </button>
-        <Notifications />
+        <Notifications projectId={project.id} />
       </header>
       <div className="flex">
-        <aside className="no-scroll sticky top-[58px] flex h-[calc(100vh-58px)] w-[64px] shrink-0 flex-col items-center gap-1 overflow-y-auto bg-sidebar py-3 sm:w-[72px]">
+        <aside className="no-scroll sticky top-[58px] z-30 flex h-[calc(100vh-58px)] w-[64px] shrink-0 flex-col items-center gap-1 overflow-y-auto bg-sidebar py-3 sm:w-[72px]">
           <nav aria-label="Main navigation" className="flex flex-col items-center gap-1">
             {railItems.map((item) => {
               const on = pathname.startsWith(item.match)

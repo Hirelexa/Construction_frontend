@@ -2,8 +2,18 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
 import { endSession, startSession } from '../shared/auth/session'
+import { setProjects } from '../shared/project/project'
 
 // Every test starts signed in as the demo admin; auth tests call endSession() themselves.
+// The project list comes from the server in the app; tests start with three projects.
+beforeEach(() =>
+  setProjects([
+    { id: 'p1', name: 'Cedar', subtitle: '3 towers · 240 flats' },
+    { id: 'p2', name: 'Maple', subtitle: '2 towers · 120 flats' },
+    { id: 'p3', name: 'Birch', subtitle: '1 tower · 60 flats' },
+  ]),
+)
+
 beforeEach(() =>
   startSession(
     {

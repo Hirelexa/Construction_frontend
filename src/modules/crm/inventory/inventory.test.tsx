@@ -243,7 +243,7 @@ describe('Inventory page', () => {
   it('says so when the project does not exist in the backend', async () => {
     mockApi({ [PROJECTS]: { body: { items: [], total: 0, limit: 100, offset: 0 } } })
     renderAt('/inventory')
-    expect(await screen.findByText('Cedar is not set up in the backend yet')).toBeInTheDocument()
+    expect(await screen.findByText(/is not set up in the backend yet/)).toBeInTheDocument()
   })
 
   it('shows the server message when loading fails', async () => {

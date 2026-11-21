@@ -45,22 +45,8 @@ function ProjectApp() {
               </ProjectGate>
             }
           />
-          <Route
-            path="/marketing"
-            element={
-              <ProjectGate>
-                <MarketingPage />
-              </ProjectGate>
-            }
-          />
-          <Route
-            path="/inventory"
-            element={
-              <ProjectGate>
-                <InventoryPage />
-              </ProjectGate>
-            }
-          />
+          <Route path="/marketing" element={<MarketingPage />} />
+          <Route path="/inventory" element={<InventoryPage />} />
           <Route
             path="/finance/*"
             element={
@@ -69,14 +55,7 @@ function ProjectApp() {
               </ProjectGate>
             }
           />
-          <Route
-            path="/owners/*"
-            element={
-              <ProjectGate>
-                <OwnersModule />
-              </ProjectGate>
-            }
-          />
+          <Route path="/owners/*" element={<OwnersModule />} />
           <Route path="/sales/*" element={<SalesModule />} />
           {/* The platform-level control center is no longer in the main navigation. */}
           <Route path="/profile" element={<ProfilePage />} />
