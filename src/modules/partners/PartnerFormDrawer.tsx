@@ -1,0 +1,369 @@
+import { useMemo, useState } from 'react'
+import { ApiError, errorMessage } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
+import { useSession } from '@shared/auth/session'
+import { useCan } from '@shared/auth/useCan'
+import { Button, Drawer, FormField, Input } from '@shared/components'
+import {
+  createPartner,
+  listPeople,
+  loadFacets,
+  updatePartner,
+  type Partner,
+  type PartnerPayload,
+} from './api'
+import { FormSection, LabelsInput, PersonSelect } from './fields'
+import { PATTERNS, percentError, toE164 } from './format'
+
+type Form = {
+  name: string
+  company: string
+  phone: string
+  email: string
+  labels: string[]
+  manager: string
+  address: string
+  locality: string
+  city: string
+  state: string
+  pincode: string
+  rera: string
+  gst: string
+  pan: string
+  tds: string
+  holder: string
+  account: string
+  ifsc: string
+  bankName: string
+}
+
+const fromPartner = (p: Partner | null): Form => ({
+  name: p?.name ?? '',
+  company: p?.company ?? '',
+  phone: p?.phone ?? '',
+  email: p?.email ?? '',
+  labels: p?.labels ?? [],
+  manager: p?.manager?.id ?? 'none',
+  address: p?.address ?? '',
+  locality: p?.locality ?? '',
+  city: p?.city ?? '',
+  state: p?.state ?? '',
+  pincode: p?.pincode ?? '',
+  rera: p?.rera ?? '',
+  gst: p?.gst ?? '',
+  pan: '',
+  tds: p ? String(Number(p.tdsPercent)) : '0',
+  holder: p?.bank?.holder ?? '',
+  account: '',
+  ifsc: p?.bank?.ifsc ?? '',
+  bankName: p?.bank?.bankName ?? '',
+})
+
+type Errors = Partial<Record<keyof Form | 'contact', string>>
+
+function check(f: Form, original: Partner | null): Errors {
+  const e: Errors = {}
+  if (!f.name.trim()) e.name = 'Enter the partner’s name'
+  const phone = f.phone.trim() ? toE164(f.phone) : ''
+  if (!phone && !f.email.trim()) e.contact = 'Enter a mobile number or an email'
+  if (phone && !PATTERNS.phone.test(phone))
+    e.phone = 'A 10-digit mobile, or +country code and number'
+  if (f.email.trim() && !PATTERNS.email.test(f.email.trim())) e.email = 'Enter a valid email'
+  if (f.pincode.trim() && !PATTERNS.pincode.test(f.pincode.trim())) e.pincode = 'Six digits'
+  if (f.gst.trim() && !PATTERNS.gst.test(f.gst.trim())) e.gst = 'A 15-character GSTIN'
+  if (f.pan.trim() && !PATTERNS.pan.test(f.pan.trim())) e.pan = 'Like ABCDE1234F'
+  const tds = percentError(f.tds)
+  if (tds) e.tds = tds
+  if (bankTouched(f, original)) {
+    if (!f.holder.trim()) e.holder = 'Enter the account holder'
+    if (!PATTERNS.account.test(f.account.trim())) e.account = '6 to 18 digits'
+    if (!PATTERNS.ifsc.test(f.ifsc.trim())) e.ifsc = 'Like HDFC0001234'
+  }
+  return e
+}
+
+/** Bank details are set as a whole: any change needs the full account number again. */
+function bankTouched(f: Form, original: Partner | null): boolean {
+  const before = fromPartner(original)
+  return (
+    f.account.trim() !== '' ||
+    (original?.bank
+      ? f.holder.trim() !== before.holder ||
+        f.ifsc.trim().toUpperCase() !== before.ifsc ||
+        f.bankName.trim() !== before.bankName
+      : f.holder.trim() !== '' || f.ifsc.trim() !== '' || f.bankName.trim() !== '')
+  )
+}
+
+const orNull = (v: string) => v.trim() || null
+
+/** The body to send: everything on create, only what changed on edit. */
+function payload(f: Form, original: Partner | null, canSetTds: boolean): PartnerPayload {
+  const before = fromPartner(original)
+  const out: PartnerPayload = {}
+  const text = [
+    ['company', 'company_name'],
+    ['address', 'address_line'],
+    ['locality', 'locality'],
+    ['city', 'city'],
+    ['state', 'state'],
+    ['pincode', 'postal_code'],
+  ] as const
+  if (!original || f.name.trim() !== before.name) out.name = f.name.trim()
+  for (const [key, api] of text) {
+    if (!original || f[key].trim() !== before[key]) out[api] = orNull(f[key])
+  }
+  const upper = [
+    ['rera', 'rera_number'],
+    ['gst', 'gst_number'],
+  ] as const
+  for (const [key, api] of upper) {
+    const v = f[key].trim().toUpperCase()
+    if (!original || v !== before[key]) out[api] = v || null
+  }
+  const phone = f.phone.trim() ? toE164(f.phone) : ''
+  if (!original || phone !== before.phone) out.phone_e164 = phone || null
+  if (!original || f.email.trim() !== before.email) out.email = orNull(f.email)
+  if (!original || f.labels.join('\n') !== before.labels.join('\n')) out.labels = f.labels
+  const manager = f.manager === 'none' || f.manager === '' ? null : f.manager
+  if (!original || (manager ?? 'none') !== before.manager) out.source_manager_id = manager
+  if (f.pan.trim()) out.pan = f.pan.trim().toUpperCase()
+  if (canSetTds && Number(f.tds) !== Number(before.tds)) out.tds_percent = f.tds.trim()
+  if (bankTouched(f, original)) {
+    out.bank = {
+      account_holder: f.holder.trim(),
+      account_number: f.account.trim(),
+      ifsc: f.ifsc.trim().toUpperCase(),
+      bank_name: orNull(f.bankName),
+    }
+  }
+  if (!original) {
+    // Leave out what was never filled in, so the create body stays small and readable.
+    for (const k of Object.keys(out) as (keyof PartnerPayload)[]) {
+      if (out[k] === null) delete out[k]
+    }
+    if (out.labels?.length === 0) delete out.labels
+  }
+  return out
+}
+
+/** Add a partner, or edit one (`partner` set). */
+export default function PartnerFormDrawer({
+  open,
+  partner,
+  onClose,
+  onSaved,
+}: {
+  open: boolean
+  partner: Partner | null
+  onClose: () => void
+  onSaved: (saved: Partner) => void
+}) {
+  if (!open) return null
+  return <PartnerForm partner={partner} onClose={onClose} onSaved={onSaved} />
+}
+
+function PartnerForm({
+  partner,
+  onClose,
+  onSaved,
+}: {
+  partner: Partner | null
+  onClose: () => void
+  onSaved: (saved: Partner) => void
+}) {
+  const me = useSession()
+  const canSetTds = useCan('finance:record')
+  const canListUsers = useCan('users:manage')
+  const [form, setForm] = useState<Form>(() => fromPartner(partner))
+  const [touched, setTouched] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [serverError, setServerError] = useState<{ message: string; details: string[] } | null>(
+    null,
+  )
+  const people = useAsync('people', () =>
+    listPeople({ id: me?.id ?? '', name: me?.name ?? 'Me' }, canListUsers),
+  )
+  const facets = useAsync('facets', loadFacets)
+  const errors = useMemo(() => check(form, partner), [form, partner])
+  const set = <K extends keyof Form>(key: K, value: Form[K]) =>
+    setForm((f) => ({ ...f, [key]: value }))
+  const err = (key: keyof Errors) => (touched ? errors[key] : undefined)
+
+  const submit = async () => {
+    setTouched(true)
+    if (Object.keys(errors).length) return
+    const body = payload(form, partner, canSetTds)
+    if (partner && Object.keys(body).length === 0) return onClose()
+    setBusy(true)
+    setServerError(null)
+    try {
+      onSaved(
+        partner
+          ? await updatePartner(partner.id, partner.version, body)
+          : await createPartner(body),
+      )
+    } catch (e) {
+      setServerError({
+        message: errorMessage(e),
+        details: e instanceof ApiError ? e.details : [],
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const input = (
+    key: keyof Form,
+    label: string,
+    extra: Partial<Parameters<typeof Input>[0]> = {},
+  ) => (
+    <FormField label={label} error={err(key)}>
+      <Input
+        aria-label={label}
+        value={form[key] as string}
+        onChange={(e) => set(key, e.target.value)}
+        {...extra}
+      />
+    </FormField>
+  )
+
+  return (
+    <Drawer
+      open
+      title={partner ? `Edit ${partner.name}` : 'Add partner'}
+      subtitle={
+        partner
+          ? partner.code
+          : 'Starts as pending until approved. The partner code is given by the system.'
+      }
+      onClose={onClose}
+      className="max-w-[560px]"
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={busy} onClick={() => void submit()}>
+            {busy ? 'Saving…' : partner ? 'Save changes' : 'Add partner'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-6">
+        <FormSection title="Partner">
+          <FormField label="Name" required error={err('name')}>
+            <Input
+              aria-label="Name"
+              maxLength={200}
+              value={form.name}
+              onChange={(e) => set('name', e.target.value)}
+            />
+          </FormField>
+          {input('company', 'Company or firm', { maxLength: 200 })}
+        </FormSection>
+
+        <FormSection title="Contact" hint="A mobile number or an email is needed.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {input('phone', 'Mobile', { inputMode: 'tel', placeholder: '98765 43210' })}
+            {input('email', 'Email', { type: 'email', maxLength: 254 })}
+          </div>
+          {err('contact') && <p className="text-caption text-danger">{err('contact')}</p>}
+        </FormSection>
+
+        <FormSection title="Assignment">
+          <FormField label="Source manager">
+            <PersonSelect
+              label="Source manager"
+              emptyLabel="No source manager"
+              people={people.data ?? []}
+              value={form.manager}
+              onChange={(v) => set('manager', v)}
+            />
+          </FormField>
+          <FormField label="Labels">
+            <LabelsInput
+              value={form.labels}
+              onChange={(v) => set('labels', v)}
+              suggestions={facets.data?.labels ?? []}
+            />
+          </FormField>
+        </FormSection>
+
+        <FormSection title="Address">
+          {input('address', 'Address', { maxLength: 300 })}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {input('locality', 'Locality', { maxLength: 100 })}
+            {input('city', 'City', { maxLength: 100 })}
+            {input('state', 'State', { maxLength: 100 })}
+            {input('pincode', 'Pincode', { inputMode: 'numeric', maxLength: 6 })}
+          </div>
+        </FormSection>
+
+        <FormSection
+          title="Tax and compliance"
+          hint="A PAN, bank details and usually a RERA number are needed before approval."
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            {input('rera', 'RERA number', { maxLength: 60 })}
+            {input('gst', 'GSTIN', { maxLength: 15 })}
+            {input('pan', 'PAN', {
+              maxLength: 10,
+              autoComplete: 'off',
+              placeholder: partner?.panLast4 ? `On record ••••${partner.panLast4}` : 'ABCDE1234F',
+            })}
+            <FormField label="TDS %" error={err('tds')}>
+              <Input
+                aria-label="TDS %"
+                inputMode="decimal"
+                disabled={!canSetTds}
+                title={canSetTds ? undefined : 'Set by the finance team'}
+                value={form.tds}
+                onChange={(e) => set('tds', e.target.value)}
+              />
+            </FormField>
+          </div>
+          {partner?.panLast4 && (
+            <p className="text-caption text-foreground-muted">
+              Leave PAN empty to keep the one on record.
+            </p>
+          )}
+        </FormSection>
+
+        <FormSection
+          title="Bank account"
+          hint={
+            partner?.bank
+              ? `On record: account ••••${partner.bank.last4}. To change any bank detail, enter the full account number again.`
+              : 'Where commission is paid. Stored encrypted; only the last four digits are shown.'
+          }
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            {input('holder', 'Account holder', { maxLength: 150 })}
+            {input('account', 'Account number', {
+              inputMode: 'numeric',
+              maxLength: 18,
+              autoComplete: 'off',
+            })}
+            {input('ifsc', 'IFSC', { maxLength: 11 })}
+            {input('bankName', 'Bank name', { maxLength: 100 })}
+          </div>
+        </FormSection>
+
+        {serverError && (
+          <div
+            role="alert"
+            className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger"
+          >
+            {serverError.message}
+            {serverError.details.length > 0 && (
+              <ul className="mt-1 list-disc pl-5">
+                {serverError.details.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+    </Drawer>
+  )
+}

@@ -37,7 +37,7 @@ export class ApiError extends Error {
 }
 
 export type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** A JSON value, or a `Blob`/`File` sent as it is (set its `Content-Type` in `headers`). */
   body?: unknown
   /** Bearer access token for authenticated endpoints. */

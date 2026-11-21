@@ -80,6 +80,23 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   {
+    id: 'partners',
+    label: 'Partners',
+    summary: 'Channel partners, empanelment and commission rules',
+    permissions: [
+      { id: 'view', label: 'View partners', hint: 'Partner list, profiles and rules' },
+      { id: 'manage', label: 'Manage partners', hint: 'Add, edit, empanel, commission rules' },
+      { id: 'approve', label: 'Approve partners', hint: 'Approve, suspend and terminate' },
+      {
+        id: 'commission_approve',
+        label: 'Approve commissions',
+        hint: 'Approve eligible installments',
+      },
+      { id: 'commission_pay', label: 'Pay commissions', hint: 'Record commission payouts' },
+      { id: 'reveal_bank', label: 'Reveal PAN and bank', hint: 'Full values, audited each time' },
+    ],
+  },
+  {
     id: 'users',
     label: 'Users',
     summary: 'People and invitations',
