@@ -7,6 +7,7 @@ import { bookingViews, type BookingView } from '@shared/data/selectors'
 import type { Owner } from '@shared/data/types'
 import { cn } from '@shared/utils/cn'
 import { downloadCsv } from '@shared/utils/download'
+import { useHeaderLine } from '@shared/layout/useHeaderLine'
 import OwnerDetail from './OwnerDetail'
 import SendUpdateModal from './SendUpdateModal'
 
@@ -17,6 +18,7 @@ const kycTone = (k: string) =>
 
 export default function DirectoryPage() {
   const d = useDataset()
+  const headerLine = useHeaderLine('Owners')
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState('')
   const [chips, setChips] = useState<string[]>([])
@@ -68,11 +70,24 @@ export default function DirectoryPage() {
   const select = (id: string) => setParams({ owner: id }, { replace: true })
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow="Owners"
+        eyebrow={headerLine}
         title="Owner directory"
-        subtitle={`${owners.length} people who own ${owners.reduce((s, o) => s + o.bookings.length, 0)} units in Cedar.`}
+        subtitle="Contact details, KYC status, financing and relationship manager for every unit owner."
+        kpis={[
+          { label: 'Owners', value: String(owners.length), note: 'With at least one unit' },
+          {
+            label: 'Units held',
+            value: String(owners.reduce((s, o) => s + o.bookings.length, 0)),
+            note: `${owners.filter((o) => o.bookings.length > 1).length} owners with 2+ units`,
+          },
+          {
+            label: 'KYC pending',
+            value: String(owners.filter((o) => o.kyc !== 'KYC complete').length),
+            note: 'Documents outstanding',
+          },
+        ]}
         actions={
           <>
             <Button
@@ -95,7 +110,7 @@ export default function DirectoryPage() {
               <Download size={13} className="mr-2" /> Export
             </Button>
             <Button variant="primary" onClick={() => setSend(true)}>
-              <Send size={13} className="mr-2" /> Send update to owners
+              <Send size={13} className="mr-2" /> Send owner communication
             </Button>
           </>
         }

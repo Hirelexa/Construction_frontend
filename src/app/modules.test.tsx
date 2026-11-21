@@ -25,7 +25,7 @@ beforeEach(() => {
 describe('Inventory', () => {
   it('lists flats by status and toggles a flat open for booking', () => {
     renderAt('/inventory?unit=A-0904')
-    expect(screen.getByRole('heading', { name: 'Units for sale' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Unit inventory' })).toBeInTheDocument()
     const toggle = screen.getByRole('switch', { name: 'Open for booking' })
     expect(toggle).toBeChecked()
     fireEvent.click(toggle)
@@ -43,11 +43,11 @@ describe('Inventory', () => {
 describe('Marketing', () => {
   it('shows a card per channel with leads, spend and cost per lead', () => {
     renderAt('/marketing')
-    expect(screen.getByRole('heading', { name: 'Where leads come from' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Channel performance' })).toBeInTheDocument()
     const channels = screen.getByRole('region', { name: 'Channels' })
     expect(within(channels).getByText('Google Ads')).toBeInTheDocument()
     expect(within(channels).getByText('Hoardings')).toBeInTheDocument()
-    expect(within(channels).getAllByText('Per lead').length).toBeGreaterThan(5)
+    expect(within(channels).getAllByText('Per enquiry').length).toBeGreaterThan(5)
   })
 
   it('adds spend through the drawer', () => {
@@ -67,7 +67,7 @@ describe('Finance', () => {
   it('shows invoices with received and pending, and opens Record payment', () => {
     renderAt('/finance/invoices')
     expect(screen.getByRole('heading', { name: 'Invoices & payments' })).toBeInTheDocument()
-    expect(screen.getByText('Pending')).toBeInTheDocument()
+    expect(screen.getByText('Outstanding')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Record payment/ }))
     expect(screen.getByRole('dialog', { name: 'Record payment' })).toBeInTheDocument()
     expect(screen.getByLabelText('Search buyer')).toBeInTheDocument()

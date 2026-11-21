@@ -38,7 +38,7 @@ export default function Button({
     <button
       type="button"
       className={cn(
-        'inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-control text-button select-none',
+        'inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full text-button select-none',
         'transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 focus-visible:ring-offset-1',
         'disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:bg-surface disabled:border-line-input disabled:text-foreground-muted',

@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from 'react'
 import type { Unit, UnitStatus } from '@shared/data/types'
 import { UNIT_STATUS_LABEL } from '@shared/data/selectors'
 import { cn } from '@shared/utils/cn'
+import { inr } from '@shared/utils/format'
 import { STATUS_FILL, STATUS_ORDER } from './chartColors'
 
 /** Small colour key; text stays in ink, the swatch carries identity. */
@@ -37,15 +39,41 @@ export function StatusLegend({
 
 /* ------------------------------------------------------------------ Skyline */
 
+type SkyHover = { unit: Unit; x: number; y: number }
+
+/** Hovered-tower transform; keep in sync with `.sky-tower.is-up` in theme.css. */
+const TOWER_LIFT = { scale: 1.07, y: -4 }
+
 /**
- * The project's towers drawn floor by floor; every flat is one cell coloured by status.
- * Hover a cell for the flat number and status.
+ * The project's towers drawn floor by floor in 3D (front facade, side wall, roof); every flat
+ * is one cell coloured by status. Hovering a flat raises a label with its details; clicking the
+ * label (or the flat) calls `onOpen` with the flat's id.
  */
-export function Skyline({ units }: { units: readonly Unit[] }) {
+export function Skyline({
+  units,
+  onOpen,
+  highlightTower,
+}: {
+  units: readonly Unit[]
+  onOpen?: (unitId: string) => void
+  /** raise this tower as if hovered (e.g. while its row elsewhere is hovered) */
+  highlightTower?: string | null
+}) {
   const towers = ['A', 'B', 'C'] as const
   const cell = { w: 11, h: 8, gap: 2 }
-  const towerGap = 28
-  const pad = { top: 18, bottom: 22 }
+  const towerGap = 30
+  const depth = { dx: 7, dy: 4.5 } // side wall / roof receding up and to the right
+  const pad = { top: 20, bottom: 22 }
+  const [hover, setHover] = useState<SkyHover | null>(null)
+  const [upTower, setUpTower] = useState<string | null>(null)
+  const hideTimer = useRef<number | undefined>(undefined)
+  const keep = () => window.clearTimeout(hideTimer.current)
+  const hideSoon = () => {
+    keep()
+    hideTimer.current = window.setTimeout(() => setHover(null), 160)
+  }
+  useEffect(() => () => window.clearTimeout(hideTimer.current), [])
+
   const shape = towers.map((t) => {
     const mine = units.filter((u) => u.tower === t)
     const floors = mine.length ? Math.max(...mine.map((u) => u.floor)) : 0
@@ -54,88 +82,292 @@ export function Skyline({ units }: { units: readonly Unit[] }) {
   })
   const maxFloors = Math.max(1, ...shape.map((s) => s.floors))
   const widthOf = (cols: number) => cols * (cell.w + cell.gap) - cell.gap + 8
-  const totalW = shape.reduce((s, x) => s + widthOf(x.cols), 0) + towerGap * (shape.length - 1)
+  const totalW =
+    shape.reduce((s, x) => s + widthOf(x.cols), 0) + towerGap * (shape.length - 1) + depth.dx
   const H = pad.top + maxFloors * (cell.h + cell.gap) + pad.bottom
   const ground = pad.top + maxFloors * (cell.h + cell.gap)
+  const vb = { x: -8, w: totalW + 16 }
 
-  let x = 0
+  const layout = shape.map((s, i) => {
+    const x0 = shape.slice(0, i).reduce((sum, p) => sum + widthOf(p.cols) + towerGap, 0)
+    const w = widthOf(s.cols)
+    const top = ground - s.floors * (cell.h + cell.gap) - 5
+    // bounds of the lifting group; must match the transparent rect drawn inside it
+    const box = { x0: x0 - 3, x1: x0 + w + depth.dx + 2, y0: top - depth.dy - 2, y1: ground + 2 }
+    return { ...s, x0, w, top, box }
+  })
+  const raised = (t: string) => upTower === t || hover?.unit.tower === t || highlightTower === t
+  // where a point of a raised tower ends up: scaled about the box's bottom centre, then lifted
+  // (mirrors `.sky-tower.is-up` in theme.css)
+  const card = hover
+    ? (() => {
+        const L = layout.find((l) => l.t === hover.unit.tower)
+        const ox = L ? (L.box.x0 + L.box.x1) / 2 : 0
+        const oy = L ? L.box.y1 : 0
+        const s = L ? TOWER_LIFT.scale : 1
+        const lift = L ? TOWER_LIFT.y : 0
+        const at = (px: number, py: number) => ({
+          x: ox + s * (px - ox),
+          y: oy + s * (py - oy) + lift,
+        })
+        const topEdge = at(hover.x, hover.y)
+        // flats in the upper part of the skyline open the card below them, so it is never
+        // clipped by the top of the panel
+        const below = topEdge.y < H * 0.45
+        return below ? { ...at(hover.x, hover.y + cell.h), below } : { ...topEdge, below }
+      })()
+    : null
+
   return (
-    <svg
-      viewBox={`-6 0 ${totalW + 12} ${H}`}
-      role="img"
-      aria-label="Towers floor by floor, each flat coloured by status"
-      className="h-auto w-full max-w-[420px]"
-    >
-      <line
-        x1={-6}
-        x2={totalW + 6}
-        y1={ground + 1}
-        y2={ground + 1}
-        stroke="var(--color-navy-ink)"
-        strokeOpacity="0.25"
-        strokeWidth="1.5"
-      />
-      {shape.map(({ t, mine, floors, cols }) => {
-        const w = widthOf(cols)
-        const x0 = x
-        x += w + towerGap
-        const top = ground - floors * (cell.h + cell.gap)
-        const open = mine.filter((u) => u.status === 'open').length
-        return (
-          <g key={t}>
-            {/* building shell */}
-            <rect
-              x={x0}
-              y={top - 6}
-              width={w}
-              height={ground - top + 6}
-              rx="3"
-              fill="#ffffff"
-              fillOpacity="0.75"
-              stroke="var(--color-navy-ink)"
-              strokeOpacity="0.12"
-            />
-            {/* roof parapet */}
-            <rect
-              x={x0 + w / 2 - 8}
-              y={top - 11}
-              width="16"
-              height="5"
-              rx="1.5"
-              fill="var(--color-navy-ink)"
-              fillOpacity="0.18"
-            />
-            {mine.map((u) => (
-              <rect
-                key={u.id}
-                x={x0 + 4 + (u.col - 1) * (cell.w + cell.gap)}
-                y={ground - u.floor * (cell.h + cell.gap)}
-                width={cell.w}
-                height={cell.h}
-                rx="1.5"
-                fill={STATUS_FILL[u.status]}
+    <div className="relative w-full max-w-[540px]" onMouseLeave={hideSoon}>
+      <svg
+        viewBox={`${vb.x} 0 ${vb.w} ${H}`}
+        role="img"
+        aria-label="Towers floor by floor, each flat coloured by status"
+        className="h-auto w-full"
+      >
+        <defs>
+          {/* glass facade: slightly lighter at the top, as if lit from above */}
+          <linearGradient id="sky-front" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style={{ stopColor: 'var(--sky-front-a)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--sky-front-b)' }} />
+          </linearGradient>
+          <linearGradient id="sky-side" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style={{ stopColor: 'var(--sky-side-a)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--sky-side-b)' }} />
+          </linearGradient>
+          {/* subtle sheen on each window pane */}
+          <linearGradient id="sky-pane" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffffff" stopOpacity="0.28" />
+            <stop offset="0.55" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id="sky-shadow" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stopColor="#000" stopOpacity="0.4" />
+            <stop offset="1" stopColor="#000" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <line
+          x1={vb.x}
+          x2={totalW + 4}
+          y1={ground + 2.5}
+          y2={ground + 2.5}
+          stroke="var(--color-navy-ink)"
+          strokeOpacity="0.18"
+        />
+        {layout.map(({ t, mine, floors, x0, w, top, box }) => {
+          const { dx, dy } = depth
+          const open = mine.filter((u) => u.status === 'open').length
+          const up = raised(t)
+          return (
+            <g key={t}>
+              {/* soft ground shadow; spreads when the tower lifts */}
+              <ellipse
+                cx={x0 + w / 2 + dx / 2}
+                cy={ground + 2}
+                rx={w / 2 + dx + (up ? 12 : 6)}
+                ry={up ? 5.5 : 4}
+                fill="url(#sky-shadow)"
+                className="transition-all duration-300"
+              />
+              {/* the tower itself: lifts and scales up while hovered */}
+              <g
+                className={cn('sky-tower', up && 'is-up')}
+                onMouseEnter={() => setUpTower(t)}
+                onMouseLeave={() => setUpTower(null)}
+                // clicks on a tower belong to its flats, not to the panel behind it
+                onClick={(e) => e.stopPropagation()}
               >
-                <title>{`${u.id} · ${UNIT_STATUS_LABEL[u.status]}`}</title>
-              </rect>
-            ))}
-            <text
-              x={x0 + w / 2}
-              y={ground + 15}
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight="600"
-              fill="var(--color-navy-ink)"
-            >
-              Tower {t}
-              <tspan fontWeight="400" fillOpacity="0.65">
-                {' '}
-                · {open} open
-              </tspan>
-            </text>
-          </g>
-        )
-      })}
-    </svg>
+                {/* invisible box: fixes the tower's bounds (transform origin) and catches hover */}
+                <rect
+                  x={box.x0}
+                  y={box.y0}
+                  width={box.x1 - box.x0}
+                  height={box.y1 - box.y0}
+                  fill="transparent"
+                />
+                {/* side wall */}
+                <polygon
+                  points={`${x0 + w},${top} ${x0 + w + dx},${top - dy} ${x0 + w + dx},${ground - dy} ${x0 + w},${ground}`}
+                  fill="url(#sky-side)"
+                />
+                {/* roof slab */}
+                <polygon
+                  points={`${x0},${top} ${x0 + dx},${top - dy} ${x0 + w + dx},${top - dy} ${x0 + w},${top}`}
+                  fill="var(--sky-roof)"
+                />
+                {/* front facade */}
+                <rect x={x0} y={top} width={w} height={ground - top} fill="url(#sky-front)" />
+                {/* roof crown band */}
+                <rect
+                  x={x0}
+                  y={top}
+                  width={w}
+                  height="2.4"
+                  fill="var(--sky-crown)"
+                  fillOpacity="0.55"
+                />
+                {/* floor slabs */}
+                {Array.from({ length: floors - 1 }, (_, i) => {
+                  const fy = ground - (i + 1) * (cell.h + cell.gap) + cell.h + cell.gap / 2
+                  return (
+                    <line
+                      key={i}
+                      x1={x0}
+                      x2={x0 + w}
+                      y1={fy}
+                      y2={fy}
+                      stroke="#ffffff"
+                      strokeOpacity="0.06"
+                      strokeWidth="0.6"
+                    />
+                  )
+                })}
+                {/* podium */}
+                <rect
+                  x={x0 - 2}
+                  y={ground - 1.5}
+                  width={w + 4}
+                  height="3"
+                  rx="0.8"
+                  fill="var(--sky-podium)"
+                />
+                {mine.map((u) => {
+                  const cx = x0 + 4 + (u.col - 1) * (cell.w + cell.gap)
+                  const cy = ground - u.floor * (cell.h + cell.gap)
+                  const on = hover?.unit.id === u.id
+                  return (
+                    <g
+                      key={u.id}
+                      className="cursor-pointer"
+                      onMouseEnter={() => {
+                        keep()
+                        setHover({ unit: u, x: cx + cell.w / 2, y: cy })
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onOpen?.(u.id)
+                      }}
+                    >
+                      <rect
+                        x={cx}
+                        y={cy}
+                        width={cell.w}
+                        height={cell.h}
+                        rx="1.2"
+                        fill={STATUS_FILL[u.status]}
+                        stroke={on ? '#ffffff' : 'rgb(0 0 0 / 0.18)'}
+                        strokeWidth={on ? 1.2 : 0.5}
+                      />
+                      <rect
+                        x={cx}
+                        y={cy}
+                        width={cell.w}
+                        height={cell.h}
+                        rx="1.2"
+                        fill="url(#sky-pane)"
+                        pointerEvents="none"
+                      />
+                    </g>
+                  )
+                })}
+              </g>
+              <text
+                x={x0 + w / 2}
+                y={ground + 15}
+                textAnchor="middle"
+                fontSize="10"
+                fontWeight="600"
+                fill="var(--color-navy-ink)"
+                fillOpacity={up ? 1 : 0.85}
+              >
+                Tower {t}
+                <tspan fontWeight="400" fillOpacity="0.65">
+                  {' '}
+                  · {open} open
+                </tspan>
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+
+      {hover && card && (
+        <div
+          className="absolute z-10"
+          style={{
+            left: `${((card.x - vb.x) / vb.w) * 100}%`,
+            top: `${(card.y / H) * 100}%`,
+            // the card overlaps the flat's edge, so the pointer can move straight onto it
+            // without crossing another flat
+            transform: card.below ? 'translate(-50%, -3px)' : 'translate(-50%, calc(-100% + 3px))',
+          }}
+          onMouseEnter={keep}
+          onMouseLeave={hideSoon}
+        >
+          <UnitLabel unit={hover.unit} onOpen={onOpen} below={card.below} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Floating card for a hovered flat; pressing it opens the flat in Inventory. */
+function UnitLabel({
+  unit,
+  onOpen,
+  below,
+}: {
+  unit: Unit
+  onOpen?: (id: string) => void
+  /** card sits below the flat, so its pointer notch goes on top */
+  below?: boolean
+}) {
+  const total = unit.saleable * unit.rate + unit.floorRise + unit.viewCharge
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen?.(unit.id)
+      }}
+      aria-label={`Open ${unit.id} in Inventory`}
+      className={cn(
+        'unit-card anim-pop block w-[220px] cursor-pointer rounded-[12px] text-left',
+        below && 'unit-card-below',
+      )}
+    >
+      <span className="block px-[14px] pt-3 pb-[10px]">
+        <span className="flex items-center justify-between gap-2">
+          <span className="text-[16px] leading-[20px] font-bold tracking-[-0.01em] text-[#12201c]">
+            Flat {unit.id}
+          </span>
+          <span className="inline-flex items-center gap-[5px] text-[11.5px] font-semibold text-[#3b4945]">
+            <span
+              className="h-[8px] w-[8px] rounded-full"
+              style={{ background: STATUS_FILL[unit.status] }}
+            />
+            {UNIT_STATUS_LABEL[unit.status]}
+          </span>
+        </span>
+        <span className="mt-[6px] block text-[12.5px] leading-[18px] font-semibold text-[#3b4945]">
+          {unit.type} · Floor {unit.floor} · {unit.facing} facing
+        </span>
+        <span className="mt-[6px] flex items-baseline justify-between gap-2">
+          <span className="text-[15px] leading-[20px] font-bold tabular-nums text-[#12201c]">
+            {inr(total)}
+          </span>
+          <span className="text-[11.5px] font-medium text-[#66746f]">
+            {unit.saleable.toLocaleString('en-IN')} sq ft
+          </span>
+        </span>
+      </span>
+      <span className="unit-card-cta flex items-center justify-between rounded-b-[12px] border-t border-[#e3e9e6] px-[14px] py-[8px] text-[12px] font-semibold text-brand">
+        View in Inventory
+        <span aria-hidden="true" className="unit-card-arrow">
+          →
+        </span>
+      </span>
+    </button>
   )
 }
 
@@ -162,7 +394,14 @@ export function Ring({
   return (
     <div className="flex items-center gap-3">
       <svg viewBox="0 0 64 64" className="h-[60px] w-[60px] shrink-0 -rotate-90" aria-hidden="true">
-        <circle cx="32" cy="32" r={r} fill="none" stroke="#ffffff" strokeWidth="7" />
+        <circle
+          cx="32"
+          cy="32"
+          r={r}
+          fill="none"
+          stroke="var(--color-neutral-soft)"
+          strokeWidth="7"
+        />
         <circle
           cx="32"
           cy="32"

@@ -14,6 +14,7 @@ import {
   PageHeader,
   type Column,
 } from '@shared/components'
+import { useHeaderLine } from '@shared/layout/useHeaderLine'
 import { BOOKING_STATUSES, bookingTone } from '../constants'
 import { fmtDate, fmtRupees } from '../format'
 import { userName } from '../services/activityService'
@@ -84,6 +85,7 @@ export default function BookingsPage() {
   const db = useDb()
   const navigate = useNavigate()
   const project = useProject()
+  const headerLine = useHeaderLine('Sales')
   const [q, setQ] = useState('')
   const [f, setF] = useState<Filters>({ tower: [], status: [], floor: [], sales: [] })
   const [page, setPage] = useState(1)
@@ -181,7 +183,11 @@ export default function BookingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="Sales" title="Bookings" subtitle={`All bookings in ${project.name}`} />
+      <PageHeader
+        eyebrow={headerLine}
+        title="Bookings"
+        subtitle={`All bookings in ${project.name}`}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <Input
           className="sm:w-[320px]"

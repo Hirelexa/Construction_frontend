@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar, Image as ImageIcon, Link2, Megaphone, Plus, Sparkles } from 'lucide-react'
+import { Calendar, Image as ImageIcon, Link2, Megaphone, Plus, TrendingUp } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -21,7 +21,8 @@ import {
 } from '@shared/data/selectors'
 import type { ChannelState, LeadStage } from '@shared/data/types'
 import { cn } from '@shared/utils/cn'
-import { fmtDay, fmtDayTime, inr } from '@shared/utils/format'
+import { fmtDay, fmtDayTime, inr, inrShort, pct } from '@shared/utils/format'
+import { useHeaderLine } from '@shared/layout/useHeaderLine'
 import { AddSpendDrawer, AssetsDrawer, CampaignModal, ConnectChannelDrawer } from './drawers'
 import ValueMap from './ValueMap'
 
@@ -49,16 +50,16 @@ function ChannelCard({ s, max }: { s: ChannelStat; max: number }) {
       </div>
       <div>
         <span className="text-[28px] leading-[32px] font-semibold tabular-nums">{s.leads}</span>{' '}
-        <span className="text-caption text-foreground-muted">leads</span>
+        <span className="text-caption text-foreground-muted">enquiries</span>
       </div>
-      <ProgressBar value={max ? (s.leads / max) * 100 : 0} label={`${s.channel.name} leads`} />
+      <ProgressBar value={max ? (s.leads / max) * 100 : 0} label={`${s.channel.name} enquiries`} />
       <div className="mt-auto grid grid-cols-3 gap-2 border-t border-line pt-3 text-[11.5px]">
         <div>
           <div className="text-foreground-muted">Spend</div>
           <div className="text-subheading">{s.spend ? inr(s.spend) : '—'}</div>
         </div>
         <div>
-          <div className="text-foreground-muted">Per lead</div>
+          <div className="text-foreground-muted">Per enquiry</div>
           <div className="text-subheading">{s.perLead ? inr(s.perLead) : '—'}</div>
         </div>
         <div>
@@ -72,6 +73,7 @@ function ChannelCard({ s, max }: { s: ChannelStat; max: number }) {
 
 export default function MarketingPage() {
   const d = useDataset()
+  const headerLine = useHeaderLine('Marketing')
   const [range, setRange] = useState<RangeKey>('month')
   const [channelFilter, setChannelFilter] = useState<string>('all')
   const [spendFilter, setSpendFilter] = useState<string>('all')
@@ -126,85 +128,70 @@ export default function MarketingPage() {
   )
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow="Marketing"
-        title="Where leads come from"
-        subtitle="Every channel for Cedar in one place: what it costs, what it brings in, and whether it is worth paying for."
+        eyebrow={headerLine}
+        title="Channel performance"
+        subtitle="Enquiry volume, acquisition cost and booking conversion for every marketing channel, paid and organic."
+        kpis={[
+          {
+            label: 'Enquiries',
+            value: String(total.leads),
+            note: range === 'month' ? 'Month to date' : 'Last seven weeks',
+          },
+          {
+            label: 'Cost per enquiry',
+            value: total.leads ? inrShort(Math.round(total.spend / total.leads)) : '0',
+            note: `${inrShort(total.spend)} total spend`,
+          },
+          {
+            label: 'Bookings',
+            value: String(total.bookings),
+            note: `${pct(total.bookings, total.leads, 1)}% conversion`,
+          },
+        ]}
         actions={
           <>
-            <span className="inline-flex items-center gap-2 rounded-full border border-brand bg-pale px-3 py-[7px] text-caption font-medium text-brand">
-              <Calendar size={13} /> {fmtDay(from)} – {fmtDay(d.today)} {d.today.slice(0, 4)}
-            </span>
-            <Button onClick={() => setAssets(true)}>
-              <ImageIcon size={14} className="mr-2" /> Assets
-            </Button>
-            <Button onClick={() => setCampaign(true)}>
-              <Megaphone size={14} className="mr-2" /> Bulk send
+            <Button variant="primary" onClick={() => setAddSpend(true)}>
+              <Plus size={14} className="mr-2" /> Add spend
             </Button>
             <Button onClick={() => setConnect(true)}>
               <Link2 size={14} className="mr-2" /> Connect channel
             </Button>
-            <Button variant="primary" onClick={() => setAddSpend(true)}>
-              <Plus size={14} className="mr-2" /> Add spend
+            <Button onClick={() => setCampaign(true)}>
+              <Megaphone size={14} className="mr-2" /> Bulk send
             </Button>
+            <Button onClick={() => setAssets(true)}>
+              <ImageIcon size={14} className="mr-2" /> Creative assets
+            </Button>
+            <span className="inline-flex items-center gap-2 px-2 text-caption text-foreground-muted">
+              <Calendar size={13} /> {fmtDay(from)} – {fmtDay(d.today)} {d.today.slice(0, 4)}
+            </span>
           </>
         }
       />
 
-      <div className="flex items-center gap-3 rounded-card border border-line bg-pale px-4 py-3 text-body">
-        <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-control bg-brand text-white">
-          <Sparkles size={15} />
+      <div className="flex items-start gap-3 rounded-[16px] border border-line bg-surface/80 px-4 py-3 text-body">
+        <span className="mt-[1px] flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-pale text-brand">
+          <TrendingUp size={14} />
         </span>
         {best && worst ? (
-          <p>
-            <strong>
-              {best.channel.name} is the best paid channel{' '}
-              {range === 'month' ? 'this month' : 'this quarter'}:
+          <p className="pt-[4px]">
+            <strong className="font-semibold">
+              {best.channel.name} is the most cost-effective paid channel{' '}
+              {range === 'month' ? 'this month' : 'this quarter'}
             </strong>{' '}
-            {inr(best.perLead as number)} a lead and {best.bookings} bookings.{' '}
+            at {inr(best.perLead as number)} per enquiry, with {best.bookings} bookings.{' '}
             {worst.bookings > 0
-              ? `${worst.channel.name} costs ${inr(Math.round(worst.spend / worst.bookings))} for each booking it brings.`
-              : `${worst.channel.name} has spent ${inr(worst.spend)} with no bookings yet.`}
+              ? `${worst.channel.name} costs ${inr(Math.round(worst.spend / worst.bookings))} per booking.`
+              : `${worst.channel.name} has spent ${inr(worst.spend)} without a booking yet.`}
           </p>
         ) : (
-          <p>Add spend to see which channels are worth paying for.</p>
+          <p className="pt-[4px]">
+            Record channel spend to compare cost per enquiry and per booking.
+          </p>
         )}
       </div>
-
-      <section
-        aria-label="All channels"
-        className="grid gap-5 rounded-card bg-navy p-5 text-navy-ink sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] lg:items-center lg:px-7"
-      >
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-subheading">All channels</h3>
-            <span className="rounded-full bg-white px-2 py-[2px] text-tag">
-              {range === 'month' ? 'This month' : 'Quarter'}
-            </span>
-          </div>
-          <div className="mt-1">
-            <span className="text-[30px] leading-[36px] font-semibold tabular-nums">
-              {total.leads}
-            </span>{' '}
-            <span className="text-caption text-navy-ink/70">leads</span>
-          </div>
-        </div>
-        {(
-          [
-            ['Spend', inr(total.spend)],
-            ['Per lead', total.leads ? inr(Math.round(total.spend / total.leads)) : '—'],
-            ['Bookings', String(total.bookings)],
-          ] as const
-        ).map(([label, value]) => (
-          <div key={label} className="lg:border-l lg:border-navy-ink/15 lg:pl-6">
-            <div className="text-caption text-navy-ink/60">{label}</div>
-            <div className="mt-1 text-[20px] leading-[26px] font-semibold tabular-nums">
-              {value}
-            </div>
-          </div>
-        ))}
-      </section>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Channels">
         {stats.map((s) => (
@@ -216,8 +203,10 @@ export default function MarketingPage() {
         <Card>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="text-eyebrow uppercase text-foreground-muted">Value map</div>
-              <h2 className="text-heading">Which channels are worth paying for</h2>
+              <h2 className="text-heading">Return on spend</h2>
+              <div className="text-caption text-foreground-muted">
+                Cost per enquiry against site-visit rate, by paid channel
+              </div>
             </div>
             <Segmented
               label="Range"
@@ -234,13 +223,17 @@ export default function MarketingPage() {
             <table className="w-full min-w-[480px] text-left text-body">
               <thead>
                 <tr className="text-label uppercase text-foreground-muted">
-                  {['Channel', 'Cost per lead', 'Visit rate', 'Cost per booking', 'Verdict'].map(
-                    (h) => (
-                      <th key={h} className="border-b border-line px-2 py-2 font-medium">
-                        {h}
-                      </th>
-                    ),
-                  )}
+                  {[
+                    'Channel',
+                    'Cost per enquiry',
+                    'Visit rate',
+                    'Cost per booking',
+                    'Recommendation',
+                  ].map((h) => (
+                    <th key={h} className="border-b border-line px-2 py-2 font-medium">
+                      {h}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -256,7 +249,7 @@ export default function MarketingPage() {
                       <Badge
                         tone={i < ranked.length / 2 && s.visitRate >= 15 ? 'success' : 'warning'}
                       >
-                        {i < ranked.length / 2 && s.visitRate >= 15 ? 'Scale up' : 'Fix or cut'}
+                        {i < ranked.length / 2 && s.visitRate >= 15 ? 'Increase budget' : 'Review'}
                       </Badge>
                     </td>
                   </tr>
@@ -269,8 +262,8 @@ export default function MarketingPage() {
         <Card>
           <div className="flex items-start justify-between">
             <div>
-              <div className="text-eyebrow uppercase text-foreground-muted">Money out</div>
-              <h2 className="text-heading">Spend log</h2>
+              <h2 className="text-heading">Spend register</h2>
+              <div className="text-caption text-foreground-muted">Recent marketing expenditure</div>
             </div>
             <Button className="h-[30px] px-[10px] text-caption" onClick={() => setAddSpend(true)}>
               <Plus size={12} className="mr-1" /> Add
@@ -314,11 +307,13 @@ export default function MarketingPage() {
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">Lead source</div>
-            <h2 className="text-heading">Newest leads and where they came from</h2>
+            <h2 className="text-heading">Recent enquiries</h2>
+            <div className="text-caption text-foreground-muted">
+              Latest enquiries with their source channel and stage
+            </div>
           </div>
           <Link to="/crm/leads">
-            <Button>Open in Sales</Button>
+            <Button>View in Sales</Button>
           </Link>
         </div>
         <div className="mt-3 flex flex-wrap gap-1">
@@ -339,7 +334,7 @@ export default function MarketingPage() {
           <table className="w-full min-w-[620px] text-left text-body">
             <thead>
               <tr className="text-label uppercase text-foreground-muted">
-                {['Lead', 'Source', 'Campaign', 'Arrived', 'Stage'].map((h) => (
+                {['Enquiry', 'Source', 'Campaign', 'Received', 'Stage'].map((h) => (
                   <th key={h} className="border-b border-line px-2 py-2 font-medium">
                     {h}
                   </th>
@@ -373,8 +368,8 @@ export default function MarketingPage() {
           </table>
         </div>
         <p className={cn('mt-3 text-caption text-foreground-muted')}>
-          {duplicates.length} leads arrived from a second channel and were merged into the original
-          instead of being stored twice.
+          {duplicates.length} duplicate enquiries from a second channel were merged into the
+          original record.
         </p>
       </Card>
 

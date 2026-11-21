@@ -23,7 +23,8 @@ import {
 import { reconSummary } from '@shared/data/selectors'
 import type { BankLine } from '@shared/data/types'
 import { cn } from '@shared/utils/cn'
-import { fmtDay, fmtDayYear, inr, inrSigned } from '@shared/utils/format'
+import { fmtDay, fmtDayYear, inr, inrShort, inrSigned } from '@shared/utils/format'
+import { useHeaderLine } from '@shared/layout/useHeaderLine'
 
 type Tab = 'review' | 'matched' | 'all'
 
@@ -56,6 +57,7 @@ const Empty = ({ text }: { text: string }) => (
 export default function ReconciliationPage() {
   const d = useDataset()
   const toast = useToast()
+  const headerLine = useHeaderLine('Finance')
   const { recon } = d
   const s = useMemo(() => reconSummary(d), [d])
   const [tab, setTab] = useState<Tab>('review')
@@ -80,11 +82,20 @@ export default function ReconciliationPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow="Finance"
-        title="Reconciliation"
-        subtitle="Line up the bank statement with our books, explain every difference, then close the month."
+        eyebrow={headerLine}
+        title="Bank reconciliation"
+        subtitle={`Match the ${recon.account} statement against the books, account for every difference and close ${monthName}.`}
+        kpis={[
+          { label: 'Matched', value: `${matchedPct}%`, note: `${s.matched} of ${s.total} entries` },
+          { label: 'Pending review', value: String(s.toReview), note: 'Bank and book entries' },
+          {
+            label: 'Unexplained difference',
+            value: inrShort(Math.abs(s.unexplained), 1),
+            note: s.unexplained === 0 ? 'Books agree with bank' : 'To be accounted for',
+          },
+        ]}
       />
 
       <Card className="flex flex-wrap items-center gap-4">
@@ -123,9 +134,11 @@ export default function ReconciliationPage() {
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">Matching workspace</div>
+            <div className="text-eyebrow uppercase text-foreground-muted">Matching</div>
             <h2 className="text-heading">
-              {s.toReview === 0 ? 'Everything is explained' : `${s.toReview} lines need you`}
+              {s.toReview === 0
+                ? 'All entries reconciled'
+                : `${s.toReview} entries awaiting review`}
             </h2>
           </div>
           <Segmented
@@ -251,10 +264,7 @@ export default function ReconciliationPage() {
         </p>
       </Card>
 
-      <section
-        className="rounded-card bg-navy p-5 text-navy-ink"
-        aria-label="Reconciliation summary"
-      >
+      <section className="panel-dark rounded-card p-5 sm:p-6" aria-label="Reconciliation summary">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(11,auto)] sm:items-end sm:gap-3">
           {[
             ['Books', inr(s.books)],
@@ -286,8 +296,8 @@ export default function ReconciliationPage() {
             {recon.closed
               ? `${monthName} is closed. Entries are locked.`
               : open
-                ? 'Post the bank-only entries and confirm the suggested match to close the month.'
-                : 'Everything is explained. You can close the month.'}
+                ? 'Post the bank-only entries and confirm the suggested match before closing the period.'
+                : 'All differences are accounted for. The period is ready to close.'}
           </p>
           <div className="flex items-center gap-3">
             <span

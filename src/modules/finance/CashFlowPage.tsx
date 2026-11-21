@@ -23,6 +23,7 @@ import {
 } from '@shared/data/selectors'
 import type { ExpenseHead, InvestmentKind } from '@shared/data/types'
 import { inr, inrShort, pct, toCr } from '@shared/utils/format'
+import { useHeaderLine } from '@shared/layout/useHeaderLine'
 
 const HEADS: ExpenseHead[] = [
   'Construction',
@@ -53,7 +54,7 @@ const Strip = ({
   dark?: boolean
 }) => (
   <div
-    className={`rounded-card border p-4 ${dark ? 'border-navy bg-navy text-navy-ink' : 'border-line bg-surface'}`}
+    className={`rounded-card border p-4 ${dark ? 'panel-dark border-transparent' : 'border-line bg-surface'}`}
   >
     <div
       className={`text-eyebrow uppercase ${dark ? 'text-navy-ink/60' : 'text-foreground-muted'}`}
@@ -254,6 +255,7 @@ function Waterfall({
 
 export default function CashFlowPage() {
   const d = useDataset()
+  const headerLine = useHeaderLine('Finance')
   const toast = useToast()
   const cash = useMemo(() => cashSummary(d), [d])
   const months = useMemo(() => monthlyCash(d), [d])
@@ -288,18 +290,35 @@ export default function CashFlowPage() {
   ]
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow="Finance"
+        eyebrow={headerLine}
         title="Cash flow & P&L"
-        subtitle="How much went in, what is coming in, what has gone out, and the profit it all adds up to."
+        subtitle="Capital invested, collections received and project expenditure, with the profit and loss position for the financial year to date."
+        kpis={[
+          {
+            label: 'Revenue recognised',
+            value: inrShort(pnl.revenue, 1),
+            note: 'Invoiced to buyers',
+          },
+          {
+            label: 'Net profit',
+            value: inrShort(pnl.netProfit, 1),
+            note: 'After all project costs',
+          },
+          {
+            label: 'Net margin',
+            value: `${pct(pnl.netProfit, pnl.revenue)}%`,
+            note: 'FY 2026-27 to date',
+          },
+        ]}
         actions={
           <>
-            <Button onClick={() => setExpOpen(true)}>
-              <Plus size={13} className="mr-2" /> Add expense
-            </Button>
             <Button variant="primary" onClick={() => setInvOpen(true)}>
-              <Plus size={13} className="mr-2" /> Add investment
+              <Plus size={13} className="mr-2" /> Record investment
+            </Button>
+            <Button onClick={() => setExpOpen(true)}>
+              <Plus size={13} className="mr-2" /> Record expense
             </Button>
           </>
         }
@@ -312,24 +331,25 @@ export default function CashFlowPage() {
           note={`Equity ${inrShort(cash.equity)} · loan ${inrShort(cash.loan)}`}
         />
         <Op>+</Op>
-        <Strip label="Inflow" value={inrShort(cash.inflow)} note="Collections from buyers" />
+        <Strip label="Collections" value={inrShort(cash.inflow)} note="Received from buyers" />
         <Op>−</Op>
         <Strip
-          label="Outflow"
+          label="Expenditure"
           value={inrShort(cash.outflow)}
-          note="Construction, land, overheads"
+          note="Construction, land and overheads"
         />
         <Op>=</Op>
         <Strip
           dark
-          label="Cash in hand"
+          label="Cash position"
           value={inrShort(cash.cashInHand)}
           note="As of 19 Nov 2026"
         />
       </div>
       <p className="text-body text-foreground-muted">
-        Still to come in: <strong className="text-foreground-ink">{inrShort(cash.expected)}</strong>{' '}
-        from open invoices, which would take cash to{' '}
+        Receivable against open invoices:{' '}
+        <strong className="text-foreground-ink">{inrShort(cash.expected)}</strong>, which would
+        bring the cash position to{' '}
         <strong className="text-foreground-ink">{inrShort(cash.cashInHand + cash.expected)}</strong>
         .
       </p>
@@ -341,7 +361,7 @@ export default function CashFlowPage() {
               <div className="text-eyebrow uppercase text-foreground-muted">
                 Monthly cash flow · FY 2026-27
               </div>
-              <h2 className="text-heading">Money in above the line, money out below</h2>
+              <h2 className="text-heading">Inflows and outflows by month</h2>
             </div>
             <Segmented
               label="Period"
@@ -372,8 +392,8 @@ export default function CashFlowPage() {
         </Card>
 
         <Card>
-          <div className="text-eyebrow uppercase text-foreground-muted">Outflow by head</div>
-          <h2 className="text-heading">Where the money went</h2>
+          <div className="text-eyebrow uppercase text-foreground-muted">Project to date</div>
+          <h2 className="text-heading">Expenditure by cost head</h2>
           <StackedBar
             className="mt-4"
             segments={outflow.map((r, i) => ({
@@ -411,7 +431,7 @@ export default function CashFlowPage() {
             <div className="text-eyebrow uppercase text-foreground-muted">
               Profit & loss · FY 2026-27 to date
             </div>
-            <h2 className="text-heading">From revenue to profit</h2>
+            <h2 className="text-heading">Profit & loss statement</h2>
           </div>
           <Button onClick={() => setStmt(true)}>
             <Download size={13} className="mr-2" /> Statement

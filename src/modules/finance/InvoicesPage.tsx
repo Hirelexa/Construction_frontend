@@ -10,6 +10,7 @@ import {
 } from '@shared/data/selectors'
 import { cn } from '@shared/utils/cn'
 import { fmtDay, inr, inrShort, pct } from '@shared/utils/format'
+import { useHeaderLine } from '@shared/layout/useHeaderLine'
 import InvoiceDetail from './InvoiceDetail'
 import { MilestonesDrawer, RaiseInvoiceDrawer, RecordPaymentDrawer } from './paymentDrawers'
 
@@ -23,26 +24,6 @@ const STATUS_TONE: Record<InvoiceStatus, BadgeTone> = {
 type Filter = 'All' | 'Open' | 'Overdue' | 'Paid'
 const PAGE = 12
 
-function Kpi({
-  label,
-  value,
-  note,
-  tone,
-}: {
-  label: string
-  value: string
-  note: string
-  tone?: string
-}) {
-  return (
-    <div className="px-5 py-4">
-      <div className="text-eyebrow uppercase text-foreground-muted">{label}</div>
-      <div className={cn('mt-1 text-[24px] leading-[30px] font-semibold', tone)}>{value}</div>
-      <div className="text-caption text-foreground-muted">{note}</div>
-    </div>
-  )
-}
-
 function dueNote(v: InvoiceView): string {
   if (v.status === 'Paid') return `Paid ${fmtDay(v.raisedOn)}`
   if (v.status === 'Overdue') return `Was due ${fmtDay(v.dueOn)}`
@@ -51,6 +32,7 @@ function dueNote(v: InvoiceView): string {
 
 export default function InvoicesPage() {
   const d = useDataset()
+  const headerLine = useHeaderLine('Finance')
   const views = useMemo(() => invoiceViews(d), [d])
   const totals = useMemo(() => financeTotals(views), [views])
   const [q, setQ] = useState('')
@@ -73,59 +55,48 @@ export default function InvoicesPage() {
   const selected = views.find((v) => v.id === selectedId) ?? filtered[0]
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow="Finance"
+        eyebrow={headerLine}
         title="Invoices & payments"
-        subtitle="Demand invoices raised to buyers, with every payment tracked against its invoice."
+        subtitle={`Milestone demand invoices raised to buyers, with every receipt matched to its invoice. ${inrShort(totals.invoiced)} billed across ${totals.invoiceCount} invoices to date.`}
+        kpis={[
+          {
+            label: 'Collected',
+            value: `${pct(totals.received, totals.invoiced)}%`,
+            note: `${inrShort(totals.received)} received`,
+          },
+          {
+            label: 'Outstanding',
+            value: inrShort(totals.pending, 1),
+            note: `${totals.openCount} open invoices`,
+          },
+          {
+            label: 'Overdue',
+            value: inrShort(totals.overdue, 1),
+            note: `${totals.overdueCount} invoices past due`,
+          },
+        ]}
         actions={
           <>
-            <Button onClick={() => setMsOpen(true)}>Milestones</Button>
             <Button variant="primary" onClick={() => setRaiseOpen(true)}>
               <Plus size={14} className="mr-2" /> Raise invoice
             </Button>
+            <Button onClick={() => setMsOpen(true)}>Payment milestones</Button>
           </>
         }
       />
 
-      <Card
-        padded={false}
-        className="grid divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x"
-      >
-        <Kpi
-          label="Invoiced"
-          value={inrShort(totals.invoiced)}
-          note={`${totals.invoiceCount} invoices to buyers`}
-        />
-        <Kpi
-          label="Received"
-          value={inrShort(totals.received)}
-          note={`${pct(totals.received, totals.invoiced)}% collected`}
-          tone="text-success"
-        />
-        <Kpi
-          label="Pending"
-          value={inrShort(totals.pending)}
-          note={`${totals.openCount} invoices open`}
-        />
-        <Kpi
-          label="Overdue"
-          value={inrShort(totals.overdue)}
-          note={`${totals.overdueCount} invoices`}
-          tone="text-danger"
-        />
-      </Card>
-
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
         <Card className="flex flex-col gap-3">
           <label className="relative block">
-            <Search size={14} className="absolute top-[12px] left-3 text-foreground-muted" />
+            <Search size={14} className="absolute top-[13px] left-[14px] text-foreground-muted" />
             <input
               aria-label="Search invoices"
-              placeholder="Buyer, invoice or unit"
+              placeholder="Search by buyer, invoice no. or unit"
               value={q}
               onChange={(e) => (setQ(e.target.value), setLimit(PAGE))}
-              className="h-[38px] w-full rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
+              className="h-[40px] w-full rounded-full border border-line-input bg-surface pr-3 pl-9 text-input outline-none focus:border-brand"
             />
           </label>
           <div className="flex flex-wrap gap-2">

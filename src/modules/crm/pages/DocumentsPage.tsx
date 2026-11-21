@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Download, FileText, Plus, Trash2 } from 'lucide-react'
 import { Button, EmptyState, PageHeader, Tabs, useToast } from '@shared/components'
+import { useHeaderLine } from '@shared/layout/useHeaderLine'
 import AddDocumentsDrawer from '../components/AddDocumentsDrawer'
 import { DOCUMENT_TYPES } from '../constants'
 import { fmtDate } from '../format'
@@ -14,6 +15,7 @@ const size = (b: number) =>
 export default function DocumentsPage() {
   const db = useDb()
   const toast = useToast()
+  const headerLine = useHeaderLine('Sales')
   const [open, setOpen] = useState(false)
   const [type, setType] = useState('all')
   const docs = db.documents.filter((d) => type === 'all' || d.type === type)
@@ -24,11 +26,11 @@ export default function DocumentsPage() {
   )
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow="Sales"
+        eyebrow={headerLine}
         title="Documents"
-        subtitle="Brochures, cost sheets, plans and agreements for this project, in one place."
+        subtitle="Brochures, cost sheets, floor plans and agreement templates for the sales team."
         actions={db.documents.length > 0 ? add : undefined}
       />
 

@@ -14,6 +14,7 @@ import {
   useToast,
   type Column,
 } from '@shared/components'
+import { useHeaderLine } from '@shared/layout/useHeaderLine'
 import { downloadCsv, downloadXlsx } from '../spreadsheet'
 import type { CustomTab, FilterState } from '../types'
 import BulkActionModal from './BulkActionModal'
@@ -63,6 +64,7 @@ export default function DataListPage<T>({
   board,
 }: DataListPageProps<T>) {
   const toast = useToast()
+  const headerLine = useHeaderLine('Sales')
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') ?? defaultTab
   const page = Math.max(1, Number(params.get('page')) || 1)
@@ -132,7 +134,7 @@ export default function DataListPage<T>({
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="Sales" title={title} subtitle={subtitle} actions={headerActions} />
+      <PageHeader eyebrow={headerLine} title={title} subtitle={subtitle} actions={headerActions} />
 
       <Tabs
         label={`${title} tabs`}

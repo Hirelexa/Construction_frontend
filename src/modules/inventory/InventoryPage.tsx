@@ -6,6 +6,8 @@ import { useDataset } from '@shared/data/store'
 import { UNIT_STATUSES, UNIT_STATUS_LABEL, unitCounts, towerStats } from '@shared/data/selectors'
 import type { Facing, UnitStatus, UnitType } from '@shared/data/types'
 import { INVENTORY_LABEL } from '@shared/layout/navigation'
+import { useHeaderLine } from '@shared/layout/useHeaderLine'
+import { pct } from '@shared/utils/format'
 import ElevationGrid from './ElevationGrid'
 import { OpenUnitsModal, PriceListModal } from './modals'
 import ParkingCard from './ParkingCard'
@@ -23,6 +25,7 @@ function toggle<T>(list: readonly T[], item: T): T[] {
 
 export default function InventoryPage() {
   const d = useDataset()
+  const headerLine = useHeaderLine(INVENTORY_LABEL)
   const [params, setParams] = useSearchParams()
   const [statuses, setStatuses] = useState<UnitStatus[]>([...UNIT_STATUSES])
   const [types, setTypes] = useState<UnitType[]>([...TYPES])
@@ -50,16 +53,33 @@ export default function InventoryPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow={INVENTORY_LABEL}
-        title="Units for sale"
-        subtitle="Flats and car parking in Cedar, floor by floor. Release a unit to Sales by opening it for booking."
+        eyebrow={headerLine}
+        title="Unit inventory"
+        subtitle="Flats and car parking across every tower, floor by floor. Units become available to the sales team once they are released for booking."
+        kpis={[
+          {
+            label: 'Available',
+            value: String(counts.open),
+            note: 'Open for booking',
+          },
+          {
+            label: 'Absorption',
+            value: `${pct(counts.booked + counts.registered, d.units.length)}%`,
+            note: `${counts.booked + counts.registered} of ${d.units.length} units sold`,
+          },
+          {
+            label: 'On hold',
+            value: String(counts.hold),
+            note: `${counts.not_released} not yet released`,
+          },
+        ]}
         actions={
           <>
+            <Button variant="primary" onClick={() => setOpenUnits(true)}>
+              <Eye size={14} className="mr-2" /> Release units for booking
+            </Button>
             <Button onClick={() => setPriceList(true)}>
               <FileText size={14} className="mr-2" /> Price list
-            </Button>
-            <Button variant="primary" onClick={() => setOpenUnits(true)}>
-              <Eye size={14} className="mr-2" /> Open units for booking
             </Button>
           </>
         }
@@ -122,10 +142,10 @@ export default function InventoryPage() {
           <Card>
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
-                <div className="text-eyebrow uppercase text-foreground-muted">
-                  Flats · {d.units.length}
-                </div>
                 <h2 className="text-heading">Tower elevations</h2>
+                <div className="text-caption text-foreground-muted">
+                  {d.units.length} flats · select a unit to view its details
+                </div>
               </div>
               <Segmented
                 label="Flats view"

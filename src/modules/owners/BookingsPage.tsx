@@ -21,7 +21,8 @@ import {
 } from '@shared/permissions/role'
 import { cn } from '@shared/utils/cn'
 import { downloadCsv } from '@shared/utils/download'
-import { inrShort } from '@shared/utils/format'
+import { inrShort, pct } from '@shared/utils/format'
+import { useHeaderLine } from '@shared/layout/useHeaderLine'
 import AddBookingDrawer from './AddBookingDrawer'
 import BookingDrawer from './BookingDrawer'
 import { BOOKING_COLUMNS } from './columns'
@@ -32,6 +33,7 @@ const TOWERS = ['All towers', 'Tower A', 'Tower B', 'Tower C']
 
 export default function BookingsPage() {
   const d = useDataset()
+  const headerLine = useHeaderLine('Owners')
   const role = useRole()
   const extended = canSeeExtendedFields(role)
   const views = useMemo(() => bookingViews(d), [d])
@@ -83,11 +85,24 @@ export default function BookingsPage() {
   const open = (b: BookingView) => setOpenId(b.id)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow="Owners"
-        title="Bookings"
-        subtitle="Every unit booking with its buyer, agreement and loan details."
+        eyebrow={headerLine}
+        title="Booking register"
+        subtitle="Every unit booking with buyer, sale agreement, home loan and statutory details."
+        kpis={[
+          { label: 'Units booked', value: String(totals.count), note: 'Across all towers' },
+          {
+            label: 'Agreement value',
+            value: inrShort(totals.value, 1),
+            note: 'Total sale consideration',
+          },
+          {
+            label: 'Collected',
+            value: `${pct(totals.received, totals.value)}%`,
+            note: `${inrShort(totals.received, 1)} received`,
+          },
+        ]}
         actions={
           <>
             {extended && (
@@ -135,22 +150,14 @@ export default function BookingsPage() {
         }
       />
 
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-body text-foreground-muted">
+      <p className="flex flex-wrap gap-x-5 gap-y-1 text-body text-foreground-muted">
         <span>
-          <strong className="text-foreground-ink">{totals.count}</strong> bookings
+          <strong className="text-foreground-ink">{totals.loans}</strong> bookings financed by home
+          loan
         </span>
         <span>
-          <strong className="text-foreground-ink">{inrShort(totals.value, 1)}</strong> agreement
-          value
-        </span>
-        <span>
-          <strong className="text-foreground-ink">{inrShort(totals.received, 1)}</strong> received
-        </span>
-        <span>
-          <strong className="text-foreground-ink">{totals.loans}</strong> home loans
-        </span>
-        <span>
-          <strong className="text-foreground-ink">{totals.pending}</strong> agreements pending
+          <strong className="text-foreground-ink">{totals.pending}</strong> sale agreements pending
+          registration
         </span>
       </p>
 

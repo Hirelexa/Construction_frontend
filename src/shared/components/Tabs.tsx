@@ -45,10 +45,10 @@ export default function Tabs({
               'inline-flex max-w-[200px] shrink-0 cursor-pointer items-center gap-2 text-button whitespace-nowrap transition-colors duration-150',
               pill
                 ? cn(
-                    'h-[32px] rounded-full border px-[12px]',
+                    'h-[34px] rounded-full border px-[14px]',
                     on
-                      ? 'border-brand bg-pale text-brand font-semibold'
-                      : 'border-line-button bg-surface text-foreground-body hover:border-brand-light hover:bg-hover',
+                      ? 'border-foreground-ink bg-foreground-ink font-medium text-white'
+                      : 'border-line-button bg-surface text-foreground-body hover:border-foreground-off hover:text-foreground-ink',
                   )
                 : cn(
                     '-mb-px h-[40px] border-b-2 px-[12px]',
@@ -59,9 +59,19 @@ export default function Tabs({
             )}
           >
             <span className="truncate">{t.label}</span>
-            {t.count !== undefined && (
-              <Badge tone={on && !pill ? 'dark' : on ? 'outline' : 'neutral'}>{t.count}</Badge>
-            )}
+            {t.count !== undefined &&
+              (pill ? (
+                <span
+                  className={cn(
+                    'rounded-full px-[7px] py-[1px] text-tag tabular-nums',
+                    on ? 'bg-white/15 text-white' : 'bg-neutral-soft text-foreground-muted',
+                  )}
+                >
+                  {t.count}
+                </span>
+              ) : (
+                <Badge tone={on ? 'dark' : 'neutral'}>{t.count}</Badge>
+              ))}
           </button>
         )
       })}

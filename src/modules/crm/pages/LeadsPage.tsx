@@ -23,7 +23,7 @@ export default function LeadsPage() {
       <DataListPage
         entity="lead"
         title="Leads"
-        subtitle="Every enquiry from every channel, with its owner, status and follow-ups."
+        subtitle="All enquiries across channels, with assigned owner, qualification status and scheduled follow-ups."
         rows={rows}
         rowKey={(r) => r.id}
         tabs={leadTabs}

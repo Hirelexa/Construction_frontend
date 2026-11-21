@@ -85,7 +85,7 @@ export default function OpportunitiesPage() {
       <DataListPage
         entity="opportunity"
         title="Opportunities"
-        subtitle="Qualified buyers moving from site visit to booking."
+        subtitle="Qualified prospects in the sales pipeline, from site visit through negotiation to booking."
         rows={rows}
         rowKey={(r) => r.id}
         tabs={oppTabs}

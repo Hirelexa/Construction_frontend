@@ -28,7 +28,7 @@ const roofStyle: CSSProperties = {
   width: `calc(100% - ${DEPTH}px)`,
   transform: 'skewX(-45deg)',
   transformOrigin: 'bottom left',
-  background: 'linear-gradient(180deg, #eef4e7 0%, #dfe9d4 100%)',
+  background: 'linear-gradient(180deg, #eef3f1 0%, #dce6e2 100%)',
 }
 
 const sideStyle: CSSProperties = {
@@ -37,7 +37,7 @@ const sideStyle: CSSProperties = {
   height: `calc(100% - ${DEPTH}px)`,
   transform: 'skewY(-45deg)',
   transformOrigin: 'top left',
-  backgroundColor: '#c7d6b8',
+  backgroundColor: '#c5d3ce',
   backgroundImage: `repeating-linear-gradient(180deg, rgb(255 255 255 / 0.28) 0 3px, transparent 3px ${FLOOR_PITCH}px)`,
   backgroundPositionY: FACADE_PAD - 3,
 }
@@ -81,24 +81,24 @@ export default function ElevationGrid({ units, stats, matches, selectedId, onSel
                   <div className="relative" style={{ paddingTop: DEPTH, paddingRight: DEPTH }}>
                     <div
                       aria-hidden="true"
-                      className="absolute top-0 left-0 border border-[#cddcc0]"
+                      className="absolute top-0 left-0 border border-[#cfdcd7]"
                       style={roofStyle}
                     />
                     {/* rooftop water tank */}
                     <div
                       aria-hidden="true"
-                      className="absolute h-[9px] w-[16px] rounded-[2px] border border-[#b9caa9] bg-[#e9f0e1]"
+                      className="absolute h-[9px] w-[16px] rounded-[2px] border border-[#b5c6c0] bg-[#e8efec]"
                       style={{ top: DEPTH / 2 - 6, left: '42%' }}
                     />
                     <div
                       aria-hidden="true"
-                      className="absolute right-0 border-y border-r border-[#b4c6a3]"
+                      className="absolute right-0 border-y border-r border-[#b2c3bd]"
                       style={sideStyle}
                     />
 
                     {/* front facade: one window per flat */}
                     <div
-                      className="relative flex flex-col gap-[3px] rounded-t-[2px] border border-[#cddcc0] bg-[#fbfdf8]"
+                      className="relative flex flex-col gap-[3px] rounded-t-[2px] border border-[#cfdcd7] bg-[#fbfdfc]"
                       style={{ padding: FACADE_PAD }}
                     >
                       {floors.map((floor) => (
@@ -116,7 +116,7 @@ export default function ElevationGrid({ units, stats, matches, selectedId, onSel
                                 onClick={() => onSelect(u.id)}
                                 className={cn(
                                   'flex h-[22px] w-[24px] cursor-pointer items-center justify-center rounded-[4px] text-[10px] font-semibold',
-                                  'shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_0_rgb(45_60_35/0.08)] transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-[0_3px_6px_-2px_rgb(45_60_35/0.35)]',
+                                  'shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_0_rgb(16_40_34/0.08)] transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-[0_3px_6px_-2px_rgb(16_40_34/0.35)]',
                                   UNIT_CELL[u.status],
                                   !matches(u) && 'opacity-25',
                                   u.id === selectedId && 'ring-2 ring-brand ring-offset-1',
@@ -133,7 +133,7 @@ export default function ElevationGrid({ units, stats, matches, selectedId, onSel
                   {/* ground slab + soft shadow */}
                   <div
                     aria-hidden="true"
-                    className="-mx-2 h-[8px] rounded-[3px] bg-[#dbe6cf] shadow-[0_10px_16px_-8px_rgb(45_60_35/0.45)]"
+                    className="-mx-2 h-[8px] rounded-[3px] bg-[#d8e2de] shadow-[0_10px_16px_-8px_rgb(16_40_34/0.45)]"
                   />
                 </div>
               </div>

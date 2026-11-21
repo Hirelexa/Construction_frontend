@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
-import { Bell, ChevronDown, Search } from 'lucide-react'
+import { Bell, ChevronDown, LogOut, Palette, Search, User } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logo from '../../assets/bonsai-logo.png'
 import { Avatar, Input, MenuItem, Modal, Popover } from '../components'
+import { PALETTES, setPalette, usePalette } from '../theme/palette'
 import { useDataset } from '../data/store'
 import { financeTotals, invoiceViews, reconSummary } from '../data/selectors'
 import { PROJECTS, setProject, useProject } from '../project/project'
 import { cn } from '../utils/cn'
-import IsoIcon from './IsoIcon'
+import NavIcon3D, { NavIconDefs } from './NavIcon3D'
 import { railItems } from './navigation'
+import { usePressEffects } from './pressEffects'
 
 const PAGES: readonly [string, string][] = [
   ['Dashboard', '/dashboard'],
@@ -94,14 +96,18 @@ function Notifications() {
     (l) => l.arrivedAt.slice(0, 10) >= d.today && !l.duplicateOf,
   ).length
   const items: [string, string, string][] = [
-    [`${totals.overdueCount} invoices are overdue`, 'Open Finance', '/finance/invoices'],
-    [`${recon.toReview} bank lines need review`, 'Open Reconciliation', '/finance/reconciliation'],
+    [`${totals.overdueCount} invoices past due date`, 'Go to Receivables', '/finance/invoices'],
     [
-      `${d.units.filter((u) => u.status === 'hold').length} units are on hold`,
-      'Open Inventory',
+      `${recon.toReview} bank entries pending reconciliation`,
+      'Go to Bank reconciliation',
+      '/finance/reconciliation',
+    ],
+    [
+      `${d.units.filter((u) => u.status === 'hold').length} units on hold`,
+      'Go to Inventory',
       '/inventory',
     ],
-    [`${newLeads} new leads today`, 'Open Marketing', '/marketing'],
+    [`${newLeads} new enquiries today`, 'Go to Marketing', '/marketing'],
   ]
   return (
     <Popover
@@ -113,10 +119,10 @@ function Notifications() {
           aria-label="Notifications"
           title="Notifications"
           onClick={toggle}
-          className="relative flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-control border border-line text-foreground-body transition-colors hover:border-brand-light hover:bg-hover"
+          className="relative flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-full bg-white/70 text-foreground-body ring-1 ring-line transition-colors hover:bg-white hover:text-foreground-ink"
         >
-          <Bell size={17} />
-          <span className="absolute top-[8px] right-[9px] h-[7px] w-[7px] rounded-full bg-danger" />
+          <Bell size={16} />
+          <span className="absolute top-[8px] right-[9px] h-[7px] w-[7px] rounded-full bg-danger ring-2 ring-white" />
         </button>
       )}
     >
@@ -134,11 +140,161 @@ function Notifications() {
   )
 }
 
-/** Page frame for every module: top bar, project switcher, search, and the icon rail. */
+const USER = {
+  name: 'Praveena K',
+  role: 'Project admin',
+  email: 'praveena@example.com',
+  phone: '+91 98450 12345',
+}
+
+/** Palette picker shown above the top bar while the brand colours are being decided. */
+function ThemeBar() {
+  const palette = usePalette()
+  return (
+    <div className="relative z-40 border-b border-line bg-surface/80 backdrop-blur">
+      <div
+        role="group"
+        aria-label="Colour theme"
+        className="no-scroll mx-auto flex max-w-[1600px] items-center gap-2 overflow-x-auto px-4 py-[6px] sm:px-6 lg:px-8"
+      >
+        <span className="mr-1 flex shrink-0 items-center gap-[6px] text-caption font-medium text-foreground-muted">
+          <Palette size={14} aria-hidden="true" /> Colour theme
+          <span className="rounded-full bg-neutral-soft px-[7px] py-[1px] text-tag font-normal">
+            preview
+          </span>
+        </span>
+        {PALETTES.map((p) => {
+          const on = palette === p.id
+          return (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setPalette(p.id)}
+              className={cn(
+                'flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-[3px] pr-3 pl-[3px] text-caption font-medium transition-colors',
+                on
+                  ? 'bg-foreground-ink text-white'
+                  : 'bg-surface text-foreground-body ring-1 ring-line hover:ring-foreground-off',
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className="h-[20px] w-[20px] rounded-full ring-2 ring-white"
+                style={{
+                  background: `conic-gradient(${p.swatch[0]} 0 50%, ${p.swatch[1]} 50% 80%, ${p.swatch[2]} 80% 100%)`,
+                }}
+              />
+              {p.name}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** Name + role in the top bar; opens the account menu (profile, sign out). */
+function AccountMenu({ onProfile, onSignOut }: { onProfile: () => void; onSignOut: () => void }) {
+  return (
+    <Popover
+      align="right"
+      className="w-[260px] p-[6px]"
+      trigger={({ open, toggle }) => (
+        <button
+          type="button"
+          aria-label="Account menu"
+          aria-expanded={open}
+          onClick={toggle}
+          className="ml-1 flex h-[42px] cursor-pointer items-center gap-2 rounded-full px-2 text-left transition-colors hover:bg-white/80 md:px-3"
+        >
+          <User size={18} aria-hidden="true" className="text-foreground-body md:hidden" />
+          <span className="hidden leading-tight md:block">
+            <span className="block text-subheading">{USER.name}</span>
+            <span className="block text-tag font-normal text-foreground-muted">{USER.role}</span>
+          </span>
+          <ChevronDown size={14} className="hidden text-foreground-muted md:block" />
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          <div className="px-[10px] pt-[8px] pb-[10px]">
+            <div className="text-subheading text-foreground-ink">{USER.name}</div>
+            <div className="text-caption text-foreground-muted">{USER.email}</div>
+          </div>
+          <div className="mx-[4px] mb-[4px] border-t border-line" />
+          <MenuItem onClick={() => (close(), onProfile())}>
+            <User size={16} aria-hidden="true" /> Profile
+          </MenuItem>
+          <MenuItem danger onClick={() => (close(), onSignOut())}>
+            <LogOut size={16} aria-hidden="true" /> Sign out
+          </MenuItem>
+        </>
+      )}
+    </Popover>
+  )
+}
+
+function ProfileDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const project = useProject()
+  return (
+    <Modal open={open} onClose={onClose} title="Profile" subtitle="Your account details">
+      <div className="flex items-center gap-4">
+        <Avatar name={USER.name} size={56} className="bg-info-soft text-[18px] text-info" />
+        <div>
+          <div className="text-heading">{USER.name}</div>
+          <div className="text-caption text-foreground-muted">{USER.role}</div>
+        </div>
+      </div>
+      <dl className="mt-5 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+        {[
+          ['Email', USER.email],
+          ['Phone', USER.phone],
+          ['Role', USER.role],
+          ['Current project', project.name],
+          ['Project access', PROJECTS.map((p) => p.name).join(', ')],
+        ].map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-caption text-foreground-muted">{k}</dt>
+            <dd className="text-body font-medium text-foreground-ink">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Modal>
+  )
+}
+
+/** Shown after Sign out (the prototype has no real authentication). */
+function SignedOut({ onSignIn }: { onSignIn: () => void }) {
+  return (
+    <div className="page-wash flex min-h-screen items-center justify-center px-4">
+      <div className="anim-pop w-full max-w-[380px] rounded-card border border-line bg-surface p-8 text-center shadow-[0_20px_50px_-20px_rgb(16_40_34/0.35)]">
+        <img src={logo} alt="Bonsai housing" className="mx-auto h-[40px] w-auto" />
+        <h1 className="mt-6 text-title">You have signed out</h1>
+        <p className="mt-2 text-body text-foreground-muted">
+          Thanks, {USER.name.split(' ')[0]}. Sign in again to continue where you left off.
+        </p>
+        <button
+          type="button"
+          onClick={onSignIn}
+          className="mt-6 h-[42px] w-full cursor-pointer rounded-full bg-brand text-button font-semibold text-white transition-colors hover:bg-brand-dark"
+        >
+          Sign in
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Page frame for every module: top bar with project switcher, main navigation and search. */
 export default function ProjectShell({ children }: PropsWithChildren) {
   const { pathname } = useLocation()
   const project = useProject()
   const [searchOpen, setSearchOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [signedOut, setSignedOut] = useState(false)
+  usePressEffects()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -151,102 +307,116 @@ export default function ProjectShell({ children }: PropsWithChildren) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  const iconBtn =
+    'relative flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-full bg-white/70 text-foreground-body ring-1 ring-line transition-colors hover:bg-white hover:text-foreground-ink'
+
+  if (signedOut) return <SignedOut onSignIn={() => setSignedOut(false)} />
+
   return (
-    <div className="min-h-screen bg-canvas font-sans">
-      <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-line bg-surface/90 px-3 backdrop-blur-md sm:px-4">
-        <Link to="/dashboard" aria-label="Bonsai housing" className="shrink-0">
-          <img src={logo} alt="Bonsai housing" className="h-[34px] w-auto" />
-        </Link>
-        <span className="hidden h-[34px] w-px bg-line sm:block" />
-        <Popover
-          trigger={({ toggle }) => (
-            <button
-              type="button"
-              aria-label="Project switcher"
-              onClick={toggle}
-              className="flex cursor-pointer items-center gap-2 rounded-control border border-line px-2 py-1 text-left transition-colors hover:border-brand-light hover:bg-hover"
+    <div className="relative isolate min-h-screen bg-canvas font-sans">
+      <div
+        aria-hidden="true"
+        className="page-wash pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px]"
+      />
+      <NavIconDefs />
+      <ThemeBar />
+      <header className="sticky top-0 z-30 border-b border-white/60 bg-canvas/70 backdrop-blur-xl">
+        <div className="mx-auto grid max-w-[1600px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link to="/dashboard" aria-label="Bonsai housing" className="shrink-0">
+              <img src={logo} alt="Bonsai housing" className="h-[34px] w-auto" />
+            </Link>
+            <Popover
+              trigger={({ toggle }) => (
+                <button
+                  type="button"
+                  aria-label="Project switcher"
+                  onClick={toggle}
+                  className="flex cursor-pointer items-center gap-2 rounded-full bg-white/70 py-1 pr-3 pl-1 text-left ring-1 ring-line transition-colors hover:bg-white"
+                >
+                  <span className="flex h-[28px] w-[28px] items-center justify-center rounded-full bg-brand-dark text-tag text-white">
+                    {project.name.slice(0, 2).toUpperCase()}
+                  </span>
+                  <span className="hidden sm:block">
+                    <span className="block text-subheading leading-[16px]">{project.name}</span>
+                    <span className="block text-tag font-normal text-foreground-muted">
+                      {project.subtitle}
+                    </span>
+                  </span>
+                  <ChevronDown size={14} className="text-foreground-muted" />
+                </button>
+              )}
             >
-              <span className="flex h-[28px] w-[28px] items-center justify-center rounded-control bg-pale text-tag text-brand">
-                {project.name.slice(0, 2).toUpperCase()}
-              </span>
-              <span className="hidden sm:block">
-                <span className="block text-subheading leading-[16px]">{project.name}</span>
-                <span className="block text-tag font-normal text-foreground-muted">
-                  {project.subtitle}
-                </span>
-              </span>
-              <ChevronDown size={14} className="text-foreground-muted" />
-            </button>
-          )}
-        >
-          {(close) =>
-            PROJECTS.map((p) => (
-              <MenuItem key={p.id} onClick={() => (close(), setProject(p.id))}>
-                <span className="block">
-                  <span className="block text-body text-foreground-ink">{p.name}</span>
-                  <span className="block text-caption text-foreground-muted">{p.subtitle}</span>
-                </span>
-              </MenuItem>
-            ))
-          }
-        </Popover>
-        <div className="flex-1" />
-        <button
-          type="button"
-          onClick={() => setSearchOpen(true)}
-          aria-label="Search or jump to"
-          className="flex h-[38px] w-[38px] cursor-pointer items-center gap-2 rounded-control border border-line bg-canvas/60 px-[11px] text-foreground-muted transition-colors hover:border-brand-light hover:bg-hover sm:w-[300px]"
-        >
-          <Search size={15} className="shrink-0" />
-          <span className="hidden flex-1 text-left text-body sm:block">Search or jump to…</span>
-          <kbd className="hidden rounded border border-line px-[6px] py-[1px] text-tag sm:block">
-            Ctrl K
-          </kbd>
-        </button>
-        <Notifications />
-      </header>
-      <div className="flex">
-        <aside
-          className={cn(
-            // phones: bottom tab bar
-            'no-scroll fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-sidebar/95 px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] backdrop-blur',
-            // tablet and up: left rail
-            'sm:sticky sm:top-[58px] sm:inset-x-auto sm:bottom-auto sm:h-[calc(100vh-58px)] sm:w-[76px] sm:shrink-0 sm:flex-col sm:items-center sm:gap-1 sm:overflow-y-auto sm:border-t-0 sm:border-r sm:bg-sidebar sm:px-0 sm:py-3 sm:backdrop-blur-none',
-          )}
-        >
+              {(close) =>
+                PROJECTS.map((p) => (
+                  <MenuItem key={p.id} onClick={() => (close(), setProject(p.id))}>
+                    <span className="block">
+                      <span className="block text-body text-foreground-ink">{p.name}</span>
+                      <span className="block text-caption text-foreground-muted">{p.subtitle}</span>
+                    </span>
+                  </MenuItem>
+                ))
+              }
+            </Popover>
+          </div>
+
           <nav
             aria-label="Main navigation"
-            className="flex w-full justify-around sm:flex-col sm:items-center sm:justify-start sm:gap-1"
+            className="no-scroll order-last col-span-3 -mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:order-none lg:col-span-1 lg:mx-0 lg:justify-self-center lg:px-0"
           >
-            {railItems.map((item) => {
-              const on = pathname.startsWith(item.match)
-              return (
-                <Link
-                  key={item.id}
-                  to={item.to}
-                  aria-current={on ? 'page' : undefined}
-                  className={cn(
-                    'group flex min-w-0 flex-1 flex-col items-center gap-[2px] rounded-[12px] pt-[4px] pb-[6px] text-[10.5px] font-medium transition-colors duration-150 sm:w-[64px] sm:flex-none sm:pt-[6px] sm:pb-[8px]',
-                    on
-                      ? 'bg-white font-semibold text-foreground-ink shadow-[0_6px_14px_-8px_rgb(45_60_35/0.45)] ring-1 ring-line'
-                      : 'text-sidebar-text hover:bg-white/60 hover:text-foreground-ink',
-                  )}
-                >
-                  <IsoIcon id={item.id} active={on} />
-                  {item.label}
-                </Link>
-              )
-            })}
+            <div className="inline-flex w-max gap-1 rounded-full bg-white/75 p-1 shadow-[0_4px_16px_-8px_rgb(16_40_34/0.25)] ring-1 ring-line">
+              {railItems.map((item) => {
+                const on = pathname.startsWith(item.match)
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.to}
+                    aria-current={on ? 'page' : undefined}
+                    className={cn(
+                      'nav-link flex items-center gap-2 rounded-full py-[6px] pr-4 pl-[10px] text-body whitespace-nowrap transition-colors duration-150',
+                      on
+                        ? 'bg-surface font-semibold text-foreground-ink shadow-[0_6px_16px_-8px_rgb(0_0_0/0.4)] ring-1 ring-brand/25'
+                        : 'font-medium text-foreground-body hover:bg-white hover:text-foreground-ink',
+                    )}
+                  >
+                    <NavIcon3D id={item.id} />
+                    {item.label}
+                    {on && (
+                      <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full bg-brand" />
+                    )}
+                  </Link>
+                )
+              })}
+            </div>
           </nav>
-          <div className="mt-auto hidden sm:block">
-            <Avatar name="Praveena K" size={34} className="bg-info-soft text-info" />
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search or jump to"
+              title="Search (Ctrl K)"
+              className={iconBtn}
+            >
+              <Search size={16} />
+            </button>
+            <Notifications />
+            <AccountMenu
+              onProfile={() => setProfileOpen(true)}
+              onSignOut={() => {
+                setProfileOpen(false)
+                setSearchOpen(false)
+                setSignedOut(true)
+              }}
+            />
           </div>
-        </aside>
-        <main className="min-w-0 flex-1 px-4 pt-5 pb-24 sm:px-6 sm:pt-6 sm:pb-10 lg:px-8">
-          <div className="mx-auto w-full max-w-[1520px]">{children}</div>
-        </main>
-      </div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-[1600px] px-4 pt-6 pb-12 sm:px-6 sm:pt-8 lg:px-8">
+        {children}
+      </main>
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
     </div>
   )
 }
