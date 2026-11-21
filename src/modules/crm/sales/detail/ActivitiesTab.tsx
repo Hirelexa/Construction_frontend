@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Briefcase,
   ChevronDown,
@@ -25,7 +25,9 @@ import {
 import { ACTIVITY_TYPES } from '../constants'
 import { fmtDate, fmtDateTime } from '../format'
 import { listActivities } from '../services/activityService'
-import { useDb } from '../store'
+import { isServerId, loadActivities } from '../leadsApi'
+import { liveProjectId } from '../liveLeads'
+import { mutate, useDb } from '../store'
 import type { ActivityType } from '../types'
 
 const ICONS: Record<ActivityType, React.ReactNode> = {
@@ -77,6 +79,22 @@ export default function ActivitiesTab({
   onCreate: (k: CreateKind) => void
 }) {
   const db = useDb()
+  useEffect(() => {
+    const projectId = liveProjectId()
+    if (!projectId || !isServerId(leadId)) return
+    let current = true
+    void loadActivities(projectId, leadId)
+      .then((fresh) => {
+        if (!current) return
+        mutate((draft) => {
+          draft.activities = [...draft.activities.filter((a) => a.entityId !== leadId), ...fresh]
+        })
+      })
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [leadId])
   const [types, setTypes] = useState<string[]>([])
   const [draft, setDraft] = useState<string[]>([])
   const activities = listActivities(db, leadId, types)

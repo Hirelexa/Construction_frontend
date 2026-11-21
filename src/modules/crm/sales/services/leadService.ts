@@ -1,5 +1,6 @@
 import { daysBetween, nowIso } from '../format'
 import type { Db } from '../seed'
+import { isLive, pushArchive, pushCreate, pushImport, pushNotes, pushPatch } from '../liveLeads'
 import { mutate, uid } from '../store'
 import type { Lead, LeadStatus, Opportunity, OpportunityStage } from '../types'
 import { logActivity, userName } from './activityService'
@@ -77,6 +78,7 @@ export type NewLeadInput = {
 }
 
 export function createLead(actor: string, input: NewLeadInput, source = input.source): Lead {
+  if (isLive()) void pushCreate({ ...input, source })
   return mutate((db) => {
     const now = nowIso()
     const lead: Lead = {
@@ -124,6 +126,10 @@ export function createLead(actor: string, input: NewLeadInput, source = input.so
 
 /** Rows (first = header: firstName,lastName,mobile,email) -> leads. Returns number imported. */
 export function importLeadRows(actor: string, rows: string[][]): number {
+  if (isLive()) {
+    void pushImport(rows)
+    return rows.slice(1).filter(([firstName, , mobile]) => firstName && mobile).length
+  }
   let count = 0
   rows.slice(1).forEach(([firstName, lastName, mobile, email]) => {
     if (!firstName || !mobile) return
@@ -227,16 +233,24 @@ export function applyLeadPatch(db: Db, actor: string, id: string, patch: LeadPat
 
 export function updateLead(actor: string, id: string, patch: LeadPatch): void {
   mutate((db) => applyLeadPatch(db, actor, id, patch))
+  void pushPatch([id], patch)
 }
 
 export function toggleFavourite(id: string): void {
+  let next: boolean | undefined
   mutate((db) => {
     const l = db.leads.find((x) => x.id === id)
-    if (l) l.isFavourite = !l.isFavourite
+    if (l) {
+      l.isFavourite = !l.isFavourite
+      next = l.isFavourite
+    }
   })
+  if (next !== undefined) void pushPatch([id], { isFavourite: next })
 }
 
 export function deleteLeads(ids: readonly string[]): void {
+  // Delete is archive: the server keeps the row, because other records point at a lead.
+  void pushArchive(ids)
   mutate((db) => {
     const set = new Set(ids)
     db.leads = db.leads.filter((l) => !set.has(l.id))
@@ -246,10 +260,12 @@ export function deleteLeads(ids: readonly string[]): void {
 
 export function bulkPatchLeads(actor: string, ids: readonly string[], patch: LeadPatch): void {
   mutate((db) => ids.forEach((id) => applyLeadPatch(db, actor, id, patch)))
+  void pushPatch(ids, patch)
 }
 
 /** Bulk "write an activity only" actions (email, drip, AI call, transfer…). */
 export function bulkNote(actor: string, ids: readonly string[], title: string): void {
+  void pushNotes(ids, title)
   mutate((db) =>
     ids.forEach((id) => logActivity(db, { entityId: id, type: 'Profile Updates', actor, title })),
   )
