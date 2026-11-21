@@ -31,6 +31,27 @@ export async function acceptInvite(token: string, name: string, password: string
   startSession(toSessionUser(session.user), session.access_token, session.expires_in)
 }
 
+export type AccessRequest = {
+  company: string
+  name: string
+  email: string
+  phone: string
+  message: string
+}
+
+/** Ask the platform team for access. The answer is the same whatever the address already is. */
+export const requestAccess = (r: AccessRequest) =>
+  apiFetch<{ detail: string }>('/access-requests', {
+    method: 'POST',
+    body: {
+      company_name: r.company.trim(),
+      contact_name: r.name.trim(),
+      email: r.email.trim(),
+      phone: r.phone.trim() || undefined,
+      message: r.message.trim() || undefined,
+    },
+  })
+
 export const forgotPassword = (email: string) =>
   apiFetch<{ detail: string }>('/auth/forgot-password', {
     method: 'POST',

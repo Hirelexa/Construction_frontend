@@ -125,6 +125,12 @@ export default function SignInForm() {
       <p className="mt-6 text-caption text-foreground-muted">
         Need access? Ask your administrator to invite you.
       </p>
+      <p className="mt-2 text-caption text-foreground-muted">
+        New to Construction OS?{' '}
+        <Link to="/request-access" className="font-semibold text-brand hover:underline">
+          Request access for your company
+        </Link>
+      </p>
     </>
   )
 }
