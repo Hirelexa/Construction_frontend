@@ -10,7 +10,6 @@ import type {
   Expense,
   Investment,
   Milestone,
-  OwnerDocument,
   Payment,
   PaymentMode,
   SpendEntry,

@@ -285,6 +285,12 @@ export type TemplateDetail = Template & { body: string }
 export const errorMessage = (error: unknown): string =>
   error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
 
+/** The message plus any field messages (a 422 says which field is wrong), for forms. */
+export const errorText = (error: unknown): string =>
+  error instanceof ApiError
+    ? [error.message, ...error.details].join(' ')
+    : 'Something went wrong. Try again.'
+
 export const isApiError = (error: unknown, code: string): error is ApiError =>
   error instanceof ApiError && error.code === code
 

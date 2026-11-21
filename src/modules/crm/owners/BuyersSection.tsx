@@ -3,7 +3,7 @@ import { UserPlus, X } from 'lucide-react'
 import { Badge, Button, Input, useToast } from '@shared/components'
 import { useCan } from '@shared/auth/useCan'
 import {
-  errorMessage,
+  errorText,
   listCustomers,
   PERM,
   replaceParties,
@@ -155,7 +155,7 @@ function BuyersEditor({ projectId, bookingId, draft, setDraft, onDone }: EditorP
       toast('Buyers saved')
       onDone()
     } catch (e) {
-      setError(errorMessage(e))
+      setError(errorText(e))
     } finally {
       setSaving(false)
     }

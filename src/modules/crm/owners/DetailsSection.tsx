@@ -4,7 +4,7 @@ import { Button, FormField, Input, useToast } from '@shared/components'
 import { useCan } from '@shared/auth/useCan'
 import { fmtDayYear, inr } from '@shared/utils/format'
 import {
-  errorMessage,
+  errorText,
   isApiError,
   money,
   PERM,
@@ -116,9 +116,11 @@ function DetailsForm({
     // Send only what changed; an emptied field is sent as null so the server clears it.
     const before = fromDetails(details)
     const changes: DetailsInput = {}
+    const isMoney = new Set<string>(TEXT_FIELDS.filter((f) => f[2] === 'money').map((f) => f[0]))
     for (const key of Object.keys(form) as (keyof Form)[]) {
       if (form[key] === before[key]) continue
-      const value = form[key].trim()
+      // Amounts go as plain decimal strings: "4,05,000" is sent as "405000".
+      const value = isMoney.has(key) ? form[key].replace(/[,\s₹]/g, '') : form[key].trim()
       Object.assign(changes, { [key]: value === '' ? null : value })
     }
     if (Object.keys(changes).length === 0) return onDone()
@@ -140,7 +142,7 @@ function DetailsForm({
           </>,
         )
       } else {
-        setError(errorMessage(e))
+        setError(errorText(e))
       }
     } finally {
       setSaving(false)
