@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { cn } from '@shared/utils/cn'
+import { useLiveLeads } from './liveLeads'
 
 const SECTIONS = [
   ['Leads', '/sales/leads'],
@@ -10,6 +11,7 @@ const SECTIONS = [
 
 /** Section tabs + outlet shared by every Sales page (the top bar lives in the project shell). */
 export default function SalesLayout() {
+  const liveState = useLiveLeads()
   return (
     <div className="flex flex-col gap-4">
       <nav
@@ -31,6 +33,11 @@ export default function SalesLayout() {
           </NavLink>
         ))}
       </nav>
+      {liveState === 'error' && (
+        <p role="alert" className="text-caption text-foreground-body">
+          The leads could not be loaded from the server, so demo data is shown.
+        </p>
+      )}
       <Outlet />
     </div>
   )
