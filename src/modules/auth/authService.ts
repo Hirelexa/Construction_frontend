@@ -1,30 +1,27 @@
-import type { SessionUser } from '@shared/auth/session'
+import { ApiError, apiFetch } from '@shared/api/client'
+import { startSession, toSessionUser, type ApiSession } from '@shared/auth/session'
 
-/**
- * PROTOTYPE ONLY. Credentials are checked in the browser against one demo account.
- * When the backend has auth, replace the body of `authenticate` with an API call; the sign-in page
- * and session store do not change. Never ship real passwords in client code.
- */
-export const DEMO_CREDENTIALS = { email: 'praveena@example.com', password: 'Password123!' } as const
-
-const DEMO_USER: SessionUser = {
-  id: 'u1',
-  name: 'Praveena K',
-  email: DEMO_CREDENTIALS.email,
-  roleLabel: 'Administrator',
-  projects: 'All projects',
+/** Sign in against the backend and start the session. Throws `ApiError` on any failure. */
+export async function signIn(email: string, password: string, remember: boolean): Promise<void> {
+  const session = await apiFetch<ApiSession>('/auth/login', {
+    method: 'POST',
+    body: { email: email.trim(), password, remember_me: remember },
+  })
+  startSession(toSessionUser(session.user), session.access_token, session.expires_in)
 }
 
-/** Simulated network time so the loading state is visible. */
-const LATENCY_MS = 400
-
-export class AuthError extends Error {}
-
-export async function authenticate(email: string, password: string): Promise<SessionUser> {
-  await new Promise((resolve) => setTimeout(resolve, LATENCY_MS))
-  const ok =
-    email.trim().toLowerCase() === DEMO_CREDENTIALS.email && password === DEMO_CREDENTIALS.password
-  // One message for both cases so the form never reveals which emails exist.
-  if (!ok) throw new AuthError('Incorrect email or password.')
-  return DEMO_USER
+/** A message the person can act on. The server's reason for a failed sign-in is never shown. */
+export function signInErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 429) {
+      const seconds = error.retryAfter
+      if (seconds === undefined) return 'Too many attempts. Wait a little and try again.'
+      return seconds > 90
+        ? `Too many attempts. Try again in about ${Math.ceil(seconds / 60)} minutes.`
+        : `Too many attempts. Try again in ${seconds} seconds.`
+    }
+    if (error.status === 401) return error.message // "Incorrect email or password."
+    if (error.status === 0) return error.message // cannot reach the server
+  }
+  return 'Something went wrong. Try again.'
 }

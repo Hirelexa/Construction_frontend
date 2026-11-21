@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { afterEach, beforeEach } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
 import { endSession, startSession } from '../shared/auth/session'
 
@@ -11,13 +11,17 @@ beforeEach(() =>
       name: 'Praveena K',
       email: 'praveena@example.com',
       roleLabel: 'Administrator',
+      organization: 'Demo Constructions',
       projects: 'All projects',
+      permissions: ['dashboard:view'],
     },
-    false,
+    'test-access-token',
+    900,
   ),
 )
 
 afterEach(() => {
   cleanup()
   endSession()
+  vi.unstubAllGlobals()
 })
