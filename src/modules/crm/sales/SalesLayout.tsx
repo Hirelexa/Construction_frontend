@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { cn } from '@shared/utils/cn'
+import { useProject } from '@shared/project/project'
 import { useLiveLeads } from './liveLeads'
 
 const SECTIONS = [
@@ -12,6 +13,7 @@ const SECTIONS = [
 /** Section tabs + outlet shared by every Sales page (the top bar lives in the project shell). */
 export default function SalesLayout() {
   const liveState = useLiveLeads()
+  const project = useProject()
   return (
     <div className="flex flex-col gap-4">
       <nav
@@ -33,9 +35,14 @@ export default function SalesLayout() {
           </NavLink>
         ))}
       </nav>
+      {liveState === 'no-project' && (
+        <p role="status" className="text-caption text-foreground-body">
+          There is no project named {project.name} on the server yet, so there is nothing to show.
+        </p>
+      )}
       {liveState === 'error' && (
         <p role="alert" className="text-caption text-foreground-body">
-          The leads could not be loaded from the server, so demo data is shown.
+          The leads could not be loaded from the server. Check the connection and reload.
         </p>
       )}
       <Outlet />

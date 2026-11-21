@@ -6,6 +6,7 @@
  */
 import { findProjectId } from '@shared/api/projects'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { CURRENT_USER_ID } from './constants'
 import type { Activity, ActivityType, Label, Lead, LeadStatus, Rating, User } from './types'
 
 type ApiLeadRow = {
@@ -53,6 +54,40 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** A server id (the demo data uses short local ids, which never go to the server). */
 export const isServerId = (id: string): boolean => UUID.test(id)
 
+// The screens know the signed-in person as CURRENT_USER_ID; the server knows them by their own id.
+let meServerId: string | null = null
+export const setMe = (id: string | null): void => {
+  meServerId = id
+}
+export const uiUser = (id: string | null | undefined): string | undefined =>
+  id ? (id === meServerId ? CURRENT_USER_ID : id) : undefined
+export const serverUser = (id: string | null | undefined): string | undefined =>
+  id === CURRENT_USER_ID ? (meServerId ?? undefined) : (id ?? undefined)
+
+/** The signed-in person and the organization's people (the people list needs a manager's rights). */
+export async function loadPeople(): Promise<{ me: User | null; users: User[] }> {
+  let me: User | null = null
+  try {
+    const self = await authedFetch<{ id: string; name: string }>('/auth/me')
+    setMe(self.id)
+    me = { id: CURRENT_USER_ID, name: self.name, initials: initialsOf(self.name), role: 'Sales' }
+  } catch {
+    setMe(null)
+  }
+  let users: User[] = []
+  try {
+    const page = await authedFetch<{ items: { id: string; name: string }[] }>(
+      '/admin/users?limit=100',
+    )
+    users = page.items
+      .filter((u) => u.id !== meServerId)
+      .map((u) => ({ id: u.id, name: u.name, initials: initialsOf(u.name), role: 'Sales' }))
+  } catch {
+    /* without the right to list people, the owners seen on the leads are used */
+  }
+  return { me, users }
+}
+
 function splitPhone(phone: string | null): { countryCode: string; mobile: string } {
   if (!phone) return { countryCode: '+91', mobile: '' }
   const match = /^(\+91)(\d+)$/.exec(phone)
@@ -74,7 +109,7 @@ export function mapLead(row: ApiLeadRow): Lead {
     subSource: row.sub_source_name ?? '',
     campaign: row.campaign ?? '',
     sourceUpdatedAt: row.created_at,
-    leadOwnerId: row.owner_id ?? undefined,
+    leadOwnerId: uiUser(row.owner_id),
     status: row.status,
     qualificationStatus: row.qualification_status,
     labels: row.labels as Label[],
@@ -94,7 +129,7 @@ export function mapLead(row: ApiLeadRow): Lead {
   }
 }
 
-const initials = (name: string): string =>
+const initialsOf = (name: string): string =>
   name
     .split(/\s+/)
     .filter(Boolean)
@@ -120,11 +155,11 @@ export async function loadLiveLeads(projectName: string): Promise<LiveLeads | nu
   }
   const owners = new Map<string, User>()
   for (const r of rows) {
-    if (r.owner_id && r.owner_name && !owners.has(r.owner_id)) {
+    if (r.owner_id && r.owner_name && r.owner_id !== meServerId && !owners.has(r.owner_id)) {
       owners.set(r.owner_id, {
         id: r.owner_id,
         name: r.owner_name,
-        initials: initials(r.owner_name),
+        initials: initialsOf(r.owner_name),
         role: 'Sales',
       })
     }
@@ -181,7 +216,7 @@ export async function createLeadApi(projectId: string, input: CreateLeadBody): P
       email: input.email || null,
       campaign: input.campaign || null,
       description: input.description ?? '',
-      owner_id: input.ownerId && isServerId(input.ownerId) ? input.ownerId : null,
+      owner_id: serverUser(input.ownerId) ?? null,
     },
   })
 }

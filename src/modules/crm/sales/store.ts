@@ -1,12 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import {
-  getProjectId,
-  resetProject,
-  SEED_PROJECT_ID,
-  setProject,
-  useProject,
-} from '@shared/project/project'
-import { createSeed, type Db } from './seed'
+import { resetProject, setProject, useProject } from '@shared/project/project'
+import { emptyDb, type Db } from './db'
 import type { Booking, Lead, Opportunity, User } from './types'
 
 /**
@@ -14,7 +8,7 @@ import type { Booking, Lead, Opportunity, User } from './types'
  * `getDb` / `mutate`; components subscribe through `useDb`. Replace the services
  * (not the components) when a real API is available.
  */
-let db: Db = createSeed()
+let db: Db = emptyDb()
 const listeners = new Set<() => void>()
 
 export const getDb = (): Db => db
@@ -32,25 +26,13 @@ export function mutate<T>(fn: (draft: Db) => T): T {
   return result
 }
 
-export function resetDb(): void {
-  db = createSeed()
+export function resetDb(next: Db = emptyDb()): void {
+  db = next
   resetProject()
   listeners.forEach((l) => l())
 }
 
 export { setProject, useProject }
-
-/**
- * Set while the leads come from the backend: the id of the local project they belong to. Opportunities,
- * bookings and the rest of the demo data still belong to the seeded project only.
- */
-let liveFor: string | null = null
-export const getLiveFor = (): string | null => liveFor
-export function setLiveFor(projectId: string | null): void {
-  liveFor = projectId
-  scoped = null
-  listeners.forEach((l) => l())
-}
 
 /** Replace the opportunities and bookings with the server's. */
 export function replaceSales(
@@ -85,37 +67,9 @@ export function replaceLeads(leads: Lead[], owners: User[]): void {
   })
 }
 
-let scoped: { source: Db; view: Db } | null = null
-
-/** Data for the selected project: the seeded project sees everything, others see nothing. */
-function getScopedDb(): Db {
-  if (getProjectId() === SEED_PROJECT_ID || liveFor === getProjectId()) return db
-  if (scoped?.source !== db) {
-    scoped = {
-      source: db,
-      view: {
-        ...db,
-        leads: [],
-        opportunities: [],
-        activities: [],
-        calls: [],
-        tasks: [],
-        notes: [],
-        siteVisits: [],
-        emails: [],
-        costSheets: [],
-        leadDocuments: [],
-        bookings: [],
-        documents: [],
-      },
-    }
-  }
-  return scoped.view
-}
-
 export const useDb = (): Db => {
   useProject()
-  return useSyncExternalStore(subscribe, getScopedDb)
+  return useSyncExternalStore(subscribe, getDb)
 }
 
 export function uid(draft: Db, prefix: string): string {

@@ -4,6 +4,7 @@ import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
 import { InsightsTab } from './detail/SimpleTabs'
 import { importLeadRows } from './services/leadService'
+import { createSeed } from '../../../test/salesSeed'
 import { getDb, resetDb } from './store'
 
 function renderAt(path: string) {
@@ -26,16 +27,15 @@ const writeXlsx = vi.hoisted(() => ({
 vi.mock('write-excel-file/browser', () => ({ default: vi.fn(() => writeXlsx) }))
 
 beforeEach(() => {
-  resetDb()
+  resetDb(createSeed())
   writeXlsx.toFile.mockClear()
 })
 
 describe('remaining sales features', () => {
-  it('switches project and scopes the data', () => {
+  it('switches project (the data itself is scoped by the server)', () => {
     renderAt('/sales/leads')
     fireEvent.click(screen.getByRole('button', { name: 'Project switcher' }))
     fireEvent.click(screen.getByRole('button', { name: /^Maple/ }))
-    expect(screen.getByRole('tab', { name: /All Leads/ })).toHaveTextContent('0')
     expect(screen.getByRole('button', { name: 'Project switcher' })).toHaveTextContent('Maple')
   })
 

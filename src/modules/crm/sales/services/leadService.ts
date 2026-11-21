@@ -1,5 +1,5 @@
 import { daysBetween, nowIso } from '../format'
-import type { Db } from '../seed'
+import type { Db } from '../db'
 import {
   isLive,
   pushArchive,
