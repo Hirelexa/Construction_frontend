@@ -1,5 +1,6 @@
 import {
   Building2,
+  Handshake,
   Home,
   LayoutGrid,
   Megaphone,
@@ -14,12 +15,28 @@ import {
  */
 export const INVENTORY_LABEL = 'Inventory'
 
-export type RailItem = { id: string; label: string; to: string; match: string; icon: LucideIcon }
+export type RailItem = {
+  id: string
+  label: string
+  to: string
+  match: string
+  icon: LucideIcon
+  /** Shown only to roles holding this permission (`module:action`). The server checks again. */
+  permission?: string
+}
 
 /** Side rail, in the order of the reference design. */
 export const railItems: readonly RailItem[] = [
   { id: 'dashboard', label: 'Dashboard', to: '/dashboard', match: '/dashboard', icon: LayoutGrid },
   { id: 'marketing', label: 'Marketing', to: '/marketing', match: '/marketing', icon: Megaphone },
+  {
+    id: 'partners',
+    label: 'Partners',
+    to: '/partners',
+    match: '/partners',
+    icon: Handshake,
+    permission: 'partners:view',
+  },
   { id: 'sales', label: 'Sales', to: '/sales/leads', match: '/sales', icon: TrendingUp },
   {
     id: 'inventory',

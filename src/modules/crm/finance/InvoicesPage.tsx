@@ -1,27 +1,23 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
-import { Badge, Button, Card, Chip, PageHeader, type BadgeTone } from '@shared/components'
-import { useDataset } from '@shared/data/store'
-import {
-  financeTotals,
-  invoiceViews,
-  type InvoiceStatus,
-  type InvoiceView,
-} from '@shared/data/selectors'
+import { Badge, Button, Card, Chip, PageHeader } from '@shared/components'
+import { errorMessage } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
 import { cn } from '@shared/utils/cn'
 import { fmtDay, inr, inrShort, pct } from '@shared/utils/format'
+import { loadInvoices, loadInvoiceStats, type InvoiceFilter, type InvoiceRow } from './api'
+import { useFinance } from './useFinance'
 import InvoiceDetail from './InvoiceDetail'
 import { MilestonesDrawer, RaiseInvoiceDrawer, RecordPaymentDrawer } from './paymentDrawers'
+import { STATUS_LABEL, STATUS_TONE } from './status'
 
-const STATUS_TONE: Record<InvoiceStatus, BadgeTone> = {
-  Paid: 'success',
-  'Partly paid': 'warning',
-  Due: 'neutral',
-  Overdue: 'danger',
-}
-
-type Filter = 'All' | 'Open' | 'Overdue' | 'Paid'
-const PAGE = 12
+const FILTERS: { id: InvoiceFilter['status']; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'open', label: 'Open' },
+  { id: 'overdue', label: 'Overdue' },
+  { id: 'paid', label: 'Paid' },
+]
 
 function Kpi({
   label,
@@ -43,51 +39,86 @@ function Kpi({
   )
 }
 
-function dueNote(v: InvoiceView): string {
-  if (v.status === 'Paid') return `Paid ${fmtDay(v.raisedOn)}`
-  if (v.status === 'Overdue') return `Was due ${fmtDay(v.dueOn)}`
+function dueNote(v: InvoiceRow): string {
+  if (v.status === 'paid') return `Paid · was due ${fmtDay(v.dueOn)}`
+  if (v.status === 'void') return 'Void'
+  if (v.status === 'overdue') return `Was due ${fmtDay(v.dueOn)}`
   return `Due ${fmtDay(v.dueOn)}`
 }
 
+/** Wait until the person stops typing before the list is asked for again. */
+function useSettled(value: string, ms = 300): string {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(timer)
+  }, [value, ms])
+  return settled
+}
+
+type More = { key: string; items: InvoiceRow[]; next: string | null }
+
 export default function InvoicesPage() {
-  const d = useDataset()
-  const views = useMemo(() => invoiceViews(d), [d])
-  const totals = useMemo(() => financeTotals(views), [views])
-  const [q, setQ] = useState('')
-  const [filter, setFilter] = useState<Filter>('All')
-  const [limit, setLimit] = useState(PAGE)
+  const { projectId, name } = useFinance()
+  const canInvoice = useCan('finance:invoice')
+  const [text, setText] = useState('')
+  const q = useSettled(text)
+  const [status, setStatus] = useState<InvoiceFilter['status']>('all')
+  const [rev, setRev] = useState(0)
   const [selectedId, setSelectedId] = useState<string>()
-  const [payOpen, setPayOpen] = useState(false)
+  const [more, setMore] = useState<More>()
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [moreError, setMoreError] = useState<string>()
+  const [pay, setPay] = useState<{ invoice?: InvoiceRow } | null>(null)
+  const canPay = useCan('finance:payments')
   const [raiseOpen, setRaiseOpen] = useState(false)
   const [msOpen, setMsOpen] = useState(false)
 
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    return views.filter((v) => {
-      if (filter === 'Open' && v.balance === 0) return false
-      if (filter === 'Overdue' && v.status !== 'Overdue') return false
-      if (filter === 'Paid' && v.status !== 'Paid') return false
-      return !needle || `${v.buyer} ${v.number} ${v.unit}`.toLowerCase().includes(needle)
-    })
-  }, [views, q, filter])
-  const selected = views.find((v) => v.id === selectedId) ?? filtered[0]
+  const filter: InvoiceFilter = { status, q }
+  const key = `${projectId}|${status}|${q}|${rev}`
+  const first = useAsync(key, () => loadInvoices(projectId, filter))
+  const stats = useAsync(`stats:${key}`, () => loadInvoiceStats(projectId, filter))
+
+  const extra = more?.key === key ? more : undefined
+  const items = [...(first.data?.items ?? []), ...(extra?.items ?? [])]
+  const next = extra ? extra.next : (first.data?.next ?? null)
+  const selected = items.find((i) => i.id === selectedId) ?? items[0]
+  const changed = () => setRev((n) => n + 1)
+  const s = stats.data
+
+  const showMore = async () => {
+    if (!next) return
+    setLoadingMore(true)
+    setMoreError(undefined)
+    try {
+      const page = await loadInvoices(projectId, filter, next)
+      setMore({ key, items: [...(extra?.items ?? []), ...page.items], next: page.next })
+    } catch (e) {
+      setMoreError(errorMessage(e))
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="Finance"
         title="Invoices & payments"
-        subtitle="Demand invoices raised to buyers, with every payment tracked against its invoice."
+        subtitle={`Demand invoices raised to buyers of ${name}, with every payment tracked against its invoice.`}
         actions={
           <>
             <Button onClick={() => setMsOpen(true)}>Milestones</Button>
-            <Button
-              variant="primary"
-              className="bg-navy border-navy"
-              onClick={() => setRaiseOpen(true)}
-            >
-              <Plus size={14} className="mr-2" /> Raise invoice
-            </Button>
+            {canPay && <Button onClick={() => setPay({})}>Record payment</Button>}
+            {canInvoice && (
+              <Button
+                variant="primary"
+                className="bg-navy border-navy"
+                onClick={() => setRaiseOpen(true)}
+              >
+                <Plus size={14} className="mr-2" /> Raise invoice
+              </Button>
+            )}
           </>
         }
       />
@@ -95,27 +126,28 @@ export default function InvoicesPage() {
       <Card
         padded={false}
         className="grid divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x"
+        aria-label="Invoice totals"
       >
         <Kpi
           label="Invoiced"
-          value={inrShort(totals.invoiced)}
-          note={`${totals.invoiceCount} invoices to buyers`}
+          value={s ? inrShort(s.invoiced) : '—'}
+          note={s ? `${s.count} invoices to buyers` : 'Loading…'}
         />
         <Kpi
           label="Received"
-          value={inrShort(totals.received)}
-          note={`${pct(totals.received, totals.invoiced)}% collected`}
+          value={s ? inrShort(s.received) : '—'}
+          note={s ? `${pct(s.received, s.invoiced)}% collected` : ' '}
           tone="text-success"
         />
         <Kpi
           label="Pending"
-          value={inrShort(totals.pending)}
-          note={`${totals.openCount} invoices open`}
+          value={s ? inrShort(s.pending) : '—'}
+          note="Invoiced, not yet received"
         />
         <Kpi
           label="Overdue"
-          value={inrShort(totals.overdue)}
-          note={`${totals.overdueCount} invoices`}
+          value={s ? inrShort(s.overdue) : '—'}
+          note={s ? `${s.overdueCount} invoices` : ' '}
           tone="text-danger"
         />
       </Card>
@@ -126,67 +158,87 @@ export default function InvoicesPage() {
             <Search size={14} className="absolute top-[12px] left-3 text-foreground-muted" />
             <input
               aria-label="Search invoices"
-              placeholder="Buyer, invoice or unit"
-              value={q}
-              onChange={(e) => (setQ(e.target.value), setLimit(PAGE))}
+              placeholder="Buyer, invoice number or flat"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
               className="h-[38px] w-full rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
             />
           </label>
           <div className="flex flex-wrap gap-2">
-            {(['All', 'Open', 'Overdue', 'Paid'] as Filter[]).map((f) => (
-              <Chip key={f} active={filter === f} onClick={() => (setFilter(f), setLimit(PAGE))}>
-                {f}
+            {FILTERS.map((f) => (
+              <Chip key={f.id} active={status === f.id} onClick={() => setStatus(f.id)}>
+                {f.label}
               </Chip>
             ))}
           </div>
-          <ul className="flex max-h-[640px] flex-col overflow-y-auto" aria-label="Invoices">
-            {filtered.slice(0, limit).map((v) => (
-              <li key={v.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(v.id)}
-                  aria-pressed={v.id === selected?.id}
-                  className={cn(
-                    'flex w-full items-start justify-between gap-3 rounded-control px-3 py-3 text-left',
-                    v.id === selected?.id ? 'bg-pale' : 'hover:bg-hover',
-                  )}
-                >
-                  <span className="min-w-0">
-                    <span className="block text-subheading">{v.buyer}</span>
-                    <span className="block truncate text-caption text-foreground-muted">
-                      {v.number} · {v.unit} · {dueNote(v)}
+          {first.error ? (
+            <p role="alert" className="py-6 text-center text-body text-danger">
+              {errorMessage(first.error)}
+            </p>
+          ) : (
+            <ul className="flex max-h-[640px] flex-col overflow-y-auto" aria-label="Invoices">
+              {items.map((v) => (
+                <li key={v.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(v.id)}
+                    aria-pressed={v.id === selected?.id}
+                    className={cn(
+                      'flex w-full items-start justify-between gap-3 rounded-control px-3 py-3 text-left',
+                      v.id === selected?.id ? 'bg-pale' : 'hover:bg-hover',
+                    )}
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-subheading">{v.buyer}</span>
+                      <span className="block truncate text-caption text-foreground-muted">
+                        {v.number} · {dueNote(v)}
+                      </span>
                     </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-subheading">{inr(v.amount)}</span>
-                    <Badge tone={STATUS_TONE[v.status]}>{v.status}</Badge>
-                  </span>
-                </button>
-              </li>
-            ))}
-            {filtered.length === 0 && (
-              <li className="py-6 text-center text-body text-foreground-muted">
-                No invoices match
-              </li>
-            )}
-          </ul>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-subheading">{inr(v.total)}</span>
+                      <Badge tone={STATUS_TONE[v.status]}>{STATUS_LABEL[v.status]}</Badge>
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {first.loading && items.length === 0 && (
+                <li role="status" className="py-6 text-center text-body text-foreground-muted">
+                  Loading invoices…
+                </li>
+              )}
+              {!first.loading && items.length === 0 && (
+                <li className="py-6 text-center text-body text-foreground-muted">
+                  No invoices match
+                </li>
+              )}
+            </ul>
+          )}
           <div className="flex items-center justify-between text-caption text-foreground-muted">
-            <span>
-              {Math.min(limit, filtered.length)} of {filtered.length}
-            </span>
-            {limit < filtered.length && (
+            <span>{items.length} shown</span>
+            {next && (
               <Button
                 className="h-[30px] px-[10px] text-caption"
-                onClick={() => setLimit((n) => n + PAGE)}
+                disabled={loadingMore}
+                onClick={() => void showMore()}
               >
                 Show more
               </Button>
             )}
           </div>
+          {moreError && (
+            <p role="alert" className="text-caption text-danger">
+              {moreError}
+            </p>
+          )}
         </Card>
 
         {selected ? (
-          <InvoiceDetail invoice={selected} onRecordPayment={() => setPayOpen(true)} />
+          <InvoiceDetail
+            invoiceId={selected.id}
+            rev={rev}
+            onRecordPayment={() => setPay({ invoice: selected })}
+            onChanged={changed}
+          />
         ) : (
           <Card className="py-16 text-center text-body text-foreground-muted">
             Select an invoice
@@ -194,13 +246,23 @@ export default function InvoicesPage() {
         )}
       </div>
 
-      <RecordPaymentDrawer open={payOpen} onClose={() => setPayOpen(false)} invoice={selected} />
+      <RecordPaymentDrawer
+        open={pay !== null}
+        onClose={() => setPay(null)}
+        projectId={projectId}
+        invoice={pay?.invoice}
+        onDone={changed}
+      />
       <RaiseInvoiceDrawer
         open={raiseOpen}
         onClose={() => setRaiseOpen(false)}
-        onRaised={setSelectedId}
+        projectId={projectId}
+        onRaised={(id) => {
+          setSelectedId(id)
+          changed()
+        }}
       />
-      <MilestonesDrawer open={msOpen} onClose={() => setMsOpen(false)} />
+      <MilestonesDrawer open={msOpen} onClose={() => setMsOpen(false)} projectId={projectId} />
     </div>
   )
 }

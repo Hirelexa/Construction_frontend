@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Download, Plus } from 'lucide-react'
 import {
   Badge,
   Button,
   Card,
   Drawer,
+  EmptyState,
   FormField,
   Input,
   Modal,
@@ -13,25 +14,24 @@ import {
   StackedBar,
   useToast,
 } from '@shared/components'
-import { addExpense, addInvestment, useDataset } from '@shared/data/store'
+import { errorMessage } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
+import { fmtDayYear, inr, inrShort, pct, toCr } from '@shared/utils/format'
 import {
-  cashSummary,
-  monthlyCash,
-  outflowByHead,
-  profitAndLoss,
-  type MonthlyCash,
-} from '@shared/data/selectors'
-import type { ExpenseHead, InvestmentKind } from '@shared/data/types'
-import { inr, inrShort, pct, toCr } from '@shared/utils/format'
+  createCompletion,
+  createExpense,
+  createInvestment,
+  loadBankAccounts,
+  loadCashFlow,
+  loadHeads,
+  loadProfitLoss,
+  type Granularity,
+  type ProfitLoss,
+} from './api'
+import { useFinance } from './useFinance'
+import { useAttemptKey } from './useAttemptKey'
 
-const HEADS: ExpenseHead[] = [
-  'Construction',
-  'Land & approvals',
-  'Taxes paid',
-  'Finance cost',
-  'Brokerage',
-  'Admin',
-]
 const HEAD_COLOR = [
   'bg-peach',
   'bg-[#f9cfa8]',
@@ -40,6 +40,9 @@ const HEAD_COLOR = [
   'bg-teal',
   'bg-grid-off',
 ]
+const SELECT = 'h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input'
+const today = () => new Date().toISOString().slice(0, 10)
+const isAmount = (text: string) => /^\d+(\.\d{1,2})?$/.test(text.trim()) && Number(text) > 0
 
 const Strip = ({
   label,
@@ -68,27 +71,14 @@ const Op = ({ children }: { children: string }) => (
   </span>
 )
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** `2026-11` becomes Nov; `2026-Q3` stays Q3. */
+const periodLabel = (period: string): string =>
+  period.includes('Q')
+    ? period.slice(period.indexOf('Q'))
+    : (MONTHS[Number(period.slice(5, 7)) - 1] ?? period)
+
 type Group = { label: string; investment: number; moneyIn: number; moneyOut: number; net: number }
-function quarterly(months: readonly MonthlyCash[]): Group[] {
-  const q = (key: string) => {
-    const m = Number(key.slice(5))
-    return m <= 6 ? 'Q1' : m <= 9 ? 'Q2' : 'Q3'
-  }
-  const out: Group[] = []
-  months.forEach((m) => {
-    const label = q(m.key)
-    let g = out.find((x) => x.label === label)
-    if (!g) {
-      g = { label, investment: 0, moneyIn: 0, moneyOut: 0, net: 0 }
-      out.push(g)
-    }
-    g.investment += m.investment
-    g.moneyIn += m.moneyIn
-    g.moneyOut += m.moneyOut
-    g.net += m.net
-  })
-  return out
-}
 
 function CashChart({ groups }: { groups: readonly Group[] }) {
   const W = 640
@@ -98,7 +88,7 @@ function CashChart({ groups }: { groups: readonly Group[] }) {
   const maxDown = Math.max(1, ...groups.map((g) => g.moneyOut))
   const up = (v: number) => (v / maxUp) * (mid - 30)
   const down = (v: number) => (v / maxDown) * (H - mid - 60)
-  const slot = (W - 20) / groups.length
+  const slot = (W - 20) / Math.max(1, groups.length)
   const bw = Math.min(26, slot / 4)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Monthly cash flow" className="w-full">
@@ -106,7 +96,7 @@ function CashChart({ groups }: { groups: readonly Group[] }) {
       {groups.map((g, i) => {
         const cx = 10 + slot * i + slot / 2
         return (
-          <g key={g.label}>
+          <g key={g.label + i}>
             {g.investment > 0 && (
               <>
                 <rect
@@ -190,16 +180,14 @@ function CashChart({ groups }: { groups: readonly Group[] }) {
   )
 }
 
-function Waterfall({
-  rows,
-}: {
-  rows: { label: string; value: number; kind: 'total' | 'cost' | 'subtotal' | 'profit' }[]
-}) {
+type Step = { label: string; value: number; kind: 'total' | 'cost' | 'subtotal' | 'profit' }
+
+function Waterfall({ rows }: { rows: Step[] }) {
   const W = 640
   const H = 260
   const base = 30
   const max = Math.max(...rows.map((r) => Math.abs(r.value)), 1)
-  const slot = (W - 20) / rows.length
+  const slot = (W - 20) / Math.max(1, rows.length)
   const color = {
     total: 'var(--color-brand)',
     cost: 'var(--color-peach)',
@@ -218,9 +206,9 @@ function Waterfall({
         const h = Math.max(3, (Math.abs(r.value) / max) * (H - 50))
         const x = 10 + slot * i + slot * 0.18
         const w = slot * 0.64
-        const y = r.kind === 'cost' ? H - h : H - h
+        const y = H - h
         return (
-          <g key={r.label}>
+          <g key={r.label + i}>
             <rect x={x} y={y} width={w} height={h} rx="2" fill={color[r.kind]} />
             <text
               x={x + w / 2}
@@ -248,306 +236,531 @@ function Waterfall({
   )
 }
 
+/** The server's waterfall as bars: costs are shown as money out (negative), the rest as they are. */
+function steps(p: ProfitLoss): Step[] {
+  return p.steps.map((s) => ({
+    label: s.label,
+    value: s.kind === 'cost' ? -Math.abs(s.amount) : s.amount,
+    kind: s.kind === 'cost' ? 'cost' : s.kind === 'profit' ? 'profit' : 'total',
+  }))
+}
+
+type Panel = 'expense' | 'investment' | 'progress' | null
+
 export default function CashFlowPage() {
-  const d = useDataset()
+  const { projectId } = useFinance()
   const toast = useToast()
-  const cash = useMemo(() => cashSummary(d), [d])
-  const months = useMemo(() => monthlyCash(d), [d])
-  const outflow = useMemo(() => outflowByHead(d), [d])
-  const pnl = useMemo(() => profitAndLoss(d), [d])
-  const [mode, setMode] = useState<'monthly' | 'quarterly'>('monthly')
-  const [expOpen, setExpOpen] = useState(false)
-  const [invOpen, setInvOpen] = useState(false)
+  const canSpend = useCan('finance:expenses')
+  const canManage = useCan('finance:manage')
+  const [mode, setMode] = useState<Granularity>('month')
+  const [rev, setRev] = useState(0)
+  const [panel, setPanel] = useState<Panel>(null)
   const [stmt, setStmt] = useState(false)
+  const cash = useAsync(`cash:${projectId}:${mode}:${rev}`, () => loadCashFlow(projectId, mode))
+  const pnl = useAsync(`pnl:${projectId}:${rev}`, () => loadProfitLoss(projectId))
 
-  const groups: Group[] = mode === 'monthly' ? months : quarterly(months)
-  const outTotal = outflow.reduce((s, r) => s + r.amount, 0)
+  const changed = (message: string) => {
+    toast(message)
+    setRev((n) => n + 1)
+  }
+  const header = (
+    <PageHeader
+      eyebrow="Finance"
+      title="Cash flow & P&L"
+      subtitle="How much went in, what is coming in, what has gone out, and the profit it all adds up to."
+      actions={
+        <>
+          {canManage && <Button onClick={() => setPanel('progress')}>Construction progress</Button>}
+          {canSpend && (
+            <>
+              <Button onClick={() => setPanel('expense')}>
+                <Plus size={13} className="mr-2" /> Add expense
+              </Button>
+              <Button variant="primary" onClick={() => setPanel('investment')}>
+                <Plus size={13} className="mr-2" /> Add investment
+              </Button>
+            </>
+          )}
+        </>
+      }
+    />
+  )
 
-  const [head, setHead] = useState<ExpenseHead>('Construction')
-  const [expAmount, setExpAmount] = useState('')
-  const [expDate, setExpDate] = useState(d.today)
-  const [expNote, setExpNote] = useState('')
-  const [kind, setKind] = useState<InvestmentKind>('Equity')
-  const [invAmount, setInvAmount] = useState('')
-  const [invDate, setInvDate] = useState(d.today)
-  const [invNote, setInvNote] = useState('')
+  const c = cash.data
+  const p = pnl.data
+  if (cash.error || pnl.error) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <EmptyState
+          title="Could not load the report"
+          description={errorMessage(cash.error ?? pnl.error)}
+        />
+      </div>
+    )
+  }
 
-  const rows = [
-    { label: 'Revenue', value: pnl.revenue, kind: 'total' as const },
-    { label: 'Construction', value: -pnl.construction, kind: 'cost' as const },
-    { label: 'Gross profit', value: pnl.grossProfit, kind: 'subtotal' as const },
-    { label: 'Marketing', value: -pnl.marketing, kind: 'cost' as const },
-    { label: 'Brokerage', value: -pnl.brokerage, kind: 'cost' as const },
-    { label: 'Admin', value: -pnl.admin, kind: 'cost' as const },
-    { label: 'Finance cost', value: -pnl.financeCost, kind: 'cost' as const },
-    { label: 'Net profit', value: pnl.netProfit, kind: 'profit' as const },
-  ]
+  const groups: Group[] = (c?.series ?? []).map((s) => ({
+    label: periodLabel(s.period),
+    investment: s.invested,
+    moneyIn: s.inflow,
+    moneyOut: s.outflow,
+    net: s.net,
+  }))
+  const rows = p ? steps(p) : []
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        eyebrow="Finance"
-        title="Cash flow & P&L"
-        subtitle="How much went in, what is coming in, what has gone out, and the profit it all adds up to."
-        actions={
-          <>
-            <Button onClick={() => setExpOpen(true)}>
-              <Plus size={13} className="mr-2" /> Add expense
-            </Button>
-            <Button variant="primary" onClick={() => setInvOpen(true)}>
-              <Plus size={13} className="mr-2" /> Add investment
-            </Button>
-          </>
-        }
-      />
+      {header}
 
-      <div className="grid gap-3 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]">
-        <Strip
-          label="Invested"
-          value={inrShort(cash.invested)}
-          note={`Equity ${inrShort(cash.equity)} · loan ${inrShort(cash.loan)}`}
-        />
-        <Op>+</Op>
-        <Strip label="Inflow" value={inrShort(cash.inflow)} note="Collections from buyers" />
-        <Op>−</Op>
-        <Strip
-          label="Outflow"
-          value={inrShort(cash.outflow)}
-          note="Construction, land, overheads"
-        />
-        <Op>=</Op>
-        <Strip
-          dark
-          label="Cash in hand"
-          value={inrShort(cash.cashInHand)}
-          note="As of 19 Nov 2026"
-        />
-      </div>
-      <p className="text-body text-foreground-muted">
-        Still to come in: <strong className="text-foreground-ink">{inrShort(cash.expected)}</strong>{' '}
-        from open invoices, which would take cash to{' '}
-        <strong className="text-foreground-ink">{inrShort(cash.cashInHand + cash.expected)}</strong>
-        .
-      </p>
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {!c ? (
         <Card>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-eyebrow uppercase text-foreground-muted">
-                Monthly cash flow · FY 2026-27
-              </div>
-              <h2 className="text-heading">Money in above the line, money out below</h2>
-            </div>
-            <Segmented
-              label="Period"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { id: 'monthly', label: 'Monthly' },
-                { id: 'quarterly', label: 'Quarterly' },
-              ]}
+          <p role="status" className="text-body text-foreground-muted">
+            Loading the report…
+          </p>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-3 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]">
+            <Strip
+              label="Invested"
+              value={inrShort(c.invested)}
+              note={`Equity ${inrShort(c.equity)} · loan ${inrShort(c.loans)}`}
+            />
+            <Op>+</Op>
+            <Strip label="Inflow" value={inrShort(c.inflow)} note="Collections from buyers" />
+            <Op>−</Op>
+            <Strip
+              label="Outflow"
+              value={inrShort(c.outflow)}
+              note="Construction, land, overheads"
+            />
+            <Op>=</Op>
+            <Strip
+              dark
+              label="Cash in hand"
+              value={inrShort(c.cashInHand)}
+              note={`As of ${fmtDayYear(lastDay(c.to))}`}
             />
           </div>
-          <div className="mt-3 flex flex-wrap gap-4 text-caption text-foreground-muted">
-            <span className="flex items-center gap-2">
-              <span className="h-[9px] w-[9px] rounded-full bg-brand" />
-              Investment
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-[9px] w-[9px] rounded-full bg-mint" />
-              Money in
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-[9px] w-[9px] rounded-full bg-peach" />
-              Money out
-            </span>
-            <span>₹ Cr · net under each period</span>
-          </div>
-          <CashChart groups={groups} />
-        </Card>
+          <p className="text-body text-foreground-muted">
+            Still to come in:{' '}
+            <strong className="text-foreground-ink">{inrShort(c.expected)}</strong> from open
+            invoices, which would take cash to{' '}
+            <strong className="text-foreground-ink">{inrShort(c.cashInHand + c.expected)}</strong>.
+          </p>
 
-        <Card>
-          <div className="text-eyebrow uppercase text-foreground-muted">Outflow by head</div>
-          <h2 className="text-heading">Where the money went</h2>
-          <StackedBar
-            className="mt-4"
-            segments={outflow.map((r, i) => ({
-              value: r.amount,
-              className: HEAD_COLOR[i % HEAD_COLOR.length],
-              label: r.head,
-            }))}
-          />
-          <ul className="mt-4 flex flex-col gap-2">
-            {outflow.map((r, i) => (
-              <li
-                key={r.head}
-                className="grid grid-cols-[12px_1fr_44px_80px] items-center gap-2 text-body"
-              >
-                <span
-                  className={`h-[9px] w-[9px] rounded-full ${HEAD_COLOR[i % HEAD_COLOR.length]}`}
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <Card>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-eyebrow uppercase text-foreground-muted">
+                    Cash flow · from {fmtDayYear(c.from)}
+                  </div>
+                  <h2 className="text-heading">Money in above the line, money out below</h2>
+                </div>
+                <Segmented
+                  label="Period"
+                  value={mode}
+                  onChange={setMode}
+                  options={[
+                    { id: 'month', label: 'Monthly' },
+                    { id: 'quarter', label: 'Quarterly' },
+                  ]}
                 />
-                <span>{r.head}</span>
-                <span className="text-right text-foreground-muted">{pct(r.amount, outTotal)}%</span>
-                <span className="text-right font-semibold">{inrShort(r.amount)}</span>
-              </li>
-            ))}
-          </ul>
-          <hr className="my-3 border-line" />
-          <div className="flex justify-between text-subheading">
-            <span>Total out, FY to date</span>
-            <span>{inrShort(outTotal)}</span>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-4 text-caption text-foreground-muted">
+                <span className="flex items-center gap-2">
+                  <span className="h-[9px] w-[9px] rounded-full bg-brand" />
+                  Investment
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="h-[9px] w-[9px] rounded-full bg-mint" />
+                  Money in
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="h-[9px] w-[9px] rounded-full bg-peach" />
+                  Money out
+                </span>
+                <span>₹ Cr · net under each period</span>
+              </div>
+              <CashChart groups={groups} />
+            </Card>
+
+            <Card>
+              <div className="text-eyebrow uppercase text-foreground-muted">Outflow by head</div>
+              <h2 className="text-heading">Where the money went</h2>
+              <StackedBar
+                className="mt-4"
+                segments={c.byHead.map((r, i) => ({
+                  value: r.amount,
+                  className: HEAD_COLOR[i % HEAD_COLOR.length],
+                  label: r.head,
+                }))}
+              />
+              <ul className="mt-4 flex flex-col gap-2">
+                {c.byHead.map((r, i) => (
+                  <li
+                    key={r.head}
+                    className="grid grid-cols-[12px_1fr_44px_80px] items-center gap-2 text-body"
+                  >
+                    <span
+                      className={`h-[9px] w-[9px] rounded-full ${HEAD_COLOR[i % HEAD_COLOR.length]}`}
+                    />
+                    <span>{r.head}</span>
+                    <span className="text-right text-foreground-muted">
+                      {pct(r.amount, c.outflow)}%
+                    </span>
+                    <span className="text-right font-semibold">{inrShort(r.amount)}</span>
+                  </li>
+                ))}
+                {c.byHead.length === 0 && (
+                  <li className="text-body text-foreground-muted">No expenses recorded yet.</li>
+                )}
+              </ul>
+              <hr className="my-3 border-line" />
+              <div className="flex justify-between text-subheading">
+                <span>Total out</span>
+                <span>{inrShort(c.outflow)}</span>
+              </div>
+            </Card>
           </div>
-        </Card>
-      </div>
+        </>
+      )}
 
       <Card>
         <div className="flex items-start justify-between">
           <div>
             <div className="text-eyebrow uppercase text-foreground-muted">
-              Profit & loss · FY 2026-27 to date
+              Profit & loss{p ? ` · from ${fmtDayYear(p.from)}` : ''}
             </div>
             <h2 className="text-heading">From revenue to profit</h2>
           </div>
-          <Button onClick={() => setStmt(true)}>
+          <Button disabled={!p} onClick={() => setStmt(true)}>
             <Download size={13} className="mr-2" /> Statement
           </Button>
         </div>
-        <Waterfall rows={rows} />
-        <p className="mt-2 text-caption text-foreground-muted">
-          Built from invoices, payments and expense entries. Revenue is recognised from milestone
-          invoices. Marketing comes from the Marketing spend log. No GST filing here.
-        </p>
+        {p ? (
+          <>
+            <Waterfall rows={rows} />
+            <p className="mt-2 text-caption text-foreground-muted">
+              {p.completion === null
+                ? 'Revenue is recognised as construction progresses. No progress has been recorded yet, so revenue shows nothing.'
+                : `Revenue is recognised as construction progresses (${p.completion}% complete) on the agreements booked.`}{' '}
+              Costs come from expense entries and marketing from the Marketing spend log. No GST
+              filing here.
+            </p>
+          </>
+        ) : (
+          <p role="status" className="py-6 text-body text-foreground-muted">
+            Loading profit and loss…
+          </p>
+        )}
       </Card>
 
-      <Drawer
-        open={expOpen}
-        onClose={() => setExpOpen(false)}
-        title="Add expense"
-        subtitle="An outflow entry (not a vendor invoice)."
-        footer={
-          <>
-            <Button onClick={() => setExpOpen(false)}>Cancel</Button>
-            <Button
-              variant="primary"
-              disabled={Number(expAmount) <= 0}
-              onClick={() => {
-                addExpense({ date: expDate, head, amount: Number(expAmount), note: expNote })
-                toast(`${inr(Number(expAmount))} expense added`)
-                setExpAmount('')
-                setExpNote('')
-                setExpOpen(false)
-              }}
-            >
-              Add expense
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <FormField label="Head">
-            <select
-              aria-label="Head"
-              value={head}
-              onChange={(e) => setHead(e.target.value as ExpenseHead)}
-              className="h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input"
-            >
-              {HEADS.map((h) => (
-                <option key={h}>{h}</option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label="Amount (₹)" required>
-            <Input
-              type="number"
-              min={0}
-              value={expAmount}
-              onChange={(e) => setExpAmount(e.target.value)}
-            />
-          </FormField>
-          <FormField label="Date">
-            <Input type="date" value={expDate} onChange={(e) => setExpDate(e.target.value)} />
-          </FormField>
-          <FormField label="Note">
-            <Input value={expNote} onChange={(e) => setExpNote(e.target.value)} />
-          </FormField>
-        </div>
-      </Drawer>
-
-      <Drawer
-        open={invOpen}
-        onClose={() => setInvOpen(false)}
-        title="Add investment"
-        subtitle="Equity put in or loan drawn for the project."
-        footer={
-          <>
-            <Button onClick={() => setInvOpen(false)}>Cancel</Button>
-            <Button
-              variant="primary"
-              disabled={Number(invAmount) <= 0}
-              onClick={() => {
-                addInvestment({ date: invDate, kind, amount: Number(invAmount), note: invNote })
-                toast(`${inr(Number(invAmount))} ${kind.toLowerCase()} added`)
-                setInvAmount('')
-                setInvNote('')
-                setInvOpen(false)
-              }}
-            >
-              Add investment
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <FormField label="Type">
-            <select
-              aria-label="Type"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as InvestmentKind)}
-              className="h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input"
-            >
-              <option>Equity</option>
-              <option>Loan</option>
-            </select>
-          </FormField>
-          <FormField label="Amount (₹)" required>
-            <Input
-              type="number"
-              min={0}
-              value={invAmount}
-              onChange={(e) => setInvAmount(e.target.value)}
-            />
-          </FormField>
-          <FormField label="Date">
-            <Input type="date" value={invDate} onChange={(e) => setInvDate(e.target.value)} />
-          </FormField>
-          <FormField label="Note">
-            <Input value={invNote} onChange={(e) => setInvNote(e.target.value)} />
-          </FormField>
-        </div>
-      </Drawer>
+      {panel === 'expense' && (
+        <ExpenseDrawer
+          projectId={projectId}
+          onClose={() => setPanel(null)}
+          onDone={() => changed('Expense added')}
+        />
+      )}
+      {panel === 'investment' && (
+        <InvestmentDrawer
+          projectId={projectId}
+          onClose={() => setPanel(null)}
+          onDone={() => changed('Investment added')}
+        />
+      )}
+      {panel === 'progress' && (
+        <ProgressDrawer
+          projectId={projectId}
+          onClose={() => setPanel(null)}
+          onDone={() => changed('Construction progress recorded')}
+        />
+      )}
 
       <Modal
         open={stmt}
         onClose={() => setStmt(false)}
         title="Profit & loss statement"
-        subtitle="FY 2026-27 to date"
+        subtitle={p ? `${fmtDayYear(p.from)} to date` : ''}
         footer={<Button onClick={() => window.print()}>Print</Button>}
       >
         <table className="w-full text-body">
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.label} className="border-b border-line">
+            {rows.map((r, i) => (
+              <tr key={r.label + i} className="border-b border-line">
                 <td className="py-2">{r.label}</td>
                 <td className="py-2 text-right font-semibold">{inr(r.value)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <div className="mt-3">
-          <Badge tone="info">Net margin {pct(pnl.netProfit, pnl.revenue, 1)}%</Badge>
-        </div>
+        {p && p.revenue > 0 && (
+          <div className="mt-3">
+            <Badge tone="info">Net margin {pct(p.profit, p.revenue, 1)}%</Badge>
+          </div>
+        )}
       </Modal>
     </div>
+  )
+}
+
+/** The last day shown: the range's end is exclusive. */
+function lastDay(exclusiveEnd: string): string {
+  const d = new Date(`${exclusiveEnd}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
+}
+
+type DrawerProps = { projectId: string; onClose: () => void; onDone: () => void }
+
+function Problem({ message }: { message: string }) {
+  return (
+    <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-caption text-danger">
+      {message}
+    </p>
+  )
+}
+
+function ExpenseDrawer({ projectId, onClose, onDone }: DrawerProps) {
+  const keyFor = useAttemptKey()
+  const heads = useAsync(`heads:${projectId}`, () => loadHeads(projectId))
+  const accounts = useAsync(`accounts:${projectId}`, () => loadBankAccounts(projectId))
+  // The partner commission and refund heads are filled by their own features, not by hand.
+  const choices = (heads.data ?? []).filter((h) => !h.isSystem)
+  const [headId, setHeadId] = useState('')
+  const [amount, setAmount] = useState('')
+  const [date, setDate] = useState(today())
+  const [payee, setPayee] = useState('')
+  const [reference, setReference] = useState('')
+  const [note, setNote] = useState('')
+  const [bankAccountId, setBankAccountId] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string>()
+  const head = headId || choices[0]?.id || ''
+  const valid = head !== '' && isAmount(amount) && payee.trim() !== ''
+
+  const submit = async () => {
+    const input = { headId: head, amount, date, payee, reference, note, bankAccountId }
+    setSaving(true)
+    setError(undefined)
+    try {
+      await createExpense(projectId, input, keyFor(input))
+      onDone()
+      onClose()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title="Add expense"
+      subtitle="Money paid out for the project (not a vendor invoice)."
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={!valid || saving} onClick={() => void submit()}>
+            {saving ? 'Adding…' : 'Add expense'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <FormField label="Head">
+          <select
+            aria-label="Head"
+            value={head}
+            onChange={(e) => setHeadId(e.target.value)}
+            className={SELECT}
+          >
+            {choices.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        <FormField label="Paid to" required>
+          <Input value={payee} maxLength={200} onChange={(e) => setPayee(e.target.value)} />
+        </FormField>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Amount (₹)" required>
+            <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </FormField>
+          <FormField label="Date">
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </FormField>
+        </div>
+        <FormField label="Reference">
+          <Input value={reference} onChange={(e) => setReference(e.target.value)} />
+        </FormField>
+        {(accounts.data ?? []).length > 0 && (
+          <FormField label="Paid from">
+            <select
+              aria-label="Paid from"
+              value={bankAccountId}
+              onChange={(e) => setBankAccountId(e.target.value)}
+              className={SELECT}
+            >
+              <option value="">Not recorded</option>
+              {(accounts.data ?? []).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ••{a.last4}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+        <FormField label="Note">
+          <Input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+        </FormField>
+        {error && <Problem message={error} />}
+      </div>
+    </Drawer>
+  )
+}
+
+function InvestmentDrawer({ projectId, onClose, onDone }: DrawerProps) {
+  const keyFor = useAttemptKey()
+  const [kind, setKind] = useState<'equity' | 'loan'>('equity')
+  const [source, setSource] = useState('')
+  const [amount, setAmount] = useState('')
+  const [date, setDate] = useState(today())
+  const [rate, setRate] = useState('')
+  const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string>()
+  const valid = source.trim() !== '' && isAmount(amount)
+
+  const submit = async () => {
+    const input = { kind, source, amount, date, interestRate: rate, note }
+    setSaving(true)
+    setError(undefined)
+    try {
+      await createInvestment(projectId, input, keyFor(input))
+      onDone()
+      onClose()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title="Add investment"
+      subtitle="Equity put in or a loan drawn for the project."
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={!valid || saving} onClick={() => void submit()}>
+            {saving ? 'Adding…' : 'Add investment'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <FormField label="Type">
+          <select
+            aria-label="Type"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as 'equity' | 'loan')}
+            className={SELECT}
+          >
+            <option value="equity">Equity</option>
+            <option value="loan">Loan</option>
+          </select>
+        </FormField>
+        <FormField label={kind === 'loan' ? 'Lender' : 'Investor'} required>
+          <Input value={source} maxLength={150} onChange={(e) => setSource(e.target.value)} />
+        </FormField>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Amount (₹)" required>
+            <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </FormField>
+          <FormField label="Date">
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </FormField>
+        </div>
+        {kind === 'loan' && (
+          <FormField label="Interest rate (% a year)">
+            <Input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
+          </FormField>
+        )}
+        <FormField label="Note">
+          <Input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+        </FormField>
+        {error && <Problem message={error} />}
+      </div>
+    </Drawer>
+  )
+}
+
+function ProgressDrawer({ projectId, onClose, onDone }: DrawerProps) {
+  const [asOf, setAsOf] = useState(today())
+  const [percent, setPercent] = useState('')
+  const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string>()
+  const valid = /^\d{1,3}(\.\d{1,2})?$/.test(percent.trim()) && Number(percent) <= 100
+
+  const submit = async () => {
+    setSaving(true)
+    setError(undefined)
+    try {
+      await createCompletion(projectId, { asOf, percent, note })
+      onDone()
+      onClose()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title="Construction progress"
+      subtitle="How far construction has got. Revenue in the profit and loss follows it."
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={!valid || saving} onClick={() => void submit()}>
+            {saving ? 'Saving…' : 'Record progress'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Complete (%)" required>
+            <Input
+              inputMode="decimal"
+              value={percent}
+              onChange={(e) => setPercent(e.target.value)}
+            />
+          </FormField>
+          <FormField label="As of">
+            <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+          </FormField>
+        </div>
+        <FormField label="Note">
+          <Input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+        </FormField>
+        {error && <Problem message={error} />}
+      </div>
+    </Drawer>
   )
 }

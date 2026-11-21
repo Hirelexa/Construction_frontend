@@ -52,14 +52,36 @@ export const MODULES: ModuleDef[] = [
     label: 'Finance',
     summary: 'Invoices, payments and reconciliation',
     permissions: [
-      { id: 'view', label: 'View invoices and payments', hint: 'Customer invoices only' },
-      { id: 'record', label: 'Record payments', hint: 'Mark money received' },
-      { id: 'invoice', label: 'Raise invoices', hint: 'Create and edit milestones' },
-      { id: 'reports', label: 'View cash flow and P&L', hint: 'Derived reports' },
+      {
+        id: 'view',
+        label: 'View finance',
+        hint: 'Invoices, payments, cash flow and P&L',
+      },
+      { id: 'invoice', label: 'Raise invoices', hint: 'Raise, void and send reminders' },
+      {
+        id: 'payments',
+        label: 'Record payments',
+        hint: 'Mark money received, allocate, bounce or void',
+      },
+      {
+        id: 'expenses',
+        label: 'Record expenses and investments',
+        hint: 'Money paid out or put in',
+      },
+      {
+        id: 'manage',
+        label: 'Manage finance setup',
+        hint: 'Payment plans, milestones, bank accounts, settlements',
+      },
       {
         id: 'reconcile',
         label: 'Reconcile bank statements',
-        hint: 'Match, resolve and close month',
+        hint: 'Upload statements, match and resolve lines',
+      },
+      {
+        id: 'close_period',
+        label: 'Close and reopen months',
+        hint: 'Lock a reconciled month',
       },
     ],
   },
@@ -88,6 +110,23 @@ export const MODULES: ModuleDef[] = [
         hint: 'Also: regenerate signed contracts, erase personal data',
       },
       { id: 'notify', label: 'Send updates to owners', hint: 'Progress notices' },
+    ],
+  },
+  {
+    id: 'partners',
+    label: 'Partners',
+    summary: 'Channel partners, empanelment and commission rules',
+    permissions: [
+      { id: 'view', label: 'View partners', hint: 'Partner list, profiles and rules' },
+      { id: 'manage', label: 'Manage partners', hint: 'Add, edit, empanel, commission rules' },
+      { id: 'approve', label: 'Approve partners', hint: 'Approve, suspend and terminate' },
+      {
+        id: 'commission_approve',
+        label: 'Approve commissions',
+        hint: 'Approve eligible installments',
+      },
+      { id: 'commission_pay', label: 'Pay commissions', hint: 'Record commission payouts' },
+      { id: 'reveal_bank', label: 'Reveal PAN and bank', hint: 'Full values, audited each time' },
     ],
   },
   {

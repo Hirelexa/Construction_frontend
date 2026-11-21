@@ -11,7 +11,7 @@ export type SessionUser = {
   organization: string
   /** Project-level access is not modelled yet: everyone sees all projects of their organization. */
   projects: string
-  /** `module:action` keys the role holds right now, for example `finance:record`. */
+  /** `module:action` keys the role holds right now, for example `finance:payments`. */
   permissions: string[]
 }
 
