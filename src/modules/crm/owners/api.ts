@@ -10,6 +10,7 @@
  * permission, but the server is the authority.
  */
 import { ApiError } from '@shared/api/client'
+import { allPages } from '@shared/api/projects'
 import { authedFetch } from '@shared/auth/authedFetch'
 
 /** Permission keys as the session holds them (`module:action`). */
@@ -24,6 +25,9 @@ export const PERM = {
   /** The "manager" action of the requirements is the template permission on the server. */
   erase: 'owners:manage_templates',
   notify: 'owners:notify',
+  /** Making a booking is a Sales action; the server accepts either of these two. */
+  book: 'inventory:book',
+  bookAlt: 'sales:edit',
 } as const
 
 export type ExportFormat = 'csv' | 'xlsx'
@@ -148,6 +152,8 @@ export type CustomerInput = {
   is_nri?: boolean
   pan?: string | null
   aadhaar_last4?: string | null
+  /** Set when the customer is made from a lead. */
+  source_lead_id?: string | null
 }
 
 /** One entry of a `possible_duplicates` refusal. */
@@ -495,6 +501,109 @@ export const loadTowers = async (projectId: string) =>
       `${projectPath(projectId)}/structure`,
     )
   ).towers
+
+// --- new booking -------------------------------------------------------------------------------
+// A booking is made in the Sales module (`POST /projects/{id}/bookings`) from a lead and a unit
+// that is open for booking. Owners collects the applicants and the cost sheet around it and then
+// shows the booking like any other.
+
+export type LeadPick = {
+  id: string
+  lead_number: string
+  first_name: string
+  last_name: string
+  phone: string | null
+  email: string | null
+}
+
+export type BookableUnit = {
+  id: string
+  number: string
+  tower_name: string
+  unit_type_name: string
+  floor: number
+  saleable_area: string
+  carpet_area: string
+  /** The agreement value before any discount, as the server sends it. */
+  price: string
+}
+
+export type ProjectPick = { id: string; name: string }
+
+export const listProjects = () => allPages<ProjectPick>('/projects', 100)
+
+export const findLeads = async (projectId: string, q: string, limit = 50) =>
+  (
+    await authedFetch<{ items: LeadPick[] }>(
+      `${projectPath(projectId)}/leads${query([
+        ['q', q.trim()],
+        ['limit', limit],
+      ])}`,
+    )
+  ).items
+
+/** Units that can be booked now: open ones. Held units are taken through Inventory. */
+export const findBookableUnits = async (projectId: string, q: string, limit = 50) =>
+  (
+    await authedFetch<{ items: BookableUnit[] }>(
+      `${projectPath(projectId)}/units${query([
+        ['status', ['open']],
+        ['q', q.trim()],
+        ['limit', limit],
+      ])}`,
+    )
+  ).items
+
+export type NewBooking = {
+  unitId: string
+  leadId: string
+  /** Rupees. Empty means no token amount. */
+  tokenAmount?: string
+  /** ISO date. Empty means today. */
+  bookedOn?: string
+  /** Rupees taken off the unit's listed price. */
+  discount?: string
+  /** Extra amounts added to the agreement value (parking, GST). Each must be above zero. */
+  chargeLines?: { name: string; amount: string }[]
+}
+
+/**
+ * Makes the booking. `idempotencyKey` must stay the same for a retry of the same request, so a
+ * timeout never makes a second booking; the server answers a retry with the first one.
+ */
+export const createBooking = (projectId: string, input: NewBooking, idempotencyKey: string) =>
+  authedFetch<{ id: string; booking_number: string | number }>(
+    `${projectPath(projectId)}/bookings`,
+    {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: {
+        unit_id: input.unitId,
+        lead_id: input.leadId,
+        ...(input.tokenAmount && Number(input.tokenAmount) > 0
+          ? { token_amount: input.tokenAmount }
+          : {}),
+        ...(input.bookedOn ? { booked_on: input.bookedOn } : {}),
+        ...(input.discount && Number(input.discount) > 0
+          ? { discount_amount: input.discount }
+          : {}),
+        ...(input.chargeLines?.length ? { charge_lines: input.chargeLines } : {}),
+      },
+    },
+  )
+
+/** Hold a unit for the signed-in person while a booking is a draft, or give it back. */
+export const holdUnit = (projectId: string, unitId: string) =>
+  authedFetch(`${projectPath(projectId)}/units/transitions`, {
+    method: 'POST',
+    body: { action: 'hold', unit_ids: [unitId], note: 'Booking draft' },
+  })
+
+export const releaseUnit = (projectId: string, unitId: string) =>
+  authedFetch(`${projectPath(projectId)}/units/transitions`, {
+    method: 'POST',
+    body: { action: 'release', unit_ids: [unitId] },
+  })
 
 // --- documents ---------------------------------------------------------------------------------
 

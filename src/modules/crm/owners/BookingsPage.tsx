@@ -30,6 +30,7 @@ import {
 import BookingDrawer from './BookingDrawer'
 import { BOOKING_COLUMNS } from './columns'
 import ContractTemplateModal from './ContractTemplateModal'
+import NewBookingModal from './NewBookingModal'
 import { ExportMenu, LoadError, Loading, OptionSelect, type Option } from './controls'
 import { useDebounced, useKeyset, useLoad, useTowers, type Tower } from './hooks'
 import { BOOKING_STATUS_LABEL, KYC_LABEL, KYC_STATUSES, LOAN_LABEL, LOAN_STATUSES } from './labels'
@@ -83,6 +84,10 @@ export default function BookingsPage({ projectId, projectName }: Props) {
   const toast = useToast()
   const extended = useCan(PERM.extended)
   const canTemplates = useCan(PERM.templates)
+  const mayBook = useCan(PERM.book)
+  const mayEdit = useCan(PERM.bookAlt)
+  const canBook = mayBook || mayEdit
+  const [adding, setAdding] = useState(false)
   // The project's towers come from Inventory; without that permission, the towers seen on the
   // bookings themselves are offered instead (only towers that have bookings, which is what matters).
   const inventoryTowers = useTowers(projectId)
@@ -199,8 +204,13 @@ export default function BookingsPage({ projectId, projectName }: Props) {
               )}
             </Popover>
             <ExportMenu disabled={exporting} onExport={(format) => void exportFile(format)} />
-            {/* Bookings are created and cancelled in Sales, which has no booking endpoint yet. */}
-            <Button variant="primary" disabled title="Bookings are created in Sales">
+            {/* The booking itself is made by the Sales API; the server checks the permission again. */}
+            <Button
+              variant="primary"
+              disabled={!canBook}
+              title={canBook ? undefined : 'You need permission to book units'}
+              onClick={() => setAdding(true)}
+            >
               <Plus size={13} className="mr-2" /> Add booking
             </Button>
           </>
@@ -403,6 +413,17 @@ export default function BookingsPage({ projectId, projectName }: Props) {
           bookingId={openId}
           onClose={close}
           onChanged={refresh}
+        />
+      )}
+      {canBook && (
+        <NewBookingModal
+          open={adding}
+          onClose={() => setAdding(false)}
+          projectId={projectId}
+          onCreated={(id) => {
+            refresh()
+            open(id)
+          }}
         />
       )}
       {canTemplates && (

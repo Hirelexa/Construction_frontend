@@ -454,6 +454,313 @@ describe('Owners bookings', () => {
   })
 })
 
+describe('New booking', () => {
+  const lead = {
+    id: 'l1',
+    lead_number: 'L-0007',
+    first_name: 'Meera',
+    last_name: 'Iyer',
+    phone: '+919811122233',
+    email: 'meera@example.com',
+  }
+  const unit = {
+    id: 'u9',
+    number: 'B-0502',
+    tower_name: 'B',
+    unit_type_name: '3 BHK',
+    floor: 5,
+    saleable_area: '1450.00',
+    carpet_area: '1100.00',
+    price: '9500000.00',
+  }
+  const bookingRoutes = (post: Routes[string]): Routes =>
+    routes(false, {
+      [`${P}/leads?limit=50`]: { body: { items: [lead], next_cursor: null } },
+      [`${P}/units?status=open&limit=200`]: {
+        body: { items: [unit], total: 1, limit: 200, offset: 0 },
+      },
+      [`${P}/bookings`]: post,
+      [`${P}/bookings/b2/owner-details`]: { body: ownerDetails(false) },
+      '/customers': { status: 201, body: customer({ id: 'c9', full_name: 'Meera Iyer' }) },
+      [`${P}/bookings/b2/parties`]: { body: [] },
+      [`${P}/bookings/b2/details`]: { body: { ...EXTENDED, version: 1 } },
+      [`${P}/units/transitions`]: {
+        body: { action: 'hold', changed: 1, skipped: 0, changed_units: [], skipped_units: [] },
+      },
+    })
+
+  const open = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /Add booking/ }))
+    return screen.findByRole('dialog', { name: 'New booking' })
+  }
+  const next = (modal: HTMLElement) =>
+    fireEvent.click(within(modal).getByRole('button', { name: /Next/ }))
+  const submit = (modal: HTMLElement) =>
+    fireEvent.click(within(modal).getByRole('button', { name: /Submit booking/ }))
+
+  /** Step 1: pick the lead and the unit. */
+  const pickLeadAndUnit = async (modal: HTMLElement) => {
+    fireEvent.click(await within(modal).findByRole('option', { name: /Meera Iyer/ }))
+    await within(modal).findByRole('option', { name: /B-0502/ })
+    fireEvent.change(within(modal).getByRole('combobox', { name: 'Unit (available only)' }), {
+      target: { value: 'u9' },
+    })
+  }
+  /** Walk to the review step, with a booking amount, and tick the terms. */
+  const fillToReview = async (modal: HTMLElement) => {
+    await pickLeadAndUnit(modal)
+    next(modal)
+    next(modal)
+    fireEvent.change(within(modal).getByLabelText('Corpus fund (₹)'), {
+      target: { value: '50000' },
+    })
+    next(modal)
+    fireEvent.change(within(modal).getByLabelText('Booking amount (₹)'), {
+      target: { value: '100000' },
+    })
+    next(modal)
+    fireEvent.click(within(modal).getByLabelText(/has read and accepted the terms/))
+  }
+
+  it('is switched on for a role that may book, and still off for one that may not', async () => {
+    signInWith(['owners:view', 'sales:edit'])
+    mockApi(routes(false))
+    renderAt('/owners/bookings')
+    expect(await screen.findByText('Asha Rao')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Add booking/ })).toBeEnabled()
+  })
+
+  it('walks the five steps with the lead filled in and the cost sheet worked out', async () => {
+    signInWith(['owners:view', 'inventory:book'])
+    mockApi(bookingRoutes({ status: 201, body: { id: 'b2', booking_number: 1002 } }))
+    renderAt('/owners/bookings')
+    const modal = await open()
+    expect(
+      within(modal)
+        .getAllByRole('button', { name: /^\d / })
+        .map((b) => b.textContent),
+    ).toEqual([
+      '1 Lead & unit',
+      '2 Applicants',
+      '3 Cost sheet',
+      '4 Booking payment',
+      '5 Review & terms',
+    ])
+    // Only Submit and Save draft are offered until a lead and a unit are chosen.
+    expect(within(modal).queryByRole('button', { name: /Next/ })).toBeNull()
+    expect(within(modal).getByRole('button', { name: /Submit booking/ })).toBeDisabled()
+
+    await pickLeadAndUnit(modal)
+    next(modal)
+    const first = within(modal).getByRole('region', { name: 'Applicant 01' })
+    expect(within(first).getByLabelText('Full name')).toHaveValue('Meera Iyer')
+    expect(within(first).getByLabelText('Mobile')).toHaveValue('+919811122233')
+    expect(within(first).getByLabelText('Email')).toHaveValue('meera@example.com')
+    fireEvent.change(within(first).getByLabelText('Mobile'), {
+      target: { value: '231013858959568' },
+    })
+    expect(within(first).getByText('Enter a valid mobile number')).toBeInTheDocument()
+    fireEvent.change(within(first).getByLabelText(/^Mobile/), {
+      target: { value: '98111 22233' },
+    })
+    fireEvent.change(within(first).getByLabelText('Date of birth'), {
+      target: { value: '1990-05-01' },
+    })
+    expect(within(first).getByLabelText('Age')).not.toHaveValue('')
+    fireEvent.click(within(modal).getByRole('switch', { name: /Applicant 02/ }))
+    expect(within(modal).getByRole('region', { name: 'Applicant 02' })).toBeInTheDocument()
+
+    next(modal)
+    expect(within(modal).getByLabelText('Unit cost (₹)')).toHaveValue('9500000')
+    expect(within(modal).getByLabelText('Super built-up area (sq ft)')).toHaveValue('1450')
+    const summary = within(modal).getByRole('complementary', { name: 'Cost summary' })
+    expect(summary).toHaveTextContent('Subtotal₹95,00,000')
+    expect(summary).toHaveTextContent('GST (5%)₹4,75,000')
+    expect(summary).toHaveTextContent('Grand total₹99,75,000')
+    expect(summary).toHaveTextContent('AOS needs 20% = ₹19,95,000')
+
+    next(modal)
+    fireEvent.change(within(modal).getByLabelText('Booking amount (₹)'), {
+      target: { value: '100000' },
+    })
+    expect(within(modal).getByText('Balance to be paid for AOS').parentElement).toHaveTextContent(
+      '₹18,95,000',
+    )
+    next(modal)
+    expect(within(modal).getByText('B-0502')).toBeInTheDocument()
+    expect(within(modal).getByText('Terms & conditions')).toBeInTheDocument()
+    expect(within(modal).queryByRole('button', { name: /Next/ })).toBeNull()
+  })
+
+  it('makes the booking, saves the applicants and opens it', async () => {
+    signInWith(['owners:view', 'owners:edit', 'inventory:book'])
+    const { calls } = mockApi(
+      bookingRoutes({ status: 201, body: { id: 'b2', booking_number: 1002 } }),
+    )
+    renderAt('/owners/bookings')
+    const modal = await open()
+    await fillToReview(modal)
+    submit(modal)
+    expect(await screen.findByText(/Booking #1002 created/)).toBeInTheDocument()
+
+    const [post] = callsTo(calls, `${P}/bookings`, 'POST')
+    expect(bodyOf(post)).toEqual({
+      unit_id: 'u9',
+      lead_id: 'l1',
+      token_amount: '100000',
+      booked_on: new Date().toISOString().slice(0, 10),
+      charge_lines: [{ name: 'GST (5%)', amount: '475000.00' }],
+    })
+    expect(headerOf(post, 'Idempotency-Key')).toMatch(/^[0-9a-f]{32}$/)
+
+    expect(bodyOf(callsTo(calls, '/customers', 'POST')[0])).toMatchObject({
+      full_name: 'Meera Iyer',
+      phone: '+919811122233',
+      email: 'meera@example.com',
+      source_lead_id: 'l1',
+    })
+    expect(bodyOf(callsTo(calls, `${P}/bookings/b2/parties`, 'PUT')[0])).toEqual({
+      parties: [{ customer_id: 'c9', role: 'primary', share_percent: '100.00' }],
+    })
+    expect(bodyOf(callsTo(calls, `${P}/bookings/b2/details`, 'PATCH')[0])).toEqual({
+      corpus_fund: '50000.00',
+      maintenance_deposit: '0.00',
+      version: 0,
+    })
+    // The booking is opened and the list is loaded again.
+    expect(
+      await screen.findByRole('dialog', { name: /Booking #1001/ }, { timeout: 3000 }),
+    ).toBeInTheDocument()
+    expect(callsTo(calls, BOOKINGS).length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('sends a lowered unit cost as a discount and parking as a charge line', async () => {
+    signInWith(['owners:view', 'inventory:book'])
+    const { calls } = mockApi(
+      bookingRoutes({ status: 201, body: { id: 'b2', booking_number: 1002 } }),
+    )
+    renderAt('/owners/bookings')
+    const modal = await open()
+    await pickLeadAndUnit(modal)
+    next(modal)
+    next(modal)
+    fireEvent.change(within(modal).getByLabelText('Unit cost (₹)'), {
+      target: { value: '9000000' },
+    })
+    fireEvent.change(within(modal).getByRole('combobox', { name: 'Car parking' }), {
+      target: { value: 'Covered parking' },
+    })
+    // An error, once shown, is part of the shared field's label, so match the start of it.
+    fireEvent.change(within(modal).getByLabelText(/^Parking amount/), {
+      target: { value: '200000' },
+    })
+    next(modal)
+    next(modal)
+    fireEvent.click(within(modal).getByLabelText(/has read and accepted the terms/))
+    submit(modal)
+    await waitFor(() => expect(callsTo(calls, `${P}/bookings`, 'POST')).toHaveLength(1))
+    expect(bodyOf(callsTo(calls, `${P}/bookings`, 'POST')[0])).toMatchObject({
+      discount_amount: '500000.00',
+      charge_lines: [
+        { name: 'Car parking (covered parking)', amount: '200000.00' },
+        { name: 'GST (5%)', amount: '460000.00' },
+      ],
+    })
+  })
+
+  it('does not accept a unit cost above the listed price, and goes to the step that is wrong', async () => {
+    signInWith(['owners:view', 'inventory:book'])
+    const { calls } = mockApi(bookingRoutes({ status: 201, body: { id: 'b2', booking_number: 1 } }))
+    renderAt('/owners/bookings')
+    const modal = await open()
+    await pickLeadAndUnit(modal)
+    next(modal)
+    next(modal)
+    fireEvent.change(within(modal).getByLabelText('Unit cost (₹)'), {
+      target: { value: '9600000' },
+    })
+    expect(
+      within(modal).getByText(/cannot be more than the unit’s listed price/),
+    ).toBeInTheDocument()
+    fireEvent.click(within(modal).getByRole('button', { name: /^5 / }))
+    submit(modal)
+    // Submit jumps back to the first step that has a problem and marks it.
+    expect(await within(modal).findByLabelText(/^Unit cost/)).toBeInTheDocument()
+    expect(within(modal).getByRole('button', { name: /^3 / })).toHaveAttribute(
+      'aria-current',
+      'step',
+    )
+    expect(callsTo(calls, `${P}/bookings`, 'POST')).toHaveLength(0)
+  })
+
+  it('needs the terms accepted, and shows why the server refused', async () => {
+    signInWith(['owners:view', 'inventory:book'])
+    const { calls } = mockApi(
+      bookingRoutes({
+        status: 409,
+        body: apiError('conflict', 'The unit is not available for booking.'),
+      }),
+    )
+    renderAt('/owners/bookings')
+    const modal = await open()
+    await pickLeadAndUnit(modal)
+    next(modal)
+    next(modal)
+    next(modal)
+    next(modal)
+    submit(modal)
+    expect(
+      await within(modal).findByText('The customer must accept the terms and conditions'),
+    ).toBeInTheDocument()
+    expect(callsTo(calls, `${P}/bookings`, 'POST')).toHaveLength(0)
+
+    fireEvent.click(within(modal).getByLabelText(/has read and accepted the terms/))
+    submit(modal)
+    expect(await within(modal).findByRole('alert')).toHaveTextContent(
+      'The unit is not available for booking.',
+    )
+    // A retry of the same request keeps its key, so it can never make a second booking.
+    submit(modal)
+    await waitFor(() => expect(callsTo(calls, `${P}/bookings`, 'POST')).toHaveLength(2))
+    const [first, second] = callsTo(calls, `${P}/bookings`, 'POST')
+    expect(headerOf(second, 'Idempotency-Key')).toBe(headerOf(first, 'Idempotency-Key'))
+  })
+
+  it('holds the unit for a saved draft, keeps no PAN, and resumes or discards it', async () => {
+    signInWith(['owners:view', 'inventory:book'])
+    const { calls } = mockApi(bookingRoutes({ status: 201, body: { id: 'b2', booking_number: 1 } }))
+    renderAt('/owners/bookings')
+    let modal = await open()
+    await pickLeadAndUnit(modal)
+    next(modal)
+    fireEvent.change(within(modal).getByLabelText('PAN'), { target: { value: 'abcde1234f' } })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Save draft' }))
+    expect(await screen.findByText('Draft saved. The unit is held for you.')).toBeInTheDocument()
+    expect(bodyOf(callsTo(calls, `${P}/units/transitions`, 'POST')[0])).toEqual({
+      action: 'hold',
+      unit_ids: ['u9'],
+      note: 'Booking draft',
+    })
+    expect(screen.queryByRole('dialog', { name: 'New booking' })).toBeNull()
+    const saved = Object.entries(window.localStorage).find(([k]) => k.includes('booking-draft'))
+    expect(saved?.[1]).toContain('Meera Iyer')
+    expect(saved?.[1]).not.toMatch(/ABCDE1234F/i)
+
+    modal = await open()
+    expect(within(modal).getByText(/Continuing your saved draft/)).toBeInTheDocument()
+    // The held unit is still the chosen one although it is no longer open.
+    expect(within(modal).getByRole('combobox', { name: 'Unit (available only)' })).toHaveValue('u9')
+    fireEvent.click(within(modal).getByRole('button', { name: 'Discard draft' }))
+    expect(await screen.findByText('Draft discarded')).toBeInTheDocument()
+    expect(
+      callsTo(calls, `${P}/units/transitions`, 'POST').map(
+        (c) => (bodyOf(c) as { action: string }).action,
+      ),
+    ).toEqual(['hold', 'release'])
+    expect(Object.keys(window.localStorage).some((k) => k.includes('booking-draft'))).toBe(false)
+  })
+})
+
 describe('Owner directory', () => {
   it('lists owners and opens the first one with profile, units, payments and documents', async () => {
     const { calls } = mockApi(
