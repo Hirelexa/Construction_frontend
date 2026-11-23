@@ -426,6 +426,9 @@ export function applicantErrors(a: Applicant, required: boolean): Errors {
   if (!a.fullName.trim()) e.fullName = 'Enter the full name'
   if (required || a.mobile.trim()) {
     if (normalizeMobile(a.mobile) === null) e.mobile = 'Enter a valid mobile number'
+  } else if (!a.email.trim() && !a.customerId) {
+    // The server makes a new customer only from a phone number or an email address.
+    e.mobile = 'Enter a mobile number or an email'
   }
   if (a.email.trim() && !EMAIL.test(a.email.trim())) e.email = 'Enter a valid email'
   if (a.pan.trim() && !PAN.test(a.pan.trim().toUpperCase())) e.pan = 'PAN looks like ABCDE1234F'

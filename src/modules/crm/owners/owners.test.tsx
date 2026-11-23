@@ -694,6 +694,7 @@ describe('New booking', () => {
     fireEvent.change(within(second).getByRole('combobox', { name: 'Relation' }), {
       target: { value: 'Husband of' },
     })
+    type(second, /^Mobile/, '98111 22244')
     next(modal)
     fireEvent.change(within(modal).getByRole('combobox', { name: 'Car parking' }), {
       target: { value: 'Covered parking' },
@@ -740,7 +741,7 @@ describe('New booking', () => {
           state: 'MH',
           postal_code: '411001',
         },
-        { full_name: 'Karan Iyer', relation_type: 'husband_of' },
+        { full_name: 'Karan Iyer', relation_type: 'husband_of', phone: '+919811122244' },
       ],
       cost: {
         unit_cost: '9500000.00',

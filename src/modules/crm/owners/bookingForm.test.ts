@@ -92,6 +92,20 @@ describe('rules', () => {
     expect(e.applicants['a0.aadhaar']).toBeDefined()
   })
 
+  it('needs a mobile number or an email for a second applicant, as the server makes no customer without one', () => {
+    const second = (over: Partial<BookingForm['applicants'][1]>) => {
+      const f = { ...base(), second: true }
+      f.applicants[0] = { ...f.applicants[0], fullName: 'Meera Iyer', mobile: '9811122233' }
+      f.applicants[1] = { ...f.applicants[1], fullName: 'Karan Iyer', ...over }
+      return validate(f).applicants
+    }
+    expect(second({})['a1.mobile']).toBe('Enter a mobile number or an email')
+    expect(second({ email: 'karan@example.com' })['a1.mobile']).toBeUndefined()
+    expect(second({ mobile: '9811122244' })['a1.mobile']).toBeUndefined()
+    expect(second({ customerId: 'c7' })['a1.mobile']).toBeUndefined() // an existing customer
+    expect(second({ mobile: '12' })['a1.mobile']).toBe('Enter a valid mobile number')
+  })
+
   it('only checks the second applicant when it is switched on', () => {
     const f = base()
     f.applicants[1] = { ...f.applicants[1], mobile: '12' }
@@ -155,7 +169,12 @@ const full = (over: Partial<BookingForm> = {}): BookingForm => {
     state: 'MH',
     postalCode: '411001',
   }
-  f.applicants[1] = { ...f.applicants[1], fullName: 'Karan Iyer', relation: 'Husband of' }
+  f.applicants[1] = {
+    ...f.applicants[1],
+    fullName: 'Karan Iyer',
+    relation: 'Husband of',
+    mobile: '98111 22244',
+  }
   return f
 }
 
@@ -183,7 +202,7 @@ describe('the booking request', () => {
           state: 'MH',
           postal_code: '411001',
         },
-        { full_name: 'Karan Iyer', relation_type: 'husband_of' },
+        { full_name: 'Karan Iyer', relation_type: 'husband_of', phone: '+919811122244' },
       ],
       cost: {
         unit_cost: '9500000.00',
