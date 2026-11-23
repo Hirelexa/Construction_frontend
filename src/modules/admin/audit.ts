@@ -2,7 +2,8 @@ import { authedFetch } from '@shared/auth/authedFetch'
 import { createStore } from '@shared/data/createStore'
 import { toLocalMinute, type ApiAuditEntry, type ApiPage } from './api'
 
-export type AuditCategory = 'Roles' | 'Users' | 'Security' | 'Inventory' | 'Marketing'
+export type AuditCategory =
+  'Roles' | 'Users' | 'Security' | 'Inventory' | 'Marketing' | 'Organization'
 
 export type AuditEntry = {
   id: string

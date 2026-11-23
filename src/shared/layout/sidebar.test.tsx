@@ -1,0 +1,77 @@
+import { render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import App from '../../app/App'
+import AppProviders from '../../app/AppProviders'
+import { startSession } from '../auth/session'
+
+function signInWith(permissions: string[]) {
+  startSession(
+    {
+      id: 'u1',
+      name: 'Praveena K',
+      email: 'praveena@example.com',
+      roleLabel: 'Administrator',
+      organization: 'Demo Constructions',
+      projects: 'All projects',
+      permissions,
+    },
+    'test-access-token',
+    900,
+  )
+}
+
+function renderApp(path: string) {
+  window.history.pushState({}, '', path)
+  return render(
+    <AppProviders>
+      <App />
+    </AppProviders>,
+  )
+}
+
+const nav = () => screen.getByRole('navigation', { name: 'Main navigation' })
+
+describe('main sidebar', () => {
+  it('shows each item as one link with its icon first and its name beside it', () => {
+    signInWith(['dashboard:view', 'partners:view'])
+    renderApp('/dashboard')
+    const labels = ['Dashboard', 'Marketing', 'Partners', 'Sales', 'Inventory', 'Owners', 'Finance']
+    const links = within(nav()).getAllByRole('link')
+    expect(links.map((a) => a.textContent)).toEqual(labels)
+    labels.forEach((label, i) => {
+      const link = within(nav()).getByRole('link', { name: label })
+      expect(link).toBe(links[i])
+      expect(link).toHaveAttribute('title', label)
+      expect(link.querySelectorAll('svg')).toHaveLength(1)
+      const icon = link.querySelector('svg')
+      const text = within(link).getByText(label)
+      expect(icon?.getAttribute('aria-hidden')).toBe('true')
+      // Icon comes first, the name after it, both inside the same link.
+      expect(link.firstElementChild).toBe(icon)
+      expect(icon?.compareDocumentPosition(text)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+  })
+
+  it('marks only the current page as active', () => {
+    signInWith(['dashboard:view', 'partners:view'])
+    renderApp('/partners')
+    const current = within(nav())
+      .getAllByRole('link')
+      .filter((a) => a.getAttribute('aria-current') === 'page')
+    expect(current).toHaveLength(1)
+    expect(current[0]).toHaveAccessibleName('Partners')
+    expect(within(nav()).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute(
+      'aria-current',
+    )
+  })
+
+  it('hides Partners from a role without partners:view', () => {
+    signInWith(['dashboard:view'])
+    renderApp('/dashboard')
+    expect(within(nav()).queryByRole('link', { name: 'Partners' })).not.toBeInTheDocument()
+    expect(within(nav()).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+})

@@ -43,7 +43,7 @@ import {
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import { GROUPS, kindOfRow } from './groups'
 import LeadsTab from './LeadsTab'
-import ValueMap from './ValueMap'
+import ChannelChart from './ChannelChart'
 
 const STATE_TONE: Record<string, BadgeTone> = {
   Connected: 'success',
@@ -366,11 +366,18 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
           <Card>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-eyebrow uppercase text-foreground-muted">Value map</div>
-                <h2 className="text-heading">Which channels are worth paying for</h2>
+                <div className="text-eyebrow uppercase text-foreground-muted">Source results</div>
+                <h2 className="text-heading">How each source is doing</h2>
+                <div className="text-caption text-foreground-muted" aria-live="polite">
+                  {range === 'month' ? 'This month' : 'This quarter'}
+                  {summary
+                    ? ` · ${fmtDay(summary.from)} – ${fmtDay(addDays(summary.to, -1))} ${summary.to.slice(0, 4)}`
+                    : ''}
+                  {summary && summaryAsync.loading ? ' · Updating…' : ''}
+                </div>
               </div>
               <Segmented
-                label="Range"
+                label="Period"
                 value={range}
                 onChange={setRange}
                 options={[
@@ -379,16 +386,8 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                 ]}
               />
             </div>
-            <ValueMap
-              stats={rows.map((r) => ({
-                id: r.key ?? 'none',
-                name: r.label,
-                leads: r.leads,
-                perLead: r.perLead,
-                visitRate: (r.visitRate ?? 0) * 100,
-              }))}
-            />
-            <div className="mt-2 thin-scroll overflow-x-auto">
+            <ChannelChart rows={rows} busy={summaryAsync.loading} ready={Boolean(summary)} />
+            <div className="mt-4 thin-scroll overflow-x-auto">
               <table className="w-full min-w-[480px] text-left text-body">
                 <thead>
                   <tr className="text-label uppercase text-foreground-muted">

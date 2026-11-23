@@ -16,7 +16,6 @@ import {
 } from '@shared/components'
 import type { BadgeTone } from '@shared/components'
 import { useDataset } from '@shared/data/store'
-import type { Channel } from '@shared/data/types'
 import { BulkImportDrawer, LEADS_TEMPLATE } from '../sales/components/LeadFormDrawers'
 import { CURRENT_USER_ID } from '../sales/constants'
 import { fmtDateTime } from '../sales/format'
@@ -25,7 +24,7 @@ import { createLead, listLeadRows } from '../sales/services/leadService'
 import { useDb } from '../sales/store'
 import type { LeadStatus } from '../sales/types'
 import type { Row } from './api'
-import { channelOfLead, GROUPS, type GroupKind } from './groups'
+import { channelOfLead, GROUPS, sourceChoices, type GroupKind, type SourceChoices } from './groups'
 
 const STATUS_TONE: Partial<Record<LeadStatus, BadgeTone>> = {
   Active: 'info',
@@ -53,16 +52,22 @@ function downloadTemplate() {
   URL.revokeObjectURL(url)
 }
 
-type FormState = { channel: string; campaign: string; name: string; phone: string; notes: string }
-const EMPTY: FormState = { channel: '', campaign: '', name: '', phone: '', notes: '' }
-
-/** Sales' own sub-source names where they exist; otherwise the channel name is used. */
-const SUB_SOURCE: Record<string, string> = { walkin: 'Walk-in', hoardings: 'Hoarding' }
+type FormState = {
+  type: GroupKind | ''
+  source: string
+  campaign: string
+  name: string
+  phone: string
+  notes: string
+}
+const EMPTY: FormState = { type: '', source: '', campaign: '', name: '', phone: '', notes: '' }
 
 function errors(f: FormState): Partial<Record<keyof FormState, string>> {
   const digits = f.phone.replace(/\D/g, '')
   return {
-    ...(f.channel ? {} : { channel: 'Choose a channel' }),
+    ...(f.type ? {} : { type: 'Source type is required' }),
+    // Channel partners have no list of sources to choose from.
+    ...(f.type === 'partners' || f.source || !f.type ? {} : { source: 'Source is required' }),
     ...(f.name.trim() ? {} : { name: 'Enter the lead name' }),
     ...(!f.phone.trim()
       ? { phone: 'Enter a phone number' }
@@ -72,26 +77,30 @@ function errors(f: FormState): Partial<Record<keyof FormState, string>> {
   }
 }
 
-function ManualLeadForm({ channels }: { channels: Channel[] }) {
+/** Add a lead by hand: first the type of source, then the source itself. Exported for its tests. */
+export function ManualLeadForm({ choices }: { choices: SourceChoices }) {
   const toast = useToast()
   const [f, setF] = useState<FormState>(EMPTY)
   const [touched, setTouched] = useState(false)
   const err = touched ? errors(f) : {}
   const set = (k: keyof FormState, v: string) => setF((cur) => ({ ...cur, [k]: v }))
+  const typeLabel = (t: GroupKind | '') => GROUPS.find((g) => g.kind === t)?.label ?? ''
+  const options =
+    f.type === 'digital' ? choices.digital : f.type === 'offline' ? choices.offline : []
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     setTouched(true)
     if (Object.keys(errors(f)).length > 0) return
-    const channel = channels.find((c) => c.id === f.channel)
-    if (!channel) return
     const [first, ...rest] = f.name.trim().split(/\s+/)
     createLead(CURRENT_USER_ID, {
       firstName: first,
       lastName: rest.join(' '),
       mobile: f.phone.replace(/\D/g, ''),
-      source: 'Offline Channels',
-      subSource: SUB_SOURCE[channel.id] ?? channel.name,
+      // The source is the real one (Google Ads, Hoardings, Channel partners...), so the lead is
+      // counted under it in Marketing.
+      source: f.type === 'partners' ? choices.partner : f.source,
+      subSource: '',
       campaign: f.campaign.trim() || undefined,
       description: f.notes.trim(),
     })
@@ -102,29 +111,38 @@ function ManualLeadForm({ channels }: { channels: Channel[] }) {
 
   return (
     <form
-      className="grid flex-1 gap-3 sm:grid-cols-2 sm:grid-rows-[auto_auto_1fr_auto]"
+      className="grid flex-1 gap-3 sm:grid-cols-2 sm:grid-rows-[auto_auto_auto_1fr_auto]"
       onSubmit={submit}
       noValidate
     >
-      <FormField label="Channel" required error={err.channel}>
+      <FormField label="Source type" required error={err.type}>
         <Select
-          aria-label="Channel"
-          placeholder="Choose a channel"
-          options={channels.map((c) => c.name)}
-          value={channels.find((c) => c.id === f.channel)?.name ?? ''}
-          onChange={(e) =>
-            set('channel', channels.find((c) => c.name === e.target.value)?.id ?? '')
-          }
+          aria-label="Source type"
+          placeholder="Choose a source type"
+          options={GROUPS.map((g) => g.label)}
+          value={typeLabel(f.type)}
+          onChange={(e) => {
+            const kind = GROUPS.find((g) => g.label === e.target.value)?.kind ?? ''
+            setF((cur) => ({ ...cur, type: kind, source: '' }))
+          }}
         />
       </FormField>
-      <FormField label="Campaign">
-        <Input
-          aria-label="Campaign"
-          placeholder="e.g. Diwali hoarding"
-          value={f.campaign}
-          onChange={(e) => set('campaign', e.target.value)}
-        />
-      </FormField>
+      {f.type === 'partners' ? (
+        <p className="self-end pb-2 text-caption text-foreground-muted" aria-live="polite">
+          Recorded under {choices.partner}. There is nothing more to choose.
+        </p>
+      ) : (
+        <FormField label="Source" required error={err.source}>
+          <Select
+            aria-label="Source"
+            placeholder={f.type ? 'Choose a source' : 'Choose a source type first'}
+            options={options}
+            value={f.source}
+            disabled={!f.type}
+            onChange={(e) => set('source', e.target.value)}
+          />
+        </FormField>
+      )}
       <FormField label="Lead name" required error={err.name}>
         <Input
           aria-label="Lead name"
@@ -143,6 +161,16 @@ function ManualLeadForm({ channels }: { channels: Channel[] }) {
           onChange={(e) => set('phone', e.target.value)}
         />
       </FormField>
+      <div className="sm:col-span-2">
+        <FormField label="Campaign">
+          <Input
+            aria-label="Campaign"
+            placeholder="e.g. Diwali hoarding"
+            value={f.campaign}
+            onChange={(e) => set('campaign', e.target.value)}
+          />
+        </FormField>
+      </div>
       <div className="flex flex-col sm:col-span-2 [&>label]:flex-1">
         <FormField label="Notes">
           <Textarea
@@ -162,7 +190,6 @@ function ManualLeadForm({ channels }: { channels: Channel[] }) {
     </form>
   )
 }
-
 /** All leads in one place, plus how leads from channels without an API are brought in. UI only. */
 export default function LeadsTab({ summaryRows }: { summaryRows?: Row[] }) {
   const d = useDataset()
@@ -174,7 +201,7 @@ export default function LeadsTab({ summaryRows }: { summaryRows?: Row[] }) {
   useLiveLeads() // loads this project's real leads into the Sales store
   const db = useDb()
 
-  const manualChannels = d.channels.filter((c) => c.state === 'Manual')
+  const choices = sourceChoices(summaryRows, d.channels)
   const channelRows = summaryRows ?? []
 
   const allLeads = useMemo(
@@ -216,10 +243,10 @@ export default function LeadsTab({ summaryRows }: { summaryRows?: Row[] }) {
               <PlugZap size={15} />
             </span>
             <div>
-              <div className="text-eyebrow uppercase text-foreground-muted">Channels</div>
-              <h2 className="text-heading">Leads by channel</h2>
+              <div className="text-eyebrow uppercase text-foreground-muted">Sources</div>
+              <h2 className="text-heading">Leads by source</h2>
               <p className="text-caption text-foreground-muted">
-                Every channel and how many leads it has brought in. Connected and built-in channels
+                Every source and how many leads it has brought in. Connected and built-in sources
                 send leads on their own; the rest are added by hand or by file.
               </p>
             </div>
@@ -227,10 +254,10 @@ export default function LeadsTab({ summaryRows }: { summaryRows?: Row[] }) {
           {channelRows.length > 0 ? (
             <div>
               <div className="flex items-center gap-3 border-b border-line px-0 pb-2 text-label uppercase text-foreground-muted">
-                <span className="flex-1">Channel</span>
+                <span className="flex-1">Source</span>
                 <span>Leads</span>
               </div>
-              <ul className="flex flex-col divide-y divide-line" aria-label="Leads by channel">
+              <ul className="flex flex-col divide-y divide-line" aria-label="Leads by source">
                 {channelRows.map((r) => (
                   <li key={r.key ?? r.label} className="flex items-center gap-3 py-2">
                     <span className="min-w-0 flex-1">
@@ -265,15 +292,13 @@ export default function LeadsTab({ summaryRows }: { summaryRows?: Row[] }) {
             </span>
             <div>
               <div className="text-eyebrow uppercase text-foreground-muted">Manual entry</div>
-              <h2 className="text-heading">
-                Add a lead from {manualChannels.length} offline channels
-              </h2>
+              <h2 className="text-heading">Add a lead by hand</h2>
               <p className="text-caption text-foreground-muted">
-                For hoardings, newspapers and the like, which have no API.
+                Choose where the lead came from, then add their details.
               </p>
             </div>
           </div>
-          <ManualLeadForm channels={manualChannels} />
+          <ManualLeadForm choices={choices} />
           <div className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-pale px-3 py-3">
             <FileSpreadsheet size={16} className="text-brand" />
             <div className="min-w-0 flex-1">
@@ -321,7 +346,7 @@ export default function LeadsTab({ summaryRows }: { summaryRows?: Row[] }) {
             ]}
           />
         </div>
-        <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Channel">
+        <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Source">
           <Chip
             active={channelFilter === 'all'}
             onClick={() => {
@@ -329,7 +354,7 @@ export default function LeadsTab({ summaryRows }: { summaryRows?: Row[] }) {
               setPage(1)
             }}
           >
-            All channels
+            All sources
           </Chip>
           {channelCounts.map(([name, n]) => (
             <Chip
@@ -349,7 +374,7 @@ export default function LeadsTab({ summaryRows }: { summaryRows?: Row[] }) {
           <table className="w-full min-w-[620px] text-left text-body">
             <thead>
               <tr className="text-label uppercase text-foreground-muted">
-                {['Lead', 'Channel', 'Campaign', 'Arrived', 'Status'].map((h) => (
+                {['Lead', 'Source', 'Campaign', 'Arrived', 'Status'].map((h) => (
                   <th key={h} className="border-b border-line px-2 py-2 font-medium">
                     {h}
                   </th>

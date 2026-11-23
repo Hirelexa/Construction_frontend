@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
@@ -159,7 +159,7 @@ function renderAt(path: string) {
   )
 }
 
-const signInWith = (permissions: string[]) =>
+const signInWith = (permissions: string[], logoVersion: number | null = null) =>
   startSession(
     {
       id: 'u1',
@@ -167,6 +167,7 @@ const signInWith = (permissions: string[]) =>
       email: 'praveena@example.com',
       roleLabel: 'Administrator',
       organization: 'Demo Constructions',
+      logoVersion,
       projects: 'All projects',
       permissions,
     },
@@ -196,6 +197,44 @@ describe('Finance: invoices and payments', () => {
     expect(within(invoice).getByText('40% paid')).toBeInTheDocument()
     fireEvent.click(within(screen.getByLabelText('Invoices')).getByText('Vikram Shah'))
     expect(await screen.findByLabelText('Invoice INV/2026-27/0002')).toBeInTheDocument()
+  })
+
+  it('prints the default logo when the organization has none', async () => {
+    const { calls } = mockApi(routes())
+    renderAt('/finance/invoices')
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    expect(within(invoice).getByAltText('Bonsai housing')).toBeInTheDocument()
+    expect(calls.some((c) => c.url.includes('/organization/logo'))).toBe(false)
+  })
+
+  it('prints the company logo on the invoice, and the default one if it cannot be loaded', async () => {
+    Object.assign(URL, {
+      createObjectURL: vi.fn(() => 'blob:invoice-logo'),
+      revokeObjectURL: vi.fn(),
+    })
+    signInWith(ALL, 2)
+    const { calls } = mockApi(routes({ '/organization/logo?v=2': { body: {} } }))
+    renderAt('/finance/invoices')
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    const logo = await within(invoice).findByAltText('Demo Constructions')
+    expect(logo).toHaveAttribute('src', 'blob:invoice-logo')
+    expect(within(invoice).queryByAltText('Bonsai housing')).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.url.includes('/organization/logo'))).toHaveLength(1)
+
+    // An image that does not load must not leave a broken picture on the invoice.
+    fireEvent.error(logo)
+    expect(await within(invoice).findByAltText('Bonsai housing')).toBeInTheDocument()
+  })
+
+  it('falls back to the default logo on the invoice when the server has no logo', async () => {
+    signInWith(ALL, 2)
+    mockApi(
+      routes({ '/organization/logo?v=2': { status: 404, body: apiError('not_found', 'No logo') } }),
+    )
+    renderAt('/finance/invoices')
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    expect(await within(invoice).findByAltText('Bonsai housing')).toBeInTheDocument()
+    expect(within(invoice).queryByAltText('Demo Constructions')).not.toBeInTheDocument()
   })
 
   it('asks the server to filter, rather than filtering what it has', async () => {

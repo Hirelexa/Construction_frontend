@@ -116,8 +116,17 @@ const AUDIT = {
       detail: '9999.00 for 2026-11-10',
       ip: '10.0.0.1',
     },
+    {
+      id: 'e5',
+      created_at: '2026-11-20T08:55:00Z',
+      actor_label: 'Ada Admin',
+      category: 'Organization',
+      action: 'Changed company logo',
+      detail: 'Logo version 2',
+      ip: '10.0.0.1',
+    },
   ],
-  total: 4,
+  total: 5,
   limit: 100,
   offset: 0,
 }
@@ -421,6 +430,20 @@ describe('audit log', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
     expect(screen.getByText('Voided spend')).toBeInTheDocument()
     expect(screen.queryByText('Opened units for booking')).not.toBeInTheDocument()
+  })
+
+  it('can filter the Organization events', async () => {
+    api()
+    renderAdmin('/admin/audit-log')
+    expect(await screen.findByText('Changed company logo')).toBeInTheDocument()
+    expect(screen.getByText('5 of 5 events')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Organization' }))
+    expect(screen.getByText('Changed company logo')).toBeInTheDocument()
+    expect(screen.queryByText('Updated role')).not.toBeInTheDocument()
+    expect(screen.getByText('1 of 1 events')).toBeInTheDocument()
+    // The category shows as a badge on the event itself.
+    const row = screen.getByText('Changed company logo').closest('tr') as HTMLElement
+    expect(within(row).getByText('Organization')).toBeInTheDocument()
   })
 
   it('says so when the log cannot be loaded', async () => {

@@ -4,7 +4,15 @@ import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
 import { resetProject } from '../../../shared/project/project'
-import { apiError, bodyOf, headerOf, mockApi, type Call } from '../../../test/mockApi'
+import {
+  apiError,
+  bodyOf,
+  deferred,
+  headerOf,
+  mockApi,
+  type Call,
+  type Reply,
+} from '../../../test/mockApi'
 import { rangeDates } from './api'
 
 const M = '/projects/pid/marketing'
@@ -380,5 +388,97 @@ describe('Marketing page', () => {
     )
     renderAt('/marketing')
     expect(await screen.findByText('You do not have permission to do this.')).toBeInTheDocument()
+  })
+
+  it('draws a bar per source with a plain sentence, and the buttons change what the bars show', async () => {
+    mockApi(routes())
+    renderAt('/marketing')
+    expect(
+      await screen.findByText('Google Ads brings the most leads: 12 of 18.'),
+    ).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'Source results' })
+    const bars = () =>
+      within(screen.getByRole('list', { name: 'Source results' }))
+        .getAllByRole('img')
+        .map((bar) => bar.getAttribute('aria-label'))
+    const show = (name: string) =>
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name }),
+      )
+
+    expect(screen.getByText('Google Ads brings the most leads: 12 of 18.')).toBeInTheDocument()
+    expect(bars()).toEqual(['Google Ads: 12', 'AI calling: 6'])
+    expect(within(list).getByText('Best')).toBeInTheDocument()
+    expect(screen.getByText('Nothing to show here for: Hoarding.')).toBeInTheDocument()
+
+    show('Spend')
+    expect(
+      screen.getByText('Most of the money goes to Google Ads: ₹30,000 of ₹35,000.'),
+    ).toBeInTheDocument()
+    expect(bars()).toEqual(['Google Ads: ₹30,000', 'Hoarding: ₹5,000'])
+
+    show('Cost per lead')
+    expect(screen.getByText('Google Ads costs ₹2,500 a lead.')).toBeInTheDocument()
+    expect(bars()).toEqual(['Google Ads: ₹2,500'])
+
+    show('Bookings')
+    expect(screen.getByText('Google Ads is the only source with bookings: 2.')).toBeInTheDocument()
+    show('Site visits')
+    expect(
+      screen.getByText('Google Ads is the only source with site visits: 3.'),
+    ).toBeInTheDocument()
+    // The old bubble chart is gone.
+    expect(screen.queryByText(/Cheap and converting/)).not.toBeInTheDocument()
+  })
+
+  it('the period buttons ask for the quarter, show its dates, and say while they update', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }) // only the clock, so the page still loads normally
+    try {
+      vi.setSystemTime(new Date('2026-11-23T10:00:00'))
+      const month = rangeDates('month')
+      const quarter = rangeDates('quarter')
+      expect(quarter.from).not.toBe(month.from)
+      const gate = deferred<Reply>()
+      const withRange = (r: { from: string; to: string }) => ({
+        ...SUMMARY,
+        date_from: r.from,
+        date_to: r.to,
+      })
+      const { calls: all } = mockApi({
+        [PROJECTS]: {
+          body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
+        },
+        [`${M}/summary?from=${month.from}&to=${month.to}`]: { body: withRange(month) },
+        [`${M}/spend?from=${month.from}&to=${month.to}&limit=10`]: { body: PAGE },
+        [`${M}/summary?from=${quarter.from}&to=${quarter.to}`]: () => gate.promise,
+        [`${M}/spend?from=${quarter.from}&to=${quarter.to}&limit=10`]: { body: PAGE },
+      })
+      renderAt('/marketing')
+      expect(await screen.findByText(/This month · /)).toBeInTheDocument()
+      await screen.findByText('Google Ads brings the most leads: 12 of 18.')
+      expect(screen.queryByText(/Updating…/)).not.toBeInTheDocument()
+
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'Period' })).getByRole('button', {
+          name: 'Quarter',
+        }),
+      )
+      // The numbers on screen stay until the new ones arrive, and the page says it is updating.
+      expect(await screen.findByText(/Updating…/)).toBeInTheDocument()
+      expect(
+        all.some((c) => c.url.endsWith(`${M}/summary?from=${quarter.from}&to=${quarter.to}`)),
+      ).toBe(true)
+
+      gate.resolve({ body: withRange(quarter) })
+      expect(await screen.findByText(/This quarter · .*Oct/)).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByText(/Updating…/)).not.toBeInTheDocument())
+      expect(
+        within(screen.getByRole('group', { name: 'Period' })).getByRole('button', {
+          name: 'Quarter',
+        }),
+      ).toHaveAttribute('aria-pressed', 'true')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

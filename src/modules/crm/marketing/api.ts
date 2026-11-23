@@ -66,6 +66,8 @@ export type Row = {
   /** The channel's id; null for the leads that have no channel. */
   key: string | null
   label: string
+  /** "digital", "offline" or "built_in"; null for the unattributed row. */
+  kind: string | null
   /** "Connected", "Built in", "Manual", "Not connected"; null for the unattributed row. */
   state: string | null
   isActive: boolean | null
@@ -95,6 +97,7 @@ export type Summary = {
 const toRow = (r: ApiRow): Row => ({
   key: r.key,
   label: r.label,
+  kind: r.kind,
   state: r.state,
   isActive: r.is_active,
   leads: r.leads,

@@ -11,6 +11,36 @@ export const GROUPS: { kind: GroupKind; label: string }[] = [
   { kind: 'partners', label: 'Channel partners' },
 ]
 
+/** The channel partners source. Its leads are their own group, never physical marketing. */
+export const isPartnerName = (name: string): boolean => /channel partner/i.test(name)
+
+/** Where a lead can be added by hand: the sources of each type that exist in the application. */
+export type SourceChoices = {
+  digital: string[]
+  offline: string[]
+  /** What leads from channel partners are recorded under. There is nothing to choose for it. */
+  partner: string
+}
+
+/**
+ * The sources a person can pick for a hand-entered lead. They come from the project's real sources
+ * (the marketing summary) and, when those are not loaded, from the application's own channel list.
+ */
+export function sourceChoices(
+  rows: readonly Row[] | undefined,
+  channels: readonly Channel[],
+): SourceChoices {
+  const named = rows?.length
+    ? rows.flatMap((r) => (r.key ? [{ name: r.label, offline: r.kind === 'offline' }] : []))
+    : channels.map((c) => ({ name: c.name, offline: c.kind === 'offline' }))
+  const own = named.filter((s) => !isPartnerName(s.name))
+  return {
+    digital: own.filter((s) => !s.offline).map((s) => s.name),
+    offline: own.filter((s) => s.offline).map((s) => s.name),
+    partner: named.find((s) => isPartnerName(s.name))?.name ?? 'Channel partners',
+  }
+}
+
 /** AI calling, WhatsApp and the AI chatbot ("built-in") count as digital marketing. */
 const groupOfKind = (kind: ChannelKind): GroupKind => (kind === 'offline' ? 'offline' : 'digital')
 

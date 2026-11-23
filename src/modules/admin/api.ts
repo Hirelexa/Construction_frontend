@@ -25,7 +25,7 @@ export type ApiAuditEntry = {
   id: string
   created_at: string
   actor_label: string
-  category: 'Roles' | 'Users' | 'Security' | 'Inventory' | 'Marketing'
+  category: 'Roles' | 'Users' | 'Security' | 'Inventory' | 'Marketing' | 'Organization'
   action: string
   detail: string
   ip: string | null
