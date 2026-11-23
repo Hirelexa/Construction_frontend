@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import {
   Calendar,
   Download,
@@ -19,6 +18,7 @@ import {
   PageHeader,
   ProgressBar,
   Segmented,
+  Tabs,
   useToast,
   type BadgeTone,
 } from '@shared/components'
@@ -27,10 +27,9 @@ import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { useDataset } from '@shared/data/store'
-import type { LeadStage } from '@shared/data/types'
 import { useProject } from '@shared/project/project'
 import { cn } from '@shared/utils/cn'
-import { addDays, fmtDay, fmtDayTime, inr } from '@shared/utils/format'
+import { addDays, fmtDay, inr } from '@shared/utils/format'
 import {
   exportSpend,
   loadSpend,
@@ -42,6 +41,8 @@ import {
   type SpendItem,
 } from './api'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
+import { GROUPS, kindOfRow } from './groups'
+import LeadsTab from './LeadsTab'
 import ValueMap from './ValueMap'
 
 const STATE_TONE: Record<string, BadgeTone> = {
@@ -49,14 +50,6 @@ const STATE_TONE: Record<string, BadgeTone> = {
   'Built in': 'info',
   Manual: 'neutral',
   'Not connected': 'outline',
-}
-const STAGE_TONE: Record<LeadStage, BadgeTone> = {
-  New: 'info',
-  Contacted: 'neutral',
-  'Visit booked': 'success',
-  Visited: 'success',
-  Booked: 'dark',
-  Lost: 'danger',
 }
 const ORIGIN_LABEL = { manual: 'Manual', invoice: 'Invoice', synced: 'Synced' } as const
 
@@ -138,11 +131,11 @@ function Loader({ name }: { name: string }) {
 
 function MarketingView({ projectId, name }: { projectId: string; name: string }) {
   const toast = useToast()
-  const d = useDataset() // only the "Newest leads" table: leads are not connected yet
+  const d = useDataset() // only used to group channels into Physical / Digital / Partners
+  const [tab, setTab] = useState<'overview' | 'leads'>('overview')
   const canSpend = useCan('marketing:spend')
   const [range, setRange] = useState<RangeKey>('month')
   const [spendFilter, setSpendFilter] = useState<string>('all')
-  const [channelFilter, setChannelFilter] = useState<string>('all')
   const [addSpend, setAddSpend] = useState(false)
   const [voiding, setVoiding] = useState<SpendItem | null>(null)
   const [rev, setRev] = useState(0)
@@ -205,14 +198,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
   )
   const period = range === 'month' ? 'this month' : 'this quarter'
 
-  const channelName = useMemo(() => new Map(d.channels.map((c) => [c.id, c.name])), [d.channels])
-  const leadRows = useMemo(
-    () =>
-      d.leads.filter((l) => channelFilter === 'all' || l.channelId === channelFilter).slice(0, 8),
-    [d.leads, channelFilter],
-  )
-  const duplicates = d.leads.filter((l) => l.duplicateOf)
-
   const soon = 'Not available yet'
   return (
     <div className="flex flex-col gap-4">
@@ -247,12 +232,25 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         }
       />
 
-      {summaryAsync.error ? (
+      <Tabs
+        variant="line"
+        label="Marketing sections"
+        items={[
+          { id: 'overview', label: 'Overview' },
+          { id: 'leads', label: 'Leads' },
+        ]}
+        active={tab}
+        onChange={(id) => setTab(id as 'overview' | 'leads')}
+      />
+
+      {tab === 'leads' && <LeadsTab summaryRows={summary?.rows} />}
+
+      {tab === 'overview' && summaryAsync.error ? (
         <EmptyState
           title="Could not load marketing"
           description={errorMessage(summaryAsync.error)}
         />
-      ) : !summary ? (
+      ) : tab !== 'overview' ? null : !summary ? (
         <Card>
           <p role="status" className="text-body text-foreground-muted">
             Loading channels…
@@ -291,292 +289,265 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
             )}
           </div>
 
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Channels">
-            {rows.map((s) => (
-              <ChannelCard key={s.key ?? 'none'} s={s} max={max} />
-            ))}
-            <div className="rounded-card bg-navy p-card text-white">
-              <div className="flex items-center justify-between">
-                <h3 className="text-subheading">All channels</h3>
-                <span className="rounded-full bg-white/15 px-2 py-[2px] text-tag">
-                  {range === 'month' ? 'This month' : 'Quarter'}
-                </span>
-              </div>
-              <div className="mt-2">
-                <span className="text-[28px] leading-[32px] font-semibold">
-                  {summary.total.leads}
-                </span>{' '}
-                <span className="text-caption text-white/70">leads</span>
-              </div>
-              <div className="mt-2 h-[8px] rounded-full bg-white/20">
-                <div className="h-full w-full rounded-full bg-brand" />
-              </div>
-              <div className="mt-3 grid grid-cols-3 gap-2 text-caption">
-                <div>
-                  <div className="text-white/60">Spend</div>
-                  <div className="text-subheading">{inr(summary.total.spend)}</div>
+          <section className="flex flex-col gap-5" aria-label="Channels">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-card bg-navy p-card text-white">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-subheading">All channels</h3>
+                  <span className="rounded-full bg-white/15 px-2 py-[2px] text-tag">
+                    {range === 'month' ? 'This month' : 'Quarter'}
+                  </span>
                 </div>
-                <div>
-                  <div className="text-white/60">Per lead</div>
-                  <div className="text-subheading">
-                    {summary.total.perLead !== null ? inr(summary.total.perLead) : '—'}
+                <div className="mt-2">
+                  <span className="text-[28px] leading-[32px] font-semibold">
+                    {summary.total.leads}
+                  </span>{' '}
+                  <span className="text-caption text-white/70">leads</span>
+                </div>
+                <div className="mt-2 h-[8px] rounded-full bg-white/20">
+                  <div className="h-full w-full rounded-full bg-brand" />
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-caption">
+                  <div>
+                    <div className="text-white/60">Spend</div>
+                    <div className="text-subheading">{inr(summary.total.spend)}</div>
                   </div>
-                </div>
-                <div>
-                  <div className="text-white/60">Bookings</div>
-                  <div className="text-subheading">{summary.total.booked}</div>
+                  <div>
+                    <div className="text-white/60">Per lead</div>
+                    <div className="text-subheading">
+                      {summary.total.perLead !== null ? inr(summary.total.perLead) : '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-white/60">Bookings</div>
+                    <div className="text-subheading">{summary.total.booked}</div>
+                  </div>
                 </div>
               </div>
             </div>
+
+            {GROUPS.map((g) => {
+              const inGroup = rows.filter((r) => r.key && kindOfRow(r, d.channels) === g.kind)
+              if (inGroup.length === 0) return null
+              return (
+                <section key={g.kind} aria-label={g.label} className="flex flex-col gap-3">
+                  <h2 className="text-heading">
+                    {g.label}{' '}
+                    <span className="text-caption font-normal text-foreground-muted">
+                      {inGroup.length} channels · {inGroup.reduce((n, r) => n + r.leads, 0)} leads
+                    </span>
+                  </h2>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {inGroup.map((s) => (
+                      <ChannelCard key={s.key} s={s} max={max} />
+                    ))}
+                  </div>
+                </section>
+              )
+            })}
+            {rows.some((r) => !r.key) && (
+              <section aria-label="No channel" className="flex flex-col gap-3">
+                <h2 className="text-heading">No channel</h2>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {rows
+                    .filter((r) => !r.key)
+                    .map((s) => (
+                      <ChannelCard key="none" s={s} max={max} />
+                    ))}
+                </div>
+              </section>
+            )}
           </section>
         </>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <Card>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-eyebrow uppercase text-foreground-muted">Value map</div>
-              <h2 className="text-heading">Which channels are worth paying for</h2>
+      {tab === 'overview' && (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <Card>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-eyebrow uppercase text-foreground-muted">Value map</div>
+                <h2 className="text-heading">Which channels are worth paying for</h2>
+              </div>
+              <Segmented
+                label="Range"
+                value={range}
+                onChange={setRange}
+                options={[
+                  { id: 'month', label: 'This month' },
+                  { id: 'quarter', label: 'Quarter' },
+                ]}
+              />
             </div>
-            <Segmented
-              label="Range"
-              value={range}
-              onChange={setRange}
-              options={[
-                { id: 'month', label: 'This month' },
-                { id: 'quarter', label: 'Quarter' },
-              ]}
+            <ValueMap
+              stats={rows.map((r) => ({
+                id: r.key ?? 'none',
+                name: r.label,
+                leads: r.leads,
+                perLead: r.perLead,
+                visitRate: (r.visitRate ?? 0) * 100,
+              }))}
             />
-          </div>
-          <ValueMap
-            stats={rows.map((r) => ({
-              id: r.key ?? 'none',
-              name: r.label,
-              leads: r.leads,
-              perLead: r.perLead,
-              visitRate: (r.visitRate ?? 0) * 100,
-            }))}
-          />
-          <div className="mt-2 thin-scroll overflow-x-auto">
-            <table className="w-full min-w-[480px] text-left text-body">
-              <thead>
-                <tr className="text-label uppercase text-foreground-muted">
-                  {['Channel', 'Cost per lead', 'Visit rate', 'Cost per booking', 'Verdict'].map(
-                    (h) => (
-                      <th key={h} className="border-b border-line px-2 py-2 font-medium">
-                        {h}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {ranked.map((s, i) => {
-                  const scale = i < ranked.length / 2 && (s.visitRate ?? 0) >= 0.15
-                  return (
-                    <tr key={s.key} className="border-b border-line">
-                      <td className="px-2 py-2 font-semibold">{s.label}</td>
-                      <td className="px-2 py-2">
-                        {s.noLeadsYet ? 'No leads yet' : s.perLead !== null ? inr(s.perLead) : '—'}
-                      </td>
-                      <td className="px-2 py-2">
-                        {s.visitRate !== null ? `${Math.round(s.visitRate * 100)}%` : '—'}
-                      </td>
-                      <td className="px-2 py-2">
-                        {s.perBooking !== null ? inr(s.perBooking) : '—'}
-                      </td>
-                      <td className="px-2 py-2">
-                        {s.noLeadsYet ? (
-                          <Badge tone="danger">Spent, no leads</Badge>
-                        ) : s.lowVolume ? (
-                          <Badge tone="neutral">Too early</Badge>
-                        ) : (
-                          <Badge tone={scale ? 'success' : 'warning'}>
-                            {scale ? 'Scale up' : 'Fix or cut'}
-                          </Badge>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+            <div className="mt-2 thin-scroll overflow-x-auto">
+              <table className="w-full min-w-[480px] text-left text-body">
+                <thead>
+                  <tr className="text-label uppercase text-foreground-muted">
+                    {['Channel', 'Cost per lead', 'Visit rate', 'Cost per booking', 'Verdict'].map(
+                      (h) => (
+                        <th key={h} className="border-b border-line px-2 py-2 font-medium">
+                          {h}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {ranked.map((s, i) => {
+                    const scale = i < ranked.length / 2 && (s.visitRate ?? 0) >= 0.15
+                    return (
+                      <tr key={s.key} className="border-b border-line">
+                        <td className="px-2 py-2 font-semibold">{s.label}</td>
+                        <td className="px-2 py-2">
+                          {s.noLeadsYet
+                            ? 'No leads yet'
+                            : s.perLead !== null
+                              ? inr(s.perLead)
+                              : '—'}
+                        </td>
+                        <td className="px-2 py-2">
+                          {s.visitRate !== null ? `${Math.round(s.visitRate * 100)}%` : '—'}
+                        </td>
+                        <td className="px-2 py-2">
+                          {s.perBooking !== null ? inr(s.perBooking) : '—'}
+                        </td>
+                        <td className="px-2 py-2">
+                          {s.noLeadsYet ? (
+                            <Badge tone="danger">Spent, no leads</Badge>
+                          ) : s.lowVolume ? (
+                            <Badge tone="neutral">Too early</Badge>
+                          ) : (
+                            <Badge tone={scale ? 'success' : 'warning'}>
+                              {scale ? 'Scale up' : 'Fix or cut'}
+                            </Badge>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
 
-        <Card>
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="text-eyebrow uppercase text-foreground-muted">Money out</div>
-              <h2 className="text-heading">Spend log</h2>
-              {first.data && (
-                <div className="text-caption text-foreground-muted">
-                  {first.data.count} entries · {inr(first.data.total)}
-                </div>
-              )}
-            </div>
-            <div className="flex gap-1">
-              <Button
-                className="h-[30px] px-[10px] text-caption"
-                aria-label="Export spend"
-                onClick={() =>
-                  void exportSpend(projectId, filter).catch((e: unknown) => toast(errorMessage(e)))
-                }
-              >
-                <Download size={12} />
-              </Button>
-              <Button
-                className="h-[30px] px-[10px] text-caption"
-                disabled={!canSpend || channels.length === 0}
-                onClick={() => setAddSpend(true)}
-              >
-                <Plus size={12} className="mr-1" /> Add
-              </Button>
-            </div>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1">
-            <Chip active={spendFilter === 'all'} onClick={() => setSpendFilter('all')}>
-              All
-            </Chip>
-            {rows
-              .filter((r) => r.key && r.spend > 0)
-              .map((r) => (
-                <Chip
-                  key={r.key}
-                  active={spendFilter === r.key}
-                  onClick={() => setSpendFilter(r.key as string)}
+          <Card>
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="text-eyebrow uppercase text-foreground-muted">Money out</div>
+                <h2 className="text-heading">Spend log</h2>
+                {first.data && (
+                  <div className="text-caption text-foreground-muted">
+                    {first.data.count} entries · {inr(first.data.total)}
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-1">
+                <Button
+                  className="h-[30px] px-[10px] text-caption"
+                  aria-label="Export spend"
+                  onClick={() =>
+                    void exportSpend(projectId, filter).catch((e: unknown) =>
+                      toast(errorMessage(e)),
+                    )
+                  }
                 >
-                  {r.label}
-                </Chip>
-              ))}
-          </div>
-          {first.error ? (
-            <p role="alert" className="mt-3 text-body text-danger">
-              {errorMessage(first.error)}
-            </p>
-          ) : (
-            <ul
-              className={cn('mt-3 flex flex-col gap-3', first.loading && 'opacity-60')}
-              aria-busy={first.loading}
-            >
-              {spendRows.map((s) => (
-                <li key={s.id} className={cn('flex items-start gap-3', s.voided && 'opacity-60')}>
-                  <span
-                    className={cn(
-                      'mt-[6px] h-[8px] w-[8px] shrink-0 rounded-full',
-                      s.voided ? 'bg-line-input' : 'bg-peach',
-                    )}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-subheading">{s.source}</div>
-                    <div className="truncate text-caption text-foreground-muted">
-                      {fmtDay(s.date)} · {s.campaign ?? 'No campaign'}
-                    </div>
-                    {s.voided && (
-                      <div className="text-caption text-foreground-muted">
-                        Voided: {s.voidReason}
-                      </div>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <div className={cn('text-subheading', s.voided && 'line-through')}>
-                      {inr(s.amount)}
-                    </div>
-                    <div className="flex items-center justify-end gap-1 text-caption text-foreground-muted">
-                      {s.files > 0 && <Paperclip size={11} aria-label={`${s.files} files`} />}
-                      {s.voided ? 'Voided' : ORIGIN_LABEL[s.origin]}
-                    </div>
-                    {canSpend && !s.voided && (
-                      <button
-                        type="button"
-                        className="text-caption text-brand"
-                        onClick={() => setVoiding(s)}
-                      >
-                        Void
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-              {spendRows.length === 0 && !first.loading && (
-                <li className="text-body text-foreground-muted">No spend in this range.</li>
-              )}
-            </ul>
-          )}
-          {nextCursor && (
-            <Button className="mt-3" onClick={() => void loadMore()}>
-              Show more
-            </Button>
-          )}
-        </Card>
-      </div>
-
-      <Card>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">Lead source</div>
-            <h2 className="text-heading">Newest leads and where they came from</h2>
-            <p className="text-caption text-foreground-muted">
-              Sample leads: this table connects when Leads does.
-            </p>
-          </div>
-          <Link to="/sales/leads">
-            <Button>Open in Sales</Button>
-          </Link>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-1">
-          <Chip active={channelFilter === 'all'} onClick={() => setChannelFilter('all')}>
-            All channels
-          </Chip>
-          {d.channels.map((c) => (
-            <Chip key={c.id} active={channelFilter === c.id} onClick={() => setChannelFilter(c.id)}>
-              {c.name}
-            </Chip>
-          ))}
-        </div>
-        <div className="thin-scroll mt-3 overflow-x-auto">
-          <table className="w-full min-w-[620px] text-left text-body">
-            <thead>
-              <tr className="text-label uppercase text-foreground-muted">
-                {['Lead', 'Source', 'Campaign', 'Arrived', 'Stage'].map((h) => (
-                  <th key={h} className="border-b border-line px-2 py-2 font-medium">
-                    {h}
-                  </th>
+                  <Download size={12} />
+                </Button>
+                <Button
+                  className="h-[30px] px-[10px] text-caption"
+                  disabled={!canSpend || channels.length === 0}
+                  onClick={() => setAddSpend(true)}
+                >
+                  <Plus size={12} className="mr-1" /> Add
+                </Button>
+              </div>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1">
+              <Chip active={spendFilter === 'all'} onClick={() => setSpendFilter('all')}>
+                All
+              </Chip>
+              {rows
+                .filter((r) => r.key && r.spend > 0)
+                .map((r) => (
+                  <Chip
+                    key={r.key}
+                    active={spendFilter === r.key}
+                    onClick={() => setSpendFilter(r.key as string)}
+                  >
+                    {r.label}
+                  </Chip>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {leadRows.map((l) => (
-                <tr key={l.id} className="border-b border-line">
-                  <td className="px-2 py-[10px] font-semibold">
-                    {l.name}
-                    {l.duplicateOf && (
-                      <Badge tone="warning" className="ml-2" title={`Merged with ${l.duplicateOf}`}>
-                        Duplicate merged
-                      </Badge>
-                    )}
-                  </td>
-                  <td className="px-2 py-[10px]">
-                    <Badge tone="outline">{channelName.get(l.channelId)}</Badge>
-                  </td>
-                  <td className="px-2 py-[10px] text-foreground-muted">{l.campaign}</td>
-                  <td className="px-2 py-[10px] text-foreground-muted">
-                    {fmtDayTime(l.arrivedAt)}
-                  </td>
-                  <td className="px-2 py-[10px]">
-                    <Badge tone={STAGE_TONE[l.stage]}>{l.stage}</Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            </div>
+            {first.error ? (
+              <p role="alert" className="mt-3 text-body text-danger">
+                {errorMessage(first.error)}
+              </p>
+            ) : (
+              <ul
+                className={cn('mt-3 flex flex-col gap-3', first.loading && 'opacity-60')}
+                aria-busy={first.loading}
+              >
+                {spendRows.map((s) => (
+                  <li key={s.id} className={cn('flex items-start gap-3', s.voided && 'opacity-60')}>
+                    <span
+                      className={cn(
+                        'mt-[6px] h-[8px] w-[8px] shrink-0 rounded-full',
+                        s.voided ? 'bg-line-input' : 'bg-peach',
+                      )}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-subheading">{s.source}</div>
+                      <div className="truncate text-caption text-foreground-muted">
+                        {fmtDay(s.date)} · {s.campaign ?? 'No campaign'}
+                      </div>
+                      {s.voided && (
+                        <div className="text-caption text-foreground-muted">
+                          Voided: {s.voidReason}
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <div className={cn('text-subheading', s.voided && 'line-through')}>
+                        {inr(s.amount)}
+                      </div>
+                      <div className="flex items-center justify-end gap-1 text-caption text-foreground-muted">
+                        {s.files > 0 && <Paperclip size={11} aria-label={`${s.files} files`} />}
+                        {s.voided ? 'Voided' : ORIGIN_LABEL[s.origin]}
+                      </div>
+                      {canSpend && !s.voided && (
+                        <button
+                          type="button"
+                          className="text-caption text-brand"
+                          onClick={() => setVoiding(s)}
+                        >
+                          Void
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+                {spendRows.length === 0 && !first.loading && (
+                  <li className="text-body text-foreground-muted">No spend in this range.</li>
+                )}
+              </ul>
+            )}
+            {nextCursor && (
+              <Button className="mt-3" onClick={() => void loadMore()}>
+                Show more
+              </Button>
+            )}
+          </Card>
         </div>
-        <p className="mt-3 text-caption text-foreground-muted">
-          {duplicates.length} leads arrived from a second channel and were merged into the original
-          instead of being stored twice.
-        </p>
-      </Card>
+      )}
 
       <AddSpendDrawer
         open={addSpend}
