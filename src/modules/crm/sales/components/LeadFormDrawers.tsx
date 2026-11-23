@@ -1,11 +1,22 @@
 import { useState } from 'react'
-import { Button, Drawer, FormField, Input, Select, Textarea, useToast } from '@shared/components'
+import { Download } from 'lucide-react'
+import {
+  Button,
+  Drawer,
+  FileDrop,
+  FormField,
+  Input,
+  Select,
+  Textarea,
+  useToast,
+} from '@shared/components'
 import { CURRENT_USER_ID, SOURCES, SUB_SOURCES } from '../constants'
 import { createLead, importLeadRows } from '../services/leadService'
 import { readRows } from '../spreadsheet'
 import { useDb } from '../store'
 
-const TEMPLATE = 'firstName,lastName,mobile,email\nAsha,Rao,9876543210,asha@example.com\n'
+export const LEADS_TEMPLATE =
+  'firstName,lastName,mobile,email,channel,campaign,notes\nAsha,Rao,9876543210,asha@example.com,Hoardings,Diwali hoarding,Called about 3BHK\n'
 
 /** TODO(design): not in reference — minimal add-lead form. */
 export function AddLeadDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -123,11 +134,12 @@ export function BulkImportDrawer({ open, onClose }: { open: boolean; onClose: ()
   const toast = useToast()
   const [error, setError] = useState('')
   const [rows, setRows] = useState<string[][]>([])
+  const [fileName, setFileName] = useState('')
   if (!open) return null
 
   const template = () => {
     if (typeof URL.createObjectURL !== 'function') return
-    const url = URL.createObjectURL(new Blob([TEMPLATE], { type: 'text/csv' }))
+    const url = URL.createObjectURL(new Blob([LEADS_TEMPLATE], { type: 'text/csv' }))
     const a = document.createElement('a')
     a.href = url
     a.download = 'leads-template.csv'
@@ -160,22 +172,41 @@ export function BulkImportDrawer({ open, onClose }: { open: boolean; onClose: ()
         </>
       }
     >
-      <div className="flex flex-col gap-3">
-        <button type="button" className="self-start text-body text-brand" onClick={template}>
-          Download template
-        </button>
-        <FormField label="CSV or XLSX file" error={error}>
-          <input
-            type="file"
+      <div className="flex flex-col gap-5">
+        <section className="flex flex-col gap-2">
+          <h3 className="text-subheading">Step 1 · Get the template</h3>
+          <p className="text-caption text-foreground-muted">
+            Fill in one lead per row using these columns: <strong>firstName</strong> (required),
+            lastName, <strong>mobile</strong> (required), email, channel, campaign, notes.
+          </p>
+          <Button className="self-start" onClick={template}>
+            <Download size={14} className="mr-2" /> Download template
+          </Button>
+        </section>
+        <section className="flex flex-col gap-2">
+          <h3 className="text-subheading">Step 2 · Upload your file</h3>
+          <FileDrop
+            multiple={false}
             accept=".csv,.xlsx"
-            aria-label="CSV or XLSX file"
-            onChange={async (e) => {
-              const file = e.target.files?.[0]
+            label="Drop your CSV or XLSX file here, or click to choose one"
+            hint="Then press Import"
+            onFiles={async ([file]) => {
               setError('')
-              setRows(file ? await readRows(file) : [])
+              setFileName(file.name)
+              setRows(await readRows(file))
             }}
           />
-        </FormField>
+          {fileName && !error && (
+            <p role="status" className="text-body text-foreground-ink">
+              {fileName} · {Math.max(0, rows.length - 1)} rows ready to import
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-caption text-danger">
+              {error}
+            </p>
+          )}
+        </section>
       </div>
     </Drawer>
   )

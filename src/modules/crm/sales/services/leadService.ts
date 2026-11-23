@@ -132,14 +132,14 @@ export function createLead(actor: string, input: NewLeadInput, source = input.so
   })
 }
 
-/** Rows (first = header: firstName,lastName,mobile,email) -> leads. Returns number imported. */
+/** Rows (first = header: firstName,lastName,mobile,email,channel,campaign,notes) -> leads. Returns number imported. */
 export function importLeadRows(actor: string, rows: string[][]): number {
   if (isLive()) {
     void pushImport(rows)
     return rows.slice(1).filter(([firstName, , mobile]) => firstName && mobile).length
   }
   let count = 0
-  rows.slice(1).forEach(([firstName, lastName, mobile, email]) => {
+  rows.slice(1).forEach(([firstName, lastName, mobile, email, channel, campaign, notes]) => {
     if (!firstName || !mobile) return
     createLead(actor, {
       firstName,
@@ -147,7 +147,9 @@ export function importLeadRows(actor: string, rows: string[][]): number {
       mobile,
       email,
       source: 'Bulk Data Upload',
-      subSource: 'CSV Import',
+      subSource: channel || 'CSV Import',
+      campaign: campaign || undefined,
+      description: notes ?? '',
     })
     count += 1
   })

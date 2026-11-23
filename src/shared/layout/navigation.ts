@@ -25,7 +25,7 @@ export type RailItem = {
   permission?: string
 }
 
-/** Side rail, in the order of the reference design. */
+/** Side rail: Finance last, Owners just above it (below Inventory). */
 export const railItems: readonly RailItem[] = [
   { id: 'dashboard', label: 'Dashboard', to: '/dashboard', match: '/dashboard', icon: LayoutGrid },
   { id: 'marketing', label: 'Marketing', to: '/marketing', match: '/marketing', icon: Megaphone },
@@ -45,6 +45,6 @@ export const railItems: readonly RailItem[] = [
     match: '/inventory',
     icon: Building2,
   },
-  { id: 'finance', label: 'Finance', to: '/finance/invoices', match: '/finance', icon: Wallet },
   { id: 'owners', label: 'Owners', to: '/owners/bookings', match: '/owners', icon: Home },
+  { id: 'finance', label: 'Finance', to: '/finance/invoices', match: '/finance', icon: Wallet },
 ]
