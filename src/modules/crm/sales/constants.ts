@@ -11,7 +11,6 @@ import type {
 
 export const TODAY = '2026-11-05T10:00:00'
 export const CURRENT_USER_ID = 'u2'
-export { PROJECTS, SEED_PROJECT_ID } from '@shared/project/project'
 
 export const LEAD_STATUSES: LeadStatus[] = [
   'Not Contacted',

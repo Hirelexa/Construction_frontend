@@ -11,7 +11,7 @@ import { bodyOf, mockApi, type Call } from '../../test/mockApi'
 const ALL = [
   'dashboard:view',
   'finance:view',
-  'finance:record',
+  'finance:payments',
   'sales:view',
   'users:invite',
   'users:manage',
@@ -210,7 +210,7 @@ describe('roles and permissions', () => {
     const body = bodyOf(hits(calls, 'PATCH', '/admin/roles/r-viewer')[0]) as {
       permissions: string[]
     }
-    expect(body.permissions).toContain('finance:record') // API keys use module:action
+    expect(body.permissions).toContain('finance:payments') // API keys use module:action
     expect(body.permissions).toContain('dashboard:view')
     expect(hits(calls, 'PATCH', '/admin/roles/r-admin')).toHaveLength(0) // locked role untouched
     expect(await screen.findByText('Site configuration saved')).toBeInTheDocument()
@@ -276,6 +276,30 @@ describe('roles and permissions', () => {
       'false',
     )
     expect(screen.getByRole('switch', { name: 'Users: Invite users' })).toBeInTheDocument()
+  })
+
+  it('grants the Owners permissions under the keys the server knows', async () => {
+    const { calls } = api()
+    renderAdmin()
+    await screen.findByText('Viewer')
+    selectRole(/Viewer/)
+    expect(screen.getByRole('switch', { name: 'Owners: Generate contracts' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: 'Owners: See extended booking fields' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Owners: Verify KYC' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Owners: Manage contract templates' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(hits(calls, 'PATCH', '/admin/roles/r-viewer')).toHaveLength(1))
+    const body = bodyOf(hits(calls, 'PATCH', '/admin/roles/r-viewer')[0]) as {
+      permissions: string[]
+    }
+    expect(body.permissions).toEqual(
+      expect.arrayContaining([
+        'owners:view_extended',
+        'owners:verify_kyc',
+        'owners:manage_templates',
+      ]),
+    )
+    expect(body.permissions).not.toContain('owners:extended')
   })
 })
 

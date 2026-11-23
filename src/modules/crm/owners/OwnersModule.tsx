@@ -1,7 +1,11 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { EmptyState } from '@shared/components'
+import { useProject } from '@shared/project/project'
 import { cn } from '@shared/utils/cn'
 import BookingsPage from './BookingsPage'
+import { LoadError, Loading } from './controls'
 import DirectoryPage from './DirectoryPage'
+import { useBackendProject } from './hooks'
 
 const TABS = [
   ['Bookings', '/owners/bookings'],
@@ -10,6 +14,7 @@ const TABS = [
 
 /** Owners routes, mounted at /owners/* by the app. */
 export default function OwnersModule() {
+  const project = useProject()
   return (
     <div className="flex flex-col gap-4">
       <nav
@@ -31,12 +36,38 @@ export default function OwnersModule() {
           </NavLink>
         ))}
       </nav>
-      <Routes>
-        <Route index element={<Navigate to="bookings" replace />} />
-        <Route path="bookings" element={<BookingsPage />} />
-        <Route path="directory" element={<DirectoryPage />} />
-        <Route path="*" element={<Navigate to="bookings" replace />} />
-      </Routes>
+      {/* Keyed by project so switching projects starts a fresh load. */}
+      <ProjectRoutes key={project.id} name={project.name} />
     </div>
+  )
+}
+
+function ProjectRoutes({ name }: { name: string }) {
+  const project = useBackendProject(name)
+  if (project.status === 'loading') return <Loading>Loading owners…</Loading>
+  if (project.status === 'no-project') {
+    return (
+      <EmptyState
+        title={`${name} is not set up in the backend yet`}
+        description="Ask an administrator to create the project before recording its owners."
+      />
+    )
+  }
+  if (project.status === 'error') {
+    return <LoadError title="Could not load the owners" message={project.message} />
+  }
+  return (
+    <Routes>
+      <Route index element={<Navigate to="bookings" replace />} />
+      <Route
+        path="bookings"
+        element={<BookingsPage projectId={project.projectId} projectName={name} />}
+      />
+      <Route
+        path="directory"
+        element={<DirectoryPage projectId={project.projectId} projectName={name} />}
+      />
+      <Route path="*" element={<Navigate to="bookings" replace />} />
+    </Routes>
   )
 }

@@ -10,7 +10,7 @@ it is the code-level name for this group of features.
 | `sales`     | `/sales/*`   | Leads, opportunities, bookings, documents (own mock store) |
 | `inventory` | `/inventory` | Flats and parking, open for booking                        |
 | `finance`   | `/finance/*` | Invoices, payments, cash flow, P&L, reconciliation         |
-| `owners`    | `/owners/*`  | Bookings with permission-gated fields, owner directory     |
+| `owners`    | `/owners/*`  | Bookings, owner directory, KYC, documents, contracts (API) |
 
 Rules
 

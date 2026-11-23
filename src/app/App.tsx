@@ -46,38 +46,10 @@ function ProjectApp() {
               </ProjectGate>
             }
           />
-          <Route
-            path="/marketing"
-            element={
-              <ProjectGate>
-                <MarketingPage />
-              </ProjectGate>
-            }
-          />
-          <Route
-            path="/inventory"
-            element={
-              <ProjectGate>
-                <InventoryPage />
-              </ProjectGate>
-            }
-          />
-          <Route
-            path="/finance/*"
-            element={
-              <ProjectGate>
-                <FinanceModule />
-              </ProjectGate>
-            }
-          />
-          <Route
-            path="/owners/*"
-            element={
-              <ProjectGate>
-                <OwnersModule />
-              </ProjectGate>
-            }
-          />
+          <Route path="/marketing" element={<MarketingPage />} />
+          <Route path="/inventory" element={<InventoryPage />} />
+          <Route path="/finance/*" element={<FinanceModule />} />
+          <Route path="/owners/*" element={<OwnersModule />} />
           {/* Partners belong to the organization, not to the selected project. */}
           <Route path="/partners/*" element={<PartnersModule />} />
           <Route path="/sales/*" element={<SalesModule />} />

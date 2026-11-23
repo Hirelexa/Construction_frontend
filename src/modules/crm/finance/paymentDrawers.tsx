@@ -1,168 +1,192 @@
-import { useMemo, useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
+import { Badge, Button, Drawer, FormField, Input, useToast } from '@shared/components'
+import { errorMessage } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
+import { addDays, fmtDay, inr } from '@shared/utils/format'
 import {
-  Badge,
-  Button,
-  Drawer,
-  FileDrop,
-  FormField,
-  Input,
-  Select,
-  useToast,
-} from '@shared/components'
-import {
-  addMilestone,
+  applyPlan,
   completeMilestone,
+  loadBankAccounts,
+  loadBookingFinance,
+  loadPlans,
+  MODE_LABEL,
   raiseInvoice,
   recordPayment,
-  useDataset,
-} from '@shared/data/store'
-import { invoiceViews, type InvoiceView } from '@shared/data/selectors'
-import type { Dataset, Owner, PaymentMode } from '@shared/data/types'
-import { cn } from '@shared/utils/cn'
-import { addDays, inr } from '@shared/utils/format'
+  type BookingPick,
+  type InvoiceRow,
+  type PaymentMode,
+} from './api'
+import BuyerPicker from './BuyerPicker'
+import { useAttemptKey } from './useAttemptKey'
 
-type Common = { open: boolean; onClose: () => void }
+type Common = { open: boolean; onClose: () => void; projectId: string }
 
-const MODES: PaymentMode[] = ['NEFT', 'UPI', 'Cheque', 'RTGS', 'Cash', 'Card']
-
-/** Search owners by phone, last name, first name or email. */
-function searchOwners(d: Dataset, q: string): Owner[] {
-  const needle = q.trim().toLowerCase()
-  if (needle.length < 2) return []
-  const digits = needle.replace(/\D/g, '')
-  return d.owners
-    .filter(
-      (o) =>
-        o.name.toLowerCase().includes(needle) ||
-        o.email.toLowerCase().includes(needle) ||
-        (digits.length >= 3 && o.phone.replace(/\D/g, '').includes(digits)),
-    )
-    .slice(0, 6)
+const MODES = Object.keys(MODE_LABEL) as PaymentMode[]
+const SELECT = 'h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input'
+const TRIGGER: Record<string, string> = {
+  on_booking: 'On booking',
+  on_agreement: 'At agreement',
+  on_registration: 'At registration',
+  on_date: 'On a date',
+  on_stage: 'Construction stage',
 }
+const today = () => new Date().toISOString().slice(0, 10)
 
-function BuyerSearch({ onPick, picked }: { onPick: (o: Owner) => void; picked?: Owner }) {
-  const d = useDataset()
-  const [q, setQ] = useState('')
-  const results = useMemo(() => searchOwners(d, q), [d, q])
+const isAmount = (text: string) => /^\d+(\.\d{1,2})?$/.test(text.trim()) && Number(text) > 0
+
+function Problem({ children }: { children: ReactNode }) {
   return (
-    <div>
-      <FormField label="Buyer" required>
-        <Input
-          aria-label="Search buyer"
-          placeholder="Search by phone, last name or email"
-          value={picked && q === '' ? picked.name : q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </FormField>
-      {results.length > 0 && (
-        <ul className="mt-2 rounded-control border border-line">
-          {results.map((o) => (
-            <li key={o.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  onPick(o)
-                  setQ('')
-                }}
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-body hover:bg-hover"
-              >
-                <span>{o.name}</span>
-                <span className="text-caption text-foreground-muted">{o.phone}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {picked && q === '' && (
-        <div className="mt-2 text-caption text-foreground-muted">
-          {picked.name} · {picked.phone} · {picked.email}
-        </div>
-      )}
-    </div>
+    <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-caption text-danger">
+      {children}
+    </p>
   )
 }
 
-/** Record a payment: find the buyer, choose the open invoice, enter the receipt. */
+/** Record a payment: find the buyer, say which invoice it pays (or the oldest first), enter the receipt. */
 export function RecordPaymentDrawer({
   open,
   onClose,
+  projectId,
   invoice,
-}: Common & { invoice?: InvoiceView }) {
-  const d = useDataset()
+  onDone,
+}: Common & { invoice?: InvoiceRow; onDone: () => void }) {
+  if (!open) return null
+  return (
+    <RecordForm
+      key={invoice?.id ?? 'none'}
+      onClose={onClose}
+      projectId={projectId}
+      invoice={invoice}
+      onDone={onDone}
+    />
+  )
+}
+
+function RecordForm({
+  onClose,
+  projectId,
+  invoice,
+  onDone,
+}: Omit<Common, 'open'> & { invoice?: InvoiceRow; onDone: () => void }) {
   const toast = useToast()
-  const views = useMemo(() => invoiceViews(d), [d])
-  const [owner, setOwner] = useState<Owner>()
-  const [invoiceId, setInvoiceId] = useState<string>()
+  const keyFor = useAttemptKey()
+  const [picked, setPicked] = useState<BookingPick | null>(null)
+  const [invoiceId, setInvoiceId] = useState(invoice?.id ?? '')
   const [amount, setAmount] = useState('')
-  const [mode, setMode] = useState<PaymentMode>('NEFT')
-  const [ref, setRef] = useState('')
-  const [date, setDate] = useState(d.today)
-  const [file, setFile] = useState<string>()
+  const [mode, setMode] = useState<PaymentMode>('bank_transfer')
+  const [reference, setReference] = useState('')
+  const [instrumentDate, setInstrumentDate] = useState('')
+  const [receivedOn, setReceivedOn] = useState(today())
+  const [bankAccountId, setBankAccountId] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string>()
 
-  const ownerId = owner?.id ?? d.bookings.find((b) => b.id === invoice?.bookingId)?.ownerId
-  const ownerRecord = owner ?? d.owners.find((o) => o.id === ownerId)
-  const bookingIds = new Set(d.bookings.filter((b) => b.ownerId === ownerId).map((b) => b.id))
-  const open_ = views.filter((v) => bookingIds.has(v.bookingId) && v.balance > 0)
-  const chosen = views.find((v) => v.id === (invoiceId ?? invoice?.id)) ?? open_[0]
-  const value = Number(amount || chosen?.balance || 0)
-  const valid = chosen && value > 0 && value <= chosen.balance && ref.trim()
+  const bookingId = invoice?.bookingId ?? picked?.id
+  const book = useAsync(`booking:${bookingId ?? ''}`, () =>
+    bookingId ? loadBookingFinance(projectId, bookingId) : Promise.resolve(null),
+  )
+  const accounts = useAsync(`accounts:${projectId}`, () => loadBankAccounts(projectId))
+  const owing = (book.data?.invoices ?? []).filter((i) => i.balance > 0 && i.status !== 'void')
+  const chosen = owing.find((i) => i.id === invoiceId)
 
-  const submit = () => {
-    if (!chosen || !valid) return
-    recordPayment({ invoiceId: chosen.id, amount: value, mode, ref: ref.trim(), date })
-    toast(`${inr(value)} recorded against ${chosen.number}`)
-    setOwner(undefined)
-    setInvoiceId(undefined)
-    setAmount('')
-    setRef('')
-    setFile(undefined)
-    onClose()
+  const dated = mode === 'cheque' || mode === 'demand_draft'
+  const problem =
+    chosen && isAmount(amount) && Number(amount) > chosen.balance
+      ? 'More than the balance due on this invoice'
+      : undefined
+  const valid =
+    Boolean(bookingId) &&
+    isAmount(amount) &&
+    !problem &&
+    (mode === 'cash' || reference.trim() !== '') &&
+    (!dated || instrumentDate !== '')
+
+  const submit = async () => {
+    if (!bookingId || !valid) return
+    const input = {
+      bookingId,
+      amount,
+      mode,
+      reference,
+      instrumentDate: dated ? instrumentDate : undefined,
+      receivedOn,
+      bankAccountId: bankAccountId || undefined,
+      invoiceId: invoiceId || undefined,
+    }
+    setSaving(true)
+    setError(undefined)
+    try {
+      const receipt = await recordPayment(projectId, input, keyFor(input))
+      toast(`${inr(receipt.amount)} recorded · receipt ${receipt.receipt}`)
+      onDone()
+      onClose()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
     <Drawer
-      open={open}
+      open
       onClose={onClose}
       title="Record payment"
-      subtitle="Attach a receipt to the buyer's invoice."
+      subtitle="Money received from a buyer, applied to their invoices."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={!valid} onClick={submit}>
-            Record payment
+          <Button variant="primary" disabled={!valid || saving} onClick={() => void submit()}>
+            {saving ? 'Recording…' : 'Record payment'}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3">
-        <BuyerSearch
-          picked={ownerRecord}
-          onPick={(o) => (setOwner(o), setInvoiceId(undefined), setAmount(''))}
-        />
-        <FormField label="Invoice" required>
-          <select
-            aria-label="Invoice"
-            value={chosen?.id ?? ''}
-            onChange={(e) => (setInvoiceId(e.target.value), setAmount(''))}
-            className="h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input"
-          >
-            {open_.length === 0 && <option value="">No open invoices</option>}
-            {open_.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.number} · {v.milestone} · balance {inr(v.balance)}
-              </option>
-            ))}
-          </select>
-        </FormField>
-        <FormField
-          label="Amount (₹)"
-          required
-          error={chosen && value > chosen.balance ? 'More than the balance due' : undefined}
-        >
+        {invoice ? (
+          <div className="rounded-control border border-line px-3 py-2">
+            <div className="text-subheading">{invoice.buyer}</div>
+            <div className="text-caption text-foreground-muted">
+              Booking {invoice.bookingNumber}
+            </div>
+          </div>
+        ) : (
+          <BuyerPicker
+            projectId={projectId}
+            picked={picked}
+            onPick={(b) => {
+              setPicked(b)
+              setInvoiceId('')
+            }}
+          />
+        )}
+        {bookingId && (
+          <FormField label="Pays">
+            <select
+              aria-label="Invoice"
+              value={invoiceId}
+              onChange={(e) => setInvoiceId(e.target.value)}
+              className={SELECT}
+            >
+              <option value="">Oldest due invoice first</option>
+              {owing.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.number} · {i.milestone ?? 'Invoice'} · balance {inr(i.balance)}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+        {book.data && book.data.advance > 0 && (
+          <p className="text-caption text-foreground-muted">
+            {inr(book.data.advance)} already received is not applied to an invoice yet.
+          </p>
+        )}
+        <FormField label="Amount (₹)" required error={problem}>
           <Input
-            type="number"
-            min={0}
+            inputMode="decimal"
             value={amount}
             placeholder={chosen ? String(chosen.balance) : ''}
             onChange={(e) => setAmount(e.target.value)}
@@ -170,221 +194,336 @@ export function RecordPaymentDrawer({
         </FormField>
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Mode">
-            <Select
+            <select
               aria-label="Mode"
-              options={MODES}
               value={mode}
               onChange={(e) => setMode(e.target.value as PaymentMode)}
-            />
+              className={SELECT}
+            >
+              {MODES.map((m) => (
+                <option key={m} value={m}>
+                  {MODE_LABEL[m]}
+                </option>
+              ))}
+            </select>
           </FormField>
-          <FormField label="Date">
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <FormField label="Received on">
+            <Input type="date" value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
           </FormField>
         </div>
-        <FormField label="Reference" required>
-          <Input
-            value={ref}
-            onChange={(e) => setRef(e.target.value)}
-            placeholder="UTR / cheque number"
-          />
-        </FormField>
-        <FileDrop
-          multiple={false}
-          label={file ?? 'Attach receipt (optional)'}
-          onFiles={(f) => setFile(f[0].name)}
-        />
+        {mode !== 'cash' && (
+          <FormField label="Reference" required>
+            <Input
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
+              placeholder="UTR, cheque number or transaction id"
+            />
+          </FormField>
+        )}
+        {dated && (
+          <FormField label="Date on the cheque or draft" required>
+            <Input
+              type="date"
+              value={instrumentDate}
+              onChange={(e) => setInstrumentDate(e.target.value)}
+            />
+          </FormField>
+        )}
+        {(accounts.data ?? []).length > 0 && (
+          <FormField label="Paid into">
+            <select
+              aria-label="Bank account"
+              value={bankAccountId}
+              onChange={(e) => setBankAccountId(e.target.value)}
+              className={SELECT}
+            >
+              <option value="">Not recorded</option>
+              {(accounts.data ?? []).map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ••{a.last4}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+        {error && <Problem>{error}</Problem>}
       </div>
     </Drawer>
   )
 }
 
-/** Raise a demand invoice for a booking and milestone. */
+const AD_HOC = 'ad-hoc'
+
+/** Raise a demand invoice for a milestone of a booking's schedule, or an ad hoc one. */
 export function RaiseInvoiceDrawer({
   open,
   onClose,
+  projectId,
   onRaised,
 }: Common & { onRaised: (id: string) => void }) {
-  const d = useDataset()
-  const toast = useToast()
-  const [owner, setOwner] = useState<Owner>()
-  const [bookingId, setBookingId] = useState('')
-  const [milestoneId, setMilestoneId] = useState('')
-  const [amount, setAmount] = useState('')
-  const [dueOn, setDueOn] = useState(addDays(d.today, 15))
+  if (!open) return null
+  return <RaiseForm onClose={onClose} projectId={projectId} onRaised={onRaised} />
+}
 
-  const bookings = d.bookings.filter((b) => b.ownerId === owner?.id)
-  const booking = bookings.find((b) => b.id === bookingId) ?? bookings[0]
-  const milestone = d.milestones.find((m) => m.id === milestoneId) ?? d.milestones[0]
-  const suggested =
-    booking && milestone
-      ? Math.round((booking.agreementValue * milestone.share) / 100 / 100) * 100
-      : 0
-  const value = Number(amount || suggested)
-  const valid = booking && milestone && value > 0
+function RaiseForm({
+  onClose,
+  projectId,
+  onRaised,
+}: Omit<Common, 'open'> & { onRaised: (id: string) => void }) {
+  const toast = useToast()
+  const keyFor = useAttemptKey()
+  const canManage = useCan('finance:manage')
+  const [picked, setPicked] = useState<BookingPick | null>(null)
+  const [choice, setChoice] = useState('')
+  const [amount, setAmount] = useState('')
+  const [description, setDescription] = useState('')
+  const [dueOn, setDueOn] = useState(addDays(today(), 15))
+  const [tax, setTax] = useState('')
+  const [refresh, setRefresh] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string>()
+
+  const book = useAsync(`raise:${picked?.id ?? ''}:${refresh}`, () =>
+    picked ? loadBookingFinance(projectId, picked.id) : Promise.resolve(null),
+  )
+  const schedule = book.data?.milestones ?? []
+  const waiting = schedule.filter((m) => m.invoiceId === null)
+  const selected =
+    choice === AD_HOC
+      ? AD_HOC
+      : (waiting.find((m) => m.id === choice)?.id ?? waiting[0]?.id ?? AD_HOC)
+  const milestone = waiting.find((m) => m.id === selected)
+  const adHoc = selected === AD_HOC
+  const valid =
+    Boolean(picked) &&
+    (adHoc ? isAmount(amount) && description.trim() !== '' && dueOn !== '' : Boolean(milestone)) &&
+    (tax.trim() === '' || (Number(tax) >= 0 && Number(tax) <= 100))
+
+  const submit = async () => {
+    if (!picked || !valid) return
+    const input = {
+      bookingId: picked.id,
+      milestoneId: adHoc ? undefined : selected,
+      amount: adHoc ? amount : undefined,
+      description: adHoc ? description : undefined,
+      dueOn: adHoc || dueOn ? dueOn : undefined,
+      taxPercent: tax,
+    }
+    setSaving(true)
+    setError(undefined)
+    try {
+      const invoice = await raiseInvoice(projectId, input, keyFor(input))
+      toast(`Invoice ${invoice.number} raised for ${invoice.buyer}`)
+      onRaised(invoice.id)
+      onClose()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const applyDefaultPlan = async () => {
+    if (!picked) return
+    setError(undefined)
+    try {
+      await applyPlan(projectId, picked.id)
+      setRefresh((n) => n + 1)
+    } catch (e) {
+      setError(errorMessage(e))
+    }
+  }
 
   return (
     <Drawer
-      open={open}
+      open
       onClose={onClose}
       title="Raise invoice"
-      subtitle="Demand invoice to a buyer for a construction milestone."
+      subtitle="A demand invoice to a buyer for a milestone, built from their booking."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="primary"
-            disabled={!valid}
-            onClick={() => {
-              if (!booking || !milestone) return
-              const id = raiseInvoice({
-                bookingId: booking.id,
-                milestoneId: milestone.id,
-                amount: value,
-                dueOn,
-              })
-              onRaised(id)
-              toast(`Invoice raised for ${owner?.name}`)
-              setOwner(undefined)
-              setAmount('')
-              onClose()
-            }}
-          >
-            Raise invoice
+          <Button variant="primary" disabled={!valid || saving} onClick={() => void submit()}>
+            {saving ? 'Raising…' : 'Raise invoice'}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3">
-        <BuyerSearch picked={owner} onPick={(o) => (setOwner(o), setBookingId(''))} />
-        {owner && (
+        <BuyerPicker projectId={projectId} picked={picked} onPick={setPicked} />
+        {picked && book.data && schedule.length === 0 && (
+          <div className="rounded-control border border-line px-3 py-2 text-body">
+            This booking has no payment schedule yet.
+            {canManage && (
+              <Button className="mt-2" onClick={() => void applyDefaultPlan()}>
+                Apply the default plan
+              </Button>
+            )}
+          </div>
+        )}
+        {picked && book.data && (
           <>
-            <FormField label="Booking">
-              <select
-                aria-label="Booking"
-                value={booking?.id ?? ''}
-                onChange={(e) => setBookingId(e.target.value)}
-                className="h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input"
-              >
-                {bookings.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.id} · {b.unitId}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            <FormField label="Milestone">
+            <FormField label="Invoice for">
               <select
                 aria-label="Milestone"
-                value={milestone?.id ?? ''}
-                onChange={(e) => (setMilestoneId(e.target.value), setAmount(''))}
-                className="h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input"
+                value={selected}
+                onChange={(e) => setChoice(e.target.value)}
+                className={SELECT}
               >
-                {d.milestones.map((m) => (
+                {waiting.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name} · {m.share}%
+                    {m.name} · {m.percent}% · {inr(m.amount)}
                   </option>
                 ))}
+                <option value={AD_HOC}>Another amount (ad hoc)</option>
               </select>
             </FormField>
-            <FormField label="Amount (₹)">
-              <Input
-                type="number"
-                min={0}
-                value={amount}
-                placeholder={String(suggested)}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </FormField>
-            <FormField label="Due date">
-              <Input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
-            </FormField>
+            {adHoc && (
+              <>
+                <FormField label="Amount (₹)" required>
+                  <Input
+                    inputMode="decimal"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Description" required>
+                  <Input
+                    value={description}
+                    maxLength={80}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="e.g. Parking charges"
+                  />
+                </FormField>
+              </>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Due date" required={adHoc}>
+                <Input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+              </FormField>
+              <FormField label="Tax (%)">
+                <Input
+                  inputMode="decimal"
+                  value={tax}
+                  placeholder="Default"
+                  onChange={(e) => setTax(e.target.value)}
+                />
+              </FormField>
+            </div>
           </>
         )}
+        {error && <Problem>{error}</Problem>}
       </div>
     </Drawer>
   )
 }
 
-/** Milestone setup: name and share of agreement value; completing one raises its invoices. */
-export function MilestonesDrawer({ open, onClose }: Common) {
-  const d = useDataset()
+/** The project's payment plans, and one booking's schedule with its construction-stage milestones. */
+export function MilestonesDrawer({ open, onClose, projectId }: Common) {
+  if (!open) return null
+  return <MilestonesView onClose={onClose} projectId={projectId} />
+}
+
+function MilestonesView({ onClose, projectId }: Omit<Common, 'open'>) {
   const toast = useToast()
-  const [name, setName] = useState('')
-  const [share, setShare] = useState('')
-  const total = d.milestones.reduce((s, m) => s + m.share, 0)
+  const canManage = useCan('finance:manage')
+  const [picked, setPicked] = useState<BookingPick | null>(null)
+  const [refresh, setRefresh] = useState(0)
+  const [busy, setBusy] = useState<string>()
+  const [error, setError] = useState<string>()
+  const plans = useAsync(`plans:${projectId}`, () => loadPlans(projectId))
+  const book = useAsync(`schedule:${picked?.id ?? ''}:${refresh}`, () =>
+    picked ? loadBookingFinance(projectId, picked.id) : Promise.resolve(null),
+  )
+
+  const complete = async (id: string, name: string) => {
+    setBusy(id)
+    setError(undefined)
+    try {
+      await completeMilestone(projectId, id)
+      toast(`${name} complete: invoice raised`)
+      setRefresh((n) => n + 1)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
   return (
     <Drawer
-      open={open}
+      open
       onClose={onClose}
       title="Payment milestones"
-      subtitle="Share of the agreement value collected at each construction stage."
+      subtitle="The plans a booking can follow, and a booking's own schedule."
     >
-      <ul className="flex flex-col gap-2">
-        {d.milestones.map((m) => (
-          <li
-            key={m.id}
-            className="flex items-center justify-between gap-3 rounded-control border border-line px-3 py-2"
-          >
-            <span>
-              <span className="block text-body">{m.name}</span>
-              <span className="block text-caption text-foreground-muted">
-                {m.share}% of agreement value
-              </span>
-            </span>
-            {m.complete ? (
-              <Badge tone="success">
-                <Check size={11} /> Complete
-              </Badge>
-            ) : (
-              <Button
-                className="h-[32px] px-[10px]"
-                onClick={() => {
-                  const n = completeMilestone(m.id)
-                  toast(`${m.name} complete: ${n} invoices raised`)
-                }}
-              >
-                Mark complete
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-      <p
-        className={cn(
-          'mt-2 text-caption',
-          total === 100 ? 'text-foreground-muted' : 'text-warning',
-        )}
-      >
-        Total {total}% {total === 100 ? '' : '(should add up to 100%)'}
-      </p>
-      <div className="mt-4 grid grid-cols-[1fr_90px_auto] items-end gap-2">
-        <FormField label="New milestone">
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Terrace slab"
-          />
-        </FormField>
-        <FormField label="Share %">
-          <Input
-            type="number"
-            min={0}
-            max={100}
-            value={share}
-            onChange={(e) => setShare(e.target.value)}
-          />
-        </FormField>
-        <Button
-          variant="primary"
-          disabled={!name.trim() || Number(share) <= 0}
-          onClick={() => {
-            addMilestone(name.trim(), Number(share))
-            setName('')
-            setShare('')
-          }}
-        >
-          Add
-        </Button>
+      <div className="flex flex-col gap-4">
+        <section aria-label="Payment plans">
+          <h3 className="text-subheading">Payment plans</h3>
+          {plans.error ? (
+            <Problem>{errorMessage(plans.error)}</Problem>
+          ) : (
+            <ul className="mt-2 flex flex-col gap-2">
+              {(plans.data ?? []).map((p) => (
+                <li key={p.id} className="rounded-control border border-line px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-body">{p.name}</span>
+                    {p.isDefault && <Badge tone="info">Default</Badge>}
+                  </div>
+                  <div className="text-caption text-foreground-muted">
+                    {p.milestones.map((m) => `${m.name} ${m.percent}%`).join(' · ')}
+                  </div>
+                </li>
+              ))}
+              {plans.data?.length === 0 && (
+                <li className="text-caption text-foreground-muted">No payment plan yet.</li>
+              )}
+            </ul>
+          )}
+        </section>
+        <section aria-label="Booking schedule" className="flex flex-col gap-3">
+          <h3 className="text-subheading">A booking&apos;s schedule</h3>
+          <BuyerPicker projectId={projectId} picked={picked} onPick={setPicked} />
+          {picked && book.data && (
+            <ul className="flex flex-col gap-2">
+              {book.data.milestones.map((m) => (
+                <li
+                  key={m.id}
+                  className="flex items-center justify-between gap-3 rounded-control border border-line px-3 py-2"
+                >
+                  <span>
+                    <span className="block text-body">{m.name}</span>
+                    <span className="block text-caption text-foreground-muted">
+                      {m.percent}% · {inr(m.amount)} · {TRIGGER[m.trigger] ?? m.trigger}
+                      {m.dueOn ? ` · due ${fmtDay(m.dueOn)}` : ''}
+                    </span>
+                  </span>
+                  {m.invoiceId ? (
+                    <Badge tone="success">
+                      <Check size={11} /> Invoiced
+                    </Badge>
+                  ) : m.trigger === 'on_stage' && !m.completed && canManage ? (
+                    <Button
+                      className="h-[32px] px-[10px]"
+                      disabled={busy === m.id}
+                      onClick={() => void complete(m.id, m.name)}
+                    >
+                      Mark complete
+                    </Button>
+                  ) : (
+                    <Badge tone="neutral">{m.completed ? 'Complete' : 'Waiting'}</Badge>
+                  )}
+                </li>
+              ))}
+              {book.data.milestones.length === 0 && (
+                <li className="text-caption text-foreground-muted">
+                  No schedule yet. Raise an invoice to set one up.
+                </li>
+              )}
+            </ul>
+          )}
+          {error && <Problem>{error}</Problem>}
+        </section>
       </div>
     </Drawer>
   )

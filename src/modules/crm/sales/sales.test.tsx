@@ -8,6 +8,7 @@ import { logCall } from './services/entityService'
 import { convertLead, createLead, listLeadRows, updateLead } from './services/leadService'
 import { listOpportunityRows } from './services/opportunityService'
 import { validateFiles } from './services/documentService'
+import { createSeed } from '../../../test/salesSeed'
 import { getDb, resetDb } from './store'
 import { leadFilters, leadTabs } from './pages/leadConfig'
 import { oppTabs } from './pages/oppConfig'
@@ -23,7 +24,7 @@ function renderAt(path: string) {
   )
 }
 
-beforeEach(() => resetDb())
+beforeEach(() => resetDb(createSeed()))
 
 describe('seed data', () => {
   it('matches the reference tab counts', () => {

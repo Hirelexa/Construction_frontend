@@ -1,0 +1,594 @@
+/**
+ * The Owners screens' connection to the backend (see the backend's docs/OWNERS_REQUIREMENTS.md).
+ *
+ * The wire shapes are kept as the server sends them (snake_case), because most of them go back to
+ * the server in edit forms. Money arrives as strings so nothing is rounded on the wire; `money()`
+ * turns it into a number for display only.
+ *
+ * Extended booking fields are **absent** (not empty) unless the person holds
+ * `owners:view_extended`, and filtering or sorting by one is refused. The screens gate on the same
+ * permission, but the server is the authority.
+ */
+import { ApiError } from '@shared/api/client'
+import { authedFetch } from '@shared/auth/authedFetch'
+
+/** Permission keys as the session holds them (`module:action`). */
+export const PERM = {
+  view: 'owners:view',
+  extended: 'owners:view_extended',
+  edit: 'owners:edit',
+  verifyKyc: 'owners:verify_kyc',
+  revealPan: 'owners:reveal_pan',
+  contracts: 'owners:contracts',
+  templates: 'owners:manage_templates',
+  /** The "manager" action of the requirements is the template permission on the server. */
+  erase: 'owners:manage_templates',
+  notify: 'owners:notify',
+} as const
+
+export type ExportFormat = 'csv' | 'xlsx'
+
+export type KycStatus = 'pending' | 'submitted' | 'verified' | 'rejected'
+export type BookingStatus = 'booked' | 'registered' | 'cancelled'
+export type PartyRole = 'primary' | 'co_owner'
+export type LoanStatus = 'not_applied' | 'applied' | 'sanctioned' | 'disbursed'
+export type ScanStatus = 'pending' | 'clean' | 'infected'
+export type DocType =
+  | 'kyc_pan'
+  | 'kyc_aadhaar_masked'
+  | 'kyc_address_proof'
+  | 'kyc_photo'
+  | 'kyc_passport'
+  | 'kyc_other'
+  | 'agreement_signed'
+  | 'sale_deed'
+  | 'payment_proof'
+  | 'other'
+
+export type Keyset<T> = { items: T[]; next_cursor: string | null }
+
+// --- customers ---------------------------------------------------------------------------------
+
+export type Customer = {
+  id: string
+  full_name: string
+  email: string | null
+  phone: string | null
+  alternate_phone: string | null
+  date_of_birth: string | null
+  address_line: string | null
+  city: string | null
+  state: string | null
+  postal_code: string | null
+  country_code: string
+  is_nri: boolean
+  has_pan: boolean
+  pan_last4: string | null
+  aadhaar_last4: string | null
+  kyc_status: KycStatus
+  kyc_reviewed_by: string | null
+  kyc_reviewed_at: string | null
+  kyc_note: string | null
+  source_lead_id: string | null
+  archived: boolean
+  /** Personal data erased: the record stays (bookings point at it) but is read-only. */
+  erased: boolean
+  units_owned: number
+  version: number
+  created_at: string
+  updated_at: string
+}
+
+export type CustomerListItem = Customer & { document_count: number; unit_numbers: string[] }
+
+export type OwnedUnit = {
+  booking_id: string
+  project_id: string
+  booking_number: number
+  booking_status: BookingStatus
+  role: PartyRole
+  share_percent: string | null
+  unit_number: string
+  tower: string
+  floor: number
+  unit_type: string
+  agreement_value: string
+  booked_on: string
+}
+
+export type Doc = {
+  id: string
+  customer_id: string | null
+  booking_id: string | null
+  contract_id: string | null
+  doc_type: DocType
+  file_name: string
+  content_type: string
+  size_bytes: number
+  scan_status: ScanStatus
+  uploaded_by: string | null
+  replaced: boolean
+  created_at: string
+}
+
+/** `documents` holds the first 100 only; `GET /documents` pages through all of them. */
+export type CustomerDetail = Customer & { units: OwnedUnit[]; documents: Doc[] }
+
+export type CustomerStats = {
+  total: number
+  kyc_pending: number
+  kyc_submitted: number
+  kyc_verified: number
+  kyc_rejected: number
+  nri: number
+  multi_unit: number
+}
+
+export type CustomerFilters = {
+  projectId?: string
+  towerId?: string
+  kyc?: KycStatus[]
+  nri?: boolean
+  minUnits?: number
+  q?: string
+  includeArchived?: boolean
+}
+
+/** Editable customer fields, as `POST /customers` and `PATCH /customers/{id}` take them. */
+export type CustomerInput = {
+  full_name?: string
+  email?: string | null
+  phone?: string | null
+  alternate_phone?: string | null
+  date_of_birth?: string | null
+  address_line?: string | null
+  city?: string | null
+  state?: string | null
+  postal_code?: string | null
+  is_nri?: boolean
+  pan?: string | null
+  aadhaar_last4?: string | null
+}
+
+/** One entry of a `possible_duplicates` refusal. */
+export type PossibleMatch = {
+  customer_id: string
+  full_name: string
+  phone: string | null
+  email: string | null
+  kyc_status: KycStatus
+  matched_on: string[]
+}
+
+/** The existing customer of a `duplicate_pan` refusal. */
+export type PanOwner = { customer_id: string; full_name: string; pan_last4: string | null }
+
+export type CustomerAction =
+  'submit_kyc' | 'verify_kyc' | 'reject_kyc' | 'archive' | 'restore' | 'reveal_pan' | 'erase'
+
+// --- bookings ----------------------------------------------------------------------------------
+
+export type UnitRef = {
+  id: string
+  number: string
+  tower_id: string
+  tower: string
+  floor: number
+  unit_type: string
+  saleable_area: string
+}
+
+export type OwnerBooking = {
+  id: string
+  project_id: string
+  booking_number: number
+  status: BookingStatus
+  booked_on: string
+  registered_on: string | null
+  unit: UnitRef
+  buyer_name: string
+  buyer_phone: string | null
+  primary_customer_id: string | null
+  co_owners: string[]
+  agreement_value: string
+  kyc_status: KycStatus
+}
+
+export type ExtendedFields = {
+  agreement_no: string | null
+  agreement_date: string | null
+  registration_no: string | null
+  stamp_duty: string | null
+  loan_status: LoanStatus
+  loan_bank: string | null
+  loan_sanctioned_amount: string | null
+  corpus_fund: string | null
+  maintenance_deposit: string | null
+  relationship_manager_id: string | null
+  relationship_manager: string | null
+  possession_date: string | null
+  parking_slots: string[]
+  /** Read from the booking's lead; not editable here. */
+  lead_source: string | null
+}
+
+/** A list row: the extended keys are there only for people with `owners:view_extended`. */
+export type BookingRow = OwnerBooking & Partial<ExtendedFields>
+
+export type BookingStats = {
+  total: number
+  by_status: Record<string, number>
+  by_tower: Record<string, number>
+  by_loan_status?: Record<string, number> | null
+}
+
+export type Party = {
+  customer_id: string
+  full_name: string
+  phone: string | null
+  email: string | null
+  kyc_status: KycStatus
+  pan_last4: string | null
+  role: PartyRole
+  share_percent: string | null
+}
+
+export type PartyInput = { customer_id: string; role: PartyRole; share_percent?: string | null }
+
+export type Contract = {
+  id: string
+  booking_id: string
+  template_id: string
+  template_name: string
+  template_version: number
+  generation: number
+  signed: boolean
+  signed_document_id: string | null
+  generated_by: string | null
+  generated_at: string
+}
+
+export type ContractDetail = Contract & {
+  rendered_body: string
+  placeholder_values: Record<string, string>
+}
+
+/** `version` is 0 while the details have never been saved. */
+export type Details = ExtendedFields & { version: number }
+
+/** What `PATCH .../details` takes: the stored facts, not the ones read from elsewhere. */
+export type DetailsInput = Partial<
+  Omit<ExtendedFields, 'relationship_manager' | 'parking_slots' | 'lead_source'>
+>
+
+export type BookingDetail = {
+  booking: OwnerBooking
+  parties: Party[]
+  contracts: Contract[]
+  /** The first 100 only; `GET /documents` pages through all of them. */
+  documents: Doc[]
+  /** Absent without `owners:view_extended`. */
+  details?: Details
+}
+
+export type BookingFilters = {
+  status?: BookingStatus[]
+  towerId?: string[]
+  kyc?: KycStatus[]
+  loan?: LoanStatus[]
+  customerId?: string
+  q?: string
+  sort?: string
+}
+
+// --- templates ---------------------------------------------------------------------------------
+
+export type Template = {
+  id: string
+  project_id: string
+  name: string
+  version: number
+  is_active: boolean
+  created_at: string
+}
+
+export type TemplateDetail = Template & { body: string }
+
+// --- helpers -----------------------------------------------------------------------------------
+
+export const errorMessage = (error: unknown): string =>
+  error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
+
+/** The message plus any field messages (a 422 says which field is wrong), for forms. */
+export const errorText = (error: unknown): string =>
+  error instanceof ApiError
+    ? [error.message, ...error.details].join(' ')
+    : 'Something went wrong. Try again.'
+
+export const isApiError = (error: unknown, code: string): error is ApiError =>
+  error instanceof ApiError && error.code === code
+
+/** Why an upload was refused, in words a person can act on. */
+export function uploadErrorMessage(error: unknown, fileName: string): string {
+  if (error instanceof ApiError && (error.status === 413 || error.code === 'payload_too_large')) {
+    return `${fileName} is larger than 10 MB. Scan it at a lower resolution or split it, then upload again.`
+  }
+  if (error instanceof ApiError && (error.status === 411 || error.code === 'length_required')) {
+    return `${fileName} was not accepted because the browser did not send its size. Try again; if it keeps happening, use another browser.`
+  }
+  return `${fileName}: ${errorMessage(error)}`
+}
+
+/** A money string from the server as a number, for display. */
+export const money = (value: string | null | undefined): number | null =>
+  value === null || value === undefined || value === '' ? null : Number(value)
+
+export const DEFAULT_SORT = '-booked_on'
+
+type Param = [string, string | number | boolean | readonly string[] | null | undefined]
+
+/** Query string with repeated keys for lists, in a fixed order. Empty values are left out. */
+function query(params: Param[]): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of params) {
+    if (value === undefined || value === null || value === '') continue
+    if (Array.isArray(value)) value.forEach((v: string) => search.append(key, v))
+    else search.append(key, String(value))
+  }
+  const text = search.toString()
+  return text ? `?${text}` : ''
+}
+
+const customerParams = (f: CustomerFilters): Param[] => [
+  ['project_id', f.projectId],
+  ['tower_id', f.towerId],
+  ['kyc_status', f.kyc],
+  ['is_nri', f.nri],
+  ['min_units', f.minUnits],
+  ['q', f.q?.trim()],
+  ['include_archived', f.includeArchived || undefined],
+]
+
+const bookingParams = (f: BookingFilters, withSort = true): Param[] => [
+  ['status', f.status],
+  ['tower_id', f.towerId],
+  ['kyc_status', f.kyc],
+  ['loan_status', f.loan],
+  ['customer_id', f.customerId],
+  ['q', f.q?.trim()],
+  ['sort', withSort && f.sort !== DEFAULT_SORT ? f.sort : undefined],
+]
+
+/** Sorts that read extended data: the server refuses them without `owners:view_extended`. */
+export const EXTENDED_SORTS = [
+  'agreement_date',
+  'loan_status',
+  'possession_date',
+  'registration_no',
+]
+
+const UPLOAD_TIMEOUT_MS = 120_000
+
+function fileForm(file: File, fields: Record<string, string | undefined> = {}): FormData {
+  const form = new FormData()
+  form.append('file', file)
+  for (const [key, value] of Object.entries(fields)) if (value) form.append(key, value)
+  return form
+}
+
+/** A fresh key for `Idempotency-Key` (8 to 60 letters, digits, `-` or `_`). */
+export function newIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`
+}
+
+// --- customers ---------------------------------------------------------------------------------
+
+export const listCustomers = (f: CustomerFilters, cursor: string | null, limit: number) =>
+  authedFetch<Keyset<CustomerListItem>>(
+    `/customers${query([...customerParams(f), ['cursor', cursor], ['limit', limit]])}`,
+  )
+
+export const customerStats = (f: CustomerFilters) =>
+  authedFetch<CustomerStats>(`/customers/stats${query(customerParams(f))}`)
+
+export const exportCustomers = (f: CustomerFilters, format: ExportFormat) =>
+  authedFetch<Blob>(`/customers/export${query([...customerParams(f), ['format', format]])}`, {
+    responseAs: 'blob',
+  })
+
+export const getCustomer = (id: string) => authedFetch<CustomerDetail>(`/customers/${id}`)
+
+/**
+ * Create a customer. Send the same `idempotencyKey` again (with `allowDuplicates`) after a
+ * `possible_duplicates` refusal: a retry of a request that already succeeded returns its result.
+ */
+export const createCustomer = (
+  input: CustomerInput & { full_name: string },
+  idempotencyKey: string,
+  allowDuplicates = false,
+) =>
+  authedFetch<Customer>('/customers', {
+    method: 'POST',
+    body: { ...input, allow_duplicates: allowDuplicates },
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })
+
+export const updateCustomer = (id: string, input: CustomerInput, version: number) =>
+  authedFetch<Customer>(`/customers/${id}`, { method: 'PATCH', body: { ...input, version } })
+
+export const customerAction = (
+  id: string,
+  action: CustomerAction,
+  options: { note?: string; version?: number } = {},
+) =>
+  authedFetch<{ customer: Customer; pan?: string | null }>(`/customers/${id}/actions`, {
+    method: 'POST',
+    body: { action, ...options },
+  })
+
+export const possibleMatches = (error: ApiError): PossibleMatch[] =>
+  error.rawDetails.filter((d): d is PossibleMatch => typeof d.customer_id === 'string')
+
+export const panOwner = (error: ApiError): PanOwner | null =>
+  (error.rawDetails.find((d) => typeof d.customer_id === 'string') as PanOwner | undefined) ?? null
+
+// --- bookings ----------------------------------------------------------------------------------
+
+const projectPath = (projectId: string) => `/projects/${projectId}`
+
+export const listBookings = (
+  projectId: string,
+  f: BookingFilters,
+  cursor: string | null,
+  limit: number,
+) =>
+  authedFetch<Keyset<BookingRow>>(
+    `${projectPath(projectId)}/owner-bookings${query([
+      ...bookingParams(f),
+      ['cursor', cursor],
+      ['limit', limit],
+    ])}`,
+  )
+
+/** Counts ignore the sort, so it is not sent (an extended sort would be refused for nothing). */
+export const bookingStats = (projectId: string, f: BookingFilters) =>
+  authedFetch<BookingStats>(
+    `${projectPath(projectId)}/owner-bookings/stats${query(bookingParams(f, false))}`,
+  )
+
+export const exportBookings = (projectId: string, f: BookingFilters, format: ExportFormat) =>
+  authedFetch<Blob>(
+    `${projectPath(projectId)}/owner-bookings/export${query([
+      ...bookingParams(f),
+      ['format', format],
+    ])}`,
+    { responseAs: 'blob' },
+  )
+
+export const getBookingDetail = (projectId: string, bookingId: string) =>
+  authedFetch<BookingDetail>(`${projectPath(projectId)}/bookings/${bookingId}/owner-details`)
+
+export const replaceParties = (projectId: string, bookingId: string, parties: PartyInput[]) =>
+  authedFetch<Party[]>(`${projectPath(projectId)}/bookings/${bookingId}/parties`, {
+    method: 'PUT',
+    body: { parties },
+  })
+
+export const updateDetails = (
+  projectId: string,
+  bookingId: string,
+  input: DetailsInput,
+  version: number,
+) =>
+  authedFetch<Details>(`${projectPath(projectId)}/bookings/${bookingId}/details`, {
+    method: 'PATCH',
+    body: { ...input, version },
+  })
+
+/** Towers of the project, for the tower filter. Read from Inventory, so it needs `inventory:view`. */
+export const loadTowers = async (projectId: string) =>
+  (
+    await authedFetch<{ towers: { id: string; name: string; sort_order: number }[] }>(
+      `${projectPath(projectId)}/structure`,
+    )
+  ).towers
+
+// --- documents ---------------------------------------------------------------------------------
+
+export type DocOwner = { customerId: string } | { bookingId: string }
+
+/** A customer's or a booking's documents, newest first, a page at a time. */
+export const listDocuments = (owner: DocOwner, cursor: string | null, limit: number) =>
+  authedFetch<Keyset<Doc>>(
+    `/documents${query([
+      ['customer_id', 'customerId' in owner ? owner.customerId : undefined],
+      ['booking_id', 'bookingId' in owner ? owner.bookingId : undefined],
+      ['cursor', cursor],
+      ['limit', limit],
+    ])}`,
+  )
+
+export const uploadDocument = (owner: DocOwner, docType: DocType, file: File) =>
+  authedFetch<Doc>('/documents', {
+    method: 'POST',
+    body: fileForm(file, {
+      doc_type: docType,
+      customer_id: 'customerId' in owner ? owner.customerId : undefined,
+      booking_id: 'bookingId' in owner ? owner.bookingId : undefined,
+    }),
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+  })
+
+export const replaceDocument = (id: string, file: File) =>
+  authedFetch<Doc>(`/documents/${id}/replace`, {
+    method: 'POST',
+    body: fileForm(file),
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+  })
+
+export const deleteDocument = (id: string) =>
+  authedFetch<void>(`/documents/${id}`, { method: 'DELETE' })
+
+/** The file. Refused with 409 `document_not_ready` until the virus scan has passed. */
+export const downloadDocument = (id: string) =>
+  authedFetch<Blob>(`/documents/${id}/download`, {
+    responseAs: 'blob',
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+  })
+
+// --- contracts ---------------------------------------------------------------------------------
+
+/** Every version of every template of the project, newest first within a name. */
+export const listTemplates = (projectId: string) =>
+  authedFetch<Template[]>(
+    `/contract-templates${query([
+      ['project_id', projectId],
+      ['all_versions', true],
+    ])}`,
+  )
+
+export const getTemplate = (id: string) => authedFetch<TemplateDetail>(`/contract-templates/${id}`)
+
+/** The placeholders a template may use, as the server knows them. */
+export const getPlaceholders = async () =>
+  (await authedFetch<{ placeholders: string[] }>('/contract-templates/placeholders')).placeholders
+
+/** Saves a new version and makes it the active one. Unknown placeholders are a 422. */
+export const saveTemplate = (projectId: string, name: string, body: string) =>
+  authedFetch<TemplateDetail>('/contract-templates', {
+    method: 'POST',
+    body: { project_id: projectId, name, body },
+  })
+
+export const switchOffTemplate = (id: string) =>
+  authedFetch<Template>(`/contract-templates/${id}`, {
+    method: 'PATCH',
+    body: { is_active: false },
+  })
+
+/** The placeholders a 422 says are unknown. */
+export const unknownPlaceholders = (error: ApiError): string[] =>
+  error.rawDetails.flatMap((d) =>
+    Array.isArray(d.unknown) ? d.unknown.filter((x): x is string => typeof x === 'string') : [],
+  )
+
+export const generateContract = (projectId: string, bookingId: string, templateId?: string) =>
+  authedFetch<ContractDetail>(`${projectPath(projectId)}/bookings/${bookingId}/contracts`, {
+    method: 'POST',
+    body: templateId ? { template_id: templateId } : {},
+  })
+
+export const getContract = (id: string) => authedFetch<ContractDetail>(`/contracts/${id}`)
+
+export const contractPdf = (id: string, copies = 2) =>
+  authedFetch<Blob>(`/contracts/${id}/document?copies=${copies}`, { responseAs: 'blob' })
+
+export const attachSignedCopy = (id: string, file: File) =>
+  authedFetch<Doc>(`/contracts/${id}/signed-copy`, {
+    method: 'POST',
+    body: fileForm(file),
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+  })
