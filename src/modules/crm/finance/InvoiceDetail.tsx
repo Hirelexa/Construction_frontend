@@ -1,86 +1,150 @@
-import { Download, Plus, Send } from 'lucide-react'
-import { Badge, Button, Card, ProgressBar, useToast, type BadgeTone } from '@shared/components'
-import { useDataset } from '@shared/data/store'
-import type { InvoiceView } from '@shared/data/selectors'
-import type { ReconState } from '@shared/data/types'
+import { useState } from 'react'
+import { Ban, Download, Plus, Send } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Card,
+  FormField,
+  Input,
+  Modal,
+  ProgressBar,
+  useToast,
+} from '@shared/components'
+import { errorMessage } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
 import logo from '../../../assets/bonsai-logo.png'
 import { cn } from '@shared/utils/cn'
-import { daysBetween, fmtDay, fmtDayYear, inr, pct } from '@shared/utils/format'
+import { fmtDay, fmtDayYear, inr } from '@shared/utils/format'
+import { loadInvoice, sendReminder, voidInvoice } from './api'
+import { useFinance } from './useFinance'
+import { RECON_LABEL, RECON_TONE, STATUS_LABEL, STATUS_TONE } from './status'
 
-const RECON_TONE: Record<ReconState, BadgeTone> = {
-  Reconciled: 'success',
-  'Match suggested': 'info',
-  Unmatched: 'neutral',
+type Props = {
+  invoiceId: string
+  /** Goes up after every change, so the invoice is read again. */
+  rev: number
+  onRecordPayment: () => void
+  onChanged: () => void
 }
 
-type Props = { invoice: InvoiceView; onRecordPayment: () => void }
-
-/** A printable demand invoice with its payment timeline. */
-export default function InvoiceDetail({ invoice: v, onRecordPayment }: Props) {
-  const d = useDataset()
+/** A printable demand invoice with its payments, as the server has it. */
+export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChanged }: Props) {
+  const { projectId, name } = useFinance()
   const toast = useToast()
-  const booking = d.bookings.find((b) => b.id === v.bookingId)
-  const unit = d.units.find((u) => u.id === v.unit)
-  const owner = d.owners.find((o) => o.id === booking?.ownerId)
-  const payments = d.payments
-    .filter((p) => p.invoiceId === v.id)
-    .sort((a, b) => a.date.localeCompare(b.date))
-  const left = daysBetween(d.today, v.dueOn)
+  const canInvoice = useCan('finance:invoice')
+  const canPay = useCan('finance:payments')
+  const found = useAsync(`invoice:${invoiceId}:${rev}`, () => loadInvoice(projectId, invoiceId))
+  const [voiding, setVoiding] = useState(false)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+
+  const v = found.data
+  if (found.error) {
+    return (
+      <Card role="alert" className="py-10 text-center text-body text-danger">
+        {errorMessage(found.error)}
+      </Card>
+    )
+  }
+  if (!v) {
+    return (
+      <Card className="py-16 text-center text-body text-foreground-muted">
+        <span role="status">Loading invoice…</span>
+      </Card>
+    )
+  }
+
+  const live = v.status !== 'void'
+  const run = async (work: () => Promise<string>) => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      toast(await work())
+      onChanged()
+      return true
+    } catch (e) {
+      setError(errorMessage(e))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  const remind = () =>
+    run(async () => {
+      const r = await sendReminder(projectId, v.id)
+      return r.changed > 0 ? `Reminder logged for ${v.buyer}` : 'No reminder was needed'
+    })
+  const doVoid = async () => {
+    if (await run(async () => (await voidInvoice(projectId, v.id, reason), `${v.number} voided`))) {
+      setVoiding(false)
+      setReason('')
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap justify-end gap-2 print:hidden">
-        <Button
-          onClick={() =>
-            toast(
-              v.balance > 0 ? `Reminder sent to ${v.buyer}` : 'Nothing to remind: invoice is paid',
-            )
-          }
-        >
-          <Send size={13} className="mr-2" /> Send reminder
-        </Button>
+        {canInvoice && live && v.balance > 0 && (
+          <Button disabled={busy} onClick={() => void remind()}>
+            <Send size={13} className="mr-2" /> Send reminder
+          </Button>
+        )}
+        {canInvoice && live && v.received === 0 && (
+          <Button disabled={busy} onClick={() => setVoiding(true)}>
+            <Ban size={13} className="mr-2" /> Void
+          </Button>
+        )}
         <Button onClick={() => window.print()}>
           <Download size={13} className="mr-2" /> PDF
         </Button>
-        <Button variant="primary" disabled={v.balance === 0} onClick={onRecordPayment}>
-          <Plus size={13} className="mr-2" /> Record payment
-        </Button>
+        {canPay && (
+          <Button variant="primary" disabled={!live || v.balance === 0} onClick={onRecordPayment}>
+            <Plus size={13} className="mr-2" /> Record payment
+          </Button>
+        )}
       </div>
+      {error && (
+        <p role="alert" className="text-caption text-danger print:hidden">
+          {error}
+        </p>
+      )}
 
       <Card className="p-6 sm:p-8" aria-label={`Invoice ${v.number}`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <img src={logo} alt="Bonsai housing" className="h-[44px] w-auto" />
-            <div className="mt-1 text-caption text-foreground-muted">
-              Cedar · RERA escrow account ••4471
-            </div>
+            <div className="mt-1 text-caption text-foreground-muted">{name}</div>
           </div>
           <div className="text-right">
             <div className="text-eyebrow uppercase text-foreground-muted">Demand invoice</div>
             <div className="text-[20px] font-semibold">{v.number}</div>
             <div className="text-caption text-foreground-muted">
-              Raised {fmtDayYear(v.raisedOn)} · due {fmtDayYear(v.dueOn)}
+              Raised {fmtDayYear(v.issuedOn)} · due {fmtDayYear(v.dueOn)}
             </div>
+            <Badge tone={STATUS_TONE[v.status]} className="mt-1">
+              {STATUS_LABEL[v.status]}
+            </Badge>
           </div>
         </div>
         <hr className="my-5 border-line" />
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <div className="text-eyebrow uppercase text-foreground-muted">Billed to</div>
-            <div className="text-subheading">
-              {v.buyer}
-              {owner?.coOwner ? ` & ${owner.coOwner}` : ''}
-            </div>
-            <div className="text-caption text-foreground-muted">
-              Flat {v.unit} · {unit?.type} · Tower {unit?.tower}
-            </div>
+            <div className="text-subheading">{v.buyer}</div>
+            {v.address && <div className="text-caption text-foreground-muted">{v.address}</div>}
           </div>
           <div>
             <div className="text-eyebrow uppercase text-foreground-muted">Agreement value</div>
-            <div className="text-subheading">{booking ? inr(booking.agreementValue) : '—'}</div>
-            <div className="text-caption text-foreground-muted">Booking {v.bookingId}</div>
+            <div className="text-subheading">{inr(v.agreementValue)}</div>
+            <div className="text-caption text-foreground-muted">Booking {v.bookingNumber}</div>
           </div>
         </div>
+
+        {v.status === 'void' && v.voidReason && (
+          <p className="mt-4 text-body text-danger">Voided: {v.voidReason}</p>
+        )}
 
         <table className="mt-6 w-full text-left text-body">
           <thead>
@@ -92,16 +156,24 @@ export default function InvoiceDetail({ invoice: v, onRecordPayment }: Props) {
           </thead>
           <tbody>
             <tr>
-              <td className="py-3">{v.milestone}</td>
-              <td className="py-3 text-center">{v.share}%</td>
-              <td className="py-3 text-right">{inr(v.amount)}</td>
+              <td className="py-3">{v.milestone ?? 'Invoice'}</td>
+              <td className="py-3 text-center">
+                {v.sharePercent === null ? '—' : `${v.sharePercent}%`}
+              </td>
+              <td className="py-3 text-right">{inr(v.taxable)}</td>
             </tr>
           </tbody>
         </table>
         <div className="mt-2 ml-auto flex w-full max-w-[260px] flex-col gap-1 text-body">
+          {v.tax > 0 && (
+            <div className="flex justify-between">
+              <span className="text-foreground-muted">Tax ({v.taxPercent}%)</span>
+              <span>{inr(v.tax)}</span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span className="text-foreground-muted">Invoice total</span>
-            <strong>{inr(v.amount)}</strong>
+            <strong>{inr(v.total)}</strong>
           </div>
           <div className="flex justify-between">
             <span className="text-foreground-muted">Received</span>
@@ -113,59 +185,88 @@ export default function InvoiceDetail({ invoice: v, onRecordPayment }: Props) {
             <span>{inr(v.balance)}</span>
           </div>
         </div>
-        <ProgressBar value={pct(v.received, v.amount)} tone="mint" className="mt-4" label="Paid" />
-        <div className="mt-1 text-caption text-foreground-muted">
-          {pct(v.received, v.amount)}% paid
-        </div>
+        <ProgressBar value={v.percentPaid} tone="mint" className="mt-4" label="Paid" />
+        <div className="mt-1 text-caption text-foreground-muted">{v.percentPaid}% paid</div>
 
         <h3 className="mt-6 text-subheading">Payments against this invoice</h3>
         <ol className="mt-3 flex flex-col gap-4">
           <li className="grid grid-cols-[44px_14px_1fr] items-start gap-3 text-body">
-            <span className="text-foreground-muted">{fmtDay(v.raisedOn)}</span>
+            <span className="text-foreground-muted">{fmtDay(v.issuedOn)}</span>
             <span className="mt-[5px] h-[10px] w-[10px] rounded-full bg-lavender" />
             <span>
               <span className="block text-subheading">Invoice raised</span>
               <span className="block text-caption text-foreground-muted">
-                {v.milestone} milestone · {inr(v.amount)}
+                {v.milestone ?? 'Ad hoc invoice'} · {inr(v.total)}
               </span>
             </span>
           </li>
-          {payments.map((p) => (
+          {v.timeline.map((p) => (
             <li
               key={p.id}
               className="grid grid-cols-[44px_14px_1fr_auto] items-start gap-3 text-body"
             >
-              <span className="text-foreground-muted">{fmtDay(p.date)}</span>
+              <span className="text-foreground-muted">{fmtDay(p.on)}</span>
               <span className="mt-[5px] h-[10px] w-[10px] rounded-full bg-mint" />
               <span>
                 <span className="block text-subheading">{inr(p.amount)} received</span>
                 <span className="block text-caption text-foreground-muted">
-                  {p.mode} · ref {p.ref}
+                  {p.mode.replace('_', ' ')}
+                  {p.reference ? ` · ref ${p.reference}` : ''} · receipt {p.receipt}
                 </span>
               </span>
-              <Badge tone={RECON_TONE[p.recon]}>{p.recon}</Badge>
+              <Badge tone={RECON_TONE[p.recon]}>{RECON_LABEL[p.recon]}</Badge>
             </li>
           ))}
-          {v.balance > 0 && (
+          {live && v.balance > 0 && (
             <li className="grid grid-cols-[44px_14px_1fr_auto] items-start gap-3 text-body">
               <span className="text-foreground-muted">{fmtDay(v.dueOn)}</span>
               <span className="mt-[5px] h-[10px] w-[10px] rounded-full bg-peach" />
               <span>
                 <span className="block text-subheading">Balance due</span>
                 <span className="block text-caption text-foreground-muted">
-                  {inr(v.balance)} · reminder goes out {fmtDay(v.dueOn)}
+                  {inr(v.balance)}
+                  {v.reminders.length > 0 &&
+                    ` · ${v.reminders.length} reminder${v.reminders.length === 1 ? '' : 's'} sent`}
                 </span>
               </span>
               <Badge
-                tone={left < 0 ? 'danger' : 'warning'}
-                className={cn(left < 0 && 'font-semibold')}
+                tone={v.status === 'overdue' ? 'danger' : 'warning'}
+                className={cn(v.status === 'overdue' && 'font-semibold')}
               >
-                {left < 0 ? `${-left} days late` : `${left} days left`}
+                {v.status === 'overdue' ? 'Overdue' : 'Open'}
               </Badge>
             </li>
           )}
         </ol>
       </Card>
+
+      <Modal
+        open={voiding}
+        onClose={() => setVoiding(false)}
+        title={`Void ${v.number}`}
+        subtitle="Only an invoice with nothing received can be voided. The record stays, marked void."
+        footer={
+          <>
+            <Button onClick={() => setVoiding(false)}>Cancel</Button>
+            <Button
+              variant="primary"
+              disabled={reason.trim().length < 3 || busy}
+              onClick={() => void doVoid()}
+            >
+              Void invoice
+            </Button>
+          </>
+        }
+      >
+        <FormField label="Reason" required>
+          <Input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+        </FormField>
+        {error && (
+          <p role="alert" className="mt-2 text-caption text-danger">
+            {error}
+          </p>
+        )}
+      </Modal>
     </div>
   )
 }

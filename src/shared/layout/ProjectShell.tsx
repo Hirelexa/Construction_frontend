@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
 import { Bell, ChevronDown, Search } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useSession } from '../auth/session'
 import { Input, MenuItem, Modal, Popover } from '../components'
 import { allPages } from '../api/projects'
 import { useDataset } from '../data/store'
@@ -14,6 +15,8 @@ import { useAlerts } from './alerts'
 const PAGES: readonly [string, string][] = [
   ['Dashboard', '/dashboard'],
   ['Marketing', '/marketing'],
+  ['Partners · Partner list', '/partners'],
+  ['Partners · Commission rules', '/partners/commission-rules'],
   ['Sales · Leads', '/sales/leads'],
   ['Sales · Opportunities', '/sales/opportunities'],
   ['Sales · Bookings', '/sales/bookings'],
@@ -154,6 +157,8 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const projects = useProjects()
   useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
+  const held = useSession()?.permissions
+  const rail = railItems.filter((i) => !i.permission || held?.includes(i.permission))
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -223,7 +228,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
       <div className="flex">
         <aside className="no-scroll sticky top-[58px] z-30 flex h-[calc(100vh-58px)] w-[64px] shrink-0 flex-col items-center gap-1 overflow-y-auto bg-sidebar py-3 sm:w-[72px]">
           <nav aria-label="Main navigation" className="flex flex-col items-center gap-1">
-            {railItems.map((item) => {
+            {rail.map((item) => {
               const on = pathname.startsWith(item.match)
               const Icon = item.icon
               return (
