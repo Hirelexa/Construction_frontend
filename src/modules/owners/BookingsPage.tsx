@@ -9,6 +9,7 @@ import {
   Popover,
   Segmented,
   Select,
+  StatTile,
 } from '@shared/components'
 import { useDataset } from '@shared/data/store'
 import { bookingViews, type BookingView } from '@shared/data/selectors'
@@ -72,6 +73,8 @@ export default function BookingsPage() {
       received: views.reduce((s, b) => s + b.received, 0),
       loans: views.filter((b) => b.loanBank).length,
       pending: views.filter((b) => !b.agreementNo).length,
+      registered: views.filter((b) => b.status === 'Registered').length,
+      kycPending: views.filter((b) => b.kyc !== 'KYC complete').length,
     }),
     [views],
   )
@@ -88,8 +91,8 @@ export default function BookingsPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         eyebrow={headerLine}
-        title="Booking register"
-        subtitle="Every unit booking with buyer, sale agreement, home loan and statutory details."
+        title={`${totals.count} owners on ${inrShort(totals.value, 1)} of agreements`}
+        subtitle={`${totals.loans} buyers are on home loans and ${totals.pending} sale agreements are still unsigned. Every booking with buyer, agreement, loan and statutory details.`}
         kpis={[
           { label: 'Units booked', value: String(totals.count), note: 'Across all towers' },
           {
@@ -150,16 +153,41 @@ export default function BookingsPage() {
         }
       />
 
-      <p className="flex flex-wrap gap-x-5 gap-y-1 text-body text-foreground-muted">
-        <span>
-          <strong className="text-foreground-ink">{totals.loans}</strong> bookings financed by home
-          loan
-        </span>
-        <span>
-          <strong className="text-foreground-ink">{totals.pending}</strong> sale agreements pending
-          registration
-        </span>
-      </p>
+      <section
+        aria-label="Booking summary"
+        className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5"
+      >
+        <StatTile
+          label="Home loans"
+          value={String(totals.loans)}
+          note={`of ${totals.count} buyers`}
+          color="var(--color-chart-booked)"
+        />
+        <StatTile
+          label="Agreements pending"
+          value={String(totals.pending)}
+          note="Sale agreements unsigned"
+          color="var(--color-danger)"
+        />
+        <StatTile
+          label="Registered"
+          value={String(totals.registered)}
+          note="Sale deeds registered"
+          color="var(--color-chart-registered)"
+        />
+        <StatTile
+          label="KYC pending"
+          value={String(totals.kycPending)}
+          note="Documents outstanding"
+          color="var(--color-chart-hold)"
+        />
+        <StatTile
+          label="Average agreement"
+          value={inrShort(totals.count ? totals.value / totals.count : 0, 1)}
+          note="Per booking"
+          color="var(--color-brand)"
+        />
+      </section>
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="relative">

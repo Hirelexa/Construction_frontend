@@ -57,7 +57,7 @@ export default function InvoiceDetail({ invoice: v, onRecordPayment }: Props) {
           </div>
           <div className="text-right">
             <div className="text-eyebrow uppercase text-foreground-muted">Demand invoice</div>
-            <div className="text-[20px] font-semibold">{v.number}</div>
+            <div className="text-stat">{v.number}</div>
             <div className="text-caption text-foreground-muted">
               Raised {fmtDayYear(v.raisedOn)} · due {fmtDayYear(v.dueOn)}
             </div>

@@ -116,14 +116,14 @@ describe('crm ui', () => {
         name: 'Sales',
       }),
     )
-    expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
+    expect(screen.getByRole('tablist', { name: 'Leads tabs' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/crm/leads')
     expect(screen.getAllByRole('link', { name: 'Bookings' }).length).toBeGreaterThan(0)
   })
 
   it('shows leads with live tab counts and switches tabs', () => {
     renderAt('/crm')
-    expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
+    expect(screen.getByRole('tablist', { name: 'Leads tabs' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: /All Leads/ })).toHaveTextContent('3328')
     fireEvent.click(screen.getByRole('tab', { name: /^Active/ }))
     expect(screen.getByText(/of 7 results/)).toBeInTheDocument()

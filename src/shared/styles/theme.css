@@ -6,9 +6,9 @@
  */
 @theme {
   /* ---------- Font family ---------- */
-  --font-sans:
-    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', 'Segoe UI', ui-sans-serif,
-    system-ui, sans-serif;
+  /* Body: Inter Regular. Headings: Montserrat Bold (see the h1-h4 rule below). */
+  --font-sans: 'Inter Variable', 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Montserrat', 'Inter Variable', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
 
   /* ---------- Colours ---------- */
   /* Deep teal on a cool off-white canvas, near-black green ink, warm peach accent in the
@@ -77,32 +77,37 @@
 
   /* ---------- Typography: size / line-height / weight / tracking ---------- */
   --text-title: 26px;
-  --text-title--line-height: 32px;
-  --text-title--font-weight: 600;
+  --text-title--line-height: 30px;
+  --text-title--font-weight: 700;
   --text-title--letter-spacing: -0.02em;
 
   /* page headline in the header band */
-  --text-display: 38px;
-  --text-display--line-height: 44px;
-  --text-display--font-weight: 600;
-  --text-display--letter-spacing: -0.028em;
+  --text-display: 26px;
+  --text-display--line-height: 31px;
+  --text-display--font-weight: 700;
+  --text-display--letter-spacing: -0.02em;
 
-  --text-stat: 32px;
-  --text-stat--line-height: 40px;
-  --text-stat--font-weight: 600;
+  --text-stat: 24px;
+  --text-stat--line-height: 28px;
+  --text-stat--font-weight: 700;
   --text-stat--letter-spacing: -0.01em;
 
-  --text-brand-name: 20px;
-  --text-brand-name--line-height: 28px;
-  --text-brand-name--font-weight: 600;
+  /* secondary figures (funnel counts, ring values) */
+  --text-figure: 18px;
+  --text-figure--line-height: 22px;
+  --text-figure--font-weight: 700;
 
-  --text-heading: 16px; /* section headings + module card titles */
-  --text-heading--line-height: 24px;
-  --text-heading--font-weight: 600;
+  --text-brand-name: 20px;
+  --text-brand-name--line-height: 24px;
+  --text-brand-name--font-weight: 700;
+
+  --text-heading: 17px; /* section headings + card titles, all pages */
+  --text-heading--line-height: 21px;
+  --text-heading--font-weight: 700;
 
   --text-card-title: 16px;
   --text-card-title--line-height: 20px;
-  --text-card-title--font-weight: 600;
+  --text-card-title--font-weight: 700;
 
   --text-subheading: 14px; /* tool card titles, panel titles */
   --text-subheading--line-height: 20px;
@@ -112,17 +117,17 @@
   --text-nav--line-height: 18px;
   --text-nav--font-weight: 400;
 
-  --text-body: 13px;
-  --text-body--line-height: 18px;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
 
-  --text-input: 13.5px;
-  --text-input--line-height: 18px;
+  --text-input: 14px;
+  --text-input--line-height: 20px;
 
-  --text-desc: 12.5px;
-  --text-desc--line-height: 18.5px;
+  --text-desc: 13px;
+  --text-desc--line-height: 20px;
 
   --text-caption: 12px;
-  --text-caption--line-height: 18px;
+  --text-caption--line-height: 19px;
 
   --text-label: 11.5px;
   --text-label--line-height: 16px;
@@ -411,6 +416,152 @@
   --sky-podium: #101215;
 }
 
+/* ---------- Light palettes built from five seeds ---------- */
+/* Each palette below sets only its seeds: main colour (readable with white text), its dark
+   shade, the dark feature-panel tone, a soft accent tint and the page white. Everything else
+   is derived here. palette.ts marks these palettes with data-seeded. */
+:root[data-seeded] {
+  --color-brand-light: color-mix(in srgb, var(--color-brand) 35%, white);
+  --color-pale: color-mix(in srgb, var(--color-brand) 9%, white);
+  --color-hover: color-mix(in srgb, var(--color-brand) 6%, white);
+  --color-line: color-mix(in srgb, var(--color-brand) 7%, #e4e5e3);
+  --color-line-input: color-mix(in srgb, var(--color-brand) 10%, #d6d8d5);
+  --color-line-button: color-mix(in srgb, var(--color-brand) 10%, #d6d8d5);
+  --color-sidebar-active: var(--color-brand);
+  --color-navy: var(--p-panel);
+  --ico-b: color-mix(in srgb, var(--p-accent) 45%, var(--color-brand-dark));
+  --wash-left: color-mix(in srgb, var(--color-brand) 16%, white);
+  --wash-right: color-mix(in srgb, var(--p-accent) 80%, white);
+  --wash-top: color-mix(in srgb, var(--color-brand) 4%, var(--color-canvas));
+  --panel-a: color-mix(in srgb, var(--p-panel) 88%, white);
+  --panel-b: var(--p-panel);
+  --panel-c: color-mix(in srgb, var(--p-panel) 78%, black);
+  --panel-glow: color-mix(in srgb, var(--color-brand) 32%, transparent);
+  --panel-surface: color-mix(in srgb, var(--p-panel) 86%, white);
+  --panel-body: color-mix(in srgb, var(--p-panel) 14%, white);
+  --panel-muted: color-mix(in srgb, var(--p-panel) 42%, white);
+  --panel-off: color-mix(in srgb, var(--p-panel) 58%, white);
+  --panel-unreleased: color-mix(in srgb, var(--p-panel) 78%, white);
+  --flip-a: color-mix(in srgb, var(--p-panel) 75%, #1c1c1c);
+  --flip-b: color-mix(in srgb, var(--p-panel) 55%, #111111);
+  --sky-front-a: color-mix(in srgb, var(--p-panel) 76%, white);
+  --sky-front-b: color-mix(in srgb, var(--p-panel) 88%, white);
+  --sky-side-a: var(--p-panel);
+  --sky-side-b: color-mix(in srgb, var(--p-panel) 80%, black);
+  --sky-roof: var(--color-brand);
+  --sky-crown: color-mix(in srgb, var(--color-brand) 70%, white);
+  --sky-podium: color-mix(in srgb, var(--p-panel) 65%, black);
+}
+
+:root[data-palette='charcoal-emerald'] {
+  --color-brand: #0f7a55;
+  --color-brand-dark: #0a5a3e;
+  --p-panel: #2b2f33;
+  --p-accent: #cfe8dc;
+  --color-canvas: #f6f7f5;
+}
+:root[data-palette='powder-slate'] {
+  --color-brand: #4a6f8f;
+  --color-brand-dark: #34526b;
+  --p-panel: #3b4a57;
+  --p-accent: #cfe2f3;
+  --color-canvas: #f5f8fb;
+}
+:root[data-palette='sage-ivory'] {
+  --color-brand: #5d7a5a;
+  --color-brand-dark: #455c43;
+  --p-panel: #3a3f36;
+  --p-accent: #ecdcb8;
+  --color-canvas: #faf7f0;
+}
+:root[data-palette='lavender-periwinkle'] {
+  --color-brand: #5e5aa8;
+  --color-brand-dark: #463f86;
+  --p-panel: #2f2c4a;
+  --p-accent: #ddd6f3;
+  --color-canvas: #f8f7fc;
+}
+:root[data-palette='aqua-mint'] {
+  --color-brand: #1f7f8c;
+  --color-brand-dark: #165f69;
+  --p-panel: #1f3b40;
+  --p-accent: #c9efdf;
+  --color-canvas: #f4fafa;
+}
+:root[data-palette='sand-copper'] {
+  --color-brand: #a5603a;
+  --color-brand-dark: #7d4629;
+  --p-panel: #3d342c;
+  --p-accent: #ead9c0;
+  --color-canvas: #faf6ef;
+}
+:root[data-palette='steel-sky'] {
+  --color-brand: #3d6d99;
+  --color-brand-dark: #2c5277;
+  --p-panel: #26384a;
+  --p-accent: #cfe5f7;
+  --color-canvas: #f5f7f9;
+}
+:root[data-palette='eucalyptus-mist'] {
+  --color-brand: #4f7f72;
+  --color-brand-dark: #3b6156;
+  --p-panel: #39403f;
+  --p-accent: #d7e3de;
+  --color-canvas: #f7f8f6;
+}
+:root[data-palette='indigo-lavender'] {
+  --color-brand: #3f3d9e;
+  --color-brand-dark: #2e2c7a;
+  --p-panel: #232350;
+  --p-accent: #e1ddf6;
+  --color-canvas: #fafaff;
+}
+:root[data-palette='petroleum-teal'] {
+  --color-brand: #1e5f74;
+  --color-brand-dark: #154759;
+  --p-panel: #1c3640;
+  --p-accent: #bfe3e0;
+  --color-canvas: #f3f5f6;
+}
+:root[data-palette='forest-champagne'] {
+  --color-brand: #2f6b47;
+  --color-brand-dark: #224f34;
+  --p-panel: #1f3327;
+  --p-accent: #efe2c2;
+  --color-canvas: #f7f6f1;
+  --sky-crown: #d8c48f;
+}
+:root[data-palette='midnight-copper'] {
+  --color-brand: #23395d;
+  --color-brand-dark: #18294a;
+  --p-panel: #1a2740;
+  --p-accent: #e9c9ad;
+  --color-canvas: #f5f6f9;
+  --sky-roof: #b06a3f;
+  --sky-crown: #d39a73;
+}
+:root[data-palette='ivory-espresso'] {
+  --color-brand: #5a3e2b;
+  --color-brand-dark: #432d1f;
+  --p-panel: #3a2a20;
+  --p-accent: #efe4d0;
+  --color-canvas: #fbf8f1;
+}
+:root[data-palette='petrol-sage'] {
+  --color-brand: #1d4e5f;
+  --color-brand-dark: #153a47;
+  --p-panel: #1b3138;
+  --p-accent: #d3e0cf;
+  --color-canvas: #f5f7f4;
+}
+:root[data-palette='terracotta-charcoal'] {
+  --color-brand: #b0573a;
+  --color-brand-dark: #86412b;
+  --p-panel: #2e3033;
+  --p-accent: #f0d9cc;
+  --color-canvas: #f8f5f2;
+}
+
 /* ---------- Dark palettes: shared adjustments ---------- */
 /* palette.ts sets data-tone="dark" for Slate & Copper and Midnight & Sand. These rules fix
    the few places that assume a light page. */
@@ -491,8 +642,23 @@ body {
 /* Headings use slightly tighter tracking for a crisper, more editorial feel. */
 h1,
 h2,
-h3 {
+h3,
+h4,
+.text-display,
+.text-title,
+.text-stat,
+.text-figure,
+.text-heading,
+.text-card-title,
+.text-brand-name {
+  font-family: var(--font-heading);
+  font-weight: 700;
   letter-spacing: -0.01em;
+}
+
+/* Paragraph copy: 1.5-1.7 line height. */
+p {
+  line-height: 1.6;
 }
 
 /* Numbers line up in columns everywhere (tables, KPIs, amounts). */
@@ -794,7 +960,7 @@ button.unit-card:active {
     filter 280ms ease-out;
 }
 .sky-tower.is-up {
-  transform: translateY(-4px) scale(1.07);
+  transform: translateY(-3px) scale(1.04);
   filter: drop-shadow(0 10px 9px rgb(0 0 0 / 0.45)) brightness(1.07);
 }
 
@@ -829,4 +995,99 @@ button.unit-card.unit-card-below::after {
 }
 .nav-link[aria-current='page'] .nav-ico3d {
   filter: drop-shadow(0 4px 7px color-mix(in srgb, var(--ico-b) 55%, transparent));
+}
+
+/* ---------- Marketing money-flow chart: hovered channel ---------- */
+/* The channel bar and label lift toward the viewer; the details card floats beside it. */
+.flow-node {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  transition:
+    transform 240ms cubic-bezier(0.2, 0.9, 0.3, 1.3),
+    filter 240ms ease-out;
+}
+.flow-node.is-up {
+  transform: perspective(300px) translateX(-2px) scale(1.12);
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.28));
+}
+.flow-card {
+  background: #ffffff;
+  border: 1px solid rgb(16 40 34 / 0.08);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 12px 26px -8px rgb(0 0 0 / 0.32),
+    0 30px 50px -18px rgb(0 0 0 / 0.3);
+}
+
+/* ---------- Soft feature panel (dashboard Inventory position) ---------- */
+/* Light page themes: a white panel with a faint wash of the theme colour, frosted inner
+   cards and dark text. Dark page themes keep the dark panel treatment. */
+.panel-soft {
+  --color-navy-ink: var(--color-foreground-ink);
+  /* lighter glass towers on the light panel */
+  --sky-front-a: color-mix(in srgb, var(--p-panel) 42%, white);
+  --sky-front-b: color-mix(in srgb, var(--p-panel) 56%, white);
+  --sky-side-a: color-mix(in srgb, var(--p-panel) 68%, white);
+  --sky-side-b: color-mix(in srgb, var(--p-panel) 80%, white);
+  --sky-podium: color-mix(in srgb, var(--p-panel) 75%, white);
+  color: var(--color-foreground-ink);
+  border: 1px solid var(--color-line);
+  background:
+    radial-gradient(
+      70% 90% at 75% 0%,
+      color-mix(in srgb, var(--color-brand) 10%, transparent) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      60% 80% at 0% 100%,
+      color-mix(in srgb, var(--p-accent) 45%, transparent) 0%,
+      transparent 65%
+    ),
+    var(--color-surface);
+  box-shadow:
+    0 1px 2px rgb(16 40 34 / 0.05),
+    0 18px 40px -24px rgb(16 40 34 / 0.28);
+}
+.panel-soft .glass {
+  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
+  border: 1px solid var(--color-line);
+}
+:root[data-tone='dark'] .panel-soft {
+  --color-navy-ink: #eef5f3;
+  --sky-front-a: color-mix(in srgb, var(--p-panel) 76%, white);
+  --sky-front-b: color-mix(in srgb, var(--p-panel) 88%, white);
+  --sky-side-a: var(--p-panel);
+  --sky-side-b: color-mix(in srgb, var(--p-panel) 80%, black);
+  --sky-podium: color-mix(in srgb, var(--p-panel) 65%, black);
+  background:
+    radial-gradient(70% 90% at 70% 10%, var(--panel-glow) 0%, transparent 60%),
+    linear-gradient(160deg, var(--panel-a) 0%, var(--panel-b) 50%, var(--panel-c) 100%);
+  border-color: transparent;
+}
+:root[data-tone='dark'] .panel-soft .glass {
+  background: rgb(255 255 255 / 0.06);
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+/* ---------- Chart hover: tooltip card and lifted marks ---------- */
+.chart-tip {
+  background: #ffffff;
+  border: 1px solid rgb(16 40 34 / 0.08);
+  white-space: nowrap;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 12px 26px -8px rgb(0 0 0 / 0.3);
+}
+/* a chart mark under the pointer lifts toward the viewer; its siblings fade back */
+.chart-mark {
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.3),
+    filter 220ms ease-out,
+    opacity 200ms ease-out;
+}
+.chart-mark.is-hot {
+  filter: drop-shadow(0 6px 7px rgb(0 0 0 / 0.3));
+}
+.chart-mark.is-dim {
+  opacity: 0.45;
 }

@@ -58,8 +58,8 @@ export default function InvoicesPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         eyebrow={headerLine}
-        title="Invoices & payments"
-        subtitle={`Milestone demand invoices raised to buyers, with every receipt matched to its invoice. ${inrShort(totals.invoiced)} billed across ${totals.invoiceCount} invoices to date.`}
+        title={`${inrShort(totals.pending)} is still to come in from ${totals.openCount} open invoices`}
+        subtitle={`${inrShort(totals.overdue)} of it is past due across ${totals.overdueCount} invoices. Milestone demands raised to buyers, with every receipt matched to its invoice.`}
         kpis={[
           {
             label: 'Collected',

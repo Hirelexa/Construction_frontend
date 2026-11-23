@@ -7,12 +7,15 @@ import LogCallDrawer from '../components/LogCallDrawer'
 import DataListPage from '../list/DataListPage'
 import { listLeadRows } from '../services/leadService'
 import { useDb } from '../store'
+import SalesOverview from './SalesOverview'
+import { salesFigures, salesHeadline } from './salesFigures'
 import { leadBulkActions, leadColumns, leadFilters, leadTabs } from './leadConfig'
 
 export default function LeadsPage() {
   const db = useDb()
   const navigate = useNavigate()
   const rows = useMemo(() => listLeadRows(db), [db])
+  const figures = useMemo(() => salesFigures(db), [db])
   const [callLead, setCallLead] = useState<string | null>(null)
   const [add, setAdd] = useState<'one' | 'bulk' | null>(null)
   const columns = useMemo(() => leadColumns({ onCall: setCallLead }), [])
@@ -23,7 +26,21 @@ export default function LeadsPage() {
       <DataListPage
         entity="lead"
         title="Leads"
-        subtitle="All enquiries across channels, with assigned owner, qualification status and scheduled follow-ups."
+        headline={salesHeadline(figures)}
+        subtitle={`${figures.leads.toLocaleString('en-IN')} leads have produced ${figures.opps} opportunities and ${figures.won} wins. Every enquiry is listed below with its owner, status and follow-ups.`}
+        kpis={[
+          {
+            label: 'Open opportunities',
+            value: String(figures.open),
+            note: `of ${figures.opps} raised`,
+          },
+          {
+            label: 'Overdue follow-ups',
+            value: String(figures.overdue),
+            note: 'Past their follow-up date',
+          },
+        ]}
+        overview={<SalesOverview db={db} />}
         rows={rows}
         rowKey={(r) => r.id}
         tabs={leadTabs}

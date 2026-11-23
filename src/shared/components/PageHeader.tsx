@@ -28,23 +28,21 @@ type PageHeaderProps = {
 export default function PageHeader({ eyebrow, title, subtitle, actions, kpis }: PageHeaderProps) {
   const hasKpis = !!kpis && kpis.length > 0
   return (
-    <header className="flex flex-col gap-6 pt-1 xl:flex-row xl:items-start xl:justify-between">
+    <header className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
       <div className="min-w-0 xl:max-w-[860px]">
         {eyebrow && <div className="text-body font-medium text-foreground-muted">{eyebrow}</div>}
-        <h1 className="mt-1 text-[30px] leading-[36px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display">
+        <h1 className="mt-1 text-[22px] leading-[27px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display">
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-2 max-w-[640px] text-[14px] leading-[21px] text-foreground-body">
-            {subtitle}
-          </p>
+          <p className="mt-1 max-w-[640px] text-body text-foreground-body">{subtitle}</p>
         )}
         {hasKpis && actions && (
-          <div className="mt-5 flex flex-wrap items-center gap-2">{actions}</div>
+          <div className="mt-4 flex flex-wrap items-center gap-2">{actions}</div>
         )}
       </div>
       {hasKpis ? (
-        <dl className="flex flex-wrap gap-x-8 gap-y-5 xl:justify-end xl:pt-1">
+        <dl className="flex flex-wrap gap-x-7 gap-y-4 xl:justify-end">
           {kpis.map((k) => (
             <div key={k.label} className="flex flex-col gap-[6px]">
               <dt className="text-caption font-medium text-foreground-muted">{k.label}</dt>

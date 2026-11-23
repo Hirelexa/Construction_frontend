@@ -85,7 +85,11 @@ export default function ReconciliationPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         eyebrow={headerLine}
-        title="Bank reconciliation"
+        title={
+          s.toReview === 0
+            ? `${monthName} is ready to close`
+            : `${s.toReview} entries stand between the books and closing ${monthName}`
+        }
         subtitle={`Match the ${recon.account} statement against the books, account for every difference and close ${monthName}.`}
         kpis={[
           { label: 'Matched', value: `${matchedPct}%`, note: `${s.matched} of ${s.total} entries` },
@@ -134,12 +138,14 @@ export default function ReconciliationPage() {
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">Matching</div>
             <h2 className="text-heading">
               {s.toReview === 0
                 ? 'All entries reconciled'
                 : `${s.toReview} entries awaiting review`}
             </h2>
+            <div className="mt-[3px] text-caption text-foreground-muted">
+              Bank statement matched against the books
+            </div>
           </div>
           <Segmented
             label="Filter lines"

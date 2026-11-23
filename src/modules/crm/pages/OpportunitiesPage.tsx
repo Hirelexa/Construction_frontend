@@ -8,6 +8,7 @@ import DataListPage from '../list/DataListPage'
 import { listOpportunityRows, moveStage, type OppRow } from '../services/opportunityService'
 import { useDb } from '../store'
 import { oppBulkActions, oppColumns, oppFilters, oppTabs } from './oppConfig'
+import { salesFigures, salesHeadline } from './salesFigures'
 import type { OpportunityStage } from '../types'
 
 function Board({ rows }: { rows: OppRow[] }) {
@@ -85,6 +86,7 @@ export default function OpportunitiesPage() {
       <DataListPage
         entity="opportunity"
         title="Opportunities"
+        headline={salesHeadline(salesFigures(db))}
         subtitle="Qualified prospects in the sales pipeline, from site visit through negotiation to booking."
         rows={rows}
         rowKey={(r) => r.id}

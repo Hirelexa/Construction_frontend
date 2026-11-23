@@ -27,8 +27,8 @@ export default function FlipNumber({ value, className }: { value: string; classN
             key={i}
             aria-hidden="true"
             className={cn(
-              'flip-tile flex h-[44px] items-center justify-center rounded-[7px] font-semibold text-white tabular-nums',
-              /[A-Za-z]{2,}/.test(p) ? 'min-w-[38px] px-[7px] text-[17px]' : 'w-[31px] text-[25px]',
+              'flip-tile flex h-[36px] items-center justify-center rounded-[7px] font-semibold text-white tabular-nums',
+              /[A-Za-z]{2,}/.test(p) ? 'min-w-[32px] px-[6px] text-[15px]' : 'w-[26px] text-[21px]',
             )}
           >
             {p}

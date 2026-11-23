@@ -3,6 +3,7 @@ import type { Unit, UnitStatus } from '@shared/data/types'
 import { UNIT_STATUS_LABEL } from '@shared/data/selectors'
 import { cn } from '@shared/utils/cn'
 import { inr } from '@shared/utils/format'
+import { ChartTooltip, useChartHover } from '@shared/components'
 import { STATUS_FILL, STATUS_ORDER } from './chartColors'
 
 /** Small colour key; text stays in ink, the swatch carries identity. */
@@ -42,7 +43,7 @@ export function StatusLegend({
 type SkyHover = { unit: Unit; x: number; y: number }
 
 /** Hovered-tower transform; keep in sync with `.sky-tower.is-up` in theme.css. */
-const TOWER_LIFT = { scale: 1.07, y: -4 }
+const TOWER_LIFT = { scale: 1.04, y: -3 }
 
 /**
  * The project's towers drawn floor by floor in 3D (front facade, side wall, roof); every flat
@@ -60,8 +61,10 @@ export function Skyline({
   highlightTower?: string | null
 }) {
   const towers = ['A', 'B', 'C'] as const
-  const cell = { w: 11, h: 8, gap: 2 }
-  const towerGap = 30
+  // wide, short window cells keep the towers low while they fill the panel width; the
+  // landscaped gaps between them stay moderate
+  const cell = { w: 14, h: 7, gap: 2.5 }
+  const towerGap = 48
   const depth = { dx: 7, dy: 4.5 } // side wall / roof receding up and to the right
   const pad = { top: 20, bottom: 22 }
   const [hover, setHover] = useState<SkyHover | null>(null)
@@ -119,7 +122,7 @@ export function Skyline({
     : null
 
   return (
-    <div className="relative w-full max-w-[540px]" onMouseLeave={hideSoon}>
+    <div className="relative w-full" onMouseLeave={hideSoon}>
       <svg
         viewBox={`${vb.x} 0 ${vb.w} ${H}`}
         role="img"
@@ -154,6 +157,57 @@ export function Skyline({
           stroke="var(--color-navy-ink)"
           strokeOpacity="0.18"
         />
+        {/* landscaping between the towers: a low hedge and a pair of trees in each gap */}
+        {layout.slice(0, -1).map((L, i) => {
+          const gx0 = L.x0 + L.w + depth.dx + 3
+          const gx1 = layout[i + 1].x0 - 3
+          const gw = gx1 - gx0
+          const trees = [
+            { x: gx0 + gw * 0.32, s: 1 },
+            { x: gx0 + gw * 0.7, s: 0.78 },
+          ]
+          return (
+            <g key={`gap-${L.t}`} aria-hidden="true">
+              <rect
+                x={gx0}
+                y={ground - 2.5}
+                width={gw}
+                height="4"
+                rx="2"
+                style={{ fill: 'var(--color-chart-open)' }}
+                fillOpacity="0.45"
+              />
+              {trees.map((tr) => (
+                <g key={tr.x}>
+                  <rect
+                    x={tr.x - 0.8}
+                    y={ground - 9 * tr.s}
+                    width="1.6"
+                    height={8 * tr.s}
+                    rx="0.6"
+                    fill="#6b4f3a"
+                  />
+                  <ellipse
+                    cx={tr.x}
+                    cy={ground - 15 * tr.s}
+                    rx={6.5 * tr.s}
+                    ry={8.5 * tr.s}
+                    style={{ fill: 'var(--color-chart-open)' }}
+                    fillOpacity="0.9"
+                  />
+                  <ellipse
+                    cx={tr.x - 2 * tr.s}
+                    cy={ground - 18 * tr.s}
+                    rx={3 * tr.s}
+                    ry={4 * tr.s}
+                    fill="#ffffff"
+                    fillOpacity="0.18"
+                  />
+                </g>
+              ))}
+            </g>
+          )
+        })}
         {layout.map(({ t, mine, floors, x0, w, top, box }) => {
           const { dx, dy } = depth
           const open = mine.filter((u) => u.status === 'open').length
@@ -414,9 +468,7 @@ export function Ring({
         />
       </svg>
       <div className="min-w-0">
-        <div className="text-[20px] leading-[24px] font-semibold tabular-nums text-navy-ink">
-          {value}%
-        </div>
+        <div className="text-figure tabular-nums text-navy-ink">{value}%</div>
         <div className="text-caption font-medium text-navy-ink/80">{label}</div>
         <div className="truncate text-tag font-normal text-navy-ink/60">{note}</div>
       </div>
@@ -430,6 +482,7 @@ export type FunnelStage = { label: string; value: number; note: string }
 
 /** Tapered funnel: band width is proportional to the first stage; conversion shown between. */
 export function Funnel({ stages }: { stages: readonly FunnelStage[] }) {
+  const { ref, hover, bind, clear } = useChartHover<number>()
   const top = Math.max(1, stages[0]?.value ?? 1)
   const widths = stages.map((s) => Math.max(10, (s.value / top) * 100))
   const shades = [
@@ -437,47 +490,76 @@ export function Funnel({ stages }: { stages: readonly FunnelStage[] }) {
     'color-mix(in srgb, var(--color-brand) 60%, var(--color-brand-light))',
     'var(--color-brand)',
   ]
+  const hot = hover?.item ?? null
+  const tipStage = hot !== null ? stages[hot] : null
   return (
-    <ol className="flex h-full flex-col justify-around gap-1">
-      {stages.map((s, i) => {
-        const w = widths[i]
-        const next = widths[i + 1] ?? w * 0.8
-        const inset = Math.max(0, (w - next) / 2 / w) * 100
-        const conv = i > 0 && stages[i - 1].value ? (s.value / stages[i - 1].value) * 100 : null
-        return (
-          <li key={s.label}>
-            {conv !== null && (
-              <div className="mb-2 flex items-center justify-center gap-1 text-tag font-medium text-foreground-muted">
-                <span className="h-px w-6 bg-line-input" aria-hidden="true" />
-                <span aria-hidden="true">↓</span>
-                <span className="tabular-nums">{conv.toFixed(1)}% converted</span>
-                <span className="h-px w-6 bg-line-input" aria-hidden="true" />
+    <div ref={ref} className="relative flex h-full flex-col" onMouseLeave={clear}>
+      <ol className="flex h-full flex-col justify-around gap-1">
+        {stages.map((s, i) => {
+          const w = widths[i]
+          const next = widths[i + 1] ?? w * 0.8
+          const inset = Math.max(0, (w - next) / 2 / w) * 100
+          const conv = i > 0 && stages[i - 1].value ? (s.value / stages[i - 1].value) * 100 : null
+          return (
+            <li key={s.label}>
+              {conv !== null && (
+                <div className="mb-2 flex items-center justify-center gap-1 text-tag font-medium text-foreground-muted">
+                  <span className="h-px w-6 bg-line-input" aria-hidden="true" />
+                  <span aria-hidden="true">↓</span>
+                  <span className="tabular-nums">{conv.toFixed(1)}% converted</span>
+                  <span className="h-px w-6 bg-line-input" aria-hidden="true" />
+                </div>
+              )}
+              <div className="grid grid-cols-[84px_minmax(0,1fr)_44px] items-center gap-3">
+                <div>
+                  <div className="text-body text-foreground-ink">{s.label}</div>
+                  <div className="text-tag font-normal text-foreground-muted">{s.note}</div>
+                </div>
+                <div className="flex justify-center" {...bind(i)}>
+                  <div
+                    className={cn(
+                      'chart-mark h-[38px] cursor-default',
+                      hot === i && 'is-hot',
+                      hot !== null && hot !== i && 'is-dim',
+                    )}
+                    style={{
+                      width: `${w}%`,
+                      background: shades[i] ?? 'var(--color-brand)',
+                      clipPath: `polygon(0 0, 100% 0, ${100 - inset}% 100%, ${inset}% 100%)`,
+                      borderRadius: 4,
+                      transform: hot === i ? 'translateY(-2px) scale(1.08)' : undefined,
+                    }}
+                  />
+                </div>
+                <div className="text-right text-figure tabular-nums text-foreground-ink">
+                  {s.value}
+                </div>
               </div>
-            )}
-            <div className="grid grid-cols-[84px_minmax(0,1fr)_44px] items-center gap-3">
-              <div>
-                <div className="text-body text-foreground-ink">{s.label}</div>
-                <div className="text-tag font-normal text-foreground-muted">{s.note}</div>
-              </div>
-              <div className="flex justify-center" title={`${s.label}: ${s.value}`}>
-                <div
-                  className="h-[38px] transition-[width] duration-500"
-                  style={{
-                    width: `${w}%`,
-                    background: shades[i] ?? 'var(--color-brand)',
-                    clipPath: `polygon(0 0, 100% 0, ${100 - inset}% 100%, ${inset}% 100%)`,
-                    borderRadius: 4,
-                  }}
-                />
-              </div>
-              <div className="text-right text-[18px] leading-[22px] font-semibold tabular-nums text-foreground-ink">
-                {s.value}
-              </div>
-            </div>
-          </li>
-        )
-      })}
-    </ol>
+            </li>
+          )
+        })}
+      </ol>
+      {hover && tipStage && (
+        <ChartTooltip
+          x={hover.x}
+          y={hover.y}
+          title={tipStage.label}
+          color={shades[hover.item] ?? 'var(--color-brand)'}
+          rows={[
+            ['Count', tipStage.value.toLocaleString('en-IN')],
+            ...(hover.item > 0 && stages[hover.item - 1].value
+              ? ([
+                  [
+                    `From ${stages[hover.item - 1].label.toLowerCase()}`,
+                    `${((tipStage.value / stages[hover.item - 1].value) * 100).toFixed(1)}%`,
+                  ],
+                ] as const)
+              : []),
+            ...(hover.item === 0 ? ([['Channels', tipStage.note]] as const) : []),
+          ]}
+        />
+      )}
+    </div>
   )
 }
 
@@ -497,6 +579,7 @@ export function CashBridge({
   cash: number
   fmt: (n: number) => string
 }) {
+  const { ref, hover, bind, clear } = useChartHover<number>()
   const W = 320
   const H = 150
   const base = 118
@@ -504,13 +587,21 @@ export function CashBridge({
   const max = Math.max(invested + inflow, cash, 1)
   const y = (v: number) => base - (v / max) * (base - top)
   const bars = [
-    { label: 'Invested', from: 0, to: invested, fill: 'var(--color-brand-dark)', sign: '' },
+    {
+      label: 'Invested',
+      from: 0,
+      to: invested,
+      fill: 'var(--color-brand-dark)',
+      sign: '',
+      note: 'Equity and loans',
+    },
     {
       label: 'Inflow',
       from: invested,
       to: invested + inflow,
       fill: 'var(--color-chart-open)',
       sign: '+',
+      note: 'Collections from buyers',
     },
     {
       label: 'Outflow',
@@ -518,70 +609,102 @@ export function CashBridge({
       to: invested + inflow,
       fill: 'var(--color-chart-hold)',
       sign: '−',
+      note: 'Construction, land and overheads',
     },
-    { label: 'Cash', from: 0, to: cash, fill: 'var(--color-brand)', sign: '' },
+    {
+      label: 'Cash',
+      from: 0,
+      to: cash,
+      fill: 'var(--color-brand)',
+      sign: '',
+      note: 'In hand today',
+    },
   ]
   const slot = W / bars.length
   const bw = 40
   const amounts = [invested, inflow, outflow, cash]
+  const hot = hover?.item ?? null
   return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      role="img"
-      aria-label={`Invested ${fmt(invested)}, plus inflow ${fmt(inflow)}, minus outflow ${fmt(outflow)}, equals cash ${fmt(cash)}`}
-      className="h-auto w-full"
-    >
-      <line x1="0" x2={W} y1={base} y2={base} stroke="var(--color-line-input)" />
-      {bars.map((b, i) => {
-        const cx = slot * i + slot / 2
-        const y1 = y(b.to)
-        const y0 = y(b.from)
-        return (
-          <g key={b.label}>
-            {i < bars.length - 1 && (
-              <line
-                x1={cx + bw / 2}
-                x2={cx + slot - bw / 2}
-                y1={i === 2 ? y(b.from) : y(b.to)}
-                y2={i === 2 ? y(b.from) : y(b.to)}
-                stroke="var(--color-foreground-off)"
-                strokeDasharray="3 3"
+    <div ref={ref} className="relative w-full" onMouseLeave={clear}>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label={`Invested ${fmt(invested)}, plus inflow ${fmt(inflow)}, minus outflow ${fmt(outflow)}, equals cash ${fmt(cash)}`}
+        className="h-auto w-full overflow-visible"
+      >
+        <line x1="0" x2={W} y1={base} y2={base} stroke="var(--color-line-input)" />
+        {bars.map((b, i) => {
+          const cx = slot * i + slot / 2
+          const y1 = y(b.to)
+          const y0 = y(b.from)
+          return (
+            <g key={b.label}>
+              {i < bars.length - 1 && (
+                <line
+                  x1={cx + bw / 2}
+                  x2={cx + slot - bw / 2}
+                  y1={i === 2 ? y(b.from) : y(b.to)}
+                  y2={i === 2 ? y(b.from) : y(b.to)}
+                  stroke="var(--color-foreground-off)"
+                  strokeDasharray="3 3"
+                />
+              )}
+              <rect
+                x={cx - bw / 2}
+                y={y1}
+                width={bw}
+                height={Math.max(2, y0 - y1)}
+                rx="4"
+                fill={b.fill}
+                className={cn(
+                  'chart-mark cursor-default',
+                  hot === i && 'is-hot',
+                  hot !== null && hot !== i && 'is-dim',
+                )}
+                style={{
+                  transformBox: 'fill-box',
+                  transformOrigin: '50% 100%',
+                  transform: hot === i ? 'translateY(-3px) scale(1.1)' : undefined,
+                }}
+                {...bind(i)}
               />
-            )}
-            <rect
-              x={cx - bw / 2}
-              y={y1}
-              width={bw}
-              height={Math.max(2, y0 - y1)}
-              rx="4"
-              fill={b.fill}
-            >
-              <title>{`${b.label}: ${b.sign}${fmt(amounts[i])}`}</title>
-            </rect>
-            <text
-              x={cx}
-              y={y1 - 6}
-              textAnchor="middle"
-              fontSize="10.5"
-              fontWeight="600"
-              fill="var(--color-foreground-ink)"
-            >
-              {b.sign}
-              {fmt(amounts[i])}
-            </text>
-            <text
-              x={cx}
-              y={base + 16}
-              textAnchor="middle"
-              fontSize="10.5"
-              fill="var(--color-foreground-muted)"
-            >
-              {b.label}
-            </text>
-          </g>
-        )
-      })}
-    </svg>
+              <text
+                x={cx}
+                y={y1 - 6}
+                textAnchor="middle"
+                fontSize="10.5"
+                fontWeight="600"
+                fill="var(--color-foreground-ink)"
+              >
+                {b.sign}
+                {fmt(amounts[i])}
+              </text>
+              <text
+                x={cx}
+                y={base + 16}
+                textAnchor="middle"
+                fontSize="10.5"
+                fill="var(--color-foreground-muted)"
+              >
+                {b.label}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+      {hover && (
+        <ChartTooltip
+          x={hover.x}
+          y={hover.y}
+          title={bars[hover.item].label}
+          color={bars[hover.item].fill}
+          rows={[
+            ['Amount', `${bars[hover.item].sign}${fmt(amounts[hover.item])}`],
+            ['What it is', bars[hover.item].note],
+          ]}
+        />
+      )}
+    </div>
   )
 }
 
@@ -595,6 +718,7 @@ export function StatusDonut({
   counts: Record<UnitStatus, number>
   total: number
 }) {
+  const { ref, hover, bind, clear } = useChartHover<UnitStatus>()
   const r = 46
   const c = 2 * Math.PI * r
   const gap = 2
@@ -603,47 +727,74 @@ export function StatusDonut({
     len: (counts[s] / Math.max(1, total)) * c,
   }))
   const starts = arcs.map((_, i) => arcs.slice(0, i).reduce((sum, a) => sum + a.len, 0))
+  const hot = hover?.item ?? null
   return (
-    <svg
-      viewBox="0 0 120 120"
-      role="img"
-      aria-label="Flats by status"
-      className="h-[132px] w-[132px] shrink-0"
-    >
-      <g transform="rotate(-90 60 60)">
-        {arcs.map(({ s, len }, i) => {
-          const dash = Math.max(0, len - gap)
-          return (
-            <circle
-              key={s}
-              cx="60"
-              cy="60"
-              r={r}
-              fill="none"
-              stroke={STATUS_FILL[s]}
-              strokeWidth="14"
-              strokeDasharray={`${dash} ${c - dash}`}
-              strokeDashoffset={-starts[i]}
-            >
-              <title>{`${UNIT_STATUS_LABEL[s]}: ${counts[s]} flats`}</title>
-            </circle>
-          )
-        })}
-      </g>
-      <text
-        x="60"
-        y="58"
-        textAnchor="middle"
-        fontSize="22"
-        fontWeight="650"
-        fill="var(--color-foreground-ink)"
+    <div ref={ref} className="relative shrink-0" onMouseLeave={clear}>
+      <svg
+        viewBox="0 0 120 120"
+        role="img"
+        aria-label="Flats by status"
+        className="h-[150px] w-[150px] overflow-visible"
       >
-        {total}
-      </text>
-      <text x="60" y="74" textAnchor="middle" fontSize="10" fill="var(--color-foreground-muted)">
-        flats
-      </text>
-    </svg>
+        <g transform="rotate(-90 60 60)">
+          {arcs.map(({ s, len }, i) => {
+            const dash = Math.max(0, len - gap)
+            // the hovered slice slides out along the middle of its arc
+            const mid = (starts[i] + len / 2) / r
+            const out = hot === s ? 6 : 0
+            return (
+              <circle
+                key={s}
+                cx="60"
+                cy="60"
+                r={r}
+                fill="none"
+                stroke={STATUS_FILL[s]}
+                strokeWidth={hot === s ? 18 : 14}
+                strokeDasharray={`${dash} ${c - dash}`}
+                strokeDashoffset={-starts[i]}
+                className={cn(
+                  'chart-mark cursor-default',
+                  hot === s && 'is-hot',
+                  hot !== null && hot !== s && 'is-dim',
+                )}
+                style={{
+                  transform: `translate(${Math.cos(mid) * out}px, ${Math.sin(mid) * out}px)`,
+                  transition:
+                    'transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.3), stroke-width 220ms ease-out, filter 220ms ease-out, opacity 200ms ease-out',
+                }}
+                {...bind(s)}
+              />
+            )
+          })}
+        </g>
+        <text
+          x="60"
+          y="58"
+          textAnchor="middle"
+          fontSize="22"
+          fontWeight="650"
+          fill="var(--color-foreground-ink)"
+        >
+          {total}
+        </text>
+        <text x="60" y="74" textAnchor="middle" fontSize="10" fill="var(--color-foreground-muted)">
+          flats
+        </text>
+      </svg>
+      {hover && (
+        <ChartTooltip
+          x={hover.x}
+          y={hover.y}
+          title={UNIT_STATUS_LABEL[hover.item]}
+          color={STATUS_FILL[hover.item]}
+          rows={[
+            ['Flats', String(counts[hover.item])],
+            ['Share', `${Math.round((counts[hover.item] / Math.max(1, total)) * 100)}%`],
+          ]}
+        />
+      )}
+    </div>
   )
 }
 

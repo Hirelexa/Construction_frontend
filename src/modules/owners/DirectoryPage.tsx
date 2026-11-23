@@ -73,8 +73,8 @@ export default function DirectoryPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         eyebrow={headerLine}
-        title="Owner directory"
-        subtitle="Contact details, KYC status, financing and relationship manager for every unit owner."
+        title={`${owners.filter((o) => o.kyc !== 'KYC complete').length} of ${owners.length} owners still owe KYC documents`}
+        subtitle="Contact details, KYC status, financing and relationship manager for every unit owner. Select an owner to see their units, payments and documents."
         kpis={[
           { label: 'Owners', value: String(owners.length), note: 'With at least one unit' },
           {

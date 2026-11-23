@@ -71,9 +71,7 @@ function CardHead({
       <div className="flex min-w-0 items-center gap-3">
         {icon && <IconTile icon={icon} size="lg" />}
         <div className="min-w-0">
-          <h3 className="text-[17px] leading-[22px] font-semibold tracking-[-0.01em] text-foreground-ink">
-            {title}
-          </h3>
+          <h3 className="text-heading text-foreground-ink">{title}</h3>
           {description && (
             <p className="mt-[3px] text-caption text-foreground-muted">{description}</p>
           )}
@@ -92,7 +90,7 @@ function Building3D() {
   return (
     <span
       aria-hidden="true"
-      className="icon-tile icon-tile-onDark flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[12px]"
+      className="icon-tile icon-tile-brand flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[12px]"
     >
       <svg viewBox="0 0 32 32" className="building-3d h-[30px] w-[30px]">
         <defs>
@@ -204,9 +202,20 @@ export default function DashboardPage() {
     const cash = cashSummary(d)
     const towers = towerStats(d.units)
     const chase = collectionsToChase(invoiceViews(d))
-    return { counts, sold, totals, month, byGroup, cash, towers, chase, recon: reconSummary(d) }
+    return {
+      counts,
+      sold,
+      totals,
+      month,
+      byGroup,
+      cash,
+      towers,
+      chase,
+      stats,
+      recon: reconSummary(d),
+    }
   }, [d])
-  const { counts, sold, totals, month, byGroup, cash, towers, chase, recon } = model
+  const { counts, sold, totals, month, byGroup, cash, towers, chase, stats, recon } = model
   const collectedPct = pct(totals.received, totals.invoiced)
   const soldPct = pct(sold, d.units.length)
   const leadToBooking = month.leads ? Number(((month.bookings / month.leads) * 100).toFixed(1)) : 0
@@ -254,7 +263,28 @@ export default function DashboardPage() {
     return items
   }, [d.leads, chase, recon.toReview])
 
+  // open stock per flat type, with the lowest total price among the open flats
+  const openByType = (['2 BHK', '3 BHK'] as const).map((type) => {
+    const all = d.units.filter((u) => u.type === type)
+    const open = all.filter((u) => u.status === 'open')
+    const prices = open.map((u) => u.saleable * u.rate + u.floorRise + u.viewCharge)
+    return {
+      type,
+      total: all.length,
+      open: open.length,
+      from: prices.length ? Math.min(...prices) : 0,
+    }
+  })
   const picked = GROUPS.find((g) => g.id === group) ?? GROUPS[0]
+  const topChannels = stats
+    .filter(
+      (s) =>
+        group === 'all' ||
+        (group === 'physical' ? s.channel.kind === 'offline' : s.channel.kind !== 'offline'),
+    )
+    .sort((a, b) => b.leads - a.leads)
+    .slice(0, 4)
+  const topMax = Math.max(1, ...topChannels.map((s) => s.leads))
   const shown = byGroup[group]
   const stages = [
     { label: 'Enquiries', value: shown.leads, note: picked.note },
@@ -277,11 +307,11 @@ export default function DashboardPage() {
       : `${salesLine} and collections are current`
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <PageHeader
         eyebrow={headerLine}
         title={title}
-        subtitle={`${greeting()}, Praveena. Here is where ${project.name} stands today across sales, collections and site activity.`}
+        subtitle={`${greeting()}, Praveena. Here is where ${project.name} stands today.`}
         kpis={[
           {
             label: 'Flats sold',
@@ -308,52 +338,51 @@ export default function DashboardPage() {
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <section
           aria-label="Inventory position"
-          className="panel-dark relative overflow-hidden rounded-[22px] p-5 shadow-[0_20px_40px_-24px_rgb(11_47_42/0.7)] sm:p-7"
+          className="panel-soft relative overflow-hidden rounded-[22px] p-5 lg:col-span-2 xl:col-span-1 sm:px-6 sm:py-5"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <Building3D />
-              <div>
-                <h2 className="text-[20px] leading-[26px] font-semibold tracking-[-0.015em]">
-                  Inventory position
-                </h2>
-                <p className="mt-[2px] text-caption text-foreground-muted">
-                  {d.units.length} units across Towers A, B and C
+              <div className="min-w-0">
+                <h2 className="text-heading">Inventory position</h2>
+                <p className="mt-[2px] flex flex-wrap items-center gap-x-2 text-caption text-foreground-muted">
+                  <span>{d.units.length} units</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-[6px]">
+                    <span className="h-[7px] w-[7px] rounded-full bg-[var(--color-chart-open)]" />
+                    <b className="font-semibold text-foreground-ink">{counts.open}</b> open for
+                    booking
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    <b className="font-semibold text-foreground-ink">{counts.hold}</b> on hold
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    <b className="font-semibold text-foreground-ink">{counts.not_released}</b> not
+                    released
+                  </span>
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                to="/inventory"
-                className="glass inline-flex items-center gap-1 rounded-full px-3 py-[7px] text-caption font-medium text-foreground-ink transition-colors hover:bg-white/15"
-              >
-                Open inventory <ArrowUpRight size={13} />
-              </Link>
-              <div className="glass flex items-center gap-4 rounded-full px-4 py-[7px] text-caption">
-                <span className="flex items-center gap-2">
-                  <span className="h-[7px] w-[7px] rounded-full bg-[var(--color-chart-open)] ring-2 ring-[rgb(61_139_44/0.35)]" />
-                  <span className="font-semibold tabular-nums">{counts.open}</span> open for booking
-                </span>
-                <span className="text-foreground-muted">
-                  <span className="font-semibold tabular-nums text-foreground-ink">
-                    {counts.hold}
-                  </span>{' '}
-                  on hold
-                </span>
-              </div>
-            </div>
+            <Link
+              to="/inventory"
+              className="glass inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-[6px] text-caption font-medium whitespace-nowrap text-foreground-ink transition-colors hover:bg-hover"
+            >
+              Open inventory <ArrowUpRight size={13} />
+            </Link>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 items-center gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-            <div className="glass rounded-[16px] p-4">
+          <div className="mt-4 flex flex-col gap-4">
+            <div className="glass order-last rounded-[16px] px-4 py-3">
               <div className="flex items-baseline justify-between">
                 <h3 className="text-subheading">Tower absorption</h3>
                 <span className="text-tag font-normal text-foreground-muted">Units sold</span>
               </div>
-              <ul className="mt-3 flex flex-col gap-2">
+              <ul className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-3 sm:gap-3">
                 {towers.map((t) => {
                   const towerSold = t.counts.booked + t.counts.registered
                   const share = pct(towerSold, t.flats)
@@ -364,16 +393,16 @@ export default function DashboardPage() {
                       onMouseLeave={() => setAbsTower(null)}
                       className={cn(
                         '-mx-2 rounded-[10px] px-2 py-[6px] transition-colors duration-200',
-                        absTower === t.tower && 'bg-white/10 ring-1 ring-white/15',
+                        absTower === t.tower && 'bg-hover ring-1 ring-line',
                       )}
                     >
                       <div className="flex items-baseline justify-between text-caption">
                         <span className="font-medium text-foreground-body">Tower {t.tower}</span>
                         <span className="font-semibold tabular-nums">{share}%</span>
                       </div>
-                      <div className="mt-[6px] h-[5px] overflow-hidden rounded-full bg-white/10">
+                      <div className="mt-[6px] h-[5px] overflow-hidden rounded-full bg-neutral-soft">
                         <div
-                          className="h-full rounded-full bg-[linear-gradient(90deg,var(--color-brand-light),color-mix(in_srgb,var(--color-brand-light)_45%,white))]"
+                          className="h-full rounded-full bg-[linear-gradient(90deg,var(--color-brand),var(--color-brand-light))]"
                           style={{ width: `${share}%` }}
                         />
                       </div>
@@ -384,12 +413,9 @@ export default function DashboardPage() {
                   )
                 })}
               </ul>
-              <div className="mt-4 border-t border-line pt-3 text-tag font-normal text-foreground-muted">
-                {counts.not_released} units not yet released for sale
-              </div>
             </div>
 
-            <figure className="flex flex-col items-center gap-4">
+            <figure className="flex flex-col items-center gap-3">
               <Skyline
                 units={d.units}
                 onOpen={(id) => navigate(`/inventory?unit=${encodeURIComponent(id)}`)}
@@ -405,6 +431,55 @@ export default function DashboardPage() {
 
         <Card className="flex flex-col">
           <CardHead
+            title="Cash position"
+            description="Capital and collections, less expenditure"
+            icon={Wallet}
+            action={<HeadLink to="/finance/cash-flow">Cash flow</HeadLink>}
+          />
+          <div className="mt-4 flex items-end justify-between gap-3">
+            <div className="text-stat tabular-nums text-foreground-ink">
+              {inrShort(cash.cashInHand)}
+            </div>
+            <div className="text-right">
+              <div className="text-tag font-normal text-foreground-muted">Net movement, MTD</div>
+              <div
+                className={cn(
+                  'mt-[2px] inline-flex items-center rounded-full px-[10px] py-[3px] text-caption font-semibold tabular-nums',
+                  netThisMonth >= 0 ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger',
+                )}
+              >
+                {netThisMonth >= 0 ? '+' : '−'}
+                {inrShort(Math.abs(netThisMonth))}
+              </div>
+            </div>
+          </div>
+          <div className="my-4 flex flex-1 items-center">
+            <CashBridge
+              invested={cash.invested}
+              inflow={cash.inflow}
+              outflow={cash.outflow}
+              cash={cash.cashInHand}
+              fmt={(n) => inrShort(n)}
+            />
+          </div>
+          <dl className="mt-auto grid grid-cols-2 gap-3 border-t border-line pt-3">
+            <div>
+              <dt className="text-caption text-foreground-muted">Receivable, open invoices</dt>
+              <dd className="text-subheading tabular-nums text-foreground-ink">
+                {inrShort(cash.expected)}
+              </dd>
+            </div>
+            <div className="text-right">
+              <dt className="text-caption text-foreground-muted">Projected cash</dt>
+              <dd className="text-subheading tabular-nums text-foreground-ink">
+                {inrShort(cash.cashInHand + cash.expected)}
+              </dd>
+            </div>
+          </dl>
+        </Card>
+
+        <Card className="flex flex-col">
+          <CardHead
             title="Today's agenda"
             description="Site visits, follow-ups and finance tasks"
             icon={CalendarDays}
@@ -414,12 +489,12 @@ export default function DashboardPage() {
               </span>
             }
           />
-          <ol className="mt-4 flex flex-col gap-2">
+          <ol className="mt-3 flex flex-col gap-[6px]">
             {agenda.map((a) => {
               return (
                 <li
                   key={a.time}
-                  className="grid grid-cols-[46px_32px_minmax(0,1fr)_auto] items-center gap-3 rounded-[14px] border border-line px-3 py-[10px] transition-colors hover:bg-hover"
+                  className="grid grid-cols-[46px_32px_minmax(0,1fr)_auto] items-center gap-3 rounded-[12px] border border-line px-3 py-[7px] transition-colors hover:bg-hover"
                 >
                   <span className="text-subheading tabular-nums text-foreground-ink">{a.time}</span>
                   <IconTile icon={AGENDA_ICON[a.icon].icon} tone={AGENDA_ICON[a.icon].tone} />
@@ -429,17 +504,52 @@ export default function DashboardPage() {
                       {a.sub}
                     </span>
                   </span>
-                  <span className="rounded-full bg-pale px-[9px] py-[2px] text-tag text-brand">
+                  <span className="rounded-full bg-pale px-[9px] py-[2px] text-tag text-brand xl:hidden 2xl:inline">
                     {AGENDA_TAG[a.icon]}
                   </span>
                 </li>
               )
             })}
           </ol>
+          <div className="mt-auto pt-4">
+            <div className="mb-2 text-caption font-medium text-foreground-muted">
+              Also needs attention
+            </div>
+            <ul className="flex flex-col gap-[6px]">
+              {(
+                [
+                  [
+                    ReceiptText,
+                    `${totals.overdueCount} invoices past due`,
+                    '/finance/invoices',
+                    'danger',
+                  ],
+                  [
+                    Landmark,
+                    `${recon.toReview} bank entries to reconcile`,
+                    '/finance/reconciliation',
+                    'slate',
+                  ],
+                  [Building2, `${counts.hold} units on hold`, '/inventory', 'amber'],
+                ] as const
+              ).map(([Icon, text, to, tone]) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    className="flex items-center gap-3 rounded-[10px] px-2 py-[6px] text-body text-foreground-body transition-colors hover:bg-hover hover:text-foreground-ink"
+                  >
+                    <IconTile icon={Icon} size="sm" tone={tone === 'danger' ? 'amber' : tone} />
+                    <span className="min-w-0 flex-1 truncate">{text}</span>
+                    <ArrowUpRight size={13} className="shrink-0 text-foreground-muted" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card className="flex flex-col">
           <CardHead
             title="Lead conversion"
@@ -481,43 +591,38 @@ export default function DashboardPage() {
               </Popover>
             }
           />
-          <div className="mt-5 flex flex-1 flex-col">
-            <Funnel stages={stages} />
-          </div>
-        </Card>
-
-        <Card className="flex flex-col">
-          <CardHead
-            title="Cash position"
-            description="Capital and collections, less expenditure"
-            icon={Wallet}
-            action={<HeadLink to="/finance/cash-flow">Cash flow</HeadLink>}
-          />
-          <div className="mt-4 flex items-end justify-between gap-3">
-            <div className="text-stat tabular-nums text-foreground-ink">
-              {inrShort(cash.cashInHand)}
+          <div className="mt-5 grid flex-1 grid-cols-1 gap-6 sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+            <div className="flex flex-col">
+              <Funnel stages={stages} />
             </div>
-            <div className="text-right">
-              <div className="text-tag font-normal text-foreground-muted">Net movement, MTD</div>
-              <div
-                className={cn(
-                  'mt-[2px] inline-flex items-center rounded-full px-[10px] py-[3px] text-caption font-semibold tabular-nums',
-                  netThisMonth >= 0 ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger',
-                )}
-              >
-                {netThisMonth >= 0 ? '+' : '−'}
-                {inrShort(Math.abs(netThisMonth))}
+            <div className="sm:border-l sm:border-line sm:pl-6">
+              <div className="mb-1 text-caption font-medium text-foreground-muted">
+                Top channels · {picked.note.toLowerCase()}
               </div>
+              <ul className="flex flex-col">
+                {topChannels.map((s) => (
+                  <li key={s.channel.id} className="border-b border-line py-[8px] last:border-b-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-subheading text-foreground-ink">
+                        {s.channel.name}
+                      </span>
+                      <span className="shrink-0 text-caption text-foreground-muted">
+                        <b className="font-semibold text-foreground-ink">{s.bookings}</b> booked
+                      </span>
+                    </div>
+                    <div className="mt-[5px] h-[4px] overflow-hidden rounded-full bg-neutral-soft">
+                      <div
+                        className="h-full rounded-full bg-brand"
+                        style={{ width: `${(s.leads / topMax) * 100}%` }}
+                      />
+                    </div>
+                    <div className="mt-[3px] text-tag font-normal text-foreground-muted">
+                      {s.leads} enquiries · {s.visits} site visits
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </div>
-          <div className="mt-auto pt-4">
-            <CashBridge
-              invested={cash.invested}
-              inflow={cash.inflow}
-              outflow={cash.outflow}
-              cash={cash.cashInHand}
-              fmt={(n) => inrShort(n)}
-            />
           </div>
         </Card>
 
@@ -528,7 +633,7 @@ export default function DashboardPage() {
             description={`All ${d.units.length} units by sales status`}
             action={<HeadLink to="/inventory">Inventory</HeadLink>}
           />
-          <div className="mt-5 flex flex-1 items-center gap-5">
+          <div className="mt-5 flex items-center gap-6">
             <StatusDonut counts={counts} total={d.units.length} />
             <ul className="flex min-w-0 flex-1 flex-col gap-[9px] text-caption">
               {STATUS_ORDER.map((s) => (
@@ -541,9 +646,40 @@ export default function DashboardPage() {
                   <span className="min-w-0 flex-1 truncate text-foreground-body">
                     {UNIT_STATUS_LABEL[s]}
                   </span>
-                  <span className="font-semibold tabular-nums text-foreground-ink">
+                  <span className="w-[38px] text-right tabular-nums text-foreground-muted">
+                    {pct(counts[s], d.units.length)}%
+                  </span>
+                  <span className="w-[32px] text-right font-semibold tabular-nums text-foreground-ink">
                     {counts[s]}
                   </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="mt-auto border-t border-line pt-4">
+            <div className="mb-2 text-caption font-medium text-foreground-muted">
+              Open stock by type
+            </div>
+            <ul className="flex flex-col gap-3">
+              {openByType.map((r) => (
+                <li key={r.type}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-subheading text-foreground-ink">{r.type}</span>
+                    <span className="text-caption text-foreground-muted">
+                      <b className="font-semibold text-foreground-ink">{r.open}</b> of {r.total}{' '}
+                      open
+                      {r.from ? ` · from ${inrShort(r.from)}` : ''}
+                    </span>
+                  </div>
+                  <div className="mt-[6px] h-[6px] overflow-hidden rounded-full bg-neutral-soft">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${pct(r.open, r.total)}%`,
+                        background: 'var(--color-chart-open)',
+                      }}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>

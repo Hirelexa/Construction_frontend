@@ -36,7 +36,7 @@ export default function SelectedFlat({ unit }: { unit: Unit }) {
       <div className="flex items-start justify-between">
         <div>
           <div className="text-eyebrow uppercase text-foreground-muted">Selected flat</div>
-          <h2 className="text-[24px] leading-[30px] font-semibold">{unit.id}</h2>
+          <h2 className="text-stat">{unit.id}</h2>
           <p className="text-body text-foreground-muted">
             {unit.type} · floor {unit.floor} · {unit.facing.toLowerCase()} facing
           </p>

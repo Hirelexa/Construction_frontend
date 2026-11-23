@@ -40,12 +40,10 @@ export default function ParkingCard({ parking, units, selected }: Props) {
     <Card>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <div className="text-eyebrow uppercase text-foreground-muted">
-            Car parking · {parking.length} slots
+          <h2 className="text-heading">Car parking</h2>
+          <div className="mt-[3px] text-caption text-foreground-muted">
+            {parking.length} slots · Basement {basement.replace('B', '')}, bays {first}–{last}
           </div>
-          <h2 className="text-heading">
-            Basement {basement.replace('B', '')} · bays {first}–{last}
-          </h2>
         </div>
         <div className="flex gap-2">
           <Segmented

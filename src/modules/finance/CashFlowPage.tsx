@@ -1,28 +1,33 @@
 import { useMemo, useState } from 'react'
 import { Download, Plus } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import {
   Badge,
   Button,
   Card,
+  ChartTooltip,
   Drawer,
   FormField,
   Input,
   Modal,
   PageHeader,
   Segmented,
-  StackedBar,
+  useChartHover,
   useToast,
 } from '@shared/components'
+import { cn } from '@shared/utils/cn'
 import { addExpense, addInvestment, useDataset } from '@shared/data/store'
 import {
   cashSummary,
+  financeTotals,
+  invoiceViews,
   monthlyCash,
   outflowByHead,
   profitAndLoss,
   type MonthlyCash,
 } from '@shared/data/selectors'
 import type { ExpenseHead, InvestmentKind } from '@shared/data/types'
-import { inr, inrShort, pct, toCr } from '@shared/utils/format'
+import { fmtDay, inr, inrShort, pct, toCr } from '@shared/utils/format'
 import { useHeaderLine } from '@shared/layout/useHeaderLine'
 
 const HEADS: ExpenseHead[] = [
@@ -33,46 +38,6 @@ const HEADS: ExpenseHead[] = [
   'Brokerage',
   'Admin',
 ]
-const HEAD_COLOR = [
-  'bg-peach',
-  'bg-[#f9cfa8]',
-  'bg-[#fbe0c4]',
-  'bg-lavender',
-  'bg-teal',
-  'bg-grid-off',
-]
-
-const Strip = ({
-  label,
-  value,
-  note,
-  dark,
-}: {
-  label: string
-  value: string
-  note: string
-  dark?: boolean
-}) => (
-  <div
-    className={`rounded-card border p-4 ${dark ? 'panel-dark border-transparent' : 'border-line bg-surface'}`}
-  >
-    <div
-      className={`text-eyebrow uppercase ${dark ? 'text-navy-ink/60' : 'text-foreground-muted'}`}
-    >
-      {label}
-    </div>
-    <div className="mt-1 text-[26px] leading-[32px] font-semibold">{value}</div>
-    <div className={`text-caption ${dark ? 'text-navy-ink/70' : 'text-foreground-muted'}`}>
-      {note}
-    </div>
-  </div>
-)
-const Op = ({ children }: { children: string }) => (
-  <span className="hidden items-center justify-center text-[20px] text-foreground-muted lg:flex">
-    {children}
-  </span>
-)
-
 type Group = { label: string; investment: number; moneyIn: number; moneyOut: number; net: number }
 function quarterly(months: readonly MonthlyCash[]): Group[] {
   const q = (key: string) => {
@@ -95,7 +60,20 @@ function quarterly(months: readonly MonthlyCash[]): Group[] {
   return out
 }
 
+type BarKind = 'investment' | 'moneyIn' | 'moneyOut'
+const BAR_LABEL: Record<BarKind, string> = {
+  investment: 'Investment',
+  moneyIn: 'Money in',
+  moneyOut: 'Money out',
+}
+const BAR_FILL: Record<BarKind, string> = {
+  investment: 'var(--color-brand)',
+  moneyIn: 'var(--color-mint)',
+  moneyOut: 'var(--color-peach)',
+}
+
 function CashChart({ groups }: { groups: readonly Group[] }) {
+  const { ref, hover, bind, clear } = useChartHover<{ i: number; kind: BarKind }>()
   const W = 860
   const H = 320
   const mid = 150
@@ -105,93 +83,130 @@ function CashChart({ groups }: { groups: readonly Group[] }) {
   const down = (v: number) => (v / maxDown) * (H - mid - 60)
   const slot = (W - 20) / groups.length
   const bw = Math.min(26, slot / 4)
+  const isHot = (i: number, kind: BarKind) => hover?.item.i === i && hover.item.kind === kind
+  const mark = (i: number, kind: BarKind, origin: string) => ({
+    className: cn(
+      'chart-mark cursor-default',
+      isHot(i, kind) && 'is-hot',
+      hover && !isHot(i, kind) && 'is-dim',
+    ),
+    style: {
+      transformBox: 'fill-box' as const,
+      transformOrigin: origin,
+      transform: isHot(i, kind) ? 'scale(1.12)' : undefined,
+    },
+    ...bind({ i, kind }),
+  })
+  const tip = hover ? groups[hover.item.i] : null
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Monthly cash flow" className="w-full">
-      <line x1="10" x2={W - 10} y1={mid} y2={mid} stroke="var(--color-line-input)" />
-      {groups.map((g, i) => {
-        const cx = 10 + slot * i + slot / 2
-        return (
-          <g key={g.label}>
-            {g.investment > 0 && (
-              <>
-                <rect
-                  x={cx - bw - 2}
-                  y={mid - up(g.investment)}
-                  width={bw}
-                  height={up(g.investment)}
-                  fill="var(--color-brand)"
-                  rx="2"
-                />
-                <text
-                  x={cx - bw / 2 - 2}
-                  y={mid - up(g.investment) - 5}
-                  fontSize="10"
-                  textAnchor="middle"
-                  fill="var(--color-foreground-body)"
-                >
-                  {toCr(g.investment, 1)}
-                </text>
-              </>
-            )}
-            <rect
-              x={cx + 2}
-              y={mid - up(g.moneyIn)}
-              width={bw}
-              height={up(g.moneyIn)}
-              fill="var(--color-mint)"
-              rx="2"
-            />
-            <text
-              x={cx + 2 + bw / 2}
-              y={mid - up(g.moneyIn) - 5}
-              fontSize="10"
-              textAnchor="middle"
-              fill="var(--color-foreground-body)"
-            >
-              {toCr(g.moneyIn, 1)}
-            </text>
-            <rect
-              x={cx - bw / 2}
-              y={mid}
-              width={bw}
-              height={down(g.moneyOut)}
-              fill="var(--color-peach)"
-              rx="2"
-            />
-            <text
-              x={cx}
-              y={mid + down(g.moneyOut) + 13}
-              fontSize="10"
-              textAnchor="middle"
-              fill="var(--color-foreground-body)"
-            >
-              {toCr(g.moneyOut, 1)}
-            </text>
-            <text
-              x={cx}
-              y={H - 22}
-              fontSize="11"
-              fontWeight="600"
-              textAnchor="middle"
-              fill="var(--color-foreground-ink)"
-            >
-              {g.label}
-            </text>
-            <text
-              x={cx}
-              y={H - 6}
-              fontSize="11"
-              fontWeight="600"
-              textAnchor="middle"
-              fill={g.net >= 0 ? 'var(--color-success)' : 'var(--color-danger)'}
-            >
-              {g.net >= 0 ? '+' : '−'}
-              {toCr(Math.abs(g.net))}
-            </text>
-          </g>
-        )
-      })}
-    </svg>
+    <div ref={ref} className="relative w-full" onMouseLeave={clear}>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label="Monthly cash flow"
+        className="w-full overflow-visible"
+      >
+        <line x1="10" x2={W - 10} y1={mid} y2={mid} stroke="var(--color-line-input)" />
+        {groups.map((g, i) => {
+          const cx = 10 + slot * i + slot / 2
+          return (
+            <g key={g.label}>
+              {g.investment > 0 && (
+                <>
+                  <rect
+                    x={cx - bw - 2}
+                    y={mid - up(g.investment)}
+                    width={bw}
+                    height={up(g.investment)}
+                    fill={BAR_FILL.investment}
+                    rx="2"
+                    {...mark(i, 'investment', '50% 100%')}
+                  />
+                  <text
+                    x={cx - bw / 2 - 2}
+                    y={mid - up(g.investment) - 5}
+                    fontSize="10"
+                    textAnchor="middle"
+                    fill="var(--color-foreground-body)"
+                  >
+                    {toCr(g.investment, 1)}
+                  </text>
+                </>
+              )}
+              <rect
+                x={cx + 2}
+                y={mid - up(g.moneyIn)}
+                width={bw}
+                height={up(g.moneyIn)}
+                fill={BAR_FILL.moneyIn}
+                rx="2"
+                {...mark(i, 'moneyIn', '50% 100%')}
+              />
+              <text
+                x={cx + 2 + bw / 2}
+                y={mid - up(g.moneyIn) - 5}
+                fontSize="10"
+                textAnchor="middle"
+                fill="var(--color-foreground-body)"
+              >
+                {toCr(g.moneyIn, 1)}
+              </text>
+              <rect
+                x={cx - bw / 2}
+                y={mid}
+                width={bw}
+                height={down(g.moneyOut)}
+                fill={BAR_FILL.moneyOut}
+                rx="2"
+                {...mark(i, 'moneyOut', '50% 0%')}
+              />
+              <text
+                x={cx}
+                y={mid + down(g.moneyOut) + 13}
+                fontSize="10"
+                textAnchor="middle"
+                fill="var(--color-foreground-body)"
+              >
+                {toCr(g.moneyOut, 1)}
+              </text>
+              <text
+                x={cx}
+                y={H - 22}
+                fontSize="11"
+                fontWeight="600"
+                textAnchor="middle"
+                fill="var(--color-foreground-ink)"
+              >
+                {g.label}
+              </text>
+              <text
+                x={cx}
+                y={H - 6}
+                fontSize="11"
+                fontWeight="600"
+                textAnchor="middle"
+                fill={g.net >= 0 ? 'var(--color-success)' : 'var(--color-danger)'}
+              >
+                {g.net >= 0 ? '+' : '−'}
+                {toCr(Math.abs(g.net))}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+      {hover && tip && (
+        <ChartTooltip
+          x={hover.x}
+          y={hover.y}
+          title={`${BAR_LABEL[hover.item.kind]} · ${tip.label}`}
+          color={BAR_FILL[hover.item.kind]}
+          rows={[
+            ['Amount', inrShort(tip[hover.item.kind])],
+            ['Net for the period', `${tip.net >= 0 ? '+' : '−'}${inrShort(Math.abs(tip.net))}`],
+          ]}
+        />
+      )}
+    </div>
   )
 }
 
@@ -261,6 +276,16 @@ export default function CashFlowPage() {
   const months = useMemo(() => monthlyCash(d), [d])
   const outflow = useMemo(() => outflowByHead(d), [d])
   const pnl = useMemo(() => profitAndLoss(d), [d])
+  const views = useMemo(() => invoiceViews(d), [d])
+  const fin = useMemo(() => financeTotals(views), [views])
+  const openDemands = useMemo(
+    () =>
+      views
+        .filter((v) => v.balance > 0)
+        .sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+        .slice(0, 8),
+    [views],
+  )
   const [mode, setMode] = useState<'monthly' | 'quarterly'>('monthly')
   const [expOpen, setExpOpen] = useState(false)
   const [invOpen, setInvOpen] = useState(false)
@@ -293,18 +318,18 @@ export default function CashFlowPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         eyebrow={headerLine}
-        title="Cash flow & P&L"
-        subtitle="Capital invested, collections received and project expenditure, with the profit and loss position for the financial year to date."
+        title={`${inrShort(pnl.netProfit)} of net profit on ${inrShort(pnl.revenue)} of revenue`}
+        subtitle={`${inrShort(fin.received)} collected of ${inrShort(fin.invoiced)} invoiced. ${inrShort(cash.cashInHand)} sits in hand across equity, loan and collections.`}
         kpis={[
           {
-            label: 'Revenue recognised',
-            value: inrShort(pnl.revenue, 1),
-            note: 'Invoiced to buyers',
+            label: 'Collected',
+            value: `${pct(fin.received, fin.invoiced)}%`,
+            note: `${inrShort(fin.received, 1)} of ${inrShort(fin.invoiced, 1)}`,
           },
           {
-            label: 'Net profit',
-            value: inrShort(pnl.netProfit, 1),
-            note: 'After all project costs',
+            label: 'Cash in hand',
+            value: inrShort(cash.cashInHand, 1),
+            note: 'As of 19 Nov 2026',
           },
           {
             label: 'Net margin',
@@ -324,44 +349,12 @@ export default function CashFlowPage() {
         }
       />
 
-      <div className="grid gap-3 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr]">
-        <Strip
-          label="Invested"
-          value={inrShort(cash.invested)}
-          note={`Equity ${inrShort(cash.equity)} · loan ${inrShort(cash.loan)}`}
-        />
-        <Op>+</Op>
-        <Strip label="Collections" value={inrShort(cash.inflow)} note="Received from buyers" />
-        <Op>−</Op>
-        <Strip
-          label="Expenditure"
-          value={inrShort(cash.outflow)}
-          note="Construction, land and overheads"
-        />
-        <Op>=</Op>
-        <Strip
-          dark
-          label="Cash position"
-          value={inrShort(cash.cashInHand)}
-          note="As of 19 Nov 2026"
-        />
-      </div>
-      <p className="text-body text-foreground-muted">
-        Receivable against open invoices:{' '}
-        <strong className="text-foreground-ink">{inrShort(cash.expected)}</strong>, which would
-        bring the cash position to{' '}
-        <strong className="text-foreground-ink">{inrShort(cash.cashInHand + cash.expected)}</strong>
-        .
-      </p>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
         <Card>
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="text-eyebrow uppercase text-foreground-muted">
-                Monthly cash flow · FY 2026-27
-              </div>
-              <h2 className="text-heading">Inflows and outflows by month</h2>
+              <h2 className="text-heading">Monthly cash flow</h2>
+              <div className="mt-[3px] text-caption text-foreground-muted">₹ Cr · FY 2026-27</div>
             </div>
             <Segmented
               label="Period"
@@ -386,41 +379,140 @@ export default function CashFlowPage() {
               <span className="h-[9px] w-[9px] rounded-full bg-peach" />
               Money out
             </span>
-            <span>₹ Cr · net under each period</span>
+            <span>net under each period</span>
           </div>
           <CashChart groups={groups} />
+          <p className="mt-2 text-caption text-foreground-muted">
+            Collections {inrShort(cash.inflow)} against {inrShort(cash.outflow)} out, project to
+            date.
+          </p>
         </Card>
 
+        <Card className="flex flex-col bg-[linear-gradient(150deg,color-mix(in_srgb,var(--color-brand)_12%,transparent),transparent_60%)]">
+          <h2 className="text-heading">Profit & loss</h2>
+          <div className="mt-[3px] text-caption text-foreground-muted">FY 2026-27 to date</div>
+          <div className="mt-5 flex flex-col gap-4">
+            {(
+              [
+                ['Revenue', pnl.revenue, 'var(--color-chart-booked)'],
+                ['Gross profit', pnl.grossProfit, 'var(--color-brand)'],
+                ['Net profit', pnl.netProfit, 'var(--color-chart-open)'],
+              ] as const
+            ).map(([label, value, color]) => (
+              <div key={label}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-body text-foreground-body">{label}</span>
+                  <span className="text-figure tabular-nums text-foreground-ink">
+                    {inrShort(value)}
+                  </span>
+                </div>
+                <div className="mt-[6px] h-[8px] overflow-hidden rounded-full bg-neutral-soft">
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${Math.max(0, (value / Math.max(1, pnl.revenue)) * 100)}%`,
+                      background: color,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-auto border-t border-line pt-3 text-caption text-foreground-muted">
+            Cash in hand{' '}
+            <b className="font-semibold text-foreground-ink">{inrShort(cash.cashInHand)}</b>:{' '}
+            {inrShort(cash.invested)} invested plus {inrShort(cash.inflow)} in, less{' '}
+            {inrShort(cash.outflow)} out. A further{' '}
+            <b className="font-semibold text-foreground-ink">{inrShort(cash.expected)}</b> is
+            receivable on open invoices.
+          </p>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <Card>
-          <div className="text-eyebrow uppercase text-foreground-muted">Project to date</div>
-          <h2 className="text-heading">Expenditure by cost head</h2>
-          <StackedBar
-            className="mt-4"
-            segments={outflow.map((r, i) => ({
-              value: r.amount,
-              className: HEAD_COLOR[i % HEAD_COLOR.length],
-              label: r.head,
-            }))}
-          />
-          <ul className="mt-4 flex flex-col gap-2">
-            {outflow.map((r, i) => (
+          <h2 className="text-heading">Where the money went</h2>
+          <div className="mt-[3px] text-caption text-foreground-muted">
+            {inrShort(outTotal)} out, FY to date
+          </div>
+          <ul className="mt-2 flex flex-col">
+            {outflow.map((r) => (
               <li
                 key={r.head}
-                className="grid grid-cols-[12px_1fr_44px_80px] items-center gap-2 text-body"
+                className="flex items-center gap-3 border-b border-line py-[10px] last:border-b-0"
               >
-                <span
-                  className={`h-[9px] w-[9px] rounded-full ${HEAD_COLOR[i % HEAD_COLOR.length]}`}
-                />
-                <span>{r.head}</span>
-                <span className="text-right text-foreground-muted">{pct(r.amount, outTotal)}%</span>
-                <span className="text-right font-semibold">{inrShort(r.amount)}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-subheading">{r.head}</div>
+                  <div className="mt-[6px] h-[6px] overflow-hidden rounded-full bg-neutral-soft">
+                    <div
+                      className="h-full rounded-full bg-[linear-gradient(90deg,var(--color-brand),var(--color-chart-booked))]"
+                      style={{
+                        width: `${(r.amount / Math.max(1, outflow[0]?.amount ?? 1)) * 100}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="text-subheading tabular-nums">{inrShort(r.amount)}</div>
+                  <div className="text-tag font-normal text-foreground-muted">
+                    {pct(r.amount, outTotal)}%
+                  </div>
+                </div>
               </li>
             ))}
           </ul>
-          <hr className="my-3 border-line" />
-          <div className="flex justify-between text-subheading">
-            <span>Total out, FY to date</span>
-            <span>{inrShort(outTotal)}</span>
+        </Card>
+
+        <Card padded={false} className="overflow-hidden">
+          <div className="flex items-start justify-between gap-3 p-card pb-3">
+            <div>
+              <h2 className="text-heading">Open demands</h2>
+              <div className="mt-[3px] text-caption text-foreground-muted">
+                {fin.openCount} open · {inrShort(fin.pending)} outstanding
+              </div>
+            </div>
+            <Link
+              to="/finance/invoices"
+              className="shrink-0 rounded-full px-2 py-1 text-caption font-medium text-brand hover:bg-pale"
+            >
+              All invoices →
+            </Link>
+          </div>
+          <div className="thin-scroll overflow-x-auto">
+            <table className="w-full min-w-[460px] text-left text-body">
+              <thead>
+                <tr className="border-y border-line bg-canvas text-label text-foreground-muted">
+                  <th className="px-card py-2 font-medium">Buyer</th>
+                  <th className="px-2 py-2 font-medium">Unit</th>
+                  <th className="px-2 py-2 text-right font-medium">Balance</th>
+                  <th className="px-2 py-2 font-medium">Due</th>
+                  <th className="px-card py-2 font-medium">State</th>
+                </tr>
+              </thead>
+              <tbody>
+                {openDemands.map((v) => (
+                  <tr key={v.id} className="border-b border-line last:border-b-0">
+                    <td className="px-card py-[10px] font-semibold">{v.buyer}</td>
+                    <td className="px-2 py-[10px] text-foreground-muted">{v.unit}</td>
+                    <td className="px-2 py-[10px] text-right tabular-nums">{inr(v.balance)}</td>
+                    <td className="px-2 py-[10px] text-foreground-muted">{fmtDay(v.dueOn)}</td>
+                    <td className="px-card py-[10px]">
+                      <Badge
+                        tone={
+                          v.status === 'Overdue'
+                            ? 'danger'
+                            : v.status === 'Partly paid'
+                              ? 'warning'
+                              : 'neutral'
+                        }
+                      >
+                        {v.status}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </Card>
       </div>
@@ -428,10 +520,8 @@ export default function CashFlowPage() {
       <Card>
         <div className="flex items-start justify-between">
           <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">
-              Profit & loss · FY 2026-27 to date
-            </div>
             <h2 className="text-heading">Profit & loss statement</h2>
+            <div className="mt-[3px] text-caption text-foreground-muted">FY 2026-27 to date</div>
           </div>
           <Button onClick={() => setStmt(true)}>
             <Download size={13} className="mr-2" /> Statement

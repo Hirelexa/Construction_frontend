@@ -41,7 +41,7 @@ function Panel({
     >
       <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
         <div className="min-w-0">
-          <h2 className="text-[17px] leading-[24px] font-semibold text-foreground-ink">{title}</h2>
+          <h2 className="text-heading text-foreground-ink">{title}</h2>
           {subtitle && <p className="mt-[2px] text-desc text-foreground-muted">{subtitle}</p>}
         </div>
         <button

@@ -13,6 +13,7 @@ import {
   Tabs,
   useToast,
   type Column,
+  type HeaderKpi,
 } from '@shared/components'
 import { useHeaderLine } from '@shared/layout/useHeaderLine'
 import { downloadCsv, downloadXlsx } from '../spreadsheet'
@@ -27,7 +28,13 @@ import { usePersistentState } from './usePersistentState'
 type DataListPageProps<T> = {
   entity: 'lead' | 'opportunity'
   title: string
+  /** page headline; defaults to the title */
+  headline?: string
   subtitle?: string
+  /** flip-counter figures in the page header */
+  kpis?: readonly HeaderKpi[]
+  /** summary cards shown between the header and the list */
+  overview?: ReactNode
   rows: readonly T[]
   rowKey: (row: T) => string
   tabs: readonly TabDef<T>[]
@@ -52,7 +59,10 @@ function parseFilters(raw: string | null): FilterState {
 export default function DataListPage<T>({
   entity,
   title,
+  headline,
   subtitle,
+  kpis,
+  overview,
   rows,
   rowKey,
   tabs,
@@ -134,7 +144,14 @@ export default function DataListPage<T>({
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow={headerLine} title={title} subtitle={subtitle} actions={headerActions} />
+      <PageHeader
+        eyebrow={headerLine}
+        title={headline ?? title}
+        subtitle={subtitle}
+        kpis={kpis}
+        actions={headerActions}
+      />
+      {overview}
 
       <Tabs
         label={`${title} tabs`}

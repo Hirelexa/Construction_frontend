@@ -1,4 +1,4 @@
-@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource/montserrat/700.css';
 @import '@fontsource-variable/inter';
 @import 'tailwindcss';
 @import './shared/styles/theme.css';

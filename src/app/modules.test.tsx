@@ -25,7 +25,9 @@ beforeEach(() => {
 describe('Inventory', () => {
   it('lists flats by status and toggles a flat open for booking', () => {
     renderAt('/inventory?unit=A-0904')
-    expect(screen.getByRole('heading', { name: 'Unit inventory' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: /open for booking across/ }),
+    ).toBeInTheDocument()
     const toggle = screen.getByRole('switch', { name: 'Open for booking' })
     expect(toggle).toBeChecked()
     fireEvent.click(toggle)
@@ -41,13 +43,15 @@ describe('Inventory', () => {
 })
 
 describe('Marketing', () => {
-  it('shows a card per channel with leads, spend and cost per lead', () => {
+  it('lists every channel with enquiries, bookings and cost per enquiry', () => {
     renderAt('/marketing')
-    expect(screen.getByRole('heading', { name: 'Channel performance' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: /costs .* per enquiry/ }),
+    ).toBeInTheDocument()
     const channels = screen.getByRole('region', { name: 'Channels' })
     expect(within(channels).getByText('Google Ads')).toBeInTheDocument()
     expect(within(channels).getByText('Hoardings')).toBeInTheDocument()
-    expect(within(channels).getAllByText('Per enquiry').length).toBeGreaterThan(5)
+    expect(within(channels).getAllByText(/per enquiry/).length).toBeGreaterThan(5)
   })
 
   it('adds spend through the drawer', () => {
@@ -66,7 +70,9 @@ describe('Marketing', () => {
 describe('Finance', () => {
   it('shows invoices with received and pending, and opens Record payment', () => {
     renderAt('/finance/invoices')
-    expect(screen.getByRole('heading', { name: 'Invoices & payments' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: /still to come in from/ }),
+    ).toBeInTheDocument()
     expect(screen.getByText('Outstanding')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Record payment/ }))
     expect(screen.getByRole('dialog', { name: 'Record payment' })).toBeInTheDocument()

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
-import { Bell, ChevronDown, LogOut, Palette, Search, User } from 'lucide-react'
+import { Bell, Check, ChevronDown, LogOut, Palette, Search, User } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import logo from '../../assets/bonsai-logo.png'
 import { Avatar, Input, MenuItem, Modal, Popover } from '../components'
@@ -147,48 +147,86 @@ const USER = {
   phone: '+91 98450 12345',
 }
 
+function Swatch({ colors }: { colors: readonly [string, string, string] }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="h-[18px] w-[18px] shrink-0 rounded-full ring-2 ring-white"
+      style={{
+        background: `conic-gradient(${colors[0]} 0 50%, ${colors[1]} 50% 80%, ${colors[2]} 80% 100%)`,
+      }}
+    />
+  )
+}
+
 /** Palette picker shown above the top bar while the brand colours are being decided. */
 function ThemeBar() {
   const palette = usePalette()
+  const current = PALETTES.find((p) => p.id === palette) ?? PALETTES[0]
+  const groups = [
+    { label: 'Light', items: PALETTES.filter((p) => p.tone === 'light') },
+    { label: 'Dark', items: PALETTES.filter((p) => p.tone === 'dark') },
+  ]
   return (
     <div className="relative z-40 border-b border-line bg-surface/80 backdrop-blur">
-      <div
-        role="group"
-        aria-label="Colour theme"
-        className="no-scroll mx-auto flex max-w-[1600px] items-center gap-2 overflow-x-auto px-4 py-[6px] sm:px-6 lg:px-8"
-      >
-        <span className="mr-1 flex shrink-0 items-center gap-[6px] text-caption font-medium text-foreground-muted">
+      <div className="mx-auto flex max-w-[1600px] items-center gap-2 px-4 py-[5px] sm:px-6 lg:px-8">
+        <span className="flex shrink-0 items-center gap-[6px] text-caption font-medium text-foreground-muted">
           <Palette size={14} aria-hidden="true" /> Colour theme
           <span className="rounded-full bg-neutral-soft px-[7px] py-[1px] text-tag font-normal">
             preview
           </span>
         </span>
-        {PALETTES.map((p) => {
-          const on = palette === p.id
-          return (
+        <Popover
+          className="max-h-[70vh] w-[min(380px,calc(100vw-32px))] overflow-y-auto p-[6px]"
+          trigger={({ open, toggle }) => (
             <button
-              key={p.id}
               type="button"
-              aria-pressed={on}
-              onClick={() => setPalette(p.id)}
-              className={cn(
-                'flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-[3px] pr-3 pl-[3px] text-caption font-medium transition-colors',
-                on
-                  ? 'bg-foreground-ink text-white'
-                  : 'bg-surface text-foreground-body ring-1 ring-line hover:ring-foreground-off',
-              )}
+              aria-label="Colour theme"
+              aria-haspopup="menu"
+              aria-expanded={open}
+              onClick={toggle}
+              className="flex min-w-0 cursor-pointer items-center gap-2 rounded-full bg-surface py-[3px] pr-2 pl-[3px] text-caption font-medium text-foreground-ink ring-1 ring-line transition-colors hover:ring-foreground-off"
             >
-              <span
-                aria-hidden="true"
-                className="h-[20px] w-[20px] rounded-full ring-2 ring-white"
-                style={{
-                  background: `conic-gradient(${p.swatch[0]} 0 50%, ${p.swatch[1]} 50% 80%, ${p.swatch[2]} 80% 100%)`,
-                }}
-              />
-              {p.name}
+              <Swatch colors={current.swatch} />
+              <span className="truncate">{current.name}</span>
+              <ChevronDown size={13} className="shrink-0 text-foreground-muted" />
             </button>
-          )
-        })}
+          )}
+        >
+          {(close) => (
+            <div role="menu" aria-label="Colour themes">
+              {groups.map((g) => (
+                <div key={g.label}>
+                  <div className="px-[10px] pt-[8px] pb-[4px] text-tag font-semibold text-foreground-muted">
+                    {g.label}
+                  </div>
+                  {g.items.map((p) => {
+                    const on = p.id === palette
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={on}
+                        onClick={() => (setPalette(p.id), close())}
+                        className={cn(
+                          'flex w-full cursor-pointer items-center gap-[10px] rounded-[8px] px-[10px] py-[7px] text-left text-body transition-colors hover:bg-hover',
+                          on ? 'font-semibold text-foreground-ink' : 'text-foreground-body',
+                        )}
+                      >
+                        <span className="flex w-[14px] shrink-0 justify-center">
+                          {on && <Check size={14} aria-hidden="true" />}
+                        </span>
+                        <Swatch colors={p.swatch} />
+                        <span className="min-w-0 flex-1">{p.name}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+        </Popover>
       </div>
     </div>
   )
@@ -411,7 +449,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[1600px] px-4 pt-6 pb-12 sm:px-6 sm:pt-8 lg:px-8">
+      <main className="mx-auto w-full max-w-[1600px] px-4 pt-5 pb-12 sm:px-6 sm:pt-6 lg:px-8">
         {children}
       </main>
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />

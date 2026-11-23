@@ -15,6 +15,8 @@ type Props = {
   matches: (u: Unit) => boolean
   selectedId: string
   onSelect: (id: string) => void
+  /** pointer moved onto a flat (id) or off the towers (null) */
+  onHover?: (id: string | null) => void
 }
 
 /** Depth of the building's roof and side wall, in px (oblique projection at 45°). */
@@ -46,10 +48,20 @@ const sideStyle: CSSProperties = {
  * Floor-by-floor tower elevations drawn as 3D buildings: the front face holds one lettered
  * window per flat (clickable), with a shaded roof and side wall for depth.
  */
-export default function ElevationGrid({ units, stats, matches, selectedId, onSelect }: Props) {
+export default function ElevationGrid({
+  units,
+  stats,
+  matches,
+  selectedId,
+  onSelect,
+  onHover,
+}: Props) {
   return (
     <>
-      <div className="thin-scroll flex items-stretch gap-6 overflow-x-auto px-1 pt-2 pb-3 xl:justify-around">
+      <div
+        className="thin-scroll flex items-stretch gap-6 overflow-x-auto px-1 pt-2 pb-3 xl:justify-around"
+        onMouseLeave={() => onHover?.(null)}
+      >
         {stats.map((t) => {
           const floors = Array.from({ length: t.floors }, (_, i) => t.floors - i)
           return (
@@ -114,6 +126,8 @@ export default function ElevationGrid({ units, stats, matches, selectedId, onSel
                                 aria-label={`${u.id} ${UNIT_STATUS_LABEL[u.status]}`}
                                 aria-pressed={u.id === selectedId}
                                 onClick={() => onSelect(u.id)}
+                                onMouseEnter={() => onHover?.(u.id)}
+                                onFocus={() => onHover?.(u.id)}
                                 className={cn(
                                   'flex h-[22px] w-[24px] cursor-pointer items-center justify-center rounded-[4px] text-[10px] font-semibold',
                                   'shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_0_rgb(16_40_34/0.08)] transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-[0_3px_6px_-2px_rgb(16_40_34/0.35)]',
