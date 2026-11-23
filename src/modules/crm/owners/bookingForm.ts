@@ -1,9 +1,21 @@
+import type {
+  ApplicantBody,
+  BookableUnit,
+  BookingDraft,
+  LeadPick,
+  NewBookingBody,
+  PaymentMode,
+  PossibleMatch,
+  RelationType,
+} from './api'
+
 /**
- * The "New booking" form: its state, its rules and its cost sheet arithmetic. Nothing here talks to
- * the server, so every rule can be tested on its own.
+ * The "New booking" form: its state, its rules, its cost sheet arithmetic and the request it
+ * becomes. Nothing here talks to the server, so every rule can be tested on its own.
  *
- * The server owns the price. The cost sheet on screen is a preview that is sent as a discount plus
- * charge lines, so the server's agreement value equals the grand total shown here.
+ * The server owns the price. The cost sheet on screen is only a preview: the request carries the
+ * unit cost, the GST rate and the parking, and the server works out the discount, the charge lines
+ * and the agreement value itself.
  */
 
 export const STEPS = [
@@ -20,6 +32,21 @@ export const SALUTATIONS = ['Mr', 'Mrs', 'Ms', 'Dr'] as const
 export const RELATIONS = ['Son of', 'Daughter of', 'Wife of', 'Husband of'] as const
 export const PARKING_TYPES = ['No parking', 'Open parking', 'Covered parking'] as const
 export const PAYMENT_MODES = ['CHEQUE', 'NEFT / RTGS', 'UPI', 'DEMAND DRAFT', 'CASH'] as const
+
+/** What the screen's choices are called on the wire. */
+export const RELATION_WIRE: Record<string, RelationType> = {
+  'Son of': 'son_of',
+  'Daughter of': 'daughter_of',
+  'Wife of': 'wife_of',
+  'Husband of': 'husband_of',
+}
+export const MODE_WIRE: Record<(typeof PAYMENT_MODES)[number], PaymentMode> = {
+  CHEQUE: 'cheque',
+  'NEFT / RTGS': 'bank_transfer',
+  UPI: 'upi',
+  'DEMAND DRAFT': 'demand_draft',
+  CASH: 'cash',
+}
 
 /** What the booking amount is checked against: the share of the grand total due as AOS. */
 export const AOS_SHARE = 0.2
@@ -41,6 +68,8 @@ export type Applicant = {
   city: string
   state: string
   postalCode: string
+  /** An existing customer chosen from the matches: the request then sends this id, not the details. */
+  customerId?: string
 }
 
 export type BookingForm = {
@@ -204,17 +233,185 @@ export function normalizeMobile(text: string): string | null {
   return m ? `+91${m[1]}` : null
 }
 
-export type ChargeLine = { name: string; amount: string }
+/** What the signed-in role may save through the booking request. */
+export type Abilities = {
+  /** `owners:edit`: the applicants (customers and buyers) and the corpus fund and caution deposit. */
+  applicants: boolean
+  /** `finance:payments`: the booking amount recorded as a receipt, with its mode and reference. */
+  payments: boolean
+}
 
-/** The discount and charge lines that make the server's agreement value equal the grand total. */
-export function priceInputs(f: BookingForm): { discount: string; lines: ChargeLine[] } {
+export const ALL_ABILITIES: Abilities = { applicants: true, payments: true }
+
+const text = (v: string): string | undefined => v.trim() || undefined
+
+function applicantBody(a: Applicant): ApplicantBody {
+  const full_name = a.fullName.trim()
+  // An existing customer is used as it is: nothing else about the person is sent.
+  if (a.customerId) return { full_name, customer_id: a.customerId }
+  const aadhaar = a.aadhaar.replace(/\s/g, '')
+  return {
+    full_name,
+    salutation: text(a.salutation),
+    relation_type: RELATION_WIRE[a.relation],
+    relative_name: text(a.relativeName),
+    date_of_birth: text(a.dob),
+    pan: text(a.pan.toUpperCase()),
+    // Only the last four digits ever leave the form.
+    aadhaar_last4: aadhaar.length === 12 ? aadhaar.slice(-4) : undefined,
+    phone: normalizeMobile(a.mobile) ?? undefined,
+    email: text(a.email),
+    address_line: text(a.address.slice(0, 300)),
+    landmark: text(a.landmark),
+    city: text(a.city),
+    state: text(a.state),
+    postal_code: text(a.postalCode),
+  }
+}
+
+/**
+ * The one request that makes the booking. The server works out the discount, GST and totals, saves
+ * the buyers and deposits and records the payment. A section the role may not save is left out:
+ * without `owners:edit` there are no applicants or deposits, and without `finance:payments` the
+ * booking amount goes as the token amount instead of a payment.
+ */
+export function bookingRequest(f: BookingForm, can: Abilities = ALL_ABILITIES): NewBookingBody {
   const c = costSheet(f)
-  const discount = Math.max(0, round2(num(f.listPrice) - c.unitCost))
-  const lines: ChargeLine[] = []
-  if (c.parking > 0)
-    lines.push({ name: `Car parking (${f.parking.toLowerCase()})`, amount: wire(c.parking) })
-  if (c.gst > 0) lines.push({ name: `GST (${f.gstRate.trim()}%)`, amount: wire(c.gst) })
-  return { discount: wire(discount), lines }
+  const body: NewBookingBody = { unit_id: f.unitId, lead_id: f.leadId }
+  if (f.bookedOn) body.booked_on = f.bookedOn
+
+  if (can.applicants) {
+    body.applicants = (f.second ? f.applicants : [f.applicants[0]]).map(applicantBody)
+  }
+
+  body.cost = { unit_cost: wire(c.unitCost), gst_rate: wire(num(f.gstRate)) }
+  if (f.parking !== PARKING_TYPES[0]) {
+    body.cost.parking = {
+      type: f.parking === PARKING_TYPES[2] ? 'covered' : 'open',
+      slots: Number(f.slots) || 1,
+      amount: wire(c.parking),
+    }
+  }
+  if (can.applicants) {
+    if (c.corpusFund > 0) body.cost.corpus_fund = wire(c.corpusFund)
+    if (c.cautionDeposit > 0) body.cost.caution_deposit = wire(c.cautionDeposit)
+  }
+
+  const amount = num(f.amount)
+  if (amount > 0) {
+    if (!can.payments) {
+      body.token_amount = wire(amount)
+    } else {
+      const mode = MODE_WIRE[f.mode as (typeof PAYMENT_MODES)[number]] ?? 'cash'
+      body.payment = { amount: wire(amount), mode, received_on: f.paymentDate }
+      if (mode !== 'cash') {
+        body.payment.reference = text(f.chequeNo)
+        body.payment.drawee_bank = text(f.bank)
+      }
+      if (mode === 'cheque' || mode === 'demand_draft') body.payment.instrument_date = f.paymentDate
+    }
+  }
+
+  body.terms = { accepted: f.accepted, signed: f.signed, notes: text(f.notes) }
+  return body
+}
+
+/**
+ * The applicant a matching customer belongs to: the one with the same phone or email, otherwise the
+ * first one that has not chosen a customer yet.
+ */
+export function applicantFor(f: BookingForm, match: PossibleMatch): 0 | 1 | null {
+  const people: (0 | 1)[] = f.second ? [0, 1] : [0]
+  const same = (i: 0 | 1) => {
+    const a = f.applicants[i]
+    const email = a.email.trim().toLowerCase()
+    return (
+      (match.phone !== null && normalizeMobile(a.mobile) === match.phone) ||
+      (match.email !== null && email !== '' && email === match.email.toLowerCase())
+    )
+  }
+  return (
+    people.find((i) => !f.applicants[i].customerId && same(i)) ??
+    people.find((i) => !f.applicants[i].customerId) ??
+    null
+  )
+}
+
+// --- drafts ------------------------------------------------------------------------------------
+// The server keeps one draft per person and project. It stores `form` as it is sent, apart from
+// PAN and Aadhaar keys, which it removes; the form never sends them in the first place.
+
+const DRAFT_VERSION = 1
+
+/** What goes in the draft's `form`: the fields and the lead and unit rows shown on step one. */
+export function draftPayload(
+  f: BookingForm,
+  lead: LeadPick | null,
+  unit: BookableUnit | null,
+): Record<string, unknown> {
+  const applicants = f.applicants.map((a) => {
+    const kept: Partial<Applicant> = { ...a }
+    delete kept.pan
+    delete kept.aadhaar
+    return kept
+  })
+  return { version: DRAFT_VERSION, fields: { ...f, applicants }, lead, unit }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** Copies the keys of `blank` that `from` holds with the same type, so a stale shape cannot leak in. */
+function pick<T extends object>(blank: T, from: unknown): T {
+  const out: Record<string, unknown> = { ...(blank as Record<string, unknown>) }
+  if (isRecord(from)) {
+    for (const [key, value] of Object.entries(blank)) {
+      if (typeof from[key] === typeof value) out[key] = from[key]
+    }
+  }
+  return out as T
+}
+
+/**
+ * A saved draft as form state. A draft in a shape this screen did not save (or none of its fields)
+ * still gives back its lead and unit, so the held unit is not lost.
+ */
+export function readDraft(
+  draft: BookingDraft,
+  projectId: string,
+): { form: BookingForm; lead: LeadPick | null; unit: BookableUnit | null } {
+  const { form: stored } = draft
+  const fields = isRecord(stored.fields) ? stored.fields : {}
+  const rows = fields.applicants
+  if (stored.version !== DRAFT_VERSION || !Array.isArray(rows) || rows.length !== 2) {
+    const form = emptyForm(projectId)
+    return {
+      form: { ...form, leadId: draft.lead_id ?? '', unitId: draft.unit_id ?? '' },
+      lead: null,
+      unit: null,
+    }
+  }
+  const form: BookingForm = {
+    ...pick(emptyForm(projectId), fields),
+    applicants: rows.map((row) => {
+      const a = pick(emptyApplicant(), row)
+      const customerId = isRecord(row) && typeof row.customerId === 'string' ? row.customerId : ''
+      // PAN and Aadhaar are never kept: they are asked for again.
+      return { ...a, pan: '', aadhaar: '', ...(customerId ? { customerId } : {}) }
+    }) as BookingForm['applicants'],
+    leadId: draft.lead_id ?? '',
+    unitId: draft.unit_id ?? '',
+    projectId,
+  }
+  if (!(PAYMENT_MODES as readonly string[]).includes(form.mode)) form.mode = PAYMENT_MODES[0]
+  if (!(PARKING_TYPES as readonly string[]).includes(form.parking)) form.parking = PARKING_TYPES[0]
+  const row = (value: unknown, id: string) =>
+    isRecord(value) && value.id === id ? (value as unknown) : null
+  return {
+    form,
+    lead: row(stored.lead, form.leadId) as LeadPick | null,
+    unit: row(stored.unit, form.unitId) as BookableUnit | null,
+  }
 }
 
 // --- rules -------------------------------------------------------------------------------------
@@ -240,18 +437,21 @@ export function applicantErrors(a: Applicant, required: boolean): Errors {
 }
 
 /** Problems per step. A step with no entry is complete. */
-export function validate(f: BookingForm): Record<StepId, Errors> {
+export function validate(f: BookingForm, can: Abilities = ALL_ABILITIES): Record<StepId, Errors> {
   const lead: Errors = {}
   if (!f.projectId) lead.projectId = 'Select a project'
   if (!f.leadId) lead.leadId = 'Select a lead'
   if (!f.unitId) lead.unitId = 'Select a unit'
 
+  // Without `owners:edit` no applicant is sent (the buyer is the lead), so none is checked.
   const applicants: Errors = {}
-  const first = applicantErrors(f.applicants[0], true)
-  for (const [k, v] of Object.entries(first)) applicants[`a0.${k}`] = v
-  if (f.second) {
-    for (const [k, v] of Object.entries(applicantErrors(f.applicants[1], false))) {
-      applicants[`a1.${k}`] = v
+  if (can.applicants) {
+    const first = applicantErrors(f.applicants[0], true)
+    for (const [k, v] of Object.entries(first)) applicants[`a0.${k}`] = v
+    if (f.second) {
+      for (const [k, v] of Object.entries(applicantErrors(f.applicants[1], false))) {
+        applicants[`a1.${k}`] = v
+      }
     }
   }
 
@@ -261,13 +461,19 @@ export function validate(f: BookingForm): Record<StepId, Errors> {
   else if (list > 0 && num(f.unitCost) > list) {
     cost.unitCost = 'The unit cost cannot be more than the unit’s listed price'
   }
-  for (const key of ['unitCost', 'parkingAmount', 'corpusFund', 'cautionDeposit'] as const) {
+  // The deposits are only sent (and only shown) with `owners:edit`.
+  const amounts = can.applicants
+    ? (['unitCost', 'parkingAmount', 'corpusFund', 'cautionDeposit'] as const)
+    : (['unitCost', 'parkingAmount'] as const)
+  for (const key of amounts) {
     if (!isAmount(f[key])) cost[key] = 'Enter an amount'
   }
-  if (f.parking !== PARKING_TYPES[0] && num(f.parkingAmount) <= 0) {
-    cost.parkingAmount = 'Enter the parking amount'
+  if (f.parking !== PARKING_TYPES[0]) {
+    if (num(f.parkingAmount) <= 0) cost.parkingAmount = 'Enter the parking amount'
+    const slots = Number(f.slots)
+    if (!Number.isInteger(slots) || slots < 1 || slots > 20) cost.slots = 'Enter 1 to 20 slots'
   }
-  if (!/^\d+(\.\d+)?$/.test(f.gstRate.trim()) || num(f.gstRate) > 100) {
+  if (!/^\d+(\.\d{1,2})?$/.test(f.gstRate.trim()) || num(f.gstRate) > 100) {
     cost.gstRate = 'Enter a rate from 0 to 100'
   }
 
@@ -275,6 +481,27 @@ export function validate(f: BookingForm): Record<StepId, Errors> {
   if (!isAmount(f.amount)) payment.amount = 'Enter an amount'
   else if (num(f.amount) > costSheet(f).grandTotal && costSheet(f).grandTotal > 0) {
     payment.amount = 'The booking amount cannot be more than the grand total'
+  }
+  // The payment is recorded as a receipt, so it needs what a receipt needs. With no amount there is
+  // no payment, and nothing more is asked.
+  if (can.payments && isAmount(f.amount) && num(f.amount) > 0) {
+    const mode = f.mode
+    if (mode !== 'CASH' && !f.chequeNo.trim()) {
+      payment.chequeNo =
+        mode === 'CHEQUE'
+          ? 'Enter the cheque number'
+          : mode === 'DEMAND DRAFT'
+            ? 'Enter the demand draft number'
+            : 'Enter the reference number (UTR or transaction id)'
+    }
+    if (!f.paymentDate) {
+      payment.paymentDate =
+        mode === 'CHEQUE'
+          ? 'Enter the date on the cheque'
+          : mode === 'DEMAND DRAFT'
+            ? 'Enter the date on the demand draft'
+            : 'Enter the payment date'
+    }
   }
 
   const review: Errors = {}

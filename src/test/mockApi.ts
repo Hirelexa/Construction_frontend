@@ -38,10 +38,13 @@ export function mockApi(routes: Record<string, Handler> = {}) {
     const handler = match[1]
     const reply = typeof handler === 'function' ? await handler(init) : handler
     const status = reply.status ?? 200
-    return new Response(status === 204 ? null : JSON.stringify(reply.body ?? {}), {
-      status,
-      headers: { 'Content-Type': 'application/json', ...reply.headers },
-    })
+    return new Response(
+      status === 204 ? null : JSON.stringify(reply.body === undefined ? {} : reply.body),
+      {
+        status,
+        headers: { 'Content-Type': 'application/json', ...reply.headers },
+      },
+    )
   })
   vi.stubGlobal('fetch', fetchMock)
   return { calls, fetchMock }

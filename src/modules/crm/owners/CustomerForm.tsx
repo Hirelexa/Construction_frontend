@@ -13,7 +13,8 @@ import {
   type PanOwner,
   type PossibleMatch,
 } from './api'
-import { KYC_LABEL, KYC_TONE } from './labels'
+import { OptionSelect } from './controls'
+import { KYC_LABEL, KYC_TONE, RELATION_LABEL } from './labels'
 
 type Mode = { kind: 'create' } | { kind: 'edit'; customer: Customer }
 
@@ -26,7 +27,10 @@ type Props = {
 }
 
 const FIELDS = [
+  ['salutation', 'Salutation', 'text'],
   ['full_name', 'Full name', 'text'],
+  ['relation_type', 'Relation', 'relation'],
+  ['relative_name', 'Relative’s name', 'text'],
   ['phone', 'Phone', 'tel'],
   ['email', 'Email', 'email'],
   ['alternate_phone', 'Alternate phone', 'tel'],
@@ -34,6 +38,7 @@ const FIELDS = [
   ['pan', 'PAN', 'text'],
   ['aadhaar_last4', 'Aadhaar (last 4 digits)', 'text'],
   ['address_line', 'Address', 'text'],
+  ['landmark', 'Landmark', 'text'],
   ['city', 'City', 'text'],
   ['state', 'State', 'text'],
   ['postal_code', 'Postal code', 'text'],
@@ -43,7 +48,10 @@ type Key = (typeof FIELDS)[number][0]
 type Values = Record<Key, string>
 
 const initial = (c?: Customer): Values => ({
+  salutation: c?.salutation ?? '',
   full_name: c?.full_name ?? '',
+  relation_type: c?.relation_type ?? '',
+  relative_name: c?.relative_name ?? '',
   phone: c?.phone ?? '',
   email: c?.email ?? '',
   alternate_phone: c?.alternate_phone ?? '',
@@ -52,6 +60,7 @@ const initial = (c?: Customer): Values => ({
   pan: '',
   aadhaar_last4: c?.aadhaar_last4 ?? '',
   address_line: c?.address_line ?? '',
+  landmark: c?.landmark ?? '',
   city: c?.city ?? '',
   state: c?.state ?? '',
   postal_code: c?.postal_code ?? '',
@@ -135,17 +144,37 @@ export default function CustomerForm({ mode, onCancel, onSaved, onPick }: Props)
         {FIELDS.map(([k, label, type]) => (
           <div key={k} className={k === 'address_line' ? 'sm:col-span-2' : undefined}>
             <FormField label={label} required={k === 'full_name'}>
-              <Input
-                type={type}
-                value={values[k]}
-                maxLength={k === 'pan' ? 10 : k === 'aadhaar_last4' ? 4 : undefined}
-                placeholder={
-                  k === 'pan' && existing?.pan_last4
-                    ? `••••••${existing.pan_last4} · type a new PAN to change it`
-                    : undefined
-                }
-                onChange={(e) => set(k, e.target.value)}
-              />
+              {type === 'relation' ? (
+                <OptionSelect
+                  label={label}
+                  value={values[k]}
+                  onChange={(v) => set(k, v)}
+                  options={[
+                    { id: '', label: '—' },
+                    ...Object.entries(RELATION_LABEL).map(([id, text]) => ({ id, label: text })),
+                  ]}
+                />
+              ) : (
+                <Input
+                  type={type}
+                  value={values[k]}
+                  maxLength={
+                    k === 'pan'
+                      ? 10
+                      : k === 'aadhaar_last4'
+                        ? 4
+                        : k === 'salutation'
+                          ? 10
+                          : undefined
+                  }
+                  placeholder={
+                    k === 'pan' && existing?.pan_last4
+                      ? `••••••${existing.pan_last4} · type a new PAN to change it`
+                      : undefined
+                  }
+                  onChange={(e) => set(k, e.target.value)}
+                />
+              )}
             </FormField>
           </div>
         ))}

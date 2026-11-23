@@ -23,6 +23,7 @@ const EXTENDED = {
   loan_sanctioned_amount: '5000000.00',
   corpus_fund: '100000.00',
   maintenance_deposit: '50000.00',
+  caution_deposit: '25000.00',
   relationship_manager_id: null,
   relationship_manager: 'Meena S',
   possession_date: '2028-12-01',
@@ -76,12 +77,16 @@ const ownerDetails = (extended: boolean) => ({
 
 const customer = (over: Record<string, unknown> = {}) => ({
   id: 'c1',
+  salutation: 'Ms',
   full_name: 'Asha Rao',
+  relation_type: 'daughter_of',
+  relative_name: 'Mohan Rao',
   email: 'asha@example.com',
   phone: '+919876543210',
   alternate_phone: null,
   date_of_birth: '1985-04-02',
   address_line: '12 MG Road',
+  landmark: 'Near the park',
   city: 'Pune',
   state: 'MH',
   postal_code: '411001',
@@ -249,6 +254,8 @@ describe('Owners bookings', () => {
     expect(await screen.findByRole('columnheader', { name: 'Stamp duty' })).toBeInTheDocument()
     expect(screen.getByText(/Extended fields/)).toBeInTheDocument()
     expect(screen.getByText('₹4,05,000')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Caution deposit' })).toBeInTheDocument()
+    expect(screen.getByText('₹25,000')).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Lead source' })).toBeInTheDocument()
     expect(screen.getByText('Google Ads')).toBeInTheDocument()
     expect(screen.getByText(/home loans sanctioned/)).toHaveTextContent('1 home loans sanctioned')
@@ -319,6 +326,32 @@ describe('Owners bookings', () => {
     expect(await screen.findByText('Details saved')).toBeInTheDocument()
     expect(bodyOf(callsTo(calls, `${P}/bookings/b1/details`, 'PATCH')[0])).toEqual({
       agreement_no: 'AG-18',
+      version: 2,
+    })
+  })
+
+  it('shows the caution deposit and saves a change to it', async () => {
+    signInWith(['owners:view', 'owners:view_extended', 'owners:edit'])
+    const { calls } = mockApi(
+      routes(true, {
+        [`${P}/bookings/b1/details`]: {
+          body: { ...EXTENDED, caution_deposit: '30000.00', version: 3 },
+        },
+      }),
+    )
+    renderAt('/owners/bookings?booking=b1')
+    const drawer = await screen.findByRole('dialog', { name: 'Booking #1001 · Asha Rao' })
+    expect(within(drawer).getByText('Caution deposit').nextElementSibling).toHaveTextContent(
+      '₹25,000',
+    )
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Edit details' }))
+    fireEvent.change(within(drawer).getByLabelText('Caution deposit (₹)'), {
+      target: { value: '30,000' },
+    })
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save details' }))
+    expect(await screen.findByText('Details saved')).toBeInTheDocument()
+    expect(bodyOf(callsTo(calls, `${P}/bookings/b1/details`, 'PATCH')[0])).toEqual({
+      caution_deposit: '30000',
       version: 2,
     })
   })
@@ -473,7 +506,39 @@ describe('New booking', () => {
     carpet_area: '1100.00',
     price: '9500000.00',
   }
-  const bookingRoutes = (post: Routes[string]): Routes =>
+  const DRAFTS = `${P}/booking-drafts/mine`
+  const TODAY = new Date().toISOString().slice(0, 10)
+  const EVERYTHING = ['owners:view', 'owners:edit', 'inventory:book', 'finance:payments']
+
+  /** The server's draft, as far as the screen can tell: PUT keeps it (and holds the unit). */
+  type Store = { draft: Record<string, unknown> | null }
+  const draftRoute =
+    (store: Store): Routes[string] =>
+    (init) => {
+      const method = init.method ?? 'GET'
+      if (method === 'PUT') {
+        store.draft = {
+          ...(JSON.parse(String(init.body)) as object),
+          unit_held: true,
+          hold_expires_at: '2026-11-24T10:00:00Z',
+          updated_at: '2026-11-23T10:00:00Z',
+        }
+        return { body: store.draft }
+      }
+      if (method === 'DELETE') {
+        store.draft = null
+        return { status: 204 }
+      }
+      return { body: store.draft }
+    }
+  /** A booking is made: the server removes the person's draft with it. */
+  const madeBy =
+    (store: Store, booking_number: string | number = 'BK-000002') =>
+    () => {
+      store.draft = null
+      return { status: 201, body: { id: 'b2', booking_number } }
+    }
+  const bookingRoutes = (post: Routes[string], store: Store = { draft: null }): Routes =>
     routes(false, {
       [`${P}/leads?limit=50`]: { body: { items: [lead], next_cursor: null } },
       [`${P}/units?status=open&limit=200`]: {
@@ -481,22 +546,22 @@ describe('New booking', () => {
       },
       [`${P}/bookings`]: post,
       [`${P}/bookings/b2/owner-details`]: { body: ownerDetails(false) },
-      '/customers': { status: 201, body: customer({ id: 'c9', full_name: 'Meera Iyer' }) },
-      [`${P}/bookings/b2/parties`]: { body: [] },
-      [`${P}/bookings/b2/details`]: { body: { ...EXTENDED, version: 1 } },
-      [`${P}/units/transitions`]: {
-        body: { action: 'hold', changed: 1, skipped: 0, changed_units: [], skipped_units: [] },
-      },
+      [DRAFTS]: draftRoute(store),
     })
 
   const open = async () => {
     fireEvent.click(await screen.findByRole('button', { name: /Add booking/ }))
-    return screen.findByRole('dialog', { name: 'New booking' })
+    // The form opens once the server has said whether there is a saved draft.
+    await screen.findByRole('navigation', { name: 'Booking steps' })
+    return screen.getByRole('dialog', { name: 'New booking' })
   }
   const next = (modal: HTMLElement) =>
     fireEvent.click(within(modal).getByRole('button', { name: /Next/ }))
   const submit = (modal: HTMLElement) =>
     fireEvent.click(within(modal).getByRole('button', { name: /Submit booking/ }))
+  const type = (modal: HTMLElement, label: string | RegExp, value: string) =>
+    fireEvent.change(within(modal).getByLabelText(label), { target: { value } })
+  const posts = (calls: Call[]) => callsTo(calls, `${P}/bookings`, 'POST')
 
   /** Step 1: pick the lead and the unit. */
   const pickLeadAndUnit = async (modal: HTMLElement) => {
@@ -506,18 +571,21 @@ describe('New booking', () => {
       target: { value: 'u9' },
     })
   }
-  /** Walk to the review step, with a booking amount, and tick the terms. */
-  const fillToReview = async (modal: HTMLElement) => {
+  /**
+   * Walk to the review step with a corpus fund and a booking amount, and tick the terms. A role
+   * without a permission does not see that part of the form.
+   */
+  const fillToReview = async (
+    modal: HTMLElement,
+    { deposit = true, reference = true }: { deposit?: boolean; reference?: boolean } = {},
+  ) => {
     await pickLeadAndUnit(modal)
     next(modal)
     next(modal)
-    fireEvent.change(within(modal).getByLabelText('Corpus fund (₹)'), {
-      target: { value: '50000' },
-    })
+    if (deposit) type(modal, 'Corpus fund (₹)', '50000')
     next(modal)
-    fireEvent.change(within(modal).getByLabelText('Booking amount (₹)'), {
-      target: { value: '100000' },
-    })
+    type(modal, 'Booking amount (₹)', '100000')
+    if (reference) type(modal, /^Cheque no\./, '123456')
     next(modal)
     fireEvent.click(within(modal).getByLabelText(/has read and accepted the terms/))
   }
@@ -531,8 +599,8 @@ describe('New booking', () => {
   })
 
   it('walks the five steps with the lead filled in and the cost sheet worked out', async () => {
-    signInWith(['owners:view', 'inventory:book'])
-    mockApi(bookingRoutes({ status: 201, body: { id: 'b2', booking_number: 1002 } }))
+    signInWith(EVERYTHING)
+    mockApi(bookingRoutes(madeBy({ draft: null })))
     renderAt('/owners/bookings')
     const modal = await open()
     expect(
@@ -586,47 +654,122 @@ describe('New booking', () => {
     expect(within(modal).getByText('Balance to be paid for AOS').parentElement).toHaveTextContent(
       '₹18,95,000',
     )
+    // The mode, reference, bank and date are saved now, so nothing says they are not.
+    expect(within(modal).getByRole('combobox', { name: 'Mode' })).toBeInTheDocument()
+    expect(within(modal).queryByText(/not stored yet/)).toBeNull()
     next(modal)
     expect(within(modal).getByText('B-0502')).toBeInTheDocument()
     expect(within(modal).getByText('Terms & conditions')).toBeInTheDocument()
+    expect(within(modal).queryByText(/not stored yet/)).toBeNull()
     expect(within(modal).queryByRole('button', { name: /Next/ })).toBeNull()
   })
 
-  it('makes the booking, saves the applicants and opens it', async () => {
-    signInWith(['owners:view', 'owners:edit', 'inventory:book'])
-    const { calls } = mockApi(
-      bookingRoutes({ status: 201, body: { id: 'b2', booking_number: 1002 } }),
-    )
+  it('makes the booking, its buyers, deposits and receipt with one request, and opens it', async () => {
+    signInWith(EVERYTHING)
+    const { calls } = mockApi(bookingRoutes(madeBy({ draft: null })))
     renderAt('/owners/bookings')
     const modal = await open()
-    await fillToReview(modal)
+    await pickLeadAndUnit(modal)
+    next(modal)
+    const first = within(modal).getByRole('region', { name: 'Applicant 01' })
+    fireEvent.change(within(first).getByRole('combobox', { name: 'Salutation' }), {
+      target: { value: 'Ms' },
+    })
+    fireEvent.change(within(first).getByRole('combobox', { name: 'Relation' }), {
+      target: { value: 'Daughter of' },
+    })
+    type(first, 'Son/Daughter/Wife of (name)', 'Ravi Iyer')
+    type(first, 'Date of birth', '1990-05-01')
+    type(first, 'PAN', 'abcde1234f')
+    type(first, 'Aadhaar no.', '123456789012')
+    type(first, /^Mobile/, '98111 22233')
+    type(first, 'Landmark', 'Near the park')
+    type(first, 'Correspondence address', '12 MG Road')
+    type(first, 'City', 'Pune')
+    type(first, 'State', 'MH')
+    type(first, 'Postal code', '411001')
+    fireEvent.click(within(modal).getByRole('switch', { name: /Applicant 02/ }))
+    const second = within(modal).getByRole('region', { name: 'Applicant 02' })
+    type(second, /^Full name/, 'Karan Iyer')
+    fireEvent.change(within(second).getByRole('combobox', { name: 'Relation' }), {
+      target: { value: 'Husband of' },
+    })
+    next(modal)
+    fireEvent.change(within(modal).getByRole('combobox', { name: 'Car parking' }), {
+      target: { value: 'Covered parking' },
+    })
+    type(modal, 'Slots', '2')
+    type(modal, /^Parking amount/, '200000')
+    type(modal, 'Corpus fund (₹)', '50000')
+    type(modal, 'Caution deposit (₹)', '25000')
+    next(modal)
+    type(modal, 'Booking amount (₹)', '100000')
+    fireEvent.change(within(modal).getByRole('combobox', { name: 'Mode' }), {
+      target: { value: 'CHEQUE' },
+    })
+    type(modal, /^Cheque no\./, '123456')
+    type(modal, 'Bank', 'HDFC Bank')
+    type(modal, /^Payment date/, '2026-11-19')
+    next(modal)
+    fireEvent.click(within(modal).getByLabelText(/has read and accepted the terms/))
+    fireEvent.click(within(modal).getByLabelText(/Form signed by the applicant/))
+    type(modal, 'Internal notes', 'Wants an east view')
     submit(modal)
-    expect(await screen.findByText(/Booking #1002 created/)).toBeInTheDocument()
+    expect(await screen.findByText('Booking BK-000002 created')).toBeInTheDocument()
 
-    const [post] = callsTo(calls, `${P}/bookings`, 'POST')
-    expect(bodyOf(post)).toEqual({
+    // One request, with every part of the form in it and nothing the server works out.
+    expect(posts(calls)).toHaveLength(1)
+    expect(bodyOf(posts(calls)[0])).toEqual({
       unit_id: 'u9',
       lead_id: 'l1',
-      token_amount: '100000',
-      booked_on: new Date().toISOString().slice(0, 10),
-      charge_lines: [{ name: 'GST (5%)', amount: '475000.00' }],
+      booked_on: TODAY,
+      applicants: [
+        {
+          full_name: 'Meera Iyer',
+          salutation: 'Ms',
+          relation_type: 'daughter_of',
+          relative_name: 'Ravi Iyer',
+          date_of_birth: '1990-05-01',
+          pan: 'ABCDE1234F',
+          aadhaar_last4: '9012',
+          phone: '+919811122233',
+          email: 'meera@example.com',
+          address_line: '12 MG Road',
+          landmark: 'Near the park',
+          city: 'Pune',
+          state: 'MH',
+          postal_code: '411001',
+        },
+        { full_name: 'Karan Iyer', relation_type: 'husband_of' },
+      ],
+      cost: {
+        unit_cost: '9500000.00',
+        gst_rate: '5.00',
+        parking: { type: 'covered', slots: 2, amount: '200000.00' },
+        corpus_fund: '50000.00',
+        caution_deposit: '25000.00',
+      },
+      payment: {
+        amount: '100000.00',
+        mode: 'cheque',
+        reference: '123456',
+        instrument_date: '2026-11-19',
+        received_on: '2026-11-19',
+        drawee_bank: 'HDFC Bank',
+      },
+      terms: { accepted: true, signed: true, notes: 'Wants an east view' },
     })
-    expect(headerOf(post, 'Idempotency-Key')).toMatch(/^[0-9a-f]{32}$/)
+    expect(headerOf(posts(calls)[0], 'Idempotency-Key')).toMatch(/^[0-9a-f]{32}$/)
+    expect(String(posts(calls)[0].init.body)).not.toMatch(/discount|charge_lines|token_amount/)
+    expect(String(posts(calls)[0].init.body)).not.toContain('123456789012')
+    // The booking made the customers, buyers and details itself: no other call for them.
+    expect(callsTo(calls, '/customers', 'POST')).toHaveLength(0)
+    expect(
+      calls.filter((c) => /\/customers/.test(c.url) && (c.init.method ?? 'GET') !== 'GET'),
+    ).toEqual([])
+    expect(calls.filter((c) => /\/(parties|details)$/.test(c.url))).toHaveLength(0)
+    expect(callsTo(calls, `${P}/units/transitions`, 'POST')).toHaveLength(0)
 
-    expect(bodyOf(callsTo(calls, '/customers', 'POST')[0])).toMatchObject({
-      full_name: 'Meera Iyer',
-      phone: '+919811122233',
-      email: 'meera@example.com',
-      source_lead_id: 'l1',
-    })
-    expect(bodyOf(callsTo(calls, `${P}/bookings/b2/parties`, 'PUT')[0])).toEqual({
-      parties: [{ customer_id: 'c9', role: 'primary', share_percent: '100.00' }],
-    })
-    expect(bodyOf(callsTo(calls, `${P}/bookings/b2/details`, 'PATCH')[0])).toEqual({
-      corpus_fund: '50000.00',
-      maintenance_deposit: '0.00',
-      version: 0,
-    })
     // The booking is opened and the list is loaded again.
     expect(
       await screen.findByRole('dialog', { name: /Booking #1001/ }, { timeout: 3000 }),
@@ -634,11 +777,19 @@ describe('New booking', () => {
     expect(callsTo(calls, BOOKINGS).length).toBeGreaterThanOrEqual(2)
   })
 
-  it('sends a lowered unit cost as a discount and parking as a charge line', async () => {
-    signInWith(['owners:view', 'inventory:book'])
-    const { calls } = mockApi(
-      bookingRoutes({ status: 201, body: { id: 'b2', booking_number: 1002 } }),
-    )
+  it('shows a numeric booking number the old way', async () => {
+    signInWith(EVERYTHING)
+    mockApi(bookingRoutes(madeBy({ draft: null }, 1002)))
+    renderAt('/owners/bookings')
+    const modal = await open()
+    await fillToReview(modal)
+    submit(modal)
+    expect(await screen.findByText('Booking #1002 created')).toBeInTheDocument()
+  })
+
+  it('sends a lowered unit cost and the parking as they are, and no discount or charge lines', async () => {
+    signInWith(EVERYTHING)
+    const { calls } = mockApi(bookingRoutes(madeBy({ draft: null })))
     renderAt('/owners/bookings')
     const modal = await open()
     await pickLeadAndUnit(modal)
@@ -658,14 +809,17 @@ describe('New booking', () => {
     next(modal)
     fireEvent.click(within(modal).getByLabelText(/has read and accepted the terms/))
     submit(modal)
-    await waitFor(() => expect(callsTo(calls, `${P}/bookings`, 'POST')).toHaveLength(1))
-    expect(bodyOf(callsTo(calls, `${P}/bookings`, 'POST')[0])).toMatchObject({
-      discount_amount: '500000.00',
-      charge_lines: [
-        { name: 'Car parking (covered parking)', amount: '200000.00' },
-        { name: 'GST (5%)', amount: '460000.00' },
-      ],
+    await waitFor(() => expect(posts(calls)).toHaveLength(1))
+    const body = bodyOf(posts(calls)[0]) as Record<string, unknown>
+    expect(body.cost).toEqual({
+      unit_cost: '9000000.00',
+      gst_rate: '5.00',
+      parking: { type: 'covered', slots: 1, amount: '200000.00' },
     })
+    expect(body).not.toHaveProperty('discount_amount')
+    expect(body).not.toHaveProperty('charge_lines')
+    expect(body).not.toHaveProperty('payment')
+    expect(body).not.toHaveProperty('token_amount')
   })
 
   it('does not accept a unit cost above the listed price, and goes to the step that is wrong', async () => {
@@ -690,7 +844,7 @@ describe('New booking', () => {
       'aria-current',
       'step',
     )
-    expect(callsTo(calls, `${P}/bookings`, 'POST')).toHaveLength(0)
+    expect(posts(calls)).toHaveLength(0)
   })
 
   it('needs the terms accepted, and shows why the server refused', async () => {
@@ -712,7 +866,7 @@ describe('New booking', () => {
     expect(
       await within(modal).findByText('The customer must accept the terms and conditions'),
     ).toBeInTheDocument()
-    expect(callsTo(calls, `${P}/bookings`, 'POST')).toHaveLength(0)
+    expect(posts(calls)).toHaveLength(0)
 
     fireEvent.click(within(modal).getByLabelText(/has read and accepted the terms/))
     submit(modal)
@@ -721,43 +875,399 @@ describe('New booking', () => {
     )
     // A retry of the same request keeps its key, so it can never make a second booking.
     submit(modal)
-    await waitFor(() => expect(callsTo(calls, `${P}/bookings`, 'POST')).toHaveLength(2))
-    const [first, second] = callsTo(calls, `${P}/bookings`, 'POST')
+    await waitFor(() => expect(posts(calls)).toHaveLength(2))
+    const [first, second] = posts(calls)
     expect(headerOf(second, 'Idempotency-Key')).toBe(headerOf(first, 'Idempotency-Key'))
   })
 
-  it('holds the unit for a saved draft, keeps no PAN, and resumes or discards it', async () => {
-    signInWith(['owners:view', 'inventory:book'])
-    const { calls } = mockApi(bookingRoutes({ status: 201, body: { id: 'b2', booking_number: 1 } }))
+  it('gives an edited form a new key', async () => {
+    signInWith(EVERYTHING)
+    const { calls } = mockApi(
+      bookingRoutes({ status: 409, body: apiError('conflict', 'The unit is not available.') }),
+    )
     renderAt('/owners/bookings')
-    let modal = await open()
-    await pickLeadAndUnit(modal)
-    next(modal)
-    fireEvent.change(within(modal).getByLabelText('PAN'), { target: { value: 'abcde1234f' } })
-    fireEvent.click(within(modal).getByRole('button', { name: 'Save draft' }))
-    expect(await screen.findByText('Draft saved. The unit is held for you.')).toBeInTheDocument()
-    expect(bodyOf(callsTo(calls, `${P}/units/transitions`, 'POST')[0])).toEqual({
-      action: 'hold',
-      unit_ids: ['u9'],
-      note: 'Booking draft',
-    })
-    expect(screen.queryByRole('dialog', { name: 'New booking' })).toBeNull()
-    const saved = Object.entries(window.localStorage).find(([k]) => k.includes('booking-draft'))
-    expect(saved?.[1]).toContain('Meera Iyer')
-    expect(saved?.[1]).not.toMatch(/ABCDE1234F/i)
+    const modal = await open()
+    await fillToReview(modal)
+    submit(modal)
+    await within(modal).findByRole('alert')
+    fireEvent.change(within(modal).getByLabelText('Internal notes'), { target: { value: 'x' } })
+    submit(modal)
+    await waitFor(() => expect(posts(calls)).toHaveLength(2))
+    const [first, second] = posts(calls)
+    expect(headerOf(second, 'Idempotency-Key')).not.toBe(headerOf(first, 'Idempotency-Key'))
+  })
 
-    modal = await open()
-    expect(within(modal).getByText(/Continuing your saved draft/)).toBeInTheDocument()
-    // The held unit is still the chosen one although it is no longer open.
-    expect(within(modal).getByRole('combobox', { name: 'Unit (available only)' })).toHaveValue('u9')
-    fireEvent.click(within(modal).getByRole('button', { name: 'Discard draft' }))
-    expect(await screen.findByText('Draft discarded')).toBeInTheDocument()
-    expect(
-      callsTo(calls, `${P}/units/transitions`, 'POST').map(
-        (c) => (bodyOf(c) as { action: string }).action,
-      ),
-    ).toEqual(['hold', 'release'])
-    expect(Object.keys(window.localStorage).some((k) => k.includes('booking-draft'))).toBe(false)
+  describe('by permission', () => {
+    it('sends the amount as the token, and hides the payment details, without finance:payments', async () => {
+      signInWith(['owners:view', 'owners:edit', 'inventory:book'])
+      const { calls } = mockApi(bookingRoutes(madeBy({ draft: null })))
+      renderAt('/owners/bookings')
+      const modal = await open()
+      await pickLeadAndUnit(modal)
+      next(modal)
+      next(modal)
+      next(modal)
+      type(modal, 'Booking amount (₹)', '100000')
+      expect(within(modal).queryByRole('combobox', { name: 'Mode' })).toBeNull()
+      expect(within(modal).queryByLabelText(/^Cheque no\./)).toBeNull()
+      expect(within(modal).queryByLabelText('Bank')).toBeNull()
+      expect(within(modal).queryByLabelText('Payment date')).toBeNull()
+      expect(
+        within(modal).getByText(
+          'Recording the payment needs permission to record payments; the amount is saved as the token.',
+        ),
+      ).toBeInTheDocument()
+      next(modal)
+      expect(within(modal).queryByText('Mode')).toBeNull()
+      fireEvent.click(within(modal).getByLabelText(/has read and accepted the terms/))
+      submit(modal)
+      expect(await screen.findByText('Booking BK-000002 created')).toBeInTheDocument()
+      const body = bodyOf(posts(calls)[0]) as Record<string, unknown>
+      expect(body.token_amount).toBe('100000.00')
+      expect(body).not.toHaveProperty('payment')
+      // The applicants still go, because the role may edit owners.
+      expect(body.applicants).toEqual([
+        {
+          full_name: 'Meera Iyer',
+          phone: '+919811122233',
+          email: 'meera@example.com',
+        },
+      ])
+    })
+
+    it('sends no applicants or deposits, and asks for none, without owners:edit', async () => {
+      signInWith(['owners:view', 'inventory:book', 'finance:payments'])
+      const { calls } = mockApi(bookingRoutes(madeBy({ draft: null })))
+      renderAt('/owners/bookings')
+      const modal = await open()
+      await pickLeadAndUnit(modal)
+      next(modal)
+      expect(
+        within(modal).getByText(/Saving applicants needs permission to edit owners/),
+      ).toHaveTextContent('Meera Iyer')
+      expect(within(modal).queryByLabelText('Full name')).toBeNull()
+      expect(within(modal).queryByRole('switch', { name: /Applicant 02/ })).toBeNull()
+      next(modal)
+      expect(within(modal).queryByLabelText('Corpus fund (₹)')).toBeNull()
+      expect(within(modal).queryByLabelText('Caution deposit (₹)')).toBeNull()
+      expect(
+        within(modal).getByRole('complementary', { name: 'Cost summary' }),
+      ).not.toHaveTextContent('Corpus fund')
+      next(modal)
+      type(modal, 'Booking amount (₹)', '100000')
+      type(modal, /^Cheque no\./, '123456')
+      next(modal)
+      fireEvent.click(within(modal).getByLabelText(/has read and accepted the terms/))
+      submit(modal)
+      expect(await screen.findByText('Booking BK-000002 created')).toBeInTheDocument()
+      const body = bodyOf(posts(calls)[0]) as Record<string, unknown>
+      expect(body).not.toHaveProperty('applicants')
+      expect(body.cost).toEqual({ unit_cost: '9500000.00', gst_rate: '5.00' })
+      expect(body.payment).toMatchObject({
+        amount: '100000.00',
+        mode: 'cheque',
+        reference: '123456',
+      })
+    })
+  })
+
+  describe('payment rules', () => {
+    it('needs a reference for a cheque and its date, but not for cash', async () => {
+      signInWith(EVERYTHING)
+      const { calls } = mockApi(bookingRoutes(madeBy({ draft: null })))
+      renderAt('/owners/bookings')
+      const modal = await open()
+      await fillToReview(modal, { reference: false })
+      submit(modal)
+      // The form goes back to the payment step and says what is missing.
+      expect(await within(modal).findByText('Enter the cheque number')).toBeInTheDocument()
+      expect(within(modal).getByRole('button', { name: /^4 / })).toHaveAttribute(
+        'aria-current',
+        'step',
+      )
+      type(modal, /^Cheque no\./, '123456')
+      type(modal, /^Payment date/, '')
+      expect(within(modal).getByText('Enter the date on the cheque')).toBeInTheDocument()
+      fireEvent.change(within(modal).getByRole('combobox', { name: 'Mode' }), {
+        target: { value: 'DEMAND DRAFT' },
+      })
+      expect(within(modal).getByText('Enter the date on the demand draft')).toBeInTheDocument()
+      fireEvent.change(within(modal).getByRole('combobox', { name: 'Mode' }), {
+        target: { value: 'UPI' },
+      })
+      expect(within(modal).getByText('Enter the payment date')).toBeInTheDocument()
+      fireEvent.change(within(modal).getByRole('combobox', { name: 'Mode' }), {
+        target: { value: 'NEFT / RTGS' },
+      })
+      type(modal, /^Payment date/, TODAY)
+      type(modal, /^Reference no\./, '')
+      expect(
+        within(modal).getByText('Enter the reference number (UTR or transaction id)'),
+      ).toBeInTheDocument()
+      fireEvent.change(within(modal).getByRole('combobox', { name: 'Mode' }), {
+        target: { value: 'CASH' },
+      })
+      expect(within(modal).queryByText(/Enter the/)).toBeNull()
+      expect(posts(calls)).toHaveLength(0)
+      submit(modal)
+      await waitFor(() => expect(posts(calls)).toHaveLength(1))
+      expect(bodyOf(posts(calls)[0])).toMatchObject({
+        payment: { amount: '100000.00', mode: 'cash', received_on: TODAY },
+      })
+    })
+
+    it('maps the other modes to the ones the server knows', async () => {
+      signInWith(EVERYTHING)
+      const { calls } = mockApi(bookingRoutes(madeBy({ draft: null })))
+      renderAt('/owners/bookings')
+      const modal = await open()
+      await fillToReview(modal)
+      fireEvent.click(within(modal).getByRole('button', { name: /^4 / }))
+      fireEvent.change(within(modal).getByRole('combobox', { name: 'Mode' }), {
+        target: { value: 'NEFT / RTGS' },
+      })
+      type(modal, 'Bank', 'ICICI Bank')
+      submit(modal)
+      await waitFor(() => expect(posts(calls)).toHaveLength(1))
+      expect(bodyOf(posts(calls)[0])).toMatchObject({
+        payment: {
+          mode: 'bank_transfer',
+          reference: '123456',
+          drawee_bank: 'ICICI Bank',
+          received_on: TODAY,
+        },
+      })
+      expect((bodyOf(posts(calls)[0]) as { payment: object }).payment).not.toHaveProperty(
+        'instrument_date',
+      )
+    })
+  })
+
+  describe('matching customers', () => {
+    const match = {
+      customer_id: 'c1',
+      full_name: 'Meera I.',
+      phone: '+919811122233',
+      email: 'meera@example.com',
+      kyc_status: 'submitted',
+      matched_on: ['phone'],
+    }
+    const duplicates = {
+      error: {
+        code: 'possible_duplicates',
+        message: 'Customers with the same phone or email already exist.',
+        details: [match],
+        request_id: 'req-1',
+      },
+    }
+
+    it('shows who matched, uses that customer, and sends its id on the next submit', async () => {
+      signInWith(EVERYTHING)
+      let count = 0
+      const store: Store = { draft: null }
+      const { calls } = mockApi(
+        bookingRoutes(
+          () => (++count === 1 ? { status: 409, body: duplicates } : madeBy(store)()),
+          store,
+        ),
+      )
+      renderAt('/owners/bookings')
+      const modal = await open()
+      await fillToReview(modal)
+      submit(modal)
+
+      // The wizard stays open on the applicants step, with the match and nothing created.
+      const panel = await within(modal).findByRole('alert', { name: 'Matching customers' })
+      expect(panel).toHaveTextContent('A customer with the same phone or email already exists')
+      expect(within(panel).getByText('Meera I.')).toBeInTheDocument()
+      expect(panel).toHaveTextContent('+919811122233')
+      expect(panel).toHaveTextContent('meera@example.com')
+      expect(panel).toHaveTextContent('KYC submitted')
+      expect(within(modal).getByRole('button', { name: /^2 / })).toHaveAttribute(
+        'aria-current',
+        'step',
+      )
+      expect(screen.queryByText(/Booking .* created/)).toBeNull()
+
+      fireEvent.click(within(panel).getByRole('button', { name: 'Use this customer' }))
+      expect(within(modal).queryByRole('alert', { name: 'Matching customers' })).toBeNull()
+      expect(within(modal).getByText(/This applicant is an existing customer/)).toBeInTheDocument()
+      submit(modal)
+      expect(await screen.findByText('Booking BK-000002 created')).toBeInTheDocument()
+
+      expect(posts(calls)).toHaveLength(2)
+      const [first, second] = posts(calls)
+      expect(first.init.body).not.toContain('customer_id')
+      expect((bodyOf(second) as { applicants: unknown[] }).applicants).toEqual([
+        { full_name: 'Meera Iyer', customer_id: 'c1' },
+      ])
+      // The request changed, so it is a new one.
+      expect(headerOf(second, 'Idempotency-Key')).not.toBe(headerOf(first, 'Idempotency-Key'))
+    })
+
+    it('can be dismissed, and a customer can be set aside again', async () => {
+      signInWith(EVERYTHING)
+      mockApi(bookingRoutes({ status: 409, body: duplicates }))
+      renderAt('/owners/bookings')
+      const modal = await open()
+      await fillToReview(modal)
+      submit(modal)
+      const panel = await within(modal).findByRole('alert', { name: 'Matching customers' })
+      fireEvent.click(within(panel).getByRole('button', { name: 'Dismiss' }))
+      expect(within(modal).queryByRole('alert', { name: 'Matching customers' })).toBeNull()
+
+      submit(modal)
+      fireEvent.click(await within(modal).findByRole('button', { name: 'Use this customer' }))
+      fireEvent.click(within(modal).getByRole('button', { name: 'Use a new customer instead' }))
+      expect(within(modal).queryByText(/This applicant is an existing customer/)).toBeNull()
+    })
+  })
+
+  describe('the draft on the server', () => {
+    it('saves the form and holds the unit, keeps no PAN, and resumes or discards it', async () => {
+      signInWith(['owners:view', 'owners:edit', 'inventory:book'])
+      const store: Store = { draft: null }
+      const { calls } = mockApi(bookingRoutes(madeBy(store), store))
+      renderAt('/owners/bookings')
+      let modal = await open()
+      await pickLeadAndUnit(modal)
+      next(modal)
+      type(modal, 'PAN', 'abcde1234f')
+      type(modal, 'Aadhaar no.', '123456789012')
+      type(modal, 'Landmark', 'Near the park')
+      fireEvent.click(within(modal).getByRole('button', { name: 'Save draft' }))
+      expect(await screen.findByText('Draft saved. The unit is held for you.')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: 'New booking' })).toBeNull()
+
+      // The server holds the unit while it saves: the browser makes no call to Inventory.
+      const [put] = callsTo(calls, DRAFTS, 'PUT')
+      const sent = bodyOf(put) as {
+        lead_id: string
+        unit_id: string
+        form: { fields: { applicants: Record<string, string>[] }; lead: unknown; unit: unknown }
+      }
+      expect(sent).toMatchObject({ lead_id: 'l1', unit_id: 'u9' })
+      expect(sent.form.fields.applicants[0]).toMatchObject({
+        fullName: 'Meera Iyer',
+        landmark: 'Near the park',
+      })
+      expect(sent.form.lead).toMatchObject({ id: 'l1' })
+      expect(sent.form.unit).toMatchObject({ id: 'u9', number: 'B-0502' })
+      expect(String(put.init.body)).not.toMatch(/ABCDE1234F/i)
+      expect(String(put.init.body)).not.toContain('123456789012')
+      expect(String(put.init.body)).not.toMatch(/"pan"|"aadhaar"/)
+      expect(callsTo(calls, `${P}/units/transitions`, 'POST')).toHaveLength(0)
+      // Nothing about a draft is kept in the browser any more.
+      expect(window.localStorage.length).toBe(0)
+
+      // Opening the form again brings the draft back, with the held unit chosen.
+      modal = await open()
+      expect(callsTo(calls, DRAFTS, 'GET').length).toBeGreaterThanOrEqual(2)
+      expect(within(modal).getByText(/Continuing your saved draft/)).toBeInTheDocument()
+      expect(within(modal).queryByText(/hold on this unit has ended/)).toBeNull()
+      expect(within(modal).getByRole('combobox', { name: 'Unit (available only)' })).toHaveValue(
+        'u9',
+      )
+      next(modal)
+      expect(within(modal).getByLabelText('Full name')).toHaveValue('Meera Iyer')
+      expect(within(modal).getByLabelText('Landmark')).toHaveValue('Near the park')
+      expect(within(modal).getByLabelText('PAN')).toHaveValue('')
+      expect(within(modal).getByLabelText('Aadhaar no.')).toHaveValue('')
+
+      fireEvent.click(within(modal).getByRole('button', { name: 'Discard draft' }))
+      expect(await screen.findByText('Draft discarded')).toBeInTheDocument()
+      expect(callsTo(calls, DRAFTS, 'DELETE')).toHaveLength(1)
+      expect(callsTo(calls, `${P}/units/transitions`, 'POST')).toHaveLength(0)
+      expect(within(modal).queryByText(/Continuing your saved draft/)).toBeNull()
+      expect(within(modal).getByRole('combobox', { name: 'Unit (available only)' })).toHaveValue('')
+      expect(window.localStorage.length).toBe(0)
+    })
+
+    it('says when the hold on the unit has ended', async () => {
+      signInWith(EVERYTHING)
+      const store: Store = {
+        draft: {
+          lead_id: 'l1',
+          unit_id: 'u9',
+          form: {},
+          unit_held: false,
+          hold_expires_at: null,
+          updated_at: '2026-11-22T10:00:00Z',
+        },
+      }
+      mockApi(bookingRoutes(madeBy(store), store))
+      renderAt('/owners/bookings')
+      const modal = await open()
+      expect(within(modal).getByText(/Continuing your saved draft/)).toBeInTheDocument()
+      expect(within(modal).getByRole('alert')).toHaveTextContent(
+        'The hold on this unit has ended. Check that the unit is still available',
+      )
+    })
+
+    it('shows the server message and stays open when the unit cannot be held', async () => {
+      signInWith(EVERYTHING)
+      const { calls } = mockApi({
+        ...bookingRoutes(madeBy({ draft: null })),
+        [DRAFTS]: (init) =>
+          (init.method ?? 'GET') === 'PUT'
+            ? { status: 409, body: apiError('conflict', 'This unit is held by someone else.') }
+            : { body: null },
+      })
+      renderAt('/owners/bookings')
+      const modal = await open()
+      await pickLeadAndUnit(modal)
+      fireEvent.click(within(modal).getByRole('button', { name: 'Save draft' }))
+      expect(await within(modal).findByRole('alert')).toHaveTextContent(
+        'This unit is held by someone else.',
+      )
+      expect(screen.getByRole('dialog', { name: 'New booking' })).toBeInTheDocument()
+      expect(screen.queryByText(/Draft saved/)).toBeNull()
+      expect(callsTo(calls, DRAFTS, 'PUT')).toHaveLength(1)
+    })
+
+    it('leaves the removal of the draft to the booking', async () => {
+      signInWith(EVERYTHING)
+      const store: Store = { draft: null }
+      const { calls } = mockApi(bookingRoutes(madeBy(store), store))
+      renderAt('/owners/bookings')
+      let modal = await open()
+      await pickLeadAndUnit(modal)
+      fireEvent.click(within(modal).getByRole('button', { name: 'Save draft' }))
+      await screen.findByText('Draft saved. The unit is held for you.')
+      expect(store.draft).not.toBeNull()
+
+      modal = await open()
+      next(modal)
+      next(modal)
+      next(modal)
+      next(modal)
+      fireEvent.click(within(modal).getByLabelText(/has read and accepted the terms/))
+      submit(modal)
+      expect(await screen.findByText('Booking BK-000002 created')).toBeInTheDocument()
+      // The server drops the draft when it makes the booking; the browser asks for nothing more.
+      expect(store.draft).toBeNull()
+      expect(callsTo(calls, DRAFTS, 'DELETE')).toHaveLength(0)
+      expect(callsTo(calls, DRAFTS, 'PUT')).toHaveLength(1)
+      expect(bodyOf(posts(calls)[0])).toMatchObject({ unit_id: 'u9', lead_id: 'l1' })
+    })
+
+    it('does not open the form over a draft it could not check', async () => {
+      signInWith(EVERYTHING)
+      let tries = 0
+      mockApi({
+        ...bookingRoutes(madeBy({ draft: null })),
+        [DRAFTS]: () =>
+          ++tries === 1
+            ? { status: 500, body: apiError('server_error', 'The server is busy.') }
+            : { body: null },
+      })
+      renderAt('/owners/bookings')
+      fireEvent.click(await screen.findByRole('button', { name: /Add booking/ }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('could not be checked')
+      expect(screen.queryByRole('navigation', { name: 'Booking steps' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(await screen.findByRole('navigation', { name: 'Booking steps' })).toBeInTheDocument()
+    })
   })
 })
 
@@ -776,6 +1286,14 @@ describe('Owner directory', () => {
         .map((t) => t.textContent),
     ).toEqual(['Profile', 'Units', 'Payments', 'Documents0'])
     expect(within(panel).getByText('••••••234F')).toBeInTheDocument()
+    // What the booking form now keeps on the customer.
+    expect(within(panel).getByText('Salutation').nextElementSibling).toHaveTextContent('Ms')
+    expect(within(panel).getByText('Relation').nextElementSibling).toHaveTextContent(
+      'Daughter of Mohan Rao',
+    )
+    expect(within(panel).getByText('Landmark').nextElementSibling).toHaveTextContent(
+      'Near the park',
+    )
     expect(within(panel).queryByRole('button', { name: 'Reveal' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Add owner/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Send update/ })).toBeNull()
@@ -870,6 +1388,39 @@ describe('Owner directory', () => {
     fireEvent.click(await within(drawer).findByRole('button', { name: /Open Asha Rao/ }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add owner' })).toBeNull())
     expect(screen.getByLabelText('Asha Rao details')).toBeInTheDocument()
+  })
+
+  it('edits the salutation, relation and landmark of an owner', async () => {
+    signInWith(['owners:view', 'owners:edit'])
+    const { calls } = mockApi(
+      routes(false, {
+        '/customers/c1': (init) => ({
+          body:
+            init.method === 'PATCH'
+              ? customer({ landmark: 'Near the temple', version: 4 })
+              : customerDetail(),
+        }),
+      }),
+    )
+    renderAt('/owners/directory')
+    const panel = await screen.findByLabelText('Asha Rao details')
+    fireEvent.click(within(panel).getByRole('button', { name: 'Edit profile' }))
+    expect(within(panel).getByLabelText('Landmark')).toHaveValue('Near the park')
+    expect(within(panel).getByLabelText('Salutation')).toHaveValue('Ms')
+    expect(within(panel).getByRole('combobox', { name: 'Relation' })).toHaveValue('daughter_of')
+    fireEvent.change(within(panel).getByLabelText('Landmark'), {
+      target: { value: 'Near the temple' },
+    })
+    fireEvent.change(within(panel).getByRole('combobox', { name: 'Relation' }), {
+      target: { value: 'wife_of' },
+    })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save owner' }))
+    expect(await screen.findByText('Owner saved')).toBeInTheDocument()
+    expect(bodyOf(callsTo(calls, '/customers/c1', 'PATCH')[0])).toEqual({
+      landmark: 'Near the temple',
+      relation_type: 'wife_of',
+      version: 3,
+    })
   })
 
   it('verifies submitted KYC and shows the new status', async () => {

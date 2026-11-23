@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { Search } from 'lucide-react'
-import { FormField, Input, Textarea } from '@shared/components'
+import { Badge, Button, FormField, Input, Textarea } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import { inr } from '@shared/utils/format'
-import type { BookableUnit, LeadPick, ProjectPick } from './api'
+import type { BookableUnit, LeadPick, PossibleMatch, ProjectPick } from './api'
 import {
   ageOf,
   aosDue,
@@ -19,6 +19,7 @@ import {
   type Errors,
 } from './bookingForm'
 import { OptionSelect, type Option } from './controls'
+import { KYC_LABEL, KYC_TONE } from './labels'
 
 type Patch = (change: Partial<BookingForm>) => void
 
@@ -232,6 +233,19 @@ function ApplicantFields({ title, applicant: a, prefix, errors, onChange }: Appl
   return (
     <section aria-label={title} className="flex flex-col gap-4">
       <h3 className="text-subheading font-semibold text-foreground-ink">{title}</h3>
+      {a.customerId && (
+        <p
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-pale px-3 py-2 text-body text-foreground-ink"
+        >
+          <span>
+            This applicant is an existing customer. Their saved details are used and not changed.
+          </span>
+          <Button className="h-[28px] px-3" onClick={() => onChange({ customerId: undefined })}>
+            Use a new customer instead
+          </Button>
+        </p>
+      )}
       <div className="grid grid-cols-[140px_1fr] gap-4">
         <SelectField
           label="Salutation"
@@ -346,19 +360,95 @@ function ApplicantFields({ title, applicant: a, prefix, errors, onChange }: Appl
   )
 }
 
+/** Customers the server found with the same phone or email as a new applicant. */
+function MatchesPanel({
+  matches,
+  onUse,
+  onDismiss,
+}: {
+  matches: readonly PossibleMatch[]
+  onUse: (match: PossibleMatch) => void
+  onDismiss: () => void
+}) {
+  return (
+    <section
+      aria-label="Matching customers"
+      role="alert"
+      className="flex flex-col gap-3 rounded-card border border-line bg-warning-soft p-4"
+    >
+      <p className="text-body font-semibold text-foreground-ink">
+        A customer with the same phone or email already exists
+      </p>
+      <p className="text-caption text-foreground-muted">
+        Nothing was saved. Use the existing customer, or change the phone or email if this is a
+        different person.
+      </p>
+      <ul className="flex flex-col gap-2" aria-label="Matching customers list">
+        {matches.map((m) => (
+          <li
+            key={m.customer_id}
+            className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface px-3 py-2"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="text-body font-semibold text-foreground-ink">{m.full_name}</div>
+              <div className="text-caption text-foreground-muted">
+                {[m.phone, m.email].filter(Boolean).join(' · ') || 'No phone or email'}
+                {m.matched_on.length > 0 && ` · same ${m.matched_on.join(' and ')}`}
+              </div>
+            </div>
+            <Badge tone={KYC_TONE[m.kyc_status]}>{KYC_LABEL[m.kyc_status]}</Badge>
+            <Button className="h-[30px] px-3" onClick={() => onUse(m)}>
+              Use this customer
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <div>
+        <Button className="h-[28px] px-3" onClick={onDismiss}>
+          Dismiss
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 export function ApplicantsStep({
   form,
   errors,
+  canEdit,
+  matches,
   onApplicant,
   onSecond,
+  onUseMatch,
+  onDismissMatches,
 }: {
   form: BookingForm
   errors: Errors
+  /** `owners:edit`: without it the applicants are not saved, so there is nothing to fill in. */
+  canEdit: boolean
+  matches: readonly PossibleMatch[]
   onApplicant: (index: 0 | 1, change: Partial<Applicant>) => void
   onSecond: (on: boolean) => void
+  onUseMatch: (match: PossibleMatch) => void
+  onDismissMatches: () => void
 }) {
+  if (!canEdit) {
+    return (
+      <p
+        role="status"
+        className="rounded-control border border-dashed border-line-input p-3 text-body text-foreground-muted"
+      >
+        Saving applicants needs permission to edit owners. The booking is made for{' '}
+        <strong className="text-foreground-ink">{form.applicants[0].fullName || 'the lead'}</strong>{' '}
+        from the lead; the applicants can be added from the booking afterwards.
+      </p>
+    )
+  }
   return (
     <div className="flex flex-col gap-5">
+      {matches.length > 0 && (
+        <MatchesPanel matches={matches} onUse={onUseMatch} onDismiss={onDismissMatches} />
+      )}
       <ApplicantFields
         title="Applicant 01"
         applicant={form.applicants[0]}
@@ -443,10 +533,13 @@ function Money({
 export function CostStep({
   form,
   errors,
+  canDeposit,
   patch,
 }: {
   form: BookingForm
   errors: Errors
+  /** `owners:edit`: the corpus fund and caution deposit are saved with the booking's details. */
+  canDeposit: boolean
   patch: Patch
 }) {
   const c = costSheet(form)
@@ -483,7 +576,7 @@ export function CostStep({
             options={opts(PARKING_TYPES)}
             onChange={(parking) => patch({ parking })}
           />
-          <FormField label="Slots">
+          <FormField label="Slots" error={errors.slots}>
             <Input
               inputMode="numeric"
               value={noParking ? '1' : form.slots}
@@ -507,18 +600,22 @@ export function CostStep({
               onChange={(e) => patch({ gstRate: e.target.value.trim() })}
             />
           </FormField>
-          <Money
-            label="Corpus fund (₹)"
-            value={form.corpusFund}
-            onChange={(corpusFund) => patch({ corpusFund })}
-            error={errors.corpusFund}
-          />
-          <Money
-            label="Caution deposit (₹)"
-            value={form.cautionDeposit}
-            onChange={(cautionDeposit) => patch({ cautionDeposit })}
-            error={errors.cautionDeposit}
-          />
+          {canDeposit && (
+            <>
+              <Money
+                label="Corpus fund (₹)"
+                value={form.corpusFund}
+                onChange={(corpusFund) => patch({ corpusFund })}
+                error={errors.corpusFund}
+              />
+              <Money
+                label="Caution deposit (₹)"
+                value={form.cautionDeposit}
+                onChange={(cautionDeposit) => patch({ cautionDeposit })}
+                error={errors.cautionDeposit}
+              />
+            </>
+          )}
         </div>
       </div>
       <aside
@@ -537,11 +634,15 @@ export function CostStep({
           <SummaryRow label="Grand total" value={inr(c.grandTotal)} strong />
         </div>
         <div className="mt-3 border-t border-dashed border-line pt-3">
-          <p className="text-caption text-foreground-muted">
-            Payable separately (not in grand total)
-          </p>
-          <SummaryRow label="Corpus fund" value={inr(c.corpusFund)} muted />
-          <SummaryRow label="Caution deposit" value={inr(c.cautionDeposit)} muted />
+          {canDeposit && (
+            <>
+              <p className="text-caption text-foreground-muted">
+                Payable separately (not in grand total)
+              </p>
+              <SummaryRow label="Corpus fund" value={inr(c.corpusFund)} muted />
+              <SummaryRow label="Caution deposit" value={inr(c.cautionDeposit)} muted />
+            </>
+          )}
           <p className="mt-1 text-caption text-foreground-muted">AOS needs 20% = {inr(c.aos)}</p>
         </div>
       </aside>
@@ -554,10 +655,13 @@ export function CostStep({
 export function PaymentStep({
   form,
   errors,
+  canPay,
   patch,
 }: {
   form: BookingForm
   errors: Errors
+  /** `finance:payments`: the booking amount is recorded as a receipt with its mode and details. */
+  canPay: boolean
   patch: Patch
 }) {
   const c = costSheet(form)
@@ -576,30 +680,44 @@ export function PaymentStep({
           onChange={(amount) => patch({ amount })}
           error={errors.amount}
         />
-        <SelectField
-          label="Mode"
-          value={form.mode}
-          options={opts(PAYMENT_MODES)}
-          onChange={(mode) => patch({ mode })}
-        />
-        <FormField label={reference}>
-          <Input value={form.chequeNo} onChange={(e) => patch({ chequeNo: e.target.value })} />
-        </FormField>
-        <FormField label="Bank">
-          <Input value={form.bank} onChange={(e) => patch({ bank: e.target.value })} />
-        </FormField>
-        <FormField label="Payment date">
-          <Input
-            type="date"
-            value={form.paymentDate}
-            onChange={(e) => patch({ paymentDate: e.target.value })}
-          />
-        </FormField>
+        {canPay && (
+          <>
+            <SelectField
+              label="Mode"
+              value={form.mode}
+              options={opts(PAYMENT_MODES)}
+              onChange={(mode) => patch({ mode })}
+            />
+            <FormField label={reference} error={errors.chequeNo}>
+              <Input
+                value={form.chequeNo}
+                maxLength={100}
+                onChange={(e) => patch({ chequeNo: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Bank">
+              <Input
+                value={form.bank}
+                maxLength={100}
+                onChange={(e) => patch({ bank: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Payment date" error={errors.paymentDate}>
+              <Input
+                type="date"
+                value={form.paymentDate}
+                onChange={(e) => patch({ paymentDate: e.target.value })}
+              />
+            </FormField>
+          </>
+        )}
       </div>
-      <p className="text-caption text-foreground-muted">
-        Only the booking amount is saved with the booking for now. Mode, cheque and bank details are
-        not stored yet.
-      </p>
+      {!canPay && (
+        <p role="status" className="text-caption text-foreground-muted">
+          Recording the payment needs permission to record payments; the amount is saved as the
+          token.
+        </p>
+      )}
       <div className="rounded-card border border-line bg-hover/40 p-4">
         <SummaryRow label="20% of grand total (for AOS)" value={inr(c.aos)} muted />
         <div className="border-t border-line">
@@ -631,11 +749,13 @@ export function ReviewStep({
   form,
   errors,
   unit,
+  canPay,
   patch,
 }: {
   form: BookingForm
   errors: Errors
   unit: BookableUnit | null
+  canPay: boolean
   patch: Patch
 }) {
   const c = costSheet(form)
@@ -647,7 +767,7 @@ export function ReviewStep({
         <Fact label="Unit" value={unit?.number ?? ''} />
         <Fact label="Grand total" value={inr(c.grandTotal)} />
         <Fact label="Booking amount" value={form.amount ? inr(Number(form.amount)) : '—'} />
-        <Fact label="Mode" value={form.mode} />
+        {canPay && <Fact label="Mode" value={form.mode} />}
         <Fact label="AOS due" value={aosDue(form.bookedOn)} />
       </dl>
       <div
@@ -687,9 +807,6 @@ export function ReviewStep({
       <FormField label="Internal notes">
         <Textarea value={form.notes} onChange={(e) => patch({ notes: e.target.value })} />
       </FormField>
-      <p className="-mt-2 text-caption text-foreground-muted">
-        Internal notes and the signed tick are not stored yet.
-      </p>
     </div>
   )
 }

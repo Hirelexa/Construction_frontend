@@ -1,44 +1,41 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
-import { ApiError } from '@shared/api/client'
-import { useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
 import { Button, Modal, useToast } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import {
   createBooking,
-  createCustomer,
+  discardBookingDraft,
   errorText,
   findBookableUnits,
   findLeads,
-  holdUnit,
+  getBookingDraft,
+  isApiError,
   listProjects,
   PERM,
   possibleMatches,
-  releaseUnit,
-  replaceParties,
-  updateDetails,
+  saveBookingDraft,
   type BookableUnit,
-  type CustomerInput,
+  type BookingDraft,
   type LeadPick,
-  type PartyInput,
+  type PossibleMatch,
 } from './api'
 import {
-  firstBadStep,
+  applicantFor,
+  bookingRequest,
+  draftPayload,
   emptyForm,
+  firstBadStep,
   leadName,
-  normalizeMobile,
-  priceInputs,
+  readDraft,
   STEPS,
   validate,
-  wire,
-  costSheet,
+  type Abilities,
   type Applicant,
   type BookingForm,
   type Errors,
   type StepId,
 } from './bookingForm'
-import { clearDraft, loadDraft, saveDraft, type Draft } from './bookingDraft'
 import { ApplicantsStep, CostStep, LeadStep, PaymentStep, ReviewStep } from './BookingSteps'
 import { useDebounced, useLoad } from './hooks'
 
@@ -52,113 +49,79 @@ type Props = {
 }
 
 /**
- * The five-step "New booking" form. The booking itself is made by the Sales API from a lead and a
- * unit; the applicants and the corpus fund are saved to Owners afterwards. Totals are the server's:
- * the cost sheet is sent as a discount and charge lines so the agreement value matches the screen.
+ * The five-step "New booking" form. One request to the Sales API makes the booking, its buyers, its
+ * deposits and its receipt together, and the server works out every total: the cost sheet here is
+ * only a preview. An unfinished form is the person's draft on the server, which holds the unit.
  */
 export default function NewBookingModal({ open, onClose, projectId, onCreated }: Props) {
   if (!open) return null
-  return <Wizard projectId={projectId} onClose={onClose} onCreated={onCreated} />
+  return <Draft projectId={projectId} onClose={onClose} onCreated={onCreated} />
 }
 
 const newKey = () => crypto.randomUUID().replace(/-/g, '')
 const bookingLabel = (n: string | number) => (/^\d+$/.test(String(n)) ? `#${n}` : String(n))
 
-function applicantInput(
-  a: Applicant,
-  leadId: string | null,
-): CustomerInput & { full_name: string } {
-  const address = [a.address.trim(), a.landmark.trim() && `Near ${a.landmark.trim()}`]
-    .filter(Boolean)
-    .join(', ')
-  const text = (v: string) => (v.trim() ? v.trim() : undefined)
-  const aadhaar = a.aadhaar.replace(/\s/g, '')
-  return {
-    full_name: a.fullName.trim(),
-    phone: normalizeMobile(a.mobile) ?? undefined,
-    email: text(a.email),
-    date_of_birth: text(a.dob),
-    address_line: text(address.slice(0, 300)),
-    city: text(a.city),
-    state: text(a.state),
-    postal_code: text(a.postalCode),
-    pan: text(a.pan.toUpperCase()),
-    // Only the last four digits ever leave the form.
-    aadhaar_last4: aadhaar.length === 12 ? aadhaar.slice(-4) : undefined,
-    ...(leadId ? { source_lead_id: leadId } : {}),
+/** Looks for the person's saved draft before the form opens, so a draft is never typed over. */
+function Draft({ projectId, onClose, onCreated }: Omit<Props, 'open'>) {
+  const draft = useLoad(useCallback(() => getBookingDraft(projectId), [projectId]))
+  if (draft.state.status !== 'ready') {
+    const failed = draft.state.status === 'error' ? draft.state.message : null
+    return (
+      <Modal open onClose={onClose} title="New booking" className="max-w-[900px]">
+        {failed ? (
+          <div role="alert" className="flex flex-col items-start gap-3 text-body text-danger">
+            <p>Your saved draft could not be checked. {failed}</p>
+            <Button onClick={draft.reload}>Try again</Button>
+          </div>
+        ) : (
+          <p role="status" className="text-body text-foreground-muted">
+            Checking for a saved draft…
+          </p>
+        )}
+      </Modal>
+    )
   }
-}
-
-/**
- * Saves what the booking needs beyond the Sales call: the applicants as customers and buyers, and
- * the corpus fund and caution deposit. The booking exists by now, so a failure here is reported
- * as a note, never as a failed booking.
- */
-async function saveAround(
-  projectId: string,
-  bookingId: string,
-  form: BookingForm,
-): Promise<string[]> {
-  const notes: string[] = []
-  const people = form.second ? form.applicants : [form.applicants[0]]
-  try {
-    const parties: PartyInput[] = []
-    for (const [i, applicant] of people.entries()) {
-      let id: string
-      try {
-        id = (
-          await createCustomer(applicantInput(applicant, i === 0 ? form.leadId : null), newKey())
-        ).id
-      } catch (error) {
-        // The same person is already a customer: use that record instead of making a second one.
-        const match = error instanceof ApiError ? possibleMatches(error)[0] : undefined
-        if (!match) throw error
-        id = match.customer_id
-      }
-      parties.push({
-        customer_id: id,
-        role: i === 0 ? 'primary' : 'co_owner',
-        share_percent: people.length === 1 ? '100.00' : '50.00',
-      })
-    }
-    await replaceParties(projectId, bookingId, parties)
-  } catch (error) {
-    notes.push(`The applicants were not saved (${errorText(error)}). Add them from the booking.`)
-  }
-  const c = costSheet(form)
-  if (c.corpusFund > 0 || c.cautionDeposit > 0) {
-    try {
-      await updateDetails(
-        projectId,
-        bookingId,
-        { corpus_fund: wire(c.corpusFund), maintenance_deposit: wire(c.cautionDeposit) },
-        0,
-      )
-    } catch (error) {
-      notes.push(`The corpus fund and caution deposit were not saved (${errorText(error)}).`)
-    }
-  }
-  return notes
+  return (
+    <Wizard
+      saved={draft.state.data}
+      projectId={projectId}
+      onClose={onClose}
+      onCreated={onCreated}
+    />
+  )
 }
 
 const SHOWN_ALWAYS: readonly StepId[] = ['applicants', 'cost', 'payment']
 
-function Wizard({ projectId, onClose, onCreated }: Omit<Props, 'open'>) {
+function Wizard({
+  saved,
+  projectId,
+  onClose,
+  onCreated,
+}: Omit<Props, 'open'> & { saved: BookingDraft | null }) {
   const toast = useToast()
-  const userId = useSession()?.id ?? 'anonymous'
   const canEditOwners = useCan(PERM.edit)
+  const canRecordPayments = useCan(PERM.payments)
+  const can = useMemo<Abilities>(
+    () => ({ applicants: canEditOwners, payments: canRecordPayments }),
+    [canEditOwners, canRecordPayments],
+  )
 
-  const draft = useMemo(() => loadDraft(userId, projectId), [userId, projectId])
-  const [form, setForm] = useState<BookingForm>(() => draft?.form ?? emptyForm(projectId))
-  const [lead, setLead] = useState<LeadPick | null>(draft?.lead ?? null)
-  const [unit, setUnit] = useState<BookableUnit | null>(draft?.unit ?? null)
-  const [held, setHeld] = useState<string | null>(draft?.heldUnitId ?? null)
-  const [resumed, setResumed] = useState(draft !== null)
+  const restored = useMemo(() => (saved ? readDraft(saved, projectId) : null), [saved, projectId])
+  const [form, setForm] = useState<BookingForm>(() => restored?.form ?? emptyForm(projectId))
+  const [lead, setLead] = useState<LeadPick | null>(restored?.lead ?? null)
+  const [unit, setUnit] = useState<BookableUnit | null>(restored?.unit ?? null)
+  // The project the saved draft belongs to, while there is one.
+  const [draftProject, setDraftProject] = useState<string | null>(saved ? projectId : null)
+  const [holdEnded, setHoldEnded] = useState(
+    saved !== null && saved.unit_id !== null && !saved.unit_held,
+  )
   const [step, setStep] = useState(0)
   const [visited, setVisited] = useState<ReadonlySet<number>>(new Set([0]))
   const [tried, setTried] = useState(false)
-  const [busy, setBusy] = useState<'save' | 'submit' | null>(null)
+  const [busy, setBusy] = useState<'save' | 'submit' | 'discard' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [matches, setMatches] = useState<PossibleMatch[]>([])
   const [leadSearch, setLeadSearch] = useState('')
   // One key per distinct request: a retry of an unchanged form reuses it, an edit gets a new one.
   const key = useRef(newKey())
@@ -195,7 +158,7 @@ function Wizard({ projectId, onClose, onCreated }: Omit<Props, 'open'>) {
       : rows
   }, [units.state, unit, form.unitId])
 
-  const errors = useMemo(() => validate(form), [form])
+  const errors = useMemo(() => validate(form, can), [form, can])
   const visible = (id: StepId): Errors => (tried || SHOWN_ALWAYS.includes(id) ? errors[id] : {})
   const bad = (id: StepId) => Object.keys(errors[id]).length > 0
 
@@ -211,11 +174,18 @@ function Wizard({ projectId, onClose, onCreated }: Omit<Props, 'open'>) {
   }
   const pickLead = (l: LeadPick) => {
     setLead(l)
+    setMatches([])
     update((f) => ({
       ...f,
       leadId: l.id,
       applicants: [
-        { ...f.applicants[0], fullName: leadName(l), mobile: l.phone ?? '', email: l.email ?? '' },
+        {
+          ...f.applicants[0],
+          customerId: undefined,
+          fullName: leadName(l),
+          mobile: l.phone ?? '',
+          email: l.email ?? '',
+        },
         f.applicants[1],
       ],
     }))
@@ -239,14 +209,30 @@ function Wizard({ projectId, onClose, onCreated }: Omit<Props, 'open'>) {
       applicants[index] = { ...applicants[index], ...change }
       return { ...f, applicants }
     })
+  /** Send the chosen customer's id for the applicant it matches, so no second customer is made. */
+  const chooseMatch = (match: PossibleMatch) => {
+    const index = applicantFor(form, match)
+    if (index !== null) editApplicant(index, { customerId: match.customer_id })
+    setMatches((rows) => rows.filter((m) => m.customer_id !== match.customer_id))
+  }
 
   const discard = async () => {
-    if (held) await releaseUnit(form.projectId, held).catch(() => undefined)
-    clearDraft(userId, projectId)
-    setHeld(null)
-    setResumed(false)
+    setBusy('discard')
+    setError(null)
+    try {
+      await discardBookingDraft(draftProject ?? form.projectId)
+    } catch (e) {
+      setError(errorText(e))
+      setBusy(null)
+      return
+    }
+    setBusy(null)
+    setDraftProject(null)
+    setHoldEnded(false)
     setLead(null)
     setUnit(null)
+    setMatches([])
+    key.current = newKey()
     setForm(emptyForm(projectId))
     setVisited(new Set([0]))
     setStep(0)
@@ -259,19 +245,19 @@ function Wizard({ projectId, onClose, onCreated }: Omit<Props, 'open'>) {
     setBusy('save')
     setError(null)
     try {
-      if (held && held !== form.unitId) {
-        await releaseUnit(form.projectId, held).catch(() => undefined)
+      await saveBookingDraft(form.projectId, {
+        lead_id: form.leadId || null,
+        unit_id: form.unitId,
+        form: draftPayload(form, lead, unit),
+      })
+      if (draftProject && draftProject !== form.projectId) {
+        // The form moved to another project: the old project's draft and its hold go.
+        await discardBookingDraft(draftProject).catch(() => undefined)
       }
-      if (held !== form.unitId) await holdUnit(form.projectId, form.unitId)
-      const next: Draft = { form, lead, unit, heldUnitId: form.unitId }
-      if (!saveDraft(userId, projectId, next)) {
-        setError('This browser would not keep the draft. The unit is held, but the form is lost.')
-        return
-      }
-      setHeld(form.unitId)
       toast('Draft saved. The unit is held for you.')
       onClose()
     } catch (e) {
+      // For example 409: the unit cannot be held. The draft is as it was, so the form stays open.
       setError(errorText(e))
     } finally {
       setBusy(null)
@@ -288,28 +274,20 @@ function Wizard({ projectId, onClose, onCreated }: Omit<Props, 'open'>) {
     setBusy('submit')
     setError(null)
     try {
-      const { discount, lines } = priceInputs(form)
-      const made = await createBooking(
-        form.projectId,
-        {
-          unitId: form.unitId,
-          leadId: form.leadId,
-          tokenAmount: form.amount,
-          bookedOn: form.bookedOn,
-          discount,
-          chargeLines: lines,
-        },
-        key.current,
-      )
-      clearDraft(userId, projectId)
-      const notes = canEditOwners
-        ? await saveAround(form.projectId, made.id, form)
-        : ['The applicants were not saved: that needs the Owners edit permission.']
-      toast([`Booking ${bookingLabel(made.booking_number)} created`, ...notes].join('. '))
+      const made = await createBooking(form.projectId, bookingRequest(form, can), key.current)
+      // The server removes the draft and turns its hold into the booking.
+      toast(`Booking ${bookingLabel(made.booking_number)} created`)
       onCreated(made.id)
       onClose()
     } catch (e) {
-      setError(errorText(e))
+      const found = isApiError(e, 'possible_duplicates') ? possibleMatches(e) : []
+      if (found.length > 0) {
+        // Nothing was saved. Show who matched, on the step where it is settled.
+        setMatches(found)
+        go(1)
+      } else {
+        setError(errorText(e))
+      }
     } finally {
       setBusy(null)
     }
@@ -378,16 +356,31 @@ function Wizard({ projectId, onClose, onCreated }: Omit<Props, 'open'>) {
           })}
         </nav>
 
-        {resumed && (
-          <p
-            role="status"
-            className="flex items-center justify-between gap-3 rounded-control bg-pale px-3 py-2 text-body text-foreground-ink"
-          >
-            <span>Continuing your saved draft. PAN and Aadhaar are not kept in drafts.</span>
-            <Button className="h-[28px] px-3" onClick={() => void discard()}>
-              Discard draft
-            </Button>
-          </p>
+        {draftProject !== null && (
+          <div className="flex flex-col gap-2">
+            <p
+              role="status"
+              className="flex items-center justify-between gap-3 rounded-control bg-pale px-3 py-2 text-body text-foreground-ink"
+            >
+              <span>Continuing your saved draft. PAN and Aadhaar are not kept in drafts.</span>
+              <Button
+                className="h-[28px] px-3"
+                disabled={busy !== null}
+                onClick={() => void discard()}
+              >
+                Discard draft
+              </Button>
+            </p>
+            {holdEnded && (
+              <p
+                role="alert"
+                className="rounded-control bg-warning-soft px-3 py-2 text-body text-warning"
+              >
+                The hold on this unit has ended. Check that the unit is still available before you
+                submit; saving the draft holds it again.
+              </p>
+            )}
+          </div>
         )}
 
         {step === 0 && (
@@ -417,14 +410,38 @@ function Wizard({ projectId, onClose, onCreated }: Omit<Props, 'open'>) {
           <ApplicantsStep
             form={form}
             errors={visible('applicants')}
+            canEdit={can.applicants}
+            matches={matches}
             onApplicant={editApplicant}
             onSecond={(second) => patch({ second })}
+            onUseMatch={chooseMatch}
+            onDismissMatches={() => setMatches([])}
           />
         )}
-        {step === 2 && <CostStep form={form} errors={visible('cost')} patch={patch} />}
-        {step === 3 && <PaymentStep form={form} errors={visible('payment')} patch={patch} />}
+        {step === 2 && (
+          <CostStep
+            form={form}
+            errors={visible('cost')}
+            canDeposit={can.applicants}
+            patch={patch}
+          />
+        )}
+        {step === 3 && (
+          <PaymentStep
+            form={form}
+            errors={visible('payment')}
+            canPay={can.payments}
+            patch={patch}
+          />
+        )}
         {step === 4 && (
-          <ReviewStep form={form} errors={visible('review')} unit={unit} patch={patch} />
+          <ReviewStep
+            form={form}
+            errors={visible('review')}
+            unit={unit}
+            canPay={can.payments}
+            patch={patch}
+          />
         )}
 
         {error && (
