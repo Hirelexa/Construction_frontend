@@ -7,7 +7,7 @@ export const API_USER = {
   name: 'Praveena K',
   email: 'praveena@example.com',
   role: { name: 'Administrator' },
-  organization: { name: 'Demo Constructions' },
+  organization: { id: 'o1', name: 'Demo Constructions', slug: 'demo', logo_version: null },
   permissions: ['dashboard:view', 'finance:record'],
 }
 

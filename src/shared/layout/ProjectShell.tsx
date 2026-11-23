@@ -8,7 +8,7 @@ import { useDataset } from '../data/store'
 import { setProject, setProjects, useProject, useProjects } from '../project/project'
 import { cn } from '../utils/cn'
 import { railItems } from './navigation'
-import BrandMark, { PRODUCT_NAME } from './BrandMark'
+import CompanyMark from '../branding/CompanyMark'
 import UserMenu from './UserMenu'
 import { useAlerts } from './alerts'
 
@@ -174,9 +174,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   return (
     <div className="min-h-screen bg-canvas font-sans">
       <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
-        <Link to="/dashboard" aria-label={PRODUCT_NAME} className="shrink-0">
-          <BrandMark />
-        </Link>
+        <CompanyMark to="/dashboard" />
         <span className="hidden h-[34px] w-px bg-line sm:block" />
         <Popover
           trigger={({ toggle }) => (
