@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react'
 import { ApiError } from '@shared/api/client'
-import { getProjectId, useProject } from '@shared/project/project'
+import { useProject } from '@shared/project/project'
 import {
   addNoteApi,
   createLeadApi,
@@ -13,6 +13,8 @@ import {
   isServerId,
   leadAction,
   loadLiveLeads,
+  loadPeople,
+  serverUser,
   patchLeadFields,
   type CreateLeadBody,
   type FieldPatch,
@@ -25,7 +27,7 @@ import {
   stageId,
 } from './salesApi'
 import type { Lead, Opportunity } from './types'
-import { getLiveFor, replaceLeads, replaceSales, setLiveFor } from './store'
+import { replaceLeads, replaceSales } from './store'
 
 let live: { projectId: string; name: string } | null = null
 
@@ -66,7 +68,7 @@ export async function liveSync(change: (projectId: string) => Promise<unknown>):
   }
 }
 
-export type LiveState = 'loading' | 'live' | 'demo' | 'error'
+export type LiveState = 'loading' | 'live' | 'no-project' | 'error'
 
 export function useLiveLeads(): LiveState {
   const project = useProject()
@@ -76,22 +78,26 @@ export function useLiveLeads(): LiveState {
     let current = true
     void (async () => {
       try {
+        const people = await loadPeople()
         const fresh = await loadLiveLeads(project.name)
         if (!current) return
         if (fresh) {
           live = { projectId: fresh.projectId, name: project.name }
-          setLiveFor(getProjectId())
-          replaceLeads(fresh.leads, fresh.owners)
+          const everyone = [...(people.me ? [people.me] : []), ...people.users, ...fresh.owners]
+          replaceLeads(fresh.leads, everyone)
           await loadSales(fresh.projectId)
           setState('live')
         } else {
           live = null
-          if (getLiveFor()) setLiveFor(null)
-          setState('demo')
+          replaceLeads([], people.me ? [people.me] : [])
+          replaceSales([], [])
+          setState('no-project')
         }
       } catch {
         if (!current) return
         live = null
+        replaceLeads([], [])
+        replaceSales([], [])
         setState('error')
       }
     })()
@@ -117,7 +123,8 @@ export function pushPatch(ids: readonly string[], patch: Partial<Lead>): Promise
       })
     }
     if ('leadOwnerId' in patch) {
-      const owner = patch.leadOwnerId && isServerId(patch.leadOwnerId) ? patch.leadOwnerId : null
+      const mapped = serverUser(patch.leadOwnerId)
+      const owner = mapped && isServerId(mapped) ? mapped : null
       await leadAction(projectId, { action: 'assign', lead_ids: server, owner_id: owner })
     }
     if (patch.isFavourite !== undefined) {
@@ -166,7 +173,7 @@ export const pushNotes = (ids: readonly string[], text: string) =>
 
 export const pushConvert = (leadId: string, ownerId: string, budget: string) =>
   liveSync((projectId) =>
-    convertLeadApi(projectId, leadId, { ownerId: isServerId(ownerId) ? ownerId : '', budget }),
+    convertLeadApi(projectId, leadId, { ownerId: serverUser(ownerId) ?? '', budget }),
   )
 
 export const pushBooking = (leadId: string, unitNumber: string) =>
@@ -199,7 +206,8 @@ export function pushOpportunityPatch(
         })
     }
     if (patch.ownerId !== undefined) {
-      const owner = patch.ownerId && isServerId(patch.ownerId) ? patch.ownerId : null
+      const mapped = serverUser(patch.ownerId)
+      const owner = mapped && isServerId(mapped) ? mapped : null
       await opportunityAction(projectId, {
         action: 'assign',
         opportunity_ids: server,

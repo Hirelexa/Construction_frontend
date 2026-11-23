@@ -1,4 +1,4 @@
-import type { Db } from '../seed'
+import type { Db } from '../db'
 import { mutate } from '../store'
 import { nowIso } from '../format'
 import type { Lead, Opportunity } from '../types'

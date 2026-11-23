@@ -1,5 +1,5 @@
 import { nowIso } from '../format'
-import type { Db } from '../seed'
+import type { Db } from '../db'
 import { uid } from '../store'
 import type { Activity, ActivityType } from '../types'
 

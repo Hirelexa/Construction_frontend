@@ -6,6 +6,7 @@
  * and cost items are not in the sales API (they belong to Owners and Finance), so they stay empty.
  */
 import { authedFetch } from '@shared/auth/authedFetch'
+import { serverUser, uiUser } from './leadsApi'
 import type { Booking, BookingStatus, Opportunity, OpportunityStage, User } from './types'
 
 type ApiOpportunity = {
@@ -90,7 +91,7 @@ export async function loadLiveSales(projectId: string): Promise<LiveSales> {
   ])
   const owners = new Map<string, User>()
   for (const o of opps) {
-    if (o.owner_id && o.owner_name && !owners.has(o.owner_id)) {
+    if (o.owner_id && o.owner_name && uiUser(o.owner_id) === o.owner_id && !owners.has(o.owner_id)) {
       const initials = o.owner_name
         .split(/\s+/)
         .slice(0, 2)
@@ -111,13 +112,13 @@ function mapOpportunity(o: ApiOpportunity): Opportunity {
     id: o.id,
     opportunityId: o.opportunity_number,
     leadId: o.lead_id,
-    ownerId: o.owner_id ?? '',
+    ownerId: uiUser(o.owner_id) ?? '',
     stage: UI_STAGE[o.stage_name] ?? (o.outcome === 'lost' ? 'Follow Up' : 'New'),
     status: STATUS[o.outcome],
     preferredBudget: o.expected_value ? `₹${Number(o.expected_value).toLocaleString('en-IN')}` : '',
     configuration: '',
     remarks: '',
-    createdById: o.owner_id ?? '',
+    createdById: uiUser(o.owner_id) ?? '',
     createdAt: o.created_at,
     assignedAt: o.created_at,
     isFavourite: false,
@@ -136,11 +137,11 @@ function mapBooking(b: ApiBooking): Booking {
     ownerName: b.buyer_name,
     tsc: money(b.agreement_value),
     amountPaid: 0,
-    salesUserId: b.sales_executive_id ?? undefined,
+    salesUserId: uiUser(b.sales_executive_id),
     bookingId: b.booking_number,
     bookingDate: b.booked_on,
     status: BOOKING_STATUS[b.status],
-    initiatedById: b.sales_executive_id ?? '',
+    initiatedById: uiUser(b.sales_executive_id) ?? '',
     configuration: '',
     areaSqft: 0,
     leadId: b.lead_id,
@@ -175,7 +176,7 @@ export async function convertLeadApi(
   await authedFetch(`/projects/${projectId}/leads/${leadId}/convert`, {
     method: 'POST',
     body: {
-      owner_id: input.ownerId || null,
+      owner_id: serverUser(input.ownerId) ?? null,
       expected_value: digits && !Number.isNaN(Number(digits)) ? digits : null,
     },
   })

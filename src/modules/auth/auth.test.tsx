@@ -122,7 +122,8 @@ describe('signed out', () => {
       ).toBeInTheDocument()
       expect(window.location.pathname).toBe('/dashboard')
 
-      expect(calls).toHaveLength(1)
+      // The shell also asks for the project list and the bell's counts; only the login is checked here.
+      expect(calls.filter((c) => c.url.endsWith('/auth/login'))).toHaveLength(1)
       expect(calls[0].url).toBe(`${API}/auth/login`)
       expect(calls[0].init.method).toBe('POST')
       expect(calls[0].init.credentials).toBe('include') // so the refresh cookie is accepted
@@ -436,7 +437,7 @@ describe('signed in', () => {
     expect(within(menu).getByText('praveena@example.com')).toBeInTheDocument()
     fireEvent.click(within(menu).getByRole('button', { name: 'Sign out' }))
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
-    await waitFor(() => expect(calls).toHaveLength(1))
+    await waitFor(() => expect(calls.filter((c) => c.url.endsWith('/auth/logout'))).toHaveLength(1))
   })
 
   it('opens the profile from the account menu', () => {

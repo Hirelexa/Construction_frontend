@@ -1,5 +1,13 @@
-import { CURRENT_USER_ID, LOST_REASONS, SOURCES, SUB_SOURCES, BUDGETS } from './constants'
-import { initialsOf } from './format'
+/** Test fixture: a large pretend pipeline for the tests. The app no longer ships any of this. */
+import type { Db } from '../modules/crm/sales/db'
+import {
+  CURRENT_USER_ID,
+  LOST_REASONS,
+  SOURCES,
+  SUB_SOURCES,
+  BUDGETS,
+} from '../modules/crm/sales/constants'
+import { initialsOf } from '../modules/crm/sales/format'
 import type {
   Activity,
   Booking,
@@ -9,28 +17,9 @@ import type {
   Note,
   Opportunity,
   OpportunityStatus,
-  ProjectDocument,
   Rating,
   User,
-} from './types'
-import type { CostSheet, Email, LeadDocument, SiteVisit, Task } from './types'
-
-export type Db = {
-  users: User[]
-  leads: Lead[]
-  opportunities: Opportunity[]
-  activities: Activity[]
-  calls: CallLog[]
-  tasks: Task[]
-  notes: Note[]
-  siteVisits: SiteVisit[]
-  emails: Email[]
-  costSheets: CostSheet[]
-  leadDocuments: LeadDocument[]
-  bookings: Booking[]
-  documents: ProjectDocument[]
-  nextId: number
-}
+} from '../modules/crm/sales/types'
 
 export const LEAD_COUNT = 3328
 const QUOTAS: Record<LeadStatus, number> = {
