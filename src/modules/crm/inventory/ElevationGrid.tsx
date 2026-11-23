@@ -33,43 +33,87 @@ export default function ElevationGrid({ towers, units, matches, selectedId, onSe
 
   return (
     <>
-      <div className="thin-scroll flex gap-8 overflow-x-auto pb-2">
+      <div className="thin-scroll flex gap-12 overflow-x-auto px-2 pb-4">
         {towers.map((t) => {
           const floors = Array.from({ length: t.floors }, (_, i) => t.floors - i)
           return (
             <div key={t.id} className="shrink-0">
               <div className="text-subheading">Tower {t.name}</div>
-              <div className="mb-2 text-caption text-foreground-muted">
+              <div className="mb-3 text-caption text-foreground-muted">
                 {t.floors} floors · {openByTower.get(t.id) ?? 0} open
               </div>
-              <div className="flex flex-col gap-[3px]">
-                {floors.map((floor) => (
-                  <div key={floor} className="flex items-center gap-[6px]">
-                    <span className="w-[18px] text-right text-tag font-normal text-foreground-muted">
-                      {floor}
-                    </span>
-                    <div className="flex gap-[3px]">
-                      {(byFloor.get(`${t.id}:${floor}`) ?? []).map((u) => (
-                        <button
-                          key={u.id}
-                          type="button"
-                          title={`${u.number} · ${UNIT_STATUS_LABEL[u.status]}`}
-                          aria-label={`${u.number} ${UNIT_STATUS_LABEL[u.status]}`}
-                          aria-pressed={u.id === selectedId}
-                          onClick={() => onSelect(u)}
-                          className={cn(
-                            'flex h-[21px] w-[24px] items-center justify-center rounded-[5px] text-[10px] font-semibold',
-                            UNIT_CELL[u.status],
-                            !matches(u) && 'opacity-25',
-                            u.id === selectedId && 'ring-2 ring-brand ring-offset-1',
-                          )}
-                        >
-                          {UNIT_STATUS_LETTER[u.status]}
-                        </button>
-                      ))}
-                    </div>
+              {/* The tower drawn as a block seen from the front-right: the facade is the real
+                  grid, the side wall and the roof are flat shapes skewed into place. */}
+              <div className="relative ml-[26px] pt-[16px] pr-[26px] pb-[10px]">
+                <div
+                  className="relative rounded-[3px] px-[7px] pt-[7px] pb-[3px]"
+                  style={{
+                    background: 'linear-gradient(180deg, #fbfcff 0%, #e8ecf8 100%)',
+                    boxShadow: 'inset 0 0 0 1px rgba(120, 130, 170, 0.35)',
+                  }}
+                >
+                  <div
+                    aria-hidden="true"
+                    className="absolute left-0 w-full"
+                    style={{
+                      top: -16,
+                      height: 16,
+                      transformOrigin: 'bottom left',
+                      transform: 'skewX(-59.7deg)',
+                      background: 'linear-gradient(90deg, #ffffff 0%, #dfe5f5 100%)',
+                      boxShadow: 'inset 0 0 0 1px rgba(120, 130, 170, 0.35)',
+                    }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute top-0 h-full"
+                    style={{
+                      left: '100%',
+                      width: 26,
+                      transformOrigin: 'top left',
+                      transform: 'skewY(-31deg)',
+                      background: 'linear-gradient(90deg, #aab4d4 0%, #8e99bd 100%)',
+                      boxShadow: 'inset 0 0 0 1px rgba(70, 80, 120, 0.35)',
+                    }}
+                  />
+                  <div className="flex flex-col gap-[4px]">
+                    {floors.map((floor) => (
+                      <div
+                        key={floor}
+                        className="relative flex gap-[4px] border-b-[3px] border-b-[#b9c1dc] pb-[3px]"
+                      >
+                        <span className="absolute top-1/2 right-full mr-[10px] w-[18px] -translate-y-1/2 text-right text-tag font-normal text-foreground-muted">
+                          {floor}
+                        </span>
+                        {(byFloor.get(`${t.id}:${floor}`) ?? []).map((u) => (
+                          <button
+                            key={u.id}
+                            type="button"
+                            title={`${u.number} · ${UNIT_STATUS_LABEL[u.status]}`}
+                            aria-label={`${u.number} ${UNIT_STATUS_LABEL[u.status]}`}
+                            aria-pressed={u.id === selectedId}
+                            onClick={() => onSelect(u)}
+                            className={cn(
+                              'flex h-[21px] w-[24px] items-center justify-center rounded-[4px] text-[10px] font-semibold',
+                              'shadow-[0_2px_0_rgba(40,50,90,0.28),inset_0_1px_0_rgba(255,255,255,0.65)]',
+                              'transition-transform hover:-translate-y-[1px]',
+                              UNIT_CELL[u.status],
+                              !matches(u) && 'opacity-25',
+                              u.id === selectedId && 'ring-2 ring-brand ring-offset-1',
+                            )}
+                          >
+                            {UNIT_STATUS_LETTER[u.status]}
+                          </button>
+                        ))}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-[10px] bottom-0 left-[-4px] h-[8px] rounded-full"
+                  style={{ background: 'rgba(30, 40, 90, 0.16)', filter: 'blur(5px)' }}
+                />
               </div>
             </div>
           )

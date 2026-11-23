@@ -8,7 +8,7 @@ import { useDataset } from '../data/store'
 import { setProject, setProjects, useProject, useProjects } from '../project/project'
 import { cn } from '../utils/cn'
 import { railItems } from './navigation'
-import BrandMark, { PRODUCT_NAME } from './BrandMark'
+import CompanyMark from '../branding/CompanyMark'
 import UserMenu from './UserMenu'
 import { useAlerts } from './alerts'
 
@@ -174,9 +174,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   return (
     <div className="min-h-screen bg-canvas font-sans">
       <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
-        <Link to="/dashboard" aria-label={PRODUCT_NAME} className="shrink-0">
-          <BrandMark />
-        </Link>
+        <CompanyMark to="/dashboard" />
         <span className="hidden h-[34px] w-px bg-line sm:block" />
         <Popover
           trigger={({ toggle }) => (
@@ -226,8 +224,8 @@ export default function ProjectShell({ children }: PropsWithChildren) {
         <Notifications projectId={project.id} />
       </header>
       <div className="flex">
-        <aside className="no-scroll sticky top-[58px] z-30 flex h-[calc(100vh-58px)] w-[64px] shrink-0 flex-col items-center gap-1 overflow-y-auto bg-sidebar py-3 sm:w-[72px]">
-          <nav aria-label="Main navigation" className="flex flex-col items-center gap-1">
+        <aside className="no-scroll sticky top-[58px] z-30 flex h-[calc(100vh-58px)] w-[64px] shrink-0 flex-col gap-1 overflow-y-auto bg-sidebar px-2 py-3 md:w-[216px]">
+          <nav aria-label="Main navigation" className="flex flex-col gap-1">
             {rail.map((item) => {
               const on = pathname.startsWith(item.match)
               const Icon = item.icon
@@ -235,19 +233,21 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                 <Link
                   key={item.id}
                   to={item.to}
+                  aria-label={item.label}
+                  title={item.label}
                   aria-current={on ? 'page' : undefined}
                   className={cn(
-                    'flex w-[56px] flex-col items-center gap-[3px] rounded-card py-[9px] text-[10.5px] font-medium sm:w-[60px]',
+                    'flex w-full items-center justify-center gap-3 rounded-card px-3 py-[10px] text-[14px] font-medium md:justify-start',
                     on ? 'bg-sidebar-active text-white' : 'text-sidebar-text hover:bg-white/10',
                   )}
                 >
-                  <Icon size={18} aria-hidden="true" />
-                  {item.label}
+                  <Icon size={18} aria-hidden="true" className="shrink-0" />
+                  <span className="hidden truncate md:inline">{item.label}</span>
                 </Link>
               )
             })}
           </nav>
-          <div className="mt-auto">
+          <div className="mt-auto flex justify-center md:justify-start md:px-3">
             <UserMenu />
           </div>
         </aside>

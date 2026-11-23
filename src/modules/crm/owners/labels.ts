@@ -1,5 +1,13 @@
 import type { BadgeTone } from '@shared/components'
-import type { BookingStatus, DocType, KycStatus, LoanStatus, PartyRole, ScanStatus } from './api'
+import type {
+  BookingStatus,
+  DocType,
+  KycStatus,
+  LoanStatus,
+  PartyRole,
+  RelationType,
+  ScanStatus,
+} from './api'
 
 export const KYC_LABEL: Record<KycStatus, string> = {
   pending: 'KYC pending',
@@ -13,6 +21,13 @@ export const KYC_TONE: Record<KycStatus, BadgeTone> = {
   submitted: 'info',
   verified: 'success',
   rejected: 'danger',
+}
+
+export const RELATION_LABEL: Record<RelationType, string> = {
+  son_of: 'Son of',
+  daughter_of: 'Daughter of',
+  wife_of: 'Wife of',
+  husband_of: 'Husband of',
 }
 
 export const KYC_STATUSES: readonly KycStatus[] = ['pending', 'submitted', 'verified', 'rejected']

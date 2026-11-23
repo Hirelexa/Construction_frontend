@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import RequireAuth from '@shared/auth/RequireAuth'
 import { ToastProvider } from '@shared/components'
-import ProjectGate from '@shared/layout/ProjectGate'
 import ProjectShell from '@shared/layout/ProjectShell'
 import { AdminModule } from '@modules/admin'
 import {
@@ -38,14 +37,7 @@ function ProjectApp() {
       <ToastProvider>
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route
-            path="/dashboard"
-            element={
-              <ProjectGate>
-                <DashboardPage />
-              </ProjectGate>
-            }
-          />
+          <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/marketing" element={<MarketingPage />} />
           <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/finance/*" element={<FinanceModule />} />

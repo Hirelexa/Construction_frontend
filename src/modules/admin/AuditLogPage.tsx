@@ -12,6 +12,7 @@ const CATEGORIES: readonly ('All' | AuditCategory)[] = [
   'Security',
   'Inventory',
   'Marketing',
+  'Organization',
 ]
 const TONE = {
   Roles: 'info',
@@ -19,6 +20,7 @@ const TONE = {
   Security: 'warning',
   Inventory: 'success',
   Marketing: 'outline',
+  Organization: 'dark',
 } as const
 const isAlert = (action: string) => action.startsWith('Failed') || action.startsWith('Suspended')
 

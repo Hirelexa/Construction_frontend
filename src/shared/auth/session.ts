@@ -9,6 +9,11 @@ export type SessionUser = {
   /** Display label, for example "Administrator". */
   roleLabel: string
   organization: string
+  /**
+   * Version of the organization's logo; `null` or missing means it has none. It changes every time
+   * the logo changes, so it doubles as a cache key for the image.
+   */
+  logoVersion?: number | null
   /** Project-level access is not modelled yet: everyone sees all projects of their organization. */
   projects: string
   /** `module:action` keys the role holds right now, for example `finance:payments`. */
@@ -20,7 +25,7 @@ type ApiUser = {
   name: string
   email: string
   role: { name: string }
-  organization: { name: string }
+  organization: { name: string; logo_version?: number | null }
   permissions: string[]
 }
 
@@ -34,6 +39,7 @@ export function toSessionUser(user: ApiUser): SessionUser {
     email: user.email,
     roleLabel: user.role.name,
     organization: user.organization.name,
+    logoVersion: user.organization.logo_version ?? null,
     projects: 'All projects',
     permissions: user.permissions,
   }
@@ -77,6 +83,16 @@ export function endSession(): void {
   clearTimeout(timer)
   store.set({ status: 'signed-out', user: null, accessToken: null })
 }
+
+/** Record a new logo version (or `null` after the logo was removed) so every header updates at once. */
+export function setLogoVersion(logoVersion: number | null): void {
+  store.update((s) => (s.user ? { ...s, user: { ...s.user, logoVersion } } : s))
+}
+
+/** Call `listener` after every change of the session; returns the unsubscribe function. */
+export const subscribeSession = (listener: () => void): (() => void) => store.subscribe(listener)
+
+export const getSessionUser = (): SessionUser | null => store.get().user
 
 export const getAccessToken = (): string | null => store.get().accessToken
 

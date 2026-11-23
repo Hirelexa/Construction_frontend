@@ -68,6 +68,7 @@ export default function DetailsSection(props: Props) {
           <Fact label="Loan sanctioned" value={rupees(details.loan_sanctioned_amount)} />
           <Fact label="Corpus fund" value={rupees(details.corpus_fund)} />
           <Fact label="Maintenance deposit" value={rupees(details.maintenance_deposit)} />
+          <Fact label="Caution deposit" value={rupees(details.caution_deposit)} />
           <Fact label="Relationship manager" value={details.relationship_manager} />
           <Fact label="Possession (est.)" value={day(details.possession_date)} />
           <Fact label="Parking" value={details.parking_slots.join(', ')} />
@@ -87,6 +88,7 @@ const TEXT_FIELDS = [
   ['loan_sanctioned_amount', 'Loan sanctioned (₹)', 'money'],
   ['corpus_fund', 'Corpus fund (₹)', 'money'],
   ['maintenance_deposit', 'Maintenance deposit (₹)', 'money'],
+  ['caution_deposit', 'Caution deposit (₹)', 'money'],
   ['possession_date', 'Possession (est.)', 'date'],
 ] as const
 

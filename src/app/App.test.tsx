@@ -25,12 +25,12 @@ describe('app routes', () => {
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 
-  it('shows the six side-nav items from the design, in order', () => {
+  it('shows the six side-nav items, Owners below Inventory and Finance last', () => {
     renderApp('/dashboard')
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
     const labels = within(nav)
       .getAllByRole('link')
       .map((a) => a.textContent)
-    expect(labels).toEqual(['Dashboard', 'Marketing', 'Sales', 'Inventory', 'Finance', 'Owners'])
+    expect(labels).toEqual(['Dashboard', 'Marketing', 'Sales', 'Inventory', 'Owners', 'Finance'])
   })
 })

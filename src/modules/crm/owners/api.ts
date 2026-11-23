@@ -10,6 +10,7 @@
  * permission, but the server is the authority.
  */
 import { ApiError } from '@shared/api/client'
+import { allPages } from '@shared/api/projects'
 import { authedFetch } from '@shared/auth/authedFetch'
 
 /** Permission keys as the session holds them (`module:action`). */
@@ -24,6 +25,11 @@ export const PERM = {
   /** The "manager" action of the requirements is the template permission on the server. */
   erase: 'owners:manage_templates',
   notify: 'owners:notify',
+  /** Making a booking is a Sales action; the server accepts either of these two. */
+  book: 'inventory:book',
+  bookAlt: 'sales:edit',
+  /** Recording the booking amount as a receipt is a Finance action. */
+  payments: 'finance:payments',
 } as const
 
 export type ExportFormat = 'csv' | 'xlsx'
@@ -49,14 +55,21 @@ export type Keyset<T> = { items: T[]; next_cursor: string | null }
 
 // --- customers ---------------------------------------------------------------------------------
 
+export type RelationType = 'son_of' | 'daughter_of' | 'wife_of' | 'husband_of'
+
 export type Customer = {
   id: string
+  salutation: string | null
   full_name: string
+  /** "Son of ..." and the relative's name, as the booking form takes them. */
+  relation_type: RelationType | null
+  relative_name: string | null
   email: string | null
   phone: string | null
   alternate_phone: string | null
   date_of_birth: string | null
   address_line: string | null
+  landmark: string | null
   city: string | null
   state: string | null
   postal_code: string | null
@@ -136,18 +149,24 @@ export type CustomerFilters = {
 
 /** Editable customer fields, as `POST /customers` and `PATCH /customers/{id}` take them. */
 export type CustomerInput = {
+  salutation?: string | null
   full_name?: string
+  relation_type?: RelationType | null
+  relative_name?: string | null
   email?: string | null
   phone?: string | null
   alternate_phone?: string | null
   date_of_birth?: string | null
   address_line?: string | null
+  landmark?: string | null
   city?: string | null
   state?: string | null
   postal_code?: string | null
   is_nri?: boolean
   pan?: string | null
   aadhaar_last4?: string | null
+  /** Set when the customer is made from a lead. */
+  source_lead_id?: string | null
 }
 
 /** One entry of a `possible_duplicates` refusal. */
@@ -204,6 +223,7 @@ export type ExtendedFields = {
   loan_sanctioned_amount: string | null
   corpus_fund: string | null
   maintenance_deposit: string | null
+  caution_deposit: string | null
   relationship_manager_id: string | null
   relationship_manager: string | null
   possession_date: string | null
@@ -495,6 +515,151 @@ export const loadTowers = async (projectId: string) =>
       `${projectPath(projectId)}/structure`,
     )
   ).towers
+
+// --- new booking -------------------------------------------------------------------------------
+// A booking is made in the Sales module (`POST /projects/{id}/bookings`) from a lead and a unit
+// that is open for booking. The same request carries the applicants, the cost sheet, the booking
+// amount and the terms, and the server saves them together; Owners then shows the booking like
+// any other.
+
+export type LeadPick = {
+  id: string
+  lead_number: string
+  first_name: string
+  last_name: string
+  phone: string | null
+  email: string | null
+}
+
+export type BookableUnit = {
+  id: string
+  number: string
+  tower_name: string
+  unit_type_name: string
+  floor: number
+  saleable_area: string
+  carpet_area: string
+  /** The agreement value before any discount, as the server sends it. */
+  price: string
+}
+
+export type ProjectPick = { id: string; name: string }
+
+export const listProjects = () => allPages<ProjectPick>('/projects', 100)
+
+export const findLeads = async (projectId: string, q: string, limit = 50) =>
+  (
+    await authedFetch<{ items: LeadPick[] }>(
+      `${projectPath(projectId)}/leads${query([
+        ['q', q.trim()],
+        ['limit', limit],
+      ])}`,
+    )
+  ).items
+
+/** Units that can be booked now: open ones. Held units are taken through Inventory. */
+export const findBookableUnits = async (projectId: string, q: string, limit = 50) =>
+  (
+    await authedFetch<{ items: BookableUnit[] }>(
+      `${projectPath(projectId)}/units${query([
+        ['status', ['open']],
+        ['q', q.trim()],
+        ['limit', limit],
+      ])}`,
+    )
+  ).items
+
+/** One applicant of the booking form, as `POST /bookings` takes it. The first is the primary buyer. */
+export type ApplicantBody = {
+  full_name: string
+  /** Use this existing customer; nothing on it is changed and the other fields are not sent. */
+  customer_id?: string
+  salutation?: string
+  relation_type?: RelationType
+  relative_name?: string
+  date_of_birth?: string
+  pan?: string
+  /** Only the last four digits of the Aadhaar number ever leave the form. */
+  aadhaar_last4?: string
+  phone?: string
+  email?: string
+  address_line?: string
+  landmark?: string
+  city?: string
+  state?: string
+  postal_code?: string
+}
+
+export type PaymentMode = 'cash' | 'cheque' | 'bank_transfer' | 'upi' | 'card' | 'demand_draft'
+
+/** The booking form's request: the booking and everything around it, saved in one transaction. */
+export type NewBookingBody = {
+  unit_id: string
+  lead_id: string
+  booked_on?: string
+  /** Only without a `payment` section (a role that may not record payments). */
+  token_amount?: string
+  applicants?: ApplicantBody[]
+  cost?: {
+    unit_cost?: string
+    gst_rate?: string
+    parking?: { type: 'open' | 'covered'; slots: number; amount: string }
+    corpus_fund?: string
+    caution_deposit?: string
+  }
+  payment?: {
+    amount: string
+    mode: PaymentMode
+    reference?: string
+    instrument_date?: string
+    received_on: string
+    drawee_bank?: string
+  }
+  terms?: { accepted: boolean; signed: boolean; notes?: string }
+}
+
+/**
+ * Makes the booking, its buyers, its deposits and its receipt in one request. `idempotencyKey`
+ * must stay the same for a retry of the same request, so a timeout never makes a second booking;
+ * the server answers a retry with the first one. A new applicant whose phone or email matches an
+ * existing customer is a 409 `possible_duplicates` and nothing is created.
+ */
+export const createBooking = (projectId: string, body: NewBookingBody, idempotencyKey: string) =>
+  authedFetch<{ id: string; booking_number: string | number }>(
+    `${projectPath(projectId)}/bookings`,
+    { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body },
+  )
+
+// --- booking drafts ----------------------------------------------------------------------------
+// One unfinished form per person and project, kept by the server. Saving it holds the unit.
+
+export type BookingDraft = {
+  lead_id: string | null
+  unit_id: string | null
+  /** Whatever the screen saved. The server removes any `pan` and `aadhaar` keys from it. */
+  form: Record<string, unknown>
+  /** False when the hold ended (holds expire): the unit may have been taken since. */
+  unit_held: boolean
+  hold_expires_at: string | null
+  updated_at: string
+}
+
+export const getBookingDraft = async (projectId: string) =>
+  (await authedFetch<BookingDraft | null>(`${projectPath(projectId)}/booking-drafts/mine`)) ?? null
+
+/** Saves the draft and holds its unit; a unit that cannot be held is a 409 and nothing changes. */
+export const saveBookingDraft = (
+  projectId: string,
+  draft: { lead_id: string | null; unit_id: string | null; form: Record<string, unknown> },
+) =>
+  authedFetch<BookingDraft>(`${projectPath(projectId)}/booking-drafts/mine`, {
+    method: 'PUT',
+    body: draft,
+  })
+
+/** Discards the draft and gives its unit back. */
+export const discardBookingDraft = (projectId: string) =>
+  authedFetch<void>(`${projectPath(projectId)}/booking-drafts/mine`, { method: 'DELETE' })
 
 // --- documents ---------------------------------------------------------------------------------
 

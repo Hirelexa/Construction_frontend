@@ -1,11 +1,12 @@
-import { ArrowLeft, ClipboardList, Settings2, Users } from 'lucide-react'
+import { ArrowLeft, Building2, ClipboardList, Settings2, Users } from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { useSession } from '@shared/auth/session'
 import { ToastProvider } from '@shared/components'
-import BrandMark from '@shared/layout/BrandMark'
+import CompanyMark from '@shared/branding/CompanyMark'
 import UserMenu from '@shared/layout/UserMenu'
 import { cn } from '@shared/utils/cn'
 import AuditLogPage from './AuditLogPage'
+import CompanyPage from './CompanyPage'
 import SiteConfigurationPage from './SiteConfigurationPage'
 import UsersPage from './UsersPage'
 
@@ -14,6 +15,13 @@ const NAV = [
   ['Site configuration', '/admin/site-configuration', Settings2, ['roles:manage']],
   ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
+  // Anyone who administers the portal can see the logo; only `roles:manage` can change it.
+  [
+    'Company',
+    '/admin/company',
+    Building2,
+    ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
+  ],
 ] as const
 
 /** Admin portal, mounted at /admin/*. It has its own frame, separate from the project app. */
@@ -37,7 +45,7 @@ export default function AdminModule() {
     <ToastProvider>
       <div className="min-h-screen bg-canvas font-sans">
         <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
-          <BrandMark />
+          <CompanyMark />
           <Link
             to="/dashboard"
             className="ml-auto flex items-center gap-1 text-caption font-medium text-foreground-body"
@@ -82,6 +90,9 @@ export default function AdminModule() {
                 )}
                 {sections.some(([, to]) => to.endsWith('audit-log')) && (
                   <Route path="audit-log" element={<AuditLogPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('company')) && (
+                  <Route path="company" element={<CompanyPage />} />
                 )}
                 <Route path="*" element={<Navigate to={first} replace />} />
               </Routes>

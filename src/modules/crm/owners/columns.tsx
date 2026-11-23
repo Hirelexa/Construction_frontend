@@ -136,6 +136,13 @@ export const BOOKING_COLUMNS: readonly BookingColumn[] = [
     render: (b) => rupees(b.maintenance_deposit),
   },
   {
+    id: 'caution',
+    label: 'Caution deposit',
+    group: 'extended',
+    align: 'right',
+    render: (b) => rupees(b.caution_deposit),
+  },
+  {
     id: 'parking',
     label: 'Parking',
     group: 'extended',

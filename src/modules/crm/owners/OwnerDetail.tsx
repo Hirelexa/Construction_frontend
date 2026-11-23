@@ -24,6 +24,7 @@ import {
   bookingRef,
   KYC_LABEL,
   KYC_TONE,
+  RELATION_LABEL,
   ROLE_LABEL,
 } from './labels'
 import OwnerDocuments from './OwnerDocuments'
@@ -225,11 +226,16 @@ function Profile({
   const address = [owner.address_line, owner.city, owner.state, owner.postal_code]
     .filter(Boolean)
     .join(', ')
+  const relation = owner.relation_type
+    ? [RELATION_LABEL[owner.relation_type], owner.relative_name].filter(Boolean).join(' ')
+    : (owner.relative_name ?? '')
 
   return (
     <div className="flex flex-col gap-3">
       <Kyc owner={owner} onChanged={onChanged} />
       <dl className="grid grid-cols-2 gap-3 rounded-card border border-line bg-canvas p-3">
+        <Fact label="Salutation" value={owner.salutation} />
+        <Fact label="Relation" value={relation} />
         <Fact label="Phone" value={owner.phone} />
         <Fact label="Email" value={owner.email} />
         <Fact label="Alternate phone" value={owner.alternate_phone} />
@@ -242,6 +248,7 @@ function Profile({
         <div className="col-span-2">
           <Fact label="Address" value={address} />
         </div>
+        <Fact label="Landmark" value={owner.landmark} />
       </dl>
       {(canEdit || (canErase && owner.archived)) && (
         <div className="flex flex-wrap gap-2">

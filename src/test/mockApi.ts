@@ -7,7 +7,7 @@ export const API_USER = {
   name: 'Praveena K',
   email: 'praveena@example.com',
   role: { name: 'Administrator' },
-  organization: { name: 'Demo Constructions' },
+  organization: { id: 'o1', name: 'Demo Constructions', slug: 'demo', logo_version: null },
   permissions: ['dashboard:view', 'finance:record'],
 }
 
@@ -38,10 +38,13 @@ export function mockApi(routes: Record<string, Handler> = {}) {
     const handler = match[1]
     const reply = typeof handler === 'function' ? await handler(init) : handler
     const status = reply.status ?? 200
-    return new Response(status === 204 ? null : JSON.stringify(reply.body ?? {}), {
-      status,
-      headers: { 'Content-Type': 'application/json', ...reply.headers },
-    })
+    return new Response(
+      status === 204 ? null : JSON.stringify(reply.body === undefined ? {} : reply.body),
+      {
+        status,
+        headers: { 'Content-Type': 'application/json', ...reply.headers },
+      },
+    )
   })
   vi.stubGlobal('fetch', fetchMock)
   return { calls, fetchMock }

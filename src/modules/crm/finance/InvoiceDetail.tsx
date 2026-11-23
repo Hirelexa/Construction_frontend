@@ -12,7 +12,9 @@ import {
 } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
+import { useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
+import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
 import logo from '../../../assets/bonsai-logo.png'
 import { cn } from '@shared/utils/cn'
 import { fmtDay, fmtDayYear, inr } from '@shared/utils/format'
@@ -26,6 +28,29 @@ type Props = {
   rev: number
   onRecordPayment: () => void
   onChanged: () => void
+}
+
+/**
+ * The organization's own logo, or the default one when it has none or it cannot be loaded. The same
+ * object URL is used on screen and in print, and nothing is drawn while the logo is still loading so
+ * the default does not flash (or get printed) first.
+ */
+function InvoiceLogo() {
+  const organization = useSession()?.organization ?? ''
+  const { url, loading } = useOrganizationLogo()
+  const [broken, setBroken] = useState<string | null>(null)
+  if (url !== null && broken !== url) {
+    return (
+      <img
+        src={url}
+        alt={organization}
+        onError={() => setBroken(url)}
+        className="h-[44px] w-auto max-w-[220px] object-contain object-left"
+      />
+    )
+  }
+  if (loading) return <span aria-hidden="true" className="block h-[44px] w-[120px]" />
+  return <img src={logo} alt="Bonsai housing" className="h-[44px] w-auto" />
 }
 
 /** A printable demand invoice with its payments, as the server has it. */
@@ -114,7 +139,7 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
       <Card className="p-6 sm:p-8" aria-label={`Invoice ${v.number}`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <img src={logo} alt="Bonsai housing" className="h-[44px] w-auto" />
+            <InvoiceLogo />
             <div className="mt-1 text-caption text-foreground-muted">{name}</div>
           </div>
           <div className="text-right">

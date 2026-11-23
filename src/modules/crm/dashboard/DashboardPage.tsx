@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Calendar, ChevronDown, Phone, Send, Landmark } from 'lucide-react'
 import {
@@ -6,37 +6,43 @@ import {
   Badge,
   Button,
   Card,
+  EmptyState,
   MenuItem,
-  Modal,
   PageHeader,
   Popover,
   ProgressBar,
   StackedBar,
   useToast,
 } from '@shared/components'
-import { useDataset } from '@shared/data/store'
-import {
-  cashSummary,
-  channelStats,
-  collectionsToChase,
-  financeTotals,
-  funnel,
-  invoiceViews,
-  reconSummary,
-  towerStats,
-  unitCounts,
-  type InvoiceView,
-} from '@shared/data/selectors'
-import { fmtDay, fmtDayYear, inrShort, pct, inr } from '@shared/utils/format'
+import LinkCard, { TileLink } from './LinkCard'
+import { errorMessage } from '@shared/api/client'
+import { findProjectId } from '@shared/api/projects'
+import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
 import { useSession } from '@shared/auth/session'
 import { useProject } from '@shared/project/project'
+import { fmtDay, fmtDayYear, inr, inrShort, pct } from '@shared/utils/format'
+import { sendReminder } from '../finance/api'
+import { loadDashboard, type Chase, type Dashboard, type Funnel } from './dashboardApi'
 
-type ChannelGroup = 'all' | 'physical' | 'digital'
+type ChannelGroup = 'all' | 'physical' | 'digital' | 'partners'
 const GROUPS: { id: ChannelGroup; label: string; note: string }[] = [
   { id: 'all', label: 'All channels', note: 'all channels' },
   { id: 'physical', label: 'Physical marketing', note: 'physical marketing' },
   { id: 'digital', label: 'Digital marketing', note: 'digital marketing' },
+  { id: 'partners', label: 'Channel partners', note: 'channel partners' },
 ]
+const NO_FUNNEL: Funnel = { leads: 0, visits: 0, bookings: 0 }
+
+/** Where each card opens. Every path is a route registered in src/app/App.tsx or its module router. */
+const GO = {
+  marketing: { to: '/marketing', page: 'Marketing' },
+  inventory: { to: '/inventory', page: 'Inventory' },
+  invoices: { to: '/finance/invoices', page: 'Invoices' },
+  cashFlow: { to: '/finance/cash-flow', page: 'Cash flow' },
+  sales: { to: '/sales/leads', page: 'Sales leads' },
+}
+const RECONCILIATION = '/finance/reconciliation'
 
 const greeting = () => {
   const h = new Date().getHours()
@@ -52,117 +58,166 @@ function Eyebrow({ children }: { children: string }) {
   return <div className="text-eyebrow uppercase text-foreground-muted">{children}</div>
 }
 
-function Remind({ row }: { row: InvoiceView }) {
+function Remind({ row, projectId }: { row: Chase; projectId: string }) {
   const toast = useToast()
+  const can = useCan('finance:invoice')
+  if (!can) return null
   return (
-    <Button className="h-[32px] px-[10px]" onClick={() => toast(`Reminder sent to ${row.buyer}`)}>
+    <Button
+      className="relative z-10 h-[32px] px-[10px]"
+      onClick={() =>
+        void sendReminder(projectId, row.id).then(
+          () => toast(`Reminder logged for ${row.buyer}`),
+          (e: unknown) => toast(errorMessage(e)),
+        )
+      }
+    >
       <Send size={12} className="mr-1" /> Remind
     </Button>
   )
 }
 
-export default function DashboardPage() {
-  const d = useDataset()
-  const project = useProject()
+function Header({ name, actions }: { name: string; actions?: ReactNode }) {
   const firstName = useSession()?.name.split(' ')[0] ?? 'there'
-  const toast = useToast()
-  const navigate = useNavigate()
-  const [share, setShare] = useState(false)
-  const [group, setGroup] = useState<ChannelGroup>('all')
+  return (
+    <PageHeader
+      eyebrow="Dashboard"
+      title={`${greeting()}, ${firstName}`}
+      subtitle={`Here is how ${name} is doing today.`}
+      actions={actions}
+    />
+  )
+}
 
-  const model = useMemo(() => {
-    const counts = unitCounts(d.units)
-    const sold = counts.booked + counts.registered
-    const totals = financeTotals(invoiceViews(d))
-    const stats = channelStats(d, 'month')
-    const month = funnel(stats)
-    const inGroup = (kind: string, g: ChannelGroup) =>
-      g === 'all' || (g === 'physical' ? kind === 'offline' : kind !== 'offline')
-    const byGroup = {
-      all: month,
-      physical: funnel(stats.filter((s) => inGroup(s.channel.kind, 'physical'))),
-      digital: funnel(stats.filter((s) => inGroup(s.channel.kind, 'digital'))),
-    }
-    const cash = cashSummary(d)
-    const towers = towerStats(d.units)
-    const chase = collectionsToChase(invoiceViews(d))
-    return { counts, sold, totals, month, byGroup, cash, towers, chase, recon: reconSummary(d) }
-  }, [d])
-  const { counts, sold, totals, month, byGroup, cash, towers, chase, recon } = model
-  const collectedPct = pct(totals.received, totals.invoiced)
-  const soldPct = pct(sold, d.units.length)
+export default function DashboardPage() {
+  const project = useProject()
+  // Keyed by project so switching projects starts a fresh load.
+  return <Loader key={project.id} name={project.name} />
+}
+
+function Loader({ name }: { name: string }) {
+  const found = useAsync(`project:${name}`, () => findProjectId(name))
+  if (found.data) return <DashboardView projectId={found.data} name={name} />
+  return (
+    <div className="flex flex-col gap-4">
+      <Header name={name} />
+      {found.error ? (
+        <EmptyState title="Could not load the dashboard" description={errorMessage(found.error)} />
+      ) : found.loading ? (
+        <Card>
+          <p role="status" className="text-body text-foreground-muted">
+            Loading the dashboard…
+          </p>
+        </Card>
+      ) : (
+        <EmptyState
+          title={`${name} is not set up in the backend yet`}
+          description="Ask an administrator to create the project, then its numbers show up here."
+        />
+      )}
+    </div>
+  )
+}
+
+function DashboardView({ projectId, name }: { projectId: string; name: string }) {
+  const loaded = useAsync(`dashboard:${projectId}`, () => loadDashboard(projectId))
+  if (loaded.data) return <Board projectId={projectId} name={name} d={loaded.data} />
+  return (
+    <div className="flex flex-col gap-4">
+      <Header name={name} />
+      {loaded.error ? (
+        <EmptyState title="Could not load the dashboard" description={errorMessage(loaded.error)} />
+      ) : (
+        <Card>
+          <p role="status" className="text-body text-foreground-muted">
+            Loading the dashboard…
+          </p>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+const dayOf = (iso: string) => iso.slice(0, 10)
+
+function Board({ projectId, name, d }: { projectId: string; name: string; d: Dashboard }) {
+  const [group, setGroup] = useState<ChannelGroup>('all')
+  const navigate = useNavigate()
+
+  const { flats, money, cash, funnels, chase } = d
+  const total = flats?.total ?? 0
+  const sold = flats ? flats.counts.booked + flats.counts.registered : 0
+  const soldPct = pct(sold, total)
+  const collectedPct = money ? pct(money.received, money.invoiced) : 0
+  const month = funnels?.all ?? NO_FUNNEL
   const leadToBooking = month.leads ? Number(((month.bookings / month.leads) * 100).toFixed(1)) : 0
-  const netThisMonth = useMemo(() => {
-    const m = d.today.slice(0, 7)
-    const inflow = d.payments.filter((p) => p.date.startsWith(m)).reduce((s, p) => s + p.amount, 0)
-    const out =
-      d.expenses.filter((e) => e.date.startsWith(m)).reduce((s, e) => s + e.amount, 0) +
-      d.spend.filter((s) => s.date.startsWith(m)).reduce((s, e) => s + e.amount, 0)
-    return inflow - out
-  }, [d])
+  const shown = funnels?.[group] ?? NO_FUNNEL
+  const picked = GROUPS.find((g) => g.id === group) ?? GROUPS[0]
 
   const agenda = useMemo(() => {
-    const visits = d.leads.filter((l) => l.stage === 'Visit booked' && !l.duplicateOf).slice(0, 2)
-    const worst = chase[0]
-    const items: { time: string; title: string; sub: string; icon: 'visit' | 'call' | 'bank' }[] =
-      []
-    if (visits[0])
+    const items: {
+      when: string
+      title: string
+      sub: string
+      icon: 'visit' | 'call' | 'bank'
+      to: string
+    }[] = []
+    for (const v of d.visits ?? []) {
       items.push({
-        time: '10:30',
+        when: dayOf(v.at) === d.today ? time(v.at) : `${fmtDay(dayOf(v.at))}`,
         title: 'Site visit',
-        sub: `${visits[0].name} · sample flat, Tower A`,
+        sub: `${v.who} · ${v.unit ? `flat ${v.unit}` : 'flat to be chosen'}${dayOf(v.at) === d.today ? '' : `, ${time(v.at)}`}`,
         icon: 'visit',
+        to: GO.sales.to,
       })
+    }
+    const worst = chase[0]
     if (worst) {
       items.push({
-        time: '13:00',
+        when: 'Today',
         title: 'Payment follow-up',
         sub: `${worst.buyer} · ${inr(worst.balance)}${worst.daysLate ? `, ${worst.daysLate} days overdue` : ''}`,
         icon: 'call',
+        to: GO.invoices.to,
       })
     }
-    if (visits[1])
+    if (d.toReview !== null && d.toReview > 0) {
       items.push({
-        time: '16:00',
-        title: 'Site visit',
-        sub: `${visits[1].name} · 3 BHK enquiry`,
-        icon: 'visit',
+        when: 'Today',
+        title: 'Reconcile escrow',
+        sub: `${d.toReview} statement lines to review`,
+        icon: 'bank',
+        to: RECONCILIATION,
       })
-    items.push({
-      time: '18:00',
-      title: 'Reconcile escrow',
-      sub: `${recon.toReview} statement lines to review`,
-      icon: 'bank',
-    })
+    }
     return items
-  }, [d.leads, chase, recon.toReview])
+  }, [d.visits, d.today, d.toReview, chase])
 
-  const summary =
-    `${project.name} update, ${fmtDayYear(d.today)}: ${soldPct}% sold (${sold} of ${d.units.length} flats), ` +
-    `${collectedPct}% collected (${inrShort(totals.received)} of ${inrShort(totals.invoiced)} invoiced). ` +
-    `${month.leads} leads, ${month.visits} site visits and ${month.bookings} bookings this month. ` +
-    `Cash in hand ${inrShort(cash.cashInHand)}; ${totals.overdueCount} invoices overdue (${inrShort(totals.overdue)}).`
-
-  const picked = GROUPS.find((g) => g.id === group) ?? GROUPS[0]
-  const shown = byGroup[group]
   const bars = [
-    { label: 'Leads', value: shown.leads, note: picked.note, tone: 'brand' as const },
+    { label: 'Leads', value: shown.leads, note: picked.note },
     {
       label: 'Site visits',
       value: shown.visits,
       note: `${pct(shown.visits, shown.leads, 1)}% of leads`,
-      tone: 'brand' as const,
     },
     {
       label: 'Bookings',
       value: shown.bookings,
       note: `${pct(shown.bookings, shown.visits, 0)}% of visits`,
-      tone: 'brand' as const,
     },
   ]
 
-  const tile = (label: string, value: string, bar: number, note: string, color: string) => (
-    <div>
+  const tile = (
+    label: string,
+    value: string,
+    bar: number,
+    note: string,
+    color: string,
+    go: { to: string; page: string },
+  ) => (
+    <TileLink to={go.to} page={go.page}>
       <div className="flex items-center justify-between text-caption">
         <span className="text-white/80">{label}</span>
         <span className="font-semibold text-white">{value}</span>
@@ -174,132 +229,133 @@ export default function DashboardPage() {
         />
       </div>
       <div className="mt-1 text-tag font-normal text-white/60">{note}</div>
-    </div>
+    </TileLink>
   )
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        eyebrow="Dashboard"
-        title={`${greeting()}, ${firstName}`}
-        subtitle={`Here is how ${project.name} is doing today.`}
-        actions={
-          <Button onClick={() => setShare(true)}>
-            <Send size={14} className="mr-2" /> Share update
-          </Button>
-        }
-      />
+      <Header name={name} />
 
       <section className="grid gap-6 rounded-card bg-navy p-6 text-white lg:grid-cols-[1.1fr_1fr]">
         <div>
           <div className="text-eyebrow uppercase text-white/60">
-            {project.name} · {weekday(d.today)} {fmtDayYear(d.today).toUpperCase()}
+            {name} · {weekday(d.today)} {fmtDayYear(d.today).toUpperCase()}
           </div>
           <h2 className="mt-2 text-[30px] leading-[36px] font-semibold">
-            {soldPct}% sold, {collectedPct}% collected.
+            {flats ? `${soldPct}% sold` : 'Sales'}
+            {money ? `, ${collectedPct}% collected.` : '.'}
           </h2>
           <p className="mt-2 max-w-[420px] text-body text-white/75">
-            {sold} of {d.units.length} flats are sold. Of the {inrShort(totals.invoiced)} invoiced
-            since June, {inrShort(totals.received)} is in the bank.
+            {flats ? `${sold} of ${total} flats are sold. ` : ''}
+            {money
+              ? `Of the ${inrShort(money.invoiced)} invoiced so far, ${inrShort(money.received)} is in the bank.`
+              : ''}
           </p>
         </div>
         <div className="grid gap-4 self-center sm:grid-cols-3">
-          {tile(
-            'Flats sold',
-            `${sold} / ${d.units.length}`,
-            soldPct,
-            `${counts.open + counts.not_released + counts.hold} unsold, ${counts.open} open`,
-            'bg-brand',
-          )}
-          {tile(
-            'Collected',
-            `${collectedPct}%`,
-            collectedPct,
-            `${inrShort(totals.pending)} pending`,
-            'bg-mint',
-          )}
-          {tile(
-            'Lead to booking',
-            `${leadToBooking}%`,
-            leadToBooking * 4,
-            `${month.bookings} of ${month.leads} this month`,
-            'bg-peach',
-          )}
+          {flats &&
+            tile(
+              'Flats sold',
+              `${sold} / ${total}`,
+              soldPct,
+              `${flats.counts.open + flats.counts.not_released + flats.counts.hold} unsold, ${flats.counts.open} open`,
+              'bg-brand',
+              GO.inventory,
+            )}
+          {money &&
+            tile(
+              'Collected',
+              `${collectedPct}%`,
+              collectedPct,
+              `${inrShort(money.pending)} pending`,
+              'bg-mint',
+              GO.invoices,
+            )}
+          {funnels &&
+            tile(
+              'Lead to booking',
+              `${leadToBooking}%`,
+              leadToBooking * 4,
+              `${month.bookings} of ${month.leads} this month`,
+              'bg-peach',
+              GO.marketing,
+            )}
         </div>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card>
+        <LinkCard {...GO.marketing}>
           <div className="flex items-start justify-between">
             <div>
               <Eyebrow>This month</Eyebrow>
               <h3 className="text-heading">Lead to booking</h3>
             </div>
-            <Popover
-              align="right"
-              trigger={({ toggle }) => (
-                <Button className="h-[30px] px-[10px] text-caption" onClick={toggle}>
-                  {group === 'all' ? 'By channel' : picked.label}
-                  <ChevronDown size={12} className="ml-1" />
-                </Button>
-              )}
-            >
-              {(close) => (
-                <>
-                  {GROUPS.map((g) => (
-                    <MenuItem
-                      key={g.id}
-                      onClick={() => {
-                        setGroup(g.id)
-                        close()
-                      }}
-                    >
-                      {g.label}
-                    </MenuItem>
-                  ))}
-                  <MenuItem
-                    onClick={() => {
-                      close()
-                      navigate('/marketing')
-                    }}
-                  >
-                    Open marketing
-                  </MenuItem>
-                </>
-              )}
-            </Popover>
-          </div>
-          <div className="mt-4 flex flex-col gap-4">
-            {bars.map((b) => (
-              <div
-                key={b.label}
-                className="grid grid-cols-[80px_1fr_40px] items-center gap-3 text-body"
+            {/* Above the card link, and above the other cards' controls while its menu is open. */}
+            <div className="relative z-20">
+              <Popover
+                align="right"
+                trigger={({ toggle }) => (
+                  <Button className="h-[30px] px-[10px] text-caption" onClick={toggle}>
+                    {group === 'all' ? 'By channel' : picked.label}
+                    <ChevronDown size={12} className="ml-1" />
+                  </Button>
+                )}
               >
-                <span>{b.label}</span>
-                <div>
-                  <ProgressBar
-                    value={shown.leads ? (b.value / shown.leads) * 100 : 0}
-                    tone="brand"
-                    className="h-[14px]"
-                  />
-                  <div className="mt-1 text-tag font-normal text-foreground-muted">{b.note}</div>
+                {(close) => (
+                  <>
+                    {GROUPS.map((g) => (
+                      <MenuItem
+                        key={g.id}
+                        onClick={() => {
+                          setGroup(g.id)
+                          close()
+                        }}
+                      >
+                        {g.label}
+                      </MenuItem>
+                    ))}
+                  </>
+                )}
+              </Popover>
+            </div>
+          </div>
+          {funnels ? (
+            <div className="mt-4 flex flex-col gap-4">
+              {bars.map((b) => (
+                <div
+                  key={b.label}
+                  className="grid grid-cols-[80px_1fr_40px] items-center gap-3 text-body"
+                >
+                  <span>{b.label}</span>
+                  <div>
+                    <ProgressBar
+                      value={shown.leads ? (b.value / shown.leads) * 100 : 0}
+                      tone="brand"
+                      className="h-[14px]"
+                    />
+                    <div className="mt-1 text-tag font-normal text-foreground-muted">{b.note}</div>
+                  </div>
+                  <span className="text-right text-subheading">{b.value}</span>
                 </div>
-                <span className="text-right text-subheading">{b.value}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-4 text-body text-foreground-muted">
+              Marketing numbers are not available to your role.
+            </p>
+          )}
+        </LinkCard>
 
-        <Card>
+        <LinkCard {...GO.sales}>
           <Eyebrow>Your day</Eyebrow>
-          <h3 className="text-heading">Today</h3>
-          <ul className="mt-3 flex flex-col">
-            {agenda.map((a) => (
+          <h3 className="text-heading">Coming up</h3>
+          <ul className="mt-3 flex flex-col" aria-label="Coming up">
+            {agenda.map((a, i) => (
               <li
-                key={a.time}
-                className="grid grid-cols-[44px_32px_1fr] items-center gap-2 border-t border-line py-[10px] first:border-t-0"
+                key={`${a.title}-${i}`}
+                className="grid grid-cols-[52px_32px_1fr] items-center gap-2 border-t border-line py-[10px] first:border-t-0"
               >
-                <span className="text-body text-foreground-muted">{a.time}</span>
+                <span className="text-body text-foreground-muted">{a.when}</span>
                 <span className="flex h-[28px] w-[28px] items-center justify-center rounded-control bg-pale text-brand">
                   {a.icon === 'visit' ? (
                     <Calendar size={14} />
@@ -310,92 +366,123 @@ export default function DashboardPage() {
                   )}
                 </span>
                 <span>
-                  <span className="block text-subheading">{a.title}</span>
+                  <Link
+                    to={a.to}
+                    className="relative z-10 block w-fit text-subheading hover:text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand"
+                  >
+                    {a.title}
+                  </Link>
                   <span className="block text-caption text-foreground-muted">{a.sub}</span>
                 </span>
               </li>
             ))}
+            {agenda.length === 0 && (
+              <li className="py-6 text-center text-body text-foreground-muted">Nothing planned</li>
+            )}
           </ul>
-        </Card>
+        </LinkCard>
 
-        <Card>
+        <LinkCard {...GO.cashFlow}>
           <div className="flex items-start justify-between">
             <div>
               <Eyebrow>Project to date</Eyebrow>
               <h3 className="text-heading">Cash in hand</h3>
             </div>
-            <Link to="/finance/cash-flow">
-              <Button className="h-[30px] px-[10px] text-caption">Money map</Button>
-            </Link>
+            <Button
+              className="relative z-10 h-[30px] px-[10px] text-caption"
+              onClick={() => navigate(GO.cashFlow.to)}
+            >
+              Money map
+            </Button>
           </div>
-          <div className="mt-3 text-[32px] leading-[38px] font-semibold">
-            {inrShort(cash.cashInHand)}
-          </div>
-          <div className="text-caption text-foreground-muted">Invested + inflow − outflow</div>
-          <hr className="my-3 border-line" />
-          <div className="grid grid-cols-2 gap-3 text-body">
-            <div>
-              <div className="text-caption text-foreground-muted">Invested</div>
-              <div className="text-subheading">{inrShort(cash.invested)}</div>
-            </div>
-            <div>
-              <div className="text-caption text-foreground-muted">Inflow</div>
-              <div className="text-subheading text-success">{inrShort(cash.inflow)}</div>
-            </div>
-            <div>
-              <div className="text-caption text-foreground-muted">Outflow</div>
-              <div className="text-subheading">{inrShort(cash.outflow)}</div>
-            </div>
-            <div>
-              <div className="text-caption text-foreground-muted">Net this month</div>
-              <div
-                className={`text-subheading ${netThisMonth >= 0 ? 'text-success' : 'text-danger'}`}
-              >
-                {netThisMonth >= 0 ? '+' : '−'}
-                {inrShort(Math.abs(netThisMonth))}
+          {cash ? (
+            <>
+              <div className="mt-3 text-[32px] leading-[38px] font-semibold">
+                {inrShort(cash.cashInHand)}
               </div>
-            </div>
-          </div>
-        </Card>
+              <div className="text-caption text-foreground-muted">Invested + inflow − outflow</div>
+              <hr className="my-3 border-line" />
+              <div className="grid grid-cols-2 gap-3 text-body">
+                <div>
+                  <div className="text-caption text-foreground-muted">Invested</div>
+                  <div className="text-subheading">{inrShort(cash.invested)}</div>
+                </div>
+                <div>
+                  <div className="text-caption text-foreground-muted">Inflow</div>
+                  <div className="text-subheading text-success">{inrShort(cash.inflow)}</div>
+                </div>
+                <div>
+                  <div className="text-caption text-foreground-muted">Outflow</div>
+                  <div className="text-subheading">{inrShort(cash.outflow)}</div>
+                </div>
+                <div>
+                  <div className="text-caption text-foreground-muted">Net this month</div>
+                  <div
+                    className={`text-subheading ${cash.netThisMonth >= 0 ? 'text-success' : 'text-danger'}`}
+                  >
+                    {cash.netThisMonth >= 0 ? '+' : '−'}
+                    {inrShort(Math.abs(cash.netThisMonth))}
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="mt-3 text-body text-foreground-muted">
+              Finance numbers are not available to your role.
+            </p>
+          )}
+        </LinkCard>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-        <Card>
+        <LinkCard {...GO.inventory}>
           <div className="flex items-start justify-between">
             <div>
               <Eyebrow>Inventory</Eyebrow>
               <h3 className="text-heading">Availability by tower</h3>
             </div>
-            <Link to="/inventory">
-              <Button className="h-[30px] px-[10px] text-caption">Elevations</Button>
-            </Link>
+            <Button
+              className="relative z-10 h-[30px] px-[10px] text-caption"
+              onClick={() => navigate(GO.inventory.to)}
+            >
+              Elevations
+            </Button>
           </div>
-          <div className="mt-4 flex flex-col gap-3">
-            {towers.map((t) => (
-              <div
-                key={t.tower}
-                className="grid grid-cols-[64px_1fr_110px] items-center gap-3 text-body"
-              >
-                <span>Tower {t.tower}</span>
-                <StackedBar
-                  segments={[
-                    { value: t.counts.registered, className: 'bg-lavender', label: 'Registered' },
-                    { value: t.counts.booked, className: 'bg-teal', label: 'Booked' },
-                    { value: t.counts.hold, className: 'bg-peach', label: 'On hold' },
-                    { value: t.counts.open, className: 'bg-mint', label: 'Open for booking' },
-                    {
-                      value: t.counts.not_released,
-                      className: 'bg-grid-off',
-                      label: 'Not released',
-                    },
-                  ]}
-                />
-                <span className="text-right text-caption text-foreground-muted">
-                  {t.counts.open} open · {t.flats} flats
-                </span>
-              </div>
-            ))}
-          </div>
+          {flats ? (
+            <div className="mt-4 flex flex-col gap-3">
+              {flats.towers.map((t) => (
+                <div
+                  key={t.id}
+                  className="grid grid-cols-[64px_1fr_110px] items-center gap-3 text-body"
+                >
+                  <span>Tower {t.name}</span>
+                  <StackedBar
+                    segments={[
+                      { value: t.counts.registered, className: 'bg-lavender', label: 'Registered' },
+                      { value: t.counts.booked, className: 'bg-teal', label: 'Booked' },
+                      { value: t.counts.hold, className: 'bg-peach', label: 'On hold' },
+                      { value: t.counts.open, className: 'bg-mint', label: 'Open for booking' },
+                      {
+                        value: t.counts.not_released,
+                        className: 'bg-grid-off',
+                        label: 'Not released',
+                      },
+                    ]}
+                  />
+                  <span className="text-right text-caption text-foreground-muted">
+                    {t.counts.open} open · {t.flats} flats
+                  </span>
+                </div>
+              ))}
+              {flats.towers.length === 0 && (
+                <p className="text-body text-foreground-muted">No towers yet.</p>
+              )}
+            </div>
+          ) : (
+            <p className="mt-4 text-body text-foreground-muted">
+              Inventory is not available to your role.
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-caption text-foreground-muted">
             {[
               ['bg-lavender', 'Registered'],
@@ -410,19 +497,22 @@ export default function DashboardPage() {
               </span>
             ))}
           </div>
-        </Card>
+        </LinkCard>
 
-        <Card>
+        <LinkCard {...GO.invoices}>
           <div className="flex items-start justify-between">
             <div>
               <Eyebrow>Finance</Eyebrow>
               <h3 className="text-heading">Collections to chase</h3>
             </div>
-            <Link to="/finance/invoices">
-              <Button className="h-[30px] px-[10px] text-caption">All invoices</Button>
-            </Link>
+            <Button
+              className="relative z-10 h-[30px] px-[10px] text-caption"
+              onClick={() => navigate(GO.invoices.to)}
+            >
+              All invoices
+            </Button>
           </div>
-          <ul className="mt-2 flex flex-col">
+          <ul className="mt-2 flex flex-col" aria-label="Collections to chase">
             {chase.map((r) => (
               <li
                 key={r.id}
@@ -432,46 +522,26 @@ export default function DashboardPage() {
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-subheading">{r.buyer}</div>
                   <div className="truncate text-caption text-foreground-muted">
-                    {r.unit} · {r.milestone}
+                    Booking {r.booking} · {r.milestone ?? 'Invoice'}
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="text-subheading">{inr(r.balance)}</div>
-                  {r.status === 'Overdue' ? (
+                  {r.overdue ? (
                     <Badge tone="danger">{r.daysLate} days late</Badge>
                   ) : (
                     <Badge tone="warning">Due {fmtDay(r.dueOn)}</Badge>
                   )}
                 </div>
-                <Remind row={r} />
+                <Remind row={r} projectId={projectId} />
               </li>
             ))}
             {chase.length === 0 && (
               <li className="py-6 text-center text-body text-foreground-muted">Nothing to chase</li>
             )}
           </ul>
-        </Card>
+        </LinkCard>
       </div>
-
-      <Modal
-        open={share}
-        onClose={() => setShare(false)}
-        title="Share update"
-        subtitle="A summary of today, ready to paste into a message."
-        footer={
-          <Button
-            variant="primary"
-            onClick={() => {
-              void navigator.clipboard?.writeText(summary)
-              toast('Summary copied')
-            }}
-          >
-            Copy summary
-          </Button>
-        }
-      >
-        <p className="rounded-control border border-line bg-canvas p-3 text-body">{summary}</p>
-      </Modal>
     </div>
   )
 }
