@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Calendar, ChevronDown, Phone, Send, Landmark } from 'lucide-react'
 import {
   Avatar,
@@ -14,6 +14,7 @@ import {
   StackedBar,
   useToast,
 } from '@shared/components'
+import LinkCard, { TileLink } from './LinkCard'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
@@ -32,6 +33,16 @@ const GROUPS: { id: ChannelGroup; label: string; note: string }[] = [
   { id: 'partners', label: 'Channel partners', note: 'channel partners' },
 ]
 const NO_FUNNEL: Funnel = { leads: 0, visits: 0, bookings: 0 }
+
+/** Where each card opens. Every path is a route registered in src/app/App.tsx or its module router. */
+const GO = {
+  marketing: { to: '/marketing', page: 'Marketing' },
+  inventory: { to: '/inventory', page: 'Inventory' },
+  invoices: { to: '/finance/invoices', page: 'Invoices' },
+  cashFlow: { to: '/finance/cash-flow', page: 'Cash flow' },
+  sales: { to: '/sales/leads', page: 'Sales leads' },
+}
+const RECONCILIATION = '/finance/reconciliation'
 
 const greeting = () => {
   const h = new Date().getHours()
@@ -53,7 +64,7 @@ function Remind({ row, projectId }: { row: Chase; projectId: string }) {
   if (!can) return null
   return (
     <Button
-      className="h-[32px] px-[10px]"
+      className="relative z-10 h-[32px] px-[10px]"
       onClick={() =>
         void sendReminder(projectId, row.id).then(
           () => toast(`Reminder logged for ${row.buyer}`),
@@ -133,6 +144,7 @@ const dayOf = (iso: string) => iso.slice(0, 10)
 
 function Board({ projectId, name, d }: { projectId: string; name: string; d: Dashboard }) {
   const [group, setGroup] = useState<ChannelGroup>('all')
+  const navigate = useNavigate()
 
   const { flats, money, cash, funnels, chase } = d
   const total = flats?.total ?? 0
@@ -145,14 +157,20 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
   const picked = GROUPS.find((g) => g.id === group) ?? GROUPS[0]
 
   const agenda = useMemo(() => {
-    const items: { when: string; title: string; sub: string; icon: 'visit' | 'call' | 'bank' }[] =
-      []
+    const items: {
+      when: string
+      title: string
+      sub: string
+      icon: 'visit' | 'call' | 'bank'
+      to: string
+    }[] = []
     for (const v of d.visits ?? []) {
       items.push({
         when: dayOf(v.at) === d.today ? time(v.at) : `${fmtDay(dayOf(v.at))}`,
         title: 'Site visit',
         sub: `${v.who} · ${v.unit ? `flat ${v.unit}` : 'flat to be chosen'}${dayOf(v.at) === d.today ? '' : `, ${time(v.at)}`}`,
         icon: 'visit',
+        to: GO.sales.to,
       })
     }
     const worst = chase[0]
@@ -162,6 +180,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
         title: 'Payment follow-up',
         sub: `${worst.buyer} · ${inr(worst.balance)}${worst.daysLate ? `, ${worst.daysLate} days overdue` : ''}`,
         icon: 'call',
+        to: GO.invoices.to,
       })
     }
     if (d.toReview !== null && d.toReview > 0) {
@@ -170,6 +189,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
         title: 'Reconcile escrow',
         sub: `${d.toReview} statement lines to review`,
         icon: 'bank',
+        to: RECONCILIATION,
       })
     }
     return items
@@ -189,8 +209,15 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
     },
   ]
 
-  const tile = (label: string, value: string, bar: number, note: string, color: string) => (
-    <div>
+  const tile = (
+    label: string,
+    value: string,
+    bar: number,
+    note: string,
+    color: string,
+    go: { to: string; page: string },
+  ) => (
+    <TileLink to={go.to} page={go.page}>
       <div className="flex items-center justify-between text-caption">
         <span className="text-white/80">{label}</span>
         <span className="font-semibold text-white">{value}</span>
@@ -202,7 +229,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
         />
       </div>
       <div className="mt-1 text-tag font-normal text-white/60">{note}</div>
-    </div>
+    </TileLink>
   )
 
   return (
@@ -233,6 +260,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
               soldPct,
               `${flats.counts.open + flats.counts.not_released + flats.counts.hold} unsold, ${flats.counts.open} open`,
               'bg-brand',
+              GO.inventory,
             )}
           {money &&
             tile(
@@ -241,6 +269,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
               collectedPct,
               `${inrShort(money.pending)} pending`,
               'bg-mint',
+              GO.invoices,
             )}
           {funnels &&
             tile(
@@ -249,42 +278,46 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
               leadToBooking * 4,
               `${month.bookings} of ${month.leads} this month`,
               'bg-peach',
+              GO.marketing,
             )}
         </div>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card>
+        <LinkCard {...GO.marketing}>
           <div className="flex items-start justify-between">
             <div>
               <Eyebrow>This month</Eyebrow>
               <h3 className="text-heading">Lead to booking</h3>
             </div>
-            <Popover
-              align="right"
-              trigger={({ toggle }) => (
-                <Button className="h-[30px] px-[10px] text-caption" onClick={toggle}>
-                  {group === 'all' ? 'By channel' : picked.label}
-                  <ChevronDown size={12} className="ml-1" />
-                </Button>
-              )}
-            >
-              {(close) => (
-                <>
-                  {GROUPS.map((g) => (
-                    <MenuItem
-                      key={g.id}
-                      onClick={() => {
-                        setGroup(g.id)
-                        close()
-                      }}
-                    >
-                      {g.label}
-                    </MenuItem>
-                  ))}
-                </>
-              )}
-            </Popover>
+            {/* Above the card link, and above the other cards' controls while its menu is open. */}
+            <div className="relative z-20">
+              <Popover
+                align="right"
+                trigger={({ toggle }) => (
+                  <Button className="h-[30px] px-[10px] text-caption" onClick={toggle}>
+                    {group === 'all' ? 'By channel' : picked.label}
+                    <ChevronDown size={12} className="ml-1" />
+                  </Button>
+                )}
+              >
+                {(close) => (
+                  <>
+                    {GROUPS.map((g) => (
+                      <MenuItem
+                        key={g.id}
+                        onClick={() => {
+                          setGroup(g.id)
+                          close()
+                        }}
+                      >
+                        {g.label}
+                      </MenuItem>
+                    ))}
+                  </>
+                )}
+              </Popover>
+            </div>
           </div>
           {funnels ? (
             <div className="mt-4 flex flex-col gap-4">
@@ -311,9 +344,9 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
               Marketing numbers are not available to your role.
             </p>
           )}
-        </Card>
+        </LinkCard>
 
-        <Card>
+        <LinkCard {...GO.sales}>
           <Eyebrow>Your day</Eyebrow>
           <h3 className="text-heading">Coming up</h3>
           <ul className="mt-3 flex flex-col" aria-label="Coming up">
@@ -333,7 +366,12 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
                   )}
                 </span>
                 <span>
-                  <span className="block text-subheading">{a.title}</span>
+                  <Link
+                    to={a.to}
+                    className="relative z-10 block w-fit text-subheading hover:text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand"
+                  >
+                    {a.title}
+                  </Link>
                   <span className="block text-caption text-foreground-muted">{a.sub}</span>
                 </span>
               </li>
@@ -342,17 +380,20 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
               <li className="py-6 text-center text-body text-foreground-muted">Nothing planned</li>
             )}
           </ul>
-        </Card>
+        </LinkCard>
 
-        <Card>
+        <LinkCard {...GO.cashFlow}>
           <div className="flex items-start justify-between">
             <div>
               <Eyebrow>Project to date</Eyebrow>
               <h3 className="text-heading">Cash in hand</h3>
             </div>
-            <Link to="/finance/cash-flow">
-              <Button className="h-[30px] px-[10px] text-caption">Money map</Button>
-            </Link>
+            <Button
+              className="relative z-10 h-[30px] px-[10px] text-caption"
+              onClick={() => navigate(GO.cashFlow.to)}
+            >
+              Money map
+            </Button>
           </div>
           {cash ? (
             <>
@@ -390,19 +431,22 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
               Finance numbers are not available to your role.
             </p>
           )}
-        </Card>
+        </LinkCard>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-        <Card>
+        <LinkCard {...GO.inventory}>
           <div className="flex items-start justify-between">
             <div>
               <Eyebrow>Inventory</Eyebrow>
               <h3 className="text-heading">Availability by tower</h3>
             </div>
-            <Link to="/inventory">
-              <Button className="h-[30px] px-[10px] text-caption">Elevations</Button>
-            </Link>
+            <Button
+              className="relative z-10 h-[30px] px-[10px] text-caption"
+              onClick={() => navigate(GO.inventory.to)}
+            >
+              Elevations
+            </Button>
           </div>
           {flats ? (
             <div className="mt-4 flex flex-col gap-3">
@@ -453,17 +497,20 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
               </span>
             ))}
           </div>
-        </Card>
+        </LinkCard>
 
-        <Card>
+        <LinkCard {...GO.invoices}>
           <div className="flex items-start justify-between">
             <div>
               <Eyebrow>Finance</Eyebrow>
               <h3 className="text-heading">Collections to chase</h3>
             </div>
-            <Link to="/finance/invoices">
-              <Button className="h-[30px] px-[10px] text-caption">All invoices</Button>
-            </Link>
+            <Button
+              className="relative z-10 h-[30px] px-[10px] text-caption"
+              onClick={() => navigate(GO.invoices.to)}
+            >
+              All invoices
+            </Button>
           </div>
           <ul className="mt-2 flex flex-col" aria-label="Collections to chase">
             {chase.map((r) => (
@@ -493,7 +540,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
               <li className="py-6 text-center text-body text-foreground-muted">Nothing to chase</li>
             )}
           </ul>
-        </Card>
+        </LinkCard>
       </div>
     </div>
   )

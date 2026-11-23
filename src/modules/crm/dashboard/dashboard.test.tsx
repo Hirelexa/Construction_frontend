@@ -324,3 +324,159 @@ describe('Dashboard on live data', () => {
     expect(await screen.findByText('The database is down.')).toBeInTheDocument()
   })
 })
+
+// Every page a dashboard card can open. Each is a route that really exists (checked below).
+const KNOWN_ROUTES = [
+  '/marketing',
+  '/inventory',
+  '/finance/invoices',
+  '/finance/cash-flow',
+  '/finance/reconciliation',
+  '/sales/leads',
+]
+
+// Card heading, the link's name, and the page it opens.
+const CARDS = [
+  ['Lead to booking', 'Open Marketing', '/marketing'],
+  ['Coming up', 'Open Sales leads', '/sales/leads'],
+  ['Cash in hand', 'Open Cash flow', '/finance/cash-flow'],
+  ['Availability by tower', 'Open Inventory', '/inventory'],
+  ['Collections to chase', 'Open Invoices', '/finance/invoices'],
+] as const
+
+describe('Dashboard cards open their pages', () => {
+  const load = async () => {
+    const api = mockApi(
+      routes({
+        [`${P}/invoices/actions`]: {
+          body: { action: 'send_reminder', changed: 1, skipped: 0, skipped_items: [] },
+        },
+      }),
+    )
+    renderAt('/dashboard')
+    await screen.findByText('10% sold, 40% collected.')
+    return api
+  }
+  const card = (heading: string) =>
+    screen.getByRole('heading', { name: heading }).closest('.group') as HTMLElement
+  const hero = () => screen.getByRole('heading', { level: 2 }).closest('section') as HTMLElement
+
+  it.each(CARDS)('%s has one link %s to %s, with a hover title', async (heading, name, href) => {
+    await load()
+    const link = within(card(heading)).getByRole('link', { name })
+    expect(link).toHaveAttribute('href', href)
+    expect(link).toHaveAttribute('title', name)
+    expect(card(heading).querySelectorAll('a[data-card-link]')).toHaveLength(1)
+  })
+
+  it('never nests a link or a button inside a link', async () => {
+    await load()
+    expect(document.querySelectorAll('a a, a button, button a, button button')).toHaveLength(0)
+  })
+
+  it.each(CARDS)('clicking %s goes to its page without a reload', async (heading, name, href) => {
+    await load()
+    fireEvent.click(within(card(heading)).getByRole('link', { name }))
+    await waitFor(() => expect(window.location.pathname).toBe(href))
+    expect(screen.queryByText('Page not found')).not.toBeInTheDocument()
+  })
+
+  it('has three hero tiles that open Inventory, Invoices and Marketing', async () => {
+    await load()
+    const tiles = within(hero())
+    expect(tiles.getByRole('link', { name: 'Open Inventory' })).toHaveAttribute(
+      'href',
+      '/inventory',
+    )
+    expect(tiles.getByRole('link', { name: 'Open Invoices' })).toHaveAttribute(
+      'href',
+      '/finance/invoices',
+    )
+    expect(tiles.getByRole('link', { name: 'Open Marketing' })).toHaveAttribute(
+      'href',
+      '/marketing',
+    )
+    expect(tiles.getAllByRole('link')).toHaveLength(3)
+  })
+
+  it.each([
+    ['Open Inventory', '/inventory'],
+    ['Open Invoices', '/finance/invoices'],
+    ['Open Marketing', '/marketing'],
+  ])('clicking the hero tile %s goes to %s', async (name, href) => {
+    await load()
+    fireEvent.click(within(hero()).getByRole('link', { name }))
+    await waitFor(() => expect(window.location.pathname).toBe(href))
+  })
+
+  it('keeps the small buttons and sends each to its page', async () => {
+    await load()
+    const buttons = [
+      ['Cash in hand', 'Money map', '/finance/cash-flow'],
+      ['Availability by tower', 'Elevations', '/inventory'],
+      ['Collections to chase', 'All invoices', '/finance/invoices'],
+    ]
+    for (const [heading, label] of buttons) {
+      expect(within(card(heading)).getByRole('button', { name: label })).toBeInTheDocument()
+    }
+    fireEvent.click(within(card('Cash in hand')).getByRole('button', { name: 'Money map' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/finance/cash-flow'))
+  })
+
+  it.each([
+    ['Availability by tower', 'Elevations', '/inventory'],
+    ['Collections to chase', 'All invoices', '/finance/invoices'],
+  ])('the %s button %s goes to %s', async (heading, label, href) => {
+    await load()
+    fireEvent.click(within(card(heading)).getByRole('button', { name: label }))
+    await waitFor(() => expect(window.location.pathname).toBe(href))
+  })
+
+  it('links each agenda row to the page it is about', async () => {
+    await load()
+    const coming = within(await screen.findByLabelText('Coming up'))
+    expect(coming.getByRole('link', { name: 'Site visit' })).toHaveAttribute('href', '/sales/leads')
+    expect(coming.getByRole('link', { name: 'Payment follow-up' })).toHaveAttribute(
+      'href',
+      '/finance/invoices',
+    )
+    fireEvent.click(coming.getByRole('link', { name: 'Reconcile escrow' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/finance/reconciliation'))
+  })
+
+  it('logs a reminder without leaving the dashboard', async () => {
+    const { calls } = await load()
+    const list = screen.getByLabelText('Collections to chase')
+    fireEvent.click(within(list).getAllByRole('button', { name: /Remind/ })[0])
+    await waitFor(() => expect(posts(calls, `${P}/invoices/actions`)).toHaveLength(1))
+    expect(await screen.findByText('Reminder logged for Asha Rao')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/dashboard')
+  })
+
+  it('opens the By channel menu and filters in place without leaving the dashboard', async () => {
+    await load()
+    fireEvent.click(screen.getByRole('button', { name: /By channel/ }))
+    expect(window.location.pathname).toBe('/dashboard')
+    fireEvent.click(await screen.findByText('Digital marketing'))
+    expect(await screen.findByRole('button', { name: /Digital marketing/ })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/dashboard')
+    expect(screen.getByText('Leads').closest('div')).toHaveTextContent(/digital marketing.*40$/)
+  })
+
+  it('only links to pages that exist in the app', async () => {
+    await load()
+    const hrefs = [
+      ...document.querySelectorAll('a[data-card-link], ul[aria-label="Coming up"] a'),
+    ].map((a) => a.getAttribute('href') ?? '')
+    expect(hrefs.length).toBeGreaterThanOrEqual(9)
+    for (const href of hrefs) expect(KNOWN_ROUTES).toContain(href)
+  })
+
+  it.each(KNOWN_ROUTES)('the page %s exists and is not "Page not found"', async (path) => {
+    mockApi(routes())
+    renderAt(path)
+    // Routes are registered statically, so an unknown path shows "Page not found" straight away.
+    expect(screen.queryByText('Page not found')).not.toBeInTheDocument()
+    expect(window.location.pathname).toBe(path)
+  })
+})
