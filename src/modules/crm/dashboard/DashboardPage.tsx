@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Calendar, ChevronDown, Phone, Send, Landmark } from 'lucide-react'
 import {
   Avatar,
@@ -8,7 +8,6 @@ import {
   Card,
   EmptyState,
   MenuItem,
-  Modal,
   PageHeader,
   Popover,
   ProgressBar,
@@ -25,11 +24,12 @@ import { fmtDay, fmtDayYear, inr, inrShort, pct } from '@shared/utils/format'
 import { sendReminder } from '../finance/api'
 import { loadDashboard, type Chase, type Dashboard, type Funnel } from './dashboardApi'
 
-type ChannelGroup = 'all' | 'physical' | 'digital'
+type ChannelGroup = 'all' | 'physical' | 'digital' | 'partners'
 const GROUPS: { id: ChannelGroup; label: string; note: string }[] = [
   { id: 'all', label: 'All channels', note: 'all channels' },
   { id: 'physical', label: 'Physical marketing', note: 'physical marketing' },
   { id: 'digital', label: 'Digital marketing', note: 'digital marketing' },
+  { id: 'partners', label: 'Channel partners', note: 'channel partners' },
 ]
 const NO_FUNNEL: Funnel = { leads: 0, visits: 0, bookings: 0 }
 
@@ -132,9 +132,6 @@ const time = (iso: string) =>
 const dayOf = (iso: string) => iso.slice(0, 10)
 
 function Board({ projectId, name, d }: { projectId: string; name: string; d: Dashboard }) {
-  const toast = useToast()
-  const navigate = useNavigate()
-  const [share, setShare] = useState(false)
   const [group, setGroup] = useState<ChannelGroup>('all')
 
   const { flats, money, cash, funnels, chase } = d
@@ -178,15 +175,6 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
     return items
   }, [d.visits, d.today, d.toReview, chase])
 
-  const summary =
-    `${name} update, ${fmtDayYear(d.today)}: ${soldPct}% sold (${sold} of ${total} flats), ` +
-    (money
-      ? `${collectedPct}% collected (${inrShort(money.received)} of ${inrShort(money.invoiced)} invoiced). `
-      : '') +
-    `${month.leads} leads, ${month.visits} site visits and ${month.bookings} bookings this month. ` +
-    (cash ? `Cash in hand ${inrShort(cash.cashInHand)}; ` : '') +
-    (money ? `${money.overdueCount} invoices overdue (${inrShort(money.overdue)}).` : '')
-
   const bars = [
     { label: 'Leads', value: shown.leads, note: picked.note },
     {
@@ -219,14 +207,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
 
   return (
     <div className="flex flex-col gap-4">
-      <Header
-        name={name}
-        actions={
-          <Button onClick={() => setShare(true)}>
-            <Send size={14} className="mr-2" /> Share update
-          </Button>
-        }
-      />
+      <Header name={name} />
 
       <section className="grid gap-6 rounded-card bg-navy p-6 text-white lg:grid-cols-[1.1fr_1fr]">
         <div>
@@ -301,14 +282,6 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
                       {g.label}
                     </MenuItem>
                   ))}
-                  <MenuItem
-                    onClick={() => {
-                      close()
-                      navigate('/marketing')
-                    }}
-                  >
-                    Open marketing
-                  </MenuItem>
                 </>
               )}
             </Popover>
@@ -522,26 +495,6 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
           </ul>
         </Card>
       </div>
-
-      <Modal
-        open={share}
-        onClose={() => setShare(false)}
-        title="Share update"
-        subtitle="A summary of today, ready to paste into a message."
-        footer={
-          <Button
-            variant="primary"
-            onClick={() => {
-              void navigator.clipboard?.writeText(summary)
-              toast('Summary copied')
-            }}
-          >
-            Copy summary
-          </Button>
-        }
-      >
-        <p className="rounded-control border border-line bg-canvas p-3 text-body">{summary}</p>
-      </Modal>
     </div>
   )
 }

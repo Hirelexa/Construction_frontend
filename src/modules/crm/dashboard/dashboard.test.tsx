@@ -130,6 +130,7 @@ const routes = (over: Routes = {}): Routes => ({
       rows: [
         channel('g1', 'Google Ads', 'digital', 40, 10, 4),
         channel('h1', 'Hoardings', 'offline', 10, 4, 2),
+        channel('p1', 'Channel partners', 'offline', 6, 2, 1),
       ],
       total: {},
       ranking: [],
@@ -234,11 +235,31 @@ describe('Dashboard on live data', () => {
     mockApi(routes())
     renderAt('/dashboard')
     await screen.findByText('10% sold, 40% collected.')
-    expect(screen.getByText('50')).toBeInTheDocument() // all channels: 40 + 10 leads
+    expect(screen.getByText('56')).toBeInTheDocument() // all channels: 40 + 10 + 6 leads
     fireEvent.click(screen.getByRole('button', { name: /By channel/ }))
     fireEvent.click(await screen.findByText('Physical marketing'))
-    await waitFor(() => expect(screen.queryByText('50')).not.toBeInTheDocument())
-    expect(screen.getByText('10')).toBeInTheDocument() // hoardings only
+    await waitFor(() => expect(screen.queryByText('56')).not.toBeInTheDocument())
+    expect(screen.getByText('10')).toBeInTheDocument() // hoardings only: partners are counted apart
+  })
+
+  it('has a channel partners choice that filters in place and never navigates', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await screen.findByText('10% sold, 40% collected.')
+    fireEvent.click(screen.getByRole('button', { name: /By channel/ }))
+    // The old "Open marketing" link is gone; Channel partners takes its place.
+    expect(screen.queryByText('Open marketing')).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByText('Channel partners'))
+    expect(await screen.findByRole('button', { name: /Channel partners/ })).toBeInTheDocument()
+    const leads = screen.getByText('Leads').closest('div')
+    const visits = screen.getByText('Site visits').closest('div')
+    const bookings = screen.getByText('Bookings').closest('div')
+    expect(leads).toHaveTextContent(/channel partners.*6$/)
+    expect(visits).toHaveTextContent(/2$/)
+    expect(bookings).toHaveTextContent(/1$/)
+    // Still on the dashboard: nothing was navigated to.
+    expect(window.location.pathname).toBe('/dashboard')
+    expect(screen.getByText('10% sold, 40% collected.')).toBeInTheDocument()
   })
 
   it('logs a reminder through the server', async () => {

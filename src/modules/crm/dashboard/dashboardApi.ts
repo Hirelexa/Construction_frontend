@@ -167,7 +167,10 @@ async function loadCash(projectId: string, today: string): Promise<Cash | null> 
 }
 
 export type Funnel = { leads: number; visits: number; bookings: number }
-export type Funnels = { all: Funnel; physical: Funnel; digital: Funnel }
+export type Funnels = { all: Funnel; physical: Funnel; digital: Funnel; partners: Funnel }
+
+/** The channel partners source: its leads are counted on their own, not as physical marketing. */
+const isPartner = (r: { label: string }): boolean => /channel partner/i.test(r.label)
 
 async function loadFunnels(projectId: string): Promise<Funnels | null> {
   const { from, to } = rangeDates('month')
@@ -184,8 +187,9 @@ async function loadFunnels(projectId: string): Promise<Funnels | null> {
     )
   return {
     all: add(summary.rows),
-    physical: add(summary.rows.filter((r) => r.kind === 'offline')),
-    digital: add(summary.rows.filter((r) => r.kind !== 'offline')),
+    physical: add(summary.rows.filter((r) => r.kind === 'offline' && !isPartner(r))),
+    digital: add(summary.rows.filter((r) => r.kind !== 'offline' && !isPartner(r))),
+    partners: add(summary.rows.filter(isPartner)),
   }
 }
 
