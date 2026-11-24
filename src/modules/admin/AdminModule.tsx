@@ -25,8 +25,8 @@ const NAV = [
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
   // Anyone who administers the portal can see the logo; only `roles:manage` can change it.
   [
-    'Company',
-    '/admin/company',
+    'Organization',
+    '/admin/organization',
     Building2,
     ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
   ],
@@ -104,8 +104,12 @@ export default function AdminModule() {
                 {sections.some(([, to]) => to.endsWith('audit-log')) && (
                   <Route path="audit-log" element={<AuditLogPage />} />
                 )}
-                {sections.some(([, to]) => to.endsWith('company')) && (
-                  <Route path="company" element={<CompanyPage />} />
+                {sections.some(([, to]) => to.endsWith('organization')) && (
+                  <>
+                    <Route path="organization" element={<CompanyPage />} />
+                    {/* The page used to be called Company; keep old links and bookmarks working. */}
+                    <Route path="company" element={<Navigate to="/admin/organization" replace />} />
+                  </>
                 )}
                 <Route path="*" element={<Navigate to={first} replace />} />
               </Routes>
