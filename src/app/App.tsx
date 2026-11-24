@@ -1,8 +1,10 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import RequireAuth from '@shared/auth/RequireAuth'
 import { ToastProvider } from '@shared/components'
 import ProjectShell from '@shared/layout/ProjectShell'
+import { useNoProjects } from '@shared/project/project'
 import { AdminModule } from '@modules/admin'
+import { SetupPage } from '@modules/onboarding'
 import {
   DashboardPage,
   FinanceModule,
@@ -31,12 +33,20 @@ function NotFoundPage() {
   )
 }
 
+/** A company with no project yet is taken to first-time setup, wherever it landed. */
+function NeedsProject() {
+  const { pathname } = useLocation()
+  return useNoProjects() && pathname !== '/setup' ? <Navigate to="/setup" replace /> : null
+}
+
 function ProjectApp() {
   return (
     <ProjectShell>
       <ToastProvider>
+        <NeedsProject />
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/setup" element={<SetupPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/marketing" element={<MarketingPage />} />
           <Route path="/inventory" element={<InventoryPage />} />

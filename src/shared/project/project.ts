@@ -8,7 +8,13 @@ const NONE: Project = { id: '', name: 'No project', subtitle: 'Create one to get
 const KEY = 'project:selected'
 const listeners = new Set<() => void>()
 
-type State = { projects: readonly Project[]; selected: string; project: Project }
+type State = {
+  projects: readonly Project[]
+  selected: string
+  project: Project
+  /** True once the server's list has arrived, so "no projects" can be told from "not loaded yet". */
+  loaded: boolean
+}
 
 function remembered(): string {
   try {
@@ -18,12 +24,12 @@ function remembered(): string {
   }
 }
 
-function build(projects: readonly Project[], wanted: string): State {
+function build(projects: readonly Project[], wanted: string, loaded: boolean): State {
   const project = projects.find((p) => p.id === wanted) ?? projects[0] ?? NONE
-  return { projects, selected: project.id, project }
+  return { projects, selected: project.id, project, loaded }
 }
 
-let state: State = build([], remembered())
+let state: State = build([], remembered(), false)
 
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
@@ -38,7 +44,7 @@ const publish = (next: State) => {
 
 /** The organization's projects, as the server lists them. The remembered choice is kept if it still exists. */
 export function setProjects(projects: readonly Project[]): void {
-  publish(build(projects, state.selected || remembered()))
+  publish(build(projects, state.selected || remembered(), true))
 }
 
 export function setProject(id: string): void {
@@ -47,12 +53,12 @@ export function setProject(id: string): void {
   } catch {
     /* storage unavailable */
   }
-  publish(build(state.projects, id))
+  publish(build(state.projects, id, state.loaded))
 }
 
 /** Back to the first project (used by tests). */
 export function resetProject(): void {
-  publish(build(state.projects, ''))
+  publish(build(state.projects, '', state.loaded))
 }
 
 export const getProjectId = (): string => state.selected
@@ -64,6 +70,12 @@ export function useProject(): Project {
 
 export function useProjects(): readonly Project[] {
   return useSyncExternalStore(subscribe, snapshot).projects
+}
+
+/** True when the server has answered and the organization has no project at all. */
+export function useNoProjects(): boolean {
+  const s = useSyncExternalStore(subscribe, snapshot)
+  return s.loaded && s.projects.length === 0
 }
 
 /** The pages still built on the sample dataset only have data for Cedar. */
