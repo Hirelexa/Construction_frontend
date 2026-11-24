@@ -60,6 +60,8 @@ export type RequestOptions = {
   responseAs?: 'json' | 'blob'
   /** Defaults to 15 seconds. File uploads need longer. */
   timeoutMs?: number
+  /** Cancels the request when it aborts (for example a search the person has typed past). */
+  signal?: AbortSignal
 }
 
 type ErrorEnvelope = {
@@ -93,6 +95,9 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   // A request that never answers must not hang the app (or block every later token refresh).
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
+  const { signal } = options
+  if (signal?.aborted) controller.abort()
+  else signal?.addEventListener('abort', () => controller.abort(), { once: true })
   let response: Response
   try {
     response = await fetch(`${API_BASE}${path}`, {

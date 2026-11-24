@@ -1,94 +1,16 @@
-import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
+import { useEffect, useState, type PropsWithChildren } from 'react'
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useSession } from '../auth/session'
-import { Input, MenuItem, Modal, Popover } from '../components'
-import { useDataset } from '../data/store'
+import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
 import { railItems } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
+import SearchDialog from './SearchDialog'
 import UserMenu from './UserMenu'
 import Notifications from './Notifications'
-
-const PAGES: readonly [string, string][] = [
-  ['Dashboard', '/dashboard'],
-  ['Marketing', '/marketing'],
-  ['Partners · Partner list', '/partners'],
-  ['Partners · Commission rules', '/partners/commission-rules'],
-  ['Sales · Leads', '/sales/leads'],
-  ['Sales · Opportunities', '/sales/opportunities'],
-  ['Sales · Bookings', '/sales/bookings'],
-  ['Inventory', '/inventory'],
-  ['Finance · Invoices & payments', '/finance/invoices'],
-  ['Finance · Cash flow & P&L', '/finance/cash-flow'],
-  ['Finance · Reconciliation', '/finance/reconciliation'],
-  ['Owners · Bookings', '/owners/bookings'],
-  ['Owners · Owner directory', '/owners/directory'],
-]
-
-function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [q, setQ] = useState('')
-  const navigate = useNavigate()
-  const d = useDataset()
-  const results = useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    const pages = PAGES.filter(([label]) => label.toLowerCase().includes(needle)).map(
-      ([label, to]) => ({ key: to, label, hint: 'Page', to }),
-    )
-    if (!needle) return pages.slice(0, 8)
-    const owners = d.owners
-      .filter((o) => o.name.toLowerCase().includes(needle) || o.phone.includes(needle))
-      .slice(0, 5)
-      .map((o) => ({
-        key: o.id,
-        label: o.name,
-        hint: 'Owner',
-        // The directory reads owners from the backend, so it searches by name, not by local id.
-        to: `/owners/directory?q=${encodeURIComponent(o.name)}`,
-      }))
-    const units = d.units
-      .filter((u) => u.id.toLowerCase().includes(needle))
-      .slice(0, 5)
-      .map((u) => ({ key: u.id, label: u.id, hint: 'Unit', to: `/inventory?unit=${u.id}` }))
-    return [...pages, ...owners, ...units].slice(0, 10)
-  }, [q, d.owners, d.units])
-  const go = (to: string) => {
-    onClose()
-    setQ('')
-    navigate(to)
-  }
-  return (
-    <Modal open={open} title="Search or jump to" onClose={onClose}>
-      <Input
-        autoFocus
-        aria-label="Search"
-        placeholder="Page, owner, phone or unit"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && results[0] && go(results[0].to)}
-      />
-      <ul className="mt-3 flex flex-col">
-        {results.map((r) => (
-          <li key={r.key}>
-            <button
-              type="button"
-              onClick={() => go(r.to)}
-              className="flex w-full items-center justify-between rounded-control px-3 py-2 text-left text-body hover:bg-hover"
-            >
-              <span>{r.label}</span>
-              <span className="text-caption text-foreground-muted">{r.hint}</span>
-            </button>
-          </li>
-        ))}
-        {results.length === 0 && (
-          <li className="px-3 py-2 text-body text-foreground-muted">No results</li>
-        )}
-      </ul>
-    </Modal>
-  )
-}
 
 /** Loads the organization's projects once, so the switcher lists what exists on the server. */
 function useLoadProjects(): void {
