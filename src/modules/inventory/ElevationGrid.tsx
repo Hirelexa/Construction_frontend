@@ -66,11 +66,6 @@ export default function ElevationGrid({
           const floors = Array.from({ length: t.floors }, (_, i) => t.floors - i)
           return (
             <div key={t.tower} className="flex shrink-0 flex-col">
-              <div className="text-subheading">Tower {t.tower}</div>
-              <div className="mb-4 text-caption text-foreground-muted">
-                {t.floors} floors · {t.counts.open} open
-              </div>
-
               <div className="mt-auto flex items-end gap-[6px]">
                 {/* floor numbers, aligned to the window rows */}
                 <div
@@ -89,6 +84,13 @@ export default function ElevationGrid({
                 </div>
 
                 <div className="flex flex-col">
+                  {/* name sits directly above its own building, flush with the facade */}
+                  <div className="mb-3">
+                    <div className="text-subheading">Tower {t.tower}</div>
+                    <div className="text-caption text-foreground-muted">
+                      {t.floors} floors · {t.counts.open} open
+                    </div>
+                  </div>{' '}
                   {/* the building */}
                   <div className="relative" style={{ paddingTop: DEPTH, paddingRight: DEPTH }}>
                     <div
@@ -143,7 +145,6 @@ export default function ElevationGrid({
                       ))}
                     </div>
                   </div>
-
                   {/* ground slab + soft shadow */}
                   <div
                     aria-hidden="true"

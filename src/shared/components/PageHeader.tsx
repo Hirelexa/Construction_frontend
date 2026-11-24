@@ -32,8 +32,8 @@ type PageHeaderProps = {
 export default function PageHeader({ eyebrow, title, subtitle, actions, kpis }: PageHeaderProps) {
   const hasKpis = !!kpis && kpis.length > 0
   return (
-    <header className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-      <div className="min-w-0 xl:max-w-[760px]">
+    <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="min-w-0 lg:max-w-[760px]">
         {eyebrow && <div className="text-body font-medium text-foreground-muted">{eyebrow}</div>}
         <h1 className="mt-1 text-[22px] leading-[27px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display">
           {title}
@@ -47,7 +47,7 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, kpis }: 
       </div>
       {hasKpis ? (
         <dl
-          className="grid shrink-0 grid-cols-1 gap-x-10 gap-y-3 rounded-card border border-line bg-surface px-5 py-[10px] shadow-[0_1px_2px_rgb(16_40_34/0.04),0_10px_28px_-16px_rgb(16_40_34/0.14)] sm:[grid-template-columns:repeat(var(--kpi-cols),minmax(120px,max-content))]"
+          className="grid w-fit max-w-full shrink-0 grid-cols-1 gap-x-10 gap-y-3 rounded-card border border-line bg-surface px-5 py-[10px] shadow-[0_1px_2px_rgb(16_40_34/0.04),0_10px_28px_-16px_rgb(16_40_34/0.14)] sm:[grid-template-columns:repeat(var(--kpi-cols),minmax(120px,max-content))]"
           style={{ ['--kpi-cols' as string]: kpis.length }}
         >
           {kpis.map((k) => {
