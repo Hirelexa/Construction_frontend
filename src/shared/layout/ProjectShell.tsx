@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
-import { Bell, ChevronDown, Search } from 'lucide-react'
+import { Bell, ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useSession } from '../auth/session'
 import { Input, MenuItem, Modal, Popover } from '../components'
@@ -137,9 +137,33 @@ function useLoadProjects(): void {
   }, [])
 }
 
-/** Page frame for every module: top bar, project switcher, search, and the icon rail. */
+const SIDEBAR_KEY = 'sidebar:expanded'
+
+/** Whether the sidebar shows its labels (wide screens). The choice is remembered between visits. */
+function useSidebarExpanded(): [boolean, () => void] {
+  const [expanded, setExpanded] = useState(() => {
+    try {
+      return window.localStorage.getItem(SIDEBAR_KEY) !== 'false'
+    } catch {
+      return true
+    }
+  })
+  const toggle = () =>
+    setExpanded((was) => {
+      try {
+        window.localStorage.setItem(SIDEBAR_KEY, String(!was))
+      } catch {
+        /* storage unavailable: the choice lasts until the page is closed */
+      }
+      return !was
+    })
+  return [expanded, toggle]
+}
+
+/** Page frame for every module: top bar, project switcher, search, and the sidebar. */
 export default function ProjectShell({ children }: PropsWithChildren) {
   const { pathname } = useLocation()
+  const [expanded, toggleSidebar] = useSidebarExpanded()
   const project = useProject()
   const projects = useProjects()
   useLoadProjects()
@@ -211,7 +235,38 @@ export default function ProjectShell({ children }: PropsWithChildren) {
         <Notifications projectId={project.id} />
       </header>
       <div className="flex">
-        <aside className="no-scroll sticky top-[58px] z-30 flex h-[calc(100vh-58px)] w-[64px] shrink-0 flex-col gap-1 overflow-y-auto bg-sidebar px-2 py-3 md:w-[216px]">
+        <aside
+          className={cn(
+            'no-scroll sticky top-[58px] z-30 flex h-[calc(100vh-58px)] w-[64px] shrink-0 flex-col gap-1 overflow-y-auto',
+            'border-r border-white/5 bg-sidebar bg-[linear-gradient(180deg,#1a2656_0%,#16214e_45%,#0f1838_100%)] px-2 py-3',
+            expanded && 'md:w-[216px]',
+          )}
+        >
+          <div className={cn('mb-1 hidden justify-center md:flex', expanded && 'md:justify-end')}>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={expanded ? 'Hide sidebar' : 'Show sidebar'}
+              aria-expanded={expanded}
+              title={expanded ? 'Hide sidebar' : 'Show sidebar'}
+              className="flex h-[34px] w-[34px] items-center justify-center rounded-control text-sidebar-muted transition-colors hover:bg-white/10 hover:text-white"
+            >
+              {expanded ? (
+                <PanelLeftClose size={18} aria-hidden="true" />
+              ) : (
+                <PanelLeftOpen size={18} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          <p
+            aria-hidden="true"
+            className={cn(
+              'hidden px-3 pt-1 pb-1 text-tag font-semibold tracking-[0.12em] text-sidebar-muted uppercase',
+              expanded && 'md:block',
+            )}
+          >
+            Menu
+          </p>
           <nav aria-label="Main navigation" className="flex flex-col gap-1">
             {rail.map((item) => {
               const on = pathname.startsWith(item.match)
@@ -224,17 +279,40 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                   title={item.label}
                   aria-current={on ? 'page' : undefined}
                   className={cn(
-                    'flex w-full items-center justify-center gap-3 rounded-card px-3 py-[10px] text-[14px] font-medium md:justify-start',
-                    on ? 'bg-sidebar-active text-white' : 'text-sidebar-text hover:bg-white/10',
+                    'group relative flex w-full items-center justify-center gap-3 rounded-card px-3 py-[10px] text-[14px] font-medium transition-all duration-150',
+                    expanded && 'md:justify-start',
+                    on
+                      ? 'bg-sidebar-active text-white shadow-[0_8px_18px_-8px_rgba(65,105,226,0.9)]'
+                      : 'text-sidebar-text hover:bg-white/10 hover:text-white',
                   )}
                 >
-                  <Icon size={18} aria-hidden="true" className="shrink-0" />
-                  <span className="hidden truncate md:inline">{item.label}</span>
+                  <Icon
+                    size={18}
+                    aria-hidden="true"
+                    className={cn(
+                      'shrink-0 transition-transform duration-150',
+                      !on && 'text-sidebar-muted group-hover:scale-110 group-hover:text-white',
+                    )}
+                  />
+                  <span className={cn('hidden truncate', expanded && 'md:inline')}>
+                    {item.label}
+                  </span>
+                  {on && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1/2 -left-2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-white"
+                    />
+                  )}
                 </Link>
               )
             })}
           </nav>
-          <div className="mt-auto flex justify-center md:justify-start md:px-3">
+          <div
+            className={cn(
+              'mt-auto flex justify-center border-t border-white/10 pt-3',
+              expanded && 'md:justify-start md:px-3',
+            )}
+          >
             <UserMenu />
           </div>
         </aside>
