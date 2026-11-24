@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type PropsWithChildren } from 'react'
-import { Bell, ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useSession } from '../auth/session'
 import { Input, MenuItem, Modal, Popover } from '../components'
@@ -10,7 +10,7 @@ import { cn } from '../utils/cn'
 import { railItems } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
 import UserMenu from './UserMenu'
-import { useAlerts } from './alerts'
+import Notifications from './Notifications'
 
 const PAGES: readonly [string, string][] = [
   ['Dashboard', '/dashboard'],
@@ -87,46 +87,6 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
         )}
       </ul>
     </Modal>
-  )
-}
-
-function Notifications({ projectId }: { projectId: string }) {
-  const navigate = useNavigate()
-  const alerts = useAlerts(projectId)
-  return (
-    <Popover
-      align="right"
-      className="w-[280px]"
-      trigger={({ toggle }) => (
-        <button
-          type="button"
-          aria-label="Notifications"
-          title="Notifications"
-          onClick={toggle}
-          className="relative flex h-[38px] w-[38px] items-center justify-center rounded-control border border-line text-foreground-body hover:bg-hover"
-        >
-          <Bell size={17} />
-          {alerts.length > 0 && (
-            <span className="absolute top-[8px] right-[9px] h-[7px] w-[7px] rounded-full bg-danger" />
-          )}
-        </button>
-      )}
-    >
-      {(close) =>
-        alerts.length === 0 ? (
-          <p className="px-[10px] py-2 text-body text-foreground-muted">You are all caught up.</p>
-        ) : (
-          alerts.map((a) => (
-            <MenuItem key={a.title} onClick={() => (close(), navigate(a.to))}>
-              <span className="block">
-                <span className="block text-body text-foreground-ink">{a.title}</span>
-                <span className="block text-caption text-foreground-muted">{a.hint}</span>
-              </span>
-            </MenuItem>
-          ))
-        )
-      }
-    </Popover>
   )
 }
 
