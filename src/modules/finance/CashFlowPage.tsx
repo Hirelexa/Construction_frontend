@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Download, Plus } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { CircleCheck, Download, Plus, TrendingUp, Wallet } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -11,6 +10,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  PageLink,
   Segmented,
   useChartHover,
   useToast,
@@ -323,16 +323,22 @@ export default function CashFlowPage() {
         kpis={[
           {
             label: 'Collected',
+            icon: CircleCheck,
+            tone: 'var(--color-chart-open)',
             value: `${pct(fin.received, fin.invoiced)}%`,
             note: `${inrShort(fin.received, 1)} of ${inrShort(fin.invoiced, 1)}`,
           },
           {
             label: 'Cash in hand',
+            icon: Wallet,
+            tone: 'var(--color-brand)',
             value: inrShort(cash.cashInHand, 1),
             note: 'As of 19 Nov 2026',
           },
           {
             label: 'Net margin',
+            icon: TrendingUp,
+            tone: 'var(--color-chart-booked)',
             value: `${pct(pnl.netProfit, pnl.revenue)}%`,
             note: 'FY 2026-27 to date',
           },
@@ -471,12 +477,7 @@ export default function CashFlowPage() {
                 {fin.openCount} open · {inrShort(fin.pending)} outstanding
               </div>
             </div>
-            <Link
-              to="/finance/invoices"
-              className="shrink-0 rounded-full px-2 py-1 text-caption font-medium text-brand hover:bg-pale"
-            >
-              All invoices →
-            </Link>
+            <PageLink to="/finance/invoices">Open invoices</PageLink>
           </div>
           <div className="thin-scroll overflow-x-auto">
             <table className="w-full min-w-[460px] text-left text-body">

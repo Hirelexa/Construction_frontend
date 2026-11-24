@@ -859,24 +859,6 @@ a[href]:active,
   backdrop-filter: blur(6px);
 }
 
-/* ---------- Flip counters (header KPIs) ---------- */
-.flip-tile {
-  position: relative;
-  background: linear-gradient(to bottom, var(--flip-a) 0 50%, var(--flip-b) 50% 100%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.08),
-    0 2px 3px rgb(10 30 25 / 0.25),
-    0 6px 12px -6px rgb(10 30 25 / 0.35);
-}
-.flip-tile::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  top: 50%;
-  height: 1px;
-  background: rgb(0 0 0 / 0.45);
-}
-
 /* ---------- Utilities ---------- */
 .thin-scroll {
   scrollbar-width: thin;

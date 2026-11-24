@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Download, Mail, Phone, Search, Send } from 'lucide-react'
+import { Building2, Download, IdCard, Mail, Phone, Search, Send, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, Chip, PageHeader, Segmented } from '@shared/components'
 import { useDataset } from '@shared/data/store'
@@ -76,14 +76,24 @@ export default function DirectoryPage() {
         title={`${owners.filter((o) => o.kyc !== 'KYC complete').length} of ${owners.length} owners still owe KYC documents`}
         subtitle="Contact details, KYC status, financing and relationship manager for every unit owner. Select an owner to see their units, payments and documents."
         kpis={[
-          { label: 'Owners', value: String(owners.length), note: 'With at least one unit' },
+          {
+            label: 'Owners',
+            icon: Users,
+            tone: 'var(--color-brand)',
+            value: String(owners.length),
+            note: 'With at least one unit',
+          },
           {
             label: 'Units held',
+            icon: Building2,
+            tone: 'var(--color-chart-booked)',
             value: String(owners.reduce((s, o) => s + o.bookings.length, 0)),
             note: `${owners.filter((o) => o.bookings.length > 1).length} owners with 2+ units`,
           },
           {
             label: 'KYC pending',
+            icon: IdCard,
+            tone: 'var(--color-chart-hold)',
             value: String(owners.filter((o) => o.kyc !== 'KYC complete').length),
             note: 'Documents outstanding',
           },

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, Search } from 'lucide-react'
+import { CircleCheck, Hourglass, Plus, Search, TriangleAlert } from 'lucide-react'
 import { Badge, Button, Card, Chip, PageHeader, type BadgeTone } from '@shared/components'
 import { useDataset } from '@shared/data/store'
 import {
@@ -63,16 +63,22 @@ export default function InvoicesPage() {
         kpis={[
           {
             label: 'Collected',
+            icon: CircleCheck,
+            tone: 'var(--color-chart-open)',
             value: `${pct(totals.received, totals.invoiced)}%`,
             note: `${inrShort(totals.received)} received`,
           },
           {
             label: 'Outstanding',
+            icon: Hourglass,
+            tone: 'var(--color-chart-hold)',
             value: inrShort(totals.pending, 1),
             note: `${totals.openCount} open invoices`,
           },
           {
             label: 'Overdue',
+            icon: TriangleAlert,
+            tone: 'var(--color-danger)',
             value: inrShort(totals.overdue, 1),
             note: `${totals.overdueCount} invoices past due`,
           },

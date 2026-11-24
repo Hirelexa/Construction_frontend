@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Car } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { Badge, Button, Card, useToast, type BadgeTone } from '@shared/components'
+import { Badge, Button, Card, PageLink, useToast, type BadgeTone } from '@shared/components'
 import { holdUnit, releaseHold, setUnitOpenForBooking } from '@shared/data/store'
 import { UNIT_STATUS_LABEL, unitPrice } from '@shared/data/selectors'
 import type { Unit, UnitStatus } from '@shared/data/types'
@@ -106,9 +105,10 @@ export default function SelectedFlat({ unit }: { unit: Unit }) {
       </p>
 
       {unit.bookingId && (
-        <Link to="/owners/bookings" className="text-body text-brand">
-          Booked as {unit.bookingId} · view in Owners
-        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-body text-foreground-muted">Booked as {unit.bookingId}</span>
+          <PageLink to="/owners/bookings">Open booking</PageLink>
+        </div>
       )}
 
       <div className="flex gap-2">

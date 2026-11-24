@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react'
-import FlipNumber from './FlipNumber'
+import type { LucideIcon } from 'lucide-react'
 
 export type HeaderKpi = {
   label: string
   value: string
+  /** smaller text after the value, e.g. "/ 240" */
+  suffix?: string
   note?: string
-  /** 0-100: draws a thin progress bar under the counter */
+  /** small icon shown before the label */
+  icon?: LucideIcon
+  /** 0-100: draws a progress bar under the figure */
   progress?: number
-  /** bar colour (CSS colour or var), defaults to the brand colour */
+  /** colour of the figure and its bar (CSS colour or var); defaults to the brand colour */
   tone?: string
 }
 
@@ -17,19 +21,19 @@ type PageHeaderProps = {
   title: string
   subtitle?: ReactNode
   actions?: ReactNode
-  /** up to three headline figures, shown as flip counters on the right */
+  /** up to three or four headline figures, shown in a card on the right */
   kpis?: readonly HeaderKpi[]
 }
 
 /**
- * Page header band: context line, headline and summary on the left, flip-counter KPIs on
- * the right. Page actions sit under the summary when KPIs are shown, otherwise on the right.
+ * Page header band: context line, headline and summary on the left, key figures in a card on
+ * the right. Page actions sit under the summary when figures are shown, otherwise on the right.
  */
 export default function PageHeader({ eyebrow, title, subtitle, actions, kpis }: PageHeaderProps) {
   const hasKpis = !!kpis && kpis.length > 0
   return (
     <header className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-      <div className="min-w-0 xl:max-w-[860px]">
+      <div className="min-w-0 xl:max-w-[760px]">
         {eyebrow && <div className="text-body font-medium text-foreground-muted">{eyebrow}</div>}
         <h1 className="mt-1 text-[22px] leading-[27px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display">
           {title}
@@ -42,30 +46,63 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, kpis }: 
         )}
       </div>
       {hasKpis ? (
-        <dl className="flex flex-wrap gap-x-7 gap-y-4 xl:justify-end">
-          {kpis.map((k) => (
-            <div key={k.label} className="flex flex-col gap-[6px]">
-              <dt className="text-caption font-medium text-foreground-muted">{k.label}</dt>
-              <dd>
-                <FlipNumber value={k.value} />
-              </dd>
-              {k.progress !== undefined && (
+        <dl
+          className="grid shrink-0 grid-cols-1 gap-x-10 gap-y-3 rounded-card border border-line bg-surface px-5 py-[10px] shadow-[0_1px_2px_rgb(16_40_34/0.04),0_10px_28px_-16px_rgb(16_40_34/0.14)] sm:[grid-template-columns:repeat(var(--kpi-cols),minmax(120px,max-content))]"
+          style={{ ['--kpi-cols' as string]: kpis.length }}
+        >
+          {kpis.map((k) => {
+            const tone = k.tone ?? 'var(--color-brand)'
+            const Icon = k.icon
+            return (
+              <div key={k.label} className="flex min-w-0 flex-col">
+                <dt className="flex items-center gap-2 text-body text-foreground-body">
+                  {Icon && (
+                    <Icon
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0"
+                      style={{ color: tone }}
+                    />
+                  )}
+                  {k.label}
+                </dt>
                 <dd
-                  className="h-[5px] overflow-hidden rounded-full bg-[rgb(16_40_34/0.1)]"
-                  aria-hidden="true"
+                  className="mt-[2px] flex items-baseline text-[22px] leading-[26px] font-bold tracking-[-0.02em] tabular-nums"
+                  style={{
+                    color: `color-mix(in srgb, ${tone} 82%, var(--color-foreground-ink))`,
+                    fontFamily: 'var(--font-heading)',
+                  }}
                 >
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, k.progress))}%`,
-                      background: k.tone ?? 'var(--color-brand)',
-                    }}
-                  />
+                  {k.value}
+                  {k.suffix && (
+                    <span className="ml-[5px] text-[13px] leading-none font-medium text-foreground-muted">
+                      {k.suffix}
+                    </span>
+                  )}
                 </dd>
-              )}
-              {k.note && <dd className="text-caption text-foreground-muted">{k.note}</dd>}
-            </div>
-          ))}
+                {k.progress !== undefined && (
+                  <dd
+                    className="mt-[5px] h-[4px] overflow-hidden rounded-full"
+                    style={{
+                      background: `color-mix(in srgb, ${tone} 14%, var(--color-neutral-soft))`,
+                    }}
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, k.progress))}%`,
+                        background: tone,
+                      }}
+                    />
+                  </dd>
+                )}
+                {k.note && (
+                  <dd className="mt-[3px] text-caption text-foreground-muted">{k.note}</dd>
+                )}
+              </div>
+            )
+          })}
         </dl>
       ) : (
         actions && (

@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Eye, FileText, MousePointer2, RotateCcw } from 'lucide-react'
+import {
+  CirclePause,
+  DoorOpen,
+  Eye,
+  FileCheck,
+  FileText,
+  KeyRound,
+  MousePointer2,
+  RotateCcw,
+} from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { Button, Card, Checkbox, Chip, PageHeader, Segmented } from '@shared/components'
 import { useDataset } from '@shared/data/store'
@@ -66,10 +75,34 @@ export default function InventoryPage() {
         title={`${counts.open} flats are open for booking across three towers`}
         subtitle="Every cell on an elevation is one flat, coloured by its live status. Select a flat to see its price and parking, or release more units to the sales team."
         kpis={[
-          { label: 'Available', value: String(counts.open), note: 'Open for booking' },
-          { label: 'Sold', value: String(counts.booked), note: 'Booked' },
-          { label: 'On hold', value: String(counts.hold), note: 'Held for buyers' },
-          { label: 'Registered', value: String(counts.registered), note: 'Handed over' },
+          {
+            label: 'Available',
+            icon: DoorOpen,
+            tone: 'var(--color-chart-open)',
+            value: String(counts.open),
+            note: 'Open for booking',
+          },
+          {
+            label: 'Sold',
+            icon: KeyRound,
+            tone: 'var(--color-chart-booked)',
+            value: String(counts.booked),
+            note: 'Booked',
+          },
+          {
+            label: 'On hold',
+            icon: CirclePause,
+            tone: 'var(--color-chart-hold)',
+            value: String(counts.hold),
+            note: 'Held for buyers',
+          },
+          {
+            label: 'Registered',
+            icon: FileCheck,
+            tone: 'var(--color-chart-registered)',
+            value: String(counts.registered),
+            note: 'Handed over',
+          },
         ]}
         actions={
           <>

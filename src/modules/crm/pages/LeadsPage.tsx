@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, Plus } from 'lucide-react'
+import { AlarmClock, ChevronDown, Plus, Target } from 'lucide-react'
 import { Button, MenuItem, Popover } from '@shared/components'
 import { AddLeadDrawer, BulkImportDrawer } from '../components/LeadFormDrawers'
 import LogCallDrawer from '../components/LogCallDrawer'
@@ -31,11 +31,15 @@ export default function LeadsPage() {
         kpis={[
           {
             label: 'Open opportunities',
+            icon: Target,
+            tone: 'var(--color-brand)',
             value: String(figures.open),
             note: `of ${figures.opps} raised`,
           },
           {
             label: 'Overdue follow-ups',
+            icon: AlarmClock,
+            tone: 'var(--color-danger)',
             value: String(figures.overdue),
             note: 'Past their follow-up date',
           },

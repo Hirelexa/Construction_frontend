@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Landmark, Link2, RefreshCw, Unlink, Upload } from 'lucide-react'
+import { Landmark, Link2, ListChecks, RefreshCw, Scale, Unlink, Upload } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -92,10 +92,24 @@ export default function ReconciliationPage() {
         }
         subtitle={`Match the ${recon.account} statement against the books, account for every difference and close ${monthName}.`}
         kpis={[
-          { label: 'Matched', value: `${matchedPct}%`, note: `${s.matched} of ${s.total} entries` },
-          { label: 'Pending review', value: String(s.toReview), note: 'Bank and book entries' },
+          {
+            label: 'Matched',
+            icon: Link2,
+            tone: 'var(--color-chart-open)',
+            value: `${matchedPct}%`,
+            note: `${s.matched} of ${s.total} entries`,
+          },
+          {
+            label: 'Pending review',
+            icon: ListChecks,
+            tone: 'var(--color-chart-hold)',
+            value: String(s.toReview),
+            note: 'Bank and book entries',
+          },
           {
             label: 'Unexplained difference',
+            icon: Scale,
+            tone: 'var(--color-danger)',
             value: inrShort(Math.abs(s.unexplained), 1),
             note: s.unexplained === 0 ? 'Books agree with bank' : 'To be accounted for',
           },

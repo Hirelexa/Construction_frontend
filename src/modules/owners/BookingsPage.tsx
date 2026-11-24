@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Columns3, Download, FileText, Lock, Plus, Search } from 'lucide-react'
+import { Building2, Columns3, Download, FileText, Lock, Plus, Search, Wallet } from 'lucide-react'
 import {
   Button,
   Card,
@@ -94,14 +94,24 @@ export default function BookingsPage() {
         title={`${totals.count} owners on ${inrShort(totals.value, 1)} of agreements`}
         subtitle={`${totals.loans} buyers are on home loans and ${totals.pending} sale agreements are still unsigned. Every booking with buyer, agreement, loan and statutory details.`}
         kpis={[
-          { label: 'Units booked', value: String(totals.count), note: 'Across all towers' },
+          {
+            label: 'Units booked',
+            icon: Building2,
+            tone: 'var(--color-brand)',
+            value: String(totals.count),
+            note: 'Across all towers',
+          },
           {
             label: 'Agreement value',
+            icon: FileText,
+            tone: 'var(--color-chart-booked)',
             value: inrShort(totals.value, 1),
             note: 'Total sale consideration',
           },
           {
             label: 'Collected',
+            icon: Wallet,
+            tone: 'var(--color-chart-open)',
             value: `${pct(totals.received, totals.value)}%`,
             note: `${inrShort(totals.received, 1)} received`,
           },

@@ -11,6 +11,7 @@ import {
   PhoneCall,
   ReceiptText,
   Send,
+  Users,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -22,6 +23,7 @@ import {
   IconTile,
   MenuItem,
   PageHeader,
+  PageLink,
   Popover,
   useToast,
   type IconTone,
@@ -133,19 +135,6 @@ function Building3D() {
         ))}
       </svg>
     </span>
-  )
-}
-
-/** Quiet text link used in card headers ("View cash flow ↗"). */
-function HeadLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Link
-      to={to}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-caption font-medium text-brand transition-colors hover:bg-pale"
-    >
-      {children}
-      <ArrowUpRight size={13} />
-    </Link>
   )
 }
 
@@ -314,26 +303,29 @@ export default function DashboardPage() {
         subtitle={`${greeting()}, Praveena. Here is where ${project.name} stands today.`}
         kpis={[
           {
-            label: 'Flats sold',
-            value: `${sold}/${d.units.length}`,
-            note: `${d.units.length - sold} unsold, ${counts.open} open`,
+            label: 'Units sold',
+            icon: Building2,
+            value: String(sold),
+            suffix: `/ ${d.units.length}`,
+            note: `${((sold / Math.max(1, d.units.length)) * 100).toFixed(1)}% sold · ${d.units.length - sold} remaining`,
             progress: soldPct,
-            tone: 'var(--color-chart-registered)',
+            tone: 'var(--color-brand)',
           },
           {
-            label: 'Collected',
+            label: 'Collections',
+            icon: Wallet,
             value: `${collectedPct}%`,
             note: `${inrShort(totals.pending)} pending`,
             progress: collectedPct,
-            tone: 'var(--color-chart-open)',
+            tone: 'var(--color-chart-booked)',
           },
           {
-            label: 'Lead to booking',
+            label: 'Conversion rate',
+            icon: Users,
             value: `${leadToBooking}%`,
-            note: `${month.bookings} of ${month.leads} this month`,
-            // conversion is plotted on a 0-25% scale so small rates stay visible
-            progress: (leadToBooking / 25) * 100,
-            tone: 'var(--color-chart-hold)',
+            note: `${month.bookings} of ${month.leads} leads this month`,
+            progress: leadToBooking,
+            tone: 'var(--color-chart-registered)',
           },
         ]}
       />
@@ -368,12 +360,7 @@ export default function DashboardPage() {
                 </p>
               </div>
             </div>
-            <Link
-              to="/inventory"
-              className="glass inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-[6px] text-caption font-medium whitespace-nowrap text-foreground-ink transition-colors hover:bg-hover"
-            >
-              Open inventory <ArrowUpRight size={13} />
-            </Link>
+            <PageLink to="/inventory">Open inventory</PageLink>
           </div>
 
           <div className="mt-4 flex flex-col gap-4">
@@ -434,7 +421,7 @@ export default function DashboardPage() {
             title="Cash position"
             description="Capital and collections, less expenditure"
             icon={Wallet}
-            action={<HeadLink to="/finance/cash-flow">Cash flow</HeadLink>}
+            action={<PageLink to="/finance/cash-flow">Open cash flow</PageLink>}
           />
           <div className="mt-4 flex items-end justify-between gap-3">
             <div className="text-stat tabular-nums text-foreground-ink">
@@ -631,7 +618,7 @@ export default function DashboardPage() {
             title="Unit availability"
             icon={Building2}
             description={`All ${d.units.length} units by sales status`}
-            action={<HeadLink to="/inventory">Inventory</HeadLink>}
+            action={<PageLink to="/inventory">Open inventory</PageLink>}
           />
           <div className="mt-5 flex items-center gap-6">
             <StatusDonut counts={counts} total={d.units.length} />
@@ -693,7 +680,7 @@ export default function DashboardPage() {
             title="Receivables follow-up"
             icon={ReceiptText}
             description={`${totals.overdueCount} invoices past due · ${inrShort(totals.overdue)} outstanding`}
-            action={<HeadLink to="/finance/invoices">All receivables</HeadLink>}
+            action={<PageLink to="/finance/invoices">Open receivables</PageLink>}
           />
         </div>
         <div className="hidden grid-cols-[36px_minmax(0,1fr)_140px_160px_130px] gap-4 border-y border-line bg-canvas px-card py-2 text-label text-foreground-muted sm:grid">

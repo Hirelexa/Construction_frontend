@@ -1,12 +1,21 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { Calendar, Image as ImageIcon, Link2, Megaphone, Plus } from 'lucide-react'
+import {
+  Calendar,
+  CalendarCheck,
+  Image as ImageIcon,
+  Link2,
+  Megaphone,
+  Plus,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import {
   Badge,
   Button,
   Card,
   Chip,
   PageHeader,
+  PageLink,
   Segmented,
   type BadgeTone,
 } from '@shared/components'
@@ -160,11 +169,15 @@ export default function MarketingPage() {
         kpis={[
           {
             label: 'Enquiries',
+            icon: Users,
+            tone: 'var(--color-brand)',
             value: String(total.leads),
             note: range === 'month' ? 'All channels, month to date' : 'All channels, 7 weeks',
           },
           {
             label: 'Spend',
+            icon: Wallet,
+            tone: 'var(--color-chart-booked)',
             value: inrShort(total.spend),
             note: total.leads
               ? `${inr(Math.round(total.spend / total.leads))} per enquiry`
@@ -172,6 +185,8 @@ export default function MarketingPage() {
           },
           {
             label: 'Bookings',
+            icon: CalendarCheck,
+            tone: 'var(--color-chart-open)',
             value: String(total.bookings),
             note: `${pct(total.bookings, total.leads, 1)}% conversion`,
           },
@@ -335,11 +350,7 @@ export default function MarketingPage() {
         <CardHead
           title="Recent enquiries"
           description="Latest enquiries with their source channel and stage"
-          action={
-            <Link to="/crm/leads">
-              <Button>View in Sales</Button>
-            </Link>
-          }
+          action={<PageLink to="/crm/leads">Open leads</PageLink>}
         />
         <div className="mt-3 flex flex-wrap gap-1">
           <Chip active={channelFilter === 'all'} onClick={() => setChannelFilter('all')}>
