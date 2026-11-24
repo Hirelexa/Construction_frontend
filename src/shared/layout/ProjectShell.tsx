@@ -3,9 +3,9 @@ import { Bell, ChevronDown, Search } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useSession } from '../auth/session'
 import { Input, MenuItem, Modal, Popover } from '../components'
-import { allPages } from '../api/projects'
 import { useDataset } from '../data/store'
-import { setProject, setProjects, useProject, useProjects } from '../project/project'
+import { setProject, useProject, useProjects } from '../project/project'
+import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
 import { railItems } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
@@ -133,20 +133,7 @@ function Notifications({ projectId }: { projectId: string }) {
 /** Loads the organization's projects once, so the switcher lists what exists on the server. */
 function useLoadProjects(): void {
   useEffect(() => {
-    let current = true
-    type ApiProject = { id: string; name: string; city?: string | null; code?: string }
-    allPages<ApiProject>('/projects', 100)
-      .then((items) => {
-        if (current) {
-          setProjects(
-            items.map((p) => ({ id: p.id, name: p.name, subtitle: p.city || p.code || '' })),
-          )
-        }
-      })
-      .catch(() => undefined)
-    return () => {
-      current = false
-    }
+    refreshProjects().catch(() => undefined)
   }, [])
 }
 

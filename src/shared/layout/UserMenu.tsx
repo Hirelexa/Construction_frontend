@@ -1,8 +1,11 @@
-import { LogOut, UserRound } from 'lucide-react'
+import { LogOut, Settings, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '../auth/session'
 import { useSignOut } from '../auth/useSignOut'
 import { Avatar, MenuItem, Popover } from '../components'
+
+/** Whoever holds one of these can open the Admin portal (Settings). */
+const ADMIN_PERMISSIONS = ['roles:manage', 'users:manage', 'users:invite', 'audit:view']
 
 /** Avatar button that opens the account menu (profile and sign out). Renders nothing when signed out. */
 export default function UserMenu({ size = 34 }: { size?: number }) {
@@ -10,6 +13,7 @@ export default function UserMenu({ size = 34 }: { size?: number }) {
   const navigate = useNavigate()
   const signOut = useSignOut()
   if (!session) return null
+  const canAdminister = session.permissions.some((p) => ADMIN_PERMISSIONS.includes(p))
   return (
     <Popover
       placement="beside"
@@ -36,6 +40,11 @@ export default function UserMenu({ size = 34 }: { size?: number }) {
           <MenuItem onClick={() => (close(), navigate('/profile'))}>
             <UserRound size={15} /> Profile
           </MenuItem>
+          {canAdminister && (
+            <MenuItem onClick={() => (close(), navigate('/admin'))}>
+              <Settings size={15} /> Settings
+            </MenuItem>
+          )}
           <MenuItem danger onClick={() => (close(), signOut())}>
             <LogOut size={15} /> Sign out
           </MenuItem>
