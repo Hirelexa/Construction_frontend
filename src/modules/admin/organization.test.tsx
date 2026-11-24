@@ -26,8 +26,8 @@ function signInWith(permissions: string[], logoVersion: number | null = null) {
   )
 }
 
-function renderCompany() {
-  window.history.pushState({}, '', '/admin/company')
+function renderCompany(path = '/admin/organization') {
+  window.history.pushState({}, '', path)
   return render(
     <AppProviders>
       <App />
@@ -50,17 +50,26 @@ beforeEach(() => {
   })
 })
 
-describe('Company page', () => {
+describe('Organization page', () => {
+  it('still opens from the old Company address', () => {
+    signInWith(['roles:manage'])
+    mockApi()
+    renderCompany('/admin/company')
+    expect(window.location.pathname).toBe('/admin/organization')
+    expect(screen.getByRole('heading', { name: 'Organization' })).toBeInTheDocument()
+  })
+
   it('is in the admin navigation and says there is no logo yet', async () => {
     signInWith(['roles:manage'])
     const { calls } = mockApi()
     renderCompany()
     const nav = screen.getByRole('navigation', { name: 'Admin sections' })
-    expect(within(nav).getByRole('link', { name: /Company/ })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: /Organization/ })).toHaveAttribute(
       'href',
-      '/admin/company',
+      '/admin/organization',
     )
-    expect(screen.getByRole('heading', { name: 'Company' })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: /Company/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Organization' })).toBeInTheDocument()
     expect(screen.getByText('No logo yet')).toBeInTheDocument()
     expect(
       screen.getByText(/PNG or JPEG, up to 2 MB, at least 16 and at most 4000 pixels/),

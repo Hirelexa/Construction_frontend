@@ -18,7 +18,7 @@ const fill = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Request access' }))
 const fillRequired = () => {
-  fill('Company name', '  Acme Builders ')
+  fill('Organization name', '  Acme Builders ')
   fill('Your name', 'Olivia Owner')
   fill('Work email', 'olivia@acme.test')
 }
@@ -28,10 +28,9 @@ beforeEach(() => endSession())
 describe('asking for access', () => {
   it('is reachable from the sign-in page, without signing in', () => {
     renderAt('/sign-in')
-    expect(screen.getByRole('link', { name: /Request access for your company/ })).toHaveAttribute(
-      'href',
-      '/request-access',
-    )
+    expect(
+      screen.getByRole('link', { name: /Request access for your organization/ }),
+    ).toHaveAttribute('href', '/request-access')
     cleanup()
     renderAt('/request-access')
     expect(screen.getByRole('heading', { name: 'Request access' })).toBeInTheDocument()
@@ -77,7 +76,11 @@ describe('asking for access', () => {
   })
 
   it.each([
-    ['a missing company', () => fill('Company name', ' '), 'Enter your company name.'],
+    [
+      'a missing organization',
+      () => fill('Organization name', ' '),
+      'Enter your organization name.',
+    ],
     ['a missing name', () => fill('Your name', ''), 'Enter your name.'],
     ['a bad email', () => fill('Work email', 'olivia@'), 'Enter a valid work email address.'],
     [
