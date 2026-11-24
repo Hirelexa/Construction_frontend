@@ -27,6 +27,16 @@ describe('sidebar open and close', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' }).textContent).toContain('Dashboard')
   })
 
+  it('keeps the button on the same row as the Menu caption, and drops the caption when hidden', () => {
+    renderApp()
+    const row = screen.getByRole('button', { name: 'Hide sidebar' }).parentElement!
+    expect(row).toHaveTextContent('Menu')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide sidebar' }))
+    expect(
+      screen.getByRole('button', { name: 'Show sidebar' }).parentElement,
+    ).not.toHaveTextContent('Menu')
+  })
+
   it('hides to the icons only and shows again', () => {
     renderApp()
     fireEvent.click(screen.getByRole('button', { name: 'Hide sidebar' }))

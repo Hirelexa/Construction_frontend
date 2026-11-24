@@ -242,7 +242,20 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             expanded && 'md:w-[216px]',
           )}
         >
-          <div className={cn('mb-1 hidden justify-center md:flex', expanded && 'md:justify-end')}>
+          <div
+            className={cn(
+              'mb-1 hidden items-center justify-center md:flex',
+              expanded && 'md:justify-between',
+            )}
+          >
+            {expanded && (
+              <p
+                aria-hidden="true"
+                className="px-3 text-tag font-semibold tracking-[0.12em] text-sidebar-muted uppercase"
+              >
+                Menu
+              </p>
+            )}
             <button
               type="button"
               onClick={toggleSidebar}
@@ -258,15 +271,6 @@ export default function ProjectShell({ children }: PropsWithChildren) {
               )}
             </button>
           </div>
-          <p
-            aria-hidden="true"
-            className={cn(
-              'hidden px-3 pt-1 pb-1 text-tag font-semibold tracking-[0.12em] text-sidebar-muted uppercase',
-              expanded && 'md:block',
-            )}
-          >
-            Menu
-          </p>
           <nav aria-label="Main navigation" className="flex flex-col gap-1">
             {rail.map((item) => {
               const on = pathname.startsWith(item.match)
