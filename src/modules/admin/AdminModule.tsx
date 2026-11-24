@@ -1,4 +1,4 @@
-import { ArrowLeft, Building2, ClipboardList, Settings2, Users } from 'lucide-react'
+import { ArrowLeft, Building2, ClipboardList, FolderKanban, Settings2, Users } from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { useSession } from '@shared/auth/session'
 import { ToastProvider } from '@shared/components'
@@ -7,12 +7,20 @@ import UserMenu from '@shared/layout/UserMenu'
 import { cn } from '@shared/utils/cn'
 import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
+import ProjectsPage from './ProjectsPage'
 import SiteConfigurationPage from './SiteConfigurationPage'
 import UsersPage from './UsersPage'
 
 /** Each section and the permission(s) that open it; the server enforces the same rules. */
 const NAV = [
   ['Site configuration', '/admin/site-configuration', Settings2, ['roles:manage']],
+  // Anyone who administers the portal can see the projects; only `roles:manage` can change them.
+  [
+    'Projects',
+    '/admin/projects',
+    FolderKanban,
+    ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
+  ],
   ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
   // Anyone who administers the portal can see the logo; only `roles:manage` can change it.
@@ -40,7 +48,9 @@ export default function AdminModule() {
       </ToastProvider>
     )
   }
-  const first = sections[0][1].replace('/admin/', '')
+  // /admin opens the first section as before; the Projects list is not the landing page.
+  const landing = sections.find(([, to]) => to !== '/admin/projects') ?? sections[0]
+  const first = landing[1].replace('/admin/', '')
   return (
     <ToastProvider>
       <div className="min-h-screen bg-canvas font-sans">
@@ -84,6 +94,9 @@ export default function AdminModule() {
                 <Route index element={<Navigate to={first} replace />} />
                 {sections.some(([, to]) => to.endsWith('site-configuration')) && (
                   <Route path="site-configuration" element={<SiteConfigurationPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('projects')) && (
+                  <Route path="projects" element={<ProjectsPage />} />
                 )}
                 {sections.some(([, to]) => to.endsWith('users')) && (
                   <Route path="users" element={<UsersPage />} />
