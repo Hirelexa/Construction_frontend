@@ -160,7 +160,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
 
   return (
     <div className="min-h-screen bg-canvas font-sans">
-      <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
+      <header className="sticky top-0 z-40 flex h-[58px] items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
         <CompanyMark to="/dashboard" />
         <span className="hidden h-[34px] w-px bg-line sm:block" />
         <Popover
