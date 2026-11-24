@@ -17,18 +17,18 @@ export default function CompanyMark({ to }: { to?: string }) {
   const showProduct = !showLogo && !loading
 
   const mark = showLogo ? (
-    <span className="flex h-8 max-w-[160px] items-center justify-start">
+    <span className="flex h-10 max-w-[220px] items-center justify-start">
       <img
         src={url}
         alt={organization}
         onError={() => setBroken(url)}
-        className="h-8 max-w-[160px] object-contain object-left"
+        className="h-10 max-w-[220px] object-contain object-left"
       />
     </span>
   ) : showProduct ? (
     <BrandMark />
   ) : (
-    <span aria-hidden="true" className="block h-8 w-[120px]" />
+    <span aria-hidden="true" className="block h-10 w-[160px]" />
   )
 
   if (!to) return mark
