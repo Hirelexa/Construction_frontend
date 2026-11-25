@@ -36,7 +36,7 @@ export default function SectionNav({
           className={cn(
             'rounded-control px-3 py-2 text-left text-body',
             s.id === active
-              ? 'bg-sidebar font-semibold text-white'
+              ? 'bg-pale font-semibold text-brand'
               : 'text-foreground-body hover:bg-hover',
           )}
         >
