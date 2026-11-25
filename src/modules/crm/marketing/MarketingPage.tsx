@@ -8,8 +8,6 @@ import {
   Megaphone,
   Plus,
   Sparkles,
-  Users,
-  Wallet,
 } from 'lucide-react'
 import {
   Badge,
@@ -97,61 +95,13 @@ function ChannelCard({ s, max, range }: { s: Row; max: number; range: RangeKey }
   )
 }
 
-function Header({
-  project,
-  actions,
-  summary,
-}: {
-  project: string
-  actions?: ReactNode
-  summary?: {
-    total: {
-      leads: number
-      visits: number
-      booked: number
-      spend: number
-      perLead: number | null
-    }
-  }
-}) {
-  const total = summary?.total
+function Header({ project, actions }: { project: string; actions?: ReactNode }) {
   return (
     <PageHeader
       eyebrow="Marketing"
       title="Where leads come from"
       subtitle={`Every channel for ${project} in one place: what it costs, what it brings in, and whether it is worth paying for.`}
       actions={actions}
-      kpis={
-        total
-          ? [
-              {
-                label: 'Leads',
-                icon: Users,
-                value: String(total.leads),
-                note: `${total.visits} site visits`,
-                progress: total.leads ? Math.min(100, (total.visits / total.leads) * 100) : 0,
-                tone: 'var(--color-brand)',
-              },
-              {
-                label: 'Spend',
-                icon: Wallet,
-                value: inr(total.spend),
-                note: total.leads ? `${inr(total.perLead ?? 0)} per lead` : 'No leads yet',
-                tone: 'var(--color-chart-hold)',
-              },
-              {
-                label: 'Bookings',
-                icon: Megaphone,
-                value: String(total.booked),
-                note: total.booked ? 'Completed bookings' : 'No bookings yet',
-                progress: total.leads
-                  ? Math.min(100, (total.booked / total.leads) * 100)
-                  : 0,
-                tone: 'var(--color-chart-registered)',
-              },
-            ]
-          : undefined
-      }
     />
   )
 }
@@ -261,7 +211,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
     <div className="flex flex-col gap-4">
       <Header
         project={name}
-        summary={summary}
         actions={
           <>
             {summary && (

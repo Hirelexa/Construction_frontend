@@ -120,7 +120,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
         <aside
           className={cn(
             'no-scroll sticky top-[58px] z-30 flex h-[calc(100vh-58px)] w-[64px] shrink-0 flex-col gap-1 overflow-y-auto',
-            'border-r border-white/5 bg-sidebar bg-[linear-gradient(180deg,#1a2656_0%,#16214e_45%,#0f1838_100%)] px-2 py-3',
+            'border-r border-white/5 bg-[linear-gradient(180deg,var(--panel-a,#36474f)_0%,var(--panel-b,#2a383f)_45%,var(--panel-c,#1f2b31)_100%)] px-2 py-3',
             expanded && 'md:w-[216px]',
           )}
         >
@@ -133,7 +133,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             {expanded && (
               <p
                 aria-hidden="true"
-                className="px-3 text-tag font-semibold tracking-[0.12em] text-sidebar-muted uppercase"
+                className="px-3 text-tag font-semibold tracking-[0.12em] text-[var(--panel-muted,#a7b3b8)] uppercase"
               >
                 Menu
               </p>
@@ -144,7 +144,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
               aria-label={expanded ? 'Hide sidebar' : 'Show sidebar'}
               aria-expanded={expanded}
               title={expanded ? 'Hide sidebar' : 'Show sidebar'}
-              className="flex h-[34px] w-[34px] items-center justify-center rounded-control text-sidebar-muted transition-colors hover:bg-white/10 hover:text-white"
+              className="flex h-[34px] w-[34px] items-center justify-center rounded-control text-[var(--panel-muted,#a7b3b8)] transition-colors hover:bg-white/10 hover:text-white"
             >
               {expanded ? (
                 <PanelLeftClose size={18} aria-hidden="true" />
@@ -168,8 +168,8 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                     'group relative flex w-full items-center justify-center gap-3 rounded-card px-3 py-[10px] text-[14px] font-medium transition-all duration-150',
                     expanded && 'md:justify-start',
                     on
-                      ? 'bg-sidebar-active text-white shadow-[0_8px_18px_-8px_rgba(65,105,226,0.9)]'
-                      : 'text-sidebar-text hover:bg-white/10 hover:text-white',
+                      ? 'bg-sidebar-active text-white shadow-[0_8px_18px_-8px_var(--panel-glow,rgb(0_0_0/0.5))]'
+                      : 'text-[var(--panel-body,#dde3e5)] hover:bg-white/10 hover:text-white',
                   )}
                 >
                   <Icon
@@ -177,7 +177,8 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                     aria-hidden="true"
                     className={cn(
                       'shrink-0 transition-transform duration-150',
-                      !on && 'text-sidebar-muted group-hover:scale-110 group-hover:text-white',
+                      !on &&
+                        'text-[var(--panel-muted,#a7b3b8)] group-hover:scale-110 group-hover:text-white',
                     )}
                   />
                   <span className={cn('hidden truncate', expanded && 'md:inline')}>

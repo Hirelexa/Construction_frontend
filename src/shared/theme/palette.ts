@@ -79,7 +79,9 @@ export const PALETTES: readonly Palette[] = [
 export type PaletteId = string
 
 const KEY = 'ui:palette:v3'
-const DEFAULT: PaletteId = 'terracotta'
+/** The theme everyone starts with, until they choose another. */
+export const DEFAULT_PALETTE: PaletteId = 'terracotta'
+const DEFAULT = DEFAULT_PALETTE
 const listeners = new Set<() => void>()
 
 function read(): PaletteId {

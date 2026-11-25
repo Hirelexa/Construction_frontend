@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useSession } from '@shared/auth/session'
 import { useSignOut } from '@shared/auth/useSignOut'
 import { Avatar, Card, PageHeader } from '@shared/components'
+import ThemePicker from '@shared/theme/ThemePicker'
 import SecuritySection from './SecuritySection'
 
 /** Signed-in user's profile, with the way to sign out. */
@@ -40,6 +41,11 @@ export default function ProfilePage() {
         </dl>
       </Card>
       <SecuritySection />
+      <Card>
+        <h2 className="text-heading">Appearance</h2>
+        <p className="mb-3 text-caption text-foreground-muted">The colour theme of this app.</p>
+        <ThemePicker />
+      </Card>
       {session.permissions.some((p) =>
         ['roles:manage', 'users:manage', 'users:invite', 'audit:view'].includes(p),
       ) && (

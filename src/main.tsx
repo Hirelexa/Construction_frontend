@@ -4,6 +4,10 @@ import './index.css'
 import App from './app/App'
 import AppProviders from './app/AppProviders'
 import { restoreSession } from './shared/auth/session'
+import { applyStoredPalette } from './shared/theme/palette'
+
+// Put the saved colour theme on the page before the first paint (Terracotta until one is chosen).
+applyStoredPalette()
 
 const rootElement = document.getElementById('root')
 
