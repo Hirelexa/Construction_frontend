@@ -5,7 +5,7 @@ import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
 import { resetProject } from '../../../shared/project/project'
 import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
-import { decodeTask, encodeTask } from './leadsApi'
+import { decodeTask, taskText } from './leadsApi'
 import { resetDb } from './store'
 
 const P = '/projects/pid'
@@ -43,6 +43,8 @@ type Activity = {
   actor_label: string
   detail: string
   created_at: string
+  follow_up_at?: string | null
+  ref_id?: string | null
 }
 type Visit = {
   id: string
@@ -75,16 +77,41 @@ function server(over: Record<string, unknown> = {}) {
       body: { items: visits, next_cursor: null },
     }),
     [`${P}/leads/${LEAD}/activities`]: (init: RequestInit) => {
-      const sent = JSON.parse(String(init.body)) as { type: string; detail: string }
+      const sent = JSON.parse(String(init.body)) as {
+        type: string
+        detail: string
+        follow_up_at?: string
+      }
       activities.push({
         id: `a${activities.length + 1}`,
         type: sent.type,
         actor_label: 'Praveena K',
         detail: sent.detail,
         created_at: '2026-11-25T06:00:00Z',
+        follow_up_at: sent.follow_up_at ?? null,
+        ref_id: null,
       })
       return { status: 201, body: {} }
     },
+    // Completing a follow-up adds an entry that points at it (the first one is a1).
+    ...Object.fromEntries(
+      ['a1', 'a2'].map((id) => [
+        `${P}/leads/${LEAD}/activities/${id}/complete`,
+        () => {
+          const target = activities.find((a) => a.id === id)!
+          activities.push({
+            id: `done-${id}`,
+            type: 'follow_up_done',
+            actor_label: 'Praveena K',
+            detail: target.detail,
+            created_at: '2026-11-25T07:00:00Z',
+            follow_up_at: null,
+            ref_id: id,
+          })
+          return { status: 200, body: {} }
+        },
+      ]),
+    ),
     [`${P}/site-visits`]: (init: RequestInit) => {
       const sent = JSON.parse(String(init.body)) as { scheduled_at: string }
       visits.push({
@@ -140,17 +167,17 @@ beforeEach(() => {
 
 const openTab = async (name: RegExp) => fireEvent.click(await screen.findByRole('tab', { name }))
 
-describe('a follow-up task keeps its due time in the text the server stores', () => {
-  it('round-trips the title, remarks and due time', () => {
-    const text = encodeTask('Call back', '2026-12-01T11:00', 'after the visit')
-    expect(text).toBe('Call back — after the visit [due 2026-12-01T11:00]')
-    expect(decodeTask(text)).toEqual({
-      title: 'Call back — after the visit',
-      dueAt: '2026-12-01T11:00',
-    })
+describe('the text of a follow-up task', () => {
+  it('is the title, with the remarks after a dash', () => {
+    expect(taskText('Call back', 'after the visit')).toBe('Call back — after the visit')
+    expect(taskText('Call back')).toBe('Call back')
   })
 
-  it('reads text that has no due time as it is', () => {
+  it('still reads a due time written inside the text by the older version', () => {
+    expect(decodeTask('Call back [due 2026-12-01T11:00]')).toEqual({
+      title: 'Call back',
+      dueAt: '2026-12-01T11:00',
+    })
     expect(decodeTask('Old follow-up')).toEqual({ title: 'Old follow-up', dueAt: null })
   })
 })
@@ -229,9 +256,27 @@ describe('Sales lead actions are kept on the server', () => {
       follow_up_at: string
     }
     expect(body.type).toBe('follow_up')
-    expect(body.detail).toBe('Send brochure [due 2026-12-01T11:00]')
+    expect(body.detail).toBe('Send brochure')
     expect(new Date(body.follow_up_at).getTime()).toBe(new Date('2026-12-01T11:00').getTime())
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument() // the server cannot mark one done
+    // It is listed with the due time the server stored, and can be ticked off.
+    expect(screen.getByText(/Due 01 Dec 2026, 11:00 am/)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+  })
+
+  it('marks a task done on the server and shows it done after a reload of the lead', async () => {
+    const { routes } = server()
+    const { calls } = mockApi(routes)
+    renderLead()
+    await openTab(/^Tasks/)
+    fireEvent.click(await screen.findByRole('button', { name: /Create task/ }))
+    fireEvent.change(await screen.findByLabelText(/^Title/), { target: { value: 'Send brochure' } })
+    fireEvent.change(screen.getByLabelText(/^Due date/), { target: { value: '2026-12-01T11:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    const box = await screen.findByRole('checkbox')
+    fireEvent.click(box)
+    await waitFor(() => expect(screen.getByRole('checkbox')).toBeChecked())
+    expect(screen.getByRole('checkbox')).toBeDisabled()
+    expect(posts(calls, `/leads/${LEAD}/activities/a1/complete`)).toHaveLength(1)
   })
 
   it('schedules a site visit on the server and records its outcome', async () => {
