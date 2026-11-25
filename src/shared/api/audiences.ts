@@ -379,12 +379,17 @@ export type MemberPage = { items: MemberRow[]; nextCursor: string | null }
 export type MemberQuery = {
   listId?: string
   segmentId?: string
+  /** A campaign's people: its fixed members once started, its live audience or tracked leads. */
+  campaignId?: string
   q?: string
   cursor?: string | null
   limit?: number
 }
 
-/** One page of leads: a list's or a segment's members, or a plain search when neither is given. */
+/**
+ * One page of leads: a list's, a segment's or a campaign's people, or a plain search when none is
+ * given.
+ */
 export async function loadMembers(
   projectId: string,
   query: MemberQuery,
@@ -393,6 +398,7 @@ export async function loadMembers(
   const params = new URLSearchParams()
   if (query.listId) params.set('list_id', query.listId)
   if (query.segmentId) params.set('segment_id', query.segmentId)
+  if (query.campaignId) params.set('campaign_id', query.campaignId)
   const q = query.q?.trim()
   if (q) params.set('q', q)
   params.set('limit', String(query.limit ?? 25))

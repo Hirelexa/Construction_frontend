@@ -5,6 +5,8 @@ import { useAsync } from '@shared/api/useAsync'
 import { Card, EmptyState, PageHeader } from '@shared/components'
 import { useProject } from '@shared/project/project'
 import { cn } from '@shared/utils/cn'
+import CampaignDetailPage from './CampaignDetailPage'
+import CampaignsPage from './CampaignsPage'
 import ListDetailPage from './ListDetailPage'
 import ListsPage from './ListsPage'
 import SegmentDetailPage from './SegmentDetailPage'
@@ -13,9 +15,13 @@ import SegmentsPage from './SegmentsPage'
 const TABS = [
   ['Lists', '/campaign/lists'],
   ['Segments', '/campaign/segments'],
+  ['Campaigns', '/campaign/campaigns'],
 ] as const
 
-/** Campaign routes, mounted at /campaign/* by the app: lists and segments of the project's leads. */
+/**
+ * Campaign routes, mounted at /campaign/* by the app: lists and segments of the project's leads,
+ * and the campaigns planned and tracked with them.
+ */
 export default function CampaignModule() {
   const project = useProject()
   return (
@@ -59,13 +65,21 @@ function ProjectRoutes({ name }: { name: string }) {
           element={<SegmentsPage projectId={projectId} projectName={name} />}
         />
         <Route path="segments/:segmentId" element={<SegmentDetailPage projectId={projectId} />} />
+        <Route
+          path="campaigns"
+          element={<CampaignsPage projectId={projectId} projectName={name} />}
+        />
+        <Route
+          path="campaigns/:campaignId"
+          element={<CampaignDetailPage projectId={projectId} />}
+        />
         <Route path="*" element={<Navigate to="lists" replace />} />
       </Routes>
     )
   }
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="Campaign" title="Lists and segments" />
+      <PageHeader eyebrow="Campaign" title="Lists, segments and campaigns" />
       {found.error ? (
         <EmptyState title="Could not load the project" description={errorMessage(found.error)} />
       ) : found.loading ? (
@@ -77,7 +91,7 @@ function ProjectRoutes({ name }: { name: string }) {
       ) : (
         <EmptyState
           title={`${name} is not set up in the backend yet`}
-          description="Ask an administrator to create the project before grouping its leads."
+          description="Ask an administrator to create the project before grouping its leads or planning campaigns."
         />
       )}
     </div>

@@ -56,6 +56,7 @@ type Props = {
   projectId: string
   listId?: string
   segmentId?: string
+  campaignId?: string
   /** Bump to load again after a change. */
   rev: number
   selected?: ReadonlySet<string>
@@ -63,11 +64,12 @@ type Props = {
   emptyMessage: string
 }
 
-/** The leads of a list or segment, 25 at a time, with a search. */
+/** The leads of a list, segment or campaign, 25 at a time, with a search. */
 export default function MembersTable({
   projectId,
   listId,
   segmentId,
+  campaignId,
   rev,
   selected,
   onSelectedChange,
@@ -76,8 +78,8 @@ export default function MembersTable({
   const toast = useToast()
   const [text, setText] = useState('')
   const q = useDebounced(text.trim(), 300)
-  const key = `members:${projectId}:${listId ?? ''}:${segmentId ?? ''}:${q}:${rev}`
-  const first = useAsync(key, () => loadMembers(projectId, { listId, segmentId, q }))
+  const key = `members:${projectId}:${listId ?? ''}:${segmentId ?? ''}:${campaignId ?? ''}:${q}:${rev}`
+  const first = useAsync(key, () => loadMembers(projectId, { listId, segmentId, campaignId, q }))
   const [more, setMore] = useState<{
     key: string
     items: MemberRow[]
@@ -92,7 +94,13 @@ export default function MembersTable({
     if (!next) return
     setBusy(true)
     try {
-      const page = await loadMembers(projectId, { listId, segmentId, q, cursor: next })
+      const page = await loadMembers(projectId, {
+        listId,
+        segmentId,
+        campaignId,
+        q,
+        cursor: next,
+      })
       setMore({ key, items: [...(extra?.items ?? []), ...page.items], next: page.nextCursor })
     } catch (error) {
       toast(errorMessage(error))

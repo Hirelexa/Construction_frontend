@@ -342,3 +342,509 @@ describe('Campaign segments', () => {
     expect(sent(calls, `${P}/lead-segments`)).toHaveLength(0)
   })
 })
+
+// --- campaigns ----------------------------------------------------------------------------------
+
+const C = `${P}/lead-campaigns`
+const CAMPAIGNS = `${C}?limit=50&offset=0`
+const STARTED = '2026-11-22T05:00:00Z'
+
+const audience = (over: Record<string, unknown> = {}) => ({
+  include_lists: ['l1'],
+  include_segments: ['g1'],
+  exclude_lists: [],
+  exclude_segments: [],
+  skip_converted: true,
+  skip_lost: true,
+  ...over,
+})
+/** The hand-entered results as the server sends them (counts, and the spend as a decimal string). */
+type Recorded = Record<'sent' | 'delivered' | 'responded', number | null> & {
+  actual_spend: string | null
+}
+const campaign = (over: Record<string, unknown> = {}) => ({
+  id: 'c1',
+  name: 'Diwali open house',
+  kind: 'engagement',
+  status: 'draft',
+  objective: '40 site visits before Diwali',
+  channels: ['whatsapp', 'phone_call'],
+  owner_id: 'u9',
+  owner_name: 'Ravi Kumar',
+  budget: '50000.00',
+  start_date: '2026-12-01',
+  end_date: '2026-12-15',
+  message: 'Invite to the open house on 5 Dec',
+  tracking_name: null,
+  audience: audience(),
+  recorded: { sent: null, delivered: null, responded: null, actual_spend: null } as Recorded,
+  audience_size: 621,
+  started_at: null,
+  completed_at: null,
+  created_by_name: 'Praveena K',
+  created_at: '2026-11-20T05:00:00Z',
+  updated_at: '2026-11-24T05:00:00Z',
+  version: 3,
+  ...over,
+})
+const acquisition = (over: Record<string, unknown> = {}) =>
+  campaign({
+    id: 'c2',
+    name: 'Google Search Diwali',
+    kind: 'acquisition',
+    status: 'running',
+    channels: ['google_ads'],
+    start_date: '2026-11-22',
+    end_date: null,
+    tracking_name: 'Diwali Search',
+    audience: audience({ include_lists: [], include_segments: [] }),
+    audience_size: 84,
+    started_at: STARTED,
+    ...over,
+  })
+const detail = (over: Record<string, unknown> = {}, performance: Record<string, unknown> = {}) => ({
+  ...campaign(over),
+  performance: {
+    people: 621,
+    contacted: 0,
+    qualified: 0,
+    site_visits: 0,
+    converted: 0,
+    booked: 0,
+    new_qualified: null,
+    new_site_visits: null,
+    new_converted: null,
+    tracked_spend: null,
+    ...performance,
+  },
+  sources: [
+    { kind: 'list', id: 'l1', name: 'November Property Expo', include: true },
+    { kind: 'segment', id: 'g1', name: 'Hot Google leads', include: true },
+  ],
+})
+
+const campaignRoutes = (over: Routes = {}): Routes =>
+  routes({
+    [CAMPAIGNS]: { body: page([campaign()]) },
+    [`${C}/c1`]: { body: detail() },
+    [`${P}/leads?campaign_id=c1&limit=25`]: { body: leads([lead('a1', 'Rahul', 'LD-000001')]) },
+    ...over,
+  })
+
+describe('Campaigns', () => {
+  it('lists each campaign with its type, status, channels, dates and size, and filters by status', async () => {
+    const { calls } = mockApi(
+      campaignRoutes({
+        [CAMPAIGNS]: { body: page([campaign(), acquisition()]) },
+        [`${C}?status=running&limit=50&offset=0`]: { body: page([acquisition()]) },
+      }),
+    )
+    renderAt('/campaign/campaigns')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Campaigns' })).toBeInTheDocument()
+    const tabs = screen.getByRole('navigation', { name: 'Campaign sections' })
+    expect(within(tabs).getByRole('link', { name: 'Campaigns' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    const cards = await screen.findByRole('region', { name: 'Campaigns' })
+    expect(within(cards).getByRole('link', { name: 'Diwali open house' })).toHaveAttribute(
+      'href',
+      '/campaign/campaigns/c1',
+    )
+    expect(within(cards).getByText('Engagement · WhatsApp, Phone calls')).toBeInTheDocument()
+    expect(within(cards).getByText('Draft')).toBeInTheDocument()
+    expect(within(cards).getByText('1 Dec – 15 Dec')).toBeInTheDocument()
+    expect(within(cards).getByText('Acquisition · Google Ads')).toBeInTheDocument()
+    expect(within(cards).getByText('From 22 Nov')).toBeInTheDocument()
+    expect(cards).toHaveTextContent('621 people')
+    expect(cards).toHaveTextContent('84 leads')
+
+    const status = screen.getByRole('group', { name: 'Status' })
+    fireEvent.click(within(status).getByRole('button', { name: 'Running' }))
+    await waitFor(() =>
+      expect(
+        within(cards).queryByRole('link', { name: 'Diwali open house' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(within(cards).getByRole('link', { name: 'Google Search Diwali' })).toBeInTheDocument()
+    expect(sent(calls, `${C}?status=running&limit=50&offset=0`, 'GET')).toHaveLength(1)
+  })
+
+  it('counts people in several lists and segments once while the audience is built, then creates it', async () => {
+    const previews: unknown[] = []
+    const { calls } = mockApi(
+      campaignRoutes({
+        [CAMPAIGNS]: { body: page([]) },
+        [`${C}/audience-preview`]: (init) => {
+          previews.push(JSON.parse(String(init.body)))
+          return {
+            body: {
+              total: 621,
+              picked: 771,
+              duplicates_removed: 120,
+              excluded: 30,
+              sources: [
+                { kind: 'list', id: 'l1', name: 'November Property Expo', count: 500 },
+                { kind: 'segment', id: 'g1', name: 'Hot Google leads', count: 271 },
+              ],
+            },
+          }
+        },
+        [C]: { status: 201, body: campaign({ id: 'c9', budget: '150000.00' }) },
+        [`${C}/c9`]: { body: detail({ id: 'c9' }) },
+        [`${P}/leads?campaign_id=c9&limit=25`]: { body: leads([lead('a1', 'Rahul', 'LD-1')]) },
+      }),
+    )
+    renderAt('/campaign/campaigns')
+    fireEvent.click(await screen.findByRole('button', { name: /Create campaign/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'Create campaign' })
+    const group = (name: string) => within(drawer).getByRole('group', { name })
+    expect(within(drawer).getByRole('radio', { name: /Reach leads we already have/ })).toBeChecked()
+    expect(
+      within(drawer).getByRole('checkbox', {
+        name: 'Skip leads already converted to an opportunity',
+      }),
+    ).toBeChecked()
+    expect(within(drawer).getByRole('checkbox', { name: 'Skip lost and junk leads' })).toBeChecked()
+
+    fireEvent.change(within(drawer).getByLabelText(/Name/), {
+      target: { value: ' Diwali open house ' },
+    })
+    fireEvent.click(within(group('Channels')).getByRole('button', { name: 'WhatsApp' }))
+    fireEvent.change(within(drawer).getByLabelText('Planned budget'), {
+      target: { value: '1.5 L' },
+    })
+    expect(within(drawer).getByText('₹1.5 L')).toBeInTheDocument()
+
+    const count = within(drawer).getByRole('status', { name: 'Audience count' })
+    expect(count).toHaveTextContent('Pick a list or segment to see who it reaches.')
+    fireEvent.click(
+      await within(group('Lists to include')).findByRole('button', {
+        name: 'November Property Expo',
+      }),
+    )
+    fireEvent.click(
+      within(group('Segments to include')).getByRole('button', { name: 'Hot Google leads' }),
+    )
+    // A list that is included cannot also be left out.
+    expect(
+      within(group('Lists to leave out')).getByRole('button', { name: 'November Property Expo' }),
+    ).toBeDisabled()
+
+    await waitFor(() =>
+      expect(count).toHaveTextContent(
+        '771 picked · 120 were in more than one, counted once · 30 left out → 621 people',
+      ),
+    )
+    expect(within(count).getByText('621 people')).toBeInTheDocument()
+    const each = within(count).getAllByRole('listitem')
+    expect(each[0]).toHaveTextContent('November Property Expo (list)')
+    expect(each[0]).toHaveTextContent('500')
+    expect(each[1]).toHaveTextContent('Hot Google leads (segment)')
+    expect(each[1]).toHaveTextContent('271')
+    expect(previews.at(-1)).toEqual(audience())
+
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Create campaign' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Diwali open house' }),
+    ).toBeInTheDocument()
+    expect(bodyOf(sent(calls, C)[0])).toEqual({
+      name: 'Diwali open house',
+      kind: 'engagement',
+      objective: '',
+      channels: ['whatsapp'],
+      owner_id: null,
+      budget: 150000,
+      start_date: null,
+      end_date: null,
+      message: '',
+      audience: audience(),
+    })
+    expect(window.location.pathname).toBe('/campaign/campaigns/c9')
+    expect(
+      screen.getByRole('heading', { name: 'Current audience (not fixed yet)' }),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('Rahul Sharma')).toBeInTheDocument()
+  })
+
+  it('shows the leads and spend already carrying an acquisition campaign’s name', async () => {
+    const tracked: unknown[] = []
+    const { calls } = mockApi(
+      campaignRoutes({
+        [CAMPAIGNS]: { body: page([]) },
+        [`${C}/tracking-preview`]: (init) => {
+          tracked.push(JSON.parse(String(init.body)))
+          return { body: { leads: 84, spend: '240000.00' } }
+        },
+        [C]: { status: 201, body: acquisition({ id: 'c8', status: 'draft', started_at: null }) },
+        [`${C}/c8`]: {
+          body: detail(
+            { ...acquisition({ id: 'c8', status: 'draft', started_at: null }) },
+            { people: 84, tracked_spend: '240000.00' },
+          ),
+        },
+        [`${P}/leads?campaign_id=c8&limit=25`]: { body: leads([]) },
+      }),
+    )
+    renderAt('/campaign/campaigns')
+    fireEvent.click(await screen.findByRole('button', { name: /Create campaign/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'Create campaign' })
+    fireEvent.click(within(drawer).getByRole('radio', { name: /Bring in new leads/ }))
+    expect(
+      within(drawer).queryByRole('group', { name: 'Lists to include' }),
+    ).not.toBeInTheDocument()
+
+    // Ad channels come first for a campaign that brings in new leads.
+    const channels = within(drawer).getByRole('group', { name: 'Channels' })
+    expect(within(channels).getAllByRole('button')[0]).toHaveTextContent('Google Ads')
+    fireEvent.click(within(channels).getByRole('button', { name: 'Google Ads' }))
+    fireEvent.change(within(drawer).getByLabelText(/Name/), {
+      target: { value: 'Google Search Diwali' },
+    })
+    fireEvent.change(within(drawer).getByLabelText('Campaign name on incoming leads'), {
+      target: { value: 'Diwali Search ' },
+    })
+    const already = within(drawer).getByRole('status', { name: 'Already tracked' })
+    await waitFor(() =>
+      expect(already).toHaveTextContent('84 leads and ₹2.4 L of spend already carry this name'),
+    )
+    expect(tracked.at(-1)).toEqual({ tracking_name: 'Diwali Search' })
+
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Create campaign' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Google Search Diwali' }),
+    ).toBeInTheDocument()
+    expect(bodyOf(sent(calls, C)[0])).toEqual({
+      name: 'Google Search Diwali',
+      kind: 'acquisition',
+      objective: '',
+      channels: ['google_ads'],
+      owner_id: null,
+      budget: null,
+      start_date: null,
+      end_date: null,
+      message: '',
+      tracking_name: 'Diwali Search',
+    })
+    expect(screen.getByRole('heading', { name: 'Leads from this campaign' })).toBeInTheDocument()
+  })
+
+  it('asks before starting, then sends the start with the version it showed', async () => {
+    let current = detail()
+    const { calls } = mockApi(
+      campaignRoutes({
+        [`${C}/c1/actions`]: () => {
+          current = detail(
+            { status: 'running', started_at: STARTED, version: 4 },
+            { new_qualified: 0, new_site_visits: 0, new_converted: 0 },
+          )
+          return { body: current }
+        },
+        [`${C}/c1`]: () => ({ body: current }),
+      }),
+    )
+    renderAt('/campaign/campaigns/c1')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Diwali open house' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Current audience (not fixed yet)' }),
+    ).toBeInTheDocument()
+    const sources = screen.getByRole('region', { name: 'Audience' })
+    expect(within(sources).getByRole('link', { name: 'November Property Expo' })).toHaveAttribute(
+      'href',
+      '/campaign/lists/l1',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    const modal = await screen.findByRole('dialog', { name: 'Start campaign' })
+    expect(modal).toHaveTextContent(
+      'Start now? The audience is fixed at 621 people. Leads who match later are not added.',
+    )
+    fireEvent.click(within(modal).getByRole('button', { name: 'Start now' }))
+
+    expect(
+      await screen.findByText('Campaign started. The audience is fixed at 621 people.'),
+    ).toBeInTheDocument()
+    expect(bodyOf(sent(calls, `${C}/c1/actions`)[0])).toEqual({ action: 'start', version: 3 })
+    expect(await screen.findByRole('button', { name: /Mark complete/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'People in this campaign' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument()
+  })
+
+  it('shows the server message and loads the campaign again when it changed meanwhile', async () => {
+    let loads = 0
+    mockApi(
+      campaignRoutes({
+        [`${C}/c1/actions`]: {
+          status: 409,
+          body: apiError('conflict', 'This campaign was changed by someone else.'),
+        },
+        [`${C}/c1`]: () => {
+          loads += 1
+          return {
+            body:
+              loads === 1
+                ? detail({ status: 'running', started_at: STARTED })
+                : detail({
+                    status: 'completed',
+                    started_at: STARTED,
+                    completed_at: '2026-11-25T05:00:00Z',
+                    version: 4,
+                  }),
+          }
+        },
+      }),
+    )
+    renderAt('/campaign/campaigns/c1')
+    fireEvent.click(await screen.findByRole('button', { name: /Mark complete/ }))
+    expect(
+      await screen.findByText('This campaign was changed by someone else.'),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Mark complete/ })).not.toBeInTheDocument(),
+    )
+    expect(loads).toBe(2)
+  })
+
+  it('locks what a running campaign can no longer change and sends only what changed', async () => {
+    let current = detail({ status: 'running', started_at: STARTED, version: 4 })
+    const patches: unknown[] = []
+    mockApi(
+      campaignRoutes({
+        [`${C}/c1`]: (init) => {
+          if (init.method === 'PATCH') {
+            patches.push(JSON.parse(String(init.body)))
+            current = { ...current, message: 'Call before the weekend', version: 5 }
+          }
+          return { body: current }
+        },
+      }),
+    )
+    renderAt('/campaign/campaigns/c1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Edit campaign' })
+    expect(drawer).toHaveTextContent(
+      'Running: the type and the audience were fixed when it started.',
+    )
+    expect(within(drawer).getByRole('radio', { name: /Bring in new leads/ })).toBeDisabled()
+    const lists = within(drawer).getByRole('group', { name: 'Lists to include' })
+    expect(
+      await within(lists).findByRole('button', { name: 'November Property Expo' }),
+    ).toBeDisabled()
+    expect(within(drawer).queryByRole('status', { name: 'Audience count' })).not.toBeInTheDocument()
+    expect(within(drawer).getByText('Fixed at 621 people when it started.')).toBeInTheDocument()
+
+    fireEvent.change(within(drawer).getByLabelText('Message, script or notes'), {
+      target: { value: 'Call before the weekend' },
+    })
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Campaign saved')).toBeInTheDocument()
+    expect(patches).toEqual([{ version: 4, message: 'Call before the weekend' }])
+  })
+
+  it('records results by hand and works out the rates from them', async () => {
+    let current = detail(
+      { status: 'running', started_at: STARTED, version: 4 },
+      {
+        contacted: 400,
+        qualified: 90,
+        site_visits: 30,
+        converted: 10,
+        new_qualified: 12,
+        new_site_visits: 5,
+        new_converted: 2,
+      },
+    )
+    const patches: unknown[] = []
+    mockApi(
+      campaignRoutes({
+        [`${C}/c1`]: (init) => {
+          if (init.method === 'PATCH') {
+            patches.push(JSON.parse(String(init.body)))
+            current = {
+              ...current,
+              recorded: { sent: 1000, delivered: 950, responded: 120, actual_spend: '50000.00' },
+              version: 5,
+            }
+          }
+          return { body: current }
+        },
+      }),
+    )
+    renderAt('/campaign/campaigns/c1')
+    const results = await screen.findByRole('region', { name: 'Results' })
+    expect(within(results).getByText('Automatic')).toBeInTheDocument()
+    expect(within(results).getByText('+12 since start')).toBeInTheDocument()
+    expect(within(results).getByText('+5 since start')).toBeInTheDocument()
+
+    const recorded = screen.getByRole('region', { name: 'Recorded results' })
+    expect(within(recorded).getByText('Entered by hand')).toBeInTheDocument()
+    fireEvent.click(within(recorded).getByRole('button', { name: /Enter results/ }))
+    fireEvent.change(within(recorded).getByLabelText('Sent'), { target: { value: '1000' } })
+    fireEvent.change(within(recorded).getByLabelText('Delivered'), { target: { value: '1200' } })
+    fireEvent.click(within(recorded).getByRole('button', { name: 'Save results' }))
+    expect(within(recorded).getByRole('alert')).toHaveTextContent(
+      'Delivered cannot be more than sent.',
+    )
+    expect(patches).toHaveLength(0)
+
+    fireEvent.change(within(recorded).getByLabelText('Delivered'), { target: { value: '950' } })
+    fireEvent.change(within(recorded).getByLabelText('Responded'), { target: { value: '120' } })
+    fireEvent.change(within(recorded).getByLabelText('Actual spend'), {
+      target: { value: '50000' },
+    })
+    fireEvent.click(within(recorded).getByRole('button', { name: 'Save results' }))
+    expect(await screen.findByText('Results saved')).toBeInTheDocument()
+    expect(patches).toEqual([
+      {
+        version: 4,
+        recorded: { sent: 1000, delivered: 950, responded: 120, actual_spend: 50000 },
+      },
+    ])
+    expect(await within(recorded).findByText('Response rate')).toBeInTheDocument()
+    expect(within(recorded).getByText('12%')).toBeInTheDocument()
+    expect(within(recorded).getByText('95%')).toBeInTheDocument()
+    // ₹50,000 over the 12 leads qualified since the start.
+    expect(within(recorded).getByText('₹4,167')).toBeInTheDocument()
+  })
+
+  it('offers no changes to a role without marketing:campaign', async () => {
+    signInWith(['marketing:view', 'sales:view'])
+    mockApi(
+      campaignRoutes({
+        [`${C}/c1`]: {
+          body: detail({
+            status: 'running',
+            started_at: STARTED,
+            recorded: { sent: 1000, delivered: null, responded: 120, actual_spend: null },
+          }),
+        },
+      }),
+    )
+    renderAt('/campaign/campaigns')
+    const cards = await screen.findByRole('region', { name: 'Campaigns' })
+    expect(screen.queryByRole('button', { name: /Create campaign/ })).not.toBeInTheDocument()
+
+    fireEvent.click(within(cards).getByRole('link', { name: 'Diwali open house' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Diwali open house' }),
+    ).toBeInTheDocument()
+    const recorded = screen.getByRole('region', { name: 'Recorded results' })
+    expect(within(recorded).getByText('12%')).toBeInTheDocument()
+    for (const name of [
+      /Schedule/,
+      /Start/,
+      /Mark complete/,
+      /Edit/,
+      /Cancel campaign/,
+      /Delete/,
+      /Enter results/,
+    ]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    const members = await screen.findByRole('region', { name: 'Leads' })
+    expect(await within(members).findByText('Rahul Sharma')).toBeInTheDocument()
+    expect(within(members).queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+})
