@@ -563,8 +563,45 @@ describe('Channel page', () => {
     mockApi({ ...routes(), ...routes('quarter') })
     renderAt('/marketing/channels/g1')
     await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
-    fireEvent.click(screen.getByText('Quarter', { exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Choose date range' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Filter by date' })).getByRole('button', {
+        name: 'Quarter to date',
+      }),
+    )
     await waitFor(() => expect(window.location.search).toBe('?range=quarter'))
+  })
+
+  it('loads and preserves a custom date range on the channel page', async () => {
+    const from = '2026-11-05'
+    const to = '2026-11-16'
+    const query = `from=${from}&to=${to}`
+    const { calls } = mockApi({
+      ...routes(),
+      [`${M}/summary?${query}&compare=previous&source_id=g1`]: {
+        body: summary([channelRow('g1', 'Google Ads', GOOGLE)], { date_from: from, date_to: to }),
+      },
+      [`${M}/summary?${query}&group_by=campaign&source_id=g1`]: {
+        body: summary([], { date_from: from, date_to: to }),
+      },
+      [`${M}/spend?${query}&source_id=g1&limit=10`]: {
+        body: { items: [], next_cursor: null, total_amount: '0.00', entry_count: 0 },
+      },
+    })
+    renderAt(`/marketing/channels/g1?${query}`)
+    await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
+    expect(
+      calls.some((call) =>
+        call.url.endsWith(`${M}/summary?${query}&compare=previous&source_id=g1`),
+      ),
+    ).toBe(true)
+    expect(screen.getByRole('link', { name: /All channels/ })).toHaveAttribute(
+      'href',
+      `/marketing?${query}`,
+    )
+    expect(screen.getByRole('button', { name: 'Choose date range' })).toHaveTextContent(
+      '5 Nov – 15 Nov 2026',
+    )
   })
 
   it('says so when the channel does not exist in this project', async () => {

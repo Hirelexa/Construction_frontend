@@ -1,14 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import {
-  Calendar,
-  Download,
-  Image as ImageIcon,
-  Link2,
-  Megaphone,
-  Plus,
-  Sparkles,
-} from 'lucide-react'
+import { Download, Image as ImageIcon, Link2, Plus, Sparkles } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -17,7 +9,6 @@ import {
   EmptyState,
   PageHeader,
   ProgressBar,
-  Segmented,
   useToast,
 } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
@@ -31,7 +22,9 @@ import {
   exportSpend,
   loadSpend,
   loadSummary,
+  parseDateRange,
   rangeDates,
+  type MarketingDateRange,
   type RangeKey,
   type Row,
   type SpendFilter,
@@ -39,11 +32,14 @@ import {
 } from './api'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import { GROUPS, kindOfRow } from './groups'
+import AssetsLibrary from './AssetsLibrary'
 import ChannelChart from './ChannelChart'
+import ConnectChannelModal from './ConnectChannelModal'
+import DateRangeFilter from './DateRangeFilter'
 import SpendEntries from './SpendEntries'
 import { STATE_TONE } from './ui'
 
-function ChannelCard({ s, max, range }: { s: Row; max: number; range: RangeKey }) {
+function ChannelCard({ s, max, filterQuery }: { s: Row; max: number; filterQuery: string }) {
   return (
     <Card
       className={cn(
@@ -56,7 +52,7 @@ function ChannelCard({ s, max, range }: { s: Row; max: number; range: RangeKey }
           {s.key ? (
             // The whole card is the click target: the link's ::after covers it.
             <Link
-              to={`/marketing/channels/${s.key}?range=${range}`}
+              to={`/marketing/channels/${s.key}?${filterQuery}`}
               className="outline-none after:absolute after:inset-0 after:rounded-card"
             >
               {s.label}
@@ -139,17 +135,27 @@ function Loader({ name }: { name: string }) {
 function MarketingView({ projectId, name }: { projectId: string; name: string }) {
   const toast = useToast()
   const canSpend = useCan('marketing:spend')
+  const canManageAssets = useCan('marketing:campaign')
+  const canConnectMarketing = useCan('marketing:connect')
+  const canManageLeadSources = useCan('sales:sources')
+  const canConnect = canConnectMarketing || canManageLeadSources
   const [params, setParams] = useSearchParams()
   const [range, setRange] = useState<RangeKey>(
     params.get('range') === 'quarter' ? 'quarter' : 'month',
   )
+  const [customRange, setCustomRange] = useState<MarketingDateRange | null>(() =>
+    parseDateRange(params.get('from'), params.get('to')),
+  )
   const [spendFilter, setSpendFilter] = useState<string>('all')
   const [addSpend, setAddSpend] = useState(false)
+  const [assetsOpen, setAssetsOpen] = useState(false)
+  const [connectOpen, setConnectOpen] = useState(false)
   const [voiding, setVoiding] = useState<SpendItem | null>(null)
   const [rev, setRev] = useState(0)
   const refresh = () => setRev((r) => r + 1)
 
-  const { from, to } = rangeDates(range)
+  const selectedRange = customRange ?? rangeDates(range)
+  const { from, to } = selectedRange
   const summaryAsync = useAsync(`summary:${projectId}:${from}:${to}:${rev}`, () =>
     loadSummary(projectId, from, to),
   )
@@ -204,28 +210,39 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
       ),
     [summary],
   )
-  const period = range === 'month' ? 'this month' : 'this quarter'
+  const period = customRange
+    ? 'in the selected date range'
+    : range === 'month'
+      ? 'this month'
+      : 'this quarter'
+  const filterQuery = customRange
+    ? new URLSearchParams({ from, to }).toString()
+    : new URLSearchParams({ range }).toString()
+  const applyPreset = (next: RangeKey) => {
+    setRange(next)
+    setCustomRange(null)
+    setParams({ range: next }, { replace: true })
+  }
+  const applyCustomRange = (next: MarketingDateRange) => {
+    setCustomRange(next)
+    setParams({ from: next.from, to: next.to }, { replace: true })
+  }
 
-  const soon = 'Not available yet'
   return (
     <div className="flex flex-col gap-4">
       <Header
         project={name}
         actions={
           <>
-            {summary && (
-              <span className="inline-flex items-center gap-2 rounded-full border border-brand bg-pale px-3 py-[7px] text-caption font-medium text-brand">
-                <Calendar size={13} /> {fmtDay(summary.from)} – {fmtDay(addDays(summary.to, -1))}{' '}
-                {summary.to.slice(0, 4)}
-              </span>
-            )}
-            <Button disabled title={soon}>
+            <DateRangeFilter
+              value={selectedRange}
+              onApply={applyCustomRange}
+              onPreset={applyPreset}
+            />
+            <Button onClick={() => setAssetsOpen(true)}>
               <ImageIcon size={14} className="mr-2" /> Assets
             </Button>
-            <Button disabled title={soon}>
-              <Megaphone size={14} className="mr-2" /> Bulk send
-            </Button>
-            <Button disabled title={soon}>
+            <Button onClick={() => setConnectOpen(true)}>
               <Link2 size={14} className="mr-2" /> Connect channel
             </Button>
             <Button
@@ -298,7 +315,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                   </h2>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     {inGroup.map((s) => (
-                      <ChannelCard key={s.key} s={s} max={max} range={range} />
+                      <ChannelCard key={s.key} s={s} max={max} filterQuery={filterQuery} />
                     ))}
                   </div>
                 </section>
@@ -311,7 +328,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                   {rows
                     .filter((r) => !r.key)
                     .map((s) => (
-                      <ChannelCard key="none" s={s} max={max} range={range} />
+                      <ChannelCard key="none" s={s} max={max} filterQuery={filterQuery} />
                     ))}
                 </div>
               </section>
@@ -327,26 +344,17 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
               <div className="text-eyebrow uppercase text-foreground-muted">Source results</div>
               <h2 className="text-heading">How each source is doing</h2>
               <div className="text-caption text-foreground-muted" aria-live="polite">
-                {range === 'month' ? 'This month' : 'This quarter'}
+                {customRange
+                  ? 'Custom date range'
+                  : range === 'month'
+                    ? 'This month'
+                    : 'This quarter'}
                 {summary
                   ? ` · ${fmtDay(summary.from)} – ${fmtDay(addDays(summary.to, -1))} ${summary.to.slice(0, 4)}`
                   : ''}
                 {summary && summaryAsync.loading ? ' · Updating…' : ''}
               </div>
             </div>
-            <Segmented
-              label="Period"
-              value={range}
-              onChange={(next) => {
-                setRange(next)
-                // The period is in the address, so a refresh or a shared link keeps it.
-                setParams({ range: next }, { replace: true })
-              }}
-              options={[
-                { id: 'month', label: 'This month' },
-                { id: 'quarter', label: 'Quarter' },
-              ]}
-            />
           </div>
           <ChannelChart rows={rows} busy={summaryAsync.loading} ready={Boolean(summary)} />
           <div className="mt-4 thin-scroll overflow-x-auto">
@@ -474,6 +482,20 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         projectId={projectId}
         onClose={() => setVoiding(null)}
         onDone={refresh}
+      />
+      <AssetsLibrary
+        open={assetsOpen}
+        projectId={projectId}
+        canManage={canManageAssets}
+        onClose={() => setAssetsOpen(false)}
+      />
+      <ConnectChannelModal
+        open={connectOpen}
+        projectId={projectId}
+        rows={summary?.rows ?? []}
+        canConnect={canConnect}
+        onClose={() => setConnectOpen(false)}
+        onChanged={refresh}
       />
     </div>
   )

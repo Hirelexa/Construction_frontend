@@ -358,6 +358,29 @@ describe('Dashboard on live data: inventory', () => {
     expect(window.location.search).toBe('?unit=A-101')
   })
 
+  it('keeps a small single-tower skyline at the same scale as the dashboard panel', async () => {
+    const units = [
+      ...UNITS,
+      unit('u5', 'A-301', 't1', 'ty2', 3, 1, 'open', '5000000.00'),
+      unit('u6', 'A-302', 't1', 'ty2', 3, 2, 'open', '5000000.00'),
+      unit('u7', 'A-401', 't1', 'ty2', 4, 1, 'open', '5000000.00'),
+      unit('u8', 'A-402', 't1', 'ty2', 4, 2, 'open', '5000000.00'),
+    ]
+    mockApi(
+      routes({
+        [`${P}/units?view=grid&limit=1000&offset=0`]: {
+          body: { items: units, total: units.length, limit: 1000, offset: 0 },
+        },
+      }),
+    )
+    renderAt('/dashboard')
+    const sky = await screen.findByRole('img', {
+      name: 'Towers floor by floor, each flat coloured by status',
+    })
+    const [, , viewBoxWidth] = sky.getAttribute('viewBox')!.split(/\s+/).map(Number)
+    expect(viewBoxWidth).toBeGreaterThan(400)
+  })
+
   it('leaves the towers drawing out when the flats cannot be listed, and keeps the rest', async () => {
     mockApi(routes({ [`${P}/units?view=grid&limit=1000&offset=0`]: denied }))
     renderAt('/dashboard')
