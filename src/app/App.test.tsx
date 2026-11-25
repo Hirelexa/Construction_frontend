@@ -25,12 +25,30 @@ describe('app routes', () => {
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 
-  it('shows the six side-nav items, Owners below Inventory and Finance last', () => {
+  it('shows the seven side-nav items, Campaign beside Marketing and Finance last', () => {
     renderApp('/dashboard')
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
     const labels = within(nav)
       .getAllByRole('link')
       .map((a) => a.textContent)
-    expect(labels).toEqual(['Dashboard', 'Marketing', 'Sales', 'Inventory', 'Owners', 'Finance'])
+    expect(labels).toEqual([
+      'Dashboard',
+      'Marketing',
+      'Campaign',
+      'Sales',
+      'Inventory',
+      'Owners',
+      'Finance',
+    ])
+  })
+
+  it('opens the campaign page from its route', () => {
+    renderApp('/campaign')
+    expect(screen.getByRole('heading', { level: 1, name: 'Campaigns' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' })
+    expect(within(nav).getByRole('link', { name: 'Campaign' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
   })
 })

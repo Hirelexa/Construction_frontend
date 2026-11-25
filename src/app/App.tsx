@@ -6,6 +6,7 @@ import { useNoProjects } from '@shared/project/project'
 import { AdminModule } from '@modules/admin'
 import { SetupPage } from '@modules/onboarding'
 import {
+  CampaignPage,
   DashboardPage,
   FinanceModule,
   InventoryPage,
@@ -51,6 +52,7 @@ function ProjectApp() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/marketing" element={<MarketingPage />} />
           <Route path="/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
+          <Route path="/campaign" element={<CampaignPage />} />
           <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/finance/*" element={<FinanceModule />} />
           <Route path="/owners/*" element={<OwnersModule />} />

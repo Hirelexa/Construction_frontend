@@ -35,7 +35,16 @@ describe('main navigation in the top bar', () => {
   it('shows each item as one link with its icon first and its name beside it', () => {
     signInWith(['dashboard:view', 'partners:view'])
     renderApp('/dashboard')
-    const labels = ['Dashboard', 'Marketing', 'Partners', 'Sales', 'Inventory', 'Owners', 'Finance']
+    const labels = [
+      'Dashboard',
+      'Marketing',
+      'Campaign',
+      'Partners',
+      'Sales',
+      'Inventory',
+      'Owners',
+      'Finance',
+    ]
     const links = within(nav()).getAllByRole('link')
     expect(links.map((a) => a.textContent)).toEqual(labels)
     labels.forEach((label, i) => {
