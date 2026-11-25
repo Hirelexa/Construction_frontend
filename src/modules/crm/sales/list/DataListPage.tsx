@@ -19,7 +19,7 @@ import type { CustomTab, FilterState } from '../types'
 import BulkActionModal from './BulkActionModal'
 import ColumnChooser from './ColumnChooser'
 import FiltersModal from './FiltersModal'
-import { activeFilters, applyFilters } from './filtering'
+import { activeFilters, applyFilters, withData } from './filtering'
 import type { BulkAction, ColumnDef, FilterDef, TabDef } from './listTypes'
 import { usePersistentState } from './usePersistentState'
 
@@ -234,7 +234,7 @@ export default function DataListPage<T>({
       {filtersOpen && (
         <FiltersModal
           open
-          defs={filters}
+          defs={withData(filters, rows)}
           value={filterState}
           onClose={() => setFiltersOpen(false)}
           onApply={(next) => {
@@ -262,7 +262,7 @@ export default function DataListPage<T>({
       <Modal
         open={manageOpen}
         title="Manage filters"
-        subtitle="Show or remove filters on the listing page"
+        subtitle="Show or remove filters on the listing page. Saved on this device only."
         onClose={() => setManageOpen(false)}
         footer={
           <>
