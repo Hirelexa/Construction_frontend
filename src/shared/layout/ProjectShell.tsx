@@ -54,7 +54,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
       <header className="sticky top-0 z-40 border-b border-white/60 bg-canvas/70 backdrop-blur-xl">
         <div className="mx-auto grid max-w-[1600px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <CompanyMark to="/dashboard" />
+            <CompanyMark to="/dashboard" compact />
             <Popover
               trigger={({ toggle }) => (
                 <button

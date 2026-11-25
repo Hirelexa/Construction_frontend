@@ -17,15 +17,17 @@ const tones = {
 
 /**
  * Product logo: icon mark plus the "Construction OS" wordmark. Client (tenant) branding does not
- * belong here; this is the SaaS product's own identity.
+ * belong here; this is the SaaS product's own identity. `compact` keeps only the icon on phones.
  */
 export default function BrandMark({
   size = 'md',
   tone = 'default',
+  compact = false,
   className,
 }: {
   size?: keyof typeof sizes
   tone?: keyof typeof tones
+  compact?: boolean
   className?: string
 }) {
   const s = sizes[size]
@@ -41,7 +43,14 @@ export default function BrandMark({
       >
         <HardHat size={s.icon} />
       </span>
-      <span className={cn('font-semibold tracking-[-0.01em]', t.name, s.text)}>
+      <span
+        className={cn(
+          'font-semibold tracking-[-0.01em]',
+          t.name,
+          s.text,
+          compact && 'hidden sm:inline',
+        )}
+      >
         Construction <span className={t.os}>OS</span>
       </span>
     </span>
