@@ -40,6 +40,8 @@ type ApiLeadRow = {
   next_follow_up_at: string | null
   site_visit_count: number
   labels: string[]
+  /** Rupees as a decimal string, e.g. "14000000.00". */
+  budget: string | null
   duplicate_count: number
   is_favourite: boolean
   created_at: string
@@ -138,6 +140,7 @@ export function mapLead(row: ApiLeadRow): Lead {
     activityAt: row.activity_at,
     nextFollowUpAt: row.next_follow_up_at ?? undefined,
     siteVisitCompletedCount: row.site_visit_count,
+    budget: row.budget == null ? undefined : Number(row.budget),
     profile: {},
     reEngagedCount: 0,
     ivrMissed: false,
@@ -218,6 +221,7 @@ export type CreateLeadBody = {
   campaign?: string
   ownerId?: string
   description?: string
+  budget?: number
 }
 
 export async function createLeadApi(projectId: string, input: CreateLeadBody): Promise<void> {
@@ -234,6 +238,7 @@ export async function createLeadApi(projectId: string, input: CreateLeadBody): P
       campaign: input.campaign || null,
       description: input.description ?? '',
       owner_id: serverUser(input.ownerId) ?? null,
+      budget: input.budget ?? null,
     },
   })
 }
@@ -266,6 +271,8 @@ export type FieldPatch = Partial<{
   annualIncome: string
   referralName: string
   labels: string[]
+  /** `null` clears it. */
+  budget: number | null
 }>
 
 /** Edit fields. The server wants the version the edit is based on, so the lead is read first. */
@@ -289,6 +296,7 @@ export async function patchLeadFields(
   if (patch.annualIncome !== undefined) body.annual_income = patch.annualIncome
   if (patch.referralName !== undefined) body.referral_name = patch.referralName
   if (patch.labels !== undefined) body.labels = patch.labels
+  if (patch.budget !== undefined) body.budget = patch.budget
   if (Object.keys(body).length === 1) return
   await authedFetch(`/projects/${projectId}/leads/${leadId}`, { method: 'PATCH', body })
 }
@@ -412,13 +420,11 @@ export async function importCsv(
   const { sourceId } = await resolveSource('Bulk Data Upload', '')
   const quote = (v: string) => `"${v.replace(/"/g, '""')}"`
   const csv = [
-    'first_name,last_name,phone,email',
-    ...rows.slice(1).map((r) =>
-      r
-        .slice(0, 4)
-        .map((c) => quote(c ?? ''))
-        .join(','),
-    ),
+    'first_name,last_name,phone,email,budget',
+    // The template's columns: firstName, lastName, mobile, email, channel, campaign, notes, budget.
+    ...rows
+      .slice(1)
+      .map((r) => [...r.slice(0, 4), r[7] ?? ''].map((c) => quote(c ?? '')).join(',')),
   ].join('\n')
   const report = await authedFetch<{ created: number; duplicates: number; errors: unknown[] }>(
     `/projects/${projectId}/leads/import?dry_run=false&source_id=${sourceId}${listId ? `&list_id=${listId}` : ''}`,

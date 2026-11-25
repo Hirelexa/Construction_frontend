@@ -20,6 +20,7 @@ import {
   Popover,
   Select,
 } from '@shared/components'
+import { inrShort, parseRupees } from '@shared/utils/format'
 import {
   BUDGETS,
   CONFIGURATIONS,
@@ -284,6 +285,8 @@ export default function DetailPanel({
           <UserPicker value={lead.leadOwnerId} onChange={(id) => set({ leadOwnerId: id })} />
         </Field>
 
+        {!opp && <BudgetField value={lead.budget} onSave={(budget) => set({ budget })} />}
+
         {opp && (
           <>
             <Field label="Opportunity Owner">
@@ -440,5 +443,36 @@ export default function DetailPanel({
         )}
       </section>
     </aside>
+  )
+}
+
+/** The lead's budget: shown as ₹1.40 Cr, typed the way people say it (95 L, 1.4 Cr). */
+function BudgetField({
+  value,
+  onSave,
+}: {
+  value: number | undefined
+  onSave: (budget: number | undefined) => void
+}) {
+  const [error, setError] = useState('')
+  return (
+    <div>
+      <InlineEditField
+        label="Budget"
+        value={value ? inrShort(value).replace('₹', '') : ''}
+        display={value ? inrShort(value) : <span className="text-brand">Add budget</span>}
+        onSave={(text) => {
+          const parsed = parseRupees(text)
+          if (Number.isNaN(parsed)) return setError('Write it like 95 L, 1.4 Cr or 9500000')
+          setError('')
+          onSave(parsed ?? undefined)
+        }}
+      />
+      {error && (
+        <p role="alert" className="mt-1 text-caption text-danger">
+          {error}
+        </p>
+      )}
+    </div>
   )
 }

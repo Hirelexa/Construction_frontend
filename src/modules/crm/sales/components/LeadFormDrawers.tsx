@@ -11,13 +11,14 @@ import {
   Textarea,
   useToast,
 } from '@shared/components'
+import { inrShort, parseRupees } from '@shared/utils/format'
 import { CURRENT_USER_ID, SOURCES, SUB_SOURCES } from '../constants'
-import { createLead, importLeadRows } from '../services/leadService'
+import { createLead, importLeadRows, unreadableBudgets } from '../services/leadService'
 import { readRows } from '../spreadsheet'
 import { useDb } from '../store'
 
 export const LEADS_TEMPLATE =
-  'firstName,lastName,mobile,email,channel,campaign,notes\nAsha,Rao,9876543210,asha@example.com,Hoardings,Diwali hoarding,Called about 3BHK\n'
+  'firstName,lastName,mobile,email,channel,campaign,notes,budget\nAsha,Rao,9876543210,asha@example.com,Hoardings,Diwali hoarding,Called about 3BHK,1.4 Cr\n'
 
 /** TODO(design): not in reference — minimal add-lead form. */
 export function AddLeadDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -37,13 +38,16 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
     campaign: '',
     owner: '',
     description: '',
+    budget: '',
   })
   const [touched, setTouched] = useState(false)
   const set = (k: keyof typeof f, v: string) =>
     setF({ ...f, [k]: v, ...(k === 'source' ? { subSource: '' } : {}) })
   const err = (k: 'firstName' | 'mobile' | 'source' | 'subSource') =>
     touched && !f[k] ? 'Required' : undefined
-  const valid = f.firstName && f.mobile && f.source && f.subSource
+  const budget = parseRupees(f.budget)
+  const budgetBad = Number.isNaN(budget)
+  const valid = f.firstName && f.mobile && f.source && f.subSource && !budgetBad
 
   return (
     <Drawer
@@ -68,6 +72,7 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
                 campaign: f.campaign || undefined,
                 ownerId: db.users.find((u) => u.name === f.owner)?.id,
                 description: f.description,
+                budget: budget ?? undefined,
               })
               toast('Lead added')
               onClose()
@@ -113,6 +118,21 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
         </FormField>
         <FormField label="Campaign">
           <Input value={f.campaign} onChange={(e) => set('campaign', e.target.value)} />
+        </FormField>
+        <FormField
+          label="Budget"
+          error={budgetBad ? 'Write it like 95 L, 1.4 Cr or 9500000' : undefined}
+        >
+          <Input
+            aria-label="Budget"
+            placeholder="95 L or 1.4 Cr"
+            value={f.budget}
+            aria-invalid={budgetBad || undefined}
+            onChange={(e) => set('budget', e.target.value)}
+          />
+          {budget !== null && !budgetBad && (
+            <span className="text-caption text-foreground-muted">{inrShort(budget)}</span>
+          )}
         </FormField>
         <FormField label="Lead owner">
           <Select
@@ -170,6 +190,11 @@ export function BulkImportDrawer({ open, onClose, lists = [] }: BulkImportProps)
             variant="primary"
             disabled={rows.length === 0}
             onClick={() => {
+              const bad = unreadableBudgets(rows)
+              if (bad.length > 0)
+                return setError(
+                  `The budget on row ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? ' and more' : ''} cannot be read. Write it like 95 L, 1.4 Cr or 9500000, or leave it empty.`,
+                )
               const n = importLeadRows(CURRENT_USER_ID, rows, list?.id)
               if (n === 0)
                 return setError('No valid rows found. Each row needs a first name and mobile.')
@@ -187,7 +212,8 @@ export function BulkImportDrawer({ open, onClose, lists = [] }: BulkImportProps)
           <h3 className="text-subheading">Step 1 · Get the template</h3>
           <p className="text-caption text-foreground-muted">
             Fill in one lead per row using these columns: <strong>firstName</strong> (required),
-            lastName, <strong>mobile</strong> (required), email, channel, campaign, notes.
+            lastName, <strong>mobile</strong> (required), email, channel, campaign, notes, budget
+            (like 95 L or 1.4 Cr).
           </p>
           <Button className="self-start" onClick={template}>
             <Download size={14} className="mr-2" /> Download template

@@ -1,3 +1,4 @@
+import { parseRupees } from '@shared/utils/format'
 import { daysBetween, nowIso } from '../format'
 import type { Db } from '../db'
 import {
@@ -83,6 +84,7 @@ export type NewLeadInput = {
   campaign?: string
   ownerId?: string
   description?: string
+  budget?: number
 }
 
 export function createLead(actor: string, input: NewLeadInput, source = input.source): Lead {
@@ -111,6 +113,7 @@ export function createLead(actor: string, input: NewLeadInput, source = input.so
       createdAt: now,
       assignedAt: input.ownerId ? now : undefined,
       description: input.description ?? '',
+      budget: input.budget,
       ad: {},
       activityAt: now,
       siteVisitCompletedCount: 0,
@@ -134,26 +137,34 @@ export function createLead(actor: string, input: NewLeadInput, source = input.so
 
 /** Rows (first = header: firstName,lastName,mobile,email,channel,campaign,notes) -> leads. Returns number imported. */
 /** `listId` (live server only): also put the imported leads in that list. */
+/** Rows (counted from 2, like a spreadsheet) whose budget cell cannot be read. */
+export function unreadableBudgets(rows: readonly string[][]): number[] {
+  return rows.slice(1).flatMap((r, i) => (Number.isNaN(parseRupees(r[7] ?? '')) ? [i + 2] : []))
+}
+
 export function importLeadRows(actor: string, rows: string[][], listId?: string): number {
   if (isLive()) {
     void pushImport(rows, listId)
     return rows.slice(1).filter(([firstName, , mobile]) => firstName && mobile).length
   }
   let count = 0
-  rows.slice(1).forEach(([firstName, lastName, mobile, email, channel, campaign, notes]) => {
-    if (!firstName || !mobile) return
-    createLead(actor, {
-      firstName,
-      lastName,
-      mobile,
-      email,
-      source: 'Bulk Data Upload',
-      subSource: channel || 'CSV Import',
-      campaign: campaign || undefined,
-      description: notes ?? '',
+  rows
+    .slice(1)
+    .forEach(([firstName, lastName, mobile, email, channel, campaign, notes, budget]) => {
+      if (!firstName || !mobile) return
+      createLead(actor, {
+        firstName,
+        lastName,
+        mobile,
+        email,
+        source: 'Bulk Data Upload',
+        subSource: channel || 'CSV Import',
+        campaign: campaign || undefined,
+        description: notes ?? '',
+        budget: parseRupees(budget ?? '') || undefined,
+      })
+      count += 1
     })
-    count += 1
-  })
   return count
 }
 
@@ -178,6 +189,7 @@ type LeadPatch = Partial<
     | 'lastName'
     | 'age'
     | 'annualIncome'
+    | 'budget'
     | 'company'
     | 'designation'
     | 'referralName'

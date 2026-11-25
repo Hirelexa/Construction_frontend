@@ -191,6 +191,10 @@ export type SegmentRules = {
   site_visit?: 'done' | 'none'
   follow_up_due?: boolean
   list_id?: string
+  /** Budget at least this many rupees. */
+  budget_min?: number
+  /** Budget at most this many rupees. */
+  budget_max?: number
 }
 
 /** The rules without empty conditions: what is sent, and what decides "no condition yet". */
@@ -217,8 +221,19 @@ export function cleanRules(rules: SegmentRules): SegmentRules {
   if (rules.site_visit) out.site_visit = rules.site_visit
   if (rules.follow_up_due) out.follow_up_due = true
   if (rules.list_id) out.list_id = rules.list_id
+  for (const key of ['budget_min', 'budget_max'] as const) {
+    const rupees = rules[key]
+    if (rupees !== undefined && Number.isFinite(rupees) && rupees > 0) out[key] = rupees
+  }
   return out
 }
+
+/** The server sends money as decimal strings ("10000000.00"); the screens work in numbers. */
+const withNumbers = (rules: SegmentRules): SegmentRules => ({
+  ...rules,
+  ...(rules.budget_min !== undefined && { budget_min: Number(rules.budget_min) }),
+  ...(rules.budget_max !== undefined && { budget_max: Number(rules.budget_max) }),
+})
 
 export const hasRules = (rules: SegmentRules): boolean => Object.keys(cleanRules(rules)).length > 0
 
@@ -250,7 +265,7 @@ const mapSegment = (s: ApiSegment): Segment => ({
   id: s.id,
   name: s.name,
   description: s.description,
-  rules: s.rules,
+  rules: withNumbers(s.rules),
   memberCount: s.member_count,
   createdByName: s.created_by_name,
   createdAt: s.created_at,
@@ -324,6 +339,8 @@ type ApiLeadRow = {
   source_name: string | null
   owner_name: string | null
   labels: string[]
+  /** Rupees as a decimal string; older servers leave it out. */
+  budget?: string | null
   created_at: string
 }
 
@@ -338,6 +355,7 @@ export type MemberRow = {
   sourceName: string | null
   ownerName: string | null
   labels: string[]
+  budget: number | null
   createdAt: string
 }
 
@@ -352,6 +370,7 @@ const mapMember = (r: ApiLeadRow): MemberRow => ({
   sourceName: r.source_name,
   ownerName: r.owner_name,
   labels: r.labels,
+  budget: r.budget == null ? null : Number(r.budget),
   createdAt: r.created_at,
 })
 

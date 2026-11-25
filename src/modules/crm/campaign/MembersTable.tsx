@@ -13,7 +13,7 @@ import {
   type BadgeTone,
   type Column,
 } from '@shared/components'
-import { fmtDay } from '@shared/utils/format'
+import { fmtDay, inrShort } from '@shared/utils/format'
 import { useDebounced } from './useDebounced'
 
 const RATING_TONE: Record<string, BadgeTone> = {
@@ -46,6 +46,7 @@ const COLUMNS: readonly Column<MemberRow>[] = [
     render: (r) =>
       r.rating ? <Badge tone={RATING_TONE[r.rating] ?? 'neutral'}>{r.rating}</Badge> : '—',
   },
+  { id: 'budget', header: 'Budget', render: (r) => (r.budget ? inrShort(r.budget) : '—') },
   { id: 'source', header: 'Source', render: (r) => r.sourceName ?? '—' },
   { id: 'owner', header: 'Owner', render: (r) => r.ownerName ?? 'Unassigned' },
   { id: 'created', header: 'Added', width: 100, render: (r) => fmtDay(r.createdAt) },

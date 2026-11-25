@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { addMembers, addedMessage, type LeadList } from '@shared/api/audiences'
 import { errorMessage } from '@shared/api/client'
+import { inrShort } from '@shared/utils/format'
 import {
   CURRENT_USER_ID,
   DRIP_CAMPAIGNS,
@@ -29,6 +30,23 @@ import { isServerId } from '../leadsApi'
 import { isLive } from '../liveLeads'
 import { getDb } from '../store'
 import type { Label, LeadStatus, QualificationStatus } from '../types'
+
+/** Price bands for filtering leads by budget. */
+export const BUDGET_BANDS = [
+  'Below ₹50 L',
+  '₹50 L – ₹1 Cr',
+  '₹1 Cr – ₹2 Cr',
+  'Above ₹2 Cr',
+  'No budget',
+] as const
+
+export function budgetBand(budget: number | undefined): string {
+  if (!budget) return 'No budget'
+  if (budget < 5e6) return 'Below ₹50 L'
+  if (budget < 1e7) return '₹50 L – ₹1 Cr'
+  if (budget <= 2e7) return '₹1 Cr – ₹2 Cr'
+  return 'Above ₹2 Cr'
+}
 
 const todayStr = () => nowIso().slice(0, 10)
 
@@ -82,6 +100,13 @@ export function leadFilters(): FilterDef<LeadRow>[] {
       get: (r) => r.ownerName,
     },
     { id: 'campaign', label: 'Campaign', type: 'text', get: (r) => r.campaign },
+    {
+      id: 'budget',
+      label: 'Budget',
+      type: 'enum',
+      options: BUDGET_BANDS,
+      get: (r) => budgetBand(r.budget),
+    },
     {
       id: 'createdBy',
       label: 'Created By',
@@ -314,6 +339,7 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
     col('rating', 'Rating', (r) => r.rating ?? '', {
       render: (r) => (r.rating ? <Chips items={[r.rating]} /> : orDash('')),
     }),
+    col('budget', 'Budget', (r) => (r.budget ? inrShort(r.budget) : ''), { visible: true }),
     col('age', 'Age', (r) => (r.age ? String(r.age) : '')),
     col('income', 'Annual Income', (r) => r.annualIncome ?? ''),
     col('company', 'Company', (r) => r.company ?? ''),

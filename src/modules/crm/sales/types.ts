@@ -80,6 +80,8 @@ export type Lead = {
   siteVisitCompletedCount: number
   age?: number
   annualIncome?: string
+  /** What the buyer can spend on a home, in rupees. */
+  budget?: number
   company?: string
   designation?: string
   profile: Profile

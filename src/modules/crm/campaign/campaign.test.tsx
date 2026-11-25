@@ -294,6 +294,43 @@ describe('Campaign segments', () => {
     expect(await screen.findByText('Rahul Sharma')).toBeInTheDocument()
   })
 
+  it('reads a budget typed as 1 Cr and shows it back on the card', async () => {
+    const previews: unknown[] = []
+    mockApi(
+      routes({
+        [`${P}/lead-segments${ALL}`]: {
+          // The server sends money as decimal strings.
+          body: page([segment({ rules: { rating: ['Hot'], budget_min: '10000000.00' } })]),
+        },
+        [`${P}/lead-segments/preview`]: (init) => {
+          previews.push(JSON.parse(String(init.body)))
+          return { body: { count: 12 } }
+        },
+      }),
+    )
+    renderAt('/campaign/segments')
+    const cards = await screen.findByRole('region', { name: 'Segments' })
+    expect(await within(cards).findByText('Budget at least ₹1.00 Cr')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Create segment/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'Create segment' })
+    fireEvent.change(within(drawer).getByLabelText('Budget at least'), {
+      target: { value: '1 Cr' },
+    })
+    expect(await within(drawer).findByText('12 leads')).toBeInTheDocument()
+    expect(previews.at(-1)).toEqual({ rules: { budget_min: 10000000 } })
+
+    // A highest budget below the lowest is refused before anything is sent.
+    fireEvent.change(within(drawer).getByLabelText('Budget at most'), {
+      target: { value: '50 L' },
+    })
+    expect(within(drawer).getByText('The lowest budget is above the highest.')).toBeInTheDocument()
+    fireEvent.change(within(drawer).getByLabelText('Budget at most'), {
+      target: { value: 'lots' },
+    })
+    expect(within(drawer).getByText('Write it like 95 L, 1.4 Cr or 9500000')).toBeInTheDocument()
+  })
+
   it('will not save a segment without a condition', async () => {
     const { calls } = mockApi(routes({ [`${P}/lead-segments${ALL}`]: { body: page([]) } }))
     renderAt('/campaign/segments')

@@ -1,4 +1,5 @@
 import type { Named, SegmentRules } from '@shared/api/audiences'
+import { inrShort } from '@shared/utils/format'
 
 export type Lookups = {
   sources: readonly Named[]
@@ -24,6 +25,10 @@ export function describeRules(rules: SegmentRules, lookups: Lookups): string[] {
   else if (rules.owner_id?.length)
     out.push(`Owner: ${names(rules.owner_id, lookups.owners, 'owner', 'owners')}`)
   if (rules.labels?.length) out.push(`Label: ${rules.labels.join(', ')}`)
+  if (rules.budget_min && rules.budget_max)
+    out.push(`Budget ${inrShort(rules.budget_min)} to ${inrShort(rules.budget_max)}`)
+  else if (rules.budget_min) out.push(`Budget at least ${inrShort(rules.budget_min)}`)
+  else if (rules.budget_max) out.push(`Budget at most ${inrShort(rules.budget_max)}`)
   if (rules.campaign) out.push(`Campaign contains "${rules.campaign}"`)
   if (rules.created_within_days) out.push(`Added in the last ${days(rules.created_within_days)}`)
   if (rules.inactive_for_days) out.push(`No activity for ${days(rules.inactive_for_days)}`)

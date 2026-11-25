@@ -5,7 +5,14 @@ import AppProviders from '../../../app/AppProviders'
 import { CURRENT_USER_ID } from './constants'
 import { applyFilters } from './list/filtering'
 import { logCall } from './services/entityService'
-import { convertLead, createLead, listLeadRows, updateLead } from './services/leadService'
+import {
+  convertLead,
+  createLead,
+  importLeadRows,
+  listLeadRows,
+  unreadableBudgets,
+  updateLead,
+} from './services/leadService'
 import { listOpportunityRows } from './services/opportunityService'
 import { validateFiles } from './services/documentService'
 import { createSeed } from '../../../test/salesSeed'
@@ -88,6 +95,42 @@ describe('services', () => {
     expect(getDb().leads[0].leadOwnerId).toBe('u3')
   })
 
+  it('keeps a budget and files it in a price band', () => {
+    const lead = createLead(CURRENT_USER_ID, {
+      firstName: 'Zed',
+      mobile: '9999999998',
+      source: 'Manual',
+      subSource: 'Walk-in',
+      budget: 14_000_000,
+    })
+    const rows = listLeadRows(getDb())
+    const band = (value: string) =>
+      applyFilters(rows, leadFilters(), { budget: { condition: 'Is', values: [value] } })
+    expect(band('₹1 Cr – ₹2 Cr').map((r) => r.id)).toContain(lead.id)
+    expect(band('Below ₹50 L').map((r) => r.id)).not.toContain(lead.id)
+    updateLead(CURRENT_USER_ID, lead.id, { budget: undefined })
+    expect(getDb().leads.find((l) => l.id === lead.id)?.budget).toBeUndefined()
+  })
+
+  it('reads the budget column of an import and points at rows it cannot read', () => {
+    const header = [
+      'firstName',
+      'lastName',
+      'mobile',
+      'email',
+      'channel',
+      'campaign',
+      'notes',
+      'budget',
+    ]
+    const good = ['Asha', 'Rao', '9876500301', '', '', '', '', '1.4 Cr']
+    const blank = ['Ravi', '', '9876500302', '', '', '', '']
+    expect(unreadableBudgets([header, good, blank, [...good.slice(0, 7), 'lots']])).toEqual([4])
+    expect(importLeadRows(CURRENT_USER_ID, [header, good, blank])).toBe(2)
+    const asha = getDb().leads.find((l) => l.mobile === '9876500301')
+    expect(asha?.budget).toBe(14_000_000)
+  })
+
   it('filters with Is / Is not', () => {
     const rows = listLeadRows(getDb())
     const defs = leadFilters()
@@ -161,6 +204,20 @@ describe('sales ui', () => {
     expect(screen.getByText(/not enabled for your account/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: /Notes/ }))
     expect(screen.getByText('No notes available')).toBeInTheDocument()
+  })
+
+  it('edits a lead budget the way people write it', () => {
+    renderAt(`/sales/leads/${getDb().leads[0].id}`)
+    expect(screen.getByText('Add budget')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Budget' }))
+    fireEvent.change(screen.getByLabelText('Budget'), { target: { value: 'lots' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Budget' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Write it like 95 L, 1.4 Cr or 9500000')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Budget' }))
+    fireEvent.change(screen.getByLabelText('Budget'), { target: { value: '1.4 Cr' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Budget' }))
+    expect(screen.getByText('₹1.40 Cr')).toBeInTheDocument()
+    expect(getDb().leads[0].budget).toBe(14_000_000)
   })
 
   it('lists bookings and opens the form detail', () => {

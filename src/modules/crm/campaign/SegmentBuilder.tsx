@@ -14,6 +14,7 @@ import {
 } from '@shared/api/audiences'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
+import { inrShort, parseRupees } from '@shared/utils/format'
 import {
   Button,
   Checkbox,
@@ -63,8 +64,12 @@ export default function SegmentBuilder({ projectId, lookups, segment, onClose, o
       ? set({ unassigned: true, owner_id: [] })
       : set({ unassigned: false, owner_id: next.filter((id) => id !== NO_OWNER) })
 
+  const budgetsCrossed =
+    !!rules.budget_min && !!rules.budget_max && rules.budget_min > rules.budget_max
+
   const save = async () => {
     if (!name.trim()) return setError('Give the segment a name.')
+    if (budgetsCrossed) return setError('The lowest budget is above the highest.')
     if (!hasRules(rules)) return setError('Add at least one condition.')
     setBusy(true)
     setError('')
@@ -208,6 +213,23 @@ export default function SegmentBuilder({ projectId, lookups, segment, onClose, o
             />
           </FormField>
         </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <BudgetBound
+            label="Budget at least"
+            value={rules.budget_min}
+            onChange={(budget_min) => set({ budget_min })}
+          />
+          <BudgetBound
+            label="Budget at most"
+            value={rules.budget_max}
+            onChange={(budget_max) => set({ budget_max })}
+          />
+        </div>
+        {budgetsCrossed && (
+          <p role="alert" className="text-caption text-danger">
+            The lowest budget is above the highest.
+          </p>
+        )}
         <FormField label="Campaign name contains">
           <Input
             value={rules.campaign ?? ''}
@@ -268,5 +290,41 @@ function ChipGroup({ label, options, value, onChange, empty }: ChipGroupProps) {
         </div>
       )}
     </fieldset>
+  )
+}
+
+/**
+ * One end of the budget range. Typed the way people say it (95 L, 1.4 Cr, 9500000); the rule gets
+ * rupees, or nothing while the text is empty or cannot be read.
+ */
+function BudgetBound({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: number | undefined
+  onChange: (rupees: number | undefined) => void
+}) {
+  const [text, setText] = useState(value ? inrShort(value).replace('₹', '') : '')
+  const parsed = parseRupees(text)
+  const bad = Number.isNaN(parsed)
+  return (
+    <FormField label={label} error={bad ? 'Write it like 95 L, 1.4 Cr or 9500000' : undefined}>
+      <Input
+        aria-label={label}
+        placeholder="1 Cr"
+        value={text}
+        aria-invalid={bad || undefined}
+        onChange={(e) => {
+          setText(e.target.value)
+          const next = parseRupees(e.target.value)
+          onChange(next === null || Number.isNaN(next) ? undefined : next)
+        }}
+      />
+      {parsed !== null && !bad && (
+        <span className="text-caption text-foreground-muted">{inrShort(parsed)}</span>
+      )}
+    </FormField>
   )
 }
