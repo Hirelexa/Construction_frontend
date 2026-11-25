@@ -50,11 +50,16 @@ describe('remaining sales features', () => {
 
   it('reorders columns by drag and drop', () => {
     renderAt('/sales/leads')
+    // Name stays first; the column after it is the first one that can move.
+    const second = () => screen.getAllByRole('columnheader')[2]
+    const before = second().textContent
     fireEvent.click(screen.getByRole('button', { name: /Columns/ }))
-    const items = screen.getAllByRole('listitem').filter((li) => li.draggable)
-    fireEvent.dragStart(items[2])
-    fireEvent.drop(items[0])
-    expect(screen.getAllByRole('columnheader')[1]).not.toHaveTextContent('Name')
+    const handles = screen.getAllByRole('button', { name: /^Reorder / })
+    // Move the first reorderable column down one place with the keyboard, then keep it.
+    fireEvent.keyDown(handles[0], { key: 'ArrowDown', altKey: true })
+    expect(second().textContent).toBe(before) // nothing changes until Apply
+    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }))
+    expect(second().textContent).not.toBe(before)
   })
 
   it('imports leads from parsed spreadsheet rows', () => {

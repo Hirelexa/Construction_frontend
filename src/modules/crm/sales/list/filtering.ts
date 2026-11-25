@@ -42,3 +42,34 @@ export function applyFilters<T>(
     }),
   )
 }
+
+const hasValue = (v: string | readonly string[] | undefined): boolean =>
+  v !== undefined && (typeof v === 'string' ? v !== '' : v.some((x) => x !== ''))
+
+/**
+ * The filters worth offering for these rows: a filter is left out when no row has a value for it,
+ * and a list of choices (Source, Status, Assigned To...) holds the values really found in the
+ * rows, in the order the filter lists them, then any others A to Z. So nothing can be chosen that
+ * matches no row, and nothing is offered that the data cannot answer.
+ */
+export function withData<T>(defs: readonly FilterDef<T>[], rows: readonly T[]): FilterDef<T>[] {
+  const offered: FilterDef<T>[] = []
+  for (const def of defs) {
+    const seen = new Set<string>()
+    for (const row of rows) {
+      for (const v of toArray(def.get(row))) if (v !== '') seen.add(v)
+    }
+    if (seen.size === 0 && !rows.some((r) => hasValue(def.get(r)))) continue
+    if (def.type !== 'enum') {
+      offered.push(def)
+      continue
+    }
+    const known = def.options ?? []
+    const options = [
+      ...known.filter((o) => seen.has(o)),
+      ...[...seen].filter((v) => !known.includes(v)).sort((a, b) => a.localeCompare(b)),
+    ]
+    offered.push({ ...def, options })
+  }
+  return offered
+}

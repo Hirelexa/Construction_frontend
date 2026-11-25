@@ -186,12 +186,7 @@ export default function DataListPage<T>({
               </>
             )}
           </Popover>
-          <ColumnChooser
-            all={columns}
-            visible={visible}
-            onChange={setVisible}
-            onReset={() => setVisible(defaultCols)}
-          />
+          <ColumnChooser all={columns} visible={visible} onChange={setVisible} />
           <BulkMenu actions={bulkActions} count={selectedRows} onPick={setBulk} />
         </div>
       </div>
