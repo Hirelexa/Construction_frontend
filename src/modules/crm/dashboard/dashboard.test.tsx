@@ -66,12 +66,48 @@ const channel = (
   low_volume: false,
   no_leads_yet: false,
 })
+const unit = (
+  id: string,
+  number: string,
+  tower: string,
+  type: string,
+  floor: number,
+  position: number,
+  status: string,
+  price: string,
+) => ({
+  id,
+  number,
+  tower_id: tower,
+  unit_type_id: type,
+  floor,
+  position,
+  facing: 'East',
+  status,
+  saleable_area: '1200.00',
+  price,
+})
+
+/** Two flat types: 2 BHK has two open flats (cheapest 45 L), 3 BHK one open and one booked. */
+const UNITS = [
+  unit('u1', 'A-101', 't1', 'ty2', 1, 1, 'open', '5000000.00'),
+  unit('u2', 'A-102', 't1', 'ty2', 1, 2, 'open', '4500000.00'),
+  unit('u3', 'A-201', 't1', 'ty3', 2, 1, 'open', '7000000.00'),
+  unit('u4', 'A-202', 't1', 'ty3', 2, 2, 'booked', '6800000.00'),
+]
+
+const VISITS = (items: unknown[]) => ({ body: { items, next_cursor: null } })
+const visit = (id: string, who: string, unitNumber: string | null, at: string) => ({
+  id,
+  lead_name: who,
+  unit_number: unitNumber,
+  host_name: 'Demo Admin',
+  scheduled_at: at,
+})
 
 type Routes = NonNullable<Parameters<typeof mockApi>[0]>
 const routes = (over: Routes = {}): Routes => ({
-  [PROJECTS]: {
-    body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
-  },
+  [PROJECTS]: { body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 } },
   [`${P}/units/stats?group_by=status`]: {
     body: stats({ not_released: 60, open: 30, booked: 10, hold: 0, registered: 0 }),
   },
@@ -81,15 +117,19 @@ const routes = (over: Routes = {}): Routes => ({
         { id: 't1', name: 'A' },
         { id: 't2', name: 'B' },
       ],
-      unit_types: [],
+      unit_types: [
+        { id: 'ty2', name: '2 BHK' },
+        { id: 'ty3', name: '3 BHK' },
+      ],
     },
+  },
+  [`${P}/units?view=grid&limit=1000&offset=0`]: {
+    body: { items: UNITS, total: UNITS.length, limit: 1000, offset: 0 },
   },
   [`${P}/units/stats?group_by=status&tower_id=t1`]: {
     body: stats({ not_released: 20, open: 20, booked: 10 }),
   },
-  [`${P}/units/stats?group_by=status&tower_id=t2`]: {
-    body: stats({ not_released: 40, open: 10 }),
-  },
+  [`${P}/units/stats?group_by=status&tower_id=t2`]: { body: stats({ not_released: 40, open: 10 }) },
   [`${P}/invoices/stats?status=all`]: {
     body: {
       invoiced: '10000000.00',
@@ -145,40 +185,13 @@ const routes = (over: Routes = {}): Routes => ({
       worst: null,
     },
   },
-  [`${P}/site-visits?status=scheduled&from=${encodeURIComponent(new Date().toISOString())}&limit=20`]: {
-    body: {
-      items: [
-        {
-          id: 'v1',
-          lead_name: 'Meena Reddy',
-          unit_number: 'A-301',
-          host_name: 'Demo Admin',
-          scheduled_at: `${daysFromNow(1)}T10:30:00`,
-        },
-      ],
-      next_cursor: null,
-    },
-  },
+  '&limit=20': VISITS([
+    visit('v1', 'Vikram Chowdary', null, `${TODAY}T16:30:00`),
+    visit('v2', 'Meena Reddy', 'A-301', `${daysFromNow(1)}T10:30:00`),
+  ]),
   [`${P}/bank-accounts`]: { body: [{ id: 'a1', is_active: true }] },
   [`${P}/bank-accounts/a1/reconciliation?month=${MONTH}-01&tab=to_review`]: {
     body: { summary: { to_review_lines: 3 } },
-  },
-  [`${P}/units?view=grid&limit=1000&offset=0`]: {
-    body: { items: [], next_cursor: null },
-  },
-  '&limit=20': {
-    body: {
-      items: [
-        {
-          id: 'v1',
-          lead_name: 'Meena Reddy',
-          unit_number: 'A-301',
-          host_name: 'Demo Admin',
-          scheduled_at: `${daysFromNow(1)}T10:30:00`,
-        },
-      ],
-      next_cursor: null,
-    },
   },
   ...over,
 })
@@ -208,6 +221,12 @@ function renderAt(path: string) {
 }
 
 const ALL = ['inventory:view', 'finance:view', 'finance:invoice', 'marketing:view', 'sales:view']
+const REMINDER = {
+  [`${P}/invoices/actions`]: {
+    body: { action: 'send_reminder', changed: 1, skipped: 0, skipped_items: [] },
+  },
+}
+const denied = { status: 403, body: apiError('forbidden', 'You do not have permission.') }
 const posts = (all: Call[], suffix: string) =>
   all.filter((c) => c.url.endsWith(suffix) && c.init.method === 'POST')
 
@@ -217,113 +236,411 @@ beforeEach(() => {
   signInWith(ALL)
 })
 
-describe('Dashboard live data', () => {
-  it('renders project headline, KPIs, inventory and cash position', async () => {
+/** Wait for the dashboard to finish loading (the Inventory position panel is the last to appear). */
+const loaded = async () => {
+  await screen.findByRole('region', { name: 'Inventory position' })
+}
+const kpi = (label: string) =>
+  screen.getByText(label, { selector: 'dt' }).parentElement as HTMLElement
+const stage = (label: string) =>
+  within(screen.getByRole('heading', { name: 'Lead conversion' }).closest('div[class*="rounded"]')!)
+    .getByText(label, { selector: 'div' })
+    .closest('li') as HTMLElement
+
+describe('Dashboard on live data: the header', () => {
+  it('shows the headline and the three header figures from the server', async () => {
     mockApi(routes())
     renderAt('/dashboard')
-
-    expect((await screen.findAllByText('₹4.96 Cr')).length).toBeGreaterThan(0)
-    expect((await screen.findAllByText('Units sold')).length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Collections').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Conversion rate').length).toBeGreaterThan(0)
-    expect(screen.getByText('Inventory position')).toBeInTheDocument()
-    expect(screen.getByText('Cash position')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Sales are steady, receivables need follow-up',
+      }),
+    ).toBeInTheDocument()
+    expect(kpi('Units sold')).toHaveTextContent('10')
+    expect(kpi('Units sold')).toHaveTextContent('/ 100')
+    expect(kpi('Units sold')).toHaveTextContent('10.0% sold · 90 remaining')
+    expect(kpi('Collections')).toHaveTextContent('40%')
+    expect(kpi('Collections')).toHaveTextContent('₹60.0 L pending')
+    expect(kpi('Conversion rate')).toHaveTextContent('12.5%') // 7 bookings of 56 leads
+    expect(kpi('Conversion rate')).toHaveTextContent('7 of 56 leads this month')
   })
 
-  it('shows overdue collections and can log a reminder', async () => {
-    const { calls } = mockApi(
+  it('says collections are current when nothing is overdue, and sales are strong past half sold', async () => {
+    mockApi(
       routes({
-        [`${P}/invoices/actions`]: {
-          body: { action: 'send_reminder', changed: 1, skipped: 0, skipped_items: [] },
+        [`${P}/units/stats?group_by=status`]: {
+          body: stats({ open: 30, booked: 60, registered: 10 }),
+        },
+        [`${P}/invoices/stats?status=all`]: {
+          body: {
+            invoiced: '10000000.00',
+            received: '9000000.00',
+            pending: '1000000.00',
+            overdue: '0.00',
+            invoice_count: 5,
+            overdue_count: 0,
+          },
+        },
+        [`${P}/invoices?status=overdue&limit=100`]: { body: { items: [], next_cursor: null } },
+      }),
+    )
+    renderAt('/dashboard')
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Sales are strong and collections are current',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('draws the conversion rate bar at the real percentage, not a scaled one', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await loaded()
+    const bar = kpi('Conversion rate').querySelector<HTMLElement>('[style*="width"]')
+    expect(bar?.style.width).toBe('12.5%')
+  })
+})
+
+describe('Dashboard on live data: inventory', () => {
+  it('shows the inventory position and the absorption of each tower', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await loaded()
+    const panel = within(screen.getByRole('region', { name: 'Inventory position' }))
+    expect(panel.getByText('100 units')).toBeInTheDocument()
+    expect(panel.getByText(/open for booking/)).toHaveTextContent('30 open for booking')
+    expect(panel.getByText(/not\s+released/)).toHaveTextContent('60 not released')
+    // tower A: 10 of 50 sold; tower B: none of 50
+    const a = panel.getByText('Tower A', { selector: 'span' }).closest('li') as HTMLElement
+    expect(a).toHaveTextContent('20%')
+    expect(a).toHaveTextContent('10 of 50 units · 20 open')
+    const b = panel.getByText('Tower B', { selector: 'span' }).closest('li') as HTMLElement
+    expect(b).toHaveTextContent('0%')
+    expect(b).toHaveTextContent('0 of 50 units · 10 open')
+  })
+
+  it('shows unit availability with counts and shares, and the open stock by flat type', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await loaded()
+    const avail = within(
+      screen.getByRole('heading', { name: 'Unit availability' }).closest('div[class*="rounded"]')!,
+    )
+    expect(avail.getByText('All 100 units by sales status')).toBeInTheDocument()
+    const row = (label: string) => avail.getByText(label).closest('li') as HTMLElement
+    expect(row('Open for booking')).toHaveTextContent('30%')
+    expect(row('Open for booking')).toHaveTextContent('30')
+    expect(row('Booked')).toHaveTextContent('10%')
+    expect(row('Not released')).toHaveTextContent('60%')
+    expect(row('On hold')).toHaveTextContent('0%')
+    // from the units list: 2 BHK has two open flats, the cheapest 45 L; 3 BHK one open at 70 L
+    expect(avail.getByText('Open stock by type')).toBeInTheDocument()
+    const bhk2 = avail.getByText('2 BHK').closest('li') as HTMLElement
+    expect(bhk2).toHaveTextContent('2 of 2 open · from ₹45.0 L')
+    const bhk3 = avail.getByText('3 BHK').closest('li') as HTMLElement
+    expect(bhk3).toHaveTextContent('1 of 2 open · from ₹70.0 L')
+  })
+
+  it('draws the towers from the units, and a flat opens in Inventory', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await loaded()
+    const sky = await screen.findByRole('img', {
+      name: 'Towers floor by floor, each flat coloured by status',
+    })
+    const cells = sky.querySelectorAll('g.cursor-pointer')
+    expect(cells).toHaveLength(UNITS.length)
+    fireEvent.mouseEnter(cells[0])
+    fireEvent.click(await screen.findByRole('button', { name: 'Open A-101 in Inventory' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/inventory'))
+    expect(window.location.search).toBe('?unit=A-101')
+  })
+
+  it('leaves the towers drawing out when the flats cannot be listed, and keeps the rest', async () => {
+    mockApi(routes({ [`${P}/units?view=grid&limit=1000&offset=0`]: denied }))
+    renderAt('/dashboard')
+    await loaded()
+    expect(
+      screen.queryByRole('img', { name: 'Towers floor by floor, each flat coloured by status' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Tower A', { selector: 'span' })).toBeInTheDocument() // absorption still shown
+    expect(screen.queryByText('Open stock by type')).not.toBeInTheDocument()
+  })
+})
+
+describe('Dashboard on live data: cash, agenda and collections', () => {
+  it('shows the cash position, the net movement and the projected cash', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await loaded()
+    const cash = within(
+      screen.getByRole('heading', { name: 'Cash position' }).closest('div[class*="rounded"]')!,
+    )
+    expect(cash.getByText('₹4.96 Cr', { selector: 'div' })).toBeInTheDocument() // cash in hand
+    expect(cash.getByText('+₹15.0 L')).toBeInTheDocument() // net this month
+    expect(cash.getByText('Receivable, open invoices').nextElementSibling).toHaveTextContent(
+      '₹60.0 L',
+    )
+    expect(cash.getByText('Projected cash').nextElementSibling).toHaveTextContent('₹5.56 Cr')
+    expect(
+      cash.getByRole('img', {
+        name: /Invested ₹6.00 Cr, plus inflow ₹1.36 Cr, minus outflow ₹2.41 Cr/,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows a falling month in red with a minus sign', async () => {
+    mockApi(
+      routes({
+        [`${P}/cash-flow?granularity=month`]: {
+          body: {
+            invested: '60000000.00',
+            inflow: '1000000.00',
+            outflow: '4000000.00',
+            cash_in_hand: '57000000.00',
+            series: [
+              {
+                period: MONTH,
+                invested: '0.00',
+                inflow: '1000000.00',
+                outflow: '4000000.00',
+                net: '-3000000.00',
+                cash_in_hand: '57000000.00',
+              },
+            ],
+          },
         },
       }),
     )
     renderAt('/dashboard')
+    await loaded()
+    expect(screen.getByText('−₹30.0 L')).toHaveClass('text-danger')
+  })
 
+  it('lists the overdue collections first, then what falls due soonest', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
     const list = await screen.findByLabelText('Collections to chase')
-    const names = within(list).getAllByRole('listitem').map((li) => li.textContent ?? '')
-    expect(names[0]).toContain('Asha Rao')
-    expect(names[0]).toContain('10 days late')
+    const rows = within(list)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent ?? '')
+    expect(rows[0]).toContain('Asha Rao')
+    expect(rows[0]).toContain('10 days late')
+    expect(rows[0]).toContain('₹25,00,000')
+    expect(rows[1]).toContain('Vikram Shah')
+    expect(rows[1]).toContain('Due')
+    expect(rows[1]).not.toContain('days late')
+    expect(screen.getByText('1 invoices past due · ₹25.0 L outstanding')).toBeInTheDocument()
+  })
 
+  it('shows what is coming up: today by time, later with its date, a payment follow-up and the statement lines', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    const coming = within(await screen.findByLabelText('Coming up'))
+    const rows = coming.getAllByRole('listitem').map((li) => li.textContent ?? '')
+    expect(rows[0]).toContain('16:30') // today: the time
+    expect(rows[0]).toContain('Vikram Chowdary · flat to be chosen')
+    expect(rows[1]).toContain('Meena Reddy · flat A-301, 10:30') // another day: the date, then the time
+    expect(rows[1]).not.toContain('16:30')
+    expect(coming.getByText(/Asha Rao · ₹25,00,000, 10 days overdue/)).toBeInTheDocument()
+    expect(coming.getByText('3 statement lines to review')).toBeInTheDocument()
+    expect(screen.getByText('4 items')).toBeInTheDocument()
+  })
+
+  it('says nothing is planned when there is nothing to do', async () => {
+    mockApi(
+      routes({
+        '&limit=20': VISITS([]),
+        [`${P}/invoices?status=overdue&limit=100`]: { body: { items: [], next_cursor: null } },
+        [`${P}/invoices?status=open&limit=100`]: { body: { items: [], next_cursor: null } },
+        [`${P}/bank-accounts/a1/reconciliation?month=${MONTH}-01&tab=to_review`]: {
+          body: { summary: { to_review_lines: 0 } },
+        },
+      }),
+    )
+    renderAt('/dashboard')
+    expect(await screen.findByText('Nothing planned')).toBeInTheDocument()
+    expect(screen.getByText('No receivables outstanding')).toBeInTheDocument()
+  })
+
+  it('lists what else needs attention, each linking to its page', async () => {
+    mockApi(
+      routes({
+        [`${P}/units/stats?group_by=status`]: {
+          body: stats({ not_released: 60, open: 25, hold: 5, booked: 10 }),
+        },
+      }),
+    )
+    renderAt('/dashboard')
+    await loaded()
+    const also = within(screen.getByText('Also needs attention').parentElement as HTMLElement)
+    expect(also.getByRole('link', { name: /1 invoices past due/ })).toHaveAttribute(
+      'href',
+      '/finance/invoices',
+    )
+    expect(also.getByRole('link', { name: /3 bank entries to reconcile/ })).toHaveAttribute(
+      'href',
+      '/finance/reconciliation',
+    )
+    expect(also.getByRole('link', { name: /5 units on hold/ })).toHaveAttribute(
+      'href',
+      '/inventory',
+    )
+  })
+})
+
+describe('Dashboard on live data: lead conversion', () => {
+  it('starts on all channels: 56 enquiries, 16 site visits, 7 bookings', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await loaded()
+    expect(stage('Enquiries')).toHaveTextContent('56')
+    expect(stage('Site visits')).toHaveTextContent('16')
+    expect(stage('Bookings')).toHaveTextContent('7')
+    expect(screen.getByText('Top channels · all channels')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['Physical marketing', '10', '4', '2', ['Hoardings']],
+    ['Digital marketing', '40', '10', '4', ['Google Ads']],
+    ['Channel partners', '6', '2', '1', ['Channel partners']],
+  ])(
+    '%s narrows the funnel and the top channels in place, and never navigates',
+    async (choice, leads, visits, bookings, names) => {
+      mockApi(routes())
+      renderAt('/dashboard')
+      await loaded()
+      fireEvent.click(screen.getByRole('button', { name: /By channel/ }))
+      fireEvent.click(await screen.findByRole('button', { name: choice }))
+      expect(await screen.findByRole('button', { name: new RegExp(choice) })).toBeInTheDocument()
+      expect(stage('Enquiries')).toHaveTextContent(leads)
+      expect(stage('Site visits')).toHaveTextContent(visits)
+      expect(stage('Bookings')).toHaveTextContent(bookings)
+      const top = screen.getByText(/^Top channels ·/).parentElement as HTMLElement
+      expect(
+        within(top)
+          .getAllByRole('link')
+          .map((a) => a.textContent),
+      ).toEqual(names)
+      // Still on the dashboard: nothing was navigated to, and the rest of the page is there.
+      expect(window.location.pathname).toBe('/dashboard')
+      expect(screen.getByRole('region', { name: 'Inventory position' })).toBeInTheDocument()
+    },
+  )
+
+  it('lists the top channels by enquiries, each linking to its own page', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await loaded()
+    const top = within(screen.getByText(/^Top channels ·/).parentElement as HTMLElement)
+    const links = top.getAllByRole('link')
+    expect(links.map((a) => a.textContent)).toEqual(['Google Ads', 'Hoardings', 'Channel partners'])
+    expect(links[0]).toHaveAttribute('href', '/marketing/channels/g1')
+    expect(links[1]).toHaveAttribute('href', '/marketing/channels/h1')
+    expect(links[2]).toHaveAttribute('href', '/marketing/channels/p1')
+    expect(top.getByText('40 enquiries · 10 site visits')).toBeInTheDocument()
+  })
+
+  it('opens channel performance from the menu', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await loaded()
+    fireEvent.click(screen.getByRole('button', { name: /By channel/ }))
+    fireEvent.click(await screen.findByText('Open channel performance'))
+    await waitFor(() => expect(window.location.pathname).toBe('/marketing'))
+  })
+})
+
+describe('Dashboard on live data: reminders and permissions', () => {
+  it('logs a reminder through the server and says so, without leaving the dashboard', async () => {
+    const { calls } = mockApi(routes(REMINDER))
+    renderAt('/dashboard')
+    const list = await screen.findByLabelText('Collections to chase')
     fireEvent.click(within(list).getAllByRole('button', { name: /Remind/ })[0])
     await waitFor(() => expect(posts(calls, `${P}/invoices/actions`)).toHaveLength(1))
     expect(bodyOf(posts(calls, `${P}/invoices/actions`)[0])).toMatchObject({
       action: 'send_reminder',
       invoice_ids: ['i1'],
     })
-  })
-
-  it('shows the agenda and reconciliations', async () => {
-    mockApi(routes())
-    renderAt('/dashboard')
-
-    const coming = await screen.findByLabelText('Coming up')
-    expect(within(coming).getByText(/Meena Reddy/)).toBeInTheDocument()
-    expect(within(coming).getByText(/Asha Rao/)).toBeInTheDocument()
-    expect(within(coming).getByText(/3 statement lines to review/)).toBeInTheDocument()
-  })
-
-  it('filters the lead funnel in place', async () => {
-    mockApi(routes())
-    renderAt('/dashboard')
-
-    await screen.findByText('Inventory position')
-    fireEvent.click(screen.getByRole('button', { name: /By channel/ }))
-    fireEvent.click(await screen.findByText('Physical marketing'))
-
-    expect(await screen.findByRole('button', { name: /Physical marketing/ })).toBeInTheDocument()
+    expect(await screen.findByText('Reminder logged for Asha Rao')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/dashboard')
   })
 
-  it('preserves permissions and leaves unavailable sections out', async () => {
-    signInWith(['inventory:view'])
+  it('shows the server message when a reminder is refused', async () => {
     mockApi(
       routes({
-        [`${P}/invoices/stats?status=all`]: {
-          status: 403,
-          body: apiError('forbidden', 'You do not have permission.'),
-        },
-        [`${P}/invoices?status=open&limit=100`]: {
-          status: 403,
-          body: apiError('forbidden', 'You do not have permission.'),
-        },
-        [`${P}/invoices?status=overdue&limit=100`]: {
-          status: 403,
-          body: apiError('forbidden', 'You do not have permission.'),
-        },
-        [`${P}/cash-flow?granularity=month`]: {
-          status: 403,
-          body: apiError('forbidden', 'You do not have permission.'),
-        },
-        [`${P}/marketing/summary?from=${from}&to=${to}`]: {
-          status: 403,
-          body: apiError('forbidden', 'You do not have permission.'),
-        },
-        [`${P}/bank-accounts`]: {
-          status: 403,
-          body: apiError('forbidden', 'You do not have permission.'),
+        [`${P}/invoices/actions`]: {
+          status: 409,
+          body: apiError('conflict', 'A reminder was already logged today.'),
         },
       }),
     )
     renderAt('/dashboard')
+    const list = await screen.findByLabelText('Collections to chase')
+    fireEvent.click(within(list).getAllByRole('button', { name: /Remind/ })[0])
+    expect(await screen.findByText('A reminder was already logged today.')).toBeInTheDocument()
+  })
 
+  it('does not offer reminders without the right to raise invoices', async () => {
+    signInWith(['inventory:view', 'finance:view', 'marketing:view'])
+    mockApi(routes())
+    renderAt('/dashboard')
+    const list = await screen.findByLabelText('Collections to chase')
+    expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Remind/ })).not.toBeInTheDocument()
+  })
+
+  it('leaves out what the role may not see and keeps what it may', async () => {
+    signInWith(['inventory:view'])
+    mockApi(
+      routes({
+        [`${P}/invoices/stats?status=all`]: denied,
+        [`${P}/invoices?status=open&limit=100`]: denied,
+        [`${P}/invoices?status=overdue&limit=100`]: denied,
+        [`${P}/cash-flow?granularity=month`]: denied,
+        [`${P}/marketing/summary?from=${from}&to=${to}`]: denied,
+        '&limit=20': denied,
+        [`${P}/bank-accounts`]: denied,
+      }),
+    )
+    renderAt('/dashboard')
     expect(
       (await screen.findAllByText('Finance numbers are not available to your role.')).length,
     ).toBeGreaterThan(0)
     expect(
-      screen.getAllByText('Marketing numbers are not available to your role.').length,
-    ).toBeGreaterThan(0)
-    expect(screen.getByText('Inventory position')).toBeInTheDocument()
+      screen.getByText('Marketing numbers are not available to your role.'),
+    ).toBeInTheDocument()
+    // the part they may see is still there, and the headline does not talk about receivables
+    expect(screen.getByText('Tower A', { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Sales are steady' })).toBeInTheDocument()
+    expect(screen.queryByText('Collections', { selector: 'dt' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Conversion rate', { selector: 'dt' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Remind/ })).not.toBeInTheDocument()
   })
 
-  it('handles missing projects', async () => {
+  it('says the inventory is not available to a role without it', async () => {
+    signInWith(['finance:view'])
+    mockApi(
+      routes({
+        [`${P}/units/stats?group_by=status`]: denied,
+      }),
+    )
+    renderAt('/dashboard')
+    expect(
+      (await screen.findAllByText('Inventory is not available to your role.')).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getByText('Cash position')).toBeInTheDocument()
+  })
+
+  it('says so when the project is not in the backend', async () => {
     mockApi({ [PROJECTS]: { body: { items: [], total: 0, limit: 100, offset: 0 } } })
     renderAt('/dashboard')
     expect(await screen.findByText(/is not set up in the backend yet/)).toBeInTheDocument()
   })
 
-  it('shows a dashboard load failure', async () => {
+  it('shows the server message when the dashboard cannot be loaded', async () => {
     mockApi(
       routes({
         [`${P}/units/stats?group_by=status`]: {
@@ -337,25 +654,33 @@ describe('Dashboard live data', () => {
   })
 })
 
-describe('Dashboard navigation', () => {
-  it('links the main cards and agenda rows to real pages', async () => {
+// Every page a dashboard link can open. Each is a route that really exists (checked below).
+const KNOWN_ROUTES = [
+  '/marketing',
+  '/inventory',
+  '/finance/invoices',
+  '/finance/cash-flow',
+  '/finance/reconciliation',
+  '/sales/leads',
+]
+
+describe('Dashboard links open real pages', () => {
+  it('has a link to each page from its card', async () => {
     mockApi(routes())
     renderAt('/dashboard')
-    await screen.findByText('Inventory position')
+    await loaded()
+    const hrefs = (name: string) =>
+      screen.getAllByRole('link', { name }).map((link) => link.getAttribute('href'))
+    expect(hrefs('Open inventory')).toEqual(['/inventory', '/inventory'])
+    expect(hrefs('Open cash flow')).toEqual(['/finance/cash-flow'])
+    expect(hrefs('All invoices')).toEqual(['/finance/invoices'])
+  })
 
-    expect(
-      screen.getAllByRole('link', { name: 'Open inventory' }).some(
-        (link) => link.getAttribute('href') === '/inventory',
-      ),
-    ).toBe(true)
-    expect(screen.getByRole('link', { name: 'Open cash flow' })).toHaveAttribute(
-      'href',
-      '/finance/cash-flow',
-    )
-    expect(screen.getAllByRole('link', { name: 'Open inventory' }).length).toBeGreaterThan(0)
-
+  it('links each agenda row to the page it is about', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
     const coming = within(await screen.findByLabelText('Coming up'))
-    expect(coming.getByRole('link', { name: 'Site visit' })).toHaveAttribute(
+    expect(coming.getAllByRole('link', { name: 'Site visit' })[0]).toHaveAttribute(
       'href',
       '/sales/leads',
     )
@@ -363,16 +688,46 @@ describe('Dashboard navigation', () => {
       'href',
       '/finance/invoices',
     )
+    fireEvent.click(coming.getByRole('link', { name: 'Reconcile escrow' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/finance/reconciliation'))
   })
 
   it.each([
-    '/marketing',
-    '/inventory',
-    '/finance/invoices',
-    '/finance/cash-flow',
-    '/finance/reconciliation',
-    '/sales/leads',
-  ])('route %s exists', (path) => {
+    ['Open inventory', '/inventory'],
+    ['Open cash flow', '/finance/cash-flow'],
+    ['All invoices', '/finance/invoices'],
+  ])('clicking %s goes to %s without a reload', async (name, href) => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await loaded()
+    fireEvent.click(screen.getAllByRole('link', { name })[0])
+    await waitFor(() => expect(window.location.pathname).toBe(href))
+    expect(screen.queryByText('Page not found')).not.toBeInTheDocument()
+  })
+
+  it('only links to pages that exist in the app', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await loaded()
+    const main = document.querySelector('main') as HTMLElement
+    const paths = [...main.querySelectorAll('a[href]')]
+      .map((a) => (a.getAttribute('href') ?? '').split('?')[0])
+      .filter((href) => href.startsWith('/'))
+    expect(paths.length).toBeGreaterThan(5)
+    for (const path of paths) {
+      const ok = KNOWN_ROUTES.includes(path) || /^\/marketing\/channels\/[\w-]+$/.test(path)
+      expect(ok, `${path} is not a known page`).toBe(true)
+    }
+  })
+
+  it('never nests a link or a button inside a link or a button', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await loaded()
+    expect(document.querySelectorAll('a a, a button, button a, button button')).toHaveLength(0)
+  })
+
+  it.each(KNOWN_ROUTES)('route %s exists', (path) => {
     mockApi(routes())
     renderAt(path)
     expect(screen.queryByText('Page not found')).not.toBeInTheDocument()
