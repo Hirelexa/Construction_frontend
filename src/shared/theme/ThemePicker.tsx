@@ -23,7 +23,7 @@ export default function ThemePicker() {
         .map((g) => (
           <section key={g.label} aria-label={g.label}>
             <h3 className="text-subheading text-foreground-ink">{g.label}</h3>
-            <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="mt-2 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(210px,1fr))]">
               {g.items.map((p) => {
                 const on = p.id === current
                 return (

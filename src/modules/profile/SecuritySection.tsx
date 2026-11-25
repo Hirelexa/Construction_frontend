@@ -22,7 +22,7 @@ export default function SecuritySection() {
   )
 }
 
-function ChangePasswordCard() {
+export function ChangePasswordCard() {
   const toast = useToast()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -86,7 +86,7 @@ function ChangePasswordCard() {
   )
 }
 
-function SessionsCard() {
+export function SessionsCard() {
   const toast = useToast()
   const [sessions, setSessions] = useState<DeviceSession[] | null>(null)
   const [failed, setFailed] = useState(false)
