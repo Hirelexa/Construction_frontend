@@ -25,7 +25,6 @@ import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
-import { useDataset } from '@shared/data/store'
 import { useProject } from '@shared/project/project'
 import { cn } from '@shared/utils/cn'
 import { addDays, fmtDay, inr } from '@shared/utils/format'
@@ -141,10 +140,9 @@ function Loader({ name }: { name: string }) {
 
 function MarketingView({ projectId, name }: { projectId: string; name: string }) {
   const toast = useToast()
-  const d = useDataset() // only used to group channels into Physical / Digital / Partners
   const [tab, setTab] = useState<'overview' | 'leads'>('overview')
   const canSpend = useCan('marketing:spend')
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [range, setRange] = useState<RangeKey>(
     params.get('range') === 'quarter' ? 'quarter' : 'month',
   )
@@ -304,7 +302,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
 
           <section className="flex flex-col gap-5" aria-label="Channels">
             {GROUPS.map((g) => {
-              const inGroup = rows.filter((r) => r.key && kindOfRow(r, d.channels) === g.kind)
+              const inGroup = rows.filter((r) => r.key && kindOfRow(r) === g.kind)
               if (inGroup.length === 0) return null
               return (
                 <section key={g.kind} aria-label={g.label} className="flex flex-col gap-3">
@@ -356,7 +354,11 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
               <Segmented
                 label="Period"
                 value={range}
-                onChange={setRange}
+                onChange={(next) => {
+                  setRange(next)
+                  // The period is in the address, so a refresh or a shared link keeps it.
+                  setParams({ range: next }, { replace: true })
+                }}
                 options={[
                   { id: 'month', label: 'This month' },
                   { id: 'quarter', label: 'Quarter' },

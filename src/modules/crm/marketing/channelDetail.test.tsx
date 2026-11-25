@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
@@ -206,6 +206,40 @@ describe('Channel page', () => {
       '/marketing?range=quarter',
     )
     expect(screen.getByText('+3 vs last quarter')).toBeInTheDocument()
+  })
+
+  it('lists channel partners as their own group, not under physical marketing', async () => {
+    const { from, to } = rangeDates('month')
+    mockApi({
+      ...routes(),
+      [`${M}/summary?from=${from}&to=${to}`]: {
+        body: summary([
+          channelRow('h1', 'Hoardings', { kind: 'offline', state: 'Manual', leads: 4 }),
+          channelRow('p1', 'Channel partners', { kind: 'offline', state: 'Manual', leads: 7 }),
+          channelRow('g1', 'Google Ads', GOOGLE),
+        ]),
+      },
+      [`${M}/spend?from=${from}&to=${to}&limit=10`]: {
+        body: { items: [], next_cursor: null, total_amount: '0.00', entry_count: 0 },
+      },
+    })
+    renderAt('/marketing')
+    const physical = await screen.findByRole('region', { name: 'Physical marketing' })
+    expect(within(physical).getByText('Hoardings')).toBeInTheDocument()
+    expect(within(physical).queryByText('Channel partners')).not.toBeInTheDocument()
+    const partners = screen.getByRole('region', { name: 'Channel partners' })
+    expect(within(partners).getByRole('link', { name: 'Channel partners' })).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('region', { name: 'Digital marketing' })).getByText('Google Ads'),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the period in the address when it is changed', async () => {
+    mockApi({ ...routes(), ...routes('quarter') })
+    renderAt('/marketing/channels/g1')
+    await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
+    fireEvent.click(screen.getByText('Quarter', { exact: true }))
+    await waitFor(() => expect(window.location.search).toBe('?range=quarter'))
   })
 
   it('says so when the channel does not exist in this project', async () => {

@@ -285,8 +285,8 @@ function Loader({ name }: { name: string }) {
 
 function ChannelView({ projectId, initialRange }: { projectId: string; initialRange: RangeKey }) {
   const { sourceId = '' } = useParams()
+  const [, setParams] = useSearchParams()
   const toast = useToast()
-  const d = useDataset()
   const canSpend = useCan('marketing:spend')
   const [range, setRange] = useState<RangeKey>(initialRange)
   const [addSpend, setAddSpend] = useState(false)
@@ -353,7 +353,7 @@ function ChannelView({ projectId, initialRange }: { projectId: string; initialRa
 
   const { row, metrics: m, previous } = detail
   const period = range === 'month' ? 'last month' : 'last quarter'
-  const group = GROUPS.find((g) => g.kind === kindOfRow(row, d.channels))
+  const group = GROUPS.find((g) => g.kind === kindOfRow(row))
   const dates = `${fmtDay(detail.from)} – ${fmtDay(addDays(detail.to, -1))} ${detail.to.slice(0, 4)}`
 
   return (
@@ -372,7 +372,11 @@ function ChannelView({ projectId, initialRange }: { projectId: string; initialRa
             <Segmented
               label="Period"
               value={range}
-              onChange={setRange}
+              onChange={(next) => {
+                setRange(next)
+                // The period is in the address, so a refresh or a shared link keeps it.
+                setParams({ range: next }, { replace: true })
+              }}
               options={[
                 { id: 'month', label: 'This month' },
                 { id: 'quarter', label: 'Quarter' },

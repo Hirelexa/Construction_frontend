@@ -275,7 +275,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
             tile(
               'Lead to booking',
               `${leadToBooking}%`,
-              leadToBooking * 4,
+              leadToBooking,
               `${month.bookings} of ${month.leads} this month`,
               'bg-peach',
               GO.marketing,

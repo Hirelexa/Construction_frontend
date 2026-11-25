@@ -44,10 +44,14 @@ export function sourceChoices(
 /** AI calling, WhatsApp and the AI chatbot ("built-in") count as digital marketing. */
 const groupOfKind = (kind: ChannelKind): GroupKind => (kind === 'offline' ? 'offline' : 'digital')
 
-/** A channel's group: by name from the channel list, else guessed from its state. */
-export function kindOfRow(row: Row, channels: readonly Channel[]): GroupKind {
-  const known = channels.find((c) => c.name === row.label)
-  if (known) return groupOfKind(known.kind)
+/**
+ * A channel's group, from what the server says about it: channel partners are their own group
+ * (the server files them as offline), other offline channels are physical marketing, and the rest
+ * (ads, WhatsApp, AI calling) are digital.
+ */
+export function kindOfRow(row: Pick<Row, 'label' | 'kind' | 'state'>): GroupKind {
+  if (isPartnerName(row.label)) return 'partners'
+  if (row.kind) return row.kind === 'offline' ? 'offline' : 'digital'
   return row.state === 'Manual' ? 'offline' : 'digital'
 }
 
