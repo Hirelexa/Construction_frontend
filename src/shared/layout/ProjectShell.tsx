@@ -89,11 +89,13 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             </Popover>
           </div>
 
+          {/* Its own row under the bar at every width, so no item ever hides behind the project
+              switcher or the search button. Centred while it fits; scrolls sideways when it does not. */}
           <nav
             aria-label="Main navigation"
-            className="no-scroll order-last col-span-3 -mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:order-none lg:col-span-1 lg:mx-0 lg:justify-self-center lg:px-0"
+            className="no-scroll order-last col-span-3 -mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
           >
-            <div className="inline-flex w-max gap-1 rounded-full bg-white/75 p-1 shadow-[0_4px_16px_-8px_rgb(16_40_34/0.25)] ring-1 ring-line">
+            <div className="mx-auto flex w-max gap-1 rounded-full bg-white/75 p-1 shadow-[0_4px_16px_-8px_rgb(16_40_34/0.25)] ring-1 ring-line">
               {rail.map((item) => {
                 const on = pathname.startsWith(item.match)
                 return (
