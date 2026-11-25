@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { GripVertical } from 'lucide-react'
-import { Badge, Button, Checkbox, Input, Popover } from '@shared/components'
+import { Button, Checkbox, Input, Popover } from '@shared/components'
 
 type ColumnInfo = { id: string; header: string; defaultVisible?: boolean }
 
@@ -202,17 +202,11 @@ export default function ColumnChooser({
   pinned = 'name',
 }: ColumnChooserProps) {
   const pin = all.some((c) => c.id === pinned) ? pinned : undefined
-  const shown = visible.filter((id) => all.some((c) => c.id === id)).length
-  const hidden = all.length - shown
   return (
     <Popover
       align="right"
       className="w-[300px]"
-      trigger={({ toggle: t }) => (
-        <Button onClick={t}>
-          Columns <Badge className="ml-2">{hidden} hidden</Badge>
-        </Button>
-      )}
+      trigger={({ toggle: t }) => <Button onClick={t}>Columns</Button>}
     >
       {(close) => (
         // Mounted fresh each time the popover opens, so an unapplied draft is always thrown away.

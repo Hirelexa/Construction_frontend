@@ -143,8 +143,8 @@ describe('Columns chooser', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('counts the hidden columns on its button', () => {
+  it('has a plain Columns button, with no badge or count', () => {
     setup()
-    expect(screen.getByRole('button', { name: /Columns/ })).toHaveTextContent('1 hidden')
+    expect(screen.getByRole('button', { name: /Columns/ })).toHaveTextContent(/^Columns$/)
   })
 })
