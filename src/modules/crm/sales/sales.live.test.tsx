@@ -183,6 +183,44 @@ describe('the text of a follow-up task', () => {
 })
 
 describe('Sales lead actions are kept on the server', () => {
+  it('requires consent and starts one authenticated AI call for a live lead', async () => {
+    const { routes } = server({
+      [`${P}/leads/${LEAD}/ai-calls`]: (init: RequestInit) => ({
+        status: 201,
+        body: {
+          id: '44444444-4444-4444-8444-444444444444',
+          status: 'ringing',
+          outcome: null,
+          disposition: null,
+          duration_seconds: null,
+          summary: null,
+          callback_at: null,
+          site_visit_at: null,
+          created_at: '2026-11-25T06:00:00Z',
+        },
+        headers: init.headers,
+      }),
+    })
+    const { calls } = mockApi(routes)
+    renderLead()
+    fireEvent.click(await screen.findByRole('button', { name: 'AI call' }))
+    const dialog = screen.getByRole('dialog', { name: 'Start an AI voice call' })
+    const start = within(dialog).getByRole('button', { name: 'Start AI call' })
+    expect(start).toBeDisabled()
+    fireEvent.click(
+      within(dialog).getByLabelText('I confirm this lead consented to an AI voice call.'),
+    )
+    fireEvent.click(start)
+
+    await screen.findByText('AI call started')
+    const sent = posts(calls, `/leads/${LEAD}/ai-calls`)
+    expect(sent).toHaveLength(1)
+    expect(bodyOf(sent[0]!)).toEqual({ consent_confirmed: true })
+    expect(new Headers(sent[0]!.init.headers).get('Idempotency-Key')).toMatch(
+      /^[A-Za-z0-9._:-]{16,100}$/,
+    )
+  })
+
   it('saves a note, and shows the server note afterwards', async () => {
     const { routes } = server()
     const { calls } = mockApi(routes)

@@ -309,6 +309,59 @@ export async function addActivityApi(
   })
 }
 
+export type AiCall = {
+  id: string
+  status: 'queued' | 'ringing' | 'completed' | 'failed' | 'unknown'
+  outcome: 'connected' | 'no_answer' | 'busy' | 'failed' | null
+  disposition:
+    | 'hot_lead'
+    | 'warm_lead'
+    | 'cold_lead'
+    | 'not_interested'
+    | 'callback_requested'
+    | 'wrong_person'
+    | 'dnc'
+    | null
+  duration_seconds: number | null
+  summary: string | null
+  callback_at: string | null
+  site_visit_at: string | null
+  created_at: string
+}
+
+export type AiCallDetail = AiCall & {
+  transcript: string | null
+  qualification: Record<string, unknown>
+}
+
+const aiCallsPath = (projectId: string, leadId: string) =>
+  `/projects/${projectId}/leads/${leadId}/ai-calls`
+
+export async function startAiCallApi(
+  projectId: string,
+  leadId: string,
+  idempotencyKey: string,
+): Promise<AiCall> {
+  return authedFetch<AiCall>(aiCallsPath(projectId, leadId), {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: { consent_confirmed: true },
+  })
+}
+
+export async function listAiCallsApi(projectId: string, leadId: string): Promise<AiCall[]> {
+  const result = await authedFetch<{ items: AiCall[] }>(aiCallsPath(projectId, leadId))
+  return result.items
+}
+
+export async function getAiCallApi(
+  projectId: string,
+  leadId: string,
+  callId: string,
+): Promise<AiCallDetail> {
+  return authedFetch<AiCallDetail>(`${aiCallsPath(projectId, leadId)}/${callId}`)
+}
+
 /** Mark a follow-up done. The server adds a completion entry; the follow-up itself stays. */
 export async function completeFollowUpApi(
   projectId: string,

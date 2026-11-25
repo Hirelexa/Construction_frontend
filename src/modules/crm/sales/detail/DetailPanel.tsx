@@ -1,5 +1,14 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, ChevronDown, Info, MessageCircle, Plus, Star } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  Info,
+  MessageCircle,
+  PhoneCall,
+  Plus,
+  Star,
+} from 'lucide-react'
 import {
   Avatar,
   Badge,
@@ -38,6 +47,7 @@ type Props = {
   onQuick: (a: QuickAction) => void
   onEditSource: () => void
   onBot: () => void
+  onAiCall?: () => void
 }
 
 const Field = ({
@@ -71,6 +81,7 @@ export default function DetailPanel({
   onQuick,
   onEditSource,
   onBot,
+  onAiCall,
 }: Props) {
   const db = useDb()
   const [more, setMore] = useState(false)
@@ -117,6 +128,18 @@ export default function DetailPanel({
             <CopyButton value={opp ? opp.opportunityId : lead.leadId} label="Copy ID" />
           </p>
         </div>
+        {!opp && onAiCall && (
+          <Button
+            className="w-full"
+            variant="outline"
+            disabled={!lead.mobile}
+            title={lead.mobile ? 'Start an AI voice call' : 'Add a phone number before calling'}
+            onClick={onAiCall}
+          >
+            <PhoneCall size={14} className="mr-1" /> AI call
+          </Button>
+        )}
+
         <Popover
           align="right"
           trigger={({ toggle }) => (

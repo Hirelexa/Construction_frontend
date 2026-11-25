@@ -403,15 +403,6 @@ export const leadBulkActions: BulkAction[] = [
     ),
   },
   {
-    id: 'ai',
-    label: 'Bulk AI call',
-    control: { kind: 'none' },
-    apply: (ids) => (
-      bulkNote(CURRENT_USER_ID, ids, 'Added to bulk AI call'),
-      `AI calls scheduled for ${ids.length} leads`
-    ),
-  },
-  {
     id: 'qualification',
     label: 'Update qualification status',
     control: { kind: 'enum', label: 'Qualification status', options: QUALIFICATIONS },
