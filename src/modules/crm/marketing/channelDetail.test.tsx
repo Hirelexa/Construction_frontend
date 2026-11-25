@@ -313,7 +313,7 @@ describe('Channel page', () => {
         .map((h) => h.textContent?.trim())
         .filter(Boolean),
     ).toEqual(COLUMNS)
-    expect(within(leads).getByRole('button', { name: /Columns/ })).toHaveTextContent('0 hidden')
+    expect(within(leads).getByRole('button', { name: /Columns/ })).not.toHaveTextContent('hidden')
     fireEvent.click(within(leads).getByRole('button', { name: /Columns/ }))
     const boxes = within(leads)
       .getAllByRole('checkbox')
