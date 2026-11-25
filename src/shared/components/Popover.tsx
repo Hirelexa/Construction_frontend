@@ -80,10 +80,10 @@ export default function Popover({
         <div
           style={placement === 'beside' ? fixed : undefined}
           className={cn(
-            'z-40 min-w-[200px] rounded-card border border-line bg-surface p-2 shadow-lg',
+            'anim-pop z-40 min-w-[200px] rounded-card border border-line bg-surface p-[6px] shadow-[0_12px_32px_-8px_rgb(45_60_35/0.22)]',
             placement === 'beside'
               ? 'w-[240px]'
-              : cn('absolute top-full mt-1', align === 'right' ? 'right-0' : 'left-0'),
+              : cn('absolute top-full mt-[6px]', align === 'right' ? 'right-0' : 'left-0'),
             className,
           )}
         >
@@ -103,8 +103,8 @@ export function MenuItem({ onClick, danger, children }: MenuItemProps) {
       type="button"
       onClick={onClick}
       className={cn(
-        'flex w-full items-center gap-2 rounded-control px-[10px] py-[7px] text-left text-body hover:bg-hover',
-        danger ? 'text-danger' : 'text-foreground-ink',
+        'flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-[10px] py-[8px] text-left text-body transition-colors duration-100',
+        danger ? 'text-danger hover:bg-danger-soft' : 'text-foreground-ink hover:bg-hover',
       )}
     >
       {children}

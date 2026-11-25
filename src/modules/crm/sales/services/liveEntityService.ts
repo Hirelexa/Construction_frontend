@@ -9,7 +9,8 @@
 import {
   addActivityApi,
   createSiteVisitApi,
-  encodeTask,
+  completeFollowUpApi,
+  taskText,
   isServerId,
   loadLeadTimeline,
   loadSiteVisits,
@@ -23,6 +24,7 @@ import {
   addNote,
   addSiteVisit,
   addTask,
+  completeTask,
   logCall,
   setSiteVisitStatus,
   type CallInput,
@@ -92,10 +94,20 @@ export async function saveTask(
   if (!projectId) return addTask(actor, leadId, input)
   await addActivityApi(projectId, leadId, {
     type: 'follow_up',
-    detail: encodeTask(input.title, input.dueAt, input.remarks),
+    detail: taskText(input.title, input.remarks),
     follow_up_at: new Date(input.dueAt).toISOString(),
   })
   await hydrateLead(leadId)
+}
+
+/** Mark a task done: on the server for a lead it holds, in the in-memory store otherwise. */
+export async function finishTask(actor: string, taskId: string): Promise<void> {
+  const task = getDb().tasks.find((t) => t.id === taskId)
+  if (!task) return
+  const projectId = serverProject(task.entityId)
+  if (!projectId) return completeTask(actor, taskId)
+  await completeFollowUpApi(projectId, task.entityId, taskId)
+  await hydrateLead(task.entityId)
 }
 
 export async function saveSiteVisit(

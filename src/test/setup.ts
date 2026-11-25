@@ -1,8 +1,12 @@
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, vi } from 'vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { endSession, startSession } from '../shared/auth/session'
 import { setProjects } from '../shared/project/project'
+
+// The coverage run and a busy machine are slower than the default one second to find something on
+// screen; a page that really never shows it still fails, only after four seconds.
+configure({ asyncUtilTimeout: 4000 })
 
 // Every test starts signed in as the demo admin; auth tests call endSession() themselves.
 // The project list comes from the server in the app; tests start with three projects.

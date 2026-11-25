@@ -58,6 +58,10 @@ type ApiActivity = {
   actor_label: string
   detail: string
   created_at: string
+  /** On a follow-up: when it is due. */
+  follow_up_at?: string | null
+  /** On a follow_up_done: the follow-up it completes. */
+  ref_id?: string | null
 }
 type ApiDetail = ApiLeadRow & { version: number; activities: ApiActivity[] }
 
@@ -305,6 +309,17 @@ export async function addActivityApi(
   })
 }
 
+/** Mark a follow-up done. The server adds a completion entry; the follow-up itself stays. */
+export async function completeFollowUpApi(
+  projectId: string,
+  leadId: string,
+  activityId: string,
+): Promise<void> {
+  await authedFetch(`/projects/${projectId}/leads/${leadId}/activities/${activityId}/complete`, {
+    method: 'POST',
+  })
+}
+
 export const addNoteApi = (projectId: string, leadId: string, text: string): Promise<void> =>
   addActivityApi(projectId, leadId, { type: 'note', detail: text })
 
@@ -315,14 +330,15 @@ export const localIso = (d: Date): string =>
   `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`
 
 /**
- * The server keeps a follow-up as text plus the lead's next follow-up time, and it has no field for
- * a task's own due time. So the due time travels inside the text, and is read back from it.
+ * A task's text. Its due time travels in its own field (`follow_up_at`). Follow-ups written before
+ * that field existed carry the due time inside the text as "[due ...]"; `decodeTask` still reads
+ * those.
  */
 const DUE = /^([\s\S]*) \[due (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)\]$/
 
-export function encodeTask(title: string, dueAt: string, remarks = ''): string {
+export function taskText(title: string, remarks = ''): string {
   const text = remarks.trim() ? `${title.trim()} — ${remarks.trim()}` : title.trim()
-  return `${text.slice(0, 900)} [due ${dueAt}]`
+  return text.slice(0, 900)
 }
 
 export function decodeTask(detail: string): { title: string; dueAt: string | null } {
@@ -358,6 +374,7 @@ const TYPE: Record<string, ActivityType> = {
   note: 'Notes',
   call: 'Calls Logged',
   follow_up: 'Tasks Activity',
+  follow_up_done: 'Tasks Activity',
   status_change: 'Status Changes',
 }
 
@@ -377,9 +394,21 @@ export async function loadLeadTimeline(projectId: string, leadId: string): Promi
     `/projects/${projectId}/leads/${leadId}?include=activities`,
   )
   const out: LeadTimeline = { activities: [], notes: [], calls: [], tasks: [] }
+  // When each follow-up was completed: a completion entry points at the follow-up it completes.
+  const doneAt = new Map<string, string>()
+  for (const a of detail.activities) {
+    if (a.type === 'follow_up_done' && a.ref_id)
+      doneAt.set(a.ref_id, localIso(new Date(a.created_at)))
+  }
   for (const a of detail.activities) {
     const when = localIso(new Date(a.created_at))
-    const task = a.type === 'follow_up' ? decodeTask(a.detail) : null
+    const decoded = a.type === 'follow_up' ? decodeTask(a.detail) : null
+    const task = decoded
+      ? {
+          title: decoded.title,
+          dueAt: a.follow_up_at ? localIso(new Date(a.follow_up_at)) : decoded.dueAt,
+        }
+      : null
     if (a.type === 'note') {
       out.notes.push({
         id: a.id,
@@ -408,6 +437,7 @@ export async function loadLeadTimeline(projectId: string, leadId: string): Promi
         entityId: leadId,
         title: task.title,
         dueAt: task.dueAt ?? when,
+        completedAt: doneAt.get(a.id),
         createdById: '',
         createdBy: a.actor_label,
       })
@@ -418,7 +448,10 @@ export async function loadLeadTimeline(projectId: string, leadId: string): Promi
       type: TYPE[a.type] ?? 'Profile Updates',
       actor: 'System',
       createdAt: a.created_at,
-      title: `${a.actor_label}: ${task ? task.title : a.detail}`,
+      title:
+        a.type === 'follow_up_done'
+          ? `${a.actor_label} completed: ${decodeTask(a.detail).title}`
+          : `${a.actor_label}: ${task ? task.title : a.detail}`,
       ...(task?.dueAt ? { chips: [`Due: ${task.dueAt.replace('T', ' ')}`] } : {}),
     })
   }

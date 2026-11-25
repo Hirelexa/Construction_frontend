@@ -1,10 +1,19 @@
-import { ArrowLeft, Building2, ClipboardList, FolderKanban, Settings2, Users } from 'lucide-react'
+import {
+  ArrowLeft,
+  Building2,
+  ClipboardList,
+  FolderKanban,
+  Palette,
+  Settings2,
+  Users,
+} from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { useSession } from '@shared/auth/session'
 import { ToastProvider } from '@shared/components'
 import CompanyMark from '@shared/branding/CompanyMark'
 import UserMenu from '@shared/layout/UserMenu'
 import { cn } from '@shared/utils/cn'
+import AppearancePage from './AppearancePage'
 import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
 import ProjectsPage from './ProjectsPage'
@@ -23,6 +32,13 @@ const NAV = [
   ],
   ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
+  // A personal preference for this device: anyone who can open Settings can choose a theme.
+  [
+    'Appearance',
+    '/admin/appearance',
+    Palette,
+    ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
+  ],
   // Anyone who administers the portal can see the logo; only `roles:manage` can change it.
   [
     'Organization',
@@ -103,6 +119,9 @@ export default function AdminModule() {
                 )}
                 {sections.some(([, to]) => to.endsWith('audit-log')) && (
                   <Route path="audit-log" element={<AuditLogPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('appearance')) && (
+                  <Route path="appearance" element={<AppearancePage />} />
                 )}
                 {sections.some(([, to]) => to.endsWith('organization')) && (
                   <>

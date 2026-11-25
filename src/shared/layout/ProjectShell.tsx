@@ -1,5 +1,5 @@
 import { useEffect, useState, type PropsWithChildren } from 'react'
-import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
+import { ChevronDown, Search } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useSession } from '../auth/session'
 import { MenuItem, Popover } from '../components'
@@ -8,9 +8,11 @@ import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
 import { railItems } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
+import NavIcon3D from './NavIcon3D'
+import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
 import UserMenu from './UserMenu'
-import Notifications from './Notifications'
+import { BAR_BUTTON } from './barStyles'
 
 /** Loads the organization's projects once, so the switcher lists what exists on the server. */
 function useLoadProjects(): void {
@@ -19,33 +21,12 @@ function useLoadProjects(): void {
   }, [])
 }
 
-const SIDEBAR_KEY = 'sidebar:expanded'
-
-/** Whether the sidebar shows its labels (wide screens). The choice is remembered between visits. */
-function useSidebarExpanded(): [boolean, () => void] {
-  const [expanded, setExpanded] = useState(() => {
-    try {
-      return window.localStorage.getItem(SIDEBAR_KEY) !== 'false'
-    } catch {
-      return true
-    }
-  })
-  const toggle = () =>
-    setExpanded((was) => {
-      try {
-        window.localStorage.setItem(SIDEBAR_KEY, String(!was))
-      } catch {
-        /* storage unavailable: the choice lasts until the page is closed */
-      }
-      return !was
-    })
-  return [expanded, toggle]
-}
-
-/** Page frame for every module: top bar, project switcher, search, and the sidebar. */
+/**
+ * Page frame for every module: a top bar with the project switcher, the main navigation as a row
+ * of pills, search, notifications and the account menu. The page sits under it on a soft wash.
+ */
 export default function ProjectShell({ children }: PropsWithChildren) {
   const { pathname } = useLocation()
-  const [expanded, toggleSidebar] = useSidebarExpanded()
   const project = useProject()
   const projects = useProjects()
   useLoadProjects()
@@ -65,145 +46,97 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   }, [])
 
   return (
-    <div className="min-h-screen bg-canvas font-sans">
-      <header className="sticky top-0 z-40 flex h-[58px] items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
-        <CompanyMark to="/dashboard" />
-        <span className="hidden h-[34px] w-px bg-line sm:block" />
-        <Popover
-          trigger={({ toggle }) => (
-            <button
-              type="button"
-              aria-label="Project switcher"
-              onClick={toggle}
-              className="flex items-center gap-2 rounded-control border border-line px-2 py-1 text-left"
-            >
-              <span className="flex h-[28px] w-[28px] items-center justify-center rounded-control bg-pale text-tag text-brand">
-                {project.name.slice(0, 2).toUpperCase()}
-              </span>
-              <span className="hidden sm:block">
-                <span className="block text-subheading leading-[16px]">{project.name}</span>
-                <span className="block text-tag font-normal text-foreground-muted">
-                  {project.subtitle}
-                </span>
-              </span>
-              <ChevronDown size={14} className="text-foreground-muted" />
-            </button>
-          )}
-        >
-          {(close) =>
-            projects.map((p) => (
-              <MenuItem key={p.id} onClick={() => (close(), setProject(p.id))}>
-                <span className="block">
-                  <span className="block text-body text-foreground-ink">{p.name}</span>
-                  <span className="block text-caption text-foreground-muted">{p.subtitle}</span>
-                </span>
-              </MenuItem>
-            ))
-          }
-        </Popover>
-        <div className="flex-1" />
-        <button
-          type="button"
-          onClick={() => setSearchOpen(true)}
-          aria-label="Search or jump to"
-          className="flex h-[38px] w-[38px] items-center gap-2 rounded-control border border-line px-[11px] text-foreground-muted hover:bg-hover sm:w-[300px]"
-        >
-          <Search size={15} className="shrink-0" />
-          <span className="hidden flex-1 text-left text-body sm:block">Search or jump to…</span>
-          <kbd className="hidden rounded border border-line px-[6px] py-[1px] text-tag sm:block">
-            Ctrl K
-          </kbd>
-        </button>
-        <Notifications projectId={project.id} />
-      </header>
-      <div className="flex">
-        <aside
-          className={cn(
-            'no-scroll sticky top-[58px] z-30 flex h-[calc(100vh-58px)] w-[64px] shrink-0 flex-col gap-1 overflow-y-auto',
-            'border-r border-white/5 bg-sidebar bg-[linear-gradient(180deg,#1a2656_0%,#16214e_45%,#0f1838_100%)] px-2 py-3',
-            expanded && 'md:w-[216px]',
-          )}
-        >
-          <div
-            className={cn(
-              'mb-1 hidden items-center justify-center md:flex',
-              expanded && 'md:justify-between',
-            )}
-          >
-            {expanded && (
-              <p
-                aria-hidden="true"
-                className="px-3 text-tag font-semibold tracking-[0.12em] text-sidebar-muted uppercase"
-              >
-                Menu
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label={expanded ? 'Hide sidebar' : 'Show sidebar'}
-              aria-expanded={expanded}
-              title={expanded ? 'Hide sidebar' : 'Show sidebar'}
-              className="flex h-[34px] w-[34px] items-center justify-center rounded-control text-sidebar-muted transition-colors hover:bg-white/10 hover:text-white"
-            >
-              {expanded ? (
-                <PanelLeftClose size={18} aria-hidden="true" />
-              ) : (
-                <PanelLeftOpen size={18} aria-hidden="true" />
-              )}
-            </button>
-          </div>
-          <nav aria-label="Main navigation" className="flex flex-col gap-1">
-            {rail.map((item) => {
-              const on = pathname.startsWith(item.match)
-              const Icon = item.icon
-              return (
-                <Link
-                  key={item.id}
-                  to={item.to}
-                  aria-label={item.label}
-                  title={item.label}
-                  aria-current={on ? 'page' : undefined}
-                  className={cn(
-                    'group relative flex w-full items-center justify-center gap-3 rounded-card px-3 py-[10px] text-[14px] font-medium transition-all duration-150',
-                    expanded && 'md:justify-start',
-                    on
-                      ? 'bg-sidebar-active text-white shadow-[0_8px_18px_-8px_rgba(65,105,226,0.9)]'
-                      : 'text-sidebar-text hover:bg-white/10 hover:text-white',
-                  )}
+    <div className="relative isolate min-h-screen bg-canvas font-sans">
+      <div
+        aria-hidden="true"
+        className="page-wash pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px]"
+      />
+      <header className="sticky top-0 z-40 border-b border-white/60 bg-canvas/70 backdrop-blur-xl">
+        <div className="mx-auto grid max-w-[1600px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <CompanyMark to="/dashboard" />
+            <Popover
+              trigger={({ toggle }) => (
+                <button
+                  type="button"
+                  aria-label="Project switcher"
+                  onClick={toggle}
+                  className="flex cursor-pointer items-center gap-2 rounded-full bg-white/70 py-1 pr-3 pl-1 text-left ring-1 ring-line transition-colors hover:bg-white"
                 >
-                  <Icon
-                    size={18}
-                    aria-hidden="true"
-                    className={cn(
-                      'shrink-0 transition-transform duration-150',
-                      !on && 'text-sidebar-muted group-hover:scale-110 group-hover:text-white',
-                    )}
-                  />
-                  <span className={cn('hidden truncate', expanded && 'md:inline')}>
-                    {item.label}
+                  <span className="flex h-[28px] w-[28px] items-center justify-center rounded-full bg-brand-dark text-tag text-white">
+                    {project.name.slice(0, 2).toUpperCase()}
                   </span>
-                  {on && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-1/2 -left-2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-white"
-                    />
-                  )}
-                </Link>
-              )
-            })}
-          </nav>
-          <div
-            className={cn(
-              'mt-auto flex justify-center border-t border-white/10 pt-3',
-              expanded && 'md:justify-start md:px-3',
-            )}
-          >
-            <UserMenu />
+                  <span className="hidden sm:block">
+                    <span className="block text-subheading leading-[16px]">{project.name}</span>
+                    <span className="block text-tag font-normal text-foreground-muted">
+                      {project.subtitle}
+                    </span>
+                  </span>
+                  <ChevronDown size={14} className="text-foreground-muted" />
+                </button>
+              )}
+            >
+              {(close) =>
+                projects.map((p) => (
+                  <MenuItem key={p.id} onClick={() => (close(), setProject(p.id))}>
+                    <span className="block">
+                      <span className="block text-body text-foreground-ink">{p.name}</span>
+                      <span className="block text-caption text-foreground-muted">{p.subtitle}</span>
+                    </span>
+                  </MenuItem>
+                ))
+              }
+            </Popover>
           </div>
-        </aside>
-        <main className="min-w-0 flex-1 px-4 pt-5 pb-8 sm:px-6 sm:pt-6 lg:px-8">{children}</main>
-      </div>
+
+          <nav
+            aria-label="Main navigation"
+            className="no-scroll order-last col-span-3 -mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:order-none lg:col-span-1 lg:mx-0 lg:justify-self-center lg:px-0"
+          >
+            <div className="inline-flex w-max gap-1 rounded-full bg-white/75 p-1 shadow-[0_4px_16px_-8px_rgb(16_40_34/0.25)] ring-1 ring-line">
+              {rail.map((item) => {
+                const on = pathname.startsWith(item.match)
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.to}
+                    aria-current={on ? 'page' : undefined}
+                    className={cn(
+                      'nav-link flex items-center gap-2 rounded-full py-[6px] pr-4 pl-[10px] text-body whitespace-nowrap transition-colors duration-150',
+                      on
+                        ? 'bg-surface font-semibold text-foreground-ink shadow-[0_6px_16px_-8px_rgb(0_0_0/0.4)] ring-1 ring-brand/25'
+                        : 'font-medium text-foreground-body hover:bg-white hover:text-foreground-ink',
+                    )}
+                  >
+                    <NavIcon3D id={item.id} />
+                    <span>{item.label}</span>
+                    {on && (
+                      <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full bg-brand" />
+                    )}
+                  </Link>
+                )
+              })}
+            </div>
+          </nav>
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search or jump to"
+              title="Search (Ctrl K)"
+              className={BAR_BUTTON}
+            >
+              <Search size={16} />
+            </button>
+            <Notifications projectId={project.id} />
+            <UserMenu variant="bar" />
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-[1600px] px-4 pt-5 pb-12 sm:px-6 sm:pt-6 lg:px-8">
+        {children}
+      </main>
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   )

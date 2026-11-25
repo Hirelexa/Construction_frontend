@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { FileText, Mail, Phone, Plus, Zap } from 'lucide-react'
+import { Check, FileText, Mail, Phone, Plus, Zap } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, Select, Tabs, useToast } from '@shared/components'
 import { CURRENT_USER_ID, INSIGHTS_ENABLED } from '../constants'
 import { fmtDateTime, fmtRupees } from '../format'
 import { userName } from '../services/activityService'
 import { fetchInsights, type Insights } from '../services/insightsService'
-import { changeVisitStatus, keptOnServer } from '../services/liveEntityService'
+import { changeVisitStatus, finishTask, keptOnServer } from '../services/liveEntityService'
 import { errorMessage } from '@shared/api/client'
 import { useDb } from '../store'
 import type { CallChannel, Lead, SiteVisitStatus } from '../types'
@@ -236,6 +236,7 @@ export function SiteVisitsTab({ leadId, onAdd }: { leadId: string; onAdd: () => 
 
 export function TasksTab({ leadId, onAdd }: { leadId: string; onAdd: () => void }) {
   const db = useDb()
+  const toast = useToast()
   const tasks = db.tasks.filter((t) => t.entityId === leadId)
   const add = (
     <Button variant="primary" onClick={onAdd}>
@@ -260,14 +261,28 @@ export function TasksTab({ leadId, onAdd }: { leadId: string; onAdd: () => void 
             className="flex items-center justify-between rounded-card border border-line p-3 text-body"
           >
             <span>
-              <span className="font-medium">{t.title}</span>
+              <span className={t.completedAt ? 'font-medium line-through' : 'font-medium'}>
+                {t.title}
+              </span>
               <span className="block text-caption text-foreground-muted">
                 Due {fmtDateTime(t.dueAt)}
+                {t.createdBy ? ` · ${t.createdBy}` : ''}
               </span>
             </span>
-            {t.createdBy && (
-              <span className="text-caption text-foreground-muted">{t.createdBy}</span>
-            )}
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                className="accent-brand"
+                checked={!!t.completedAt}
+                disabled={!!t.completedAt}
+                onChange={() =>
+                  void finishTask(CURRENT_USER_ID, t.id).catch((error: unknown) =>
+                    toast(errorMessage(error)),
+                  )
+                }
+              />
+              <Check size={12} /> Done
+            </label>
           </li>
         ))}
       </ul>

@@ -1,14 +1,32 @@
-import { LogOut, Settings, UserRound } from 'lucide-react'
+import { ChevronDown, LogOut, Settings, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useSession } from '../auth/session'
 import { useSignOut } from '../auth/useSignOut'
 import { Avatar, MenuItem, Popover } from '../components'
 
+/** The first letters of the first two words of a name: "Praveena K" -> "PK". */
+const initialsOf = (name: string): string =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('')
+
 /** Whoever holds one of these can open the Admin portal (Settings). */
 const ADMIN_PERMISSIONS = ['roles:manage', 'users:manage', 'users:invite', 'audit:view']
 
-/** Avatar button that opens the account menu (profile and sign out). Renders nothing when signed out. */
-export default function UserMenu({ size = 34 }: { size?: number }) {
+/**
+ * Opens the account menu (profile, settings, sign out). `avatar` is a round picture button; `bar` is
+ * the name and role on the top bar. Renders nothing when signed out.
+ */
+export default function UserMenu({
+  size = 34,
+  variant = 'avatar',
+}: {
+  size?: number
+  variant?: 'avatar' | 'bar'
+}) {
   const session = useSession()
   const navigate = useNavigate()
   const signOut = useSignOut()
@@ -16,19 +34,46 @@ export default function UserMenu({ size = 34 }: { size?: number }) {
   const canAdminister = session.permissions.some((p) => ADMIN_PERMISSIONS.includes(p))
   return (
     <Popover
-      placement="beside"
-      trigger={({ toggle, open }) => (
-        <button
-          type="button"
-          aria-label="Account menu"
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onClick={toggle}
-          className="flex rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        >
-          <Avatar name={session.name} size={size} className="bg-info-soft text-info" />
-        </button>
-      )}
+      placement={variant === 'bar' ? 'below' : 'beside'}
+      align="right"
+      className={variant === 'bar' ? 'w-[260px]' : undefined}
+      trigger={({ toggle, open }) =>
+        variant === 'bar' ? (
+          <button
+            type="button"
+            aria-label="Account menu"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={toggle}
+            className="flex h-[44px] cursor-pointer items-center gap-2 rounded-full bg-white/80 py-1 pr-2 pl-1 text-left shadow-[0_4px_14px_-8px_rgb(16_40_34/0.35)] ring-1 ring-brand/25 transition-colors hover:bg-white hover:ring-brand/50 md:pr-3"
+          >
+            <span
+              aria-hidden="true"
+              className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-brand text-tag font-semibold text-white"
+            >
+              {initialsOf(session.name)}
+            </span>
+            <span className="hidden leading-tight md:block">
+              <span className="block text-subheading">{session.name}</span>
+              <span className="block text-tag font-normal text-foreground-muted">
+                {session.roleLabel}
+              </span>
+            </span>
+            <ChevronDown size={14} className="hidden text-foreground-muted md:block" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-label="Account menu"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={toggle}
+            className="flex rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <Avatar name={session.name} size={size} className="bg-info-soft text-info" />
+          </button>
+        )
+      }
     >
       {(close) => (
         <div role="menu" aria-label="Account">

@@ -58,6 +58,22 @@ beforeEach(() => {
 const fill = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
+describe('the profile layout', () => {
+  it('uses two columns on a wide screen: account and password on the left, the rest on the right', async () => {
+    mockApi({ '/auth/sessions': { body: SESSIONS } })
+    renderProfile()
+    await screen.findByText('Where you are signed in')
+    const grid = document.querySelector('main [class*="lg:grid-cols-2"]')
+    expect(grid).not.toBeNull()
+    const [left, right] = Array.from(grid!.children) as HTMLElement[]
+    expect(within(left).getAllByText('Ada Admin').length).toBeGreaterThan(0)
+    expect(within(left).getByRole('heading', { name: 'Change password' })).toBeInTheDocument()
+    expect(within(right).getByText('Where you are signed in')).toBeInTheDocument()
+    expect(within(right).getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
+    expect(within(right).getByText('End your session on this device')).toBeInTheDocument()
+  })
+})
+
 describe('describing a device', () => {
   it('names the browser and system, never the raw string', () => {
     expect(describeDevice(CHROME_WINDOWS)).toBe('Chrome on Windows')

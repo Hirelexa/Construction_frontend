@@ -7,7 +7,7 @@ type ProgressBarProps = {
   label?: string
 }
 
-const tones = { brand: 'bg-brand', mint: 'bg-mint', navy: 'bg-navy' }
+const tones = { brand: 'bg-brand', mint: 'bg-mint', navy: 'bg-brand-dark' }
 
 /** Thin rounded progress bar; `value` is a percentage (0-100). */
 export default function ProgressBar({ value, tone = 'brand', className, label }: ProgressBarProps) {
