@@ -37,6 +37,9 @@ type ApiSummary = {
   ranking: string[]
   best: string | null
   worst: string | null
+  previous_from?: string | null
+  previous_to?: string | null
+  previous?: ApiMetrics | null
 }
 type ApiSpend = {
   id: string
@@ -140,6 +143,119 @@ export async function loadSummary(projectId: string, from: string, to: string): 
     ranking: s.ranking,
     best: s.best,
     worst: s.worst,
+  }
+}
+
+/** One channel's numbers over a period (or one campaign's, or one month's). */
+export type Metrics = {
+  leads: number
+  qualified: number
+  visits: number
+  booked: number
+  junk: number
+  spend: number
+  perLead: number | null
+  perQualified: number | null
+  perVisit: number | null
+  perBooking: number | null
+  /** A share from 0 to 1, or null when there are no leads. */
+  visitRate: number | null
+}
+
+const toMetrics = (m: ApiMetrics): Metrics => ({
+  leads: m.leads,
+  qualified: m.qualified_leads,
+  visits: m.site_visit_leads,
+  booked: m.booked_leads,
+  junk: m.junk_leads,
+  spend: Number(m.spend),
+  perLead: num(m.cost_per_lead),
+  perQualified: num(m.cost_per_qualified_lead),
+  perVisit: num(m.cost_per_site_visit),
+  perBooking: num(m.cost_per_booking),
+  visitRate: num(m.visit_rate),
+})
+
+/** A campaign's or a month's share of one channel. `key` is the campaign name or `YYYY-MM`. */
+export type Breakdown = { key: string; label: string; metrics: Metrics }
+
+export type ChannelDetail = {
+  /** The channel itself: its name, kind, state and whether it is switched on. */
+  row: Row
+  from: string
+  /** Exclusive: the day after the last day shown. */
+  to: string
+  metrics: Metrics
+  /** The period just before this one, the same length; null when the server did not send it. */
+  previous: Metrics | null
+  campaigns: Breakdown[]
+  /** The last six calendar months, oldest first, with the empty months filled in. */
+  months: Breakdown[]
+}
+
+/** The `YYYY-MM` keys of the six calendar months ending with the one that holds `now`. */
+export function lastSixMonths(now = new Date()): string[] {
+  return Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1)
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
+  })
+}
+
+const EMPTY: ApiMetrics = {
+  leads: 0,
+  junk_leads: 0,
+  qualified_leads: 0,
+  site_visit_leads: 0,
+  converted_leads: 0,
+  booked_leads: 0,
+  spend: '0',
+  cost_per_lead: null,
+  cost_per_qualified_lead: null,
+  cost_per_site_visit: null,
+  cost_per_booking: null,
+  visit_rate: null,
+}
+
+/**
+ * Everything the channel's own page shows: the headline numbers against the period before, the
+ * split by campaign, and the last six months. All three come from the same summary endpoint,
+ * narrowed to this channel, so they agree with the cards on the Marketing page.
+ * Resolves to null when the project has no such channel.
+ */
+export async function loadChannel(
+  projectId: string,
+  sourceId: string,
+  from: string,
+  to: string,
+  now = new Date(),
+): Promise<ChannelDetail | null> {
+  const url = (params: Record<string, string>) =>
+    `/projects/${projectId}/marketing/summary?${new URLSearchParams({ ...params, source_id: sourceId })}`
+  const keys = lastSixMonths(now)
+  const [head, byCampaign, byMonth] = await Promise.all([
+    authedFetch<ApiSummary>(url({ from, to, compare: 'previous' })),
+    authedFetch<ApiSummary>(url({ from, to, group_by: 'campaign' })),
+    authedFetch<ApiSummary>(
+      url({ from: `${keys[0]}-01`, to: rangeDates('month', now).to, group_by: 'month' }),
+    ),
+  ])
+  const own = head.rows.find((r) => r.key === sourceId)
+  if (!own) return null
+  const months = new Map(byMonth.rows.map((r) => [r.key ?? '', r]))
+  return {
+    row: toRow(own),
+    from: head.date_from,
+    to: head.date_to,
+    metrics: toMetrics(own),
+    previous: head.previous ? toMetrics(head.previous) : null,
+    campaigns: byCampaign.rows
+      .map((r) => ({ key: r.key ?? '', label: r.label, metrics: toMetrics(r) }))
+      .sort((a, b) => b.metrics.leads - a.metrics.leads || b.metrics.spend - a.metrics.spend),
+    months: keys.map((key) => ({
+      key,
+      label: key,
+      metrics: toMetrics(months.get(key) ?? { ...EMPTY }),
+    })),
   }
 }
 

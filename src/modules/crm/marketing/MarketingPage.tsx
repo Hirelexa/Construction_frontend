@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Calendar,
   Download,
   Image as ImageIcon,
   Link2,
   Megaphone,
-  Paperclip,
   Plus,
   Sparkles,
 } from 'lucide-react'
@@ -20,7 +20,6 @@ import {
   Segmented,
   Tabs,
   useToast,
-  type BadgeTone,
 } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
@@ -44,20 +43,31 @@ import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import { GROUPS, kindOfRow } from './groups'
 import LeadsTab from './LeadsTab'
 import ChannelChart from './ChannelChart'
+import SpendEntries from './SpendEntries'
+import { STATE_TONE } from './ui'
 
-const STATE_TONE: Record<string, BadgeTone> = {
-  Connected: 'success',
-  'Built in': 'info',
-  Manual: 'neutral',
-  'Not connected': 'outline',
-}
-const ORIGIN_LABEL = { manual: 'Manual', invoice: 'Invoice', synced: 'Synced' } as const
-
-function ChannelCard({ s, max }: { s: Row; max: number }) {
+function ChannelCard({ s, max, range }: { s: Row; max: number; range: RangeKey }) {
   return (
-    <Card className="flex flex-col gap-2">
+    <Card
+      className={cn(
+        'relative flex flex-col gap-2',
+        s.key && 'transition-colors focus-within:border-brand hover:border-brand',
+      )}
+    >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="truncate text-subheading">{s.label}</h3>
+        <h3 className="truncate text-subheading">
+          {s.key ? (
+            // The whole card is the click target: the link's ::after covers it.
+            <Link
+              to={`/marketing/channels/${s.key}?range=${range}`}
+              className="outline-none after:absolute after:inset-0 after:rounded-card"
+            >
+              {s.label}
+            </Link>
+          ) : (
+            s.label
+          )}
+        </h3>
         {s.state && <Badge tone={STATE_TONE[s.state] ?? 'neutral'}>{s.state}</Badge>}
       </div>
       <div>
@@ -134,7 +144,10 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
   const d = useDataset() // only used to group channels into Physical / Digital / Partners
   const [tab, setTab] = useState<'overview' | 'leads'>('overview')
   const canSpend = useCan('marketing:spend')
-  const [range, setRange] = useState<RangeKey>('month')
+  const [params] = useSearchParams()
+  const [range, setRange] = useState<RangeKey>(
+    params.get('range') === 'quarter' ? 'quarter' : 'month',
+  )
   const [spendFilter, setSpendFilter] = useState<string>('all')
   const [addSpend, setAddSpend] = useState(false)
   const [voiding, setVoiding] = useState<SpendItem | null>(null)
@@ -290,42 +303,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
           </div>
 
           <section className="flex flex-col gap-5" aria-label="Channels">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-card bg-navy p-card text-white">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-subheading">All channels</h3>
-                  <span className="rounded-full bg-white/15 px-2 py-[2px] text-tag">
-                    {range === 'month' ? 'This month' : 'Quarter'}
-                  </span>
-                </div>
-                <div className="mt-2">
-                  <span className="text-[28px] leading-[32px] font-semibold">
-                    {summary.total.leads}
-                  </span>{' '}
-                  <span className="text-caption text-white/70">leads</span>
-                </div>
-                <div className="mt-2 h-[8px] rounded-full bg-white/20">
-                  <div className="h-full w-full rounded-full bg-brand" />
-                </div>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-caption">
-                  <div>
-                    <div className="text-white/60">Spend</div>
-                    <div className="text-subheading">{inr(summary.total.spend)}</div>
-                  </div>
-                  <div>
-                    <div className="text-white/60">Per lead</div>
-                    <div className="text-subheading">
-                      {summary.total.perLead !== null ? inr(summary.total.perLead) : '—'}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-white/60">Bookings</div>
-                    <div className="text-subheading">{summary.total.booked}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             {GROUPS.map((g) => {
               const inGroup = rows.filter((r) => r.key && kindOfRow(r, d.channels) === g.kind)
               if (inGroup.length === 0) return null
@@ -339,7 +316,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                   </h2>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     {inGroup.map((s) => (
-                      <ChannelCard key={s.key} s={s} max={max} />
+                      <ChannelCard key={s.key} s={s} max={max} range={range} />
                     ))}
                   </div>
                 </section>
@@ -352,7 +329,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                   {rows
                     .filter((r) => !r.key)
                     .map((s) => (
-                      <ChannelCard key="none" s={s} max={max} />
+                      <ChannelCard key="none" s={s} max={max} range={range} />
                     ))}
                 </div>
               </section>
@@ -491,53 +468,12 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                 {errorMessage(first.error)}
               </p>
             ) : (
-              <ul
-                className={cn('mt-3 flex flex-col gap-3', first.loading && 'opacity-60')}
-                aria-busy={first.loading}
-              >
-                {spendRows.map((s) => (
-                  <li key={s.id} className={cn('flex items-start gap-3', s.voided && 'opacity-60')}>
-                    <span
-                      className={cn(
-                        'mt-[6px] h-[8px] w-[8px] shrink-0 rounded-full',
-                        s.voided ? 'bg-line-input' : 'bg-peach',
-                      )}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-subheading">{s.source}</div>
-                      <div className="truncate text-caption text-foreground-muted">
-                        {fmtDay(s.date)} · {s.campaign ?? 'No campaign'}
-                      </div>
-                      {s.voided && (
-                        <div className="text-caption text-foreground-muted">
-                          Voided: {s.voidReason}
-                        </div>
-                      )}
-                    </div>
-                    <div className="text-right">
-                      <div className={cn('text-subheading', s.voided && 'line-through')}>
-                        {inr(s.amount)}
-                      </div>
-                      <div className="flex items-center justify-end gap-1 text-caption text-foreground-muted">
-                        {s.files > 0 && <Paperclip size={11} aria-label={`${s.files} files`} />}
-                        {s.voided ? 'Voided' : ORIGIN_LABEL[s.origin]}
-                      </div>
-                      {canSpend && !s.voided && (
-                        <button
-                          type="button"
-                          className="text-caption text-brand"
-                          onClick={() => setVoiding(s)}
-                        >
-                          Void
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-                {spendRows.length === 0 && !first.loading && (
-                  <li className="text-body text-foreground-muted">No spend in this range.</li>
-                )}
-              </ul>
+              <SpendEntries
+                rows={spendRows}
+                loading={first.loading}
+                canVoid={canSpend}
+                onVoid={setVoiding}
+              />
             )}
             {nextCursor && (
               <Button className="mt-3" onClick={() => void loadMore()}>

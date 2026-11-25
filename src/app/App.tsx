@@ -9,6 +9,7 @@ import {
   DashboardPage,
   FinanceModule,
   InventoryPage,
+  ChannelDetailPage,
   MarketingPage,
   OwnersModule,
   SalesModule,
@@ -49,6 +50,7 @@ function ProjectApp() {
           <Route path="/setup" element={<SetupPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/marketing" element={<MarketingPage />} />
+          <Route path="/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
           <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/finance/*" element={<FinanceModule />} />
           <Route path="/owners/*" element={<OwnersModule />} />
