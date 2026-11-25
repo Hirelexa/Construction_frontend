@@ -176,7 +176,7 @@ const toMetrics = (m: ApiMetrics): Metrics => ({
   visitRate: num(m.visit_rate),
 })
 
-/** A campaign's or a month's share of one channel. `key` is the campaign name or `YYYY-MM`. */
+/** A campaign's share of one channel. `key` is the campaign name. */
 export type Breakdown = { key: string; label: string; metrics: Metrics }
 
 export type ChannelDetail = {
@@ -189,37 +189,12 @@ export type ChannelDetail = {
   /** The period just before this one, the same length; null when the server did not send it. */
   previous: Metrics | null
   campaigns: Breakdown[]
-  /** The last six calendar months, oldest first, with the empty months filled in. */
-  months: Breakdown[]
-}
-
-/** The `YYYY-MM` keys of the six calendar months ending with the one that holds `now`. */
-export function lastSixMonths(now = new Date()): string[] {
-  return Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1)
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
-  })
-}
-
-const EMPTY: ApiMetrics = {
-  leads: 0,
-  junk_leads: 0,
-  qualified_leads: 0,
-  site_visit_leads: 0,
-  converted_leads: 0,
-  booked_leads: 0,
-  spend: '0',
-  cost_per_lead: null,
-  cost_per_qualified_lead: null,
-  cost_per_site_visit: null,
-  cost_per_booking: null,
-  visit_rate: null,
 }
 
 /**
- * Everything the channel's own page shows: the headline numbers against the period before, the
- * split by campaign, and the last six months. All three come from the same summary endpoint,
- * narrowed to this channel, so they agree with the cards on the Marketing page.
+ * Everything the channel's own page shows: the headline numbers against the period before, and the
+ * split by campaign. Both come from the same summary endpoint, narrowed to this channel, so they
+ * agree with the cards on the Marketing page.
  * Resolves to null when the project has no such channel.
  */
 export async function loadChannel(
@@ -227,21 +202,15 @@ export async function loadChannel(
   sourceId: string,
   from: string,
   to: string,
-  now = new Date(),
 ): Promise<ChannelDetail | null> {
   const url = (params: Record<string, string>) =>
     `/projects/${projectId}/marketing/summary?${new URLSearchParams({ ...params, source_id: sourceId })}`
-  const keys = lastSixMonths(now)
-  const [head, byCampaign, byMonth] = await Promise.all([
+  const [head, byCampaign] = await Promise.all([
     authedFetch<ApiSummary>(url({ from, to, compare: 'previous' })),
     authedFetch<ApiSummary>(url({ from, to, group_by: 'campaign' })),
-    authedFetch<ApiSummary>(
-      url({ from: `${keys[0]}-01`, to: rangeDates('month', now).to, group_by: 'month' }),
-    ),
   ])
   const own = head.rows.find((r) => r.key === sourceId)
   if (!own) return null
-  const months = new Map(byMonth.rows.map((r) => [r.key ?? '', r]))
   return {
     row: toRow(own),
     from: head.date_from,
@@ -251,11 +220,6 @@ export async function loadChannel(
     campaigns: byCampaign.rows
       .map((r) => ({ key: r.key ?? '', label: r.label, metrics: toMetrics(r) }))
       .sort((a, b) => b.metrics.leads - a.metrics.leads || b.metrics.spend - a.metrics.spend),
-    months: keys.map((key) => ({
-      key,
-      label: key,
-      metrics: toMetrics(months.get(key) ?? { ...EMPTY }),
-    })),
   }
 }
 

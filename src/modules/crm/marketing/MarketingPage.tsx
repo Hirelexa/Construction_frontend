@@ -18,7 +18,6 @@ import {
   PageHeader,
   ProgressBar,
   Segmented,
-  Tabs,
   useToast,
 } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
@@ -40,7 +39,6 @@ import {
 } from './api'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import { GROUPS, kindOfRow } from './groups'
-import LeadsTab from './LeadsTab'
 import ChannelChart from './ChannelChart'
 import SpendEntries from './SpendEntries'
 import { STATE_TONE } from './ui'
@@ -140,7 +138,6 @@ function Loader({ name }: { name: string }) {
 
 function MarketingView({ projectId, name }: { projectId: string; name: string }) {
   const toast = useToast()
-  const [tab, setTab] = useState<'overview' | 'leads'>('overview')
   const canSpend = useCan('marketing:spend')
   const [params, setParams] = useSearchParams()
   const [range, setRange] = useState<RangeKey>(
@@ -243,25 +240,12 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         }
       />
 
-      <Tabs
-        variant="line"
-        label="Marketing sections"
-        items={[
-          { id: 'overview', label: 'Overview' },
-          { id: 'leads', label: 'Leads' },
-        ]}
-        active={tab}
-        onChange={(id) => setTab(id as 'overview' | 'leads')}
-      />
-
-      {tab === 'leads' && <LeadsTab summaryRows={summary?.rows} />}
-
-      {tab === 'overview' && summaryAsync.error ? (
+      {summaryAsync.error ? (
         <EmptyState
           title="Could not load marketing"
           description={errorMessage(summaryAsync.error)}
         />
-      ) : tab !== 'overview' ? null : !summary ? (
+      ) : !summary ? (
         <Card>
           <p role="status" className="text-body text-foreground-muted">
             Loading channels…
@@ -336,155 +320,147 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         </>
       )}
 
-      {tab === 'overview' && (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <Card>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-eyebrow uppercase text-foreground-muted">Source results</div>
-                <h2 className="text-heading">How each source is doing</h2>
-                <div className="text-caption text-foreground-muted" aria-live="polite">
-                  {range === 'month' ? 'This month' : 'This quarter'}
-                  {summary
-                    ? ` · ${fmtDay(summary.from)} – ${fmtDay(addDays(summary.to, -1))} ${summary.to.slice(0, 4)}`
-                    : ''}
-                  {summary && summaryAsync.loading ? ' · Updating…' : ''}
-                </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Card>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="text-eyebrow uppercase text-foreground-muted">Source results</div>
+              <h2 className="text-heading">How each source is doing</h2>
+              <div className="text-caption text-foreground-muted" aria-live="polite">
+                {range === 'month' ? 'This month' : 'This quarter'}
+                {summary
+                  ? ` · ${fmtDay(summary.from)} – ${fmtDay(addDays(summary.to, -1))} ${summary.to.slice(0, 4)}`
+                  : ''}
+                {summary && summaryAsync.loading ? ' · Updating…' : ''}
               </div>
-              <Segmented
-                label="Period"
-                value={range}
-                onChange={(next) => {
-                  setRange(next)
-                  // The period is in the address, so a refresh or a shared link keeps it.
-                  setParams({ range: next }, { replace: true })
-                }}
-                options={[
-                  { id: 'month', label: 'This month' },
-                  { id: 'quarter', label: 'Quarter' },
-                ]}
-              />
             </div>
-            <ChannelChart rows={rows} busy={summaryAsync.loading} ready={Boolean(summary)} />
-            <div className="mt-4 thin-scroll overflow-x-auto">
-              <table className="w-full min-w-[480px] text-left text-body">
-                <thead>
-                  <tr className="text-label uppercase text-foreground-muted">
-                    {['Channel', 'Cost per lead', 'Visit rate', 'Cost per booking', 'Verdict'].map(
-                      (h) => (
-                        <th key={h} className="border-b border-line px-2 py-2 font-medium">
-                          {h}
-                        </th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {ranked.map((s, i) => {
-                    const scale = i < ranked.length / 2 && (s.visitRate ?? 0) >= 0.15
-                    return (
-                      <tr key={s.key} className="border-b border-line">
-                        <td className="px-2 py-2 font-semibold">{s.label}</td>
-                        <td className="px-2 py-2">
-                          {s.noLeadsYet
-                            ? 'No leads yet'
-                            : s.perLead !== null
-                              ? inr(s.perLead)
-                              : '—'}
-                        </td>
-                        <td className="px-2 py-2">
-                          {s.visitRate !== null ? `${Math.round(s.visitRate * 100)}%` : '—'}
-                        </td>
-                        <td className="px-2 py-2">
-                          {s.perBooking !== null ? inr(s.perBooking) : '—'}
-                        </td>
-                        <td className="px-2 py-2">
-                          {s.noLeadsYet ? (
-                            <Badge tone="danger">Spent, no leads</Badge>
-                          ) : s.lowVolume ? (
-                            <Badge tone="neutral">Too early</Badge>
-                          ) : (
-                            <Badge tone={scale ? 'success' : 'warning'}>
-                              {scale ? 'Scale up' : 'Fix or cut'}
-                            </Badge>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+            <Segmented
+              label="Period"
+              value={range}
+              onChange={(next) => {
+                setRange(next)
+                // The period is in the address, so a refresh or a shared link keeps it.
+                setParams({ range: next }, { replace: true })
+              }}
+              options={[
+                { id: 'month', label: 'This month' },
+                { id: 'quarter', label: 'Quarter' },
+              ]}
+            />
+          </div>
+          <ChannelChart rows={rows} busy={summaryAsync.loading} ready={Boolean(summary)} />
+          <div className="mt-4 thin-scroll overflow-x-auto">
+            <table className="w-full min-w-[480px] text-left text-body">
+              <thead>
+                <tr className="text-label uppercase text-foreground-muted">
+                  {['Channel', 'Cost per lead', 'Visit rate', 'Cost per booking', 'Verdict'].map(
+                    (h) => (
+                      <th key={h} className="border-b border-line px-2 py-2 font-medium">
+                        {h}
+                      </th>
+                    ),
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {ranked.map((s, i) => {
+                  const scale = i < ranked.length / 2 && (s.visitRate ?? 0) >= 0.15
+                  return (
+                    <tr key={s.key} className="border-b border-line">
+                      <td className="px-2 py-2 font-semibold">{s.label}</td>
+                      <td className="px-2 py-2">
+                        {s.noLeadsYet ? 'No leads yet' : s.perLead !== null ? inr(s.perLead) : '—'}
+                      </td>
+                      <td className="px-2 py-2">
+                        {s.visitRate !== null ? `${Math.round(s.visitRate * 100)}%` : '—'}
+                      </td>
+                      <td className="px-2 py-2">
+                        {s.perBooking !== null ? inr(s.perBooking) : '—'}
+                      </td>
+                      <td className="px-2 py-2">
+                        {s.noLeadsYet ? (
+                          <Badge tone="danger">Spent, no leads</Badge>
+                        ) : s.lowVolume ? (
+                          <Badge tone="neutral">Too early</Badge>
+                        ) : (
+                          <Badge tone={scale ? 'success' : 'warning'}>
+                            {scale ? 'Scale up' : 'Fix or cut'}
+                          </Badge>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
 
-          <Card>
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="text-eyebrow uppercase text-foreground-muted">Money out</div>
-                <h2 className="text-heading">Spend log</h2>
-                {first.data && (
-                  <div className="text-caption text-foreground-muted">
-                    {first.data.count} entries · {inr(first.data.total)}
-                  </div>
-                )}
-              </div>
-              <div className="flex gap-1">
-                <Button
-                  className="h-[30px] px-[10px] text-caption"
-                  aria-label="Export spend"
-                  onClick={() =>
-                    void exportSpend(projectId, filter).catch((e: unknown) =>
-                      toast(errorMessage(e)),
-                    )
-                  }
-                >
-                  <Download size={12} />
-                </Button>
-                <Button
-                  className="h-[30px] px-[10px] text-caption"
-                  disabled={!canSpend || channels.length === 0}
-                  onClick={() => setAddSpend(true)}
-                >
-                  <Plus size={12} className="mr-1" /> Add
-                </Button>
-              </div>
+        <Card>
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="text-eyebrow uppercase text-foreground-muted">Money out</div>
+              <h2 className="text-heading">Spend log</h2>
+              {first.data && (
+                <div className="text-caption text-foreground-muted">
+                  {first.data.count} entries · {inr(first.data.total)}
+                </div>
+              )}
             </div>
-            <div className="mt-2 flex flex-wrap gap-1">
-              <Chip active={spendFilter === 'all'} onClick={() => setSpendFilter('all')}>
-                All
-              </Chip>
-              {rows
-                .filter((r) => r.key && r.spend > 0)
-                .map((r) => (
-                  <Chip
-                    key={r.key}
-                    active={spendFilter === r.key}
-                    onClick={() => setSpendFilter(r.key as string)}
-                  >
-                    {r.label}
-                  </Chip>
-                ))}
-            </div>
-            {first.error ? (
-              <p role="alert" className="mt-3 text-body text-danger">
-                {errorMessage(first.error)}
-              </p>
-            ) : (
-              <SpendEntries
-                rows={spendRows}
-                loading={first.loading}
-                canVoid={canSpend}
-                onVoid={setVoiding}
-              />
-            )}
-            {nextCursor && (
-              <Button className="mt-3" onClick={() => void loadMore()}>
-                Show more
+            <div className="flex gap-1">
+              <Button
+                className="h-[30px] px-[10px] text-caption"
+                aria-label="Export spend"
+                onClick={() =>
+                  void exportSpend(projectId, filter).catch((e: unknown) => toast(errorMessage(e)))
+                }
+              >
+                <Download size={12} />
               </Button>
-            )}
-          </Card>
-        </div>
-      )}
+              <Button
+                className="h-[30px] px-[10px] text-caption"
+                disabled={!canSpend || channels.length === 0}
+                onClick={() => setAddSpend(true)}
+              >
+                <Plus size={12} className="mr-1" /> Add
+              </Button>
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1">
+            <Chip active={spendFilter === 'all'} onClick={() => setSpendFilter('all')}>
+              All
+            </Chip>
+            {rows
+              .filter((r) => r.key && r.spend > 0)
+              .map((r) => (
+                <Chip
+                  key={r.key}
+                  active={spendFilter === r.key}
+                  onClick={() => setSpendFilter(r.key as string)}
+                >
+                  {r.label}
+                </Chip>
+              ))}
+          </div>
+          {first.error ? (
+            <p role="alert" className="mt-3 text-body text-danger">
+              {errorMessage(first.error)}
+            </p>
+          ) : (
+            <SpendEntries
+              rows={spendRows}
+              loading={first.loading}
+              canVoid={canSpend}
+              onVoid={setVoiding}
+            />
+          )}
+          {nextCursor && (
+            <Button className="mt-3" onClick={() => void loadMore()}>
+              Show more
+            </Button>
+          )}
+        </Card>
+      </div>
 
       <AddSpendDrawer
         open={addSpend}

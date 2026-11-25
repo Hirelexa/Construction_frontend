@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { ArrowLeft, Calendar, Download, Plus } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -7,7 +7,6 @@ import {
   Card,
   EmptyState,
   PageHeader,
-  ProgressBar,
   Segmented,
   useToast,
 } from '@shared/components'
@@ -15,13 +14,8 @@ import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
-import { useDataset } from '@shared/data/store'
 import { useProject } from '@shared/project/project'
 import { addDays, fmtDay, inr } from '@shared/utils/format'
-import { fmtDateTime } from '../sales/format'
-import { useLiveLeads } from '../sales/liveLeads'
-import { listLeadRows } from '../sales/services/leadService'
-import { useDb } from '../sales/store'
 import {
   exportSpend,
   loadChannel,
@@ -29,20 +23,15 @@ import {
   rangeDates,
   type Breakdown,
   type ChannelDetail,
-  type Metrics,
   type RangeKey,
   type SpendFilter,
   type SpendItem,
 } from './api'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
-import { channelOfLead, GROUPS, kindOfRow } from './groups'
+import ChannelLeads from './ChannelLeads'
+import { GROUPS, kindOfRow } from './groups'
 import SpendEntries from './SpendEntries'
 import { STATE_TONE } from './ui'
-
-const RECENT_LEADS = 10
-
-const pct = (part: number, whole: number): string =>
-  whole ? `${Math.round((part / whole) * 100)}%` : '—'
 
 /** "+3 vs last month", "same as last month" or nothing when there is no earlier period to compare. */
 function versus(
@@ -56,11 +45,6 @@ function versus(
   if (diff === 0) return `Same as ${period}`
   const size = money ? inr(Math.abs(diff)) : String(Math.abs(diff))
   return `${diff > 0 ? '+' : '−'}${size} vs ${period}`
-}
-
-const monthLabel = (key: string): string => {
-  const [year, month] = key.split('-').map(Number)
-  return new Date(year, month - 1, 1).toLocaleString('en-IN', { month: 'short', year: 'numeric' })
 }
 
 function Stat({
@@ -88,46 +72,6 @@ function Stat({
 }
 
 const money = (value: number | null): string => (value === null ? '—' : inr(value))
-
-function Funnel({ m }: { m: Metrics }) {
-  const steps = [
-    { label: 'Leads', n: m.leads },
-    { label: 'Qualified', n: m.qualified },
-    { label: 'Site visits', n: m.visits },
-    { label: 'Booked', n: m.booked },
-  ]
-  return (
-    <Card>
-      <div className="text-eyebrow uppercase text-foreground-muted">Funnel</div>
-      <h2 className="text-heading">From lead to booking</h2>
-      <ul className="mt-3 flex flex-col gap-3" aria-label="Funnel">
-        {steps.map((step) => (
-          <li key={step.label}>
-            <div className="flex items-baseline justify-between text-body">
-              <span>{step.label}</span>
-              <span>
-                <span className="text-subheading">{step.n}</span>{' '}
-                <span className="text-caption text-foreground-muted">
-                  {pct(step.n, m.leads)} of leads
-                </span>
-              </span>
-            </div>
-            <ProgressBar
-              value={m.leads ? (step.n / m.leads) * 100 : 0}
-              label={step.label}
-              className="mt-1"
-            />
-          </li>
-        ))}
-      </ul>
-      {m.junk > 0 && (
-        <p className="mt-3 text-caption text-foreground-muted">
-          {m.junk} {m.junk === 1 ? 'lead was' : 'leads were'} marked junk or invalid.
-        </p>
-      )}
-    </Card>
-  )
-}
 
 function Campaigns({ rows }: { rows: Breakdown[] }) {
   return (
@@ -161,80 +105,6 @@ function Campaigns({ rows }: { rows: Breakdown[] }) {
             </tbody>
           </table>
         </div>
-      )}
-    </Card>
-  )
-}
-
-function Months({ rows }: { rows: Breakdown[] }) {
-  const most = Math.max(1, ...rows.map((r) => r.metrics.leads))
-  return (
-    <Card>
-      <div className="text-eyebrow uppercase text-foreground-muted">Trend</div>
-      <h2 className="text-heading">Last six months</h2>
-      <ul className="mt-3 flex flex-col gap-3" aria-label="Last six months">
-        {rows.map((r) => (
-          <li key={r.key} className="grid grid-cols-[72px_1fr_auto] items-center gap-3">
-            <span className="text-caption text-foreground-muted">{monthLabel(r.key)}</span>
-            <ProgressBar
-              value={(r.metrics.leads / most) * 100}
-              label={`${monthLabel(r.key)} leads`}
-            />
-            <span className="text-right text-caption">
-              <span className="text-subheading">{r.metrics.leads}</span> leads ·{' '}
-              {r.metrics.spend ? inr(r.metrics.spend) : 'no spend'}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  )
-}
-
-/** The channel's most recent leads, from the same list Sales shows. */
-function RecentLeads({ name }: { name: string }) {
-  const d = useDataset()
-  useLiveLeads() // loads this project's real leads into the Sales store
-  const db = useDb()
-  const mine = useMemo(
-    () =>
-      listLeadRows(db)
-        .filter((l) => channelOfLead(l, d.channels).name === name)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [db, d.channels, name],
-  )
-  return (
-    <Card>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="text-eyebrow uppercase text-foreground-muted">Leads</div>
-          <h2 className="text-heading">Recent leads from {name}</h2>
-          <div className="text-caption text-foreground-muted">
-            {mine.length} in all · newest {Math.min(mine.length, RECENT_LEADS)} shown
-          </div>
-        </div>
-        <Link to="/sales/leads">
-          <Button>Open in Sales</Button>
-        </Link>
-      </div>
-      {mine.length === 0 ? (
-        <p className="mt-3 text-body text-foreground-muted">No leads from this channel yet.</p>
-      ) : (
-        <ul className="mt-3 flex flex-col divide-y divide-line" aria-label="Recent leads">
-          {mine.slice(0, RECENT_LEADS).map((l) => (
-            <li key={l.id} className="flex items-center gap-3 py-2">
-              <div className="min-w-0 flex-1">
-                <Link to={`/sales/leads/${l.id}`} className="text-subheading text-brand">
-                  {l.name}
-                </Link>
-                <div className="truncate text-caption text-foreground-muted">
-                  {l.campaign || 'No campaign'} · {fmtDateTime(l.createdAt)}
-                </div>
-              </div>
-              <Badge tone="neutral">{l.status}</Badge>
-            </li>
-          ))}
-        </ul>
       )}
     </Card>
   )
@@ -444,14 +314,9 @@ function ChannelView({ projectId, initialRange }: { projectId: string; initialRa
         />
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Funnel m={m} />
-        <Months rows={detail.months} />
-      </div>
-
       <Campaigns rows={detail.campaigns} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4">
         <Card>
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -492,8 +357,9 @@ function ChannelView({ projectId, initialRange }: { projectId: string; initialRa
             </Button>
           )}
         </Card>
-        <RecentLeads name={row.label} />
       </div>
+
+      <ChannelLeads channel={row.label} />
 
       <AddSpendDrawer
         open={addSpend}

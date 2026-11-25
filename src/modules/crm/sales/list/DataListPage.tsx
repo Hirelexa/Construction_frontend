@@ -36,6 +36,10 @@ type DataListPageProps<T> = {
   headerActions?: ReactNode
   /** replaces the table + pagination (e.g. kanban board) */
   board?: (rows: T[]) => ReactNode
+  /** The list sits inside another page: its title is a section heading, not the page's h1. */
+  embedded?: boolean
+  /** Where the chosen columns and tabs are remembered; defaults to the entity (one list per entity). */
+  storageKey?: string
 }
 
 function parseFilters(raw: string | null): FilterState {
@@ -59,6 +63,8 @@ export default function DataListPage<T>({
   bulkActions,
   headerActions,
   board,
+  embedded = false,
+  storageKey,
 }: DataListPageProps<T>) {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
@@ -68,12 +74,13 @@ export default function DataListPage<T>({
   const filterState = useMemo(() => parseFilters(params.get('filters')), [params])
 
   const defaultCols = columns.filter((c) => c.defaultVisible !== false).map((c) => c.id)
-  const [visible, setVisible] = usePersistentState<string[]>(`sales:cols:${entity}`, defaultCols)
+  const scope = storageKey ?? entity
+  const [visible, setVisible] = usePersistentState<string[]>(`sales:cols:${scope}`, defaultCols)
   const [customTabs, setCustomTabs] = usePersistentState<CustomTab[]>(
-    `sales:customTabs:${entity}`,
+    `sales:customTabs:${scope}`,
     [],
   )
-  const [hiddenTabs, setHiddenTabs] = usePersistentState<string[]>(`sales:hiddenTabs:${entity}`, [])
+  const [hiddenTabs, setHiddenTabs] = usePersistentState<string[]>(`sales:hiddenTabs:${scope}`, [])
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)
@@ -131,7 +138,7 @@ export default function DataListPage<T>({
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <Text as="h1" variant="title">
+        <Text as={embedded ? 'h2' : 'h1'} variant={embedded ? 'heading' : 'title'}>
           {title}
         </Text>
         <div className="flex items-center gap-2">{headerActions}</div>

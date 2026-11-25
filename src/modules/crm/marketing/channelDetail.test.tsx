@@ -5,7 +5,8 @@ import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
 import { resetProject } from '../../../shared/project/project'
 import { mockApi } from '../../../test/mockApi'
-import { lastSixMonths, rangeDates } from './api'
+import { rangeDates } from './api'
+import { channelLeadColumns } from './channelLeadColumns'
 
 const M = '/projects/pid/marketing'
 const PROJECTS = '/projects?limit=100&offset=0'
@@ -63,9 +64,89 @@ const search = (range: 'month' | 'quarter', rest: string) => {
   const { from, to } = rangeDates(range)
   return `${M}/summary?from=${from}&to=${to}${rest}&source_id=g1`
 }
-const months = lastSixMonths()
-const monthSearch = () =>
-  `${M}/summary?from=${months[0]}-01&to=${rangeDates('month').to}&group_by=month&source_id=g1`
+const COLUMNS = [
+  'Name',
+  'Lead ID',
+  'Email',
+  'Country Code',
+  'Phone Number',
+  'Phone Number With Country Code',
+  'Source',
+  'Sub Source',
+  'Campaign',
+  'Lead Owner',
+  'Status',
+  'Qualification Status',
+  'Created By',
+  'Created Date',
+  'Notes Count',
+  'Duplicate Count',
+  'Opportunities Count',
+  'Labels',
+  'Rating',
+  'Assigned Date',
+  'Latest Note',
+  'Latest Note Date',
+  'Latest Opportunity Created Date',
+  'Latest Opportunity Owner',
+  'Latest Opportunity Status',
+  'Tasks',
+  'Description',
+  'Call Log',
+  'Referral Name',
+  'Lost Reason',
+  'Latest Call Log Description',
+  'Ad ID',
+  'Ad Name',
+  'Ad Set ID',
+  'Ad Set Name',
+  'Ad Campaign ID',
+  'Ad Campaign Name',
+  'Ad Form ID',
+  'Ad Form Name',
+  'Ad Click ID',
+  'Ad Device',
+  'Ad Medium',
+  'Ad Keyword',
+  'Ad Placement',
+  'Activity Date & Time',
+  'Site Visit Completed Count',
+  'CP Accompanied Customer',
+  'Age',
+  'Annual Income',
+  'Company',
+  'Designation',
+]
+
+const LEAD_A = '11111111-1111-4111-8111-111111111111'
+const LEAD_B = '22222222-2222-4222-8222-222222222222'
+const leadRow = (id: string, number: string, first: string, last: string, source: string) => ({
+  id,
+  lead_number: number,
+  first_name: first,
+  last_name: last,
+  email: `${first.toLowerCase()}@example.com`,
+  phone: '+919876543210',
+  status: 'Not Contacted',
+  qualification_status: 'Qualification Pending',
+  rating: null,
+  source_name: source,
+  sub_source_name: null,
+  campaign: 'Search',
+  owner_id: null,
+  owner_name: null,
+  next_follow_up_at: null,
+  site_visit_count: 1,
+  labels: [],
+  duplicate_count: 2,
+  is_favourite: false,
+  created_at: '2026-11-20T05:00:00Z',
+  activity_at: '2026-11-20T05:00:00Z',
+})
+const LEADS = [
+  leadRow(LEAD_A, 'LD-000001', 'Asha', 'Rao', 'Google Ads'),
+  leadRow(LEAD_B, 'LD-000002', 'Ravi', 'Kumar', 'Hoardings'),
+]
 
 const spendEntry = {
   id: 'e1',
@@ -107,15 +188,15 @@ function routes(range: 'month' | 'quarter' = 'month') {
         { ...channelRow('', 'No campaign', { leads: 2 }), key: null },
       ]),
     },
-    [monthSearch()]: {
-      body: summary([
-        channelRow(months[5], months[5], { leads: 12, spend: '30000.00' }),
-        channelRow(months[4], months[4], { leads: 6 }),
-      ]),
-    },
     [`${M}/spend?from=${from}&to=${to}&source_id=g1&limit=10`]: {
       body: { items: [spendEntry], next_cursor: null, total_amount: '20000.00', entry_count: 1 },
     },
+    '/auth/me': { body: { id: 'me1', name: 'Praveena K' } },
+    '/admin/users?limit=100': { body: { items: [{ id: 'me1', name: 'Praveena K' }] } },
+    '/projects/pid/leads?limit=100': { body: { items: LEADS, next_cursor: null } },
+    '/projects/pid/opportunities?view=board': { body: { columns: [] } },
+    '/projects/pid/opportunities?limit=100': { body: { items: [], next_cursor: null } },
+    '/projects/pid/bookings?limit=100': { body: { items: [], next_cursor: null } },
   }
 }
 
@@ -167,7 +248,7 @@ describe('Channel page', () => {
     expect(window.location.pathname).toBe('/marketing/channels/g1')
   })
 
-  it("shows the channel's numbers, funnel, campaigns, months and spend", async () => {
+  it("shows the channel's numbers, campaigns and spend, and no funnel or trend", async () => {
     mockApi(routes())
     renderAt('/marketing/channels/g1')
     expect(await screen.findByRole('heading', { level: 1, name: 'Google Ads' })).toBeInTheDocument()
@@ -181,19 +262,120 @@ describe('Channel page', () => {
     expect(within(numbers).getByText('+3 vs last month')).toBeInTheDocument()
     expect(within(numbers).getByText('+₹6,000 vs last month')).toBeInTheDocument()
 
-    const funnel = screen.getByRole('list', { name: 'Funnel' })
-    expect(within(funnel).getByText('Qualified')).toBeInTheDocument()
-    expect(within(funnel).getByText('67% of leads')).toBeInTheDocument() // 8 of 12
-    expect(screen.getByText('2 leads were marked junk or invalid.')).toBeInTheDocument()
+    // The funnel and the six-month trend are gone from the page.
+    expect(screen.queryByText('From lead to booking')).not.toBeInTheDocument()
+    expect(screen.queryByText('Last six months')).not.toBeInTheDocument()
 
-    expect(screen.getByRole('list', { name: 'Last six months' })).toBeInTheDocument()
-    const campaigns = screen.getByRole('table')
+    const campaigns = screen.getByText('What each campaign brought').parentElement!
     expect(within(campaigns).getByText('Search')).toBeInTheDocument()
     expect(within(campaigns).getByText('No campaign')).toBeInTheDocument()
 
     expect(await screen.findByText('November burst')).toBeInTheDocument()
     expect(screen.getByText('₹20,000')).toBeInTheDocument()
-    expect(await screen.findByText('No leads from this channel yet.')).toBeInTheDocument()
+  })
+
+  it("lists only this channel's leads, in the Sales table", async () => {
+    mockApi(routes())
+    renderAt('/marketing/channels/g1')
+    const leads = await screen.findByRole('region', { name: 'Leads from Google Ads' })
+    expect(await within(leads).findByText('Asha Rao (2)')).toBeInTheDocument()
+    expect(within(leads).queryByText(/Ravi Kumar/)).not.toBeInTheDocument() // a Hoardings lead
+    expect(within(leads).getByRole('link', { name: 'Asha Rao (2)' })).toHaveAttribute(
+      'href',
+      `/sales/leads/${LEAD_A}`,
+    )
+    // The same toolbar Sales has.
+    for (const name of ['Filters', 'Export', /Columns/]) {
+      expect(within(leads).getByRole('button', { name })).toBeInTheDocument()
+    }
+    expect(within(leads).getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Leads from Google Ads',
+    )
+  })
+
+  it('offers exactly these columns, in this order', () => {
+    const headers = channelLeadColumns({ onCall: () => undefined }).map((c) => c.header)
+    expect(headers).toEqual(COLUMNS)
+    expect(new Set(channelLeadColumns({ onCall: () => undefined }).map((c) => c.id)).size).toBe(
+      COLUMNS.length,
+    )
+  })
+
+  it('shows every column to begin with, and every box in Columns is ticked', async () => {
+    mockApi(routes())
+    renderAt('/marketing/channels/g1')
+    const leads = await screen.findByRole('region', { name: 'Leads from Google Ads' })
+    await within(leads).findByText('Asha Rao (2)')
+    // All 51, in the order asked for, with nothing hidden.
+    expect(
+      within(leads)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent?.trim())
+        .filter(Boolean),
+    ).toEqual(COLUMNS)
+    expect(within(leads).getByRole('button', { name: /Columns/ })).toHaveTextContent('0 hidden')
+    fireEvent.click(within(leads).getByRole('button', { name: /Columns/ }))
+    const boxes = within(leads)
+      .getAllByRole('checkbox')
+      .filter((b) => b.closest('label')?.textContent?.trim() !== 'Select all')
+    // The table's own row boxes are in the table, not the chooser: take the chooser's.
+    const chooser = boxes.filter((b) => !b.closest('table'))
+    expect(chooser.length).toBeGreaterThanOrEqual(COLUMNS.length)
+    for (const box of chooser) expect(box).toBeChecked()
+  })
+
+  it('ignores a choice saved by the earlier version of this table', async () => {
+    window.localStorage.setItem('sales:cols:channel', JSON.stringify(['name', 'source']))
+    mockApi(routes())
+    renderAt('/marketing/channels/g1')
+    const leads = await screen.findByRole('region', { name: 'Leads from Google Ads' })
+    await within(leads).findByText('Asha Rao (2)')
+    expect(
+      within(leads)
+        .getAllByRole('columnheader')
+        .filter((h) => h.textContent).length,
+    ).toBe(COLUMNS.length)
+  })
+
+  it('shows a dash, not a made-up number, for what the server list does not carry', async () => {
+    mockApi(routes())
+    renderAt('/marketing/channels/g1')
+    const leads = await screen.findByRole('region', { name: 'Leads from Google Ads' })
+    await within(leads).findByText('Asha Rao (2)')
+    const headers = within(leads)
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent?.trim())
+    const row = within(leads).getAllByRole('row')[1]
+    const cells = within(row).getAllByRole('cell')
+    const at = (header: string) => cells[headers.indexOf(header)]?.textContent?.trim()
+    expect(at('Notes Count')).toBe('—') // not 0: the list does not say
+    expect(at('Latest Note')).toBe('—')
+    expect(at('Ad Name')).toBe('—')
+    expect(at('Duplicate Count')).toBe('2') // the server's own number
+    expect(at('Site Visit Completed Count')).toBe('1')
+    expect(at('Country Code')).toBe('+91')
+    expect(at('Phone Number')).toBe('9876543210')
+  })
+
+  it('has no Overview and Leads tabs on the Marketing page', async () => {
+    const { from, to } = rangeDates('month')
+    mockApi({
+      ...routes(),
+      [`${M}/summary?from=${from}&to=${to}`]: {
+        body: summary([channelRow('g1', 'Google Ads', GOOGLE)]),
+      },
+      [`${M}/spend?from=${from}&to=${to}&limit=10`]: {
+        body: { items: [], next_cursor: null, total_amount: '0.00', entry_count: 0 },
+      },
+    })
+    renderAt('/marketing')
+    await screen.findByRole('region', { name: 'Channels' })
+    expect(screen.queryByRole('tablist', { name: 'Marketing sections' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Leads' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Overview' })).not.toBeInTheDocument()
+    // What was the Overview is the page itself.
+    expect(screen.getByText('How each source is doing')).toBeInTheDocument()
+    expect(screen.getByText('Spend log')).toBeInTheDocument()
   })
 
   it('uses the quarter when the link asks for it, and goes back with the same period', async () => {
