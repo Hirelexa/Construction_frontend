@@ -4,6 +4,15 @@ import { useSession } from '../auth/session'
 import { useSignOut } from '../auth/useSignOut'
 import { Avatar, MenuItem, Popover } from '../components'
 
+/** The first letters of the first two words of a name: "Praveena K" -> "PK". */
+const initialsOf = (name: string): string =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('')
+
 /** Whoever holds one of these can open the Admin portal (Settings). */
 const ADMIN_PERMISSIONS = ['roles:manage', 'users:manage', 'users:invite', 'audit:view']
 
@@ -36,9 +45,14 @@ export default function UserMenu({
             aria-haspopup="menu"
             aria-expanded={open}
             onClick={toggle}
-            className="flex h-[42px] cursor-pointer items-center gap-2 rounded-full px-2 text-left transition-colors hover:bg-white/80 md:px-3"
+            className="flex h-[44px] cursor-pointer items-center gap-2 rounded-full bg-white/80 py-1 pr-2 pl-1 text-left shadow-[0_4px_14px_-8px_rgb(16_40_34/0.35)] ring-1 ring-brand/25 transition-colors hover:bg-white hover:ring-brand/50 md:pr-3"
           >
-            <Avatar name={session.name} size={30} className="bg-info-soft text-info md:hidden" />
+            <span
+              aria-hidden="true"
+              className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-brand text-tag font-semibold text-white"
+            >
+              {initialsOf(session.name)}
+            </span>
             <span className="hidden leading-tight md:block">
               <span className="block text-subheading">{session.name}</span>
               <span className="block text-tag font-normal text-foreground-muted">
