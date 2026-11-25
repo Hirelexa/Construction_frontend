@@ -45,7 +45,8 @@ export default function SalesLayout() {
           The leads could not be loaded from the server. Check the connection and reload.
         </p>
       )}
-      <Outlet />
+      {/* Pages read the live state to offer server-only actions (lists). */}
+      <Outlet context={liveState} />
     </div>
   )
 }

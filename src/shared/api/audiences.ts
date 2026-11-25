@@ -1,0 +1,408 @@
+/**
+ * Lists and segments of a project's leads (`/projects/{id}/lead-lists`, `/lead-segments`).
+ *
+ * A list is a group of leads picked by hand; a segment is a saved set of rules whose members the
+ * server works out every time it is asked. Both point at the same leads: nothing is copied, and the
+ * server keeps a lead in a list at most once. Shared by the Campaign page and the Sales leads table.
+ */
+import { authedFetch } from '../auth/authedFetch'
+import { allPages } from './projects'
+
+// --- server values ------------------------------------------------------------------------------
+
+export const LIST_CATEGORIES = [
+  { id: 'event', label: 'Event' },
+  { id: 'database', label: 'Database' },
+  { id: 'project', label: 'Project' },
+  { id: 'partner', label: 'Partner' },
+  { id: 'sales', label: 'Sales shortlist' },
+  { id: 'vip', label: 'VIP' },
+  { id: 'import', label: 'Import' },
+  { id: 'referral', label: 'Referral' },
+  { id: 'other', label: 'Other' },
+] as const
+export type ListCategory = (typeof LIST_CATEGORIES)[number]['id']
+export const categoryLabel = (id: string): string =>
+  LIST_CATEGORIES.find((c) => c.id === id)?.label ?? id
+
+export const LEAD_STATUS_VALUES = [
+  'Not Contacted',
+  'Active',
+  'Interested',
+  'Requested Callback',
+  'Junk/Invalid',
+  'Lost',
+  'Converted to Opportunity',
+] as const
+export const QUALIFICATION_VALUES = ['Qualification Pending', 'Qualified', 'Unqualified'] as const
+export const RATING_VALUES = ['Cold', 'Warm', 'Hot', 'Hold', 'Booked'] as const
+export const LABEL_VALUES = [
+  'Booked',
+  'Prospect/Qualified',
+  'Contacted',
+  'Site Visit Scheduled',
+  'Opportunity/ SV done',
+  'Unqualified',
+  'Lost',
+  'Cold',
+  'Warm',
+  'Hot',
+] as const
+
+/** The most ids the server takes in one members call. */
+const MEMBER_BATCH = 500
+
+// --- lists --------------------------------------------------------------------------------------
+
+type ApiList = {
+  id: string
+  name: string
+  category: string
+  description: string
+  member_count: number
+  created_by_name: string | null
+  created_at: string
+  updated_at: string
+  version: number
+}
+
+export type LeadList = {
+  id: string
+  name: string
+  category: string
+  description: string
+  memberCount: number
+  createdByName: string | null
+  createdAt: string
+  updatedAt: string
+  version: number
+}
+
+const mapList = (l: ApiList): LeadList => ({
+  id: l.id,
+  name: l.name,
+  category: l.category,
+  description: l.description,
+  memberCount: l.member_count,
+  createdByName: l.created_by_name,
+  createdAt: l.created_at,
+  updatedAt: l.updated_at,
+  version: l.version,
+})
+
+export type ListInput = { name: string; category: string; description: string }
+
+const lists = (projectId: string) => `/projects/${projectId}/lead-lists`
+
+/** Every list of the project, sorted by name (all pages). */
+export async function listLists(projectId: string): Promise<LeadList[]> {
+  return (await allPages<ApiList>(lists(projectId), 100)).map(mapList)
+}
+
+export async function getList(projectId: string, listId: string): Promise<LeadList> {
+  return mapList(await authedFetch<ApiList>(`${lists(projectId)}/${listId}`))
+}
+
+export async function createList(projectId: string, input: ListInput): Promise<LeadList> {
+  return mapList(await authedFetch<ApiList>(lists(projectId), { method: 'POST', body: input }))
+}
+
+export async function updateList(
+  projectId: string,
+  listId: string,
+  version: number,
+  input: Partial<ListInput>,
+): Promise<LeadList> {
+  return mapList(
+    await authedFetch<ApiList>(`${lists(projectId)}/${listId}`, {
+      method: 'PATCH',
+      body: { version, ...input },
+    }),
+  )
+}
+
+export const deleteList = (projectId: string, listId: string): Promise<void> =>
+  authedFetch<void>(`${lists(projectId)}/${listId}`, { method: 'DELETE' })
+
+export type AddResult = { added: number; alreadyInList: number; skipped: number }
+
+/** Add leads to a list, in batches the server accepts. Ids repeated across calls stay single. */
+export async function addMembers(
+  projectId: string,
+  listId: string,
+  leadIds: readonly string[],
+): Promise<AddResult> {
+  const total: AddResult = { added: 0, alreadyInList: 0, skipped: 0 }
+  const unique = [...new Set(leadIds)]
+  for (let i = 0; i < unique.length; i += MEMBER_BATCH) {
+    const r = await authedFetch<{ added: number; already_in_list: number; skipped: number }>(
+      `${lists(projectId)}/${listId}/members`,
+      { method: 'POST', body: { lead_ids: unique.slice(i, i + MEMBER_BATCH) } },
+    )
+    total.added += r.added
+    total.alreadyInList += r.already_in_list
+    total.skipped += r.skipped
+  }
+  return total
+}
+
+export async function removeMembers(
+  projectId: string,
+  listId: string,
+  leadIds: readonly string[],
+): Promise<number> {
+  let removed = 0
+  const unique = [...new Set(leadIds)]
+  for (let i = 0; i < unique.length; i += MEMBER_BATCH) {
+    const r = await authedFetch<{ removed: number }>(
+      `${lists(projectId)}/${listId}/members/remove`,
+      { method: 'POST', body: { lead_ids: unique.slice(i, i + MEMBER_BATCH) } },
+    )
+    removed += r.removed
+  }
+  return removed
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** "12 leads added to Expo, 3 were already in it, 1 skipped": the toast after adding. */
+export function addedMessage(r: AddResult, listName?: string): string {
+  const parts = [`${plural(r.added, 'lead', 'leads')} added${listName ? ` to ${listName}` : ''}`]
+  if (r.alreadyInList)
+    parts.push(`${r.alreadyInList} ${r.alreadyInList === 1 ? 'was' : 'were'} already in it`)
+  if (r.skipped) parts.push(`${r.skipped} skipped`)
+  return parts.join(', ')
+}
+
+// --- segments -----------------------------------------------------------------------------------
+
+/** The segment's conditions, as the server stores them. Every condition must hold (AND). */
+export type SegmentRules = {
+  source_id?: string[]
+  status?: string[]
+  qualification?: string[]
+  rating?: string[]
+  owner_id?: string[]
+  unassigned?: boolean
+  labels?: string[]
+  campaign?: string
+  created_within_days?: number
+  inactive_for_days?: number
+  site_visit?: 'done' | 'none'
+  follow_up_due?: boolean
+  list_id?: string
+}
+
+/** The rules without empty conditions: what is sent, and what decides "no condition yet". */
+export function cleanRules(rules: SegmentRules): SegmentRules {
+  const out: SegmentRules = {}
+  for (const key of [
+    'source_id',
+    'status',
+    'qualification',
+    'rating',
+    'owner_id',
+    'labels',
+  ] as const) {
+    const values = rules[key]
+    if (values && values.length > 0) out[key] = values
+  }
+  if (rules.unassigned) out.unassigned = true
+  const campaign = rules.campaign?.trim()
+  if (campaign) out.campaign = campaign
+  for (const key of ['created_within_days', 'inactive_for_days'] as const) {
+    const days = rules[key]
+    if (days !== undefined && Number.isInteger(days) && days > 0) out[key] = days
+  }
+  if (rules.site_visit) out.site_visit = rules.site_visit
+  if (rules.follow_up_due) out.follow_up_due = true
+  if (rules.list_id) out.list_id = rules.list_id
+  return out
+}
+
+export const hasRules = (rules: SegmentRules): boolean => Object.keys(cleanRules(rules)).length > 0
+
+type ApiSegment = {
+  id: string
+  name: string
+  description: string
+  rules: SegmentRules
+  member_count: number
+  created_by_name: string | null
+  created_at: string
+  updated_at: string
+  version: number
+}
+
+export type Segment = {
+  id: string
+  name: string
+  description: string
+  rules: SegmentRules
+  memberCount: number
+  createdByName: string | null
+  createdAt: string
+  updatedAt: string
+  version: number
+}
+
+const mapSegment = (s: ApiSegment): Segment => ({
+  id: s.id,
+  name: s.name,
+  description: s.description,
+  rules: s.rules,
+  memberCount: s.member_count,
+  createdByName: s.created_by_name,
+  createdAt: s.created_at,
+  updatedAt: s.updated_at,
+  version: s.version,
+})
+
+export type SegmentInput = { name: string; description: string; rules: SegmentRules }
+
+const segments = (projectId: string) => `/projects/${projectId}/lead-segments`
+
+export async function listSegments(projectId: string): Promise<Segment[]> {
+  return (await allPages<ApiSegment>(segments(projectId), 100)).map(mapSegment)
+}
+
+export async function getSegment(projectId: string, segmentId: string): Promise<Segment> {
+  return mapSegment(await authedFetch<ApiSegment>(`${segments(projectId)}/${segmentId}`))
+}
+
+export async function createSegment(projectId: string, input: SegmentInput): Promise<Segment> {
+  return mapSegment(
+    await authedFetch<ApiSegment>(segments(projectId), {
+      method: 'POST',
+      body: { ...input, rules: cleanRules(input.rules) },
+    }),
+  )
+}
+
+export async function updateSegment(
+  projectId: string,
+  segmentId: string,
+  version: number,
+  input: SegmentInput,
+): Promise<Segment> {
+  return mapSegment(
+    await authedFetch<ApiSegment>(`${segments(projectId)}/${segmentId}`, {
+      method: 'PATCH',
+      body: { version, ...input, rules: cleanRules(input.rules) },
+    }),
+  )
+}
+
+export const deleteSegment = (projectId: string, segmentId: string): Promise<void> =>
+  authedFetch<void>(`${segments(projectId)}/${segmentId}`, { method: 'DELETE' })
+
+/** How many leads the rules match right now (the builder's live count). */
+export async function previewSegment(
+  projectId: string,
+  rules: SegmentRules,
+  signal?: AbortSignal,
+): Promise<number> {
+  const r = await authedFetch<{ count: number }>(`${segments(projectId)}/preview`, {
+    method: 'POST',
+    body: { rules: cleanRules(rules) },
+    signal,
+  })
+  return r.count
+}
+
+// --- members: the leads endpoint, filtered by list or segment -----------------------------------
+
+type ApiLeadRow = {
+  id: string
+  lead_number: string
+  first_name: string
+  last_name: string
+  email: string | null
+  phone: string | null
+  status: string
+  rating: string | null
+  source_name: string | null
+  owner_name: string | null
+  labels: string[]
+  created_at: string
+}
+
+export type MemberRow = {
+  id: string
+  number: string
+  name: string
+  phone: string | null
+  email: string | null
+  status: string
+  rating: string | null
+  sourceName: string | null
+  ownerName: string | null
+  labels: string[]
+  createdAt: string
+}
+
+const mapMember = (r: ApiLeadRow): MemberRow => ({
+  id: r.id,
+  number: r.lead_number,
+  name: `${r.first_name} ${r.last_name}`.trim() || r.lead_number,
+  phone: r.phone,
+  email: r.email,
+  status: r.status,
+  rating: r.rating,
+  sourceName: r.source_name,
+  ownerName: r.owner_name,
+  labels: r.labels,
+  createdAt: r.created_at,
+})
+
+export type MemberPage = { items: MemberRow[]; nextCursor: string | null }
+
+export type MemberQuery = {
+  listId?: string
+  segmentId?: string
+  q?: string
+  cursor?: string | null
+  limit?: number
+}
+
+/** One page of leads: a list's or a segment's members, or a plain search when neither is given. */
+export async function loadMembers(
+  projectId: string,
+  query: MemberQuery,
+  signal?: AbortSignal,
+): Promise<MemberPage> {
+  const params = new URLSearchParams()
+  if (query.listId) params.set('list_id', query.listId)
+  if (query.segmentId) params.set('segment_id', query.segmentId)
+  const q = query.q?.trim()
+  if (q) params.set('q', q)
+  params.set('limit', String(query.limit ?? 25))
+  if (query.cursor) params.set('cursor', query.cursor)
+  const page = await authedFetch<{ items: ApiLeadRow[]; next_cursor: string | null }>(
+    `/projects/${projectId}/leads?${params.toString()}`,
+    { signal },
+  )
+  return { items: page.items.map(mapMember), nextCursor: page.next_cursor }
+}
+
+// --- lookups for the segment builder ------------------------------------------------------------
+
+export type Named = { id: string; name: string }
+
+/** Active lead sources of the organization. */
+export async function loadSources(): Promise<Named[]> {
+  const r = await authedFetch<{ items: { id: string; name: string; is_active: boolean }[] }>(
+    '/lead-sources',
+  )
+  return r.items.filter((s) => s.is_active).map((s) => ({ id: s.id, name: s.name }))
+}
+
+/** The organization's people, when the caller may list them; otherwise none. */
+export async function loadOwners(): Promise<Named[]> {
+  try {
+    const r = await authedFetch<{ items: { id: string; name: string }[] }>('/admin/users?limit=100')
+    return r.items.map((u) => ({ id: u.id, name: u.name }))
+  } catch {
+    return []
+  }
+}

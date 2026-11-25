@@ -400,7 +400,15 @@ export function decodeTask(detail: string): { title: string; dueAt: string | nul
 }
 
 /** A CSV import. Rows without a source use `Bulk Data Upload`, which is created if missing. */
-export async function importCsv(projectId: string, rows: string[][]): Promise<number> {
+/**
+ * Import rows as leads. With `listId` the server also adds them to that list: people who are already
+ * leads are matched, never created twice, and each lands in the list once.
+ */
+export async function importCsv(
+  projectId: string,
+  rows: string[][],
+  listId?: string,
+): Promise<number> {
   const { sourceId } = await resolveSource('Bulk Data Upload', '')
   const quote = (v: string) => `"${v.replace(/"/g, '""')}"`
   const csv = [
@@ -413,7 +421,7 @@ export async function importCsv(projectId: string, rows: string[][]): Promise<nu
     ),
   ].join('\n')
   const report = await authedFetch<{ created: number; duplicates: number; errors: unknown[] }>(
-    `/projects/${projectId}/leads/import?dry_run=false&source_id=${sourceId}`,
+    `/projects/${projectId}/leads/import?dry_run=false&source_id=${sourceId}${listId ? `&list_id=${listId}` : ''}`,
     {
       method: 'POST',
       body: new Blob([csv], { type: 'text/csv' }),

@@ -133,9 +133,10 @@ export function createLead(actor: string, input: NewLeadInput, source = input.so
 }
 
 /** Rows (first = header: firstName,lastName,mobile,email,channel,campaign,notes) -> leads. Returns number imported. */
-export function importLeadRows(actor: string, rows: string[][]): number {
+/** `listId` (live server only): also put the imported leads in that list. */
+export function importLeadRows(actor: string, rows: string[][], listId?: string): number {
   if (isLive()) {
-    void pushImport(rows)
+    void pushImport(rows, listId)
     return rows.slice(1).filter(([firstName, , mobile]) => firstName && mobile).length
   }
   let count = 0

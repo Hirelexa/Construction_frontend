@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom'
+import { addMembers, addedMessage, type LeadList } from '@shared/api/audiences'
+import { errorMessage } from '@shared/api/client'
 import {
   CURRENT_USER_ID,
   DRIP_CAMPAIGNS,
@@ -23,6 +25,7 @@ import {
   updateLead,
   type LeadRow,
 } from '../services/leadService'
+import { isServerId } from '../leadsApi'
 import { isLive } from '../liveLeads'
 import { getDb } from '../store'
 import type { Label, LeadStatus, QualificationStatus } from '../types'
@@ -319,6 +322,29 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
 }
 
 const idsOfUser = (name: string) => getDb().users.find((u) => u.name === name)!.id
+
+/**
+ * "Add to list": puts the selected server leads in one of the project's lists. The server keeps a
+ * lead in a list once and says how many were already there.
+ */
+export function addToListAction(projectId: string, lists: readonly LeadList[]): BulkAction {
+  return {
+    id: 'add-to-list',
+    label: 'Add to list',
+    control: { kind: 'enum', label: 'List', options: lists.map((l) => l.name) },
+    apply: async (ids, [name]) => {
+      const list = lists.find((l) => l.name === name)
+      if (!list) return 'Choose a list'
+      const server = ids.filter(isServerId)
+      if (server.length === 0) return 'Only leads saved on the server can be added to a list'
+      try {
+        return addedMessage(await addMembers(projectId, list.id, server), list.name)
+      } catch (error) {
+        return errorMessage(error)
+      }
+    },
+  }
+}
 
 export const leadBulkActions: BulkAction[] = [
   {

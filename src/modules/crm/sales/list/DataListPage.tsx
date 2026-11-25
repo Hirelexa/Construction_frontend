@@ -130,9 +130,11 @@ export default function DataListPage<T>({
   const pageAllSelected = shown.length > 0 && shown.every((r) => selected.has(rowKey(r)))
 
   const runBulk = (action: BulkAction, value: string[]) => {
-    toast(action.apply([...selected], value))
+    const message = action.apply([...selected], value)
     setBulk(null)
     setSelected(new Set())
+    if (typeof message === 'string') toast(message)
+    else void message.then(toast)
   }
 
   return (

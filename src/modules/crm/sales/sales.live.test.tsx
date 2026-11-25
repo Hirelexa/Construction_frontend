@@ -370,3 +370,71 @@ describe('Sales lead actions are kept on the server', () => {
     expect(await screen.findByText(/not connected yet/)).toBeInTheDocument()
   })
 })
+
+describe('Adding live leads to a list', () => {
+  const EXPO = {
+    id: 'l1',
+    name: 'November Property Expo',
+    category: 'event',
+    description: '',
+    member_count: 4,
+    created_by_name: null,
+    created_at: '2026-11-20T05:00:00Z',
+    updated_at: '2026-11-20T05:00:00Z',
+    version: 1,
+  }
+
+  function renderLeads(permissions: string[]) {
+    startSession(
+      {
+        id: ME,
+        name: 'Praveena K',
+        email: 'praveena@example.com',
+        roleLabel: 'Administrator',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions,
+      },
+      'test-access-token',
+      900,
+    )
+    window.history.pushState({}, '', '/sales/leads')
+    return render(
+      <AppProviders>
+        <App />
+      </AppProviders>,
+    )
+  }
+
+  it('adds the selected leads and says how many were already in the list', async () => {
+    const { routes } = server({
+      [`${P}/lead-lists?limit=100&offset=0`]: {
+        body: { items: [EXPO], total: 1, limit: 100, offset: 0 },
+      },
+      [`${P}/lead-lists/l1/members`]: { body: { added: 0, already_in_list: 1, skipped: 0 } },
+    })
+    const { calls } = mockApi(routes)
+    renderLeads(['sales:view', 'sales:edit', 'marketing:campaign'])
+    fireEvent.click(await screen.findByRole('checkbox', { name: `Select row ${LEAD}` }))
+    fireEvent.click(screen.getByRole('button', { name: /Bulk actions/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to list' }))
+    const modal = await screen.findByRole('dialog', { name: 'Add to list' })
+    fireEvent.click(within(modal).getByRole('checkbox', { name: 'November Property Expo' }))
+    fireEvent.click(within(modal).getByRole('button', { name: 'Apply' }))
+    expect(
+      await screen.findByText('0 leads added to November Property Expo, 1 was already in it'),
+    ).toBeInTheDocument()
+    expect(bodyOf(posts(calls, `${P}/lead-lists/l1/members`)[0]!)).toEqual({ lead_ids: [LEAD] })
+  })
+
+  it('is not offered to a role that cannot manage lists, and asks the server nothing', async () => {
+    const { routes } = server()
+    const { calls } = mockApi(routes)
+    renderLeads(['sales:view', 'sales:edit'])
+    fireEvent.click(await screen.findByRole('checkbox', { name: `Select row ${LEAD}` }))
+    fireEvent.click(screen.getByRole('button', { name: /Bulk actions/ }))
+    expect(await screen.findByRole('button', { name: 'Assign lead owner' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add to list' })).not.toBeInTheDocument()
+    expect(calls.some((c) => c.url.includes('/lead-lists'))).toBe(false)
+  })
+})

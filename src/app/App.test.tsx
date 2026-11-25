@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { mockApi } from '../test/mockApi'
 import App from './App'
 import AppProviders from './AppProviders'
 
@@ -42,9 +43,18 @@ describe('app routes', () => {
     ])
   })
 
-  it('opens the campaign page from its route', () => {
+  it('opens the campaign lists from its route', async () => {
+    mockApi({
+      '/projects?limit=100&offset=0': {
+        body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
+      },
+      '/projects/pid/lead-lists?limit=100&offset=0': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+    })
     renderApp('/campaign')
-    expect(screen.getByRole('heading', { level: 1, name: 'Campaigns' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lists' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/campaign/lists')
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
     expect(within(nav).getByRole('link', { name: 'Campaign' })).toHaveAttribute(
       'aria-current',

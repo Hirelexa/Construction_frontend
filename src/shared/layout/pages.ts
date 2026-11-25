@@ -2,7 +2,8 @@
 export const PAGES: readonly (readonly [label: string, to: string])[] = [
   ['Dashboard', '/dashboard'],
   ['Marketing', '/marketing'],
-  ['Campaign', '/campaign'],
+  ['Campaign · Lists', '/campaign/lists'],
+  ['Campaign · Segments', '/campaign/segments'],
   ['Partners · Partner list', '/partners'],
   ['Partners · Commission rules', '/partners/commission-rules'],
   ['Sales · Leads', '/sales/leads'],

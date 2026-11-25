@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
+import type { LeadList } from '@shared/api/audiences'
 import {
   Button,
   Drawer,
@@ -130,12 +131,21 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
 }
 
 /** TODO(design): not in reference — CSV import drawer. */
-export function BulkImportDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+type BulkImportProps = {
+  open: boolean
+  onClose: () => void
+  /** The project's lists, when the imported leads may also go into one (live server only). */
+  lists?: readonly LeadList[]
+}
+
+export function BulkImportDrawer({ open, onClose, lists = [] }: BulkImportProps) {
   const toast = useToast()
   const [error, setError] = useState('')
   const [rows, setRows] = useState<string[][]>([])
   const [fileName, setFileName] = useState('')
+  const [listName, setListName] = useState('')
   if (!open) return null
+  const list = lists.find((l) => l.name === listName)
 
   const template = () => {
     if (typeof URL.createObjectURL !== 'function') return
@@ -160,10 +170,10 @@ export function BulkImportDrawer({ open, onClose }: { open: boolean; onClose: ()
             variant="primary"
             disabled={rows.length === 0}
             onClick={() => {
-              const n = importLeadRows(CURRENT_USER_ID, rows)
+              const n = importLeadRows(CURRENT_USER_ID, rows, list?.id)
               if (n === 0)
                 return setError('No valid rows found. Each row needs a first name and mobile.')
-              toast(`${n} leads imported`)
+              toast(list ? `${n} leads imported into ${list.name}` : `${n} leads imported`)
               onClose()
             }}
           >
@@ -207,6 +217,23 @@ export function BulkImportDrawer({ open, onClose }: { open: boolean; onClose: ()
             </p>
           )}
         </section>
+        {lists.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h3 className="text-subheading">Step 3 · Add them to a list (optional)</h3>
+            <FormField label="List">
+              <Select
+                options={lists.map((l) => l.name)}
+                placeholder="No list"
+                value={listName}
+                onChange={(e) => setListName(e.target.value)}
+              />
+            </FormField>
+            <p className="text-caption text-foreground-muted">
+              People who are already leads are matched, not created again, and are added to the list
+              once.
+            </p>
+          </section>
+        )}
       </div>
     </Drawer>
   )

@@ -1,1 +1,1 @@
-export { default as CampaignPage } from './CampaignPage'
+export { default as CampaignModule } from './CampaignModule'
