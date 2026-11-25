@@ -33,16 +33,6 @@ import CustomerForm from './CustomerForm'
 import { useDebounced, useKeyset, useLoad, useTowers } from './hooks'
 import { KYC_LABEL, KYC_STATUSES, KYC_TONE } from './labels'
 import OwnerDetail from './OwnerDetail'
-import SendUpdateModal from './SendUpdateModal'
-
-/** What SendUpdateModal (messaging owners, not connected yet) reads about each owner. */
-export type OwnerView = {
-  id: string
-  name: string
-  kyc: string
-  nri: boolean
-  bookings: { unit?: { tower: string } }[]
-}
 
 const PAGE_SIZE = 30
 const ALL = ''
@@ -69,7 +59,6 @@ export default function DirectoryPage({ projectId, projectName }: Props) {
   const [archived, setArchived] = useState(false)
   const [view, setView] = useState<'cards' | 'table'>('cards')
   const [adding, setAdding] = useState(false)
-  const [send, setSend] = useState(false)
   const [exporting, setExporting] = useState(false)
 
   const filters = useMemo<CustomerFilters>(
@@ -111,13 +100,6 @@ export default function DirectoryPage({ projectId, projectName }: Props) {
   }
 
   const s = stats.state.status === 'ready' ? stats.state.data : null
-  const forUpdates: OwnerView[] = items.map((c) => ({
-    id: c.id,
-    name: c.full_name,
-    kyc: c.kyc_status === 'verified' ? 'KYC complete' : KYC_LABEL[c.kyc_status],
-    nri: c.is_nri,
-    bookings: [],
-  }))
 
   return (
     <div className="flex flex-col gap-4">
@@ -138,7 +120,12 @@ export default function DirectoryPage({ projectId, projectName }: Props) {
               </Button>
             )}
             {canNotify && (
-              <Button variant="primary" onClick={() => setSend(true)}>
+              // Messages to owners are not connected to anything yet, so nothing is sent from here.
+              <Button
+                variant="primary"
+                disabled
+                title="Not available yet: updates to owners cannot be sent from here."
+              >
                 <Send size={13} className="mr-2" /> Send update to owners
               </Button>
             )}
@@ -311,9 +298,6 @@ export default function DirectoryPage({ projectId, projectName }: Props) {
             }}
           />
         </Drawer>
-      )}
-      {canNotify && (
-        <SendUpdateModal open={send} onClose={() => setSend(false)} owners={forUpdates} />
       )}
     </div>
   )

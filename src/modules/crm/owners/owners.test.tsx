@@ -1273,6 +1273,18 @@ describe('New booking', () => {
 })
 
 describe('Owner directory', () => {
+  it('shows the send-update button switched off, because nothing can be sent yet', async () => {
+    signInWith(['owners:view', 'owners:notify'])
+    mockApi(routes(false))
+    renderAt('/owners/directory')
+    await screen.findByRole('button', { name: 'Open Asha Rao' })
+    const send = screen.getByRole('button', { name: /Send update to owners/ })
+    expect(send).toBeDisabled()
+    expect(send).toHaveAttribute('title', expect.stringContaining('Not available yet'))
+    fireEvent.click(send)
+    expect(screen.queryByText(/Update sent/)).not.toBeInTheDocument()
+  })
+
   it('lists owners and opens the first one with profile, units, payments and documents', async () => {
     const { calls } = mockApi(
       routes(false, { '/customers/export?project_id=pid&format=csv': { body: 'csv' } }),
