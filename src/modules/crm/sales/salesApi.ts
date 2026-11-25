@@ -91,7 +91,12 @@ export async function loadLiveSales(projectId: string): Promise<LiveSales> {
   ])
   const owners = new Map<string, User>()
   for (const o of opps) {
-    if (o.owner_id && o.owner_name && uiUser(o.owner_id) === o.owner_id && !owners.has(o.owner_id)) {
+    if (
+      o.owner_id &&
+      o.owner_name &&
+      uiUser(o.owner_id) === o.owner_id &&
+      !owners.has(o.owner_id)
+    ) {
       const initials = o.owner_name
         .split(/\s+/)
         .slice(0, 2)

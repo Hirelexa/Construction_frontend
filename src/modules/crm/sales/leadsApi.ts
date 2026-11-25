@@ -7,7 +7,20 @@
 import { findProjectId } from '@shared/api/projects'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { CURRENT_USER_ID } from './constants'
-import type { Activity, ActivityType, Label, Lead, LeadStatus, Rating, User } from './types'
+import type {
+  Activity,
+  ActivityType,
+  CallLog,
+  Label,
+  Lead,
+  LeadStatus,
+  Note,
+  Rating,
+  SiteVisit,
+  SiteVisitStatus,
+  Task,
+  User,
+} from './types'
 
 type ApiLeadRow = {
   id: string
@@ -276,11 +289,45 @@ export async function patchLeadFields(
   await authedFetch(`/projects/${projectId}/leads/${leadId}`, { method: 'PATCH', body })
 }
 
-export async function addNoteApi(projectId: string, leadId: string, text: string): Promise<void> {
+/** What the server keeps on a lead's timeline: a note, a call, or a follow-up with its due time. */
+export type ActivityBody =
+  | { type: 'note' | 'call'; detail: string }
+  | { type: 'follow_up'; detail: string; follow_up_at: string }
+
+export async function addActivityApi(
+  projectId: string,
+  leadId: string,
+  body: ActivityBody,
+): Promise<void> {
   await authedFetch(`/projects/${projectId}/leads/${leadId}/activities`, {
     method: 'POST',
-    body: { type: 'note', detail: text.slice(0, 1000) },
+    body: { ...body, detail: body.detail.slice(0, 1000) },
   })
+}
+
+export const addNoteApi = (projectId: string, leadId: string, text: string): Promise<void> =>
+  addActivityApi(projectId, leadId, { type: 'note', detail: text })
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/** A date as the local `YYYY-MM-DDTHH:mm:ss` the screens use. */
+export const localIso = (d: Date): string =>
+  `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`
+
+/**
+ * The server keeps a follow-up as text plus the lead's next follow-up time, and it has no field for
+ * a task's own due time. So the due time travels inside the text, and is read back from it.
+ */
+const DUE = /^([\s\S]*) \[due (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)\]$/
+
+export function encodeTask(title: string, dueAt: string, remarks = ''): string {
+  const text = remarks.trim() ? `${title.trim()} — ${remarks.trim()}` : title.trim()
+  return `${text.slice(0, 900)} [due ${dueAt}]`
+}
+
+export function decodeTask(detail: string): { title: string; dueAt: string | null } {
+  const m = DUE.exec(detail)
+  return m ? { title: m[1], dueAt: m[2] } : { title: detail, dueAt: null }
 }
 
 /** A CSV import. Rows without a source use `Bulk Data Upload`, which is created if missing. */
@@ -314,17 +361,141 @@ const TYPE: Record<string, ActivityType> = {
   status_change: 'Status Changes',
 }
 
-/** The lead's latest timeline entries (the server bounds them). */
-export async function loadActivities(projectId: string, leadId: string): Promise<Activity[]> {
+export type LeadTimeline = {
+  activities: Activity[]
+  notes: Note[]
+  calls: CallLog[]
+  tasks: Task[]
+}
+
+/**
+ * The lead's latest timeline entries (the server bounds them), and the notes, calls and tasks that
+ * are among them. This is what the Notes, Calls and Tasks tabs show: what the server holds.
+ */
+export async function loadLeadTimeline(projectId: string, leadId: string): Promise<LeadTimeline> {
   const detail = await authedFetch<ApiDetail>(
     `/projects/${projectId}/leads/${leadId}?include=activities`,
   )
-  return detail.activities.map((a) => ({
-    id: a.id,
-    entityId: leadId,
-    type: TYPE[a.type] ?? 'Profile Updates',
-    actor: 'System',
-    createdAt: a.created_at,
-    title: `${a.actor_label}: ${a.detail}`,
-  }))
+  const out: LeadTimeline = { activities: [], notes: [], calls: [], tasks: [] }
+  for (const a of detail.activities) {
+    const when = localIso(new Date(a.created_at))
+    const task = a.type === 'follow_up' ? decodeTask(a.detail) : null
+    if (a.type === 'note') {
+      out.notes.push({
+        id: a.id,
+        entityId: leadId,
+        text: a.detail,
+        createdById: '',
+        createdBy: a.actor_label,
+        createdAt: when,
+      })
+    } else if (a.type === 'call') {
+      out.calls.push({
+        id: a.id,
+        entityId: leadId,
+        summary: a.detail,
+        date: when.slice(0, 10),
+        startTime: when.slice(11, 16),
+        durationSec: 0,
+        loggedById: '',
+        loggedBy: a.actor_label,
+        loggedAt: when,
+        channel: 'Logs',
+      })
+    } else if (task) {
+      out.tasks.push({
+        id: a.id,
+        entityId: leadId,
+        title: task.title,
+        dueAt: task.dueAt ?? when,
+        createdById: '',
+        createdBy: a.actor_label,
+      })
+    }
+    out.activities.push({
+      id: a.id,
+      entityId: leadId,
+      type: TYPE[a.type] ?? 'Profile Updates',
+      actor: 'System',
+      createdAt: a.created_at,
+      title: `${a.actor_label}: ${task ? task.title : a.detail}`,
+      ...(task?.dueAt ? { chips: [`Due: ${task.dueAt.replace('T', ' ')}`] } : {}),
+    })
+  }
+  return out
+}
+
+/** Kept for callers that only want the timeline. */
+export async function loadActivities(projectId: string, leadId: string): Promise<Activity[]> {
+  return (await loadLeadTimeline(projectId, leadId)).activities
+}
+
+type ApiVisit = {
+  id: string
+  lead_id: string
+  host_id: string | null
+  scheduled_at: string
+  status: 'scheduled' | 'completed' | 'no_show' | 'cancelled'
+  outcome_note: string | null
+  version: number
+}
+const VISIT_STATUS: Record<ApiVisit['status'], SiteVisitStatus> = {
+  scheduled: 'Scheduled',
+  completed: 'Completed',
+  no_show: 'No show',
+  cancelled: 'Cancelled',
+}
+const VISIT_API: Partial<Record<SiteVisitStatus, 'completed' | 'no_show' | 'cancelled'>> = {
+  Completed: 'completed',
+  'No show': 'no_show',
+  Cancelled: 'cancelled',
+}
+
+/** The lead's site visits. A scheduled visit whose time has passed shows as Overdue. */
+export async function loadSiteVisits(projectId: string, leadId: string): Promise<SiteVisit[]> {
+  const page = await authedFetch<{ items: ApiVisit[] }>(
+    `/projects/${projectId}/site-visits?lead_id=${leadId}&limit=100`,
+  )
+  const now = Date.now()
+  return page.items.map((v) => {
+    const at = new Date(v.scheduled_at)
+    const status = VISIT_STATUS[v.status]
+    return {
+      id: v.id,
+      entityId: leadId,
+      scheduledAt: localIso(at),
+      status: status === 'Scheduled' && at.getTime() < now ? 'Overdue' : status,
+      assignedToId: uiUser(v.host_id) ?? '',
+      notes: v.outcome_note ?? undefined,
+      version: v.version,
+    }
+  })
+}
+
+export async function createSiteVisitApi(
+  projectId: string,
+  input: { leadId: string; scheduledAt: string; hostId?: string },
+): Promise<void> {
+  await authedFetch(`/projects/${projectId}/site-visits`, {
+    method: 'POST',
+    body: {
+      lead_id: input.leadId,
+      scheduled_at: new Date(input.scheduledAt).toISOString(),
+      host_id: input.hostId,
+    },
+  })
+}
+
+/** Record how a scheduled visit went. Only completed, no-show and cancelled can be set. */
+export async function setSiteVisitOutcomeApi(
+  projectId: string,
+  visit: { id: string; version: number },
+  status: SiteVisitStatus,
+): Promise<void> {
+  const to = VISIT_API[status]
+  if (!to) throw new Error('A visit can only be marked completed, no show or cancelled.')
+  await authedFetch(`/projects/${projectId}/site-visits/${visit.id}`, {
+    method: 'PATCH',
+    body: { version: visit.version, status: to },
+  })
 }

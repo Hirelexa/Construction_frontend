@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Download, FileText, Plus, Trash2 } from 'lucide-react'
 import { Button, EmptyState, Tabs, Text, useToast } from '@shared/components'
-import AddDocumentsDrawer from '../components/AddDocumentsDrawer'
 import { DOCUMENT_TYPES } from '../constants'
 import { fmtDate } from '../format'
 import { userName } from '../services/activityService'
@@ -14,11 +13,16 @@ const size = (b: number) =>
 export default function DocumentsPage() {
   const db = useDb()
   const toast = useToast()
-  const [open, setOpen] = useState(false)
   const [type, setType] = useState('all')
   const docs = db.documents.filter((d) => type === 'all' || d.type === type)
+  // Files cannot be stored for the project yet, so there is nothing to add from here.
   const add = (
-    <Button variant="primary" size="lg" onClick={() => setOpen(true)}>
+    <Button
+      variant="primary"
+      size="lg"
+      disabled
+      title="Not available yet: documents cannot be stored from here."
+    >
       <Plus size={14} className="mr-2" /> Add document
     </Button>
   )
@@ -41,7 +45,7 @@ export default function DocumentsPage() {
         <EmptyState
           icon={<FileText size={32} />}
           title="No documents yet"
-          description="Add brochures, cost sheets and plans so your team can find and share them."
+          description="Storing brochures, cost sheets and plans here is not available yet."
           action={add}
         />
       ) : (
@@ -91,7 +95,6 @@ export default function DocumentsPage() {
           </ul>
         </>
       )}
-      <AddDocumentsDrawer open={open} onClose={() => setOpen(false)} />
     </div>
   )
 }

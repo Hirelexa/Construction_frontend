@@ -150,6 +150,8 @@ export type CallLog = {
   endTime?: string
   durationSec: number
   loggedById: string
+  /** Who logged it, by name, when the server (not a local user id) told us. */
+  loggedBy?: string
   loggedAt: string
   channel: CallChannel
 }
@@ -161,15 +163,18 @@ export type Task = {
   completedAt?: string
   remarks?: string
   createdById: string
+  createdBy?: string
 }
 export type Note = {
   id: string
   entityId: string
   text: string
   createdById: string
+  /** The author's name, when the server told us (not a local user id). */
+  createdBy?: string
   createdAt: string
 }
-export type SiteVisitStatus = 'Completed' | 'Scheduled' | 'Overdue' | 'Cancelled'
+export type SiteVisitStatus = 'Completed' | 'Scheduled' | 'Overdue' | 'No show' | 'Cancelled'
 export type SiteVisit = {
   id: string
   entityId: string
@@ -177,6 +182,8 @@ export type SiteVisit = {
   status: SiteVisitStatus
   assignedToId: string
   notes?: string
+  /** The server's version of the visit; needed to change it. */
+  version?: number
 }
 export type Email = { id: string; entityId: string; subject: string; body: string; sentAt: string }
 export type CostSheet = {

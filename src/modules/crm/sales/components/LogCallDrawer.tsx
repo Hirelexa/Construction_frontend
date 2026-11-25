@@ -3,7 +3,8 @@ import { ChevronDown } from 'lucide-react'
 import { Button, Drawer, FormField, Input, Select, Textarea, useToast } from '@shared/components'
 import { CURRENT_USER_ID, LEAD_STATUSES, RATINGS } from '../constants'
 import { nowIso } from '../format'
-import { logCall } from '../services/entityService'
+import { saveCall } from '../services/liveEntityService'
+import { errorMessage } from '@shared/api/client'
 import { leadFullName } from '../services/leadService'
 import { useDb } from '../store'
 import type { LeadStatus, Rating } from '../types'
@@ -31,17 +32,25 @@ function Form({ leadId, onClose, onSavedAndList }: LogCallDrawerProps & { leadId
   const [date, setDate] = useState(now.slice(0, 10))
   const [start, setStart] = useState(now.slice(11, 16))
   const [end, setEnd] = useState('')
+  const [busy, setBusy] = useState(false)
   if (!lead) return null
 
-  const save = (thenList: boolean) => {
-    logCall(CURRENT_USER_ID, leadId, {
-      summary: summary.trim(),
-      status: status ? (status as LeadStatus) : undefined,
-      rating: rating ? (rating as Rating) : undefined,
-      date,
-      startTime: start,
-      endTime: end || undefined,
-    })
+  const save = async (thenList: boolean) => {
+    setBusy(true)
+    try {
+      await saveCall(CURRENT_USER_ID, leadId, {
+        summary: summary.trim(),
+        status: status ? (status as LeadStatus) : undefined,
+        rating: rating ? (rating as Rating) : undefined,
+        date,
+        startTime: start,
+        endTime: end || undefined,
+      })
+    } catch (error) {
+      toast(errorMessage(error))
+      setBusy(false)
+      return
+    }
     toast(`Call logged for ${leadFullName(lead)}`)
     onClose()
     if (thenList) onSavedAndList?.()
@@ -57,11 +66,15 @@ function Form({ leadId, onClose, onSavedAndList }: LogCallDrawerProps & { leadId
         <>
           <Button onClick={onClose}>Cancel</Button>
           {onSavedAndList && (
-            <Button disabled={!summary.trim()} onClick={() => save(true)}>
+            <Button disabled={!summary.trim() || busy} onClick={() => void save(true)}>
               Save &amp; view list
             </Button>
           )}
-          <Button variant="primary" disabled={!summary.trim()} onClick={() => save(false)}>
+          <Button
+            variant="primary"
+            disabled={!summary.trim() || busy}
+            onClick={() => void save(false)}
+          >
             Save
           </Button>
         </>
