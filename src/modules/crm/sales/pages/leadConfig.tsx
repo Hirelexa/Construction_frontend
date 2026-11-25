@@ -171,20 +171,20 @@ export function leadFilters(): FilterDef<LeadRow>[] {
       options: LOST_REASONS,
       get: (r) => r.lostReason,
     },
-    // Tasks are only known for the leads that have been opened, so on the server's leads this
-    // filter would answer wrongly: it is offered for the demo data only.
-    ...(isLive()
-      ? []
-      : [
-          {
-            id: 'openTasks',
-            label: 'Open Tasks',
-            type: 'enum' as const,
-            options: ['Yes', 'No'],
-            get: (r: LeadRow) =>
-              getDb().tasks.some((t) => t.entityId === r.id && !t.completedAt) ? 'Yes' : 'No',
-          },
-        ]),
+    {
+      id: 'openTasks',
+      label: 'Open Tasks',
+      type: 'enum',
+      options: ['Yes', 'No'],
+      // Tasks are only known for the leads that have been opened, so for the server's leads this
+      // would answer wrongly: it has no value there, and the filter is not offered.
+      get: (r) =>
+        isLive()
+          ? undefined
+          : getDb().tasks.some((t) => t.entityId === r.id && !t.completedAt)
+            ? 'Yes'
+            : 'No',
+    },
   ]
 }
 
