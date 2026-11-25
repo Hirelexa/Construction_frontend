@@ -149,7 +149,7 @@ describe('sales ui', () => {
     fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Status' }))
     fireEvent.click(screen.getByLabelText('Active'))
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }))
     expect(screen.getByRole('button', { name: /Filters/ })).toHaveTextContent('1')
     expect(screen.getByText(/of 7 results/)).toBeInTheDocument()
   })
