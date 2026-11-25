@@ -100,7 +100,7 @@ export function createLead(actor: string, input: NewLeadInput, source = input.so
       secondaryNumbers: [],
       source,
       subSource: input.subSource,
-      campaign: input.campaign ?? 'Cedar',
+      campaign: input.campaign ?? '',
       sourceUpdatedAt: now,
       leadOwnerId: input.ownerId || undefined,
       status: 'Not Contacted',

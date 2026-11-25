@@ -23,6 +23,7 @@ import {
   updateLead,
   type LeadRow,
 } from '../services/leadService'
+import { isLive } from '../liveLeads'
 import { getDb } from '../store'
 import type { Label, LeadStatus, QualificationStatus } from '../types'
 
@@ -61,7 +62,6 @@ const userNames = () => getDb().users.map((u) => u.name)
 
 export function leadFilters(): FilterDef<LeadRow>[] {
   const users = userNames()
-  const none = () => undefined
   return [
     { id: 'source', label: 'Source', type: 'enum', options: SOURCES, get: (r) => r.source },
     {
@@ -79,8 +79,6 @@ export function leadFilters(): FilterDef<LeadRow>[] {
       get: (r) => r.ownerName,
     },
     { id: 'campaign', label: 'Campaign', type: 'text', get: (r) => r.campaign },
-    { id: 'bulkAi', label: 'Bulk AI Call Campaign', type: 'text', get: none },
-    { id: 'aurisConnect', label: 'Auris Connect', type: 'enum', options: ['Yes', 'No'], get: none },
     {
       id: 'createdBy',
       label: 'Created By',
@@ -96,13 +94,12 @@ export function leadFilters(): FilterDef<LeadRow>[] {
       options: ['Completed', 'Not completed'],
       get: (r) => (r.siteVisitCompletedCount > 0 ? 'Completed' : 'Not completed'),
     },
-    { id: 'siteVisitDate', label: 'Site Visit Date', type: 'date', get: none },
     {
       id: 'reEngaged',
       label: 'Re-engaged',
       type: 'enum',
-      options: ['Yes', 'No'],
-      get: (r) => (r.reEngagedCount > 0 ? 'Yes' : 'No'),
+      options: ['Yes'],
+      get: (r) => (r.reEngagedCount > 0 ? 'Yes' : undefined),
     },
     { id: 'referral', label: 'Referral Name', type: 'text', get: (r) => r.referralName },
     {
@@ -129,8 +126,8 @@ export function leadFilters(): FilterDef<LeadRow>[] {
       id: 'emailReplied',
       label: 'Email Replied',
       type: 'enum',
-      options: ['Yes', 'No'],
-      get: (r) => (r.emailReplied ? 'Yes' : 'No'),
+      options: ['Yes'],
+      get: (r) => (r.emailReplied ? 'Yes' : undefined),
     },
     {
       id: 'cp',
@@ -179,7 +176,14 @@ export function leadFilters(): FilterDef<LeadRow>[] {
       label: 'Open Tasks',
       type: 'enum',
       options: ['Yes', 'No'],
-      get: (r) => (getDb().tasks.some((t) => t.entityId === r.id && !t.completedAt) ? 'Yes' : 'No'),
+      // Tasks are only known for the leads that have been opened, so for the server's leads this
+      // would answer wrongly: it has no value there, and the filter is not offered.
+      get: (r) =>
+        isLive()
+          ? undefined
+          : getDb().tasks.some((t) => t.entityId === r.id && !t.completedAt)
+            ? 'Yes'
+            : 'No',
     },
   ]
 }

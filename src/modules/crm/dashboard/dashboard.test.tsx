@@ -242,6 +242,18 @@ describe('Dashboard on live data', () => {
     expect(screen.getByText('10')).toBeInTheDocument() // hoardings only: partners are counted apart
   })
 
+  it('draws the lead to booking bar at the real percentage, not a scaled one', async () => {
+    mockApi(routes())
+    renderAt('/dashboard')
+    await screen.findByText('10% sold, 40% collected.')
+    const note = await screen.findByText(/ of 56 this month/)
+    const tile = note.parentElement as HTMLElement
+    const shown = /(\d+(?:\.\d+)?)%/.exec(tile.textContent ?? '')?.[1]
+    const bar = tile.querySelector<HTMLElement>('[style*="width"]')
+    expect(shown).toBeDefined()
+    expect(bar?.style.width).toBe(`${shown}%`)
+  })
+
   it('has a channel partners choice that filters in place and never navigates', async () => {
     mockApi(routes())
     renderAt('/dashboard')

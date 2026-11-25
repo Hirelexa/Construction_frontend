@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
 import { Button, FormField, Input, Modal, Tabs, Text, useToast } from '@shared/components'
 import ConvertModal from '../components/ConvertModal'
 import LogCallDrawer from '../components/LogCallDrawer'
+import { hydrateLead } from '../services/liveEntityService'
 import { CURRENT_USER_ID } from '../constants'
 import { entityCounts } from '../services/entityService'
 import { deleteLeads, leadFullName } from '../services/leadService'
@@ -53,6 +54,12 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
     kind === 'opportunity' ? db.opportunities.find((o) => o.id === params.oppId) : undefined
   const lead = db.leads.find((l) => l.id === (kind === 'lead' ? params.leadId : opp?.leadId))
   const base = kind === 'lead' ? '/sales/leads' : '/sales/opportunities'
+
+  // The lead's notes, calls, tasks and site visits come from the server, for every tab.
+  const leadId = lead?.id
+  useEffect(() => {
+    if (leadId) void hydrateLead(leadId).catch(() => undefined)
+  }, [leadId])
 
   if (!lead) {
     return (

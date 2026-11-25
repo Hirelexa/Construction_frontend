@@ -2,6 +2,6 @@
 export { DashboardPage } from './dashboard'
 export { FinanceModule } from './finance'
 export { InventoryPage } from './inventory'
-export { MarketingPage } from './marketing'
+export { ChannelDetailPage, MarketingPage } from './marketing'
 export { OwnersModule } from './owners'
 export { SalesModule } from './sales'

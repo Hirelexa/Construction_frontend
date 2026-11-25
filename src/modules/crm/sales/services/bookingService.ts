@@ -18,7 +18,7 @@ export function initiateBooking(actor: string, opportunityId: string, unitNumber
     const booking: Booking = {
       id: uid(db, 'b'),
       unitNumber,
-      tower: 'Cedar',
+      tower: '', // the server's booking, which replaces this one, names the tower
       floorNo: unitNumber.slice(0, 1),
       ownerName: leadFullName(lead),
       tsc: 0,

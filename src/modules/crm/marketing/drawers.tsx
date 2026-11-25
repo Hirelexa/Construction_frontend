@@ -27,13 +27,22 @@ type AddProps = {
   projectId: string
   /** The organization's active channels. */
   channels: { id: string; name: string }[]
+  /** The channel to start on (a channel's own page); empty to choose. */
+  defaultSourceId?: string
   onSaved: () => void
 }
 
 /** Log marketing spend against a channel (feeds cost per lead and the P&L). */
-export function AddSpendDrawer({ open, onClose, projectId, channels, onSaved }: AddProps) {
+export function AddSpendDrawer({
+  open,
+  onClose,
+  projectId,
+  channels,
+  defaultSourceId = '',
+  onSaved,
+}: AddProps) {
   const toast = useToast()
-  const [sourceId, setSourceId] = useState('')
+  const [sourceId, setSourceId] = useState(defaultSourceId)
   const [date, setDate] = useState(today)
   const [campaign, setCampaign] = useState('')
   const [amount, setAmount] = useState('')
@@ -47,7 +56,7 @@ export function AddSpendDrawer({ open, onClose, projectId, channels, onSaved }: 
   const valid = sourceId && AMOUNT.test(amount.trim()) && Number(amount) > 0 && date
 
   const reset = () => {
-    setSourceId('')
+    setSourceId(defaultSourceId)
     setCampaign('')
     setAmount('')
     setNote('')
