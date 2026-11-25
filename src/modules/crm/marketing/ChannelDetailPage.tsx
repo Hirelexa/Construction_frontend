@@ -16,6 +16,8 @@ import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { useProject } from '@shared/project/project'
 import { addDays, fmtDay, inr } from '@shared/utils/format'
+import { useDb } from '../sales/store'
+import { useLiveLeads } from '../sales/liveLeads'
 import {
   exportSpend,
   loadChannel,
@@ -28,6 +30,7 @@ import {
   type SpendItem,
 } from './api'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
+import AiCallLauncher from './AiCallLauncher'
 import ChannelLeads from './ChannelLeads'
 import { GROUPS, kindOfRow } from './groups'
 import SpendEntries from './SpendEntries'
@@ -154,6 +157,8 @@ function Loader({ name }: { name: string }) {
 }
 
 function ChannelView({ projectId, initialRange }: { projectId: string; initialRange: RangeKey }) {
+  const liveState = useLiveLeads()
+  const db = useDb()
   const { sourceId = '' } = useParams()
   const [, setParams] = useSearchParams()
   const toast = useToast()
@@ -239,6 +244,13 @@ function ChannelView({ projectId, initialRange }: { projectId: string; initialRa
         }
         actions={
           <>
+            <AiCallLauncher
+              channel={row.label}
+              projectId={projectId}
+              leads={db.leads}
+              ready={liveState === 'live'}
+              onUpdated={refresh}
+            />
             <Segmented
               label="Period"
               value={range}

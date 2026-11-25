@@ -203,7 +203,11 @@ describe('Sales lead actions are kept on the server', () => {
     })
     const { calls } = mockApi(routes)
     renderLead()
-    fireEvent.click(await screen.findByRole('button', { name: 'AI call' }))
+    const aiCallButton = await screen.findByRole('button', { name: 'AI call' })
+    expect(screen.getByRole('button', { name: 'Back' }).parentElement).toContainElement(
+      aiCallButton,
+    )
+    fireEvent.click(aiCallButton)
     const dialog = screen.getByRole('dialog', { name: 'Start an AI voice call' })
     const start = within(dialog).getByRole('button', { name: 'Start AI call' })
     expect(start).toBeDisabled()

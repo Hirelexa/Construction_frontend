@@ -220,9 +220,18 @@ export type CreateLeadBody = {
   description?: string
 }
 
-export async function createLeadApi(projectId: string, input: CreateLeadBody): Promise<void> {
+export type CreateLeadResult = {
+  outcome: 'created' | 'duplicate'
+  lead_id: string
+  lead_number: string
+}
+
+export async function createLeadApi(
+  projectId: string,
+  input: CreateLeadBody,
+): Promise<CreateLeadResult> {
   const { sourceId, subSourceId } = await resolveSource(input.source, input.subSource)
-  await authedFetch(`/projects/${projectId}/leads`, {
+  return authedFetch<CreateLeadResult>(`/projects/${projectId}/leads`, {
     method: 'POST',
     body: {
       source_id: sourceId,

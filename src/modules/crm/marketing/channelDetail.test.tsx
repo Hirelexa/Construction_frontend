@@ -4,7 +4,7 @@ import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
 import { resetProject } from '../../../shared/project/project'
-import { mockApi } from '../../../test/mockApi'
+import { bodyOf, headerOf, mockApi } from '../../../test/mockApi'
 import { rangeDates } from './api'
 import { channelLeadColumns } from './channelLeadColumns'
 
@@ -200,6 +200,21 @@ function routes(range: 'month' | 'quarter' = 'month') {
   }
 }
 
+function aiChannelRoutes() {
+  const { from, to } = rangeDates('month')
+  const aiSummary = (rest: string) => search('month', rest).replace('source_id=g1', 'source_id=ai1')
+  return {
+    ...routes(),
+    [aiSummary('&compare=previous')]: {
+      body: summary([channelRow('ai1', 'AI calling', { leads: 3 })]),
+    },
+    [aiSummary('&group_by=campaign')]: { body: summary([]) },
+    [`${M}/spend?from=${from}&to=${to}&source_id=ai1&limit=10`]: {
+      body: { items: [], next_cursor: null, total_amount: '0.00', entry_count: 0 },
+    },
+  }
+}
+
 function renderAt(path: string) {
   window.history.pushState({}, '', path)
   return render(
@@ -228,6 +243,134 @@ beforeEach(() => {
 })
 
 describe('Channel page', () => {
+  it('starts a consent-confirmed AI call for an existing project lead', async () => {
+    startSession(
+      {
+        id: 'u1',
+        name: 'Praveena K',
+        email: 'praveena@example.com',
+        roleLabel: 'Administrator',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: ['marketing:view', 'marketing:spend', 'sales:view', 'sales:edit'],
+      },
+      'test-access-token',
+      900,
+    )
+    const { calls } = mockApi({
+      ...aiChannelRoutes(),
+      [`/projects/pid/leads/${LEAD_A}/ai-calls`]: {
+        status: 201,
+        body: {
+          id: '44444444-4444-4444-8444-444444444444',
+          status: 'ringing',
+          outcome: null,
+          disposition: null,
+          duration_seconds: null,
+          summary: null,
+          callback_at: null,
+          site_visit_at: null,
+          created_at: '2026-11-25T06:00:00Z',
+        },
+      },
+    })
+    renderAt('/marketing/channels/ai1')
+
+    const button = await screen.findByRole('button', { name: 'AI call' })
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+    const dialog = screen.getByRole('dialog', { name: 'Initiate AI calling' })
+    fireEvent.click(
+      within(dialog).getByLabelText('I confirm this lead has consented to an AI voice call.'),
+    )
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save and start call' }))
+
+    await screen.findByText('AI call started')
+    const sent = calls.find((call) => call.url.endsWith(`/leads/${LEAD_A}/ai-calls`))
+    expect(sent).toBeDefined()
+    expect(bodyOf(sent!)).toEqual({ consent_confirmed: true })
+    expect(headerOf(sent!, 'Idempotency-Key')).toMatch(/^[A-Za-z0-9._:-]{16,100}$/)
+    expect(calls.some((call) => call.url.endsWith('/projects/pid/leads'))).toBe(false)
+  })
+
+  it('saves a new lead to the AI calling source before starting its call', async () => {
+    startSession(
+      {
+        id: 'u1',
+        name: 'Praveena K',
+        email: 'praveena@example.com',
+        roleLabel: 'Administrator',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: ['marketing:view', 'marketing:spend', 'sales:view', 'sales:edit'],
+      },
+      'test-access-token',
+      900,
+    )
+    const newLeadId = '55555555-5555-4555-8555-555555555555'
+    const { calls } = mockApi({
+      ...aiChannelRoutes(),
+      '/lead-sources': {
+        body: {
+          items: [{ id: 'source-ai', name: 'AI calling', is_active: true, sub_sources: [] }],
+        },
+      },
+      '/projects/pid/leads': {
+        status: 201,
+        body: { outcome: 'created', lead_id: newLeadId, lead_number: 'LD-000003' },
+      },
+      [`/projects/pid/leads/${newLeadId}/ai-calls`]: {
+        status: 201,
+        body: {
+          id: '66666666-6666-4666-8666-666666666666',
+          status: 'ringing',
+          outcome: null,
+          disposition: null,
+          duration_seconds: null,
+          summary: null,
+          callback_at: null,
+          site_visit_at: null,
+          created_at: '2026-11-25T06:00:00Z',
+        },
+      },
+    })
+    renderAt('/marketing/channels/ai1')
+
+    const launcher = await screen.findByRole('button', { name: 'AI call' })
+    await waitFor(() => expect(launcher).toBeEnabled())
+    fireEvent.click(launcher)
+    const dialog = screen.getByRole('dialog', { name: 'Initiate AI calling' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'New lead' }))
+    fireEvent.change(within(dialog).getByLabelText(/First name/), {
+      target: { value: 'Maya' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(/Last name/), {
+      target: { value: 'Rao' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(/Mobile \(India\)/), {
+      target: { value: '9876543210' },
+    })
+    fireEvent.click(
+      within(dialog).getByLabelText('I confirm this lead has consented to an AI voice call.'),
+    )
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save and start call' }))
+
+    await screen.findByText('AI call started')
+    const create = calls.find((call) => call.url.endsWith('/projects/pid/leads'))
+    const start = calls.find((call) => call.url.endsWith(`/leads/${newLeadId}/ai-calls`))
+    expect(create).toBeDefined()
+    expect(bodyOf(create!)).toMatchObject({
+      source_id: 'source-ai',
+      first_name: 'Maya',
+      last_name: 'Rao',
+      phone: '+919876543210',
+    })
+    expect(start).toBeDefined()
+    expect(calls.findIndex((call) => call === create)).toBeLessThan(
+      calls.findIndex((call) => call === start),
+    )
+  })
+
   it('opens from a channel card on the Marketing page', async () => {
     const { from, to } = rangeDates('month')
     mockApi({
