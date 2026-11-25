@@ -9,7 +9,7 @@ const layer = (el: Element | null): number => {
 }
 
 describe('page layers', () => {
-  it('keeps the top bar above the sidebar so the project switcher is not covered by it', () => {
+  it('keeps the top bar above the page so its menus are not covered by the content', () => {
     window.history.pushState({}, '', '/dashboard')
     render(
       <AppProviders>
@@ -17,7 +17,10 @@ describe('page layers', () => {
       </AppProviders>,
     )
     const header = screen.getAllByRole('banner')[0]
-    const sidebar = screen.getByRole('navigation', { name: 'Main navigation' }).closest('aside')
-    expect(layer(header)).toBeGreaterThan(layer(sidebar))
+    const page = screen.getByRole('main')
+    expect(layer(header)).toBeGreaterThan(layer(page))
+    // The main navigation lives in the top bar; there is no side rail any more.
+    expect(header).toContainElement(screen.getByRole('navigation', { name: 'Main navigation' }))
+    expect(document.querySelector('aside')).toBeNull()
   })
 })

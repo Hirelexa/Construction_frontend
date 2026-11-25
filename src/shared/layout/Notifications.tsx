@@ -6,6 +6,7 @@ import { relativeTime } from '../notifications/relativeTime'
 import { useNotifications, type UseNotifications } from '../notifications/useNotifications'
 import type { NotificationItem } from '../notifications/notificationsApi'
 import { cn } from '../utils/cn'
+import { BAR_BUTTON } from './barStyles'
 import { useAlerts, type Alert } from './alerts'
 
 const textButton =
@@ -219,7 +220,7 @@ export default function Notifications({ projectId }: { projectId: string }) {
           aria-label={label}
           title="Notifications"
           onClick={toggle}
-          className="relative flex h-[38px] w-[38px] items-center justify-center rounded-control border border-line text-foreground-body hover:bg-hover"
+          className={BAR_BUTTON}
         >
           <Bell size={17} />
           {n.unread > 0 && (

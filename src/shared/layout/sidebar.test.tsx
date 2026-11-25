@@ -31,7 +31,7 @@ function renderApp(path: string) {
 
 const nav = () => screen.getByRole('navigation', { name: 'Main navigation' })
 
-describe('main sidebar', () => {
+describe('main navigation in the top bar', () => {
   it('shows each item as one link with its icon first and its name beside it', () => {
     signInWith(['dashboard:view', 'partners:view'])
     renderApp('/dashboard')
@@ -41,7 +41,6 @@ describe('main sidebar', () => {
     labels.forEach((label, i) => {
       const link = within(nav()).getByRole('link', { name: label })
       expect(link).toBe(links[i])
-      expect(link).toHaveAttribute('title', label)
       expect(link.querySelectorAll('svg')).toHaveLength(1)
       const icon = link.querySelector('svg')
       const text = within(link).getByText(label)
@@ -73,5 +72,25 @@ describe('main sidebar', () => {
       'aria-current',
       'page',
     )
+  })
+
+  it('has the project switcher, search, notifications and the account menu on the same bar', () => {
+    signInWith(['dashboard:view'])
+    renderApp('/dashboard')
+    const bar = screen.getAllByRole('banner')[0]
+    expect(within(bar).getByRole('button', { name: 'Project switcher' })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Search or jump to' })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: /^Notifications/ })).toBeInTheDocument()
+    const account = within(bar).getByRole('button', { name: 'Account menu' })
+    // The person's name and role show on the bar itself.
+    expect(account).toHaveTextContent('Praveena K')
+    expect(account).toHaveTextContent('Administrator')
+  })
+
+  it('has no side rail and no button to hide one', () => {
+    signInWith(['dashboard:view'])
+    renderApp('/dashboard')
+    expect(document.querySelector('aside')).toBeNull()
+    expect(screen.queryByRole('button', { name: /sidebar/i })).toBeNull()
   })
 })
