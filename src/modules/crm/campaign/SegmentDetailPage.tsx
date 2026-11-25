@@ -8,7 +8,7 @@ import { useCan } from '@shared/auth/useCan'
 import { Badge, Button, Card, EmptyState, Modal, PageHeader, useToast } from '@shared/components'
 import MembersTable from './MembersTable'
 import SegmentBuilder from './SegmentBuilder'
-import { count, describeRules } from './rules'
+import { count, describeRules, matchText } from './rules'
 import { useLookups } from './useLookups'
 
 const Back = () => (
@@ -103,7 +103,9 @@ function SegmentView({ projectId, segment, rev, refresh }: ViewProps) {
         }
       />
       <Card className="flex flex-col gap-2">
-        <h2 className="text-subheading text-foreground-ink">Conditions (all must match)</h2>
+        <h2 className="text-subheading text-foreground-ink">
+          Conditions ({matchText(segment.rules)})
+        </h2>
         <ul aria-label="Conditions" className="flex flex-wrap gap-2">
           {describeRules(segment.rules, lookups).map((rule) => (
             <li key={rule}>

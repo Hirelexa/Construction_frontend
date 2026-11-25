@@ -341,6 +341,206 @@ describe('Campaign segments', () => {
     expect(within(drawer).getByRole('alert')).toHaveTextContent('Add at least one condition.')
     expect(sent(calls, `${P}/lead-segments`)).toHaveLength(0)
   })
+
+  it('will not save a score range whose lowest is above its highest', async () => {
+    const { calls } = mockApi(
+      routes({
+        [`${P}/lead-segments${ALL}`]: { body: page([]) },
+        [`${P}/lead-segments/preview`]: { body: { count: 0 } },
+      }),
+    )
+    renderAt('/campaign/segments')
+    fireEvent.click(await screen.findByRole('button', { name: /Create segment/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'Create segment' })
+    fireEvent.change(within(drawer).getByLabelText(/Name/), { target: { value: 'Odd scores' } })
+    fireEvent.change(within(drawer).getAllByLabelText('Score at least')[0]!, {
+      target: { value: '80' },
+    })
+    fireEvent.change(within(drawer).getAllByLabelText('Score at most')[0]!, {
+      target: { value: '50' },
+    })
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Create segment' }))
+    expect(
+      within(drawer)
+        .getAllByRole('alert')
+        .some((a) => a.textContent === 'The lowest score is above the highest.'),
+    ).toBe(true)
+    expect(sent(calls, `${P}/lead-segments`)).toHaveLength(0)
+  })
+})
+
+describe('Segment rules beyond "all of these"', () => {
+  const rich = segment({
+    id: 'g3',
+    name: 'Keen buyers',
+    rules: {
+      match: 'any',
+      rating: ['Hot'],
+      budget_min: '10000000.00',
+      groups: [{ match: 'any', nri: 'yes', property_types: ['3 BHK'] }],
+      exclude: { status: ['Lost'] },
+    },
+  })
+
+  /** Open the builder and collect what each live count asks for. */
+  const openBuilder = async (over: Routes = {}) => {
+    const previews: { rules: Record<string, unknown> }[] = []
+    const api = mockApi(
+      routes({
+        [`${P}/lead-segments${ALL}`]: { body: page([]) },
+        [`${P}/lead-segments/preview`]: (init) => {
+          previews.push(JSON.parse(String(init.body)) as { rules: Record<string, unknown> })
+          return { body: { count: 42 } }
+        },
+        ...over,
+      }),
+    )
+    renderAt('/campaign/segments')
+    fireEvent.click(await screen.findByRole('button', { name: /Create segment/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'Create segment' })
+    return { drawer, previews, calls: api.calls }
+  }
+
+  /** Press a chip or switch button inside the group of controls with this name. */
+  const press = (scope: HTMLElement, group: string, button: string) =>
+    fireEvent.click(
+      within(within(scope).getByRole('group', { name: group })).getByRole('button', {
+        name: button,
+      }),
+    )
+
+  it('spells out any-of, groups and the leads left out', async () => {
+    mockApi(
+      routes({
+        [`${P}/lead-segments${ALL}`]: { body: page([rich]) },
+        [`${P}/lead-segments/g3`]: { body: rich },
+        [`${P}/leads?segment_id=g3&limit=25`]: { body: leads([]) },
+      }),
+    )
+    renderAt('/campaign/segments')
+    const cards = await screen.findByRole('region', { name: 'Segments' })
+    expect(
+      await within(cards).findByText(
+        'Any of: Rating: Hot · Budget at least ₹1.00 Cr · (any of Property type: 3 BHK · NRI)',
+      ),
+    ).toBeInTheDocument()
+    expect(within(cards).getByText('Leaving out: Status: Lost')).toBeInTheDocument()
+
+    fireEvent.click(within(cards).getByRole('link', { name: 'Keen buyers' }))
+    expect(await screen.findByText('Conditions (any can match)')).toBeInTheDocument()
+  })
+
+  it('shows each group on its own line when all must match', async () => {
+    const grouped = segment({
+      rules: {
+        rating: ['Hot'],
+        groups: [{ cities: ['Pune', 'Mumbai'], purchase_timeline: ['immediate', '30_days'] }],
+      },
+    })
+    mockApi(routes({ [`${P}/lead-segments${ALL}`]: { body: page([grouped]) } }))
+    renderAt('/campaign/segments')
+    const cards = await screen.findByRole('region', { name: 'Segments' })
+    expect(await within(cards).findByText('Rating: Hot')).toBeInTheDocument()
+    expect(
+      within(cards).getByText(
+        'Group: all of Timeline: Immediately, Within 30 days · City: Pune, Mumbai',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('counts any-of rules, a group and the leads left out while they are built', async () => {
+    const { drawer, previews } = await openBuilder()
+    press(drawer, 'Match', 'Any')
+    press(drawer, 'Rating', 'Hot')
+    fireEvent.change(within(drawer).getByLabelText('Budget at least'), {
+      target: { value: '1 Cr' },
+    })
+    await waitFor(() =>
+      expect(previews.at(-1)).toEqual({
+        rules: { match: 'any', rating: ['Hot'], budget_min: 10000000 },
+      }),
+    )
+
+    fireEvent.click(within(drawer).getByRole('button', { name: /Add a group/ }))
+    const group = within(drawer).getByRole('region', { name: 'Group 1' })
+    press(group, 'Group 1: match', 'Any')
+    press(group, 'NRI', 'NRI')
+    press(group, 'Property type', '3 BHK')
+    fireEvent.change(within(group).getByLabelText('City'), { target: { value: 'Pune, mumbai' } })
+
+    fireEvent.click(within(drawer).getByRole('button', { name: /Leave out leads who match/ }))
+    const leaveOut = within(drawer).getByRole('region', { name: 'Leave out leads who match' })
+    press(leaveOut, 'Status', 'Lost')
+    await waitFor(() =>
+      expect(previews.at(-1)).toEqual({
+        rules: {
+          match: 'any',
+          rating: ['Hot'],
+          budget_min: 10000000,
+          groups: [
+            { match: 'any', nri: 'yes', property_types: ['3 BHK'], cities: ['Pune', 'mumbai'] },
+          ],
+          exclude: { status: ['Lost'] },
+        },
+      }),
+    )
+    expect(await within(drawer).findByText('42 leads')).toBeInTheDocument()
+  })
+
+  it('will not save a group without a condition, and a group can be taken away', async () => {
+    const { drawer, calls } = await openBuilder()
+    fireEvent.change(within(drawer).getByLabelText(/Name/), { target: { value: 'Hot' } })
+    press(drawer, 'Rating', 'Hot')
+    fireEvent.click(within(drawer).getByRole('button', { name: /Add a group/ }))
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Create segment' }))
+    expect(within(drawer).getByRole('alert')).toHaveTextContent(
+      'Each group and the leave-out block need a condition. Add one or remove it.',
+    )
+    expect(sent(calls, `${P}/lead-segments`)).toHaveLength(0)
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Remove Group 1' }))
+    expect(within(drawer).queryByRole('region', { name: 'Group 1' })).not.toBeInTheDocument()
+  })
+
+  it('lets a segment be everyone except the leads left out', async () => {
+    const { drawer, previews } = await openBuilder()
+    fireEvent.click(within(drawer).getByRole('button', { name: /Leave out leads who match/ }))
+    const leaveOut = within(drawer).getByRole('region', { name: 'Leave out leads who match' })
+    press(leaveOut, 'Rating', 'Cold')
+    await waitFor(() =>
+      expect(previews.at(-1)).toEqual({ rules: { exclude: { rating: ['Cold'] } } }),
+    )
+  })
+
+  it('edits a segment with groups and saves the same rules back', async () => {
+    const { calls } = mockApi(
+      routes({
+        [`${P}/lead-segments${ALL}`]: { body: page([rich]) },
+        [`${P}/lead-segments/g3`]: { body: rich },
+        [`${P}/leads?segment_id=g3&limit=25`]: { body: leads([]) },
+        [`${P}/lead-segments/preview`]: { body: { count: 7 } },
+      }),
+    )
+    renderAt('/campaign/segments/g3')
+    fireEvent.click(await screen.findByRole('button', { name: /Edit/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'Edit segment' })
+    const group = within(drawer).getByRole('region', { name: 'Group 1' })
+    expect(
+      within(within(group).getByRole('group', { name: 'NRI' })).getByRole('button', {
+        name: 'NRI',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent(calls, `${P}/lead-segments/g3`, 'PATCH')).toHaveLength(1))
+    expect(bodyOf(sent(calls, `${P}/lead-segments/g3`, 'PATCH')[0]!)).toMatchObject({
+      rules: {
+        match: 'any',
+        rating: ['Hot'],
+        budget_min: 10000000,
+        groups: [{ match: 'any', nri: 'yes', property_types: ['3 BHK'] }],
+        exclude: { status: ['Lost'] },
+      },
+    })
+  })
 })
 
 // --- campaigns ----------------------------------------------------------------------------------

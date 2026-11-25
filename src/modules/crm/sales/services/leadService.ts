@@ -1,4 +1,13 @@
 import { parseRupees } from '@shared/utils/format'
+import {
+  MAX_CITY,
+  parsePropertyTypes,
+  parseTimeline,
+  parseYesNo,
+  sortTypes,
+  type PropertyType,
+  type PurchaseTimeline,
+} from '@shared/utils/leadPreferences'
 import { daysBetween, nowIso } from '../format'
 import type { Db } from '../db'
 import {
@@ -85,6 +94,10 @@ export type NewLeadInput = {
   ownerId?: string
   description?: string
   budget?: number
+  propertyTypes?: PropertyType[]
+  purchaseTimeline?: PurchaseTimeline
+  city?: string
+  nri?: boolean
 }
 
 export function createLead(actor: string, input: NewLeadInput, source = input.source): Lead {
@@ -114,6 +127,10 @@ export function createLead(actor: string, input: NewLeadInput, source = input.so
       assignedAt: input.ownerId ? now : undefined,
       description: input.description ?? '',
       budget: input.budget,
+      propertyTypes: sortTypes(input.propertyTypes ?? []),
+      purchaseTimeline: input.purchaseTimeline,
+      city: input.city?.trim() || undefined,
+      nri: input.nri ?? false,
       ad: {},
       activityAt: now,
       siteVisitCompletedCount: 0,
@@ -135,36 +152,78 @@ export function createLead(actor: string, input: NewLeadInput, source = input.so
   })
 }
 
-/** Rows (first = header: firstName,lastName,mobile,email,channel,campaign,notes) -> leads. Returns number imported. */
-/** `listId` (live server only): also put the imported leads in that list. */
+/** Where each import column is: the template's order (firstName, lastName, mobile, ...). */
+const COL = { budget: 7, bhk: 8, timeline: 9, city: 10, nri: 11 } as const
+
+/** Rows (counted from 2, like a spreadsheet) whose cell in `column` fails `bad`. */
+const rowsWhere = (rows: readonly string[][], column: number, bad: (cell: string) => boolean) =>
+  rows.slice(1).flatMap((r, i) => (bad(r[column] ?? '') ? [i + 2] : []))
+
 /** Rows (counted from 2, like a spreadsheet) whose budget cell cannot be read. */
-export function unreadableBudgets(rows: readonly string[][]): number[] {
-  return rows.slice(1).flatMap((r, i) => (Number.isNaN(parseRupees(r[7] ?? '')) ? [i + 2] : []))
+export const unreadableBudgets = (rows: readonly string[][]): number[] =>
+  rowsWhere(rows, COL.budget, (c) => Number.isNaN(parseRupees(c)))
+
+/**
+ * What would stop the server taking these rows, one sentence per column, so the import drawer can
+ * say so before anything is sent. Empty when the file is fine.
+ */
+export function importProblems(rows: readonly string[][]): string[] {
+  const at = (bad: number[]) => `${bad.slice(0, 5).join(', ')}${bad.length > 5 ? ' and more' : ''}`
+  const checks: [number[], string, string][] = [
+    [unreadableBudgets(rows), 'budget', 'Write it like 95 L, 1.4 Cr or 9500000'],
+    [
+      rowsWhere(rows, COL.bhk, (c) => parsePropertyTypes(c) === undefined),
+      'property type',
+      'Write it like 3 BHK, 2/3 BHK, Villa or Plot',
+    ],
+    [
+      rowsWhere(rows, COL.timeline, (c) => parseTimeline(c) === undefined),
+      'timeline',
+      'Write it like immediately, 3 months or later',
+    ],
+    [
+      rowsWhere(rows, COL.city, (c) => c.trim().length > MAX_CITY),
+      'city',
+      `Keep it to ${MAX_CITY} characters`,
+    ],
+    [rowsWhere(rows, COL.nri, (c) => parseYesNo(c) === undefined), 'NRI', 'Write yes or no'],
+  ]
+  return checks
+    .filter(([bad]) => bad.length > 0)
+    .map(
+      ([bad, what, hint]) =>
+        `The ${what} on row ${at(bad)} cannot be read. ${hint}, or leave it empty.`,
+    )
 }
 
+/** Rows (first = header, in the template's order) -> leads. Returns the number imported. */
+/** `listId` (live server only): also put the imported leads in that list. */
 export function importLeadRows(actor: string, rows: string[][], listId?: string): number {
   if (isLive()) {
     void pushImport(rows, listId)
     return rows.slice(1).filter(([firstName, , mobile]) => firstName && mobile).length
   }
   let count = 0
-  rows
-    .slice(1)
-    .forEach(([firstName, lastName, mobile, email, channel, campaign, notes, budget]) => {
-      if (!firstName || !mobile) return
-      createLead(actor, {
-        firstName,
-        lastName,
-        mobile,
-        email,
-        source: 'Bulk Data Upload',
-        subSource: channel || 'CSV Import',
-        campaign: campaign || undefined,
-        description: notes ?? '',
-        budget: parseRupees(budget ?? '') || undefined,
-      })
-      count += 1
+  rows.slice(1).forEach((row) => {
+    const [firstName, lastName, mobile, email, channel, campaign, notes, budget] = row
+    if (!firstName || !mobile) return
+    createLead(actor, {
+      firstName,
+      lastName,
+      mobile,
+      email,
+      source: 'Bulk Data Upload',
+      subSource: channel || 'CSV Import',
+      campaign: campaign || undefined,
+      description: notes ?? '',
+      budget: parseRupees(budget ?? '') || undefined,
+      propertyTypes: parsePropertyTypes(row[COL.bhk] ?? '') ?? [],
+      purchaseTimeline: parseTimeline(row[COL.timeline] ?? '') ?? undefined,
+      city: row[COL.city]?.trim() || undefined,
+      nri: parseYesNo(row[COL.nri] ?? '') ?? false,
     })
+    count += 1
+  })
   return count
 }
 
@@ -190,6 +249,10 @@ type LeadPatch = Partial<
     | 'age'
     | 'annualIncome'
     | 'budget'
+    | 'propertyTypes'
+    | 'purchaseTimeline'
+    | 'city'
+    | 'nri'
     | 'company'
     | 'designation'
     | 'referralName'

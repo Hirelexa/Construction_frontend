@@ -25,6 +25,7 @@ import {
 import { ProfilePage } from '@modules/profile'
 import { OverviewPage } from '@modules/overview'
 import { PartnersModule } from '@modules/partners'
+import { UnsubscribePage } from '@modules/unsubscribe'
 
 function NotFoundPage() {
   return (
@@ -77,6 +78,8 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/request-access" element={<RequestAccessPage />} />
+      {/* The link in campaign emails: for the people emailed, never signed in. */}
+      <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
       <Route
         path="/admin/*"
         element={

@@ -3,6 +3,8 @@ import { Download } from 'lucide-react'
 import type { LeadList } from '@shared/api/audiences'
 import {
   Button,
+  Checkbox,
+  Chip,
   Drawer,
   FileDrop,
   FormField,
@@ -12,13 +14,21 @@ import {
   useToast,
 } from '@shared/components'
 import { inrShort, parseRupees } from '@shared/utils/format'
+import {
+  MAX_CITY,
+  PROPERTY_TYPES,
+  PURCHASE_TIMELINES,
+  sortTypes,
+  timelineOf,
+  type PropertyType,
+} from '@shared/utils/leadPreferences'
 import { CURRENT_USER_ID, SOURCES, SUB_SOURCES } from '../constants'
-import { createLead, importLeadRows, unreadableBudgets } from '../services/leadService'
+import { createLead, importLeadRows, importProblems } from '../services/leadService'
 import { readRows } from '../spreadsheet'
 import { useDb } from '../store'
 
 export const LEADS_TEMPLATE =
-  'firstName,lastName,mobile,email,channel,campaign,notes,budget\nAsha,Rao,9876543210,asha@example.com,Hoardings,Diwali hoarding,Called about 3BHK,1.4 Cr\n'
+  'firstName,lastName,mobile,email,channel,campaign,notes,budget,bhk,timeline,city,nri\nAsha,Rao,9876543210,asha@example.com,Hoardings,Diwali hoarding,Called about 3BHK,1.4 Cr,2/3 BHK,3 months,Pune,no\n'
 
 /** TODO(design): not in reference — minimal add-lead form. */
 export function AddLeadDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -39,7 +49,11 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
     owner: '',
     description: '',
     budget: '',
+    timeline: '',
+    city: '',
   })
+  const [types, setTypes] = useState<PropertyType[]>([])
+  const [nri, setNri] = useState(false)
   const [touched, setTouched] = useState(false)
   const set = (k: keyof typeof f, v: string) =>
     setF({ ...f, [k]: v, ...(k === 'source' ? { subSource: '' } : {}) })
@@ -73,6 +87,10 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
                 ownerId: db.users.find((u) => u.name === f.owner)?.id,
                 description: f.description,
                 budget: budget ?? undefined,
+                propertyTypes: types,
+                purchaseTimeline: timelineOf(f.timeline),
+                city: f.city.trim() || undefined,
+                nri,
               })
               toast('Lead added')
               onClose()
@@ -134,6 +152,47 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
             <span className="text-caption text-foreground-muted">{inrShort(budget)}</span>
           )}
         </FormField>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-label font-medium text-foreground-body">
+            Property type
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {PROPERTY_TYPES.map((t) => (
+              <Chip
+                key={t}
+                active={types.includes(t)}
+                onClick={() =>
+                  setTypes(
+                    types.includes(t) ? types.filter((x) => x !== t) : sortTypes([...types, t]),
+                  )
+                }
+              >
+                {t}
+              </Chip>
+            ))}
+          </div>
+        </fieldset>
+        <FormField label="Buying timeline">
+          <Select
+            options={PURCHASE_TIMELINES.map((t) => t.label)}
+            placeholder="Not known"
+            value={f.timeline}
+            onChange={(e) => set('timeline', e.target.value)}
+          />
+        </FormField>
+        <FormField label="City they live in">
+          <Input
+            value={f.city}
+            maxLength={MAX_CITY}
+            placeholder="Pune"
+            onChange={(e) => set('city', e.target.value)}
+          />
+        </FormField>
+        <Checkbox
+          label="NRI (lives outside India)"
+          checked={nri}
+          onChange={(e) => setNri(e.target.checked)}
+        />
         <FormField label="Lead owner">
           <Select
             options={db.users.map((u) => u.name)}
@@ -190,11 +249,8 @@ export function BulkImportDrawer({ open, onClose, lists = [] }: BulkImportProps)
             variant="primary"
             disabled={rows.length === 0}
             onClick={() => {
-              const bad = unreadableBudgets(rows)
-              if (bad.length > 0)
-                return setError(
-                  `The budget on row ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? ' and more' : ''} cannot be read. Write it like 95 L, 1.4 Cr or 9500000, or leave it empty.`,
-                )
+              const problems = importProblems(rows)
+              if (problems.length > 0) return setError(problems.join(' '))
               const n = importLeadRows(CURRENT_USER_ID, rows, list?.id)
               if (n === 0)
                 return setError('No valid rows found. Each row needs a first name and mobile.')
@@ -213,7 +269,8 @@ export function BulkImportDrawer({ open, onClose, lists = [] }: BulkImportProps)
           <p className="text-caption text-foreground-muted">
             Fill in one lead per row using these columns: <strong>firstName</strong> (required),
             lastName, <strong>mobile</strong> (required), email, channel, campaign, notes, budget
-            (like 95 L or 1.4 Cr).
+            (like 95 L or 1.4 Cr), bhk (like 3 BHK, 2/3 BHK or Villa), timeline (like immediately or
+            3 months), city and nri (yes or no).
           </p>
           <Button className="self-start" onClick={template}>
             <Download size={14} className="mr-2" /> Download template

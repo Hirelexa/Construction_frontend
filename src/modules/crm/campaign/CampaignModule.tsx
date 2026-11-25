@@ -5,22 +5,32 @@ import { useAsync } from '@shared/api/useAsync'
 import { Card, EmptyState, PageHeader } from '@shared/components'
 import { useProject } from '@shared/project/project'
 import { cn } from '@shared/utils/cn'
+import AnalyticsPage from './AnalyticsPage'
+import AutomationDetailPage from './AutomationDetailPage'
+import AutomationsPage from './AutomationsPage'
 import CampaignDetailPage from './CampaignDetailPage'
 import CampaignsPage from './CampaignsPage'
 import ListDetailPage from './ListDetailPage'
 import ListsPage from './ListsPage'
+import ScoringPage from './ScoringPage'
 import SegmentDetailPage from './SegmentDetailPage'
 import SegmentsPage from './SegmentsPage'
+import TemplatesPage from './TemplatesPage'
 
 const TABS = [
   ['Lists', '/campaign/lists'],
   ['Segments', '/campaign/segments'],
   ['Campaigns', '/campaign/campaigns'],
+  ['Automations', '/campaign/automations'],
+  ['Templates', '/campaign/templates'],
+  ['Scoring', '/campaign/scoring'],
+  ['Analytics', '/campaign/analytics'],
 ] as const
 
 /**
  * Campaign routes, mounted at /campaign/* by the app: lists and segments of the project's leads,
- * and the campaigns planned and tracked with them.
+ * the campaigns planned and tracked with them, the automations that act on leads by themselves, and
+ * the analytics of the leads they bring.
  */
 export default function CampaignModule() {
   const project = useProject()
@@ -72,6 +82,23 @@ function ProjectRoutes({ name }: { name: string }) {
         <Route
           path="campaigns/:campaignId"
           element={<CampaignDetailPage projectId={projectId} />}
+        />
+        <Route
+          path="automations"
+          element={<AutomationsPage projectId={projectId} projectName={name} />}
+        />
+        <Route
+          path="automations/:automationId"
+          element={<AutomationDetailPage projectId={projectId} />}
+        />
+        <Route
+          path="templates"
+          element={<TemplatesPage projectId={projectId} projectName={name} />}
+        />
+        <Route path="scoring" element={<ScoringPage projectId={projectId} projectName={name} />} />
+        <Route
+          path="analytics"
+          element={<AnalyticsPage projectId={projectId} projectName={name} />}
         />
         <Route path="*" element={<Navigate to="lists" replace />} />
       </Routes>

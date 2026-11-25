@@ -22,6 +22,14 @@ import {
 } from '@shared/components'
 import { inrShort, parseRupees } from '@shared/utils/format'
 import {
+  MAX_CITY,
+  PROPERTY_TYPES,
+  PURCHASE_TIMELINES,
+  sortTypes,
+  timelineLabel,
+  timelineOf,
+} from '@shared/utils/leadPreferences'
+import {
   BUDGETS,
   CONFIGURATIONS,
   CURRENT_USER_ID,
@@ -30,6 +38,8 @@ import {
   RATINGS,
 } from '../constants'
 import UserPicker from '../components/UserPicker'
+import ContactPreferences from './ContactPreferences'
+import LeadScore from './LeadScore'
 import { StatusChip } from '../components/cells'
 import { daysBetween, fmtDate, fmtDateTime, nowIso } from '../format'
 import { leadFullName, toggleFavourite, updateLead } from '../services/leadService'
@@ -285,7 +295,63 @@ export default function DetailPanel({
           <UserPicker value={lead.leadOwnerId} onChange={(id) => set({ leadOwnerId: id })} />
         </Field>
 
-        {!opp && <BudgetField value={lead.budget} onSave={(budget) => set({ budget })} />}
+        {!opp && (
+          <>
+            <BudgetField value={lead.budget} onSave={(budget) => set({ budget })} />
+            <Field label="Property type">
+              <Popover
+                className="w-[220px]"
+                trigger={({ toggle }) => (
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    className="flex flex-wrap items-center gap-1"
+                    aria-label="Select Property type"
+                  >
+                    {lead.propertyTypes?.length ? (
+                      lead.propertyTypes.map((t) => <Badge key={t}>{t}</Badge>)
+                    ) : (
+                      <span className="text-brand">Add property type</span>
+                    )}
+                    <ChevronDown size={14} />
+                  </button>
+                )}
+              >
+                {() => (
+                  <MultiSelect
+                    options={PROPERTY_TYPES}
+                    value={lead.propertyTypes ?? []}
+                    onChange={(v) => set({ propertyTypes: sortTypes(v) })}
+                    showSelectAll={false}
+                  />
+                )}
+              </Popover>
+            </Field>
+            <Field label="Buying timeline">
+              <Select
+                aria-label="Buying timeline"
+                options={PURCHASE_TIMELINES.map((t) => t.label)}
+                placeholder="Not known"
+                value={timelineLabel(lead.purchaseTimeline)}
+                onChange={(e) => set({ purchaseTimeline: timelineOf(e.target.value) })}
+              />
+            </Field>
+            <InlineEditField
+              label="City"
+              value={lead.city ?? ''}
+              display={lead.city || <span className="text-brand">Add city</span>}
+              onSave={(city) => set({ city: city.trim().slice(0, MAX_CITY) || undefined })}
+            />
+            <Field label="NRI">
+              <Select
+                aria-label="NRI"
+                options={['No', 'Yes']}
+                value={lead.nri ? 'Yes' : 'No'}
+                onChange={(e) => set({ nri: e.target.value === 'Yes' })}
+              />
+            </Field>
+          </>
+        )}
 
         {opp && (
           <>
@@ -378,6 +444,8 @@ export default function DetailPanel({
           />
         </Field>
 
+        {!opp && <LeadScore lead={lead} />}
+
         <Field label="Lead Age" info="Days since the lead was created">
           {fmtDate(lead.createdAt)} · {daysBetween(lead.createdAt, nowIso())} days
         </Field>
@@ -395,6 +463,8 @@ export default function DetailPanel({
         <Field label="Source Updated" info="When the source was last changed">
           {fmtDateTime(lead.sourceUpdatedAt)}
         </Field>
+
+        <ContactPreferences lead={lead} />
 
         <button
           type="button"

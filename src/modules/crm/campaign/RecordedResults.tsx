@@ -153,7 +153,7 @@ export default function RecordedResults({
             Recorded results <Badge tone="outline">Entered by hand</Badge>
           </h2>
           <p className="text-caption text-foreground-muted">
-            Numbers from the tools or team that ran the campaign. Nothing is sent from here.
+            Numbers from tools or teams outside the app. Messages sent from here are counted separately.
           </p>
         </div>
         {canEdit && open && !editing && (

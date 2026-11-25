@@ -1,36 +1,30 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Plus, X } from 'lucide-react'
 import {
-  LABEL_VALUES,
-  LEAD_STATUS_VALUES,
-  QUALIFICATION_VALUES,
-  RATING_VALUES,
+  MAX_GROUPS,
   cleanRules,
   createSegment,
+  emptyBlocks,
   hasRules,
   previewSegment,
   updateSegment,
+  type Match,
   type Segment,
+  type SegmentBlock,
+  type SegmentConditions,
   type SegmentRules,
 } from '@shared/api/audiences'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
-import { inrShort, parseRupees } from '@shared/utils/format'
-import {
-  Button,
-  Checkbox,
-  Chip,
-  Drawer,
-  FormField,
-  Input,
-  Select,
-  Textarea,
-} from '@shared/components'
-import { count, type Lookups } from './rules'
+import { Button, Drawer, FormField, Input, Segmented, Textarea } from '@shared/components'
+import ConditionsEditor from './ConditionsEditor'
+import { budgetsCrossed, count, scoresCrossed, type Lookups } from './rules'
 import { useDebounced } from './useDebounced'
 
-type Option = { id: string; name: string }
-const plain = (values: readonly string[]): Option[] => values.map((v) => ({ id: v, name: v }))
-const NO_OWNER = '__no_owner__'
+const MATCHES = [
+  { id: 'all', label: 'All' },
+  { id: 'any', label: 'Any' },
+] as const
 
 type Props = {
   projectId: string
@@ -41,35 +35,53 @@ type Props = {
   onSaved: (segment: Segment) => void
 }
 
+/** A group being edited, with a key that stays with it when an earlier group is removed. */
+type Group = { key: number; block: SegmentBlock }
+
 /** Name a segment and set its conditions; the matching count updates as you go. */
 export default function SegmentBuilder({ projectId, lookups, segment, onClose, onSaved }: Props) {
+  const { groups: savedGroups, exclude: savedExclude, ...savedTop } = segment?.rules ?? {}
+  // Saved groups get keys 1..n; groups added here continue from there.
+  const keys = useRef(savedGroups?.length ?? 0)
+  const nextKey = () => (keys.current += 1)
   const [name, setName] = useState(segment?.name ?? '')
   const [description, setDescription] = useState(segment?.description ?? '')
-  const [rules, setRules] = useState<SegmentRules>(segment?.rules ?? {})
+  const [top, setTop] = useState<SegmentBlock>(savedTop)
+  const [groups, setGroups] = useState<Group[]>(() =>
+    (savedGroups ?? []).map((block, i) => ({ key: i + 1, block })),
+  )
+  const [exclude, setExclude] = useState<SegmentBlock | undefined>(savedExclude)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const set = (patch: SegmentRules) => setRules((r) => ({ ...r, ...patch }))
 
-  const wanted = useDebounced(JSON.stringify(cleanRules(rules)), 400)
+  const rules: SegmentRules = {
+    ...top,
+    ...(groups.length > 0 && { groups: groups.map((g) => g.block) }),
+    ...(exclude && { exclude }),
+  }
+  const setGroup = (key: number, patch: SegmentBlock) =>
+    setGroups((all) =>
+      all.map((g) => (g.key === key ? { ...g, block: { ...g.block, ...patch } } : g)),
+    )
+
+  const ready = hasRules(rules)
+  const wanted = useDebounced(ready ? JSON.stringify(cleanRules(rules)) : '', 400)
   const preview = useAsync(`preview:${projectId}:${wanted}`, () =>
-    wanted === '{}'
+    wanted === ''
       ? Promise.resolve(null)
       : previewSegment(projectId, JSON.parse(wanted) as SegmentRules),
   )
 
-  const owners: Option[] = [{ id: NO_OWNER, name: 'No owner' }, ...lookups.owners]
-  const ownerValue = rules.unassigned ? [NO_OWNER] : (rules.owner_id ?? [])
-  const setOwners = (next: string[]) =>
-    next.includes(NO_OWNER) && !rules.unassigned
-      ? set({ unassigned: true, owner_id: [] })
-      : set({ unassigned: false, owner_id: next.filter((id) => id !== NO_OWNER) })
-
-  const budgetsCrossed =
-    !!rules.budget_min && !!rules.budget_max && rules.budget_min > rules.budget_max
+  const blocks = [top, ...groups.map((g) => g.block), ...(exclude ? [exclude] : [])]
+  const crossed = blocks.some(budgetsCrossed)
+  const scoresAreCrossed = blocks.some(scoresCrossed)
 
   const save = async () => {
     if (!name.trim()) return setError('Give the segment a name.')
-    if (budgetsCrossed) return setError('The lowest budget is above the highest.')
+    if (crossed) return setError('The lowest budget is above the highest.')
+    if (scoresAreCrossed) return setError('The lowest score is above the highest.')
+    if (emptyBlocks(rules))
+      return setError('Each group and the leave-out block need a condition. Add one or remove it.')
     if (!hasRules(rules)) return setError('Add at least one condition.')
     setBusy(true)
     setError('')
@@ -84,12 +96,6 @@ export default function SegmentBuilder({ projectId, lookups, segment, onClose, o
       setError(errorMessage(e))
       setBusy(false)
     }
-  }
-
-  const days = (value: number | undefined) => (value ? String(value) : '')
-  const toDays = (raw: string) => {
-    const n = Number.parseInt(raw, 10)
-    return Number.isFinite(n) && n > 0 ? Math.min(n, 3650) : undefined
   }
 
   return (
@@ -115,7 +121,7 @@ export default function SegmentBuilder({ projectId, lookups, segment, onClose, o
         >
           <div className="text-caption text-foreground-muted">Matching audience</div>
           <div className="text-heading text-foreground-ink">
-            {wanted === '{}'
+            {wanted === ''
               ? 'Add a condition to see who matches'
               : preview.error
                 ? errorMessage(preview.error)
@@ -141,118 +147,60 @@ export default function SegmentBuilder({ projectId, lookups, segment, onClose, o
           />
         </FormField>
 
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <h3 className="text-subheading text-foreground-ink">Conditions</h3>
+          <MatchSwitch
+            label="Match"
+            value={top.match ?? 'all'}
+            onChange={(match) => setTop((t) => ({ ...t, match }))}
+          />
           <p className="text-caption text-foreground-muted">
-            A lead must match every condition you set. Within one condition, any of the ticked
-            choices is enough.
+            {top.match === 'any'
+              ? 'A lead needs to match just one of the conditions and groups you set.'
+              : 'A lead must match every condition and group you set.'}{' '}
+            Within one condition, any of the ticked choices is enough.
           </p>
         </div>
 
-        <ChipGroup
-          label="Source"
-          options={lookups.sources}
-          value={rules.source_id ?? []}
-          onChange={(v) => set({ source_id: v })}
-          empty="No sources to choose from."
-        />
-        <ChipGroup
-          label="Status"
-          options={plain(LEAD_STATUS_VALUES)}
-          value={rules.status ?? []}
-          onChange={(v) => set({ status: v })}
-        />
-        <ChipGroup
-          label="Qualification"
-          options={plain(QUALIFICATION_VALUES)}
-          value={rules.qualification ?? []}
-          onChange={(v) => set({ qualification: v })}
-        />
-        <ChipGroup
-          label="Rating"
-          options={plain(RATING_VALUES)}
-          value={rules.rating ?? []}
-          onChange={(v) => set({ rating: v })}
-        />
-        <ChipGroup label="Owner" options={owners} value={ownerValue} onChange={setOwners} />
-        <ChipGroup
-          label="Label"
-          options={plain(LABEL_VALUES)}
-          value={rules.labels ?? []}
-          onChange={(v) => set({ labels: v })}
-        />
-        <ChipGroup
-          label="Site visit"
-          options={[
-            { id: 'done', name: 'Done' },
-            { id: 'none', name: 'Not yet' },
-          ]}
-          value={rules.site_visit ? [rules.site_visit] : []}
-          onChange={(v) => set({ site_visit: v.at(-1) as SegmentRules['site_visit'] })}
+        <ConditionsEditor
+          value={top}
+          onChange={(patch: SegmentConditions) => setTop((t) => ({ ...t, ...patch }))}
+          lookups={lookups}
         />
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Added in the last (days)">
-            <Input
-              type="number"
-              min={1}
-              max={3650}
-              inputMode="numeric"
-              value={days(rules.created_within_days)}
-              onChange={(e) => set({ created_within_days: toDays(e.target.value) })}
-            />
-          </FormField>
-          <FormField label="No activity for (days)">
-            <Input
-              type="number"
-              min={1}
-              max={3650}
-              inputMode="numeric"
-              value={days(rules.inactive_for_days)}
-              onChange={(e) => set({ inactive_for_days: toDays(e.target.value) })}
-            />
-          </FormField>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <BudgetBound
-            label="Budget at least"
-            value={rules.budget_min}
-            onChange={(budget_min) => set({ budget_min })}
+        {groups.map((g, i) => (
+          <Block
+            key={g.key}
+            title={`Group ${i + 1}`}
+            hint="Counts as one condition above."
+            block={g.block}
+            lookups={lookups}
+            onChange={(patch) => setGroup(g.key, patch)}
+            onRemove={() => setGroups((all) => all.filter((x) => x.key !== g.key))}
           />
-          <BudgetBound
-            label="Budget at most"
-            value={rules.budget_max}
-            onChange={(budget_max) => set({ budget_max })}
+        ))}
+        <Button
+          className="self-start"
+          disabled={groups.length >= MAX_GROUPS}
+          onClick={() => setGroups((all) => [...all, { key: nextKey(), block: {} }])}
+        >
+          <Plus size={14} className="mr-2" /> Add a group
+        </Button>
+
+        {exclude ? (
+          <Block
+            title="Leave out leads who match"
+            hint="Leads matching these are not in the segment."
+            block={exclude}
+            lookups={lookups}
+            onChange={(patch) => setExclude((e) => ({ ...e, ...patch }))}
+            onRemove={() => setExclude(undefined)}
           />
-        </div>
-        {budgetsCrossed && (
-          <p role="alert" className="text-caption text-danger">
-            The lowest budget is above the highest.
-          </p>
+        ) : (
+          <Button className="self-start" onClick={() => setExclude({})}>
+            <Plus size={14} className="mr-2" /> Leave out leads who match…
+          </Button>
         )}
-        <FormField label="Campaign name contains">
-          <Input
-            value={rules.campaign ?? ''}
-            maxLength={200}
-            placeholder="Diwali"
-            onChange={(e) => set({ campaign: e.target.value })}
-          />
-        </FormField>
-        <FormField label="In list">
-          <Select
-            options={lookups.lists.map((l) => l.name)}
-            placeholder="Any list"
-            value={lookups.lists.find((l) => l.id === rules.list_id)?.name ?? ''}
-            onChange={(e) =>
-              set({ list_id: lookups.lists.find((l) => l.name === e.target.value)?.id })
-            }
-          />
-        </FormField>
-        <Checkbox
-          label="Follow-up is due"
-          checked={!!rules.follow_up_due}
-          onChange={(e) => set({ follow_up_due: e.target.checked })}
-        />
 
         {error && (
           <p role="alert" className="text-caption text-danger">
@@ -264,67 +212,60 @@ export default function SegmentBuilder({ projectId, lookups, segment, onClose, o
   )
 }
 
-type ChipGroupProps = {
-  label: string
-  options: readonly Option[]
-  value: readonly string[]
-  onChange: (value: string[]) => void
-  empty?: string
-}
-
-function ChipGroup({ label, options, value, onChange, empty }: ChipGroupProps) {
-  const toggle = (id: string) =>
-    onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id])
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-label font-medium text-foreground-body">{label}</legend>
-      {options.length === 0 ? (
-        <p className="text-caption text-foreground-muted">{empty ?? 'Nothing to choose from.'}</p>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {options.map((o) => (
-            <Chip key={o.id} active={value.includes(o.id)} onClick={() => toggle(o.id)}>
-              {o.name}
-            </Chip>
-          ))}
-        </div>
-      )}
-    </fieldset>
-  )
-}
-
-/**
- * One end of the budget range. Typed the way people say it (95 L, 1.4 Cr, 9500000); the rule gets
- * rupees, or nothing while the text is empty or cannot be read.
- */
-function BudgetBound({
+function MatchSwitch({
   label,
   value,
   onChange,
 }: {
   label: string
-  value: number | undefined
-  onChange: (rupees: number | undefined) => void
+  value: Match
+  onChange: (match: Match) => void
 }) {
-  const [text, setText] = useState(value ? inrShort(value).replace('₹', '') : '')
-  const parsed = parseRupees(text)
-  const bad = Number.isNaN(parsed)
   return (
-    <FormField label={label} error={bad ? 'Write it like 95 L, 1.4 Cr or 9500000' : undefined}>
-      <Input
-        aria-label={label}
-        placeholder="1 Cr"
-        value={text}
-        aria-invalid={bad || undefined}
-        onChange={(e) => {
-          setText(e.target.value)
-          const next = parseRupees(e.target.value)
-          onChange(next === null || Number.isNaN(next) ? undefined : next)
-        }}
+    <div className="flex flex-wrap items-center gap-2 text-body text-foreground-body">
+      <span>Match</span>
+      <Segmented label={label} options={MATCHES} value={value} onChange={onChange} />
+      <span>of these conditions</span>
+    </div>
+  )
+}
+
+/** A group, or the leads to leave out: a box with its own all/any switch and conditions. */
+function Block({
+  title,
+  hint,
+  block,
+  lookups,
+  onChange,
+  onRemove,
+}: {
+  title: string
+  hint: string
+  block: SegmentBlock
+  lookups: Lookups
+  onChange: (patch: SegmentBlock) => void
+  onRemove: () => void
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-col gap-1">
+          <h3 className="text-subheading text-foreground-ink">{title}</h3>
+          <p className="text-caption text-foreground-muted">{hint}</p>
+        </div>
+        <Button variant="ghost" aria-label={`Remove ${title}`} onClick={onRemove}>
+          <X size={14} />
+        </Button>
+      </div>
+      <MatchSwitch
+        label={`${title}: match`}
+        value={block.match ?? 'all'}
+        onChange={(match) => onChange({ match })}
       />
-      {parsed !== null && !bad && (
-        <span className="text-caption text-foreground-muted">{inrShort(parsed)}</span>
-      )}
-    </FormField>
+      <ConditionsEditor value={block} onChange={onChange} lookups={lookups} />
+    </section>
   )
 }

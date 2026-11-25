@@ -1,4 +1,5 @@
 import { listLists, listSegments, loadOwners, loadSources, type Named } from '@shared/api/audiences'
+import { listTemplates, type MessageTemplate } from '@shared/api/outreach'
 import { useAsync } from '@shared/api/useAsync'
 import type { Lookups } from './rules'
 
@@ -39,4 +40,45 @@ export function useCampaignChoices(projectId: string): CampaignChoices {
     return { owners, lists: lists.map(named), segments: segments.map(named), ready: true }
   })
   return loaded.data ?? NO_CHOICES
+}
+
+export type AutomationChoices = Lookups & {
+  segments: readonly Named[]
+  /** Templates that are not archived, every channel. */
+  templates: readonly MessageTemplate[]
+  /** False until the choices have arrived. */
+  ready: boolean
+}
+
+const NO_AUTOMATION_CHOICES: AutomationChoices = {
+  ...NONE,
+  segments: [],
+  templates: [],
+  ready: false,
+}
+
+/**
+ * Everything an automation can point at, loaded once: sources, people and lists for its
+ * conditions, segments for its trigger, and the templates, people and lists of its actions.
+ */
+export function useAutomationChoices(projectId: string): AutomationChoices {
+  const loaded = useAsync(`automation-choices:${projectId}`, async () => {
+    const [sources, owners, lists, segments, templates] = await Promise.all([
+      loadSources().catch(() => []),
+      loadOwners(),
+      listLists(projectId).catch(() => []),
+      listSegments(projectId).catch(() => []),
+      listTemplates(projectId).catch(() => []),
+    ])
+    const named = (x: Named) => ({ id: x.id, name: x.name })
+    return {
+      sources,
+      owners,
+      lists: lists.map(named),
+      segments: segments.map(named),
+      templates: templates.filter((t) => !t.archived),
+      ready: true,
+    }
+  })
+  return loaded.data ?? NO_AUTOMATION_CHOICES
 }

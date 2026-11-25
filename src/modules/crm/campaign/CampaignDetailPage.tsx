@@ -28,8 +28,10 @@ import {
 import { cn } from '@shared/utils/cn'
 import { fmtDayYear, inrShort, pct } from '@shared/utils/format'
 import CampaignFormDrawer from './CampaignFormDrawer'
+import CampaignMessages from './CampaignMessages'
 import MembersTable from './MembersTable'
 import RecordedResults from './RecordedResults'
+import SendPanel from './SendPanel'
 import { STATUS_TONE, datesText, peopleText, startBlocker } from './campaignText'
 import { count } from './rules'
 
@@ -99,7 +101,9 @@ function CampaignView({ projectId, campaign: c, rev, refresh }: ViewProps) {
   const navigate = useNavigate()
   const [open, setOpen] = useState<'edit' | 'start' | 'cancel' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
+  const [sends, setSends] = useState(0)
   const status = c.status
+  const engagement = c.kind === 'engagement'
   const notStarted = status === 'draft' || status === 'scheduled'
   const blocked = startBlocker(c)
 
@@ -201,7 +205,13 @@ function CampaignView({ projectId, campaign: c, rev, refresh }: ViewProps) {
         onSaved={refresh}
         onConflict={refresh}
       />
-      {c.kind === 'engagement' && <AudienceCard campaign={c} />}
+      {engagement && status === 'running' && canEdit && (
+        <SendPanel projectId={projectId} campaign={c} onSent={() => setSends((n) => n + 1)} />
+      )}
+      {engagement && c.startedAt && (
+        <CampaignMessages projectId={projectId} campaignId={c.id} rev={`${rev}:${sends}`} />
+      )}
+      {engagement && <AudienceCard campaign={c} />}
       <People projectId={projectId} campaign={c} rev={rev} />
 
       {open === 'edit' && (
@@ -238,7 +248,9 @@ function CampaignView({ projectId, campaign: c, rev, refresh }: ViewProps) {
               : `Start now? Leads and Marketing spend with the campaign name “${c.trackingName ?? ''}” count towards it.`}
           </p>
           <p className="text-foreground-muted">
-            Nothing is sent from here: the team runs the campaign in its own tools.
+            {c.kind === 'engagement'
+              ? 'Starting sends nothing. Once it runs, you can send WhatsApp, SMS, email or AI calls from this page, or use your own tools.'
+              : 'Ads and events run in their own tools; this page tracks the leads and spend they bring.'}
           </p>
         </div>
       </Modal>

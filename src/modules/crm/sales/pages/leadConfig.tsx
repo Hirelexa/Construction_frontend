@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom'
 import { addMembers, addedMessage, type LeadList } from '@shared/api/audiences'
 import { errorMessage } from '@shared/api/client'
+import { SCORE_BANDS, bandTone } from '@shared/api/scoring'
+import { Badge } from '@shared/components'
 import { inrShort } from '@shared/utils/format'
+import { PROPERTY_TYPES, PURCHASE_TIMELINES, timelineLabel } from '@shared/utils/leadPreferences'
 import {
   CURRENT_USER_ID,
   DRIP_CAMPAIGNS,
@@ -106,6 +109,37 @@ export function leadFilters(): FilterDef<LeadRow>[] {
       type: 'enum',
       options: BUDGET_BANDS,
       get: (r) => budgetBand(r.budget),
+    },
+    {
+      id: 'propertyType',
+      label: 'Property type',
+      type: 'enum',
+      options: PROPERTY_TYPES,
+      get: (r) => r.propertyTypes,
+    },
+    {
+      id: 'timeline',
+      label: 'Timeline',
+      type: 'enum',
+      options: PURCHASE_TIMELINES.map((t) => t.label),
+      get: (r) => timelineLabel(r.purchaseTimeline) || undefined,
+    },
+    { id: 'city', label: 'City', type: 'enum', get: (r) => r.city },
+    {
+      id: 'scoreBand',
+      label: 'Score band',
+      type: 'enum',
+      options: SCORE_BANDS,
+      // Scores come from the server; the demo data has none.
+      get: (r) => r.scoreBand,
+    },
+    {
+      id: 'nri',
+      label: 'NRI',
+      type: 'enum',
+      options: ['Yes', 'No'],
+      // Known only on leads from the server; the demo data does not hold it.
+      get: (r) => (r.nri === undefined ? undefined : r.nri ? 'Yes' : 'No'),
     },
     {
       id: 'createdBy',
@@ -266,6 +300,18 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
       visible: true,
       render: (r) => <StatusChip status={r.status} />,
     }),
+    col('score', 'Score', (r) => (r.score === undefined ? '' : String(r.score)), {
+      visible: true,
+      width: 90,
+      render: (r) =>
+        r.score === undefined || !r.scoreBand ? (
+          orDash('')
+        ) : (
+          <Badge tone={bandTone(r.scoreBand)} title={`${r.scoreBand} score`}>
+            {r.score}
+          </Badge>
+        ),
+    }),
     col('lostReason', 'Lost Reason', (r) => r.lostReason ?? '', { visible: true }),
     col('notes', 'Notes', (r) => String(r.notesCount), {
       visible: true,
@@ -340,6 +386,13 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
       render: (r) => (r.rating ? <Chips items={[r.rating]} /> : orDash('')),
     }),
     col('budget', 'Budget', (r) => (r.budget ? inrShort(r.budget) : ''), { visible: true }),
+    col('propertyTypes', 'Property type', (r) => (r.propertyTypes ?? []).join(', '), {
+      visible: true,
+      render: (r) => <Chips items={r.propertyTypes ?? []} />,
+    }),
+    col('timeline', 'Timeline', (r) => timelineLabel(r.purchaseTimeline), { visible: true }),
+    col('city', 'City', (r) => r.city ?? ''),
+    col('nri', 'NRI', (r) => (r.nri ? 'Yes' : '')),
     col('age', 'Age', (r) => (r.age ? String(r.age) : '')),
     col('income', 'Annual Income', (r) => r.annualIncome ?? ''),
     col('company', 'Company', (r) => r.company ?? ''),

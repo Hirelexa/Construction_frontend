@@ -166,7 +166,7 @@ type Props = {
 }
 
 /**
- * Create a campaign or change one. Plan and track only: nothing is sent from here. Fields the
+ * Create a campaign or change one. Saving sends nothing: messages go out from the campaign page once it runs. Fields the
  * status no longer lets change are locked, and an edit sends only what changed.
  */
 export default function CampaignFormDrawer({
@@ -228,7 +228,7 @@ export default function CampaignFormDrawer({
     <Drawer
       open
       title={campaign ? 'Edit campaign' : 'Create campaign'}
-      subtitle="Plan who it is for and track what it brings. Nothing is sent from here."
+      subtitle="Plan who it is for and track what it brings. Saving sends nothing."
       onClose={onClose}
       footer={
         <>
@@ -370,7 +370,7 @@ export default function CampaignFormDrawer({
             onChange={(e) => set({ message: e.target.value })}
           />
           <span className="text-caption text-foreground-muted">
-            Kept here for the team. Nothing is sent from here.
+            Notes for the team. Messages use the templates you pick when sending.
           </span>
         </FormField>
 

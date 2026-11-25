@@ -150,6 +150,10 @@ export function pushPatch(ids: readonly string[], patch: Partial<Lead>): Promise
       labels: patch.labels,
       // A budget that was emptied is sent as null, so the server clears it too.
       budget: 'budget' in patch ? (patch.budget ?? null) : undefined,
+      propertyTypes: patch.propertyTypes,
+      purchaseTimeline: 'purchaseTimeline' in patch ? (patch.purchaseTimeline ?? null) : undefined,
+      city: 'city' in patch ? (patch.city ?? '') : undefined,
+      nri: patch.nri,
     }
     const defined = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
     if (Object.keys(defined).length > 0) {

@@ -5,6 +5,7 @@ export const PAGES: readonly (readonly [label: string, to: string])[] = [
   ['Campaign · Lists', '/campaign/lists'],
   ['Campaign · Segments', '/campaign/segments'],
   ['Campaign · Campaigns', '/campaign/campaigns'],
+  ['Campaign · Analytics', '/campaign/analytics'],
   ['Partners · Partner list', '/partners'],
   ['Partners · Commission rules', '/partners/commission-rules'],
   ['Sales · Leads', '/sales/leads'],
@@ -16,4 +17,7 @@ export const PAGES: readonly (readonly [label: string, to: string])[] = [
   ['Finance · Reconciliation', '/finance/reconciliation'],
   ['Owners · Bookings', '/owners/bookings'],
   ['Owners · Owner directory', '/owners/directory'],
+  ['Campaign · Templates', '/campaign/templates'],
+  ['Campaign · Scoring', '/campaign/scoring'],
+  ['Campaign · Automations', '/campaign/automations'],
 ]

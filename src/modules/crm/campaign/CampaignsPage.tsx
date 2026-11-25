@@ -69,7 +69,7 @@ export default function CampaignsPage({ projectId, projectName }: Props) {
       <PageHeader
         eyebrow={`Campaign · ${projectName}`}
         title="Campaigns"
-        subtitle="Plan a campaign, choose who it is for and track what it brings. Nothing is sent from here: the team runs it in its own tools."
+        subtitle="Plan a campaign, choose who it is for and track what it brings. Send it from here once it runs, or run it in your own tools."
         actions={create}
       />
       {first.error ? (

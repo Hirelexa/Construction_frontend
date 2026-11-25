@@ -176,8 +176,8 @@ export function addedMessage(r: AddResult, listName?: string): string {
 
 // --- segments -----------------------------------------------------------------------------------
 
-/** The segment's conditions, as the server stores them. Every condition must hold (AND). */
-export type SegmentRules = {
+/** The conditions a segment can use, as the server stores them. A list matches any of its values. */
+export type SegmentConditions = {
   source_id?: string[]
   status?: string[]
   qualification?: string[]
@@ -195,19 +195,55 @@ export type SegmentRules = {
   budget_min?: number
   /** Budget at most this many rupees. */
   budget_max?: number
+  /** Looking for any of these (1 BHK … Commercial). */
+  property_types?: string[]
+  /** Buying within any of these (immediate, 30_days, …). */
+  purchase_timeline?: string[]
+  /** Living in any of these cities (the server ignores case). */
+  cities?: string[]
+  /** Absent: either. */
+  nri?: 'yes' | 'no'
+  /** Lead score at least this (0–100). */
+  score_min?: number
+  /** Lead score at most this (0–100). */
+  score_max?: number
 }
 
-/** The rules without empty conditions: what is sent, and what decides "no condition yet". */
-export function cleanRules(rules: SegmentRules): SegmentRules {
-  const out: SegmentRules = {}
-  for (const key of [
-    'source_id',
-    'status',
-    'qualification',
-    'rating',
-    'owner_id',
-    'labels',
-  ] as const) {
+/** `all`: every condition must hold (the default, and not stored); `any`: one is enough. */
+export type Match = 'all' | 'any'
+
+/** A group of conditions, or the leads to leave out, combined by its own `match`. */
+export type SegmentBlock = SegmentConditions & { match?: Match }
+
+/**
+ * A segment's rules. The top-level conditions combine by `match`; each group is one more term
+ * beside them; leads matching `exclude` are left out. Rules saved before groups existed have
+ * conditions only, which read as "all".
+ */
+export type SegmentRules = SegmentConditions & {
+  match?: Match
+  groups?: SegmentBlock[]
+  exclude?: SegmentBlock
+}
+
+/** The most groups a segment can have (one level, no groups in groups). */
+export const MAX_GROUPS = 5
+
+const LIST_KEYS = [
+  'source_id',
+  'status',
+  'qualification',
+  'rating',
+  'owner_id',
+  'labels',
+  'property_types',
+  'purchase_timeline',
+] as const
+
+/** The conditions without empty ones: what is sent, and what decides "no condition yet". */
+export function cleanConditions(rules: SegmentConditions): SegmentConditions {
+  const out: SegmentConditions = {}
+  for (const key of LIST_KEYS) {
     const values = rules[key]
     if (values && values.length > 0) out[key] = values
   }
@@ -225,17 +261,60 @@ export function cleanRules(rules: SegmentRules): SegmentRules {
     const rupees = rules[key]
     if (rupees !== undefined && Number.isFinite(rupees) && rupees > 0) out[key] = rupees
   }
+  for (const key of ['score_min', 'score_max'] as const) {
+    const score = rules[key]
+    if (score !== undefined && Number.isInteger(score) && score >= 0 && score <= 100)
+      out[key] = score
+  }
+  const cities = [...new Set((rules.cities ?? []).map((c) => c.trim()).filter(Boolean))]
+  if (cities.length > 0) out.cities = cities
+  if (rules.nri) out.nri = rules.nri
+  return out
+}
+
+const hasConditions = (rules: SegmentConditions): boolean =>
+  Object.keys(cleanConditions(rules)).length > 0
+
+const cleanBlock = (block: SegmentBlock): SegmentBlock => ({
+  ...cleanConditions(block),
+  ...(block.match === 'any' && { match: 'any' as const }),
+})
+
+/**
+ * The rules as they are sent: no empty conditions, no `match` where it is "all", and no group or
+ * leave-out block without a condition (one still being filled in is left out, not refused).
+ */
+export function cleanRules(rules: SegmentRules): SegmentRules {
+  const out: SegmentRules = cleanBlock(rules)
+  const groups = (rules.groups ?? []).filter(hasConditions).map(cleanBlock)
+  if (groups.length > 0) out.groups = groups
+  if (rules.exclude && hasConditions(rules.exclude)) out.exclude = cleanBlock(rules.exclude)
   return out
 }
 
 /** The server sends money as decimal strings ("10000000.00"); the screens work in numbers. */
-const withNumbers = (rules: SegmentRules): SegmentRules => ({
-  ...rules,
-  ...(rules.budget_min !== undefined && { budget_min: Number(rules.budget_min) }),
-  ...(rules.budget_max !== undefined && { budget_max: Number(rules.budget_max) }),
+const blockNumbers = <T extends SegmentConditions>(block: T): T => ({
+  ...block,
+  ...(block.budget_min !== undefined && { budget_min: Number(block.budget_min) }),
+  ...(block.budget_max !== undefined && { budget_max: Number(block.budget_max) }),
 })
 
-export const hasRules = (rules: SegmentRules): boolean => Object.keys(cleanRules(rules)).length > 0
+const withNumbers = (rules: SegmentRules): SegmentRules => ({
+  ...blockNumbers(rules),
+  ...(rules.groups && { groups: rules.groups.map(blockNumbers) }),
+  ...(rules.exclude && { exclude: blockNumbers(rules.exclude) }),
+})
+
+/** At least one condition, at the top, in a group or in the leave-out block. */
+export const hasRules = (rules: SegmentRules): boolean => {
+  const clean = cleanRules(rules)
+  return hasConditions(clean) || !!clean.groups || !!clean.exclude
+}
+
+/** A group or leave-out block that is there but has no condition yet. */
+export const emptyBlocks = (rules: SegmentRules): boolean =>
+  (rules.groups ?? []).some((g) => !hasConditions(g)) ||
+  (rules.exclude !== undefined && !hasConditions(rules.exclude))
 
 type ApiSegment = {
   id: string
