@@ -11,6 +11,7 @@ import type { Inventory, Unit } from './api'
 import ElevationGrid from './ElevationGrid'
 import { OpenUnitsModal, PriceListModal } from './modals'
 import ParkingCard from './ParkingCard'
+import MediaPanel from './MediaPanel'
 import SelectedFlat from './SelectedFlat'
 import UnitList from './UnitList'
 import { UNIT_DOT } from './colors'
@@ -235,14 +236,17 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
           />
         </div>
 
-        <SelectedFlat
-          key={selected.id}
-          unit={selected}
-          towerName={structure.towers.find((t) => t.id === selected.towerId)?.name ?? ''}
-          projectId={projectId}
-          rev={rev}
-          reload={refresh}
-        />
+        <div className="flex flex-col gap-4">
+          <SelectedFlat
+            key={selected.id}
+            unit={selected}
+            towerName={structure.towers.find((t) => t.id === selected.towerId)?.name ?? ''}
+            projectId={projectId}
+            rev={rev}
+            reload={refresh}
+          />
+          <MediaPanel projectId={projectId} towers={structure.towers} />
+        </div>
       </div>
 
       <PriceListModal
