@@ -420,7 +420,7 @@ describe('Marketing page', () => {
     signInWith(['marketing:view', 'partners:view', 'partners:manage'])
     mockApi(
       routes({
-        '/partners?page=1&rows=12': { body: { items: [], total: 0 } },
+        '/partners?page=1&rows=20': { body: { items: [], total: 0 } },
       }),
     )
     renderAt('/marketing')

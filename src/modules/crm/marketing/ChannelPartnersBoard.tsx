@@ -22,6 +22,7 @@ const EVERYONE: PartnerFilter = {
   pincode: [],
 }
 const SHOWN = 12
+const PARTNER_REQUEST_ROWS = 20
 
 function PartnerCard({ p }: { p: PartnerRow }) {
   return (
@@ -64,7 +65,7 @@ export default function ChannelPartnersBoard({
 }) {
   const canView = useCan('partners:view')
   const list = useAsync(`marketing-partners:${canView}:${reloadKey}`, () =>
-    canView ? listPartners(EVERYONE, 1, SHOWN) : Promise.resolve(null),
+    canView ? listPartners(EVERYONE, 1, PARTNER_REQUEST_ROWS) : Promise.resolve(null),
   )
   if (!canView && sourceCards.length === 0) return null
   const page = list.data
@@ -103,7 +104,7 @@ export default function ChannelPartnersBoard({
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {page.items.map((p) => (
+          {page.items.slice(0, SHOWN).map((p) => (
             <PartnerCard key={p.id} p={p} />
           ))}
         </div>
