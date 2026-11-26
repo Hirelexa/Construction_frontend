@@ -484,3 +484,43 @@ export async function exportSpend(projectId: string, filter: SpendFilter): Promi
 export const newKey = (): string =>
   globalThis.crypto?.randomUUID?.() ??
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+
+export type NewSource = { name: string; kind: 'offline' | 'digital'; subSources: string[] }
+
+/**
+ * Add a source (a card on Marketing). Its sub-sources are added one by one after it. Returns the
+ * names of the sub-sources that could not be added, so the form can say so.
+ */
+export async function createSource(input: NewSource): Promise<string[]> {
+  const source = await authedFetch<{ id: string }>('/lead-sources', {
+    method: 'POST',
+    // Last in the list until it is moved; the order is only a tie-break inside a group.
+    body: { name: input.name, kind: input.kind, sort_order: 100 },
+  })
+  const failed: string[] = []
+  for (const name of input.subSources) {
+    try {
+      await authedFetch(`/lead-sources/${source.id}/sub-sources`, {
+        method: 'POST',
+        body: { name },
+      })
+    } catch {
+      failed.push(name)
+    }
+  }
+  return failed
+}
+
+/** The sub-sources typed as "a, b, c": trimmed, without blanks or repeats (case aside). */
+export function parseSubSources(text: string): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const part of text.split(/[,\n]/)) {
+    const name = part.trim()
+    if (name && !seen.has(name.toLowerCase())) {
+      seen.add(name.toLowerCase())
+      out.push(name)
+    }
+  }
+  return out
+}

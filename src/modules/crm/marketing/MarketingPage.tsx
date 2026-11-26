@@ -20,6 +20,7 @@ import {
   type SpendFilter,
   type SpendItem,
 } from './api'
+import AddSourceDrawer from './AddSourceDrawer'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import { GROUPS, kindOfRow } from './groups'
 import ChannelChart from './ChannelChart'
@@ -150,6 +151,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
   const [addSpend, setAddSpend] = useState(false)
   const [connecting, setConnecting] = useState<Row | null>(null)
   const navigate = useNavigate()
+  const [addSource, setAddSource] = useState(false)
   const [voiding, setVoiding] = useState<SpendItem | null>(null)
   const [rev, setRev] = useState(0)
   const refresh = () => setRev((r) => r + 1)
@@ -236,11 +238,20 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
       <Header
         project={name}
         actions={
-          canManagePartners ? (
-            // The Partners page opens the form, so a partner is added in one place.
-            <Button variant="primary" onClick={() => navigate('/partners?add=1')}>
-              <UserPlus size={14} className="mr-2" /> Add channel partner
-            </Button>
+          canManagePartners || canManageLeadSources ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {canManageLeadSources && (
+                <Button onClick={() => setAddSource(true)}>
+                  <Plus size={14} className="mr-2" /> Add source
+                </Button>
+              )}
+              {canManagePartners && (
+                // The Partners page opens the form, so a partner is added in one place.
+                <Button variant="primary" onClick={() => navigate('/partners?add=1')}>
+                  <UserPlus size={14} className="mr-2" /> Add channel partner
+                </Button>
+              )}
+            </div>
           ) : undefined
         }
       />
@@ -471,6 +482,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         </Card>
       </div>
 
+      <AddSourceDrawer open={addSource} onClose={() => setAddSource(false)} onSaved={refresh} />
       <AddSpendDrawer
         open={addSpend}
         onClose={() => setAddSpend(false)}
