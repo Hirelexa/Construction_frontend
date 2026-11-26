@@ -179,11 +179,14 @@ export default function ManageSourcesDrawer({
   open,
   onClose,
   onChanged,
+  onAdd,
 }: {
   open: boolean
   onClose: () => void
   /** Something changed, so the page's cards should be loaded again. */
   onChanged: () => void
+  /** Open the form for a new source. */
+  onAdd: () => void
 }) {
   const toast = useToast()
   const [rev, setRev] = useState(0)
@@ -215,6 +218,11 @@ export default function ManageSourcesDrawer({
       subtitle="Shared by every project. Switching a source off hides it from forms and cards; its leads and history stay."
       footer={<Button onClick={onClose}>Done</Button>}
     >
+      <div className="mb-3 flex justify-end">
+        <Button variant="primary" onClick={onAdd}>
+          <Plus size={14} className="mr-1" /> Add source
+        </Button>
+      </div>
       {problem && (
         <p role="alert" className="mb-3 text-caption text-danger">
           {problem}

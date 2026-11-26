@@ -247,12 +247,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
           canManagePartners || canManageLeadSources ? (
             <div className="flex flex-wrap items-center gap-2">
               {canManageLeadSources && (
-                <>
-                  <Button onClick={() => setManageSources(true)}>Manage sources</Button>
-                  <Button onClick={() => setAddSource(true)}>
-                    <Plus size={14} className="mr-2" /> Add source
-                  </Button>
-                </>
+                <Button onClick={() => setManageSources(true)}>Manage sources</Button>
               )}
               {canManagePartners && (
                 // The Partners page opens the form, so a partner is added in one place.
@@ -501,6 +496,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         open={manageSources}
         onClose={() => setManageSources(false)}
         onChanged={refresh}
+        onAdd={() => (setManageSources(false), setAddSource(true))}
       />
       {/* Remounted for each new source, so the spend form starts on it. It opens once the card is there. */}
       <AddSpendDrawer
