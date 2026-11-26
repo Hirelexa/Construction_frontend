@@ -39,6 +39,8 @@ export type BulkAction = {
   id: string
   label: string
   danger?: boolean
+  /** Text of the confirm button of a danger action; defaults to Delete. */
+  confirmLabel?: string
   control: BulkControl
   /** apply to the selected ids; returns the toast message (once the server answered, if it asks one) */
   apply: (ids: string[], value: string[]) => string | Promise<string>

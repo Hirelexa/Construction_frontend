@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom'
 import { addMembers, addedMessage, type LeadList } from '@shared/api/audiences'
 import { errorMessage } from '@shared/api/client'
 import { SCORE_BANDS, bandTone } from '@shared/api/scoring'
-import { Badge } from '@shared/components'
+import { MoreHorizontal } from 'lucide-react'
+import { Badge, MenuItem, Popover } from '@shared/components'
 import { inrShort } from '@shared/utils/format'
 import { PROPERTY_TYPES, PURCHASE_TIMELINES, timelineLabel } from '@shared/utils/leadPreferences'
 import {
@@ -30,6 +31,7 @@ import {
   type LeadRow,
 } from '../services/leadService'
 import { isServerId } from '../leadsApi'
+import { LEAD_STAGES, STAGE_TONE, leadStage } from '../stage'
 import { isLive } from '../liveLeads'
 import { getDb } from '../store'
 import type { Label, LeadStatus, QualificationStatus } from '../types'
@@ -208,6 +210,7 @@ export function leadFilters(): FilterDef<LeadRow>[] {
     },
     { id: 'activityDate', label: 'Activity Date', type: 'date', get: (r) => r.activityAt },
     { id: 'status', label: 'Status', type: 'enum', options: LEAD_STATUSES, get: (r) => r.status },
+    { id: 'stage', label: 'Stage', type: 'enum', options: LEAD_STAGES, get: (r) => leadStage(r) },
     {
       id: 'qualification',
       label: 'Qualification Status',
@@ -250,7 +253,13 @@ export function leadFilters(): FilterDef<LeadRow>[] {
   ]
 }
 
-type Ctx = { onCall: (id: string) => void }
+export type Ctx = {
+  onCall: (id: string) => void
+  /** Row menu: open the edit form for the lead. */
+  onEdit?: (id: string) => void
+  /** Row menu: ask to deactivate the lead. */
+  onDeactivate?: (id: string) => void
+}
 
 function col(
   id: string,
@@ -268,9 +277,9 @@ function col(
   }
 }
 
-export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
+export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<LeadRow>[] {
   const ad = (k: keyof LeadRow['ad']) => (r: LeadRow) => r.ad[k] ?? ''
-  return [
+  const columns: ColumnDef<LeadRow>[] = [
     col('name', 'Name', (r) => r.name, {
       visible: true,
       width: 240,
@@ -299,6 +308,10 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
     col('status', 'Status', (r) => r.status, {
       visible: true,
       render: (r) => <StatusChip status={r.status} />,
+    }),
+    col('stage', 'Stage', (r) => leadStage(r), {
+      visible: true,
+      render: (r) => <Badge tone={STAGE_TONE[leadStage(r)]}>{leadStage(r)}</Badge>,
     }),
     col('score', 'Score', (r) => (r.score === undefined ? '' : String(r.score)), {
       visible: true,
@@ -398,6 +411,39 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
     col('company', 'Company', (r) => r.company ?? ''),
     col('designation', 'Designation', (r) => r.designation ?? ''),
   ]
+  columns.push(
+    col('actions', 'Actions', () => '', {
+      visible: true,
+      width: 70,
+      render: (r) => (
+        <Popover
+          align="right"
+          trigger={({ toggle }) => (
+            <button
+              type="button"
+              aria-label={`Actions for ${r.name}`}
+              className="rounded p-1 hover:bg-surface-muted"
+              onClick={toggle}
+            >
+              <MoreHorizontal size={16} />
+            </button>
+          )}
+        >
+          {(close) => (
+            <>
+              {onEdit && <MenuItem onClick={() => (close(), onEdit(r.id))}>Edit lead</MenuItem>}
+              {onDeactivate && (
+                <MenuItem danger onClick={() => (close(), onDeactivate(r.id))}>
+                  Deactivate lead
+                </MenuItem>
+              )}
+            </>
+          )}
+        </Popover>
+      ),
+    }),
+  )
+  return columns
 }
 
 const idsOfUser = (name: string) => getDb().users.find((u) => u.name === name)!.id
@@ -518,9 +564,10 @@ export const leadBulkActions: BulkAction[] = [
   },
   {
     id: 'delete',
-    label: 'Delete',
+    label: 'Deactivate',
+    confirmLabel: 'Deactivate',
     danger: true,
     control: { kind: 'none' },
-    apply: (ids) => (deleteLeads(ids), `${ids.length} leads deleted`),
+    apply: (ids) => (deleteLeads(ids), `${ids.length} leads deactivated`),
   },
 ]

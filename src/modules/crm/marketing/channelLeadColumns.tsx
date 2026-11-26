@@ -1,7 +1,7 @@
 import { orDash } from '../sales/components/orDash'
 import { isServerId } from '../sales/leadsApi'
 import type { ColumnDef } from '../sales/list/listTypes'
-import { leadColumns } from '../sales/pages/leadConfig'
+import { leadColumns, type Ctx } from '../sales/pages/leadConfig'
 import type { LeadRow } from '../sales/services/leadService'
 import { getDb } from '../sales/store'
 
@@ -21,6 +21,7 @@ const ORDER: readonly [id: string, header: string][] = [
   ['campaign', 'Campaign'],
   ['owner', 'Lead Owner'],
   ['status', 'Status'],
+  ['stage', 'Stage'],
   ['qualification', 'Qualification Status'],
   ['createdBy', 'Created By'],
   ['createdAt', 'Created Date'],
@@ -61,6 +62,7 @@ const ORDER: readonly [id: string, header: string][] = [
   ['income', 'Annual Income'],
   ['company', 'Company'],
   ['designation', 'Designation'],
+  ['actions', 'Actions'],
 ]
 
 /**
@@ -90,7 +92,7 @@ const extra = (id: string, header: string, text: (r: LeadRow) => string): Column
   render: (r) => orDash(text(r)),
 })
 
-export function channelLeadColumns(ctx: { onCall: (id: string) => void }): ColumnDef<LeadRow>[] {
+export function channelLeadColumns(ctx: Ctx): ColumnDef<LeadRow>[] {
   const sales = new Map(leadColumns(ctx).map((c) => [c.id, c]))
   const added: Record<string, ColumnDef<LeadRow>> = {
     countryCode: extra('countryCode', 'Country Code', (r) => r.countryCode),

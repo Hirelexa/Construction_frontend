@@ -10,7 +10,8 @@ import { isLive, liveProjectId } from '../liveLeads'
 import { isServerId, startAiCallApi } from '../leadsApi'
 import { CURRENT_USER_ID } from '../constants'
 import { entityCounts } from '../services/entityService'
-import { deleteLeads, leadFullName } from '../services/leadService'
+import { deactivateLeads, leadFullName } from '../services/leadService'
+import EditLeadDrawer from '../components/EditLeadDrawer'
 import { initiateBooking } from '../services/bookingService'
 import { useDb } from '../store'
 import ActivitiesTab, { type CreateKind } from './ActivitiesTab'
@@ -234,6 +235,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
         onClose={close}
         onConverted={(id) => navigate(`/sales/opportunities/${id}`)}
       />
+      {overlay === 'edit' && <EditLeadDrawer leadId={lead.id} onClose={close} />}
       {overlay === 'note' && <NoteDrawer entityId={lead.id} onClose={close} />}
       {overlay === 'task' && <TaskDrawer entityId={lead.id} onClose={close} />}
       {overlay === 'sitevisit' && <SiteVisitDrawer entityId={lead.id} onClose={close} />}
@@ -248,8 +250,8 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
           name={leadFullName(lead)}
           onClose={close}
           onConfirm={() => {
-            deleteLeads([lead.id])
-            toast('Lead deleted')
+            deactivateLeads([lead.id])
+            toast('Lead deactivated')
             navigate('/sales/leads')
           }}
         />

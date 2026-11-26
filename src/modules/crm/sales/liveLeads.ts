@@ -170,6 +170,11 @@ export const pushArchive = (ids: readonly string[]) =>
     leadAction(projectId, { action: 'archive', lead_ids: ids.filter(isServerId) }),
   )
 
+export const pushRestore = (ids: readonly string[]) =>
+  liveSync((projectId) =>
+    leadAction(projectId, { action: 'restore', lead_ids: ids.filter(isServerId) }),
+  )
+
 export const pushImport = (rows: string[][], listId?: string) =>
   liveSync((projectId) => importCsv(projectId, rows, listId))
 

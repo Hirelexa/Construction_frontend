@@ -313,18 +313,21 @@ export function DeleteModal({
   return (
     <Modal
       open
-      title="Delete lead"
+      title="Deactivate lead"
       onClose={onClose}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" className="bg-danger border-danger" onClick={onConfirm}>
-            Delete
+            Deactivate
           </Button>
         </>
       }
     >
-      <p className="text-body">Delete {name}? This cannot be undone.</p>
+      <p className="text-body">
+        Deactivate {name}? The lead leaves the lists and its history is kept. It can be reactivated
+        from Deactivated leads.
+      </p>
     </Modal>
   )
 }

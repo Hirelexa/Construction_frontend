@@ -291,6 +291,12 @@ export async function leadAction(projectId: string, body: Action): Promise<void>
   await authedFetch(`/projects/${projectId}/leads/actions`, { method: 'POST', body })
 }
 
+/** The project's deactivated (archived) leads, newest activity first, for reactivating. */
+export async function loadDeactivatedLeads(projectId: string): Promise<Lead[]> {
+  const page = await authedFetch<ApiPage>(`/projects/${projectId}/leads?archived=true&limit=100`)
+  return page.items.map(mapLead)
+}
+
 export type FieldPatch = Partial<{
   firstName: string
   lastName: string

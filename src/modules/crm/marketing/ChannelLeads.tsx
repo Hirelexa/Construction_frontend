@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import LogCallDrawer from '../sales/components/LogCallDrawer'
+import DeactivatedLeadsButton from '../sales/components/DeactivatedLeads'
+import { useLeadActions } from '../sales/components/useLeadActions'
 import DataListPage from '../sales/list/DataListPage'
 import { leadBulkActions, leadFilters, leadTabs } from '../sales/pages/leadConfig'
 import { listLeadRows } from '../sales/services/leadService'
@@ -18,7 +20,9 @@ export default function ChannelLeads({ channel }: { channel: string }) {
     () => listLeadRows(db).filter((l) => leadIsFromChannel(l, channel)),
     [db, channel],
   )
-  const columns = useMemo(() => channelLeadColumns({ onCall: setCallLead }), [])
+  const actions = useLeadActions()
+  const { menu } = actions
+  const columns = useMemo(() => channelLeadColumns({ onCall: setCallLead, ...menu }), [menu])
   const filters = useMemo(() => leadFilters(), [])
   // Emailing, drip campaigns and AI calls only write a made-up note today, so they are not offered.
   const bulkActions = useMemo(
@@ -40,7 +44,9 @@ export default function ChannelLeads({ channel }: { channel: string }) {
         columns={columns}
         filters={filters}
         bulkActions={bulkActions}
+        headerActions={<DeactivatedLeadsButton />}
       />
+      {actions.dialogs}
       <LogCallDrawer leadId={callLead} onClose={() => setCallLead(null)} />
     </section>
   )

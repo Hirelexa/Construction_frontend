@@ -29,7 +29,7 @@ export default function BulkActionModal({ action, count, onClose, onApply }: Pro
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" disabled={!ready} onClick={() => onApply(action, value)}>
-            {action.danger ? `Delete (${count})` : 'Apply'}
+            {action.danger ? `${action.confirmLabel ?? 'Delete'} (${count})` : 'Apply'}
           </Button>
         </>
       }

@@ -344,6 +344,9 @@ export function deleteLeads(ids: readonly string[]): void {
   })
 }
 
+/** Deactivate is the same as delete: the lead leaves the lists, the server keeps it and its history. */
+export const deactivateLeads = deleteLeads
+
 export function bulkPatchLeads(actor: string, ids: readonly string[], patch: LeadPatch): void {
   mutate((db) => ids.forEach((id) => applyLeadPatch(db, actor, id, patch)))
   void pushPatch(ids, patch)
