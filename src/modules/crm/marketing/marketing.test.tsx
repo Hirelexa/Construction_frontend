@@ -4,15 +4,7 @@ import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
 import { resetProject } from '../../../shared/project/project'
-import {
-  apiError,
-  bodyOf,
-  deferred,
-  headerOf,
-  mockApi,
-  type Call,
-  type Reply,
-} from '../../../test/mockApi'
+import { apiError, bodyOf, headerOf, mockApi, type Call } from '../../../test/mockApi'
 import { rangeDates } from './api'
 
 const M = '/projects/pid/marketing'
@@ -392,13 +384,14 @@ describe('Marketing page', () => {
     )
     renderAt('/marketing')
     await screen.findByRole('region', { name: 'Channels' })
-    fireEvent.click(screen.getByRole('button', { name: 'Connect channel' }))
+    // There is no shared Connect channel button: each card that can be connected has its own.
+    expect(screen.queryByRole('button', { name: 'Connect channel' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
 
-    expect(await screen.findByRole('dialog', { name: 'Connect lead channels' })).toBeInTheDocument()
-    expect(screen.getByText('1 connected')).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('dialog', { name: 'Connect lead channels' })).getByText('Google Ads'),
-    ).toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', { name: 'Connect lead channels' })
+    // The window is for this one channel only.
+    expect(within(dialog).getByText('YouTube ads')).toBeInTheDocument()
+    expect(within(dialog).queryByText('Google Ads')).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Intake key name for YouTube ads'), {
       target: { value: 'YouTube web form' },
     })
@@ -412,9 +405,28 @@ describe('Marketing page', () => {
       within(screen.getByRole('dialog', { name: 'Connect lead channels' })).getByTitle('Close'),
     )
     expect(screen.queryByText('secret-intake-key')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Connect channel' }))
-    await screen.findByRole('dialog', { name: 'Connect lead channels' })
-    expect(screen.queryByText('secret-intake-key')).not.toBeInTheDocument()
+  })
+
+  it('has a Connect button only on a digital channel that is not connected yet', async () => {
+    signInWith(['marketing:view', 'marketing:connect'])
+    mockApi(routes())
+    renderAt('/marketing')
+    await screen.findByRole('region', { name: 'Channels' })
+    expect(screen.getAllByRole('button', { name: 'Connect' })).toHaveLength(1) // YouTube ads
+    expect(screen.queryByRole('button', { name: 'Add channel partner' })).not.toBeInTheDocument()
+  })
+
+  it('adds a channel partner from the page header, only for people who manage partners', async () => {
+    signInWith(['marketing:view', 'partners:view', 'partners:manage'])
+    mockApi(
+      routes({
+        '/partners?page=1&rows=12': { body: { items: [], total: 0 } },
+      }),
+    )
+    renderAt('/marketing')
+    await screen.findByRole('region', { name: 'Channels' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add channel partner' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
   it('says so when the project does not exist in the backend', async () => {
@@ -477,54 +489,15 @@ describe('Marketing page', () => {
     expect(screen.queryByText(/Cheap and converting/)).not.toBeInTheDocument()
   })
 
-  it('choosing quarter to date updates the summary and spend period', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] }) // only the clock, so the page still loads normally
-    try {
-      vi.setSystemTime(new Date('2026-11-23T10:00:00'))
-      const month = rangeDates('month')
-      const quarter = rangeDates('quarter')
-      expect(quarter.from).not.toBe(month.from)
-      const gate = deferred<Reply>()
-      const withRange = (r: { from: string; to: string }) => ({
-        ...SUMMARY,
-        date_from: r.from,
-        date_to: r.to,
-      })
-      const { calls: all } = mockApi({
-        [PROJECTS]: {
-          body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
-        },
-        [`${M}/summary?from=${month.from}&to=${month.to}`]: { body: withRange(month) },
-        [`${M}/spend?from=${month.from}&to=${month.to}&limit=10`]: { body: PAGE },
-        [`${M}/summary?from=${quarter.from}&to=${quarter.to}`]: () => gate.promise,
-        [`${M}/spend?from=${quarter.from}&to=${quarter.to}&limit=10`]: { body: PAGE },
-      })
-      renderAt('/marketing')
-      expect(await screen.findByText(/This month · /)).toBeInTheDocument()
-      await screen.findByText('Google Ads brings the most leads: 12 of 18.')
-      expect(screen.queryByText(/Updating…/)).not.toBeInTheDocument()
-
-      fireEvent.click(screen.getByRole('button', { name: 'Choose date range' }))
-      const dateDialog = screen.getByRole('dialog', { name: 'Filter by date' })
-      fireEvent.click(within(dateDialog).getByRole('button', { name: 'Quarter to date' }))
-      // The numbers on screen stay until the new ones arrive, and the page says it is updating.
-      expect(await screen.findByText(/Updating…/)).toBeInTheDocument()
-      expect(
-        all.some((c) => c.url.endsWith(`${M}/summary?from=${quarter.from}&to=${quarter.to}`)),
-      ).toBe(true)
-
-      gate.resolve({ body: withRange(quarter) })
-      expect(await screen.findByText(/This quarter · .*Oct/)).toBeInTheDocument()
-      await waitFor(() => expect(screen.queryByText(/Updating…/)).not.toBeInTheDocument())
-      expect(screen.getByRole('button', { name: 'Choose date range' })).toHaveTextContent(
-        '1 Oct – 23 Nov 2026',
-      )
-    } finally {
-      vi.useRealTimers()
-    }
+  it('has no date control, and shows this month', async () => {
+    mockApi(routes())
+    renderAt('/marketing')
+    await screen.findByRole('region', { name: 'Channels' })
+    expect(screen.queryByRole('button', { name: 'Choose date range' })).not.toBeInTheDocument()
+    expect(screen.getByText(/This month · /)).toBeInTheDocument()
   })
 
-  it('applies a custom date range to every marketing query and channel link', async () => {
+  it('still honours a period carried by a link, and passes it on to the channel pages', async () => {
     const custom = { from: '2026-11-05', to: '2026-11-16' }
     const customSummary = { ...SUMMARY, date_from: custom.from, date_to: custom.to }
     const { calls: all } = mockApi(
@@ -533,27 +506,10 @@ describe('Marketing page', () => {
         [`${M}/spend?from=${custom.from}&to=${custom.to}&limit=10`]: { body: PAGE },
       }),
     )
-    renderAt('/marketing')
+    renderAt(`/marketing?from=${custom.from}&to=${custom.to}`)
     await screen.findByRole('region', { name: 'Channels' })
-    fireEvent.click(screen.getByRole('button', { name: 'Choose date range' }))
-    const dialog = screen.getByRole('dialog', { name: 'Filter by date' })
-    fireEvent.change(within(dialog).getByLabelText(/From/), {
-      target: { value: '2026-11-05' },
-    })
-    fireEvent.change(within(dialog).getByLabelText(/Through/), {
-      target: { value: '2026-11-15' },
-    })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply dates' }))
-
-    await screen.findByText(/in the selected date range/)
-    expect(window.location.search).toBe(`?from=${custom.from}&to=${custom.to}`)
     expect(
       all.some((call) => call.url.endsWith(`${M}/summary?from=${custom.from}&to=${custom.to}`)),
-    ).toBe(true)
-    expect(
-      all.some((call) =>
-        call.url.endsWith(`${M}/spend?from=${custom.from}&to=${custom.to}&limit=10`),
-      ),
     ).toBe(true)
     expect(screen.getByRole('link', { name: 'Google Ads' })).toHaveAttribute(
       'href',
