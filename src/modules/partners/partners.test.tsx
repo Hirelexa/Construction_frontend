@@ -207,7 +207,8 @@ describe('Partner list', () => {
     )
     renderAt('/partners')
     await screen.findByText('Ravi Kumar')
-    fireEvent.click(screen.getByRole('button', { name: 'Pending' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by status' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pending' }))
     await waitFor(() =>
       expect(sent(calls, '/partners?status=pending&page=1&rows=20', 'GET')).toHaveLength(1),
     )

@@ -522,7 +522,7 @@ describe('Dashboard on live data: lead conversion', () => {
     expect(stage('Enquiries')).toHaveTextContent('56')
     expect(stage('Site visits')).toHaveTextContent('16')
     expect(stage('Bookings')).toHaveTextContent('7')
-    expect(screen.getByText('Top sources · all channels')).toBeInTheDocument()
+    expect(screen.getByText('Top sources · all sources')).toBeInTheDocument()
   })
 
   it.each([
