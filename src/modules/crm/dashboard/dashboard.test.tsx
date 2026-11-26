@@ -3,16 +3,22 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
+import { presetPeriod } from '../../../shared/api/analytics'
 import { resetProject } from '../../../shared/project/project'
 import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
 import { rangeDates } from '../marketing/api'
+import { stockByType } from './dashboardApi'
 
 const P = '/projects/pid'
 const PROJECTS = '/projects?limit=100&offset=0'
 const { from, to } = rangeDates('month')
+const analyticsPeriod = presetPeriod('90d')
 const pad = (n: number) => String(n).padStart(2, '0')
 const now = new Date()
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const previousAnalyticsFrom = iso(
+  new Date(new Date(`${analyticsPeriod.from}T00:00:00`).getTime() - 90 * 86_400_000),
+)
 const TODAY = iso(now)
 const MONTH = TODAY.slice(0, 7)
 const daysFromNow = (n: number) =>
@@ -96,6 +102,110 @@ const UNITS = [
   unit('u4', 'A-202', 't1', 'ty3', 2, 2, 'booked', '6800000.00'),
 ]
 
+const leadAnalytics = {
+  date_from: analyticsPeriod.from,
+  date_to: analyticsPeriod.to,
+  current: {
+    leads: 100,
+    contacted: 80,
+    qualified: 60,
+    site_visits: 30,
+    opportunities: 20,
+    bookings: 10,
+    spend: '200000.00',
+    cost_per_lead: '2000.00',
+    cost_per_qualified_lead: '3333.33',
+    cost_per_booking: '20000.00',
+    lead_to_booking_rate: '0.1000',
+    revenue: '10000000.00',
+    roas: '171000.00',
+    contact_rate: '0.8000',
+    qualification_rate: '0.6000',
+    first_response: {
+      responded: 80,
+      median_hours: '2.50',
+      average_hours: '4.00',
+      within_hour: 40,
+      within_hour_rate: '0.4000',
+    },
+    visits: { planned: 30, no_shows: 3, no_show_rate: '0.1000' },
+  },
+  previous_from: previousAnalyticsFrom,
+  previous_to: analyticsPeriod.from,
+  previous: {
+    leads: 90,
+    contacted: 60,
+    qualified: 45,
+    site_visits: 25,
+    opportunities: 15,
+    bookings: 9,
+    spend: '150000.00',
+    cost_per_lead: '1666.67',
+    cost_per_qualified_lead: '3333.33',
+    cost_per_booking: '16666.67',
+    lead_to_booking_rate: '0.1000',
+    revenue: '6750000.00',
+    roas: '150000.00',
+    contact_rate: '0.6667',
+    qualification_rate: '0.5000',
+    first_response: {
+      responded: 60,
+      median_hours: '3.00',
+      average_hours: '5.00',
+      within_hour: 27,
+      within_hour_rate: '0.3000',
+    },
+    visits: { planned: 25, no_shows: 5, no_show_rate: '0.2000' },
+  },
+}
+
+const leadTrend = {
+  points: [
+    {
+      start: '2026-11-02',
+      end: '2026-11-09',
+      leads: 45,
+      qualified: 25,
+      site_visits: 13,
+      bookings: 4,
+      spend: '90000.00',
+    },
+    {
+      start: '2026-11-09',
+      end: '2026-11-16',
+      leads: 55,
+      qualified: 35,
+      site_visits: 17,
+      bookings: 6,
+      spend: '110000.00',
+    },
+  ],
+}
+
+describe('Dashboard inventory data', () => {
+  it('keeps stock grouped by unit type ID instead of merging matching labels', () => {
+    const stock = stockByType([
+      {
+        status: 'open',
+        typeId: 'type-a',
+        type: '2 BHK',
+        price: 4500000,
+      },
+      {
+        status: 'booked',
+        typeId: 'type-b',
+        type: '2 BHK',
+        price: 5000000,
+      },
+    ])
+
+    expect(stock).toEqual([
+      { id: 'type-a', type: '2 BHK', total: 1, open: 1, from: 4500000 },
+      { id: 'type-b', type: '2 BHK', total: 1, open: 0, from: 0 },
+    ])
+  })
+})
+
 const VISITS = (items: unknown[]) => ({ body: { items, next_cursor: null } })
 const visit = (id: string, who: string, unitNumber: string | null, at: string) => ({
   id,
@@ -126,10 +236,23 @@ const routes = (over: Routes = {}): Routes => ({
   [`${P}/units?view=grid&limit=1000&offset=0`]: {
     body: { items: UNITS, total: UNITS.length, limit: 1000, offset: 0 },
   },
-  [`${P}/units/stats?group_by=status&tower_id=t1`]: {
-    body: stats({ not_released: 20, open: 20, booked: 10 }),
+  [`${P}/analytics/overview?from=${analyticsPeriod.from}&to=${analyticsPeriod.to}`]: {
+    body: leadAnalytics,
   },
-  [`${P}/units/stats?group_by=status&tower_id=t2`]: { body: stats({ not_released: 40, open: 10 }) },
+  [`${P}/analytics/trend?from=${analyticsPeriod.from}&to=${analyticsPeriod.to}&interval=week`]: {
+    body: leadTrend,
+  },
+  [`${P}/analytics/sources?from=${analyticsPeriod.from}&to=${analyticsPeriod.to}&attribution=first&group_by=source`]:
+    {
+      body: {
+        date_from: analyticsPeriod.from,
+        date_to: analyticsPeriod.to,
+        rows: [],
+        total: leadAnalytics.current,
+        folded: 0,
+      },
+    },
+  [`${P}/analytics/campaigns?limit=100&offset=0`]: { body: { items: [], total: 0 } },
   [`${P}/invoices/stats?status=all`]: {
     body: {
       invoiced: '10000000.00',
@@ -236,9 +359,9 @@ beforeEach(() => {
   signInWith(ALL)
 })
 
-/** Wait for the dashboard to finish loading (the Inventory position panel is the last to appear). */
+/** Wait for the dashboard's live data and analytics panel to appear. */
 const loaded = async () => {
-  await screen.findByRole('region', { name: 'Inventory position' })
+  await screen.findByRole('region', { name: 'Lead analytics' })
 }
 const kpi = (label: string) =>
   screen.getByText(label, { selector: 'dt' }).parentElement as HTMLElement
@@ -303,28 +426,12 @@ describe('Dashboard on live data: the header', () => {
   })
 })
 
-describe('Dashboard on live data: inventory', () => {
-  it('shows the inventory position and the absorption of each tower', async () => {
-    mockApi(routes())
-    renderAt('/dashboard')
-    await loaded()
-    const panel = within(screen.getByRole('region', { name: 'Inventory position' }))
-    expect(panel.getByText('100 units')).toBeInTheDocument()
-    expect(panel.getByText(/open for booking/)).toHaveTextContent('30 open for booking')
-    expect(panel.getByText(/not\s+released/)).toHaveTextContent('60 not released')
-    // tower A: 10 of 50 sold; tower B: none of 50
-    const a = panel.getByText('Tower A', { selector: 'span' }).closest('li') as HTMLElement
-    expect(a).toHaveTextContent('20%')
-    expect(a).toHaveTextContent('10 of 50 units · 20 open')
-    const b = panel.getByText('Tower B', { selector: 'span' }).closest('li') as HTMLElement
-    expect(b).toHaveTextContent('0%')
-    expect(b).toHaveTextContent('0 of 50 units · 10 open')
-  })
-
+describe('Dashboard unit availability', () => {
   it('shows unit availability with counts and shares, and the open stock by flat type', async () => {
     mockApi(routes())
     renderAt('/dashboard')
     await loaded()
+    expect(screen.queryByRole('region', { name: 'Inventory position' })).not.toBeInTheDocument()
     const avail = within(
       screen.getByRole('heading', { name: 'Unit availability' }).closest('div[class*="rounded"]')!,
     )
@@ -343,53 +450,59 @@ describe('Dashboard on live data: inventory', () => {
     expect(bhk3).toHaveTextContent('1 of 2 open · from ₹70.0 L')
   })
 
-  it('draws the towers from the units, and a flat opens in Inventory', async () => {
+  it('shows no open stock by type when the unit list is unavailable', async () => {
+    mockApi(routes({ [`${P}/units?view=grid&limit=1000&offset=0`]: denied }))
+    renderAt('/dashboard')
+    await loaded()
+    expect(screen.queryByText('Open stock by type')).not.toBeInTheDocument()
+    expect(screen.getByText('All 100 units by sales status')).toBeInTheDocument()
+  })
+})
+
+describe('Dashboard lead analytics', () => {
+  it('shows real 90-day conversion, quality, cost and return metrics with a weekly trend', async () => {
     mockApi(routes())
     renderAt('/dashboard')
     await loaded()
-    const sky = await screen.findByRole('img', {
-      name: 'Towers floor by floor, each flat coloured by status',
-    })
-    const cells = sky.querySelectorAll('g.cursor-pointer')
-    expect(cells).toHaveLength(UNITS.length)
-    fireEvent.mouseEnter(cells[0])
-    fireEvent.click(await screen.findByRole('button', { name: 'Open A-101 in Inventory' }))
-    await waitFor(() => expect(window.location.pathname).toBe('/inventory'))
-    expect(window.location.search).toBe('?unit=A-101')
+
+    const analytics = within(screen.getByRole('region', { name: 'Lead analytics' }))
+    const tile = (label: string) => analytics.getByText(label).parentElement as HTMLElement
+    expect(await analytics.findByText('60%')).toBeInTheDocument()
+    expect(analytics.getByText('+10 pts vs previous period')).toBeInTheDocument()
+    expect(tile('Contact rate')).toHaveTextContent('80%')
+    expect(tile('Contact rate')).toHaveTextContent('+13.3 pts vs previous period')
+    expect(tile('Lead-to-booking rate')).toHaveTextContent('10%')
+    expect(tile('Lead-to-booking rate')).toHaveTextContent('Same as previous period')
+    expect(analytics.getByText('2.5 h')).toBeInTheDocument()
+    expect(analytics.getByText('40% of leads answered within 1 hour')).toBeInTheDocument()
+    expect(tile('Visit no-show rate')).toHaveTextContent('10%')
+    expect(analytics.getByText('3 of 30 planned · −10 pts vs previous period')).toBeInTheDocument()
+    expect(tile('Cost per qualified lead')).toHaveTextContent('Same as previous period')
+    expect(tile('Cost per booking')).toHaveTextContent('+20% vs previous period')
+    expect(analytics.queryByText('Booked value / spend')).not.toBeInTheDocument()
+    expect(
+      analytics.getByText(/Leads grouped by creation week; qualification, visits and bookings/),
+    ).toBeInTheDocument()
+    expect(
+      analytics.getByRole('img', { name: /2 weeks, 100 leads in all/ }),
+    ).toBeInTheDocument()
+    expect(analytics.getByRole('link', { name: 'Full analytics' })).toHaveAttribute(
+      'href',
+      '/campaign/analytics',
+    )
   })
 
-  it('keeps a small single-tower skyline at the same scale as the dashboard panel', async () => {
-    const units = [
-      ...UNITS,
-      unit('u5', 'A-301', 't1', 'ty2', 3, 1, 'open', '5000000.00'),
-      unit('u6', 'A-302', 't1', 'ty2', 3, 2, 'open', '5000000.00'),
-      unit('u7', 'A-401', 't1', 'ty2', 4, 1, 'open', '5000000.00'),
-      unit('u8', 'A-402', 't1', 'ty2', 4, 2, 'open', '5000000.00'),
-    ]
+  it('shows analytics API errors instead of hiding them', async () => {
     mockApi(
       routes({
-        [`${P}/units?view=grid&limit=1000&offset=0`]: {
-          body: { items: units, total: units.length, limit: 1000, offset: 0 },
+        [`${P}/analytics/overview?from=${analyticsPeriod.from}&to=${analyticsPeriod.to}`]: {
+          status: 500,
+          body: apiError('server_error', 'Lead analytics are temporarily unavailable.'),
         },
       }),
     )
     renderAt('/dashboard')
-    const sky = await screen.findByRole('img', {
-      name: 'Towers floor by floor, each flat coloured by status',
-    })
-    const [, , viewBoxWidth] = sky.getAttribute('viewBox')!.split(/\s+/).map(Number)
-    expect(viewBoxWidth).toBeGreaterThan(400)
-  })
-
-  it('leaves the towers drawing out when the flats cannot be listed, and keeps the rest', async () => {
-    mockApi(routes({ [`${P}/units?view=grid&limit=1000&offset=0`]: denied }))
-    renderAt('/dashboard')
-    await loaded()
-    expect(
-      screen.queryByRole('img', { name: 'Towers floor by floor, each flat coloured by status' }),
-    ).not.toBeInTheDocument()
-    expect(screen.getByText('Tower A', { selector: 'span' })).toBeInTheDocument() // absorption still shown
-    expect(screen.queryByText('Open stock by type')).not.toBeInTheDocument()
+    expect(await screen.findByText('Lead analytics are temporarily unavailable.')).toBeInTheDocument()
   })
 })
 
@@ -549,7 +662,7 @@ describe('Dashboard on live data: lead conversion', () => {
       ).toEqual(names)
       // Still on the dashboard: nothing was navigated to, and the rest of the page is there.
       expect(window.location.pathname).toBe('/dashboard')
-      expect(screen.getByRole('region', { name: 'Inventory position' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Inventory position' })).not.toBeInTheDocument()
     },
   )
 
@@ -617,7 +730,7 @@ describe('Dashboard on live data: reminders and permissions', () => {
 
   it('leaves out what the role may not see and keeps what it may', async () => {
     signInWith(['inventory:view'])
-    mockApi(
+    const { calls } = mockApi(
       routes({
         [`${P}/invoices/stats?status=all`]: denied,
         [`${P}/invoices?status=open&limit=100`]: denied,
@@ -635,15 +748,19 @@ describe('Dashboard on live data: reminders and permissions', () => {
     expect(
       screen.getByText('Marketing numbers are not available to your role.'),
     ).toBeInTheDocument()
+    expect(
+      screen.getByText('Marketing analytics are not available to your role.'),
+    ).toBeInTheDocument()
+    expect(calls.some((call) => call.url.includes('/analytics/'))).toBe(false)
     // the part they may see is still there, and the headline does not talk about receivables
-    expect(screen.getByText('Tower A', { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByText('Unit availability')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Sales are steady' })).toBeInTheDocument()
     expect(screen.queryByText('Collections', { selector: 'dt' })).not.toBeInTheDocument()
     expect(screen.queryByText('Conversion rate', { selector: 'dt' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Remind/ })).not.toBeInTheDocument()
   })
 
-  it('says the inventory is not available to a role without it', async () => {
+  it('says unit availability is not available to a role without inventory access', async () => {
     signInWith(['finance:view'])
     mockApi(
       routes({
@@ -685,6 +802,7 @@ const KNOWN_ROUTES = [
   '/finance/cash-flow',
   '/finance/reconciliation',
   '/sales/leads',
+  '/campaign/analytics',
 ]
 
 describe('Dashboard links open real pages', () => {
@@ -694,9 +812,10 @@ describe('Dashboard links open real pages', () => {
     await loaded()
     const hrefs = (name: string) =>
       screen.getAllByRole('link', { name }).map((link) => link.getAttribute('href'))
-    expect(hrefs('Open inventory')).toEqual(['/inventory', '/inventory'])
+    expect(hrefs('Open inventory')).toEqual(['/inventory'])
     expect(hrefs('Open cash flow')).toEqual(['/finance/cash-flow'])
     expect(hrefs('All invoices')).toEqual(['/finance/invoices'])
+    expect(hrefs('Full analytics')).toEqual(['/campaign/analytics'])
   })
 
   it('links each agenda row to the page it is about', async () => {

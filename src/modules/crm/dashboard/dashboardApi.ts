@@ -32,7 +32,7 @@ const toCounts = (stats: ApiStats): UnitCounts => {
   return counts
 }
 
-/** One flat, as the towers drawing and the open-stock list need it. */
+/** One flat for the tower drawing's hover card. */
 export type SkyUnit = {
   id: string
   number: string
@@ -48,45 +48,37 @@ export type SkyUnit = {
   price: number
 }
 
-export type StockByType = { type: string; total: number; open: number; from: number }
+export type StockByType = { id: string; type: string; total: number; open: number; from: number }
 
 export type Flats = {
   total: number
   counts: UnitCounts
-  towers: { id: string; name: string; flats: number; counts: UnitCounts }[]
-  /** Every flat of the project; null when the person may not list them. */
-  units: SkyUnit[] | null
   /** Open flats per flat type, with the lowest total price among the open ones. */
   stock: StockByType[]
 }
 
+type StockUnit = { typeId: string; type: string; status: UnitStatus; price: number }
+
 type ApiGridUnit = {
-  id: string
-  number: string
-  tower_id: string
   unit_type_id: string
-  floor: number
-  position: number
-  facing: string
   status: UnitStatus
-  saleable_area: string
   price: string
 }
 
-/** The flats grouped by type: how many there are, how many are open, and the cheapest open one. */
-export function stockByType(units: readonly SkyUnit[]): StockByType[] {
+/** Open flats grouped by unit type ID, with each type's count and cheapest open unit. */
+export function stockByType(units: readonly StockUnit[]): StockByType[] {
   const rows = new Map<string, StockByType>()
   for (const u of units) {
-    const row = rows.get(u.type) ?? { type: u.type, total: 0, open: 0, from: 0 }
+    const row = rows.get(u.typeId) ?? { id: u.typeId, type: u.type, total: 0, open: 0, from: 0 }
     row.total += 1
     if (u.status === 'open') {
       row.open += 1
       row.from = row.from ? Math.min(row.from, u.price) : u.price
     }
-    rows.set(u.type, row)
+    rows.set(u.typeId, row)
   }
   return [...rows.values()].sort((a, b) =>
-    a.type.localeCompare(b.type, undefined, { numeric: true }),
+    a.type.localeCompare(b.type, undefined, { numeric: true }) || a.id.localeCompare(b.id),
   )
 }
 
@@ -95,43 +87,25 @@ async function loadFlats(projectId: string): Promise<Flats | null> {
     soft(authedFetch<ApiStats>(`${base(projectId)}/units/stats?group_by=status`)),
     soft(
       authedFetch<{
-        towers: { id: string; name: string }[]
         unit_types?: { id: string; name: string }[]
       }>(`${base(projectId)}/structure`),
     ),
     soft(allPages<ApiGridUnit>(`${base(projectId)}/units?view=grid`, 1000)),
   ])
   if (!all || !structure) return null
-  const towers = await Promise.all(
-    structure.towers.map(async (t) => {
-      const stats = await authedFetch<ApiStats>(
-        `${base(projectId)}/units/stats?group_by=status&tower_id=${t.id}`,
-      )
-      return { id: t.id, name: t.name, flats: stats.total, counts: toCounts(stats) }
-    }),
-  )
-  const towerName = new Map(structure.towers.map((t) => [t.id, t.name]))
   const typeName = new Map((structure.unit_types ?? []).map((t) => [t.id, t.name]))
-  const units: SkyUnit[] | null = grid
+  const stockUnits: StockUnit[] | null = grid
     ? grid.map((u) => ({
-        id: u.id,
-        number: u.number,
-        tower: towerName.get(u.tower_id) ?? '',
-        floor: u.floor,
-        col: u.position,
+        typeId: u.unit_type_id,
+        type: typeName.get(u.unit_type_id) ?? 'Unknown type',
         status: u.status,
-        type: typeName.get(u.unit_type_id) ?? '',
-        facing: u.facing,
-        saleable: Number(u.saleable_area),
         price: Number(u.price),
       }))
     : null
   return {
     total: all.total,
     counts: toCounts(all),
-    towers,
-    units,
-    stock: units ? stockByType(units) : [],
+    stock: stockUnits ? stockByType(stockUnits) : [],
   }
 }
 
