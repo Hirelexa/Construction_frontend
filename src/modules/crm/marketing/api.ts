@@ -374,12 +374,15 @@ export async function attachFile(projectId: string, entryId: string, file: File)
   })
 }
 
+/** The project's assets, or only one channel's when `sourceId` is given. */
 export async function loadAssets(
   projectId: string,
   offset = 0,
   limit = 50,
+  sourceId?: string,
 ): Promise<MarketingAssetPage> {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
+  if (sourceId) query.set('source_id', sourceId)
   const page = await authedFetch<{ items: ApiMarketingAsset[]; total: number }>(
     `/projects/${projectId}/marketing/assets?${query}`,
   )
@@ -395,12 +398,21 @@ export async function loadAssets(
   }
 }
 
-export async function uploadAsset(projectId: string, file: File): Promise<MarketingAsset> {
-  const asset = await authedFetch<ApiMarketingAsset>(`/projects/${projectId}/marketing/assets`, {
-    method: 'POST',
-    headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
-    body: file,
-  })
+/** Upload a file, filed under a channel when `sourceId` is given. */
+export async function uploadAsset(
+  projectId: string,
+  file: File,
+  sourceId?: string,
+): Promise<MarketingAsset> {
+  const query = sourceId ? `?${new URLSearchParams({ source_id: sourceId })}` : ''
+  const asset = await authedFetch<ApiMarketingAsset>(
+    `/projects/${projectId}/marketing/assets${query}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+      body: file,
+    },
+  )
   return {
     id: asset.id,
     fileName: asset.file_name,

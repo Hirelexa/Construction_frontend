@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Download, Plus } from 'lucide-react'
+import { ArrowLeft, Download, Image as ImageIcon, Plus } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
@@ -24,6 +24,7 @@ import {
 } from './api'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import AiCallLauncher from './AiCallLauncher'
+import AssetsLibrary from './AssetsLibrary'
 import ChannelLeads from './ChannelLeads'
 import DateRangeFilter from './DateRangeFilter'
 import { GROUPS, kindOfRow } from './groups'
@@ -133,6 +134,8 @@ function ChannelView({
   const [, setParams] = useSearchParams()
   const toast = useToast()
   const canSpend = useCan('marketing:spend')
+  const canManageAssets = useCan('marketing:campaign')
+  const [assetsOpen, setAssetsOpen] = useState(false)
   const [range, setRange] = useState<RangeKey>(initialRange)
   const [customRange, setCustomRange] = useState<MarketingDateRange | null>(initialCustomRange)
   const [addSpend, setAddSpend] = useState(false)
@@ -243,6 +246,9 @@ function ChannelView({
               onApply={applyCustomRange}
               onPreset={applyPreset}
             />
+            <Button onClick={() => setAssetsOpen(true)}>
+              <ImageIcon size={14} className="mr-2" /> Assets
+            </Button>
             <Button
               variant="primary"
               disabled={!canSpend || !row.isActive}
@@ -364,6 +370,14 @@ function ChannelView({
         projectId={projectId}
         onClose={() => setVoiding(null)}
         onDone={refresh}
+      />
+      <AssetsLibrary
+        open={assetsOpen}
+        projectId={projectId}
+        sourceId={sourceId}
+        channelName={row.label}
+        canManage={canManageAssets}
+        onClose={() => setAssetsOpen(false)}
       />
     </div>
   )
