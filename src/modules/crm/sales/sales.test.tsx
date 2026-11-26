@@ -5,7 +5,15 @@ import AppProviders from '../../../app/AppProviders'
 import { CURRENT_USER_ID } from './constants'
 import { applyFilters } from './list/filtering'
 import { logCall } from './services/entityService'
-import { convertLead, createLead, listLeadRows, updateLead } from './services/leadService'
+import {
+  convertLead,
+  createLead,
+  importLeadRows,
+  importProblems,
+  listLeadRows,
+  unreadableBudgets,
+  updateLead,
+} from './services/leadService'
 import { listOpportunityRows } from './services/opportunityService'
 import { validateFiles } from './services/documentService'
 import { createSeed } from '../../../test/salesSeed'
@@ -88,6 +96,124 @@ describe('services', () => {
     expect(getDb().leads[0].leadOwnerId).toBe('u3')
   })
 
+  it('keeps a budget and files it in a price band', () => {
+    const lead = createLead(CURRENT_USER_ID, {
+      firstName: 'Zed',
+      mobile: '9999999998',
+      source: 'Manual',
+      subSource: 'Walk-in',
+      budget: 14_000_000,
+    })
+    const rows = listLeadRows(getDb())
+    const band = (value: string) =>
+      applyFilters(rows, leadFilters(), { budget: { condition: 'Is', values: [value] } })
+    expect(band('₹1 Cr – ₹2 Cr').map((r) => r.id)).toContain(lead.id)
+    expect(band('Below ₹50 L').map((r) => r.id)).not.toContain(lead.id)
+    updateLead(CURRENT_USER_ID, lead.id, { budget: undefined })
+    expect(getDb().leads.find((l) => l.id === lead.id)?.budget).toBeUndefined()
+  })
+
+  it('reads the budget column of an import and points at rows it cannot read', () => {
+    const header = [
+      'firstName',
+      'lastName',
+      'mobile',
+      'email',
+      'channel',
+      'campaign',
+      'notes',
+      'budget',
+    ]
+    const good = ['Asha', 'Rao', '9876500301', '', '', '', '', '1.4 Cr']
+    const blank = ['Ravi', '', '9876500302', '', '', '', '']
+    expect(unreadableBudgets([header, good, blank, [...good.slice(0, 7), 'lots']])).toEqual([4])
+    expect(importLeadRows(CURRENT_USER_ID, [header, good, blank])).toBe(2)
+    const asha = getDb().leads.find((l) => l.mobile === '9876500301')
+    expect(asha?.budget).toBe(14_000_000)
+  })
+
+  it('keeps what the buyer is looking for and filters on it', () => {
+    const lead = createLead(CURRENT_USER_ID, {
+      firstName: 'Zed',
+      mobile: '9999999997',
+      source: 'Manual',
+      subSource: 'Walk-in',
+      propertyTypes: ['Villa', '3 BHK'],
+      purchaseTimeline: '90_days',
+      city: ' Pune ',
+      nri: true,
+    })
+    expect(lead).toMatchObject({
+      propertyTypes: ['3 BHK', 'Villa'],
+      purchaseTimeline: '90_days',
+      city: 'Pune',
+      nri: true,
+    })
+    const rows = listLeadRows(getDb())
+    const hits = (id: string, value: string) =>
+      applyFilters(rows, leadFilters(), { [id]: { condition: 'Is', values: [value] } }).map(
+        (r) => r.id,
+      )
+    expect(hits('propertyType', 'Villa')).toEqual([lead.id])
+    expect(hits('timeline', 'Within 90 days')).toEqual([lead.id])
+    expect(hits('city', 'Pune')).toEqual([lead.id])
+    expect(hits('nri', 'Yes')).toEqual([lead.id])
+    expect(hits('propertyType', 'Plot')).toEqual([])
+  })
+
+  it('reads the new import columns and points at the cells it cannot read', () => {
+    const header = [
+      'firstName',
+      'lastName',
+      'mobile',
+      'email',
+      'channel',
+      'campaign',
+      'notes',
+      'budget',
+      'bhk',
+      'timeline',
+      'city',
+      'nri',
+    ]
+    const good = [
+      'Asha',
+      'Rao',
+      '9876500301',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '2/3 BHK',
+      '3 months',
+      'Pune',
+      'yes',
+    ]
+    const old = ['Ravi', '', '9876500302', '', '', '', '', '95 L'] // a file from before
+    expect(importProblems([header, good, old])).toEqual([])
+    const bad = [
+      header,
+      good,
+      [...good.slice(0, 8), 'penthouse', 'soon-ish', 'x'.repeat(81), 'maybe'],
+    ]
+    expect(importProblems(bad)).toEqual([
+      'The property type on row 3 cannot be read. Write it like 3 BHK, 2/3 BHK, Villa or Plot, or leave it empty.',
+      'The timeline on row 3 cannot be read. Write it like immediately, 3 months or later, or leave it empty.',
+      'The city on row 3 cannot be read. Keep it to 80 characters, or leave it empty.',
+      'The NRI on row 3 cannot be read. Write yes or no, or leave it empty.',
+    ])
+    expect(importLeadRows(CURRENT_USER_ID, [header, good, old])).toBe(2)
+    const asha = getDb().leads.find((l) => l.mobile === '9876500301')
+    expect(asha).toMatchObject({
+      propertyTypes: ['2 BHK', '3 BHK'],
+      purchaseTimeline: '90_days',
+      city: 'Pune',
+      nri: true,
+    })
+    expect(getDb().leads.find((l) => l.mobile === '9876500302')?.nri).toBe(false)
+  })
+
   it('filters with Is / Is not', () => {
     const rows = listLeadRows(getDb())
     const defs = leadFilters()
@@ -149,7 +275,7 @@ describe('sales ui', () => {
     fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Status' }))
     fireEvent.click(screen.getByLabelText('Active'))
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }))
     expect(screen.getByRole('button', { name: /Filters/ })).toHaveTextContent('1')
     expect(screen.getByText(/of 7 results/)).toBeInTheDocument()
   })
@@ -161,6 +287,76 @@ describe('sales ui', () => {
     expect(screen.getByText(/not enabled for your account/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: /Notes/ }))
     expect(screen.getByText('No notes available')).toBeInTheDocument()
+  })
+
+  it('edits a lead budget the way people write it', () => {
+    renderAt(`/sales/leads/${getDb().leads[0].id}`)
+    expect(screen.getByText('Add budget')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Budget' }))
+    fireEvent.change(screen.getByLabelText('Budget'), { target: { value: 'lots' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Budget' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Write it like 95 L, 1.4 Cr or 9500000')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Budget' }))
+    fireEvent.change(screen.getByLabelText('Budget'), { target: { value: '1.4 Cr' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Budget' }))
+    expect(screen.getByText('₹1.40 Cr')).toBeInTheDocument()
+    expect(getDb().leads[0].budget).toBe(14_000_000)
+  })
+
+  it('edits what the buyer is looking for on a lead', () => {
+    renderAt(`/sales/leads/${getDb().leads[0].id}`)
+    fireEvent.click(screen.getByRole('button', { name: 'Select Property type' }))
+    fireEvent.click(screen.getByLabelText('3 BHK'))
+    fireEvent.click(screen.getByLabelText('Villa'))
+    fireEvent.change(screen.getByLabelText('Buying timeline'), {
+      target: { value: 'Within 6 months' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit City' }))
+    fireEvent.change(screen.getByLabelText('City'), { target: { value: ' Dubai ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save City' }))
+    fireEvent.change(screen.getByLabelText('NRI'), { target: { value: 'Yes' } })
+    expect(getDb().leads[0]).toMatchObject({
+      propertyTypes: ['3 BHK', 'Villa'],
+      purchaseTimeline: '6_months',
+      city: 'Dubai',
+      nri: true,
+    })
+    expect(screen.getByText('Dubai')).toBeInTheDocument()
+  })
+
+  it('does not show them on an opportunity', () => {
+    renderAt(`/sales/opportunities/${getDb().opportunities[0].id}`)
+    expect(screen.getByText('Opportunity Owner')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Buying timeline')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Select Property type' })).not.toBeInTheDocument()
+  })
+
+  it('adds a lead with what the buyer is looking for', () => {
+    renderAt('/sales/leads')
+    fireEvent.click(screen.getByRole('button', { name: /Add lead/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add one lead' }))
+    const drawer = screen.getByRole('dialog', { name: 'Add lead' })
+    fireEvent.change(within(drawer).getByLabelText(/First name/), { target: { value: 'Nia' } })
+    fireEvent.change(within(drawer).getByLabelText(/Mobile/), { target: { value: '9876500999' } })
+    fireEvent.change(within(drawer).getByLabelText(/^Source/), { target: { value: 'Manual' } })
+    const sub = within(drawer).getByLabelText(/Sub Source/) as HTMLSelectElement
+    fireEvent.change(sub, { target: { value: sub.options[1]!.value } })
+    fireEvent.click(within(drawer).getByRole('button', { name: '2 BHK' }))
+    fireEvent.change(within(drawer).getByLabelText('Buying timeline'), {
+      target: { value: 'Immediately' },
+    })
+    fireEvent.change(within(drawer).getByLabelText('City they live in'), {
+      target: { value: 'Pune' },
+    })
+    fireEvent.click(within(drawer).getByLabelText('NRI (lives outside India)'))
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Add lead' }))
+    expect(getDb().leads[0]).toMatchObject({
+      firstName: 'Nia',
+      propertyTypes: ['2 BHK'],
+      purchaseTimeline: 'immediate',
+      city: 'Pune',
+      nri: true,
+    })
   })
 
   it('lists bookings and opens the form detail', () => {

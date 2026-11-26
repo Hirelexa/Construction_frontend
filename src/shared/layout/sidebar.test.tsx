@@ -31,17 +31,25 @@ function renderApp(path: string) {
 
 const nav = () => screen.getByRole('navigation', { name: 'Main navigation' })
 
-describe('main sidebar', () => {
+describe('main navigation in the top bar', () => {
   it('shows each item as one link with its icon first and its name beside it', () => {
     signInWith(['dashboard:view', 'partners:view'])
     renderApp('/dashboard')
-    const labels = ['Dashboard', 'Marketing', 'Partners', 'Sales', 'Inventory', 'Owners', 'Finance']
+    const labels = [
+      'Dashboard',
+      'Marketing',
+      'Campaign',
+      'Partners',
+      'Sales',
+      'Inventory',
+      'Owners',
+      'Finance',
+    ]
     const links = within(nav()).getAllByRole('link')
     expect(links.map((a) => a.textContent)).toEqual(labels)
     labels.forEach((label, i) => {
       const link = within(nav()).getByRole('link', { name: label })
       expect(link).toBe(links[i])
-      expect(link).toHaveAttribute('title', label)
       expect(link.querySelectorAll('svg')).toHaveLength(1)
       const icon = link.querySelector('svg')
       const text = within(link).getByText(label)
@@ -73,5 +81,37 @@ describe('main sidebar', () => {
       'aria-current',
       'page',
     )
+  })
+
+  it('has the project switcher, search, notifications and the account menu on the same bar', () => {
+    signInWith(['dashboard:view'])
+    renderApp('/dashboard')
+    const bar = screen.getAllByRole('banner')[0]
+    expect(within(bar).getByRole('button', { name: 'Project switcher' })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Search or jump to' })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: /^Notifications/ })).toBeInTheDocument()
+    const account = within(bar).getByRole('button', { name: 'Account menu' })
+    // The person's name and role show on the bar itself.
+    expect(account).toHaveTextContent('Praveena K')
+    expect(account).toHaveTextContent('Administrator')
+  })
+
+  it('has no side rail and no button to hide one', () => {
+    signInWith(['dashboard:view'])
+    renderApp('/dashboard')
+    expect(document.querySelector('aside')).toBeNull()
+    expect(screen.queryByRole('button', { name: /sidebar/i })).toBeNull()
+  })
+
+  it('keeps every page name for screen readers and as a tooltip, but shows only the open one on a laptop', () => {
+    signInWith(['dashboard:view', 'partners:view'])
+    renderApp('/sales/leads')
+    const open = within(nav()).getByRole('link', { name: 'Sales' })
+    expect(open.querySelector('span')?.className ?? '').not.toContain('sr-only')
+    const other = within(nav()).getByRole('link', { name: 'Finance' })
+    expect(other).toHaveAttribute('title', 'Finance')
+    // Visually tucked away between laptop widths, still read out and still in the link's text.
+    expect(other.querySelector('span')?.className).toContain('sr-only')
+    expect(other).toHaveTextContent('Finance')
   })
 })

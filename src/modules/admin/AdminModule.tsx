@@ -1,24 +1,48 @@
-import { ArrowLeft, Building2, ClipboardList, Settings2, Users } from 'lucide-react'
+import {
+  ArrowLeft,
+  Building2,
+  ClipboardList,
+  FolderKanban,
+  Palette,
+  Settings2,
+  Users,
+} from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { useSession } from '@shared/auth/session'
 import { ToastProvider } from '@shared/components'
 import CompanyMark from '@shared/branding/CompanyMark'
 import UserMenu from '@shared/layout/UserMenu'
 import { cn } from '@shared/utils/cn'
+import AppearancePage from './AppearancePage'
 import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
+import ProjectsPage from './ProjectsPage'
 import SiteConfigurationPage from './SiteConfigurationPage'
 import UsersPage from './UsersPage'
 
 /** Each section and the permission(s) that open it; the server enforces the same rules. */
 const NAV = [
   ['Site configuration', '/admin/site-configuration', Settings2, ['roles:manage']],
+  // Anyone who administers the portal can see the projects; only `roles:manage` can change them.
+  [
+    'Projects',
+    '/admin/projects',
+    FolderKanban,
+    ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
+  ],
   ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
+  // A personal preference for this device: anyone who can open Settings can choose a theme.
+  [
+    'Appearance',
+    '/admin/appearance',
+    Palette,
+    ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
+  ],
   // Anyone who administers the portal can see the logo; only `roles:manage` can change it.
   [
-    'Company',
-    '/admin/company',
+    'Organization',
+    '/admin/organization',
     Building2,
     ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
   ],
@@ -40,7 +64,9 @@ export default function AdminModule() {
       </ToastProvider>
     )
   }
-  const first = sections[0][1].replace('/admin/', '')
+  // /admin opens the first section as before; the Projects list is not the landing page.
+  const landing = sections.find(([, to]) => to !== '/admin/projects') ?? sections[0]
+  const first = landing[1].replace('/admin/', '')
   return (
     <ToastProvider>
       <div className="min-h-screen bg-canvas font-sans">
@@ -85,14 +111,24 @@ export default function AdminModule() {
                 {sections.some(([, to]) => to.endsWith('site-configuration')) && (
                   <Route path="site-configuration" element={<SiteConfigurationPage />} />
                 )}
+                {sections.some(([, to]) => to.endsWith('projects')) && (
+                  <Route path="projects" element={<ProjectsPage />} />
+                )}
                 {sections.some(([, to]) => to.endsWith('users')) && (
                   <Route path="users" element={<UsersPage />} />
                 )}
                 {sections.some(([, to]) => to.endsWith('audit-log')) && (
                   <Route path="audit-log" element={<AuditLogPage />} />
                 )}
-                {sections.some(([, to]) => to.endsWith('company')) && (
-                  <Route path="company" element={<CompanyPage />} />
+                {sections.some(([, to]) => to.endsWith('appearance')) && (
+                  <Route path="appearance" element={<AppearancePage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('organization')) && (
+                  <>
+                    <Route path="organization" element={<CompanyPage />} />
+                    {/* The page used to be called Company; keep old links and bookmarks working. */}
+                    <Route path="company" element={<Navigate to="/admin/organization" replace />} />
+                  </>
                 )}
                 <Route path="*" element={<Navigate to={first} replace />} />
               </Routes>

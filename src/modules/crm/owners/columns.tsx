@@ -63,6 +63,19 @@ export const BOOKING_COLUMNS: readonly BookingColumn[] = [
     render: (b) => rupees(b.agreement_value),
   },
   {
+    id: 'amountPaid',
+    label: 'Amount paid',
+    group: 'base',
+    align: 'right',
+    render: (b) => rupees(b.amount_paid),
+  },
+  {
+    id: 'salesPerson',
+    label: 'Sales person',
+    group: 'base',
+    render: (b) => dash(b.sales_person),
+  },
+  {
     id: 'kyc',
     label: 'KYC',
     group: 'base',

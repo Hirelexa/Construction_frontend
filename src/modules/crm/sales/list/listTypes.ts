@@ -40,8 +40,8 @@ export type BulkAction = {
   label: string
   danger?: boolean
   control: BulkControl
-  /** apply to the selected ids; returns the toast message */
-  apply: (ids: string[], value: string[]) => string
+  /** apply to the selected ids; returns the toast message (once the server answered, if it asks one) */
+  apply: (ids: string[], value: string[]) => string | Promise<string>
 }
 
 export type ListState = {

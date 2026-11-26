@@ -70,6 +70,30 @@ const EXTENDED_SORT_OPTIONS: Option[] = [
 
 type Props = { projectId: string; projectName: string }
 
+/** Floors seen on booking rows, added to `known`. Returns `known` itself when nothing is new. */
+function withFloors(known: number[], rows: readonly BookingRow[]): number[] {
+  const fresh = rows
+    .map((b) => b.unit.floor)
+    .filter((f, i, all) => !known.includes(f) && all.indexOf(f) === i)
+  return fresh.length ? [...known, ...fresh].sort((a, b) => a - b) : known
+}
+
+type Crm = { id: string; name: string }
+
+/** CRM executives seen on booking rows (extended data), added to `known`. */
+function withCrm(known: Crm[], rows: readonly BookingRow[]): Crm[] {
+  const fresh = rows
+    .flatMap((b) =>
+      b.relationship_manager_id && b.relationship_manager
+        ? [{ id: b.relationship_manager_id, name: b.relationship_manager }]
+        : [],
+    )
+    .filter(
+      (c, i, all) => !known.some((k) => k.id === c.id) && all.findIndex((x) => x.id === c.id) === i,
+    )
+  return fresh.length ? [...known, ...fresh].sort((a, b) => a.name.localeCompare(b.name)) : known
+}
+
 /** Towers seen on booking rows, added to `known`. Returns `known` itself when nothing is new. */
 function withTowers(known: Tower[], rows: readonly BookingRow[]): Tower[] {
   const fresh = rows
@@ -98,6 +122,10 @@ export default function BookingsPage({ projectId, projectName }: Props) {
   const q = useDebounced(search)
   const [status, setStatus] = useState(ALL)
   const [tower, setTower] = useState(ALL)
+  const [floor, setFloor] = useState(ALL)
+  const [seenFloors, setSeenFloors] = useState<number[]>([])
+  const [crm, setCrm] = useState(ALL)
+  const [seenCrm, setSeenCrm] = useState<Crm[]>([])
   const [kyc, setKyc] = useState(ALL)
   const [loan, setLoan] = useState(ALL)
   const [sort, setSort] = useState(DEFAULT_SORT)
@@ -111,20 +139,26 @@ export default function BookingsPage({ projectId, projectName }: Props) {
       q,
       status: status ? [status as BookingStatus] : undefined,
       towerId: tower ? [tower] : undefined,
+      floor: floor ? [Number(floor)] : undefined,
       kyc: kyc ? [kyc as KycStatus] : undefined,
       // Never send an extended filter or sort without the permission: the server would refuse it.
       loan: extended && loan ? [loan as LoanStatus] : undefined,
+      crm: extended && crm ? [crm] : undefined,
       sort: extended || BASE_SORTS.some((s) => s.id === sort) ? sort : DEFAULT_SORT,
     }),
-    [q, status, tower, kyc, loan, sort, extended],
+    [q, status, tower, floor, kyc, loan, crm, sort, extended],
   )
-  const filtered = Boolean(q.trim() || status || tower || kyc || filters.loan)
+  const filtered = Boolean(
+    q.trim() || status || tower || floor || kyc || filters.loan || filters.crm,
+  )
 
   const list = useKeyset(
     useCallback(
       async (cursor: string | null) => {
         const page = await listBookings(projectId, filters, cursor, PAGE_SIZE)
         setSeenTowers((known) => withTowers(known, page.items))
+        setSeenFloors((known) => withFloors(known, page.items))
+        setSeenCrm((known) => withCrm(known, page.items))
         return page
       },
       [projectId, filters],
@@ -267,6 +301,20 @@ export default function BookingsPage({ projectId, projectName }: Props) {
             />
           </div>
         )}
+        {seenFloors.length > 0 && (
+          <div className="w-[140px]">
+            <OptionSelect
+              label="Floor"
+              className="rounded-full"
+              value={floor}
+              onChange={setFloor}
+              options={[
+                { id: ALL, label: 'All floors' },
+                ...seenFloors.map((n) => ({ id: String(n), label: `Floor ${n}` })),
+              ]}
+            />
+          </div>
+        )}
         <div className="w-[150px]">
           <OptionSelect
             label="Status"
@@ -285,6 +333,20 @@ export default function BookingsPage({ projectId, projectName }: Props) {
             options={KYC_OPTIONS}
           />
         </div>
+        {extended && seenCrm.length > 0 && (
+          <div className="w-[180px]">
+            <OptionSelect
+              label="CRM executive"
+              className="rounded-full"
+              value={crm}
+              onChange={setCrm}
+              options={[
+                { id: ALL, label: 'All CRM executives' },
+                ...seenCrm.map((c) => ({ id: c.id, label: c.name })),
+              ]}
+            />
+          </div>
+        )}
         {extended && (
           <div className="w-[170px]">
             <OptionSelect

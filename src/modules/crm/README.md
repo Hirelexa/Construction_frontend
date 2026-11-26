@@ -3,14 +3,15 @@
 Everything built for the Construction OS requirement lives here. The product UI never says "CRM":
 it is the code-level name for this group of features.
 
-| Feature     | Route        | Notes                                                      |
-| ----------- | ------------ | ---------------------------------------------------------- |
-| `dashboard` | `/dashboard` | Project overview computed from the shared mock dataset     |
-| `marketing` | `/marketing` | Channels, lead sources, spend, cost per lead               |
-| `sales`     | `/sales/*`   | Leads, opportunities, bookings, documents (own mock store) |
-| `inventory` | `/inventory` | Flats and parking, open for booking                        |
-| `finance`   | `/finance/*` | Invoices, payments, cash flow, P&L, reconciliation         |
-| `owners`    | `/owners/*`  | Bookings, owner directory, KYC, documents, contracts (API) |
+| Feature     | Route         | Notes                                                                  |
+| ----------- | ------------- | ---------------------------------------------------------------------- |
+| `dashboard` | `/dashboard`  | Project overview computed from the shared mock dataset                 |
+| `marketing` | `/marketing`  | Channels, lead sources, spend, cost per lead                           |
+| `campaign`  | `/campaign/*` | Lists, segments, campaigns (plan, track), automations, analytics (API) |
+| `sales`     | `/sales/*`    | Leads, opportunities, bookings, documents (own mock store)             |
+| `inventory` | `/inventory`  | Flats and parking, open for booking                                    |
+| `finance`   | `/finance/*`  | Invoices, payments, cash flow, P&L, reconciliation                     |
+| `owners`    | `/owners/*`   | Bookings, owner directory, KYC, documents, contracts (API)             |
 
 Rules
 

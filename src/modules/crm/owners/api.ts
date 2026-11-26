@@ -210,6 +210,9 @@ export type OwnerBooking = {
   primary_customer_id: string | null
   co_owners: string[]
   agreement_value: string
+  /** The money received on the booking so far (recorded payments). */
+  amount_paid: string
+  sales_person: string | null
   kyc_status: KycStatus
 }
 
@@ -230,6 +233,9 @@ export type ExtendedFields = {
   parking_slots: string[]
   /** Read from the booking's lead; not editable here. */
   lead_source: string | null
+  lead_sub_source: string | null
+  /** The stage of the lead's opportunity in Sales. */
+  stage: string | null
 }
 
 /** A list row: the extended keys are there only for people with `owners:view_extended`. */
@@ -240,6 +246,8 @@ export type BookingStats = {
   by_status: Record<string, number>
   by_tower: Record<string, number>
   by_loan_status?: Record<string, number> | null
+  /** How many bookings have a signed agreement ("agreement_signed") and a sale deed on file. */
+  by_document?: Record<string, number> | null
 }
 
 export type Party = {
@@ -278,7 +286,10 @@ export type Details = ExtendedFields & { version: number }
 
 /** What `PATCH .../details` takes: the stored facts, not the ones read from elsewhere. */
 export type DetailsInput = Partial<
-  Omit<ExtendedFields, 'relationship_manager' | 'parking_slots' | 'lead_source'>
+  Omit<
+    ExtendedFields,
+    'relationship_manager' | 'parking_slots' | 'lead_source' | 'lead_sub_source' | 'stage'
+  >
 >
 
 export type BookingDetail = {
@@ -294,8 +305,13 @@ export type BookingDetail = {
 export type BookingFilters = {
   status?: BookingStatus[]
   towerId?: string[]
+  floor?: number[]
   kyc?: KycStatus[]
   loan?: LoanStatus[]
+  /** The relationship managers (CRM executives) of the bookings: extended data. */
+  crm?: string[]
+  /** Only bookings with this document on file. */
+  document?: ('agreement_signed' | 'sale_deed')[]
   customerId?: string
   q?: string
   sort?: string
@@ -372,8 +388,11 @@ const customerParams = (f: CustomerFilters): Param[] => [
 const bookingParams = (f: BookingFilters, withSort = true): Param[] => [
   ['status', f.status],
   ['tower_id', f.towerId],
+  ['floor', f.floor?.map(String)],
   ['kyc_status', f.kyc],
   ['loan_status', f.loan],
+  ['crm_executive_id', f.crm],
+  ['document', f.document],
   ['customer_id', f.customerId],
   ['q', f.q?.trim()],
   ['sort', withSort && f.sort !== DEFAULT_SORT ? f.sort : undefined],
@@ -487,6 +506,150 @@ export const exportBookings = (projectId: string, f: BookingFilters, format: Exp
     ])}`,
     { responseAs: 'blob' },
   )
+
+// --- overdue and due units -----------------------------------------------------------------------
+
+export type DuesKind = 'overdue' | 'due'
+
+export type DuesRow = {
+  booking_id: string
+  booking_number: number
+  unit_number: string
+  tower: string
+  floor: number
+  owner_name: string
+  invoices: number
+  outstanding: string
+  oldest_due: string
+  /** 0 for a unit that is only due, not yet late. */
+  days_overdue: number
+}
+
+export type DuesPage = { items: DuesRow[]; total: number; page: number; rows: number }
+
+export const listDues = (
+  projectId: string,
+  kind: DuesKind,
+  q: string,
+  towerId: string,
+  page: number,
+  rows: number,
+) =>
+  authedFetch<DuesPage>(
+    `${projectPath(projectId)}/owner-dues${query([
+      ['kind', kind],
+      ['q', q.trim()],
+      ['tower_id', towerId ? [towerId] : undefined],
+      ['page', page],
+      ['rows', rows],
+    ])}`,
+  )
+
+// --- communication with owners -------------------------------------------------------------------
+
+export type CommChannel = 'email' | 'whatsapp' | 'call'
+export type CommTab = 'all' | 'not_replied' | 'not_opened' | 'opened' | 'replied' | 'bounced'
+export type CommStatus = 'sent' | 'opened' | 'replied' | 'bounced'
+
+export type Communication = {
+  id: string
+  booking_id: string
+  booking_number: number
+  unit_number: string
+  tower: string
+  owner_name: string
+  channel: CommChannel
+  subject: string
+  status: CommStatus
+  sent_by_name: string | null
+  sent_at: string
+  opened_at: string | null
+  replied_at: string | null
+  bounced_at: string | null
+}
+
+export type CommReport = {
+  stats: {
+    sent: number
+    not_replied: number
+    replied: number
+    opened: number
+    bounced: number
+    /** Percent of what was sent; null when nothing was sent. */
+    reply_rate: string | null
+    open_rate: string | null
+    bounce_rate: string | null
+    avg_response_seconds: number | null
+  }
+  counts: Record<CommTab, number>
+  items: Communication[]
+  total: number
+  page: number
+  rows: number
+}
+
+export type CommFilters = {
+  channel: CommChannel
+  tab: CommTab
+  q: string
+  towerId: string
+  sentBy: string
+  from: string
+  to: string
+}
+
+const commParams = (f: CommFilters): Param[] => [
+  ['channel', f.channel],
+  ['tab', f.tab],
+  ['q', f.q.trim()],
+  ['tower_id', f.towerId ? [f.towerId] : undefined],
+  ['sent_by', f.sentBy],
+  ['date_from', f.from],
+  ['date_to', f.to],
+]
+
+export const listCommunications = (projectId: string, f: CommFilters, page: number, rows: number) =>
+  authedFetch<CommReport>(
+    `${projectPath(projectId)}/owner-communications${query([
+      ...commParams(f),
+      ['page', page],
+      ['rows', rows],
+    ])}`,
+  )
+
+export const exportCommunications = (projectId: string, f: CommFilters, format: ExportFormat) =>
+  authedFetch<Blob>(
+    `${projectPath(projectId)}/owner-communications/export${query([
+      ...commParams(f),
+      ['format', format],
+    ])}`,
+    { responseAs: 'blob' },
+  )
+
+export const listSenders = (projectId: string) =>
+  authedFetch<{ id: string; name: string }[]>(
+    `${projectPath(projectId)}/owner-communications/senders`,
+  )
+
+export const logCommunication = (
+  projectId: string,
+  bookingId: string,
+  body: { channel: CommChannel; subject: string },
+) =>
+  authedFetch<Communication>(`${projectPath(projectId)}/bookings/${bookingId}/communications`, {
+    method: 'POST',
+    body,
+  })
+
+export const recordCommunication = (
+  projectId: string,
+  id: string,
+  status: 'opened' | 'replied' | 'bounced',
+) =>
+  authedFetch<Communication>(`${projectPath(projectId)}/owner-communications/${id}`, {
+    method: 'PATCH',
+    body: { status },
+  })
 
 export const getBookingDetail = (projectId: string, bookingId: string) =>
   authedFetch<BookingDetail>(`${projectPath(projectId)}/bookings/${bookingId}/owner-details`)

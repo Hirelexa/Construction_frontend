@@ -157,7 +157,16 @@ describe('Partners navigation', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Dashboard', 'Marketing', 'Partners', 'Sales', 'Inventory', 'Owners', 'Finance'])
+    ).toEqual([
+      'Dashboard',
+      'Marketing',
+      'Campaign',
+      'Partners',
+      'Sales',
+      'Inventory',
+      'Owners',
+      'Finance',
+    ])
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument()
   })
 
@@ -198,7 +207,8 @@ describe('Partner list', () => {
     )
     renderAt('/partners')
     await screen.findByText('Ravi Kumar')
-    fireEvent.click(screen.getByRole('button', { name: 'Pending' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by status' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pending' }))
     await waitFor(() =>
       expect(sent(calls, '/partners?status=pending&page=1&rows=20', 'GET')).toHaveLength(1),
     )

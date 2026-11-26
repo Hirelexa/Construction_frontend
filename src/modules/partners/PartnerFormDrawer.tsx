@@ -20,8 +20,14 @@ type Form = {
   company: string
   phone: string
   email: string
+  altEmails: string[]
+  altPhones: string[]
   labels: string[]
   manager: string
+  commission: string
+  aadhaar: string
+  cpCode: string
+  dob: string
   address: string
   locality: string
   city: string
@@ -42,8 +48,14 @@ const fromPartner = (p: Partner | null): Form => ({
   company: p?.company ?? '',
   phone: p?.phone ?? '',
   email: p?.email ?? '',
+  altEmails: p?.alternateEmails ?? [],
+  altPhones: p?.alternatePhones ?? [],
   labels: p?.labels ?? [],
   manager: p?.manager?.id ?? 'none',
+  commission: p?.commissionPercent ?? '',
+  aadhaar: '',
+  cpCode: p?.existingCpCode ?? '',
+  dob: p?.dateOfBirth ?? '',
   address: p?.address ?? '',
   locality: p?.locality ?? '',
   city: p?.city ?? '',
@@ -72,6 +84,18 @@ function check(f: Form, original: Partner | null): Errors {
   if (f.pincode.trim() && !PATTERNS.pincode.test(f.pincode.trim())) e.pincode = 'Six digits'
   if (f.gst.trim() && !PATTERNS.gst.test(f.gst.trim())) e.gst = 'A 15-character GSTIN'
   if (f.pan.trim() && !PATTERNS.pan.test(f.pan.trim())) e.pan = 'Like ABCDE1234F'
+  if (f.aadhaar.trim() && !/^[2-9][0-9]{11}$/.test(f.aadhaar.trim()))
+    e.aadhaar = '12 digits, not starting with 0 or 1'
+  if (f.commission.trim()) {
+    const commission = percentError(f.commission)
+    if (commission) e.commission = commission
+  }
+  if (f.altEmails.some((v) => v.trim() && !PATTERNS.email.test(v.trim())))
+    e.altEmails = 'Enter valid emails'
+  if (f.altPhones.some((v) => v.trim() && !PATTERNS.phone.test(toE164(v.trim()))))
+    e.altPhones = 'A 10-digit mobile, or +country code and number'
+  if (f.dob && f.dob > new Date().toISOString().slice(0, 10))
+    e.dob = 'The date of birth cannot be in the future'
   const tds = percentError(f.tds)
   if (tds) e.tds = tds
   if (bankTouched(f, original)) {
@@ -125,6 +149,20 @@ function payload(f: Form, original: Partner | null, canSetTds: boolean): Partner
   if (!original || phone !== before.phone) out.phone_e164 = phone || null
   if (!original || f.email.trim() !== before.email) out.email = orNull(f.email)
   if (!original || f.labels.join('\n') !== before.labels.join('\n')) out.labels = f.labels
+  const altEmails = f.altEmails.map((v) => v.trim()).filter(Boolean)
+  if (!original || altEmails.join('\n') !== before.altEmails.join('\n'))
+    out.alternate_emails = altEmails
+  const altPhones = f.altPhones
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .map(toE164)
+  if (!original || altPhones.join('\n') !== before.altPhones.join('\n'))
+    out.alternate_phones = altPhones
+  if (!original || f.commission.trim() !== before.commission)
+    out.commission_percent = orNull(f.commission)
+  if (!original || f.cpCode.trim() !== before.cpCode) out.existing_cp_code = orNull(f.cpCode)
+  if (!original || f.dob !== before.dob) out.date_of_birth = f.dob || null
+  if (f.aadhaar.trim()) out.aadhaar = f.aadhaar.trim()
   const manager = f.manager === 'none' || f.manager === '' ? null : f.manager
   if (!original || (manager ?? 'none') !== before.manager) out.source_manager_id = manager
   if (f.pan.trim()) out.pan = f.pan.trim().toUpperCase()
@@ -143,8 +181,53 @@ function payload(f: Form, original: Partner | null, canSetTds: boolean): Partner
       if (out[k] === null) delete out[k]
     }
     if (out.labels?.length === 0) delete out.labels
+    if (out.alternate_emails?.length === 0) delete out.alternate_emails
+    if (out.alternate_phones?.length === 0) delete out.alternate_phones
   }
   return out
+}
+
+/** A short list of text boxes with "Add another" and a remove button on each. At most three. */
+function MoreInputs({
+  label,
+  values,
+  onChange,
+  inputProps,
+}: {
+  label: string
+  values: string[]
+  onChange: (next: string[]) => void
+  inputProps: Partial<Parameters<typeof Input>[0]>
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      {values.map((value, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <Input
+            aria-label={`${label} ${i + 1}`}
+            value={value}
+            onChange={(e) => onChange(values.map((v, j) => (j === i ? e.target.value : v)))}
+            {...inputProps}
+          />
+          <Button
+            aria-label={`Remove ${label} ${i + 1}`}
+            onClick={() => onChange(values.filter((_, j) => j !== i))}
+          >
+            Remove
+          </Button>
+        </div>
+      ))}
+      {values.length < 3 && (
+        <button
+          type="button"
+          className="w-fit text-caption font-medium text-brand"
+          onClick={() => onChange([...values, ''])}
+        >
+          + Add {label}
+        </button>
+      )}
+    </div>
+  )
 }
 
 /** Add a partner, or edit one (`partner` set). */
@@ -269,6 +352,25 @@ function PartnerForm({
           {err('contact') && <p className="text-caption text-danger">{err('contact')}</p>}
         </FormSection>
 
+        <FormSection title="More contact details">
+          <FormField label="Alternate emails" error={err('altEmails')}>
+            <MoreInputs
+              label="alternate email"
+              values={form.altEmails}
+              onChange={(v) => set('altEmails', v)}
+              inputProps={{ type: 'email', maxLength: 254 }}
+            />
+          </FormField>
+          <FormField label="Alternate mobiles" error={err('altPhones')}>
+            <MoreInputs
+              label="alternate mobile"
+              values={form.altPhones}
+              onChange={(v) => set('altPhones', v)}
+              inputProps={{ inputMode: 'tel', placeholder: '98765 43210' }}
+            />
+          </FormField>
+        </FormSection>
+
         <FormSection title="Assignment">
           <FormField label="Source manager">
             <PersonSelect
@@ -286,6 +388,10 @@ function PartnerForm({
               suggestions={facets.data?.labels ?? []}
             />
           </FormField>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {input('commission', 'Commission %', { inputMode: 'decimal' })}
+            {input('cpCode', 'Existing CP code', { maxLength: 40 })}
+          </div>
         </FormSection>
 
         <FormSection title="Address">
@@ -305,6 +411,18 @@ function PartnerForm({
           <div className="grid gap-3 sm:grid-cols-2">
             {input('rera', 'RERA number', { maxLength: 60 })}
             {input('gst', 'GSTIN', { maxLength: 15 })}
+            {input('aadhaar', 'Aadhaar number', {
+              inputMode: 'numeric',
+              maxLength: 12,
+              autoComplete: 'off',
+              placeholder: partner?.aadhaarLast4
+                ? `On record ••••${partner.aadhaarLast4}`
+                : '12 digits',
+            })}
+            {input('dob', 'Date of birth', {
+              type: 'date',
+              max: new Date().toISOString().slice(0, 10),
+            })}
             {input('pan', 'PAN', {
               maxLength: 10,
               autoComplete: 'off',
@@ -321,9 +439,9 @@ function PartnerForm({
               />
             </FormField>
           </div>
-          {partner?.panLast4 && (
+          {(partner?.panLast4 || partner?.aadhaarLast4) && (
             <p className="text-caption text-foreground-muted">
-              Leave PAN empty to keep the one on record.
+              Leave PAN or Aadhaar empty to keep the one on record.
             </p>
           )}
         </FormSection>

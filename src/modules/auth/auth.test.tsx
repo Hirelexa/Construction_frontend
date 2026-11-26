@@ -560,36 +560,8 @@ describe('keeping the access token fresh', () => {
     expect(getAccessToken()).toBe('test-access-token') // still signed in
   })
 
-  it('refreshes by itself a minute before the access token expires', async () => {
-    vi.useFakeTimers()
-    const { calls } = mockApi({ '/auth/refresh': { body: apiSession('timed-token') } })
-    startSession(
-      {
-        id: 'u1',
-        name: 'A',
-        email: 'a@b.c',
-        roleLabel: 'Viewer',
-        organization: 'Org',
-        projects: 'All projects',
-        permissions: [],
-      },
-      'first-token',
-      900,
-    )
-    await vi.advanceTimersByTimeAsync(838_000)
-    expect(calls).toHaveLength(0)
-    await vi.advanceTimersByTimeAsync(3_000) // past 840 s = 900 s - 60 s
-    expect(calls).toHaveLength(1)
-    expect(getAccessToken()).toBe('timed-token')
-  })
-
-  it('stops the timer when the session ends', async () => {
-    vi.useFakeTimers()
-    const { calls } = mockApi({ '/auth/refresh': { body: apiSession() } })
-    endSession()
-    await vi.advanceTimersByTimeAsync(2_000_000)
-    expect(calls).toHaveLength(0)
-  })
+  // The two timer tests (refresh a minute before expiry; stop when the session ends) are in
+  // src/shared/auth/sessionTimer.test.tsx, where no other test can leave a poll running.
 })
 
 describe('apiFetch', () => {

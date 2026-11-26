@@ -5,7 +5,11 @@ import { toApiKey, toUiKey, type ApiRole } from './api'
 export type Permission = { id: string; label: string; hint: string }
 export type ModuleDef = { id: string; label: string; summary: string; permissions: Permission[] }
 
-/** What can be switched on or off. Add a module or permission here and the UI picks it up. */
+/**
+ * What can be switched on or off. Add a module or permission here and the UI picks it up. Keep it in
+ * step with the backend's list (`ALL_PERMISSIONS` in app/modules/auth/permissions.py, also served by
+ * GET /admin/permissions): a permission missing here can never be given to a custom role.
+ */
 export const MODULES: ModuleDef[] = [
   {
     id: 'dashboard',
@@ -34,6 +38,20 @@ export const MODULES: ModuleDef[] = [
       { id: 'convert', label: 'Convert to opportunity', hint: 'Move a lead into the pipeline' },
       { id: 'book', label: 'Create bookings', hint: 'Book a unit for a customer' },
       { id: 'delete', label: 'Delete records', hint: 'Remove leads and opportunities' },
+      {
+        id: 'view_all',
+        label: "See everyone's leads",
+        hint: 'Without it, only the leads and opportunities they own or created',
+      },
+      { id: 'assign', label: 'Assign owners', hint: 'Change who owns a lead' },
+      { id: 'import', label: 'Import leads', hint: 'Upload a file of leads' },
+      { id: 'export', label: 'Export leads', hint: 'Download leads as a file' },
+      { id: 'sources', label: 'Manage lead sources', hint: 'Source rules and intake keys' },
+      {
+        id: 'manage_bookings',
+        label: 'Manage bookings',
+        hint: 'Reopen bookings and change their status',
+      },
     ],
   },
   {
@@ -45,6 +63,11 @@ export const MODULES: ModuleDef[] = [
       { id: 'open', label: 'Open for booking', hint: 'Release units for sale' },
       { id: 'hold', label: 'Hold and release units', hint: '48 hour holds' },
       { id: 'book', label: 'Book a flat', hint: 'Convert a hold into a booking' },
+      {
+        id: 'manage',
+        label: 'Manage inventory',
+        hint: 'Edit unit data, towers and parking, and extend holds',
+      },
     ],
   },
   {

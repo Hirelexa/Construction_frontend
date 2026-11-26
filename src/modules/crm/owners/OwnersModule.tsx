@@ -6,10 +6,16 @@ import BookingsPage from './BookingsPage'
 import { LoadError, Loading } from './controls'
 import DirectoryPage from './DirectoryPage'
 import { useBackendProject } from './hooks'
+import CommunicationPage from './CommunicationPage'
+import OverdueUnitsPage from './OverdueUnitsPage'
+import OwnerListPage from './OwnerListPage'
 
 const TABS = [
   ['Bookings', '/owners/bookings'],
   ['Owner directory', '/owners/directory'],
+  ['Owner list', '/owners/list'],
+  ['Communication', '/owners/communication'],
+  ['Overdue units', '/owners/overdue'],
 ] as const
 
 /** Owners routes, mounted at /owners/* by the app. */
@@ -67,6 +73,12 @@ function ProjectRoutes({ name }: { name: string }) {
         path="directory"
         element={<DirectoryPage projectId={project.projectId} projectName={name} />}
       />
+      <Route
+        path="list"
+        element={<OwnerListPage projectId={project.projectId} projectName={name} />}
+      />
+      <Route path="communication" element={<CommunicationPage projectId={project.projectId} />} />
+      <Route path="overdue" element={<OverdueUnitsPage projectId={project.projectId} />} />
       <Route path="*" element={<Navigate to="bookings" replace />} />
     </Routes>
   )

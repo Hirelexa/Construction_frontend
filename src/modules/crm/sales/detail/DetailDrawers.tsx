@@ -11,13 +11,45 @@ import {
   Textarea,
   useToast,
 } from '@shared/components'
+import { errorMessage } from '@shared/api/client'
+import { useProject } from '@shared/project/project'
 import { CURRENT_USER_ID, SOURCES, SUB_SOURCES } from '../constants'
-import { addCostSheet, addNote, addSiteVisit, addTask, sendEmail } from '../services/entityService'
+import { keptOnServer, saveNote, saveSiteVisit, saveTask } from '../services/liveEntityService'
 import { updateLead } from '../services/leadService'
 import { useDb } from '../store'
 import type { Lead } from '../types'
 
 type Base = { entityId: string; onClose: () => void }
+
+/** Run a save, say how it went, and close only when it worked (so a failure keeps the form). */
+function useSave(onClose: () => void) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const run = async (work: () => Promise<void>, done: string) => {
+    setBusy(true)
+    try {
+      await work()
+      toast(done)
+      onClose()
+    } catch (error) {
+      toast(errorMessage(error))
+      setBusy(false)
+    }
+  }
+  return { busy, run }
+}
+
+/** What stands in for a form that cannot save anywhere yet. */
+function NotAvailable({ what }: { what: string }) {
+  return (
+    <p
+      role="note"
+      className="rounded-card border border-line bg-pale px-3 py-3 text-body text-foreground-ink"
+    >
+      {what} is not available yet, so nothing is saved from here.
+    </p>
+  )
+}
 
 function Footer({
   onClose,
@@ -41,7 +73,7 @@ function Footer({
 }
 
 export function NoteDrawer({ entityId, onClose }: Base) {
-  const toast = useToast()
+  const { busy, run } = useSave(onClose)
   const [text, setText] = useState('')
   return (
     <Drawer
@@ -52,12 +84,10 @@ export function NoteDrawer({ entityId, onClose }: Base) {
         <Footer
           onClose={onClose}
           label="Save"
-          disabled={!text.trim()}
-          onSave={() => (
-            addNote(CURRENT_USER_ID, entityId, text.trim()),
-            toast('Note added'),
-            onClose()
-          )}
+          disabled={!text.trim() || busy}
+          onSave={() =>
+            void run(() => saveNote(CURRENT_USER_ID, entityId, text.trim()), 'Note added')
+          }
         />
       }
     >
@@ -69,7 +99,7 @@ export function NoteDrawer({ entityId, onClose }: Base) {
 }
 
 export function TaskDrawer({ entityId, onClose }: Base) {
-  const toast = useToast()
+  const { busy, run } = useSave(onClose)
   const [title, setTitle] = useState('')
   const [due, setDue] = useState('')
   const [remarks, setRemarks] = useState('')
@@ -82,12 +112,14 @@ export function TaskDrawer({ entityId, onClose }: Base) {
         <Footer
           onClose={onClose}
           label="Create"
-          disabled={!title.trim() || !due}
-          onSave={() => (
-            addTask(CURRENT_USER_ID, entityId, { title: title.trim(), dueAt: due, remarks }),
-            toast('Task created'),
-            onClose()
-          )}
+          disabled={!title.trim() || !due || busy}
+          onSave={() =>
+            void run(
+              () =>
+                saveTask(CURRENT_USER_ID, entityId, { title: title.trim(), dueAt: due, remarks }),
+              'Task created',
+            )
+          }
         />
       }
     >
@@ -108,7 +140,9 @@ export function TaskDrawer({ entityId, onClose }: Base) {
 
 export function SiteVisitDrawer({ entityId, onClose }: Base) {
   const db = useDb()
-  const toast = useToast()
+  const { busy, run } = useSave(onClose)
+  // The server has no place for notes on a visit that has not happened yet.
+  const onServer = keptOnServer(entityId)
   const [when, setWhen] = useState('')
   const [who, setWho] = useState(db.users.find((u) => u.id === CURRENT_USER_ID)!.name)
   const [notes, setNotes] = useState('')
@@ -121,16 +155,18 @@ export function SiteVisitDrawer({ entityId, onClose }: Base) {
         <Footer
           onClose={onClose}
           label="Save"
-          disabled={!when}
-          onSave={() => (
-            addSiteVisit(CURRENT_USER_ID, entityId, {
-              scheduledAt: when,
-              assignedToId: db.users.find((u) => u.name === who)!.id,
-              notes,
-            }),
-            toast('Site visit added'),
-            onClose()
-          )}
+          disabled={!when || busy}
+          onSave={() =>
+            void run(
+              () =>
+                saveSiteVisit(CURRENT_USER_ID, entityId, {
+                  scheduledAt: when,
+                  assignedToId: db.users.find((u) => u.name === who)!.id,
+                  notes,
+                }),
+              'Site visit added',
+            )
+          }
         />
       }
     >
@@ -145,100 +181,38 @@ export function SiteVisitDrawer({ entityId, onClose }: Base) {
             onChange={(e) => setWho(e.target.value)}
           />
         </FormField>
-        <FormField label="Notes">
-          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </FormField>
+        {!onServer && (
+          <FormField label="Notes">
+            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </FormField>
+        )}
       </div>
     </Drawer>
   )
 }
 
-export function EmailDrawer({ entityId, onClose }: Base) {
-  const toast = useToast()
-  const [subject, setSubject] = useState('')
-  const [body, setBody] = useState('')
+export function EmailDrawer({ onClose }: Base) {
   return (
     <Drawer
       open
       title="Send email"
       onClose={onClose}
-      footer={
-        <Footer
-          onClose={onClose}
-          label="Send"
-          disabled={!subject.trim()}
-          onSave={() => (
-            sendEmail(CURRENT_USER_ID, entityId, subject.trim(), body),
-            toast('Email sent'),
-            onClose()
-          )}
-        />
-      }
+      footer={<Button onClick={onClose}>Close</Button>}
     >
-      <div className="flex flex-col gap-3">
-        <FormField label="Subject" required>
-          <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
-        </FormField>
-        <FormField label="Message">
-          <Textarea value={body} onChange={(e) => setBody(e.target.value)} />
-        </FormField>
-      </div>
+      <NotAvailable what="Sending email to a lead from here" />
     </Drawer>
   )
 }
 
-export function CostSheetDrawer({ entityId, onClose }: Base) {
-  const toast = useToast()
-  const [unit, setUnit] = useState('')
-  const [rate, setRate] = useState('')
-  const [area, setArea] = useState('')
-  const [charges, setCharges] = useState('0')
-  const [discount, setDiscount] = useState('0')
-  const total = Number(rate) * Number(area) + Number(charges) - Number(discount)
+export function CostSheetDrawer({ onClose }: Base) {
   return (
     <Drawer
       open
       title="Cost sheet generator"
       onClose={onClose}
-      footer={
-        <Footer
-          onClose={onClose}
-          label="Generate"
-          disabled={!unit || !rate || !area}
-          onSave={() => (
-            addCostSheet(entityId, {
-              unit,
-              baseRate: Number(rate),
-              area: Number(area),
-              charges: Number(charges),
-              discount: Number(discount),
-            }),
-            toast('Cost sheet generated'),
-            onClose()
-          )}
-        />
-      }
+      footer={<Button onClick={onClose}>Close</Button>}
     >
-      <div className="flex flex-col gap-3">
-        <FormField label="Unit" required>
-          <Input value={unit} onChange={(e) => setUnit(e.target.value)} />
-        </FormField>
-        <FormField label="Base rate (₹/sq ft)" required>
-          <Input type="number" value={rate} onChange={(e) => setRate(e.target.value)} />
-        </FormField>
-        <FormField label="Area (sq ft)" required>
-          <Input type="number" value={area} onChange={(e) => setArea(e.target.value)} />
-        </FormField>
-        <FormField label="Other charges">
-          <Input type="number" value={charges} onChange={(e) => setCharges(e.target.value)} />
-        </FormField>
-        <FormField label="Discount">
-          <Input type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} />
-        </FormField>
-        <p className="text-body">
-          Total: ₹ {(Number.isFinite(total) ? total : 0).toLocaleString('en-IN')}
-        </p>
-      </div>
+      <NotAvailable what="Generating a cost sheet for a lead" />
     </Drawer>
   )
 }
@@ -357,11 +331,12 @@ export function DeleteModal({
 
 /** TODO(design): not in reference — simple template-based message generator. */
 export function AiPanel({ lead, onClose }: { lead: Lead; onClose: () => void }) {
+  const project = useProject().name
   const [channel, setChannel] = useState('WhatsApp')
   const msg =
     channel === 'WhatsApp'
-      ? `Hi ${lead.firstName}, thanks for your interest in Cedar. Would you like to schedule a site visit this week?`
-      : `Subject: Your enquiry about Cedar\n\nDear ${lead.firstName},\n\nThank you for your interest in Cedar. We would be glad to arrange a site visit at your convenience.\n\nRegards,\nSales team`
+      ? `Hi ${lead.firstName}, thanks for your interest in ${project}. Would you like to schedule a site visit this week?`
+      : `Subject: Your enquiry about ${project}\n\nDear ${lead.firstName},\n\nThank you for your interest in ${project}. We would be glad to arrange a site visit at your convenience.\n\nRegards,\nSales team`
   return (
     <Drawer open title="AI Message & Email Generator" onClose={onClose}>
       <div className="flex flex-col gap-3">

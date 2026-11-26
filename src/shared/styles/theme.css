@@ -6,54 +6,67 @@
  */
 @theme {
   /* ---------- Font family ---------- */
-  --font-sans:
-    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', 'Segoe UI', ui-sans-serif,
-    system-ui, sans-serif;
+  /* Body: Inter Regular. Headings: Montserrat Bold (see the h1-h4 rule below). */
+  --font-sans: 'Inter Variable', 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Montserrat', 'Inter Variable', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
 
   /* ---------- Colours ---------- */
-  --color-canvas: #f5f6fa; /* page background */
+  /* Deep teal on a cool off-white canvas, near-black green ink, warm peach accent in the
+     page header wash. Dark teal is reserved for feature panels. */
+  --color-canvas: #f3f6f4; /* page background */
   --color-surface: #ffffff; /* cards, inputs, buttons */
-  --color-line: #e6e8f0; /* card + table borders */
-  --color-line-input: #d9dce8; /* input border */
-  --color-line-button: #d9dce8; /* outline button border */
+  --color-line: #e3e9e6; /* card + table borders */
+  --color-line-input: #d3ddd9; /* input border */
+  --color-line-button: #d3ddd9; /* outline button border */
 
-  --color-foreground-ink: #161b3a; /* headings, strong text */
-  --color-foreground-body: #3d4468; /* normal text */
-  --color-foreground-muted: #6b7194; /* descriptions, table headers */
-  --color-foreground-off: #8a8fa8; /* "Off" state */
+  --color-foreground-ink: #12201c; /* headings, strong text */
+  --color-foreground-body: #3b4945; /* normal text */
+  --color-foreground-muted: #66746f; /* descriptions, table headers */
+  --color-foreground-off: #9aa6a2; /* "Off" state */
 
-  --color-brand: #4169e2; /* primary green */
-  --color-brand-dark: #16214e; /* highlighted chart bar */
-  --color-brand-light: #aeb7d6; /* normal chart bar */
-  --color-danger: #c0392b;
-  --color-warning: #a45a0a;
+  --color-brand: #17695d; /* primary teal (readable with white text) */
+  --color-brand-dark: #0e4a42; /* highlighted chart bar, active nav */
+  --color-brand-light: #a8d5ca; /* normal chart bar */
+  --color-danger: #c2473a;
+  --color-warning: #a8670f;
 
-  --color-success: #1a8a4f;
-  --color-success-soft: #e0f5ea;
-  --color-warning-soft: #fdeedd;
-  --color-danger-soft: #fdeaea;
-  --color-info: #3558d4;
-  --color-info-soft: #e4e9fc;
-  --color-neutral-soft: #eceef5;
-  --color-overlay: rgb(22 33 78 / 0.45);
-  --color-hover: #f1f3ff;
+  --color-success: #1f7a58;
+  --color-success-soft: #e2f3eb;
+  --color-warning-soft: #fcf1e2;
+  --color-danger-soft: #fcebe8;
+  --color-info: #5b57a6;
+  --color-info-soft: #eeedf8;
+  --color-neutral-soft: #edf1ef;
+  --color-overlay: rgb(10 28 24 / 0.4);
+  --color-hover: #eef5f2;
 
-  --color-sidebar: #16214e;
-  --color-sidebar-active: #4169e2;
-  --color-sidebar-text: #cfd5ee;
-  --color-sidebar-muted: #8d97c4;
+  --color-sidebar: #e8f2ee;
+  --color-sidebar-active: #17695d;
+  --color-sidebar-text: #2f5049;
+  --color-sidebar-muted: #6f8f87;
 
-  --color-navy: #16214e; /* hero / highlighted cards */
-  --color-mint: #87d6a7; /* positive bars, open for booking */
-  --color-teal: #93d9d1; /* booked */
-  --color-peach: #f7b27a; /* outflow, on hold */
-  --color-lavender: #aeb7d6; /* registered */
-  --color-pale: #f1f3ff; /* soft blue surface */
-  --color-grid-off: #e5e8ef; /* not released */
+  --color-navy: #0f3d37; /* dark teal feature panels */
+  --color-navy-ink: #eaf6f2; /* text on those panels */
+  --color-mint: #9fd8c4; /* positive bars, open for booking */
+  --color-teal: #8fd0cc; /* booked */
+  --color-peach: #f6c49b; /* outflow, on hold */
+  --color-lavender: #c4bfe6; /* registered */
+  --color-pale: #e8f3ef; /* soft teal surface */
+  --color-grid-off: #e6ebe8; /* not released */
+
+  /* Chart series for flat status. Validated with the dataviz palette checker
+     (lightness band, chroma, CVD + normal-vision separation) in stack order:
+     registered → booked → on hold → open. Amber is < 3:1 on white, so every
+     chart using it carries a legend with counts. */
+  --color-chart-registered: #7a6cd1;
+  --color-chart-booked: #2b9fb3;
+  --color-chart-hold: #e9a23b;
+  --color-chart-open: #3d8b2c;
+  --color-chart-unreleased: #dde5e2;
 
   /* ---------- Radius ---------- */
-  --radius-card: 12px;
-  --radius-control: 8px;
+  --radius-card: 18px;
+  --radius-control: 10px;
 
   /* ---------- Shared layout spacing ---------- */
   --spacing-card: 18px;
@@ -63,27 +76,38 @@
   --spacing-page-y: 28px;
 
   /* ---------- Typography: size / line-height / weight / tracking ---------- */
-  --text-title: 28px;
-  --text-title--line-height: 34px;
-  --text-title--font-weight: 600;
-  --text-title--letter-spacing: -0.01em;
+  --text-title: 26px;
+  --text-title--line-height: 30px;
+  --text-title--font-weight: 700;
+  --text-title--letter-spacing: -0.02em;
 
-  --text-stat: 32px;
-  --text-stat--line-height: 40px;
-  --text-stat--font-weight: 600;
+  /* page headline in the header band */
+  --text-display: 26px;
+  --text-display--line-height: 31px;
+  --text-display--font-weight: 700;
+  --text-display--letter-spacing: -0.02em;
+
+  --text-stat: 24px;
+  --text-stat--line-height: 28px;
+  --text-stat--font-weight: 700;
   --text-stat--letter-spacing: -0.01em;
 
-  --text-brand-name: 20px;
-  --text-brand-name--line-height: 28px;
-  --text-brand-name--font-weight: 600;
+  /* secondary figures (funnel counts, ring values) */
+  --text-figure: 18px;
+  --text-figure--line-height: 22px;
+  --text-figure--font-weight: 700;
 
-  --text-heading: 16px; /* section headings + module card titles */
-  --text-heading--line-height: 24px;
-  --text-heading--font-weight: 600;
+  --text-brand-name: 20px;
+  --text-brand-name--line-height: 24px;
+  --text-brand-name--font-weight: 700;
+
+  --text-heading: 17px; /* section headings + card titles, all pages */
+  --text-heading--line-height: 21px;
+  --text-heading--font-weight: 700;
 
   --text-card-title: 16px;
   --text-card-title--line-height: 20px;
-  --text-card-title--font-weight: 600;
+  --text-card-title--font-weight: 700;
 
   --text-subheading: 14px; /* tool card titles, panel titles */
   --text-subheading--line-height: 20px;
@@ -93,17 +117,17 @@
   --text-nav--line-height: 18px;
   --text-nav--font-weight: 400;
 
-  --text-body: 13px;
-  --text-body--line-height: 18px;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
 
-  --text-input: 13.5px;
-  --text-input--line-height: 18px;
+  --text-input: 14px;
+  --text-input--line-height: 20px;
 
-  --text-desc: 12.5px;
-  --text-desc--line-height: 18.5px;
+  --text-desc: 13px;
+  --text-desc--line-height: 20px;
 
   --text-caption: 12px;
-  --text-caption--line-height: 18px;
+  --text-caption--line-height: 19px;
 
   --text-label: 11.5px;
   --text-label--line-height: 16px;
@@ -166,6 +190,477 @@
   }
 }
 
+/* ---------- Colour palettes (preview switcher in the top bar) ---------- */
+/* Each palette re-points the brand tokens plus the few non-token colours used by the
+   header wash, dark feature panels, flip counters and the dashboard skyline.
+   The app always sets a palette (Terracotta by default; Slate & Copper, Midnight & Sand and Bone & Ink follow the reference dashboard); the plain :root values below are
+   only a fallback, e.g. in unit tests. */
+:root {
+  --ico-b: color-mix(in srgb, var(--p-panel) 45%, #8fb3b8);
+  --ico-c: #6f9f62;
+  --ico-d: #d08f3e;
+  --p-panel: #0f3d37;
+  --p-accent: #fbe0c8;
+  --wash-left: #d4ece4;
+  --wash-right: #fbe0c8;
+  --wash-top: #eef5f2;
+  --panel-a: #134a43;
+  --panel-b: #0f3d37;
+  --panel-c: #0b2f2a;
+  --panel-glow: rgb(64 160 140 / 0.35);
+  --panel-surface: #1b5048;
+  --panel-body: #cfe3dd;
+  --panel-muted: #94b6ad;
+  --panel-off: #6f948a;
+  --panel-unreleased: #3b6b63;
+  --flip-a: #1f3833;
+  --flip-b: #172e2a;
+  --sky-front-a: #2c6f65;
+  --sky-front-b: #1a4d45;
+  --sky-side-a: #174a43;
+  --sky-side-b: #0f3631;
+  --sky-roof: #4b8d81;
+  --sky-crown: #5fa194;
+  --sky-podium: #0d302b;
+}
+
+:root[data-palette='terracotta'] {
+  --p-panel: #2a383f;
+  --p-accent: #dde8ea;
+  --ico-b: #5f7f8a;
+  --ico-c: #6f8f5c;
+  --ico-d: #c98a3c;
+  --color-brand: #a94e2d;
+  --color-brand-dark: #7e3820;
+  --color-brand-light: #eec4b2;
+  --color-pale: #f8ece6;
+  --color-hover: #faf1ec;
+  --color-canvas: #f6f4f2;
+  --color-line: #ebe4df;
+  --color-sidebar-active: #a94e2d;
+  --color-navy: #2c3a40;
+  --wash-left: #f5ddd1;
+  --wash-right: #dde8ea;
+  --wash-top: #f8f1ed;
+  --panel-a: #36474f;
+  --panel-b: #2a383f;
+  --panel-c: #1f2b31;
+  --panel-glow: rgb(220 140 100 / 0.28);
+  --panel-surface: #3b4c54;
+  --panel-body: #dde3e5;
+  --panel-muted: #a7b3b8;
+  --panel-off: #808e94;
+  --panel-unreleased: #4f5f66;
+  --flip-a: #34302d;
+  --flip-b: #282421;
+  --sky-front-a: #4a5d66;
+  --sky-front-b: #34444b;
+  --sky-side-a: #2b3a41;
+  --sky-side-b: #1f2b30;
+  --sky-roof: #b8694a;
+  --sky-crown: #c98a6f;
+  --sky-podium: #1a2428;
+}
+
+/* ---------- Slate & Copper (dark): cool slate, warm copper ---------- */
+:root[data-palette='slate-copper'] {
+  --color-canvas: #0e1318;
+  --color-surface: #161e26;
+  --color-line: #232e38;
+  --color-line-input: #2f3d4a;
+  --color-line-button: #2f3d4a;
+  --color-foreground-ink: #e9eef3;
+  --color-foreground-body: #b6c2cd;
+  --color-foreground-muted: #8594a2;
+  --color-foreground-off: #5d6b79;
+  --color-brand: #c87a45;
+  --color-brand-dark: #9a5a30;
+  --color-brand-light: #e09c6b;
+  --color-pale: #2a2018;
+  --color-hover: #1b242d;
+  --color-neutral-soft: #1f2830;
+  --color-success: #8cc0ac;
+  --color-success-soft: #1a2b27;
+  --color-warning: #e6bf7d;
+  --color-warning-soft: #2e2618;
+  --color-danger: #d98778;
+  --color-danger-soft: #34201d;
+  --color-info: #b8a2c2;
+  --color-info-soft: #26212c;
+  --color-sidebar-active: #c87a45;
+  --color-navy: #16202a;
+  --color-navy-ink: #e9eef3;
+  --color-mint: #3a5f70;
+  --color-teal: #82502e;
+  --color-peach: #5f4d68;
+  --color-lavender: #3c6656;
+  --color-grid-off: #26313b;
+  --color-chart-registered: #5f9e86;
+  --color-chart-booked: #c87a45;
+  --color-chart-hold: #9a7fa6;
+  --color-chart-open: #5e90a8;
+  --color-chart-unreleased: #46535f;
+  --p-panel: #16202a;
+  --p-accent: #5e90a8;
+  --ico-b: #5e90a8;
+  --ico-c: #5f9e86;
+  --ico-d: #d4a24c;
+  --wash-left: rgb(200 122 69 / 0.2);
+  --wash-right: rgb(94 144 168 / 0.16);
+  --wash-top: #0e1318;
+  --panel-a: #1c2733;
+  --panel-b: #131b23;
+  --panel-c: #0b1016;
+  --panel-glow: rgb(200 122 69 / 0.22);
+  --panel-surface: #1f2b37;
+  --panel-body: #b6c2cd;
+  --panel-muted: #8594a2;
+  --panel-off: #5d6b79;
+  --panel-unreleased: #3a4652;
+  --flip-a: #222c36;
+  --flip-b: #19212a;
+  --sky-front-a: #2c3a47;
+  --sky-front-b: #1f2a35;
+  --sky-side-a: #18212a;
+  --sky-side-b: #10171e;
+  --sky-roof: #c87a45;
+  --sky-crown: #e09c6b;
+  --sky-podium: #0a0e12;
+}
+
+/* ---------- Midnight & Sand (dark): deep navy, soft gold ---------- */
+:root[data-palette='midnight-sand'] {
+  --color-canvas: #0b1017;
+  --color-surface: #131c27;
+  --color-line: #202b39;
+  --color-line-input: #2c394a;
+  --color-line-button: #2c394a;
+  --color-foreground-ink: #eceff4;
+  --color-foreground-body: #b9c3d1;
+  --color-foreground-muted: #8995a7;
+  --color-foreground-off: #5e6a7c;
+  --color-brand: #c3a46a;
+  --color-brand-dark: #937a4a;
+  --color-brand-light: #dcc392;
+  --color-pale: #252318;
+  --color-hover: #18222f;
+  --color-neutral-soft: #1c2633;
+  --color-success: #8bbea2;
+  --color-success-soft: #18291f;
+  --color-warning: #dfb772;
+  --color-warning-soft: #2c2517;
+  --color-danger: #ce8276;
+  --color-danger-soft: #311f1d;
+  --color-info: #ada3cf;
+  --color-info-soft: #22213a;
+  --color-sidebar-active: #c3a46a;
+  --color-navy: #121c28;
+  --color-navy-ink: #eceff4;
+  --color-mint: #33585f;
+  --color-teal: #786540;
+  --color-peach: #504a72;
+  --color-lavender: #38604a;
+  --color-grid-off: #232e3b;
+  --color-chart-registered: #5e9b79;
+  --color-chart-booked: #c3a46a;
+  --color-chart-hold: #8e82b4;
+  --color-chart-open: #4f8390;
+  --color-chart-unreleased: #44505f;
+  --p-panel: #121c28;
+  --p-accent: #4f8390;
+  --ico-b: #4f8390;
+  --ico-c: #5e9b79;
+  --ico-d: #c8973f;
+  --wash-left: rgb(195 164 106 / 0.18);
+  --wash-right: rgb(79 131 144 / 0.16);
+  --wash-top: #0b1017;
+  --panel-a: #182435;
+  --panel-b: #0f1822;
+  --panel-c: #080d14;
+  --panel-glow: rgb(195 164 106 / 0.2);
+  --panel-surface: #1c293a;
+  --panel-body: #b9c3d1;
+  --panel-muted: #8995a7;
+  --panel-off: #5e6a7c;
+  --panel-unreleased: #364353;
+  --flip-a: #1e2938;
+  --flip-b: #151e2a;
+  --sky-front-a: #283748;
+  --sky-front-b: #1b2737;
+  --sky-side-a: #141e2b;
+  --sky-side-b: #0d151f;
+  --sky-roof: #c3a46a;
+  --sky-crown: #dcc392;
+  --sky-podium: #070b11;
+}
+
+/* ---------- Bone & Ink (light): warm paper, bronze and sage ---------- */
+:root[data-palette='bone-ink'] {
+  --color-canvas: #f1eee7;
+  --color-surface: #ffffff;
+  --color-line: #e2ddd2;
+  --color-line-input: #d3cdc0;
+  --color-line-button: #d3cdc0;
+  --color-foreground-ink: #1b1915;
+  --color-foreground-body: #46423a;
+  --color-foreground-muted: #6c6659;
+  --color-foreground-off: #938c7e;
+  --color-brand: #8a6a32;
+  --color-brand-dark: #6b5126;
+  --color-brand-light: #d8c6a2;
+  --color-pale: #f4ede0;
+  --color-hover: #f7f2e9;
+  --color-neutral-soft: #ece8e0;
+  --color-success: #4f7a4a;
+  --color-success-soft: #e6efe2;
+  --color-warning: #ae742b;
+  --color-warning-soft: #f7ecdc;
+  --color-danger: #a3503e;
+  --color-danger-soft: #f6e6e1;
+  --color-info: #7b6287;
+  --color-info-soft: #efe9f1;
+  --color-sidebar-active: #8a6a32;
+  --color-navy: #1b1f24;
+  --color-navy-ink: #f1eee7;
+  --color-mint: #c7d7d1;
+  --color-teal: #e2d2b2;
+  --color-peach: #dccfe1;
+  --color-lavender: #cbdbc6;
+  --color-grid-off: #e5e1d9;
+  --color-chart-registered: #4f7a4a;
+  --color-chart-booked: #8a6a32;
+  --color-chart-hold: #7b6287;
+  --color-chart-open: #4e6e63;
+  --color-chart-unreleased: #a69f92;
+  --p-panel: #1b1f24;
+  --p-accent: #6f8f84;
+  --ico-b: #4e6e63;
+  --ico-c: #4f7a4a;
+  --ico-d: #ae742b;
+  --wash-left: #ebe0cb;
+  --wash-right: #dbe5df;
+  --wash-top: #f4f1ea;
+  --panel-a: #262b32;
+  --panel-b: #1b1f24;
+  --panel-c: #15171a;
+  --panel-glow: rgb(138 106 50 / 0.28);
+  --panel-surface: #2a2f36;
+  --panel-body: #d6d2c9;
+  --panel-muted: #a39d90;
+  --panel-off: #7c776c;
+  --panel-unreleased: #4a4e55;
+  --flip-a: #262320;
+  --flip-b: #1c1a17;
+  --sky-front-a: #3a4048;
+  --sky-front-b: #2a2f36;
+  --sky-side-a: #21252b;
+  --sky-side-b: #17191d;
+  --sky-roof: #8a6a32;
+  --sky-crown: #b08a4a;
+  --sky-podium: #101215;
+}
+
+/* ---------- Light palettes built from five seeds ---------- */
+/* Each palette below sets only its seeds: main colour (readable with white text), its dark
+   shade, the dark feature-panel tone, a soft accent tint and the page white. Everything else
+   is derived here. palette.ts marks these palettes with data-seeded. */
+:root[data-seeded] {
+  --color-brand-light: color-mix(in srgb, var(--color-brand) 35%, white);
+  --color-pale: color-mix(in srgb, var(--color-brand) 9%, white);
+  --color-hover: color-mix(in srgb, var(--color-brand) 6%, white);
+  --color-line: color-mix(in srgb, var(--color-brand) 7%, #e4e5e3);
+  --color-line-input: color-mix(in srgb, var(--color-brand) 10%, #d6d8d5);
+  --color-line-button: color-mix(in srgb, var(--color-brand) 10%, #d6d8d5);
+  --color-sidebar-active: var(--color-brand);
+  --color-navy: var(--p-panel);
+  --ico-b: color-mix(in srgb, var(--p-accent) 45%, var(--color-brand-dark));
+  --wash-left: color-mix(in srgb, var(--color-brand) 16%, white);
+  --wash-right: color-mix(in srgb, var(--p-accent) 80%, white);
+  --wash-top: color-mix(in srgb, var(--color-brand) 4%, var(--color-canvas));
+  --panel-a: color-mix(in srgb, var(--p-panel) 88%, white);
+  --panel-b: var(--p-panel);
+  --panel-c: color-mix(in srgb, var(--p-panel) 78%, black);
+  --panel-glow: color-mix(in srgb, var(--color-brand) 32%, transparent);
+  --panel-surface: color-mix(in srgb, var(--p-panel) 86%, white);
+  --panel-body: color-mix(in srgb, var(--p-panel) 14%, white);
+  --panel-muted: color-mix(in srgb, var(--p-panel) 42%, white);
+  --panel-off: color-mix(in srgb, var(--p-panel) 58%, white);
+  --panel-unreleased: color-mix(in srgb, var(--p-panel) 78%, white);
+  --flip-a: color-mix(in srgb, var(--p-panel) 75%, #1c1c1c);
+  --flip-b: color-mix(in srgb, var(--p-panel) 55%, #111111);
+  --sky-front-a: color-mix(in srgb, var(--p-panel) 76%, white);
+  --sky-front-b: color-mix(in srgb, var(--p-panel) 88%, white);
+  --sky-side-a: var(--p-panel);
+  --sky-side-b: color-mix(in srgb, var(--p-panel) 80%, black);
+  --sky-roof: var(--color-brand);
+  --sky-crown: color-mix(in srgb, var(--color-brand) 70%, white);
+  --sky-podium: color-mix(in srgb, var(--p-panel) 65%, black);
+}
+
+:root[data-palette='charcoal-emerald'] {
+  --color-brand: #0f7a55;
+  --color-brand-dark: #0a5a3e;
+  --p-panel: #2b2f33;
+  --p-accent: #cfe8dc;
+  --color-canvas: #f6f7f5;
+}
+:root[data-palette='powder-slate'] {
+  --color-brand: #4a6f8f;
+  --color-brand-dark: #34526b;
+  --p-panel: #3b4a57;
+  --p-accent: #cfe2f3;
+  --color-canvas: #f5f8fb;
+}
+:root[data-palette='sage-ivory'] {
+  --color-brand: #5d7a5a;
+  --color-brand-dark: #455c43;
+  --p-panel: #3a3f36;
+  --p-accent: #ecdcb8;
+  --color-canvas: #faf7f0;
+}
+:root[data-palette='lavender-periwinkle'] {
+  --color-brand: #5e5aa8;
+  --color-brand-dark: #463f86;
+  --p-panel: #2f2c4a;
+  --p-accent: #ddd6f3;
+  --color-canvas: #f8f7fc;
+}
+:root[data-palette='aqua-mint'] {
+  --color-brand: #1f7f8c;
+  --color-brand-dark: #165f69;
+  --p-panel: #1f3b40;
+  --p-accent: #c9efdf;
+  --color-canvas: #f4fafa;
+}
+:root[data-palette='sand-copper'] {
+  --color-brand: #a5603a;
+  --color-brand-dark: #7d4629;
+  --p-panel: #3d342c;
+  --p-accent: #ead9c0;
+  --color-canvas: #faf6ef;
+}
+:root[data-palette='steel-sky'] {
+  --color-brand: #3d6d99;
+  --color-brand-dark: #2c5277;
+  --p-panel: #26384a;
+  --p-accent: #cfe5f7;
+  --color-canvas: #f5f7f9;
+}
+:root[data-palette='eucalyptus-mist'] {
+  --color-brand: #4f7f72;
+  --color-brand-dark: #3b6156;
+  --p-panel: #39403f;
+  --p-accent: #d7e3de;
+  --color-canvas: #f7f8f6;
+}
+:root[data-palette='indigo-lavender'] {
+  --color-brand: #3f3d9e;
+  --color-brand-dark: #2e2c7a;
+  --p-panel: #232350;
+  --p-accent: #e1ddf6;
+  --color-canvas: #fafaff;
+}
+:root[data-palette='petroleum-teal'] {
+  --color-brand: #1e5f74;
+  --color-brand-dark: #154759;
+  --p-panel: #1c3640;
+  --p-accent: #bfe3e0;
+  --color-canvas: #f3f5f6;
+}
+:root[data-palette='forest-champagne'] {
+  --color-brand: #2f6b47;
+  --color-brand-dark: #224f34;
+  --p-panel: #1f3327;
+  --p-accent: #efe2c2;
+  --color-canvas: #f7f6f1;
+  --sky-crown: #d8c48f;
+}
+:root[data-palette='midnight-copper'] {
+  --color-brand: #23395d;
+  --color-brand-dark: #18294a;
+  --p-panel: #1a2740;
+  --p-accent: #e9c9ad;
+  --color-canvas: #f5f6f9;
+  --sky-roof: #b06a3f;
+  --sky-crown: #d39a73;
+}
+:root[data-palette='ivory-espresso'] {
+  --color-brand: #5a3e2b;
+  --color-brand-dark: #432d1f;
+  --p-panel: #3a2a20;
+  --p-accent: #efe4d0;
+  --color-canvas: #fbf8f1;
+}
+:root[data-palette='petrol-sage'] {
+  --color-brand: #1d4e5f;
+  --color-brand-dark: #153a47;
+  --p-panel: #1b3138;
+  --p-accent: #d3e0cf;
+  --color-canvas: #f5f7f4;
+}
+:root[data-palette='terracotta-charcoal'] {
+  --color-brand: #b0573a;
+  --color-brand-dark: #86412b;
+  --p-panel: #2e3033;
+  --p-accent: #f0d9cc;
+  --color-canvas: #f8f5f2;
+}
+
+/* ---------- Dark palettes: shared adjustments ---------- */
+/* palette.ts sets data-tone="dark" for Slate & Copper and Midnight & Sand. These rules fix
+   the few places that assume a light page. */
+:root[data-tone='dark'] {
+  color-scheme: dark;
+  --color-overlay: rgb(0 0 0 / 0.6);
+}
+:root[data-tone='dark'] .bg-brand.text-white,
+:root[data-tone='dark'] .bg-foreground-ink.text-white,
+:root[data-tone='dark'] .bg-foreground-ink .text-white {
+  color: var(--color-canvas);
+}
+:root[data-tone='dark'] .bg-foreground-ink .bg-white\/15 {
+  background-color: rgb(0 0 0 / 0.12);
+}
+:root[data-tone='dark'] .bg-white,
+:root[data-tone='dark'] .bg-white\/70,
+:root[data-tone='dark'] .bg-white\/75 {
+  background-color: rgb(255 255 255 / 0.05);
+}
+:root[data-tone='dark'] .hover\:bg-white:hover,
+:root[data-tone='dark'] .hover\:bg-white\/80:hover {
+  background-color: rgb(255 255 255 / 0.09);
+}
+:root[data-tone='dark'] .icon-tile-brand,
+:root[data-tone='dark'] .icon-tile-amber,
+:root[data-tone='dark'] .icon-tile-slate {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-surface) 80%, white 6%) 0%,
+    var(--color-surface) 100%
+  );
+  border-color: rgb(255 255 255 / 0.08);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 4px 10px -5px rgb(0 0 0 / 0.6);
+}
+:root[data-tone='dark'] .icon-tile-brand {
+  color: var(--color-brand-light);
+}
+:root[data-tone='dark'] .icon-tile-amber {
+  color: var(--color-warning);
+}
+:root[data-tone='dark'] .icon-tile-slate {
+  color: color-mix(in srgb, var(--ico-b) 60%, white);
+}
+:root[data-tone='dark'] .icon-tile svg {
+  filter: none;
+}
+:root[data-tone='dark'] .page-wash {
+  background:
+    radial-gradient(900px 520px at 12% -8%, var(--wash-left), transparent 62%),
+    radial-gradient(760px 480px at 92% 4%, var(--wash-right), transparent 60%), var(--color-canvas);
+}
+
 /* ---------- Base ---------- */
 html,
 body,
@@ -186,6 +681,226 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Headings use slightly tighter tracking for a crisper, more editorial feel. */
+h1,
+h2,
+h3,
+h4,
+.text-display,
+.text-title,
+.text-stat,
+.text-figure,
+.text-heading,
+.text-card-title,
+.text-brand-name {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Paragraph copy: 1.5-1.7 line height. */
+p {
+  line-height: 1.6;
+}
+
+/* Numbers line up in columns everywhere (tables, KPIs, amounts). */
+td,
+th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible keyboard focus for links and bare buttons that don't set their own. */
+a:focus-visible,
+button:not([class*='focus-visible']):focus-visible,
+[role='button']:focus-visible,
+[role='link']:focus-visible,
+[role='tab']:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-brand) 45%, transparent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-brand) 22%, transparent);
+}
+
+/* ---------- Motion ---------- */
+@keyframes anim-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes anim-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@keyframes anim-slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+.anim-fade {
+  animation: anim-fade 160ms ease-out;
+}
+.anim-pop {
+  animation: anim-pop 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.anim-slide {
+  animation: anim-slide 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* ---------- Click feedback ---------- */
+/* Controls sink slightly while pressed... */
+button,
+a[href],
+[role='tab'] {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+}
+button:not(:disabled):active,
+a[href]:active,
+[role='tab']:active {
+  transform: scale(0.965);
+  transition-duration: 80ms;
+}
+/* ...and an ink ripple spreads from the pointer (see layout/pressEffects.ts). */
+.press-ripple-box {
+  position: fixed;
+  z-index: 9999;
+  overflow: hidden;
+  pointer-events: none;
+}
+.press-ripple-ink {
+  position: absolute;
+  border-radius: 9999px;
+  opacity: 0.22;
+  transform: scale(0);
+  animation: press-ripple 560ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+@keyframes press-ripple {
+  60% {
+    opacity: 0.18;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* ---------- Icon tiles ---------- */
+/* Softly raised tile: light top edge, hairline border, gentle cast shadow. One tint each. */
+.icon-tile {
+  border: 1px solid rgb(16 40 34 / 0.08);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 1px 2px rgb(16 40 34 / 0.08),
+    0 4px 10px -5px rgb(16 40 34 / 0.22);
+}
+.icon-tile svg {
+  filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.7));
+}
+.icon-tile-brand {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-pale) 40%, white) 0%,
+    var(--color-pale) 100%
+  );
+  color: var(--color-brand);
+}
+.icon-tile-amber {
+  background: linear-gradient(180deg, #fffaf2 0%, #f9e6c8 100%);
+  color: #a8650f;
+}
+.icon-tile-slate {
+  background: linear-gradient(180deg, #f7f9fa 0%, #e3e9ec 100%);
+  color: #3d5560;
+}
+.icon-tile-onDark {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.2) 0%, rgb(255 255 255 / 0.08) 100%);
+  border-color: rgb(255 255 255 / 0.16);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 2px 6px -2px rgb(0 0 0 / 0.35);
+  color: #ffffff;
+}
+.icon-tile-onDark svg {
+  filter: none;
+}
+
+/* ---------- Isometric icons ---------- */
+/* The .ico3 SVGs are flat; their elevation (soft contact shadow + hover lift) lives here. */
+.ico3 {
+  overflow: visible;
+  filter: drop-shadow(0 3px 3px rgb(45 60 35 / 0.18));
+  transition:
+    transform 180ms ease-out,
+    filter 180ms ease-out;
+}
+:where(section, [class*='rounded-card']):hover .ico3 {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 5px 5px rgb(45 60 35 / 0.22));
+}
+
+/* Small labels above card titles read in sentence case, not shouty capitals. */
+.text-eyebrow.uppercase {
+  text-transform: none;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0;
+}
+/* Table header labels likewise. */
+.text-label.uppercase {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+
+/* ---------- Page header wash ---------- */
+/* Cool mint on the left, warm peach on the right, fading into the canvas. */
+.page-wash {
+  background:
+    radial-gradient(55% 100% at 0% 0%, var(--wash-left) 0%, transparent 70%),
+    radial-gradient(45% 95% at 100% 0%, var(--wash-right) 0%, transparent 70%),
+    linear-gradient(to bottom, var(--wash-top) 0%, var(--color-canvas) 100%);
+}
+
+/* ---------- Dark feature panels ---------- */
+/* Re-points the colour tokens for everything inside, so cards, charts and text
+   placed in the panel switch to light-on-dark without per-component props. */
+.panel-dark {
+  --color-foreground-ink: #f4f8f7;
+  --color-foreground-body: var(--panel-body);
+  --color-foreground-muted: var(--panel-muted);
+  --color-foreground-off: var(--panel-off);
+  --color-line: rgb(255 255 255 / 0.12);
+  --color-line-input: rgb(255 255 255 / 0.2);
+  --color-surface: var(--panel-surface);
+  --color-neutral-soft: rgb(255 255 255 / 0.1);
+  --color-hover: rgb(255 255 255 / 0.06);
+  --color-chart-unreleased: var(--panel-unreleased);
+  --color-navy-ink: #eef5f3;
+  color: var(--color-foreground-ink);
+  background:
+    radial-gradient(70% 90% at 70% 10%, var(--panel-glow) 0%, transparent 60%),
+    linear-gradient(160deg, var(--panel-a) 0%, var(--panel-b) 50%, var(--panel-c) 100%);
+}
+/* Frosted card that sits on a dark panel. */
+.glass {
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  backdrop-filter: blur(6px);
 }
 
 /* ---------- Utilities ---------- */
@@ -209,4 +924,196 @@ body {
 }
 .no-scroll::-webkit-scrollbar {
   display: none;
+}
+
+/* ---------- Flat detail card (dashboard skyline) ---------- */
+/* Floats above the towers with layered soft shadows and a pointer notch. It lifts a
+   little on hover and settles when pressed. */
+button.unit-card {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid rgb(16 40 34 / 0.08);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 10px 24px -8px rgb(0 0 0 / 0.35),
+    0 28px 48px -16px rgb(0 0 0 / 0.35);
+  transition:
+    transform 140ms ease-out,
+    box-shadow 140ms ease-out;
+}
+button.unit-card::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  background: #f6f9f8;
+  border-right: 1px solid rgb(16 40 34 / 0.08);
+  border-bottom: 1px solid rgb(16 40 34 / 0.08);
+  transform: translateX(-50%) rotate(45deg);
+}
+.unit-card-cta {
+  background: #f6f9f8;
+}
+.unit-card-arrow {
+  transition: transform 140ms ease-out;
+}
+button.unit-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 0.08),
+    0 14px 30px -8px rgb(0 0 0 / 0.4),
+    0 34px 56px -16px rgb(0 0 0 / 0.4);
+}
+button.unit-card:hover .unit-card-arrow {
+  transform: translateX(3px);
+}
+button.unit-card:active {
+  transform: translateY(0) scale(0.985);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.1),
+    0 6px 14px -6px rgb(0 0 0 / 0.35);
+}
+
+/* ---------- Dashboard skyline: hovered tower lifts towards the viewer ---------- */
+/* Keep the transform in sync with TOWER_LIFT in modules/dashboard/charts.tsx. */
+.sky-tower {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition:
+    transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 280ms ease-out;
+}
+.sky-tower.is-up {
+  transform: translateY(-3px) scale(1.04);
+  filter: drop-shadow(0 10px 9px rgb(0 0 0 / 0.45)) brightness(1.07);
+}
+
+/* ---------- 3D building mark (Inventory position) ---------- */
+.building-3d {
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.35));
+}
+
+/* Card opened below a top-floor flat: pointer notch on the top edge instead. */
+button.unit-card.unit-card-below::after {
+  top: -6px;
+  bottom: auto;
+  background: #ffffff;
+  border: 0;
+  border-left: 1px solid rgb(16 40 34 / 0.08);
+  border-top: 1px solid rgb(16 40 34 / 0.08);
+}
+
+/* ---------- Main navigation icons ---------- */
+/* Isometric 3D models (layout/NavIcon3D.tsx). On hover they grow, tip slightly and pick up
+   a glow in the brand colour, as in the reference dashboard. */
+.nav-ico3d {
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.25));
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.4),
+    filter 260ms ease-out;
+}
+.nav-link:hover .nav-ico3d,
+.nav-link:focus-visible .nav-ico3d {
+  transform: translateY(-2px) scale(1.18) rotate(-5deg);
+  filter: drop-shadow(0 6px 9px color-mix(in srgb, var(--color-brand) 60%, transparent));
+}
+.nav-link[aria-current='page'] .nav-ico3d {
+  filter: drop-shadow(0 4px 7px color-mix(in srgb, var(--ico-b) 55%, transparent));
+}
+
+/* ---------- Marketing money-flow chart: hovered channel ---------- */
+/* The channel bar and label lift toward the viewer; the details card floats beside it. */
+.flow-node {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  transition:
+    transform 240ms cubic-bezier(0.2, 0.9, 0.3, 1.3),
+    filter 240ms ease-out;
+}
+.flow-node.is-up {
+  transform: perspective(300px) translateX(-2px) scale(1.12);
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.28));
+}
+.flow-card {
+  background: #ffffff;
+  border: 1px solid rgb(16 40 34 / 0.08);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 12px 26px -8px rgb(0 0 0 / 0.32),
+    0 30px 50px -18px rgb(0 0 0 / 0.3);
+}
+
+/* ---------- Soft feature panel (dashboard Inventory position) ---------- */
+/* Light page themes: a white panel with a faint wash of the theme colour, frosted inner
+   cards and dark text. Dark page themes keep the dark panel treatment. */
+.panel-soft {
+  --color-navy-ink: var(--color-foreground-ink);
+  /* lighter glass towers on the light panel */
+  --sky-front-a: color-mix(in srgb, var(--p-panel) 42%, white);
+  --sky-front-b: color-mix(in srgb, var(--p-panel) 56%, white);
+  --sky-side-a: color-mix(in srgb, var(--p-panel) 68%, white);
+  --sky-side-b: color-mix(in srgb, var(--p-panel) 80%, white);
+  --sky-podium: color-mix(in srgb, var(--p-panel) 75%, white);
+  color: var(--color-foreground-ink);
+  border: 1px solid var(--color-line);
+  background:
+    radial-gradient(
+      70% 90% at 75% 0%,
+      color-mix(in srgb, var(--color-brand) 10%, transparent) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      60% 80% at 0% 100%,
+      color-mix(in srgb, var(--p-accent) 45%, transparent) 0%,
+      transparent 65%
+    ),
+    var(--color-surface);
+  box-shadow:
+    0 1px 2px rgb(16 40 34 / 0.05),
+    0 18px 40px -24px rgb(16 40 34 / 0.28);
+}
+.panel-soft .glass {
+  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
+  border: 1px solid var(--color-line);
+}
+:root[data-tone='dark'] .panel-soft {
+  --color-navy-ink: #eef5f3;
+  --sky-front-a: color-mix(in srgb, var(--p-panel) 76%, white);
+  --sky-front-b: color-mix(in srgb, var(--p-panel) 88%, white);
+  --sky-side-a: var(--p-panel);
+  --sky-side-b: color-mix(in srgb, var(--p-panel) 80%, black);
+  --sky-podium: color-mix(in srgb, var(--p-panel) 65%, black);
+  background:
+    radial-gradient(70% 90% at 70% 10%, var(--panel-glow) 0%, transparent 60%),
+    linear-gradient(160deg, var(--panel-a) 0%, var(--panel-b) 50%, var(--panel-c) 100%);
+  border-color: transparent;
+}
+:root[data-tone='dark'] .panel-soft .glass {
+  background: rgb(255 255 255 / 0.06);
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+/* ---------- Chart hover: tooltip card and lifted marks ---------- */
+.chart-tip {
+  background: #ffffff;
+  border: 1px solid rgb(16 40 34 / 0.08);
+  white-space: nowrap;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 12px 26px -8px rgb(0 0 0 / 0.3);
+}
+/* a chart mark under the pointer lifts toward the viewer; its siblings fade back */
+.chart-mark {
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.3),
+    filter 220ms ease-out,
+    opacity 200ms ease-out;
+}
+.chart-mark.is-hot {
+  filter: drop-shadow(0 6px 7px rgb(0 0 0 / 0.3));
+}
+.chart-mark.is-dim {
+  opacity: 0.45;
 }

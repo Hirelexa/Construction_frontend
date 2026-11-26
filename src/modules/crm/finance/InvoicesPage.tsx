@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, Chip, PageHeader } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
@@ -61,7 +62,9 @@ type More = { key: string; items: InvoiceRow[]; next: string | null }
 export default function InvoicesPage() {
   const { projectId, name } = useFinance()
   const canInvoice = useCan('finance:invoice')
-  const [text, setText] = useState('')
+  // The global search opens this page with `?q=<invoice number>`.
+  const [params] = useSearchParams()
+  const [text, setText] = useState(() => params.get('q') ?? '')
   const q = useSettled(text)
   const [status, setStatus] = useState<InvoiceFilter['status']>('all')
   const [rev, setRev] = useState(0)

@@ -1,0 +1,65 @@
+import { Paperclip } from 'lucide-react'
+import { cn } from '@shared/utils/cn'
+import { fmtDay, inr } from '@shared/utils/format'
+import type { SpendItem } from './api'
+
+const ORIGIN_LABEL = { manual: 'Manual', invoice: 'Invoice', synced: 'Synced' } as const
+
+type Props = {
+  rows: SpendItem[]
+  loading: boolean
+  /** Whether the person may void an entry (the Record spend permission). */
+  canVoid: boolean
+  onVoid: (entry: SpendItem) => void
+  /** Show the channel's name on each entry. Off on a channel's own page, where it is the same. */
+  showSource?: boolean
+}
+
+/** The spend entries of the log, newest first: who spent what, when, and whether it was voided. */
+export default function SpendEntries({ rows, loading, canVoid, onVoid, showSource = true }: Props) {
+  return (
+    <ul className={cn('mt-3 flex flex-col gap-3', loading && 'opacity-60')} aria-busy={loading}>
+      {rows.map((s) => (
+        <li key={s.id} className={cn('flex items-start gap-3', s.voided && 'opacity-60')}>
+          <span
+            className={cn(
+              'mt-[6px] h-[8px] w-[8px] shrink-0 rounded-full',
+              s.voided ? 'bg-line-input' : 'bg-peach',
+            )}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-subheading">
+              {showSource ? s.source : (s.campaign ?? 'No campaign')}
+            </div>
+            <div className="truncate text-caption text-foreground-muted">
+              {showSource
+                ? `${fmtDay(s.date)} · ${s.campaign ?? 'No campaign'}`
+                : `${fmtDay(s.date)} · ${s.by}`}
+            </div>
+            {!showSource && s.note && (
+              <div className="truncate text-caption text-foreground-muted">{s.note}</div>
+            )}
+            {s.voided && (
+              <div className="text-caption text-foreground-muted">Voided: {s.voidReason}</div>
+            )}
+          </div>
+          <div className="text-right">
+            <div className={cn('text-subheading', s.voided && 'line-through')}>{inr(s.amount)}</div>
+            <div className="flex items-center justify-end gap-1 text-caption text-foreground-muted">
+              {s.files > 0 && <Paperclip size={11} aria-label={`${s.files} files`} />}
+              {s.voided ? 'Voided' : ORIGIN_LABEL[s.origin]}
+            </div>
+            {canVoid && !s.voided && (
+              <button type="button" className="text-caption text-brand" onClick={() => onVoid(s)}>
+                Void
+              </button>
+            )}
+          </div>
+        </li>
+      ))}
+      {rows.length === 0 && !loading && (
+        <li className="text-body text-foreground-muted">No spend in this range.</li>
+      )}
+    </ul>
+  )
+}

@@ -5,9 +5,24 @@
  * is what the server holds. Fields the backend does not hold (ad block details, profile) stay empty.
  */
 import { findProjectId } from '@shared/api/projects'
+import type { ScoreBand, ScoreFactor } from '@shared/api/scoring'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { sortTypes, type PurchaseTimeline } from '@shared/utils/leadPreferences'
 import { CURRENT_USER_ID } from './constants'
-import type { Activity, ActivityType, Label, Lead, LeadStatus, Rating, User } from './types'
+import type {
+  Activity,
+  ActivityType,
+  CallLog,
+  Label,
+  Lead,
+  LeadStatus,
+  Note,
+  Rating,
+  SiteVisit,
+  SiteVisitStatus,
+  Task,
+  User,
+} from './types'
 
 type ApiLeadRow = {
   id: string
@@ -27,10 +42,21 @@ type ApiLeadRow = {
   next_follow_up_at: string | null
   site_visit_count: number
   labels: string[]
+  /** Rupees as a decimal string, e.g. "14000000.00". */
+  budget: string | null
+  lost_reason: string | null
+  /** What the buyer is looking for; older servers leave these out. */
+  property_types?: string[]
+  purchase_timeline?: PurchaseTimeline | null
+  city?: string | null
+  nri?: boolean
   duplicate_count: number
   is_favourite: boolean
   created_at: string
   activity_at: string
+  /** 0–100 and its band; older servers leave them out. */
+  score?: number | null
+  score_band?: ScoreBand | null
 }
 type ApiPage = { items: ApiLeadRow[]; next_cursor: string | null }
 type ApiSource = {
@@ -45,6 +71,10 @@ type ApiActivity = {
   actor_label: string
   detail: string
   created_at: string
+  /** On a follow-up: when it is due. */
+  follow_up_at?: string | null
+  /** On a follow_up_done: the follow-up it completes. */
+  ref_id?: string | null
 }
 type ApiDetail = ApiLeadRow & { version: number; activities: ApiActivity[] }
 
@@ -121,11 +151,19 @@ export function mapLead(row: ApiLeadRow): Lead {
     activityAt: row.activity_at,
     nextFollowUpAt: row.next_follow_up_at ?? undefined,
     siteVisitCompletedCount: row.site_visit_count,
+    budget: row.budget == null ? undefined : Number(row.budget),
+    lostReason: row.lost_reason ?? undefined,
+    propertyTypes: sortTypes(row.property_types ?? []),
+    purchaseTimeline: row.purchase_timeline ?? undefined,
+    city: row.city ?? undefined,
+    nri: row.nri ?? false,
     profile: {},
     reEngagedCount: 0,
     ivrMissed: false,
     emailReplied: false,
     duplicateCount: row.duplicate_count,
+    score: row.score ?? undefined,
+    scoreBand: row.score_band ?? undefined,
   }
 }
 
@@ -201,11 +239,25 @@ export type CreateLeadBody = {
   campaign?: string
   ownerId?: string
   description?: string
+  budget?: number
+  propertyTypes?: string[]
+  purchaseTimeline?: PurchaseTimeline
+  city?: string
+  nri?: boolean
 }
 
-export async function createLeadApi(projectId: string, input: CreateLeadBody): Promise<void> {
+export type CreateLeadResult = {
+  outcome: 'created' | 'duplicate'
+  lead_id: string
+  lead_number: string
+}
+
+export async function createLeadApi(
+  projectId: string,
+  input: CreateLeadBody,
+): Promise<CreateLeadResult> {
   const { sourceId, subSourceId } = await resolveSource(input.source, input.subSource)
-  await authedFetch(`/projects/${projectId}/leads`, {
+  return authedFetch<CreateLeadResult>(`/projects/${projectId}/leads`, {
     method: 'POST',
     body: {
       source_id: sourceId,
@@ -217,6 +269,11 @@ export async function createLeadApi(projectId: string, input: CreateLeadBody): P
       campaign: input.campaign || null,
       description: input.description ?? '',
       owner_id: serverUser(input.ownerId) ?? null,
+      budget: input.budget ?? null,
+      property_types: input.propertyTypes ?? [],
+      purchase_timeline: input.purchaseTimeline ?? null,
+      city: input.city?.trim() || null,
+      nri: input.nri ?? false,
     },
   })
 }
@@ -249,6 +306,14 @@ export type FieldPatch = Partial<{
   annualIncome: string
   referralName: string
   labels: string[]
+  /** `null` clears it. */
+  budget: number | null
+  propertyTypes: string[]
+  /** `null` clears it. */
+  purchaseTimeline: PurchaseTimeline | null
+  /** Empty clears it. */
+  city: string
+  nri: boolean
 }>
 
 /** Edit fields. The server wants the version the edit is based on, so the lead is read first. */
@@ -272,32 +337,147 @@ export async function patchLeadFields(
   if (patch.annualIncome !== undefined) body.annual_income = patch.annualIncome
   if (patch.referralName !== undefined) body.referral_name = patch.referralName
   if (patch.labels !== undefined) body.labels = patch.labels
+  if (patch.budget !== undefined) body.budget = patch.budget
+  if (patch.propertyTypes !== undefined) body.property_types = patch.propertyTypes
+  if (patch.purchaseTimeline !== undefined) body.purchase_timeline = patch.purchaseTimeline
+  if (patch.city !== undefined) body.city = patch.city.trim() || null
+  if (patch.nri !== undefined) body.nri = patch.nri
   if (Object.keys(body).length === 1) return
   await authedFetch(`/projects/${projectId}/leads/${leadId}`, { method: 'PATCH', body })
 }
 
-export async function addNoteApi(projectId: string, leadId: string, text: string): Promise<void> {
+/** What the server keeps on a lead's timeline: a note, a call, or a follow-up with its due time. */
+export type ActivityBody =
+  | { type: 'note' | 'call'; detail: string }
+  | { type: 'follow_up'; detail: string; follow_up_at: string }
+
+export async function addActivityApi(
+  projectId: string,
+  leadId: string,
+  body: ActivityBody,
+): Promise<void> {
   await authedFetch(`/projects/${projectId}/leads/${leadId}/activities`, {
     method: 'POST',
-    body: { type: 'note', detail: text.slice(0, 1000) },
+    body: { ...body, detail: body.detail.slice(0, 1000) },
   })
 }
 
+export type AiCall = {
+  id: string
+  status: 'queued' | 'ringing' | 'completed' | 'failed' | 'unknown'
+  outcome: 'connected' | 'no_answer' | 'busy' | 'failed' | null
+  disposition:
+    | 'hot_lead'
+    | 'warm_lead'
+    | 'cold_lead'
+    | 'not_interested'
+    | 'callback_requested'
+    | 'wrong_person'
+    | 'dnc'
+    | null
+  duration_seconds: number | null
+  summary: string | null
+  callback_at: string | null
+  site_visit_at: string | null
+  created_at: string
+}
+
+export type AiCallDetail = AiCall & {
+  transcript: string | null
+  qualification: Record<string, unknown>
+}
+
+const aiCallsPath = (projectId: string, leadId: string) =>
+  `/projects/${projectId}/leads/${leadId}/ai-calls`
+
+export async function startAiCallApi(
+  projectId: string,
+  leadId: string,
+  idempotencyKey: string,
+): Promise<AiCall> {
+  return authedFetch<AiCall>(aiCallsPath(projectId, leadId), {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: { consent_confirmed: true },
+  })
+}
+
+export async function listAiCallsApi(projectId: string, leadId: string): Promise<AiCall[]> {
+  const result = await authedFetch<{ items: AiCall[] }>(aiCallsPath(projectId, leadId))
+  return result.items
+}
+
+export async function getAiCallApi(
+  projectId: string,
+  leadId: string,
+  callId: string,
+): Promise<AiCallDetail> {
+  return authedFetch<AiCallDetail>(`${aiCallsPath(projectId, leadId)}/${callId}`)
+}
+
+/** Mark a follow-up done. The server adds a completion entry; the follow-up itself stays. */
+export async function completeFollowUpApi(
+  projectId: string,
+  leadId: string,
+  activityId: string,
+): Promise<void> {
+  await authedFetch(`/projects/${projectId}/leads/${leadId}/activities/${activityId}/complete`, {
+    method: 'POST',
+  })
+}
+
+export const addNoteApi = (projectId: string, leadId: string, text: string): Promise<void> =>
+  addActivityApi(projectId, leadId, { type: 'note', detail: text })
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/** A date as the local `YYYY-MM-DDTHH:mm:ss` the screens use. */
+export const localIso = (d: Date): string =>
+  `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`
+
+/**
+ * A task's text. Its due time travels in its own field (`follow_up_at`). Follow-ups written before
+ * that field existed carry the due time inside the text as "[due ...]"; `decodeTask` still reads
+ * those.
+ */
+const DUE = /^([\s\S]*) \[due (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?)\]$/
+
+export function taskText(title: string, remarks = ''): string {
+  const text = remarks.trim() ? `${title.trim()} — ${remarks.trim()}` : title.trim()
+  return text.slice(0, 900)
+}
+
+export function decodeTask(detail: string): { title: string; dueAt: string | null } {
+  const m = DUE.exec(detail)
+  return m ? { title: m[1], dueAt: m[2] } : { title: detail, dueAt: null }
+}
+
 /** A CSV import. Rows without a source use `Bulk Data Upload`, which is created if missing. */
-export async function importCsv(projectId: string, rows: string[][]): Promise<number> {
+/**
+ * Import rows as leads. With `listId` the server also adds them to that list: people who are already
+ * leads are matched, never created twice, and each lands in the list once.
+ */
+export async function importCsv(
+  projectId: string,
+  rows: string[][],
+  listId?: string,
+): Promise<number> {
   const { sourceId } = await resolveSource('Bulk Data Upload', '')
   const quote = (v: string) => `"${v.replace(/"/g, '""')}"`
   const csv = [
-    'first_name,last_name,phone,email',
-    ...rows.slice(1).map((r) =>
-      r
-        .slice(0, 4)
-        .map((c) => quote(c ?? ''))
-        .join(','),
-    ),
+    'first_name,last_name,phone,email,budget,bhk,timeline,city,nri',
+    // The template's columns: firstName, lastName, mobile, email, channel, campaign, notes, budget,
+    // bhk, timeline, city, nri. Files made before the last four existed simply leave them empty.
+    ...rows
+      .slice(1)
+      .map((r) =>
+        [...r.slice(0, 4), ...[7, 8, 9, 10, 11].map((i) => r[i] ?? '')]
+          .map((c) => quote(c ?? ''))
+          .join(','),
+      ),
   ].join('\n')
   const report = await authedFetch<{ created: number; duplicates: number; errors: unknown[] }>(
-    `/projects/${projectId}/leads/import?dry_run=false&source_id=${sourceId}`,
+    `/projects/${projectId}/leads/import?dry_run=false&source_id=${sourceId}${listId ? `&list_id=${listId}` : ''}`,
     {
       method: 'POST',
       body: new Blob([csv], { type: 'text/csv' }),
@@ -311,20 +491,175 @@ const TYPE: Record<string, ActivityType> = {
   note: 'Notes',
   call: 'Calls Logged',
   follow_up: 'Tasks Activity',
+  follow_up_done: 'Tasks Activity',
   status_change: 'Status Changes',
 }
 
-/** The lead's latest timeline entries (the server bounds them). */
-export async function loadActivities(projectId: string, leadId: string): Promise<Activity[]> {
+export type LeadTimeline = {
+  activities: Activity[]
+  notes: Note[]
+  calls: CallLog[]
+  tasks: Task[]
+}
+
+/**
+ * The lead's latest timeline entries (the server bounds them), and the notes, calls and tasks that
+ * are among them. This is what the Notes, Calls and Tasks tabs show: what the server holds.
+ */
+export async function loadLeadTimeline(projectId: string, leadId: string): Promise<LeadTimeline> {
   const detail = await authedFetch<ApiDetail>(
     `/projects/${projectId}/leads/${leadId}?include=activities`,
   )
-  return detail.activities.map((a) => ({
-    id: a.id,
-    entityId: leadId,
-    type: TYPE[a.type] ?? 'Profile Updates',
-    actor: 'System',
-    createdAt: a.created_at,
-    title: `${a.actor_label}: ${a.detail}`,
-  }))
+  const out: LeadTimeline = { activities: [], notes: [], calls: [], tasks: [] }
+  // When each follow-up was completed: a completion entry points at the follow-up it completes.
+  const doneAt = new Map<string, string>()
+  for (const a of detail.activities) {
+    if (a.type === 'follow_up_done' && a.ref_id)
+      doneAt.set(a.ref_id, localIso(new Date(a.created_at)))
+  }
+  for (const a of detail.activities) {
+    const when = localIso(new Date(a.created_at))
+    const decoded = a.type === 'follow_up' ? decodeTask(a.detail) : null
+    const task = decoded
+      ? {
+          title: decoded.title,
+          dueAt: a.follow_up_at ? localIso(new Date(a.follow_up_at)) : decoded.dueAt,
+        }
+      : null
+    if (a.type === 'note') {
+      out.notes.push({
+        id: a.id,
+        entityId: leadId,
+        text: a.detail,
+        createdById: '',
+        createdBy: a.actor_label,
+        createdAt: when,
+      })
+    } else if (a.type === 'call') {
+      out.calls.push({
+        id: a.id,
+        entityId: leadId,
+        summary: a.detail,
+        date: when.slice(0, 10),
+        startTime: when.slice(11, 16),
+        durationSec: 0,
+        loggedById: '',
+        loggedBy: a.actor_label,
+        loggedAt: when,
+        channel: 'Logs',
+      })
+    } else if (task) {
+      out.tasks.push({
+        id: a.id,
+        entityId: leadId,
+        title: task.title,
+        dueAt: task.dueAt ?? when,
+        completedAt: doneAt.get(a.id),
+        createdById: '',
+        createdBy: a.actor_label,
+      })
+    }
+    out.activities.push({
+      id: a.id,
+      entityId: leadId,
+      type: TYPE[a.type] ?? 'Profile Updates',
+      actor: 'System',
+      createdAt: a.created_at,
+      title:
+        a.type === 'follow_up_done'
+          ? `${a.actor_label} completed: ${decodeTask(a.detail).title}`
+          : `${a.actor_label}: ${task ? task.title : a.detail}`,
+      ...(task?.dueAt ? { chips: [`Due: ${task.dueAt.replace('T', ' ')}`] } : {}),
+    })
+  }
+  return out
+}
+
+export type LeadScore = { score: number; band: ScoreBand; breakdown: ScoreFactor[] }
+
+/**
+ * The lead's score as the server works it out now, and why: each factor that applied with its
+ * points (they add up to the score). Null from a server without lead scoring.
+ */
+export async function loadLeadScore(projectId: string, leadId: string): Promise<LeadScore | null> {
+  const detail = await authedFetch<ApiLeadRow & { score_breakdown?: ScoreFactor[] | null }>(
+    `/projects/${projectId}/leads/${leadId}`,
+  )
+  if (detail.score == null || !detail.score_band) return null
+  return { score: detail.score, band: detail.score_band, breakdown: detail.score_breakdown ?? [] }
+}
+
+/** Kept for callers that only want the timeline. */
+export async function loadActivities(projectId: string, leadId: string): Promise<Activity[]> {
+  return (await loadLeadTimeline(projectId, leadId)).activities
+}
+
+type ApiVisit = {
+  id: string
+  lead_id: string
+  host_id: string | null
+  scheduled_at: string
+  status: 'scheduled' | 'completed' | 'no_show' | 'cancelled'
+  outcome_note: string | null
+  version: number
+}
+const VISIT_STATUS: Record<ApiVisit['status'], SiteVisitStatus> = {
+  scheduled: 'Scheduled',
+  completed: 'Completed',
+  no_show: 'No show',
+  cancelled: 'Cancelled',
+}
+const VISIT_API: Partial<Record<SiteVisitStatus, 'completed' | 'no_show' | 'cancelled'>> = {
+  Completed: 'completed',
+  'No show': 'no_show',
+  Cancelled: 'cancelled',
+}
+
+/** The lead's site visits. A scheduled visit whose time has passed shows as Overdue. */
+export async function loadSiteVisits(projectId: string, leadId: string): Promise<SiteVisit[]> {
+  const page = await authedFetch<{ items: ApiVisit[] }>(
+    `/projects/${projectId}/site-visits?lead_id=${leadId}&limit=100`,
+  )
+  const now = Date.now()
+  return page.items.map((v) => {
+    const at = new Date(v.scheduled_at)
+    const status = VISIT_STATUS[v.status]
+    return {
+      id: v.id,
+      entityId: leadId,
+      scheduledAt: localIso(at),
+      status: status === 'Scheduled' && at.getTime() < now ? 'Overdue' : status,
+      assignedToId: uiUser(v.host_id) ?? '',
+      notes: v.outcome_note ?? undefined,
+      version: v.version,
+    }
+  })
+}
+
+export async function createSiteVisitApi(
+  projectId: string,
+  input: { leadId: string; scheduledAt: string; hostId?: string },
+): Promise<void> {
+  await authedFetch(`/projects/${projectId}/site-visits`, {
+    method: 'POST',
+    body: {
+      lead_id: input.leadId,
+      scheduled_at: new Date(input.scheduledAt).toISOString(),
+      host_id: input.hostId,
+    },
+  })
+}
+
+/** Record how a scheduled visit went. Only completed, no-show and cancelled can be set. */
+export async function setSiteVisitOutcomeApi(
+  projectId: string,
+  visit: { id: string; version: number },
+  status: SiteVisitStatus,
+): Promise<void> {
+  const to = VISIT_API[status]
+  if (!to) throw new Error('A visit can only be marked completed, no show or cancelled.')
+  await authedFetch(`/projects/${projectId}/site-visits/${visit.id}`, {
+    method: 'PATCH',
+    body: { version: visit.version, status: to },
+  })
 }

@@ -1,12 +1,16 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import RequireAuth from '@shared/auth/RequireAuth'
 import { ToastProvider } from '@shared/components'
 import ProjectShell from '@shared/layout/ProjectShell'
+import { useNoProjects } from '@shared/project/project'
 import { AdminModule } from '@modules/admin'
+import { SetupPage } from '@modules/onboarding'
 import {
+  CampaignModule,
   DashboardPage,
   FinanceModule,
-  InventoryPage,
+  InventoryModule,
+  ChannelDetailPage,
   MarketingPage,
   OwnersModule,
   SalesModule,
@@ -21,6 +25,8 @@ import {
 import { ProfilePage } from '@modules/profile'
 import { OverviewPage } from '@modules/overview'
 import { PartnersModule } from '@modules/partners'
+import { LinkRedirectPage } from '@modules/links'
+import { UnsubscribePage } from '@modules/unsubscribe'
 
 function NotFoundPage() {
   return (
@@ -31,15 +37,25 @@ function NotFoundPage() {
   )
 }
 
+/** A company with no project yet is taken to first-time setup, wherever it landed. */
+function NeedsProject() {
+  const { pathname } = useLocation()
+  return useNoProjects() && pathname !== '/setup' ? <Navigate to="/setup" replace /> : null
+}
+
 function ProjectApp() {
   return (
     <ProjectShell>
       <ToastProvider>
+        <NeedsProject />
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/setup" element={<SetupPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/marketing" element={<MarketingPage />} />
-          <Route path="/inventory" element={<InventoryPage />} />
+          <Route path="/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
+          <Route path="/campaign/*" element={<CampaignModule />} />
+          <Route path="/inventory/*" element={<InventoryModule />} />
           <Route path="/finance/*" element={<FinanceModule />} />
           <Route path="/owners/*" element={<OwnersModule />} />
           {/* Partners belong to the organization, not to the selected project. */}
@@ -63,6 +79,10 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/request-access" element={<RequestAccessPage />} />
+      {/* The link in campaign emails: for the people emailed, never signed in. */}
+      <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
+      {/* A tracked link in a campaign message: the server counts the click and redirects. */}
+      <Route path="/l/:token" element={<LinkRedirectPage />} />
       <Route
         path="/admin/*"
         element={

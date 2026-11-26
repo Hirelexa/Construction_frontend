@@ -34,9 +34,9 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="grid min-h-screen bg-surface font-sans lg:grid-cols-[1.15fr_1fr]">
+    <div className="grid min-h-screen bg-surface font-sans lg:h-dvh lg:grid-cols-[1.15fr_1fr] lg:overflow-hidden">
       <WelcomePanel />
-      <main className="flex items-center justify-center px-6 py-10">
+      <main className="flex items-center justify-center px-6 py-10 lg:overflow-y-auto">
         <div
           className="w-full max-w-[380px] motion-safe:animate-rise"
           style={{ animationDelay: '200ms' }}

@@ -199,6 +199,22 @@ describe('Finance: invoices and payments', () => {
     expect(await screen.findByLabelText('Invoice INV/2026-27/0002')).toBeInTheDocument()
   })
 
+  it('starts with the invoice number the global search links with (?q=)', async () => {
+    const number = 'INV/2026-27/0002'
+    const { calls } = mockApi(
+      routes({
+        [`${P}/invoices?status=all&q=INV%2F2026-27%2F0002&limit=20`]: {
+          body: { items: [LIST.items[1]], next_cursor: null },
+        },
+        [`${P}/invoices/stats?status=all&q=INV%2F2026-27%2F0002`]: { body: STATS },
+      }),
+    )
+    renderAt(`/finance/invoices?q=${encodeURIComponent(number)}`)
+    expect(await screen.findByLabelText('Search invoices')).toHaveValue(number)
+    expect(await screen.findByLabelText(`Invoice ${number}`)).toBeInTheDocument()
+    expect(calls.some((c) => c.url.includes('q=INV%2F2026-27%2F0002'))).toBe(true)
+  })
+
   it('prints the default logo when the organization has none', async () => {
     const { calls } = mockApi(routes())
     renderAt('/finance/invoices')

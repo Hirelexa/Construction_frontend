@@ -1,5 +1,6 @@
 import {
   Building2,
+  Flag,
   Handshake,
   Home,
   LayoutGrid,
@@ -25,10 +26,11 @@ export type RailItem = {
   permission?: string
 }
 
-/** Side rail: Finance last, Owners just above it (below Inventory). */
+/** Main navigation order follows the project overview. */
 export const railItems: readonly RailItem[] = [
   { id: 'dashboard', label: 'Dashboard', to: '/dashboard', match: '/dashboard', icon: LayoutGrid },
   { id: 'marketing', label: 'Marketing', to: '/marketing', match: '/marketing', icon: Megaphone },
+  { id: 'campaign', label: 'Campaign', to: '/campaign', match: '/campaign', icon: Flag },
   {
     id: 'partners',
     label: 'Partners',

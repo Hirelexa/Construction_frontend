@@ -20,7 +20,7 @@ export default function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn('inline-flex rounded-control border border-line bg-canvas p-[3px]', className)}
+      className={cn('inline-flex rounded-full bg-neutral-soft p-[3px]', className)}
     >
       {options.map((o) => (
         <button
@@ -29,8 +29,10 @@ export default function Segmented<T extends string>({
           aria-pressed={o.id === value}
           onClick={() => onChange(o.id)}
           className={cn(
-            'rounded-[6px] px-[12px] py-[5px] text-caption font-medium',
-            o.id === value ? 'bg-surface text-foreground-ink shadow-sm' : 'text-foreground-muted',
+            'cursor-pointer rounded-full px-[13px] py-[5px] text-caption font-medium whitespace-nowrap transition-colors duration-150',
+            o.id === value
+              ? 'bg-surface text-foreground-ink shadow-[0_1px_3px_rgb(16_40_34/0.12)]'
+              : 'text-foreground-muted hover:text-foreground-ink',
           )}
         >
           {o.label}

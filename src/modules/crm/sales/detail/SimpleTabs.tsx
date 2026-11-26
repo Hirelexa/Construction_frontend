@@ -1,14 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, FileText, Mail, Phone, Plus, Zap } from 'lucide-react'
-import { Badge, Button, Card, EmptyState, Select, Tabs } from '@shared/components'
+import { Badge, Button, Card, EmptyState, Select, Tabs, useToast } from '@shared/components'
 import { CURRENT_USER_ID, INSIGHTS_ENABLED } from '../constants'
 import { fmtDateTime, fmtRupees } from '../format'
 import { userName } from '../services/activityService'
 import { fetchInsights, type Insights } from '../services/insightsService'
-import { completeTask, setSiteVisitStatus } from '../services/entityService'
-import { addLeadDocument } from '../services/entityService'
-import AddDocumentsDrawer from '../components/AddDocumentsDrawer'
+import { changeVisitStatus, finishTask, keptOnServer } from '../services/liveEntityService'
+import { errorMessage } from '@shared/api/client'
 import { useDb } from '../store'
 import type { CallChannel, Lead, SiteVisitStatus } from '../types'
 
@@ -147,11 +146,13 @@ const VISIT_TABS: ('All Site Visits' | SiteVisitStatus)[] = [
   'Completed',
   'Scheduled',
   'Overdue',
+  'No show',
   'Cancelled',
 ]
 
 export function SiteVisitsTab({ leadId, onAdd }: { leadId: string; onAdd: () => void }) {
   const db = useDb()
+  const toast = useToast()
   const [tab, setTab] = useState('All Site Visits')
   const all = db.siteVisits.filter((s) => s.entityId === leadId)
   const shown = all.filter((s) => tab === 'All Site Visits' || s.status === tab)
@@ -193,15 +194,36 @@ export function SiteVisitsTab({ leadId, onAdd }: { leadId: string; onAdd: () => 
                 </span>
                 <span className="flex items-center gap-2">
                   <Badge>{s.status}</Badge>
-                  <Select
-                    aria-label="Change site visit status"
-                    className="w-[130px]"
-                    options={['Completed', 'Scheduled', 'Overdue', 'Cancelled']}
-                    value={s.status}
-                    onChange={(e) =>
-                      setSiteVisitStatus(CURRENT_USER_ID, s.id, e.target.value as SiteVisitStatus)
-                    }
-                  />
+                  {!keptOnServer(leadId) ? (
+                    <Select
+                      aria-label="Change site visit status"
+                      className="w-[130px]"
+                      options={['Completed', 'Scheduled', 'Overdue', 'Cancelled']}
+                      value={s.status}
+                      onChange={(e) =>
+                        void changeVisitStatus(
+                          CURRENT_USER_ID,
+                          s,
+                          e.target.value as SiteVisitStatus,
+                        )
+                      }
+                    />
+                  ) : s.status === 'Scheduled' || s.status === 'Overdue' ? (
+                    <Select
+                      aria-label="Record the outcome"
+                      className="w-[150px]"
+                      placeholder="Record outcome"
+                      options={['Completed', 'No show', 'Cancelled']}
+                      value=""
+                      onChange={(e) =>
+                        void changeVisitStatus(
+                          CURRENT_USER_ID,
+                          s,
+                          e.target.value as SiteVisitStatus,
+                        ).catch((error: unknown) => toast(errorMessage(error)))
+                      }
+                    />
+                  ) : null}
                 </span>
               </li>
             ))}
@@ -214,6 +236,7 @@ export function SiteVisitsTab({ leadId, onAdd }: { leadId: string; onAdd: () => 
 
 export function TasksTab({ leadId, onAdd }: { leadId: string; onAdd: () => void }) {
   const db = useDb()
+  const toast = useToast()
   const tasks = db.tasks.filter((t) => t.entityId === leadId)
   const add = (
     <Button variant="primary" onClick={onAdd}>
@@ -238,9 +261,12 @@ export function TasksTab({ leadId, onAdd }: { leadId: string; onAdd: () => void 
             className="flex items-center justify-between rounded-card border border-line p-3 text-body"
           >
             <span>
-              <span className={t.completedAt ? 'line-through' : 'font-medium'}>{t.title}</span>
+              <span className={t.completedAt ? 'font-medium line-through' : 'font-medium'}>
+                {t.title}
+              </span>
               <span className="block text-caption text-foreground-muted">
                 Due {fmtDateTime(t.dueAt)}
+                {t.createdBy ? ` · ${t.createdBy}` : ''}
               </span>
             </span>
             <label className="flex items-center gap-1">
@@ -249,7 +275,11 @@ export function TasksTab({ leadId, onAdd }: { leadId: string; onAdd: () => void 
                 className="accent-brand"
                 checked={!!t.completedAt}
                 disabled={!!t.completedAt}
-                onChange={() => completeTask(CURRENT_USER_ID, t.id)}
+                onChange={() =>
+                  void finishTask(CURRENT_USER_ID, t.id).catch((error: unknown) =>
+                    toast(errorMessage(error)),
+                  )
+                }
               />
               <Check size={12} /> Done
             </label>
@@ -279,7 +309,7 @@ export function NotesTab({ leadId, onAdd }: { leadId: string; onAdd: () => void 
           <li key={n.id} className="rounded-card border border-line p-3 text-body">
             <p>{n.text}</p>
             <p className="text-caption text-foreground-muted">
-              {userName(db, n.createdById)} · {fmtDateTime(n.createdAt)}
+              {n.createdBy ?? userName(db, n.createdById)} · {fmtDateTime(n.createdAt)}
             </p>
           </li>
         ))}
@@ -335,7 +365,8 @@ export function CallsTab({ leadId, onLog }: { leadId: string; onLog: () => void 
             <div>
               <p className="text-body font-semibold">Conversation logged</p>
               <p className="text-caption text-foreground-muted">
-                {userName(db, c.loggedById)} • {fmtDateTime(c.loggedAt)} <Badge>Call Log</Badge>
+                {c.loggedBy ?? userName(db, c.loggedById)} • {fmtDateTime(c.loggedAt)}{' '}
+                <Badge>Call Log</Badge>
               </p>
               <p className="mt-1 text-body">{c.summary}</p>
               <p className="text-caption text-foreground-muted">
@@ -356,7 +387,7 @@ export function EmailsTab({ leadId }: { leadId: string }) {
       <EmptyState
         icon={<Mail size={28} />}
         title="No email conversations yet"
-        description="Send an email from Quick actions → Send email. The conversation and any replies will appear here automatically."
+        description="Emails to and from this lead are not connected yet."
       />
     )
   }
@@ -378,13 +409,17 @@ export function EmailsTab({ leadId }: { leadId: string }) {
 
 export function DocumentsTab({ leadId }: { leadId: string }) {
   const db = useDb()
-  const [open, setOpen] = useState(false)
   const [who, setWho] = useState('Users')
   const docs = db.leadDocuments.filter(
     (d) => d.entityId === leadId && (who === 'Users' || userName(db, d.uploadedById) === who),
   )
+  // Files cannot be stored against a lead yet, so there is nothing to add from here.
   const add = (
-    <Button variant="primary" onClick={() => setOpen(true)}>
+    <Button
+      variant="primary"
+      disabled
+      title="Not available yet: documents cannot be stored from here."
+    >
       <Plus size={14} className="mr-1" /> Add documents
     </Button>
   )
@@ -408,7 +443,7 @@ export function DocumentsTab({ leadId }: { leadId: string }) {
       {docs.length === 0 ? (
         <EmptyState
           title="No documents available"
-          description="Get started by uploading new documents"
+          description="Documents cannot be stored against a lead yet."
           action={add}
         />
       ) : (
@@ -426,13 +461,6 @@ export function DocumentsTab({ leadId }: { leadId: string }) {
           ))}
         </ul>
       )}
-      <AddDocumentsDrawer
-        open={open}
-        withType={false}
-        title="Add documents"
-        onClose={() => setOpen(false)}
-        onUpload={(files) => files.forEach((f) => addLeadDocument(CURRENT_USER_ID, leadId, f.name))}
-      />
     </div>
   )
 }

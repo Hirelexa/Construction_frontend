@@ -1,3 +1,6 @@
+import type { ScoreBand } from '@shared/api/scoring'
+import type { PropertyType, PurchaseTimeline } from '@shared/utils/leadPreferences'
+
 export type LeadStatus =
   | 'Not Contacted'
   | 'Active'
@@ -80,6 +83,16 @@ export type Lead = {
   siteVisitCompletedCount: number
   age?: number
   annualIncome?: string
+  /** What the buyer can spend on a home, in rupees. */
+  budget?: number
+  /** What they are looking for (1 BHK … Commercial), each once, in the usual order. */
+  propertyTypes?: PropertyType[]
+  /** When they mean to buy. */
+  purchaseTimeline?: PurchaseTimeline
+  /** The city they live in. */
+  city?: string
+  /** A non-resident Indian. */
+  nri?: boolean
   company?: string
   designation?: string
   profile: Profile
@@ -87,6 +100,9 @@ export type Lead = {
   ivrMissed: boolean
   emailReplied: boolean
   duplicateCount: number
+  /** 0–100, worked out by the server from the project's scoring; the demo data has none. */
+  score?: number
+  scoreBand?: ScoreBand
 }
 
 export type OpportunityStage = 'New' | 'Follow Up' | 'Site Visit' | 'Negotiation' | 'Booking'
@@ -150,6 +166,8 @@ export type CallLog = {
   endTime?: string
   durationSec: number
   loggedById: string
+  /** Who logged it, by name, when the server (not a local user id) told us. */
+  loggedBy?: string
   loggedAt: string
   channel: CallChannel
 }
@@ -161,15 +179,18 @@ export type Task = {
   completedAt?: string
   remarks?: string
   createdById: string
+  createdBy?: string
 }
 export type Note = {
   id: string
   entityId: string
   text: string
   createdById: string
+  /** The author's name, when the server told us (not a local user id). */
+  createdBy?: string
   createdAt: string
 }
-export type SiteVisitStatus = 'Completed' | 'Scheduled' | 'Overdue' | 'Cancelled'
+export type SiteVisitStatus = 'Completed' | 'Scheduled' | 'Overdue' | 'No show' | 'Cancelled'
 export type SiteVisit = {
   id: string
   entityId: string
@@ -177,6 +198,8 @@ export type SiteVisit = {
   status: SiteVisitStatus
   assignedToId: string
   notes?: string
+  /** The server's version of the visit; needed to change it. */
+  version?: number
 }
 export type Email = { id: string; entityId: string; subject: string; body: string; sentAt: string }
 export type CostSheet = {

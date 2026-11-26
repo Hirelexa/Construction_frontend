@@ -1,9 +1,13 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
+import { ApiError } from '@shared/api/client'
 import { Button, FormField, Input, Modal, Tabs, Text, useToast } from '@shared/components'
 import ConvertModal from '../components/ConvertModal'
 import LogCallDrawer from '../components/LogCallDrawer'
+import { hydrateLead } from '../services/liveEntityService'
+import { isLive, liveProjectId } from '../liveLeads'
+import { isServerId, startAiCallApi } from '../leadsApi'
 import { CURRENT_USER_ID } from '../constants'
 import { entityCounts } from '../services/entityService'
 import { deleteLeads, leadFullName } from '../services/leadService'
@@ -25,6 +29,7 @@ import {
 } from './DetailDrawers'
 import ProfileTab from './ProfileTab'
 import ScoringTab from './ScoringTab'
+import AiCallHistory from './AiCallHistory'
 import {
   CallsTab,
   CostSheetTab,
@@ -38,7 +43,7 @@ import {
   TasksTab,
 } from './SimpleTabs'
 
-type Overlay = CreateKind | QuickAction | 'convert' | 'source' | 'bot' | 'booking' | null
+type Overlay = CreateKind | QuickAction | 'convert' | 'source' | 'bot' | 'booking' | 'aiCall' | null
 
 /** Shared by lead and opportunity detail: left panel + tabbed content. */
 export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity' }) {
@@ -48,11 +53,20 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
   const toast = useToast()
   const [search, setSearch] = useSearchParams()
   const [overlay, setOverlay] = useState<Overlay>(null)
+  const [aiCallConsent, setAiCallConsent] = useState(false)
+  const [aiCallLoading, setAiCallLoading] = useState(false)
+  const [aiCallRefreshKey, setAiCallRefreshKey] = useState(0)
 
   const opp =
     kind === 'opportunity' ? db.opportunities.find((o) => o.id === params.oppId) : undefined
   const lead = db.leads.find((l) => l.id === (kind === 'lead' ? params.leadId : opp?.leadId))
   const base = kind === 'lead' ? '/sales/leads' : '/sales/opportunities'
+
+  // The lead's notes, calls, tasks and site visits come from the server, for every tab.
+  const leadId = lead?.id
+  useEffect(() => {
+    if (leadId) void hydrateLead(leadId).catch(() => undefined)
+  }, [leadId])
 
   if (!lead) {
     return (
@@ -84,9 +98,33 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
     { id: 'profile', label: 'Profile' },
     { id: 'documents', label: 'Documents', count: c.documents },
   ]
-  const close = () => setOverlay(null)
+  const close = () => {
+    setOverlay(null)
+    setAiCallConsent(false)
+  }
   const create = (k: CreateKind) => setOverlay(k)
   const back = () => (window.history.length > 1 ? navigate(-1) : navigate(base))
+  const canAiCall = kind === 'lead' && isLive() && isServerId(lead.id)
+  const projectId = canAiCall ? liveProjectId() : null
+  const startAiCall = async () => {
+    if (!projectId || !aiCallConsent) return
+    setAiCallLoading(true)
+    try {
+      await startAiCallApi(projectId, lead.id, window.crypto.randomUUID())
+      close()
+      setAiCallRefreshKey((key) => key + 1)
+      toast('AI call started')
+      try {
+        await hydrateLead(lead.id)
+      } catch {
+        toast('AI call started, but the lead timeline could not be refreshed.')
+      }
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : 'Could not start the AI call.')
+    } finally {
+      setAiCallLoading(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
@@ -99,6 +137,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
         onQuick={(a) => setOverlay(a)}
         onEditSource={() => setOverlay('source')}
         onBot={() => setOverlay('bot')}
+        onAiCall={canAiCall ? () => setOverlay('aiCall') : undefined}
       />
 
       <div className="min-w-0 flex-1">
@@ -121,7 +160,18 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
           )}
           {tab === 'tasks' && <TasksTab leadId={lead.id} onAdd={() => setOverlay('task')} />}
           {tab === 'notes' && <NotesTab leadId={lead.id} onAdd={() => setOverlay('note')} />}
-          {tab === 'calls' && <CallsTab leadId={lead.id} onLog={() => setOverlay('call')} />}
+          {tab === 'calls' && (
+            <div className="flex flex-col gap-4">
+              {canAiCall && projectId && (
+                <AiCallHistory
+                  projectId={projectId}
+                  leadId={lead.id}
+                  refreshKey={aiCallRefreshKey}
+                />
+              )}
+              <CallsTab leadId={lead.id} onLog={() => setOverlay('call')} />
+            </div>
+          )}
           {tab === 'emails' && <EmailsTab leadId={lead.id} />}
           {tab === 'profile' && <ProfileTab lead={lead} />}
           {tab === 'documents' && <DocumentsTab leadId={lead.id} />}
@@ -143,6 +193,42 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
         onClose={close}
         onSavedAndList={() => navigate(base)}
       />
+      <Modal
+        open={overlay === 'aiCall'}
+        title="Start an AI voice call"
+        subtitle="Call this lead using the project's configured Sarvam agent."
+        onClose={close}
+        footer={
+          <>
+            <Button onClick={close} disabled={aiCallLoading}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => void startAiCall()}
+              disabled={!aiCallConsent || aiCallLoading}
+            >
+              {aiCallLoading ? 'Starting...' : 'Start AI call'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-body">
+          Only proceed if the lead has already agreed to receive an AI voice call. The AI agent may
+          use the project's name and location; it will not change the lead's original acquisition
+          source.
+        </p>
+        <label className="mt-4 flex items-start gap-2 text-body">
+          <input
+            type="checkbox"
+            checked={aiCallConsent}
+            disabled={aiCallLoading}
+            onChange={(event) => setAiCallConsent(event.target.checked)}
+            className="mt-1"
+          />
+          <span>I confirm this lead consented to an AI voice call.</span>
+        </label>
+      </Modal>
       <ConvertModal
         leadId={overlay === 'convert' ? lead.id : null}
         onClose={close}

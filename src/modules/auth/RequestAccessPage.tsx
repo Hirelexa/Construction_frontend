@@ -25,7 +25,7 @@ export default function RequestAccessPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (busy) return
-    if (company.trim().length < 2) return setError('Enter your company name.')
+    if (company.trim().length < 2) return setError('Enter your organization name.')
     if (!name.trim()) return setError('Enter your name.')
     if (!EMAIL_PATTERN.test(email.trim())) return setError('Enter a valid work email address.')
     if (phone.trim() && !PHONE_PATTERN.test(phone.trim())) {
@@ -60,10 +60,10 @@ export default function RequestAccessPage() {
   return (
     <AuthCard
       title="Request access"
-      subtitle="Tell us about your company. We review every request, then email you to set up."
+      subtitle="Tell us about your organization. We review every request, then email you to set up."
     >
       <form onSubmit={onSubmit} noValidate className="mt-6 flex flex-col gap-4">
-        <FormField label="Company name">
+        <FormField label="Organization name">
           <Input
             autoComplete="organization"
             autoFocus

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Download, MoreHorizontal, Plus, Search, Users } from 'lucide-react'
+import { BarChart3, ChevronDown, Download, MoreHorizontal, Plus, Search, Users } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useSession } from '@shared/auth/session'
@@ -9,7 +9,6 @@ import {
   Avatar,
   Badge,
   Button,
-  Chip,
   DataTable,
   EmptyState,
   MenuItem,
@@ -95,6 +94,7 @@ function FilterMenu({
               {value.length}
             </Badge>
           )}
+          <ChevronDown size={14} className="ml-2 text-foreground-muted" aria-hidden="true" />
         </Button>
       )}
     >
@@ -148,10 +148,10 @@ export default function PartnerListPage() {
   const [editing, setEditing] = useState<Partner | null>(null)
   const [adding, setAdding] = useState(false)
   const [downloading, setDownloading] = useState(false)
-  const people = useAsync(`people|${bulk === 'assign_source_manager'}`, () =>
-    bulk === 'assign_source_manager'
-      ? listPeople({ id: me?.id ?? '', name: me?.name ?? 'Me' }, canListUsers)
-      : Promise.resolve([]),
+  // The people who can be a source manager: the signed-in person, those already set on a partner,
+  // and (with permission) every active user. They fill the Source manager filter and the bulk action.
+  const people = useAsync(`people|${version}`, () =>
+    listPeople({ id: me?.id ?? '', name: me?.name ?? 'Me' }, canListUsers),
   )
 
   /** Change the URL state. A filter change starts again at page 1 with nothing selected. */
@@ -178,7 +178,7 @@ export default function PartnerListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search])
 
-  const managerNames = facets.data?.managers ?? []
+  const managerNames = people.data ?? facets.data?.managers ?? []
   const listOptions: Record<ListKey, string[]> = {
     label: facets.data?.labels ?? [],
     manager: managerNames.map((m) => m.name),
@@ -206,12 +206,11 @@ export default function PartnerListPage() {
     setSearch('')
     update({ q: null, status: null, label: null, manager: null, locality: null, pincode: null })
   }
-  const toggleStatus = (s: PartnerStatus) =>
-    update({
-      status: filter.status.includes(s)
-        ? filter.status.filter((x) => x !== s)
-        : [...filter.status, s],
-    })
+  // The Status menu lists the statuses by their names and the address keeps their keys.
+  const setStatuses = (names: string[]) => {
+    const keys = STATUSES.filter((s) => names.includes(STATUS_LABEL[s]))
+    update({ status: keys.length ? keys : null })
+  }
 
   const items = list.data?.items ?? []
   const total = list.data?.total ?? 0
@@ -343,6 +342,9 @@ export default function PartnerListPage() {
         subtitle="Channel partners and brokers who bring buyers. Partners belong to the organization and are empanelled per project."
         actions={
           <>
+            <Button onClick={() => navigate('/partners/reports')}>
+              <BarChart3 size={14} className="mr-2" /> View reports
+            </Button>
             <Button disabled={downloading || total === 0} onClick={() => void download()}>
               <Download size={14} className="mr-2" /> {downloading ? 'Downloading…' : 'Download'}
             </Button>
@@ -367,18 +369,16 @@ export default function PartnerListPage() {
             className="h-[38px] w-[260px] rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
           />
         </label>
-        <Chip active={filter.status.length === 0} onClick={() => update({ status: null })}>
-          All
-        </Chip>
-        {STATUSES.map((s) => (
-          <Chip key={s} active={filter.status.includes(s)} onClick={() => toggleStatus(s)}>
-            {STATUS_LABEL[s]}
-          </Chip>
-        ))}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          <FilterMenu
+            label="Status"
+            options={STATUSES.map((s) => STATUS_LABEL[s])}
+            value={filter.status.map((s) => STATUS_LABEL[s])}
+            onChange={setStatuses}
+          />
           <FilterMenu
             label="Label"
             options={listOptions.label}

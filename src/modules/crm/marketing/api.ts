@@ -19,6 +19,10 @@ type ApiMetrics = {
   cost_per_site_visit: string | null
   cost_per_booking: string | null
   visit_rate: string | null
+  /** Agreement value of the live bookings these leads made. Not sent by older servers. */
+  booking_value?: string | null
+  /** (booking value - spend) / spend; null while nothing was spent. Not sent by older servers. */
+  roi?: string | null
 }
 type ApiRow = ApiMetrics & {
   key: string | null
@@ -37,6 +41,9 @@ type ApiSummary = {
   ranking: string[]
   best: string | null
   worst: string | null
+  previous_from?: string | null
+  previous_to?: string | null
+  previous?: ApiMetrics | null
 }
 type ApiSpend = {
   id: string
@@ -112,9 +119,21 @@ const toRow = (r: ApiRow): Row => ({
 })
 
 export type RangeKey = 'month' | 'quarter'
+export type MarketingDateRange = { from: string; to: string }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+/** An explicit date range from a shared URL; `to` is exclusive. */
+export function parseDateRange(from: string | null, to: string | null): MarketingDateRange | null {
+  const validDate = (value: string | null): value is string => {
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+    const parsed = new Date(`${value}T00:00:00Z`)
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+  }
+  if (!validDate(from) || !validDate(to) || from >= to) return null
+  return { from, to }
+}
 
 /** The calendar month or quarter so far, as `from` (first day) and `to` (tomorrow: exclusive). */
 export function rangeDates(range: RangeKey, now = new Date()): { from: string; to: string } {
@@ -143,6 +162,81 @@ export async function loadSummary(projectId: string, from: string, to: string): 
   }
 }
 
+/** One channel's numbers over a period (or one campaign's, or one month's). */
+export type Metrics = {
+  leads: number
+  qualified: number
+  visits: number
+  booked: number
+  junk: number
+  spend: number
+  perLead: number | null
+  perQualified: number | null
+  perVisit: number | null
+  perBooking: number | null
+  /** A share from 0 to 1, or null when there are no leads. */
+  visitRate: number | null
+  /** What the bookings are worth, and the return on spend. Undefined when the server sends neither. */
+  bookingValue?: number | null
+  roi?: number | null
+}
+
+const optionalNum = (value: string | null | undefined): number | null | undefined =>
+  value === undefined ? undefined : num(value)
+
+const toMetrics = (m: ApiMetrics): Metrics => ({
+  bookingValue: optionalNum(m.booking_value),
+  roi: optionalNum(m.roi),
+  leads: m.leads,
+  qualified: m.qualified_leads,
+  visits: m.site_visit_leads,
+  booked: m.booked_leads,
+  junk: m.junk_leads,
+  spend: Number(m.spend),
+  perLead: num(m.cost_per_lead),
+  perQualified: num(m.cost_per_qualified_lead),
+  perVisit: num(m.cost_per_site_visit),
+  perBooking: num(m.cost_per_booking),
+  visitRate: num(m.visit_rate),
+})
+
+export type ChannelDetail = {
+  /** The channel itself: its name, kind, state and whether it is switched on. */
+  row: Row
+  from: string
+  /** Exclusive: the day after the last day shown. */
+  to: string
+  metrics: Metrics
+  /** The period just before this one, the same length; null when the server did not send it. */
+  previous: Metrics | null
+}
+
+/**
+ * Everything the channel's own page shows: the headline numbers against the period before. They
+ * come from the same summary endpoint, narrowed to this channel, so they agree with the cards on
+ * the Marketing page.
+ * Resolves to null when the project has no such channel.
+ */
+export async function loadChannel(
+  projectId: string,
+  sourceId: string,
+  from: string,
+  to: string,
+): Promise<ChannelDetail | null> {
+  const url = (params: Record<string, string>) =>
+    `/projects/${projectId}/marketing/summary?${new URLSearchParams({ ...params, source_id: sourceId })}`
+  const head = await authedFetch<ApiSummary>(url({ from, to, compare: 'previous' }))
+  const own = head.rows.find((r) => r.key === sourceId)
+  if (!own) return null
+  return {
+    row: toRow(own),
+    from: head.date_from,
+    to: head.date_to,
+    metrics: toMetrics(own),
+    previous: head.previous ? toMetrics(head.previous) : null,
+  }
+}
+
 export type SpendItem = {
   id: string
   sourceId: string
@@ -161,6 +255,31 @@ export type SpendItem = {
 export type SpendPage = { items: SpendItem[]; next: string | null; total: number; count: number }
 
 export const SPEND_PAGE = 10
+
+export type MarketingAsset = {
+  id: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  createdAt: string
+}
+
+export type MarketingAssetPage = { items: MarketingAsset[]; total: number }
+
+type ApiMarketingAsset = {
+  id: string
+  file_name: string
+  content_type: string
+  size_bytes: number
+  created_at: string
+}
+
+export type IntakeKeyCreated = {
+  id: string
+  name: string
+  key_prefix: string
+  key: string
+}
 
 const toSpend = (e: ApiSpend): SpendItem => ({
   id: e.id,
@@ -252,6 +371,91 @@ export async function attachFile(projectId: string, entryId: string, file: File)
     method: 'POST',
     headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
     body: file,
+  })
+}
+
+/** The project's assets, or only one channel's when `sourceId` is given. */
+export async function loadAssets(
+  projectId: string,
+  offset = 0,
+  limit = 50,
+  sourceId?: string,
+): Promise<MarketingAssetPage> {
+  const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
+  if (sourceId) query.set('source_id', sourceId)
+  const page = await authedFetch<{ items: ApiMarketingAsset[]; total: number }>(
+    `/projects/${projectId}/marketing/assets?${query}`,
+  )
+  return {
+    items: page.items.map((asset) => ({
+      id: asset.id,
+      fileName: asset.file_name,
+      contentType: asset.content_type,
+      sizeBytes: asset.size_bytes,
+      createdAt: asset.created_at,
+    })),
+    total: page.total,
+  }
+}
+
+/** Upload a file, filed under a channel when `sourceId` is given. */
+export async function uploadAsset(
+  projectId: string,
+  file: File,
+  sourceId?: string,
+): Promise<MarketingAsset> {
+  const query = sourceId ? `?${new URLSearchParams({ source_id: sourceId })}` : ''
+  const asset = await authedFetch<ApiMarketingAsset>(
+    `/projects/${projectId}/marketing/assets${query}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+      body: file,
+    },
+  )
+  return {
+    id: asset.id,
+    fileName: asset.file_name,
+    contentType: asset.content_type,
+    sizeBytes: asset.size_bytes,
+    createdAt: asset.created_at,
+  }
+}
+
+export async function downloadAsset(projectId: string, asset: MarketingAsset): Promise<void> {
+  const blob = await authedFetch<Blob>(`/projects/${projectId}/marketing/assets/${asset.id}/file`, {
+    responseAs: 'blob',
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = asset.fileName
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+export async function removeAsset(projectId: string, assetId: string): Promise<void> {
+  await authedFetch(`/projects/${projectId}/marketing/assets/${assetId}`, { method: 'DELETE' })
+}
+
+export async function createIntakeKey(
+  projectId: string,
+  sourceId: string,
+  name: string,
+): Promise<IntakeKeyCreated> {
+  return authedFetch<IntakeKeyCreated>(
+    `/projects/${projectId}/lead-sources/${sourceId}/intake-keys`,
+    { method: 'POST', body: { name: name.trim() } },
+  )
+}
+
+export async function revokeIntakeKey(
+  projectId: string,
+  sourceId: string,
+  keyId: string,
+): Promise<void> {
+  await authedFetch(`/projects/${projectId}/lead-sources/${sourceId}/intake-keys/${keyId}`, {
+    method: 'DELETE',
   })
 }
 

@@ -1,13 +1,19 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useOutletContext } from 'react-router-dom'
 import { ChevronDown, Plus } from 'lucide-react'
+import { listLists, type LeadList } from '@shared/api/audiences'
+import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
 import { Button, MenuItem, Popover } from '@shared/components'
 import { AddLeadDrawer, BulkImportDrawer } from '../components/LeadFormDrawers'
 import LogCallDrawer from '../components/LogCallDrawer'
 import DataListPage from '../list/DataListPage'
+import { liveProjectId, type LiveState } from '../liveLeads'
 import { listLeadRows } from '../services/leadService'
 import { useDb } from '../store'
-import { leadBulkActions, leadColumns, leadFilters, leadTabs } from './leadConfig'
+import { addToListAction, leadBulkActions, leadColumns, leadFilters, leadTabs } from './leadConfig'
+
+const NO_LISTS: readonly LeadList[] = []
 
 export default function LeadsPage() {
   const db = useDb()
@@ -17,6 +23,22 @@ export default function LeadsPage() {
   const [add, setAdd] = useState<'one' | 'bulk' | null>(null)
   const columns = useMemo(() => leadColumns({ onCall: setCallLead }), [])
   const filters = useMemo(() => leadFilters(), [])
+
+  // Lists live on the server only: offered when the leads are live and the role may manage lists.
+  const liveState = useOutletContext<LiveState | undefined>()
+  const canList = useCan('marketing:campaign')
+  const projectId = liveState === 'live' && canList ? liveProjectId() : null
+  const loadedLists = useAsync(`lead-lists:${projectId ?? ''}`, () =>
+    projectId ? listLists(projectId) : Promise.resolve(NO_LISTS),
+  )
+  const lists = loadedLists.data ?? NO_LISTS
+  const bulkActions = useMemo(
+    () =>
+      projectId && lists.length > 0
+        ? [addToListAction(projectId, lists), ...leadBulkActions]
+        : leadBulkActions,
+    [projectId, lists],
+  )
 
   return (
     <>
@@ -29,7 +51,7 @@ export default function LeadsPage() {
         defaultTab="all"
         columns={columns}
         filters={filters}
-        bulkActions={leadBulkActions}
+        bulkActions={bulkActions}
         headerActions={
           <Popover
             align="right"
@@ -55,7 +77,7 @@ export default function LeadsPage() {
         onSavedAndList={() => navigate('/sales/leads')}
       />
       <AddLeadDrawer open={add === 'one'} onClose={() => setAdd(null)} />
-      <BulkImportDrawer open={add === 'bulk'} onClose={() => setAdd(null)} />
+      <BulkImportDrawer open={add === 'bulk'} onClose={() => setAdd(null)} lists={lists} />
     </>
   )
 }
