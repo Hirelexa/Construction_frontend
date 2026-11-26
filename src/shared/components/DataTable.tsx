@@ -25,7 +25,7 @@ export default function DataTable<T>({
   rowKey,
   selected,
   onSelectedChange,
-  emptyMessage = 'No results',
+  emptyMessage = 'No data available',
 }: DataTableProps<T>) {
   const selectable = !!selected && !!onSelectedChange
   const keys = rows.map(rowKey)
@@ -122,18 +122,18 @@ export default function DataTable<T>({
               </tr>
             )
           })}
-          {rows.length === 0 && (
-            <tr>
-              <td
-                colSpan={columns.length + 1}
-                className="px-3 py-8 text-center text-foreground-muted"
-              >
-                {emptyMessage}
-              </td>
-            </tr>
-          )}
         </tbody>
       </table>
+      {rows.length === 0 && (
+        // Outside the table, and stuck to the left, so it shows in the middle of what is on screen
+        // however wide the columns are.
+        <div
+          role="status"
+          className="sticky left-0 w-full px-3 py-10 text-center text-foreground-muted"
+        >
+          {emptyMessage}
+        </div>
+      )}
     </div>
   )
 }
