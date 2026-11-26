@@ -177,7 +177,9 @@ beforeEach(() => {
 
 const openDrawer = async () => {
   await screen.findByRole('region', { name: 'Channels' }) // the channels come with the summary
-  fireEvent.click(screen.getAllByRole('button', { name: /Add spend/ })[0])
+  // The page header has no Add spend button: spend is added from the spend log or a channel's page.
+  expect(screen.queryByRole('button', { name: 'Add spend' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
   return screen.findByRole('dialog', { name: 'Add spend' })
 }
 const fill = (drawer: HTMLElement, amount: string) => {
@@ -362,26 +364,16 @@ describe('Marketing page', () => {
     mockApi(routes())
     renderAt('/marketing')
     await screen.findByRole('region', { name: 'Channels' })
-    expect(screen.getAllByRole('button', { name: /Add spend|Add/ })[0]).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Void' })).not.toBeInTheDocument()
   })
 
-  it('opens the project asset library and shows it read-only without asset permissions', async () => {
-    mockApi(
-      routes({
-        [`${M}/assets?offset=0&limit=50`]: { body: { items: [], total: 0 } },
-      }),
-    )
+  it('has no shared Assets button: assets belong to each channel', async () => {
+    mockApi(routes())
     renderAt('/marketing')
     await screen.findByRole('region', { name: 'Channels' })
     expect(screen.queryByRole('button', { name: /Bulk send/ })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Assets' }))
-    expect(await screen.findByRole('dialog', { name: 'Marketing assets' })).toBeInTheDocument()
-    expect(
-      screen.getByText('No marketing assets have been uploaded for this project.'),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/Manage marketing assets permission/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Upload asset' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Assets' })).not.toBeInTheDocument()
   })
 
   it('connects digital channels individually and displays the generated key once', async () => {
@@ -423,49 +415,6 @@ describe('Marketing page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect channel' }))
     await screen.findByRole('dialog', { name: 'Connect lead channels' })
     expect(screen.queryByText('secret-intake-key')).not.toBeInTheDocument()
-  })
-
-  it('uploads and removes a project marketing asset', async () => {
-    signInWith(['marketing:view', 'marketing:campaign'])
-    let uploaded = false
-    let removed = false
-    const asset = {
-      id: 'asset-1',
-      file_name: 'brochure.pdf',
-      content_type: 'application/pdf',
-      size_bytes: 8,
-      created_at: '2026-11-18T00:00:00Z',
-    }
-    const { calls: all } = mockApi(
-      routes({
-        [`${M}/assets?offset=0&limit=50`]: () => ({
-          body: { items: uploaded && !removed ? [asset] : [], total: uploaded && !removed ? 1 : 0 },
-        }),
-        [`${M}/assets`]: (init) => {
-          uploaded = true
-          expect(init.method).toBe('POST')
-          return { body: asset }
-        },
-        [`${M}/assets/asset-1`]: () => {
-          removed = true
-          return { status: 204 }
-        },
-      }),
-    )
-    renderAt('/marketing')
-    await screen.findByRole('region', { name: 'Channels' })
-    fireEvent.click(screen.getByRole('button', { name: 'Assets' }))
-    await screen.findByRole('dialog', { name: 'Marketing assets' })
-    const file = new File(['brochure'], 'brochure.pdf', { type: 'application/pdf' })
-    fireEvent.change(screen.getByTestId('file-input'), { target: { files: [file] } })
-    fireEvent.click(screen.getByRole('button', { name: 'Upload asset' }))
-
-    expect(await screen.findByRole('button', { name: 'Download brochure.pdf' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove brochure.pdf' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
-    await waitFor(() => expect(removed).toBe(true))
-    expect(calls(all, '/projects/pid/marketing/assets', 'POST')).toHaveLength(1)
-    expect(calls(all, '/projects/pid/marketing/assets/asset-1', 'DELETE')).toHaveLength(1)
   })
 
   it('says so when the project does not exist in the backend', async () => {

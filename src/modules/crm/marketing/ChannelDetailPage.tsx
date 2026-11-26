@@ -17,7 +17,6 @@ import {
   rangeDates,
   parseDateRange,
   type MarketingDateRange,
-  type Breakdown,
   type ChannelDetail,
   type RangeKey,
   type SpendFilter,
@@ -65,42 +64,6 @@ function Stat({
         {value}
       </div>
       <div className="min-h-[16px] text-caption text-foreground-muted">{note}</div>
-    </Card>
-  )
-}
-
-function Campaigns({ rows }: { rows: Breakdown[] }) {
-  return (
-    <Card>
-      <div className="text-eyebrow uppercase text-foreground-muted">Campaigns</div>
-      <h2 className="text-heading">What each campaign brought</h2>
-      {rows.length === 0 ? (
-        <p className="mt-3 text-body text-foreground-muted">No campaigns in this range.</p>
-      ) : (
-        <div className="thin-scroll mt-3 overflow-x-auto">
-          <table className="w-full min-w-[420px] text-left text-body">
-            <thead>
-              <tr className="text-label uppercase text-foreground-muted">
-                {['Campaign', 'Spend', 'Leads generated', 'Bookings made'].map((h) => (
-                  <th key={h} className="border-b border-line px-2 py-2 font-medium">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c) => (
-                <tr key={c.key || 'none'} className="border-b border-line">
-                  <td className="px-2 py-2 font-semibold">{c.label}</td>
-                  <td className="px-2 py-2">{c.metrics.spend ? inr(c.metrics.spend) : '—'}</td>
-                  <td className="px-2 py-2">{c.metrics.leads}</td>
-                  <td className="px-2 py-2">{c.metrics.booked}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </Card>
   )
 }
@@ -342,8 +305,6 @@ function ChannelView({
           note={`${m.visits} site ${m.visits === 1 ? 'visit' : 'visits'}`}
         />
       </section>
-
-      <Campaigns rows={detail.campaigns} />
 
       <div className="grid gap-4">
         <Card>

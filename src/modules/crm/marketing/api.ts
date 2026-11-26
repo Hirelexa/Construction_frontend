@@ -200,9 +200,6 @@ const toMetrics = (m: ApiMetrics): Metrics => ({
   visitRate: num(m.visit_rate),
 })
 
-/** A campaign's share of one channel. `key` is the campaign name. */
-export type Breakdown = { key: string; label: string; metrics: Metrics }
-
 export type ChannelDetail = {
   /** The channel itself: its name, kind, state and whether it is switched on. */
   row: Row
@@ -212,13 +209,12 @@ export type ChannelDetail = {
   metrics: Metrics
   /** The period just before this one, the same length; null when the server did not send it. */
   previous: Metrics | null
-  campaigns: Breakdown[]
 }
 
 /**
- * Everything the channel's own page shows: the headline numbers against the period before, and the
- * split by campaign. Both come from the same summary endpoint, narrowed to this channel, so they
- * agree with the cards on the Marketing page.
+ * Everything the channel's own page shows: the headline numbers against the period before. They
+ * come from the same summary endpoint, narrowed to this channel, so they agree with the cards on
+ * the Marketing page.
  * Resolves to null when the project has no such channel.
  */
 export async function loadChannel(
@@ -229,10 +225,7 @@ export async function loadChannel(
 ): Promise<ChannelDetail | null> {
   const url = (params: Record<string, string>) =>
     `/projects/${projectId}/marketing/summary?${new URLSearchParams({ ...params, source_id: sourceId })}`
-  const [head, byCampaign] = await Promise.all([
-    authedFetch<ApiSummary>(url({ from, to, compare: 'previous' })),
-    authedFetch<ApiSummary>(url({ from, to, group_by: 'campaign' })),
-  ])
+  const head = await authedFetch<ApiSummary>(url({ from, to, compare: 'previous' }))
   const own = head.rows.find((r) => r.key === sourceId)
   if (!own) return null
   return {
@@ -241,9 +234,6 @@ export async function loadChannel(
     to: head.date_to,
     metrics: toMetrics(own),
     previous: head.previous ? toMetrics(head.previous) : null,
-    campaigns: byCampaign.rows
-      .map((r) => ({ key: r.key ?? '', label: r.label, metrics: toMetrics(r) }))
-      .sort((a, b) => b.metrics.leads - a.metrics.leads || b.metrics.spend - a.metrics.spend),
   }
 }
 

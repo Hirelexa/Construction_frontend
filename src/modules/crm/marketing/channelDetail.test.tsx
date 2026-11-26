@@ -178,18 +178,6 @@ function routes(range: 'month' | 'quarter' = 'month') {
         previous: metrics({ leads: 9, spend: '24000.00', booked_leads: 1 }),
       }),
     },
-    [search(range, '&group_by=campaign')]: {
-      body: summary([
-        {
-          ...channelRow('search', 'Search', {
-            leads: 10,
-            spend: '25000.00',
-            cost_per_lead: '2500.00',
-          }),
-        },
-        { ...channelRow('', 'No campaign', { leads: 2 }), key: null },
-      ]),
-    },
     [`${M}/spend?from=${from}&to=${to}&source_id=g1&limit=10`]: {
       body: { items: [spendEntry], next_cursor: null, total_amount: '20000.00', entry_count: 1 },
     },
@@ -210,7 +198,6 @@ function aiChannelRoutes() {
     [aiSummary('&compare=previous')]: {
       body: summary([channelRow('ai1', 'AI calling', { leads: 3 })]),
     },
-    [aiSummary('&group_by=campaign')]: { body: summary([]) },
     [`${M}/spend?from=${from}&to=${to}&source_id=ai1&limit=10`]: {
       body: { items: [], next_cursor: null, total_amount: '0.00', entry_count: 0 },
     },
@@ -393,7 +380,7 @@ describe('Channel page', () => {
     expect(window.location.pathname).toBe('/marketing/channels/g1')
   })
 
-  it("shows the channel's numbers, campaigns and spend, and no funnel or trend", async () => {
+  it("shows the channel's numbers and spend, and no funnel, trend or campaign table", async () => {
     mockApi(routes())
     renderAt('/marketing/channels/g1')
     expect(await screen.findByRole('heading', { level: 1, name: 'Google Ads' })).toBeInTheDocument()
@@ -419,9 +406,8 @@ describe('Channel page', () => {
     expect(screen.queryByText('From lead to booking')).not.toBeInTheDocument()
     expect(screen.queryByText('Last six months')).not.toBeInTheDocument()
 
-    const campaigns = screen.getByText('What each campaign brought').parentElement!
-    expect(within(campaigns).getByText('Search')).toBeInTheDocument()
-    expect(within(campaigns).getByText('No campaign')).toBeInTheDocument()
+    // The per-campaign table is gone too.
+    expect(screen.queryByText('What each campaign brought')).not.toBeInTheDocument()
 
     expect(await screen.findByText('November burst')).toBeInTheDocument()
     expect(screen.getByText('₹20,000')).toBeInTheDocument()
@@ -590,9 +576,6 @@ describe('Channel page', () => {
       ...routes(),
       [`${M}/summary?${query}&compare=previous&source_id=g1`]: {
         body: summary([channelRow('g1', 'Google Ads', GOOGLE)], { date_from: from, date_to: to }),
-      },
-      [`${M}/summary?${query}&group_by=campaign&source_id=g1`]: {
-        body: summary([], { date_from: from, date_to: to }),
       },
       [`${M}/spend?${query}&source_id=g1&limit=10`]: {
         body: { items: [], next_cursor: null, total_amount: '0.00', entry_count: 0 },

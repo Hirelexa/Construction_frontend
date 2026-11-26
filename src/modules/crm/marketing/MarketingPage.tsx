@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Download, Image as ImageIcon, Link2, Plus, Sparkles } from 'lucide-react'
+import { Download, Link2, Plus, Sparkles } from 'lucide-react'
 import { Badge, Button, Card, Chip, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
@@ -23,7 +23,6 @@ import {
 } from './api'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import { GROUPS, kindOfRow } from './groups'
-import AssetsLibrary from './AssetsLibrary'
 import ChannelChart from './ChannelChart'
 import ConnectChannelModal from './ConnectChannelModal'
 import DateRangeFilter from './DateRangeFilter'
@@ -122,7 +121,6 @@ function Loader({ name }: { name: string }) {
 function MarketingView({ projectId, name }: { projectId: string; name: string }) {
   const toast = useToast()
   const canSpend = useCan('marketing:spend')
-  const canManageAssets = useCan('marketing:campaign')
   const canConnectMarketing = useCan('marketing:connect')
   const canManageLeadSources = useCan('sales:sources')
   const canConnect = canConnectMarketing || canManageLeadSources
@@ -135,7 +133,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
   )
   const [spendFilter, setSpendFilter] = useState<string>('all')
   const [addSpend, setAddSpend] = useState(false)
-  const [assetsOpen, setAssetsOpen] = useState(false)
   const [connectOpen, setConnectOpen] = useState(false)
   const [voiding, setVoiding] = useState<SpendItem | null>(null)
   const [rev, setRev] = useState(0)
@@ -225,19 +222,8 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
               onApply={applyCustomRange}
               onPreset={applyPreset}
             />
-            <Button onClick={() => setAssetsOpen(true)}>
-              <ImageIcon size={14} className="mr-2" /> Assets
-            </Button>
             <Button onClick={() => setConnectOpen(true)}>
               <Link2 size={14} className="mr-2" /> Connect channel
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!canSpend || channels.length === 0}
-              title={canSpend ? undefined : 'You need the Record spend permission'}
-              onClick={() => setAddSpend(true)}
-            >
-              <Plus size={14} className="mr-2" /> Add spend
             </Button>
           </>
         }
@@ -468,12 +454,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         projectId={projectId}
         onClose={() => setVoiding(null)}
         onDone={refresh}
-      />
-      <AssetsLibrary
-        open={assetsOpen}
-        projectId={projectId}
-        canManage={canManageAssets}
-        onClose={() => setAssetsOpen(false)}
       />
       <ConnectChannelModal
         open={connectOpen}
