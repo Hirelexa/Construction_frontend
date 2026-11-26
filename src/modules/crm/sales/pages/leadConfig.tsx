@@ -1,4 +1,10 @@
 import { Link } from 'react-router-dom'
+import { addMembers, addedMessage, type LeadList } from '@shared/api/audiences'
+import { errorMessage } from '@shared/api/client'
+import { SCORE_BANDS, bandTone } from '@shared/api/scoring'
+import { Badge } from '@shared/components'
+import { inrShort } from '@shared/utils/format'
+import { PROPERTY_TYPES, PURCHASE_TIMELINES, timelineLabel } from '@shared/utils/leadPreferences'
 import {
   CURRENT_USER_ID,
   DRIP_CAMPAIGNS,
@@ -23,9 +29,27 @@ import {
   updateLead,
   type LeadRow,
 } from '../services/leadService'
+import { isServerId } from '../leadsApi'
 import { isLive } from '../liveLeads'
 import { getDb } from '../store'
 import type { Label, LeadStatus, QualificationStatus } from '../types'
+
+/** Price bands for filtering leads by budget. */
+export const BUDGET_BANDS = [
+  'Below ₹50 L',
+  '₹50 L – ₹1 Cr',
+  '₹1 Cr – ₹2 Cr',
+  'Above ₹2 Cr',
+  'No budget',
+] as const
+
+export function budgetBand(budget: number | undefined): string {
+  if (!budget) return 'No budget'
+  if (budget < 5e6) return 'Below ₹50 L'
+  if (budget < 1e7) return '₹50 L – ₹1 Cr'
+  if (budget <= 2e7) return '₹1 Cr – ₹2 Cr'
+  return 'Above ₹2 Cr'
+}
 
 const todayStr = () => nowIso().slice(0, 10)
 
@@ -79,6 +103,44 @@ export function leadFilters(): FilterDef<LeadRow>[] {
       get: (r) => r.ownerName,
     },
     { id: 'campaign', label: 'Campaign', type: 'text', get: (r) => r.campaign },
+    {
+      id: 'budget',
+      label: 'Budget',
+      type: 'enum',
+      options: BUDGET_BANDS,
+      get: (r) => budgetBand(r.budget),
+    },
+    {
+      id: 'propertyType',
+      label: 'Property type',
+      type: 'enum',
+      options: PROPERTY_TYPES,
+      get: (r) => r.propertyTypes,
+    },
+    {
+      id: 'timeline',
+      label: 'Timeline',
+      type: 'enum',
+      options: PURCHASE_TIMELINES.map((t) => t.label),
+      get: (r) => timelineLabel(r.purchaseTimeline) || undefined,
+    },
+    { id: 'city', label: 'City', type: 'enum', get: (r) => r.city },
+    {
+      id: 'scoreBand',
+      label: 'Score band',
+      type: 'enum',
+      options: SCORE_BANDS,
+      // Scores come from the server; the demo data has none.
+      get: (r) => r.scoreBand,
+    },
+    {
+      id: 'nri',
+      label: 'NRI',
+      type: 'enum',
+      options: ['Yes', 'No'],
+      // Known only on leads from the server; the demo data does not hold it.
+      get: (r) => (r.nri === undefined ? undefined : r.nri ? 'Yes' : 'No'),
+    },
     {
       id: 'createdBy',
       label: 'Created By',
@@ -238,6 +300,18 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
       visible: true,
       render: (r) => <StatusChip status={r.status} />,
     }),
+    col('score', 'Score', (r) => (r.score === undefined ? '' : String(r.score)), {
+      visible: true,
+      width: 90,
+      render: (r) =>
+        r.score === undefined || !r.scoreBand ? (
+          orDash('')
+        ) : (
+          <Badge tone={bandTone(r.scoreBand)} title={`${r.scoreBand} score`}>
+            {r.score}
+          </Badge>
+        ),
+    }),
     col('lostReason', 'Lost Reason', (r) => r.lostReason ?? '', { visible: true }),
     col('notes', 'Notes', (r) => String(r.notesCount), {
       visible: true,
@@ -311,6 +385,14 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
     col('rating', 'Rating', (r) => r.rating ?? '', {
       render: (r) => (r.rating ? <Chips items={[r.rating]} /> : orDash('')),
     }),
+    col('budget', 'Budget', (r) => (r.budget ? inrShort(r.budget) : ''), { visible: true }),
+    col('propertyTypes', 'Property type', (r) => (r.propertyTypes ?? []).join(', '), {
+      visible: true,
+      render: (r) => <Chips items={r.propertyTypes ?? []} />,
+    }),
+    col('timeline', 'Timeline', (r) => timelineLabel(r.purchaseTimeline), { visible: true }),
+    col('city', 'City', (r) => r.city ?? ''),
+    col('nri', 'NRI', (r) => (r.nri ? 'Yes' : '')),
     col('age', 'Age', (r) => (r.age ? String(r.age) : '')),
     col('income', 'Annual Income', (r) => r.annualIncome ?? ''),
     col('company', 'Company', (r) => r.company ?? ''),
@@ -319,6 +401,29 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
 }
 
 const idsOfUser = (name: string) => getDb().users.find((u) => u.name === name)!.id
+
+/**
+ * "Add to list": puts the selected server leads in one of the project's lists. The server keeps a
+ * lead in a list once and says how many were already there.
+ */
+export function addToListAction(projectId: string, lists: readonly LeadList[]): BulkAction {
+  return {
+    id: 'add-to-list',
+    label: 'Add to list',
+    control: { kind: 'enum', label: 'List', options: lists.map((l) => l.name) },
+    apply: async (ids, [name]) => {
+      const list = lists.find((l) => l.name === name)
+      if (!list) return 'Choose a list'
+      const server = ids.filter(isServerId)
+      if (server.length === 0) return 'Only leads saved on the server can be added to a list'
+      try {
+        return addedMessage(await addMembers(projectId, list.id, server), list.name)
+      } catch (error) {
+        return errorMessage(error)
+      }
+    },
+  }
+}
 
 export const leadBulkActions: BulkAction[] = [
   {

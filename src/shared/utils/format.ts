@@ -73,3 +73,33 @@ export const fileSize = (bytes: number): string =>
   bytes >= 1048576
     ? `${(bytes / 1048576).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`
+
+/** The highest budget a lead may have: ₹1,000 Cr. */
+export const MAX_BUDGET = 1e10
+
+const AMOUNT =
+  /^(?:₹|rs\.?|inr)?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(cr|crs|crore|crores|l|lac|lacs|lakh|lakhs|k|thousand)?\.?$/i
+const UNIT: Record<string, number> = {
+  cr: 1e7,
+  crs: 1e7,
+  crore: 1e7,
+  crores: 1e7,
+  k: 1e3,
+  thousand: 1e3,
+}
+
+/**
+ * Rupees from an amount written the way people write it: 9500000, 95 L, 95 lakh, 1.4 Cr,
+ * 1,40,00,000, ₹1.2 crore. `null` when empty, `NaN` when it cannot be read or is outside ₹1 to
+ * ₹1,000 Cr. The server reads import files with the same rules.
+ */
+export function parseRupees(text: string): number | null {
+  const t = text.replace(/\u00a0/g, ' ').trim()
+  if (!t) return null
+  const m = AMOUNT.exec(t)
+  if (!m) return NaN
+  const unit = (m[2] ?? '').toLowerCase()
+  const factor = unit ? (UNIT[unit] ?? 1e5) : 1 // every other unit is a form of lakh
+  const value = Math.round(Number(m[1]!.replace(/,/g, '')) * factor * 100) / 100
+  return value > 0 && value <= MAX_BUDGET ? value : NaN
+}

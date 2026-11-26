@@ -1,4 +1,5 @@
 // Public API of the CRM module. App code imports from here, never from a feature folder directly.
+export { CampaignModule } from './campaign'
 export { DashboardPage } from './dashboard'
 export { FinanceModule } from './finance'
 export { InventoryPage } from './inventory'

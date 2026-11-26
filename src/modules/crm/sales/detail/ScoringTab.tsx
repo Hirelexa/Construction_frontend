@@ -1,125 +1,70 @@
-import { Card, ProgressRing } from '@shared/components'
-import { listLeadRows } from '../services/leadService'
-import { useDb } from '../store'
+import { Link } from 'react-router-dom'
+import { bandTone } from '@shared/api/scoring'
+import { useCan } from '@shared/auth/useCan'
+import { Badge, Card } from '@shared/components'
 import type { Lead } from '../types'
+import { ScoreReasons } from './ScoreBreakdown'
+import { useLeadScore } from './useLeadScore'
 
-function Metric({
-  title,
-  count,
-  unit,
-  pct,
-  good,
-}: {
-  title: string
-  count: number
-  unit: string
-  pct: number
-  good: boolean
-}) {
-  return (
-    <Card>
-      <h4 className="text-subheading">{title}</h4>
-      <p className="mt-1 text-body">
-        <strong className={good ? 'text-success' : 'text-danger'}>
-          {count} {unit}
-        </strong>{' '}
-        were made in total, which is{' '}
-        <strong className={good ? 'text-success' : 'text-danger'}>
-          {good ? 'more' : 'less'} than {pct}%
-        </strong>{' '}
-        of the leads.
-      </p>
-    </Card>
-  )
-}
-
-/** Scores are derived from mock data; replace with the real scoring API. */
+/** The lead's score, why it is what it is, and how scores are worked out. */
 export default function ScoringTab({ lead }: { lead: Lead }) {
-  const db = useDb()
-  const rows = listLeadRows(db)
-  const me = rows.find((r) => r.id === lead.id)!
-  const share = (pick: (r: (typeof rows)[number]) => number) =>
-    Math.round((rows.filter((r) => pick(r) < pick(me)).length / rows.length) * 100)
-  const callPct = share((r) => r.callCount)
-  const svPct = share((r) => r.siteVisitCompletedCount)
-  const engagement = Math.min(
-    100,
-    me.callCount * 25 + me.notesCount * 15 + me.siteVisitCompletedCount * 30,
-  )
-  const profile = Math.round(
-    ([
-      lead.email,
-      lead.mobile,
-      lead.profile.dob,
-      lead.profile.address,
-      lead.company,
-      lead.age,
-    ].filter(Boolean).length /
-      6) *
-      100,
-  )
-  const conversion = Math.min(
-    100,
-    Math.round((engagement + profile) / 2) +
-      (lead.rating === 'Hot' ? 25 : lead.rating === 'Warm' ? 15 : 0),
-  )
-  const oppCalls = db.opportunities.some((o) => o.leadId === lead.id) ? me.callCount : 0
+  const state = useLeadScore(lead)
+  const canSeeScoring = useCan('marketing:view')
+  // The server's answer is the freshest; the list row's score shows until it arrives.
+  const score = state.data?.score ?? lead.score
+  const band = state.data?.band ?? lead.scoreBand
 
   return (
     <div className="flex flex-col gap-4">
-      <h3 className="text-heading">Lead Scoring</h3>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[
-          ['Conversion', 'Chance of converting this lead to sale', conversion],
-          ['Engagement', 'Score based on interactions with this lead', engagement],
-          ['Profile', 'Score based on profile of this lead', profile],
-        ].map(([t, d, v]) => (
-          <Card key={t as string} className="flex flex-col items-center gap-2 text-center">
-            <ProgressRing value={v as number} label={t as string} />
-            <h4 className="text-subheading">{t}</h4>
-            <p className="text-desc text-foreground-muted">{d}</p>
-          </Card>
-        ))}
+      <h3 className="text-heading">Lead score</h3>
+      <div className="grid gap-4 md:grid-cols-[minmax(200px,1fr)_2fr]">
+        <Card className="flex flex-col gap-2">
+          <span className="text-label text-foreground-muted">Score</span>
+          {score !== undefined && band ? (
+            <div className="flex items-baseline gap-2">
+              <span
+                aria-label={`Score ${score} of 100`}
+                className="text-[32px] leading-none font-semibold tabular-nums text-foreground-ink"
+              >
+                {score}
+              </span>
+              <span className="text-caption text-foreground-muted">/ 100</span>
+              <Badge tone={bandTone(band)}>{band}</Badge>
+            </div>
+          ) : (
+            <p className="text-body text-foreground-muted">This lead has no score yet.</p>
+          )}
+        </Card>
+        <Card className="flex flex-col gap-2">
+          <h4 className="text-subheading">Why</h4>
+          {score !== undefined ? (
+            <ScoreReasons state={state} />
+          ) : (
+            <p className="text-caption text-foreground-muted">No breakdown for this lead.</p>
+          )}
+        </Card>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Metric
-          title="Total Call Count At Opportunity Level"
-          count={oppCalls}
-          unit="calls"
-          pct={share(() => 0) || callPct}
-          good={oppCalls > 0}
-        />
-        <Metric
-          title="Total Call Duration At Opportunity Level"
-          count={0}
-          unit="secs"
-          pct={0}
-          good={false}
-        />
-        <Metric
-          title="Total Call Count At Lead Level"
-          count={me.callCount}
-          unit="calls"
-          pct={callPct}
-          good={callPct >= 50}
-        />
-        <Metric
-          title="Total Call Duration At Lead Level"
-          count={db.calls
-            .filter((c) => c.entityId === lead.id)
-            .reduce((s, c) => s + c.durationSec, 0)}
-          unit="secs"
-          pct={callPct}
-          good={callPct >= 50}
-        />
-        <Metric
-          title="Total Site Visits Completed"
-          count={lead.siteVisitCompletedCount}
-          unit="visits"
-          pct={svPct}
-          good={svPct >= 50}
-        />
-      </div>
+      <Card className="flex flex-col gap-2">
+        <h4 className="text-subheading">How the score works</h4>
+        <p className="text-body text-foreground-body">
+          A lead gets points for what holds for it: its rating, being qualified, its budget, how
+          soon it means to buy, a known property type, a site visit done, its status, recent
+          activity and email replies. A long silence takes points off. The total stays between 0 and
+          100, and Lost and junk leads always score 0.
+        </p>
+        <p className="text-body text-foreground-body">
+          High, Medium and Low start where the project&apos;s scoring sets them. The score follows
+          the lead: change it and the score changes too.
+          {canSeeScoring && (
+            <>
+              {' '}
+              <Link to="/campaign/scoring" className="text-brand">
+                See the points
+              </Link>
+            </>
+          )}
+        </p>
+      </Card>
     </div>
   )
 }

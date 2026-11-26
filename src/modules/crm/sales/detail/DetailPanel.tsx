@@ -20,6 +20,15 @@ import {
   Popover,
   Select,
 } from '@shared/components'
+import { inrShort, parseRupees } from '@shared/utils/format'
+import {
+  MAX_CITY,
+  PROPERTY_TYPES,
+  PURCHASE_TIMELINES,
+  sortTypes,
+  timelineLabel,
+  timelineOf,
+} from '@shared/utils/leadPreferences'
 import {
   BUDGETS,
   CONFIGURATIONS,
@@ -29,6 +38,10 @@ import {
   RATINGS,
 } from '../constants'
 import UserPicker from '../components/UserPicker'
+import ContactPreferences from './ContactPreferences'
+import LeadAudiences from './LeadAudiences'
+import LeadMessages from './LeadMessages'
+import LeadScore from './LeadScore'
 import { StatusChip } from '../components/cells'
 import { daysBetween, fmtDate, fmtDateTime, nowIso } from '../format'
 import { leadFullName, toggleFavourite, updateLead } from '../services/leadService'
@@ -285,6 +298,64 @@ export default function DetailPanel({
           <UserPicker value={lead.leadOwnerId} onChange={(id) => set({ leadOwnerId: id })} />
         </Field>
 
+        {!opp && (
+          <>
+            <BudgetField value={lead.budget} onSave={(budget) => set({ budget })} />
+            <Field label="Property type">
+              <Popover
+                className="w-[220px]"
+                trigger={({ toggle }) => (
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    className="flex flex-wrap items-center gap-1"
+                    aria-label="Select Property type"
+                  >
+                    {lead.propertyTypes?.length ? (
+                      lead.propertyTypes.map((t) => <Badge key={t}>{t}</Badge>)
+                    ) : (
+                      <span className="text-brand">Add property type</span>
+                    )}
+                    <ChevronDown size={14} />
+                  </button>
+                )}
+              >
+                {() => (
+                  <MultiSelect
+                    options={PROPERTY_TYPES}
+                    value={lead.propertyTypes ?? []}
+                    onChange={(v) => set({ propertyTypes: sortTypes(v) })}
+                    showSelectAll={false}
+                  />
+                )}
+              </Popover>
+            </Field>
+            <Field label="Buying timeline">
+              <Select
+                aria-label="Buying timeline"
+                options={PURCHASE_TIMELINES.map((t) => t.label)}
+                placeholder="Not known"
+                value={timelineLabel(lead.purchaseTimeline)}
+                onChange={(e) => set({ purchaseTimeline: timelineOf(e.target.value) })}
+              />
+            </Field>
+            <InlineEditField
+              label="City"
+              value={lead.city ?? ''}
+              display={lead.city || <span className="text-brand">Add city</span>}
+              onSave={(city) => set({ city: city.trim().slice(0, MAX_CITY) || undefined })}
+            />
+            <Field label="NRI">
+              <Select
+                aria-label="NRI"
+                options={['No', 'Yes']}
+                value={lead.nri ? 'Yes' : 'No'}
+                onChange={(e) => set({ nri: e.target.value === 'Yes' })}
+              />
+            </Field>
+          </>
+        )}
+
         {opp && (
           <>
             <Field label="Opportunity Owner">
@@ -376,6 +447,8 @@ export default function DetailPanel({
           />
         </Field>
 
+        {!opp && <LeadScore lead={lead} />}
+
         <Field label="Lead Age" info="Days since the lead was created">
           {fmtDate(lead.createdAt)} · {daysBetween(lead.createdAt, nowIso())} days
         </Field>
@@ -393,6 +466,10 @@ export default function DetailPanel({
         <Field label="Source Updated" info="When the source was last changed">
           {fmtDateTime(lead.sourceUpdatedAt)}
         </Field>
+
+        <ContactPreferences lead={lead} />
+        <LeadMessages lead={lead} />
+        <LeadAudiences lead={lead} />
 
         <button
           type="button"
@@ -441,5 +518,36 @@ export default function DetailPanel({
         )}
       </section>
     </aside>
+  )
+}
+
+/** The lead's budget: shown as ₹1.40 Cr, typed the way people say it (95 L, 1.4 Cr). */
+function BudgetField({
+  value,
+  onSave,
+}: {
+  value: number | undefined
+  onSave: (budget: number | undefined) => void
+}) {
+  const [error, setError] = useState('')
+  return (
+    <div>
+      <InlineEditField
+        label="Budget"
+        value={value ? inrShort(value).replace('₹', '') : ''}
+        display={value ? inrShort(value) : <span className="text-brand">Add budget</span>}
+        onSave={(text) => {
+          const parsed = parseRupees(text)
+          if (Number.isNaN(parsed)) return setError('Write it like 95 L, 1.4 Cr or 9500000')
+          setError('')
+          onSave(parsed ?? undefined)
+        }}
+      />
+      {error && (
+        <p role="alert" className="mt-1 text-caption text-danger">
+          {error}
+        </p>
+      )}
+    </div>
   )
 }

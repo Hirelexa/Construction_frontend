@@ -1,3 +1,6 @@
+import type { ScoreBand } from '@shared/api/scoring'
+import type { PropertyType, PurchaseTimeline } from '@shared/utils/leadPreferences'
+
 export type LeadStatus =
   | 'Not Contacted'
   | 'Active'
@@ -80,6 +83,16 @@ export type Lead = {
   siteVisitCompletedCount: number
   age?: number
   annualIncome?: string
+  /** What the buyer can spend on a home, in rupees. */
+  budget?: number
+  /** What they are looking for (1 BHK … Commercial), each once, in the usual order. */
+  propertyTypes?: PropertyType[]
+  /** When they mean to buy. */
+  purchaseTimeline?: PurchaseTimeline
+  /** The city they live in. */
+  city?: string
+  /** A non-resident Indian. */
+  nri?: boolean
   company?: string
   designation?: string
   profile: Profile
@@ -87,6 +100,9 @@ export type Lead = {
   ivrMissed: boolean
   emailReplied: boolean
   duplicateCount: number
+  /** 0–100, worked out by the server from the project's scoring; the demo data has none. */
+  score?: number
+  scoreBand?: ScoreBand
 }
 
 export type OpportunityStage = 'New' | 'Follow Up' | 'Site Visit' | 'Negotiation' | 'Booking'

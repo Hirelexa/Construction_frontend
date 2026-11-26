@@ -149,7 +149,7 @@ const sent = (calls: Call[], suffix: string, method = 'POST') =>
   calls.filter((c) => c.url.endsWith(suffix) && (c.init.method ?? 'GET') === method)
 
 describe('Partners navigation', () => {
-  it('adds Partners to the rail, after Marketing, for roles that can view partners', async () => {
+  it('adds Partners to the rail, after Campaign, for roles that can view partners', async () => {
     mockApi(routes())
     renderAt('/partners')
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
@@ -157,7 +157,16 @@ describe('Partners navigation', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Dashboard', 'Marketing', 'Partners', 'Sales', 'Inventory', 'Owners', 'Finance'])
+    ).toEqual([
+      'Dashboard',
+      'Marketing',
+      'Campaign',
+      'Partners',
+      'Sales',
+      'Inventory',
+      'Owners',
+      'Finance',
+    ])
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument()
   })
 
