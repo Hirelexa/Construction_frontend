@@ -4,6 +4,7 @@
  * turned into numbers here, once, for display. The server computes every cost and ratio: a ratio it
  * cannot compute (no leads, no bookings) is `null`, never zero.
  */
+import { createLeadSource, createSubSource } from '@shared/api/leadSources'
 import { authedFetch } from '@shared/auth/authedFetch'
 
 type ApiMetrics = {
@@ -489,26 +490,19 @@ export type NewSource = { name: string; kind: 'offline' | 'digital'; subSources:
 
 /**
  * Add a source (a card on Marketing). Its sub-sources are added one by one after it. Returns the
- * names of the sub-sources that could not be added, so the form can say so.
+ * new source's id and the names of the sub-sources that could not be added, so the form can say so.
  */
-export async function createSource(input: NewSource): Promise<string[]> {
-  const source = await authedFetch<{ id: string }>('/lead-sources', {
-    method: 'POST',
-    // Last in the list until it is moved; the order is only a tie-break inside a group.
-    body: { name: input.name, kind: input.kind, sort_order: 100 },
-  })
+export async function createSource(input: NewSource): Promise<{ id: string; failed: string[] }> {
+  const { id } = await createLeadSource({ name: input.name, kind: input.kind })
   const failed: string[] = []
   for (const name of input.subSources) {
     try {
-      await authedFetch(`/lead-sources/${source.id}/sub-sources`, {
-        method: 'POST',
-        body: { name },
-      })
+      await createSubSource(id, name)
     } catch {
       failed.push(name)
     }
   }
-  return failed
+  return { id, failed }
 }
 
 /** The sub-sources typed as "a, b, c": trimmed, without blanks or repeats (case aside). */

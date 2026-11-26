@@ -32,6 +32,7 @@ import {
   type LeadRow,
 } from '../services/leadService'
 import { isServerId } from '../leadsApi'
+import { DEMO_SOURCES, type SourceOptions } from '../useSourceOptions'
 import { LEAD_STAGES, STAGE_TONE, leadStage } from '../stage'
 import { isLive } from '../liveLeads'
 import { getDb } from '../store'
@@ -87,15 +88,15 @@ export const leadTabs: TabDef<LeadRow>[] = [
 
 const userNames = () => getDb().users.map((u) => u.name)
 
-export function leadFilters(): FilterDef<LeadRow>[] {
+export function leadFilters(sources: SourceOptions = DEMO_SOURCES): FilterDef<LeadRow>[] {
   const users = userNames()
   return [
-    { id: 'source', label: 'Source', type: 'enum', options: SOURCES, get: (r) => r.source },
+    { id: 'source', label: 'Source', type: 'enum', options: sources.sources, get: (r) => r.source },
     {
       id: 'subSource',
       label: 'Sub Source',
       type: 'enum',
-      options: Object.values(SUB_SOURCES).flat(),
+      options: [...new Set(Object.values(sources.subSources).flat())],
       get: (r) => r.subSource,
     },
     {
@@ -477,6 +478,20 @@ export function addToListAction(projectId: string, lists: readonly LeadList[]): 
     },
   }
 }
+
+/** Add or change the source of the selected leads, from the sources that exist. */
+export const sourceBulkAction = (sources: SourceOptions): BulkAction => ({
+  id: 'source',
+  label: 'Add/update source',
+  control: { kind: 'enum', label: 'Source', options: sources.sources },
+  apply: (ids, [source]) => (
+    bulkPatchLeads(CURRENT_USER_ID, ids, {
+      source: source!,
+      subSource: sources.subSources[source!]?.[0] ?? '',
+    }),
+    `Source updated for ${ids.length} leads`
+  ),
+})
 
 export const leadBulkActions: BulkAction[] = [
   {

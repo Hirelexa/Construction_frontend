@@ -7,7 +7,8 @@ import LogCallDrawer from '../components/LogCallDrawer'
 import DataListPage from '../list/DataListPage'
 import { listOpportunityRows, moveStage, type OppRow } from '../services/opportunityService'
 import { useDb } from '../store'
-import { oppBulkActions, oppColumns, oppFilters, oppTabs } from './oppConfig'
+import { oppBulkActions, oppColumns, oppFilters, oppSourceBulkAction, oppTabs } from './oppConfig'
+import { useSourceOptions } from '../useSourceOptions'
 import type { OpportunityStage } from '../types'
 
 function Board({ rows }: { rows: OppRow[] }) {
@@ -73,7 +74,12 @@ export default function OpportunitiesPage() {
   const rows = useMemo(() => listOpportunityRows(db), [db])
   const [callLead, setCallLead] = useState<string | null>(null)
   const columns = useMemo(() => oppColumns({ onCall: setCallLead }), [])
-  const filters = useMemo(() => oppFilters(), [])
+  const sourceOptions = useSourceOptions()
+  const filters = useMemo(() => oppFilters(sourceOptions), [sourceOptions])
+  const bulkActions = useMemo(
+    () => oppBulkActions.map((a) => (a.id === 'source' ? oppSourceBulkAction(sourceOptions) : a)),
+    [sourceOptions],
+  )
   const setView = (v: 'list' | 'board') => {
     const next = new URLSearchParams(params)
     next.set('view', v)
@@ -91,7 +97,7 @@ export default function OpportunitiesPage() {
         defaultTab="open"
         columns={columns}
         filters={filters}
-        bulkActions={oppBulkActions}
+        bulkActions={bulkActions}
         board={view === 'board' ? (filtered) => <Board rows={filtered} /> : undefined}
         headerActions={
           <div role="group" aria-label="View" className="flex gap-1">

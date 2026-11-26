@@ -11,6 +11,7 @@ import {
   createLeadApi,
   importCsv,
   isServerId,
+  findSourceIds,
   leadAction,
   loadLiveLeads,
   loadPeople,
@@ -133,7 +134,12 @@ export function pushPatch(ids: readonly string[], patch: Partial<Lead>): Promise
         lead_ids: server,
       })
     }
+    // A changed source goes up by id, looked up once for however many leads there are.
+    const sourceIds =
+      patch.source !== undefined ? await findSourceIds(patch.source, patch.subSource ?? '') : null
     const fields: FieldPatch = {
+      sourceId: sourceIds?.sourceId,
+      subSourceId: sourceIds ? sourceIds.subSourceId : undefined,
       firstName: patch.firstName,
       lastName: patch.lastName,
       email: patch.email,

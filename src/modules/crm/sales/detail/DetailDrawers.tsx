@@ -13,7 +13,8 @@ import {
 } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useProject } from '@shared/project/project'
-import { CURRENT_USER_ID, SOURCES, SUB_SOURCES } from '../constants'
+import { CURRENT_USER_ID } from '../constants'
+import { useSourceOptions, withCurrent } from '../useSourceOptions'
 import { keptOnServer, saveNote, saveSiteVisit, saveTask } from '../services/liveEntityService'
 import { updateLead } from '../services/leadService'
 import { useDb } from '../store'
@@ -221,6 +222,11 @@ export function EditSourceDrawer({ lead, onClose }: { lead: Lead; onClose: () =>
   const [source, setSource] = useState<string>(lead.source)
   const [sub, setSub] = useState(lead.subSource)
   const [campaign, setCampaign] = useState(lead.campaign)
+  const sources = useSourceOptions()
+  const subs = withCurrent(
+    sources.subSources[source] ?? [],
+    source === lead.source ? lead.subSource : '',
+  )
   return (
     <Drawer
       open
@@ -230,7 +236,7 @@ export function EditSourceDrawer({ lead, onClose }: { lead: Lead; onClose: () =>
         <Footer
           onClose={onClose}
           label="Update"
-          disabled={!source || !sub}
+          disabled={!source || (!sub && subs.length > 0)}
           onSave={() => (
             updateLead(CURRENT_USER_ID, lead.id, { source, subSource: sub, campaign }),
             onClose()
@@ -241,14 +247,14 @@ export function EditSourceDrawer({ lead, onClose }: { lead: Lead; onClose: () =>
       <div className="flex flex-col gap-3">
         <FormField label="Select Source" required>
           <Select
-            options={SOURCES}
+            options={withCurrent(sources.sources, lead.source)}
             value={source}
             onChange={(e) => (setSource(e.target.value), setSub(''))}
           />
         </FormField>
-        <FormField label="Select Sub Source" required>
+        <FormField label="Select Sub Source" required={subs.length > 0}>
           <Select
-            options={SUB_SOURCES[source] ?? []}
+            options={subs}
             placeholder="Select Sub Source"
             value={sub}
             onChange={(e) => setSub(e.target.value)}

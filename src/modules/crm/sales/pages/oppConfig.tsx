@@ -28,6 +28,7 @@ import {
 } from '../services/opportunityService'
 import { INTERESTS, INTEREST_TONE, interestIsSet, opportunityInterest } from '../interest'
 import { getDb } from '../store'
+import { DEMO_SOURCES, type SourceOptions } from '../useSourceOptions'
 import type { Label, OpportunityStage, OpportunityStatus } from '../types'
 
 export const oppTabs: TabDef<OppRow>[] = [
@@ -48,7 +49,7 @@ export const oppTabs: TabDef<OppRow>[] = [
   { id: 'emailreplied', label: 'Email Replied', predicate: () => false },
 ]
 
-export function oppFilters(): FilterDef<OppRow>[] {
+export function oppFilters(sources: SourceOptions = DEMO_SOURCES): FilterDef<OppRow>[] {
   const users = getDb().users.map((u) => u.name)
   return [
     { id: 'stage', label: 'Stage', type: 'enum', options: STAGES, get: (r) => r.stage },
@@ -75,12 +76,12 @@ export function oppFilters(): FilterDef<OppRow>[] {
       get: (r) => opportunityInterest(r),
     },
     { id: 'rating', label: 'Rating', type: 'enum', options: RATINGS, get: (r) => r.rating },
-    { id: 'source', label: 'Source', type: 'enum', options: SOURCES, get: (r) => r.source },
+    { id: 'source', label: 'Source', type: 'enum', options: sources.sources, get: (r) => r.source },
     {
       id: 'subSource',
       label: 'Sub Source',
       type: 'enum',
-      options: Object.values(SUB_SOURCES).flat(),
+      options: [...new Set(Object.values(sources.subSources).flat())],
       get: (r) => r.subSource,
     },
     { id: 'owner', label: 'Assigned To', type: 'enum', options: users, get: (r) => r.ownerName },
@@ -240,6 +241,20 @@ export function oppColumns({ onCall }: { onCall: (leadId: string) => void }): Co
 
 const owner = (name: string) => getDb().users.find((u) => u.name === name)!.id
 
+/** Add or change the source of the leads behind the selected opportunities. */
+export const oppSourceBulkAction = (sources: SourceOptions): BulkAction => ({
+  id: 'source',
+  label: 'Add/update source',
+  control: { kind: 'enum', label: 'Source', options: sources.sources },
+  apply: (ids, [source]) => (
+    bulkPatchOppLeads(ids, {
+      source: source!,
+      subSource: sources.subSources[source!]?.[0] ?? '',
+    }),
+    `Source updated for ${ids.length} opportunities`
+  ),
+})
+
 export const oppBulkActions: BulkAction[] = [
   {
     id: 'owner',
@@ -255,7 +270,7 @@ export const oppBulkActions: BulkAction[] = [
     label: 'Add/update source',
     control: { kind: 'enum', label: 'Source', options: SOURCES },
     apply: (ids, [source]) => (
-      bulkPatchOppLeads(ids, { source, subSource: SUB_SOURCES[source][0] }),
+      bulkPatchOppLeads(ids, { source, subSource: SUB_SOURCES[source]?.[0] ?? '' }),
       `Source updated for ${ids.length} opportunities`
     ),
   },

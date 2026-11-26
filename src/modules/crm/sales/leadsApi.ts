@@ -299,7 +299,27 @@ export async function loadDeactivatedLeads(projectId: string): Promise<Lead[]> {
   return page.items.map(mapLead)
 }
 
+/**
+ * The ids of a source and a sub-source from their names, for changing a lead's source. Unlike
+ * creating a lead, a source that is not there is an error, not something to create. An empty
+ * sub-source name means none (`null`), which is how a source without sub-sources is used.
+ */
+export async function findSourceIds(
+  name: string,
+  subName: string,
+): Promise<{ sourceId: string; subSourceId: string | null }> {
+  const found = (await sources()).find((s) => s.name.toLowerCase() === name.toLowerCase())
+  if (!found) throw new Error(`The source ${name} does not exist.`)
+  if (!subName) return { sourceId: found.id, subSourceId: null }
+  const sub = found.sub_sources.find((s) => s.name.toLowerCase() === subName.toLowerCase())
+  if (!sub) throw new Error(`${name} has no sub-source called ${subName}.`)
+  return { sourceId: found.id, subSourceId: sub.id }
+}
+
 export type FieldPatch = Partial<{
+  /** A source and sub-source by id (see `findSourceIds`); the sub-source `null` clears it. */
+  sourceId: string
+  subSourceId: string | null
   firstName: string
   lastName: string
   email: string
@@ -336,6 +356,8 @@ export async function patchLeadFields(
   if (patch.lastName !== undefined) body.last_name = patch.lastName
   if (patch.email !== undefined) body.email = patch.email || null
   if (patch.mobile !== undefined) body.phone = `${patch.countryCode ?? '+91'}${patch.mobile}`
+  if (patch.sourceId !== undefined) body.source_id = patch.sourceId
+  if (patch.subSourceId !== undefined) body.sub_source_id = patch.subSourceId
   if (patch.campaign !== undefined) body.campaign = patch.campaign
   if (patch.rating !== undefined) body.rating = patch.rating
   if (patch.qualificationStatus !== undefined) body.qualification_status = patch.qualificationStatus

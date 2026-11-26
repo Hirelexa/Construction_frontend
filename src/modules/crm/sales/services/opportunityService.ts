@@ -1,9 +1,9 @@
 import type { Db } from '../db'
-import { mutate } from '../store'
+import { getDb, mutate } from '../store'
 import { nowIso } from '../format'
 import type { Lead, Opportunity } from '../types'
 import { logActivity, userName } from './activityService'
-import { pushOpportunityPatch } from '../liveLeads'
+import { pushOpportunityPatch, pushPatch } from '../liveLeads'
 import { leadFullName, listLeadRows, type LeadRow } from './leadService'
 
 export type OppRow = Opportunity & {
@@ -133,12 +133,21 @@ export function bulkPatchOppLeads(
   ids: readonly string[],
   patch: Partial<Pick<Lead, 'source' | 'subSource' | 'campaign'>>,
 ): void {
+  const leadIds = [
+    ...new Set(
+      getDb()
+        .opportunities.filter((o) => ids.includes(o.id))
+        .map((o) => o.leadId),
+    ),
+  ]
   mutate((db) => {
-    const leadIds = new Set(db.opportunities.filter((o) => ids.includes(o.id)).map((o) => o.leadId))
+    const wanted = new Set(leadIds)
     db.leads
-      .filter((l) => leadIds.has(l.id))
+      .filter((l) => wanted.has(l.id))
       .forEach((l) => Object.assign(l, patch, { sourceUpdatedAt: nowIso() }))
   })
+  // The source and campaign are the lead's, so the change is saved on the server's lead.
+  void pushPatch(leadIds, patch)
 }
 
 export function moveStage(actor: string, id: string, stage: Opportunity['stage']): void {

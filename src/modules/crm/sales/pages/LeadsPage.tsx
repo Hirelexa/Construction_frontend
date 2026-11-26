@@ -13,7 +13,15 @@ import DataListPage from '../list/DataListPage'
 import { liveProjectId, type LiveState } from '../liveLeads'
 import { listLeadRows } from '../services/leadService'
 import { useDb } from '../store'
-import { addToListAction, leadBulkActions, leadColumns, leadFilters, leadTabs } from './leadConfig'
+import {
+  addToListAction,
+  leadBulkActions,
+  leadColumns,
+  leadFilters,
+  leadTabs,
+  sourceBulkAction,
+} from './leadConfig'
+import { useSourceOptions } from '../useSourceOptions'
 
 const NO_LISTS: readonly LeadList[] = []
 
@@ -26,7 +34,8 @@ export default function LeadsPage() {
   const actions = useLeadActions()
   const { menu } = actions
   const columns = useMemo(() => leadColumns({ onCall: setCallLead, ...menu }), [menu])
-  const filters = useMemo(() => leadFilters(), [])
+  const sourceOptions = useSourceOptions()
+  const filters = useMemo(() => leadFilters(sourceOptions), [sourceOptions])
 
   // Lists live on the server only: offered when the leads are live and the role may manage lists.
   const liveState = useOutletContext<LiveState | undefined>()
@@ -36,13 +45,12 @@ export default function LeadsPage() {
     projectId ? listLists(projectId) : Promise.resolve(NO_LISTS),
   )
   const lists = loadedLists.data ?? NO_LISTS
-  const bulkActions = useMemo(
-    () =>
-      projectId && lists.length > 0
-        ? [addToListAction(projectId, lists), ...leadBulkActions]
-        : leadBulkActions,
-    [projectId, lists],
-  )
+  const bulkActions = useMemo(() => {
+    const own = leadBulkActions.map((a) =>
+      a.id === 'source' ? sourceBulkAction(sourceOptions) : a,
+    )
+    return projectId && lists.length > 0 ? [addToListAction(projectId, lists), ...own] : own
+  }, [projectId, lists, sourceOptions])
 
   return (
     <>
