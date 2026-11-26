@@ -83,7 +83,7 @@ export function InsightsTab({
           description="No word cloud yet — it builds from notes, tasks and bot conversations."
         />
         <EmptyState
-          title="AI Bot Conversation Summary"
+          title="Website Chatbot Conversation Summary"
           description="No conversation summary available."
         />
       </div>
