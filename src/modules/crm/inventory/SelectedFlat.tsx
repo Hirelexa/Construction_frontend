@@ -107,7 +107,7 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
   const money = (n: number | undefined) => (n === undefined ? '—' : inr(n))
 
   return (
-    <Card className="flex flex-col gap-3 xl:sticky xl:top-[78px]">
+    <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between">
         <div>
           <div className="text-eyebrow uppercase text-foreground-muted">Selected flat</div>

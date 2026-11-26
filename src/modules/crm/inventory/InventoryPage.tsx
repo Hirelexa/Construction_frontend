@@ -236,7 +236,8 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
           />
         </div>
 
-        <div className="flex flex-col gap-4">
+        {/* One sticky column, so the media card never slides under the selected flat. */}
+        <div className="thin-scroll flex flex-col gap-4 xl:sticky xl:top-[78px] xl:max-h-[calc(100vh-94px)] xl:overflow-y-auto">
           <SelectedFlat
             key={selected.id}
             unit={selected}
