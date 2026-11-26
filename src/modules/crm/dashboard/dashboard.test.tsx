@@ -522,7 +522,7 @@ describe('Dashboard on live data: lead conversion', () => {
     expect(stage('Enquiries')).toHaveTextContent('56')
     expect(stage('Site visits')).toHaveTextContent('16')
     expect(stage('Bookings')).toHaveTextContent('7')
-    expect(screen.getByText('Top channels · all channels')).toBeInTheDocument()
+    expect(screen.getByText('Top sources · all channels')).toBeInTheDocument()
   })
 
   it.each([
@@ -535,13 +535,13 @@ describe('Dashboard on live data: lead conversion', () => {
       mockApi(routes())
       renderAt('/dashboard')
       await loaded()
-      fireEvent.click(screen.getByRole('button', { name: /By channel/ }))
+      fireEvent.click(screen.getByRole('button', { name: /By source/ }))
       fireEvent.click(await screen.findByRole('button', { name: choice }))
       expect(await screen.findByRole('button', { name: new RegExp(choice) })).toBeInTheDocument()
       expect(stage('Enquiries')).toHaveTextContent(leads)
       expect(stage('Site visits')).toHaveTextContent(visits)
       expect(stage('Bookings')).toHaveTextContent(bookings)
-      const top = screen.getByText(/^Top channels ·/).parentElement as HTMLElement
+      const top = screen.getByText(/^Top sources ·/).parentElement as HTMLElement
       expect(
         within(top)
           .getAllByRole('link')
@@ -557,7 +557,7 @@ describe('Dashboard on live data: lead conversion', () => {
     mockApi(routes())
     renderAt('/dashboard')
     await loaded()
-    const top = within(screen.getByText(/^Top channels ·/).parentElement as HTMLElement)
+    const top = within(screen.getByText(/^Top sources ·/).parentElement as HTMLElement)
     const links = top.getAllByRole('link')
     expect(links.map((a) => a.textContent)).toEqual(['Google Ads', 'Hoardings', 'Channel partners'])
     expect(links[0]).toHaveAttribute('href', '/marketing/channels/g1')
@@ -566,13 +566,13 @@ describe('Dashboard on live data: lead conversion', () => {
     expect(top.getByText('40 enquiries · 10 site visits')).toBeInTheDocument()
   })
 
-  it('opens channel performance from the menu', async () => {
+  it('has no Open channel performance in the menu', async () => {
     mockApi(routes())
     renderAt('/dashboard')
     await loaded()
-    fireEvent.click(screen.getByRole('button', { name: /By channel/ }))
-    fireEvent.click(await screen.findByText('Open channel performance'))
-    await waitFor(() => expect(window.location.pathname).toBe('/marketing'))
+    fireEvent.click(screen.getByRole('button', { name: /By source/ }))
+    expect(await screen.findByText('All sources')).toBeInTheDocument()
+    expect(screen.queryByText('Open channel performance')).not.toBeInTheDocument()
   })
 })
 

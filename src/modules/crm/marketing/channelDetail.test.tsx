@@ -522,7 +522,7 @@ describe('Channel page', () => {
     renderAt('/marketing/channels/g1?range=quarter')
     await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
     expect(calls.some((c) => c.url.endsWith(search('quarter', '&compare=previous')))).toBe(true)
-    expect(screen.getByRole('link', { name: /All channels/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /All sources/ })).toHaveAttribute(
       'href',
       '/marketing?range=quarter',
     )
@@ -588,7 +588,7 @@ describe('Channel page', () => {
         call.url.endsWith(`${M}/summary?${query}&compare=previous&source_id=g1`),
       ),
     ).toBe(true)
-    expect(screen.getByRole('link', { name: /All channels/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /All sources/ })).toHaveAttribute(
       'href',
       `/marketing?${query}`,
     )
@@ -603,7 +603,7 @@ describe('Channel page', () => {
       [search('month', '&compare=previous')]: { body: summary([channelRow('h1', 'Hoarding')]) },
     })
     renderAt('/marketing/channels/g1')
-    expect(await screen.findByText('Channel not found')).toBeInTheDocument()
+    expect(await screen.findByText('Source not found')).toBeInTheDocument()
   })
 
   it('adds spend with this channel already chosen', async () => {

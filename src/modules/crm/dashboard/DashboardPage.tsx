@@ -51,7 +51,7 @@ import { AgingBar, CashBridge, Funnel, Skyline, StatusDonut, StatusLegend } from
 
 type Group = 'all' | ChannelGroup
 const GROUPS: { id: Group; label: string; note: string }[] = [
-  { id: 'all', label: 'All channels', note: 'all channels' },
+  { id: 'all', label: 'All sources', note: 'all sources' },
   { id: 'physical', label: 'Physical marketing', note: 'physical marketing' },
   { id: 'digital', label: 'Digital marketing', note: 'digital marketing' },
   { id: 'partners', label: 'Channel partners', note: 'channel partners' },
@@ -634,7 +634,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
                 align="right"
                 trigger={({ toggle }) => (
                   <Button className="h-[30px] px-[12px] text-caption" onClick={toggle}>
-                    {group === 'all' ? 'By channel' : picked.label}
+                    {group === 'all' ? 'By source' : picked.label}
                     <ChevronDown size={12} className="ml-1" />
                   </Button>
                 )}
@@ -652,14 +652,6 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
                         {g.label}
                       </MenuItem>
                     ))}
-                    <MenuItem
-                      onClick={() => {
-                        close()
-                        navigate(GO.marketing)
-                      }}
-                    >
-                      Open channel performance
-                    </MenuItem>
                   </>
                 )}
               </Popover>
@@ -672,7 +664,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
               </div>
               <div className="sm:border-l sm:border-line sm:pl-6">
                 <div className="mb-1 text-caption font-medium text-foreground-muted">
-                  Top channels · {picked.note}
+                  Top sources · {picked.note}
                 </div>
                 <ul className="flex flex-col">
                   {topChannels.map((c) => (
