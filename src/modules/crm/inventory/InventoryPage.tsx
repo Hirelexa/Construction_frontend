@@ -229,6 +229,7 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
             )}
           </Card>
           <ParkingCard
+            projectId={projectId}
             areas={structure.parking_areas}
             slots={slots}
             selectedId={selected.id}
@@ -246,7 +247,11 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
             rev={rev}
             reload={refresh}
           />
-          <MediaPanel projectId={projectId} towers={structure.towers} />
+          <MediaPanel
+            key={selected.id}
+            projectId={projectId}
+            unit={{ id: selected.id, number: selected.number }}
+          />
         </div>
       </div>
 

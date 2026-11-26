@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Badge, Card, Segmented } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import type { ApiArea, Slot } from './api'
+import ParkingLayout from './ParkingLayout'
 
 const SLOT_CLASS: Record<Slot['status'], string> = {
   allotted: 'bg-teal',
@@ -15,6 +16,7 @@ const SLOT_LABEL: Record<Slot['status'], string> = {
 }
 
 type Props = {
+  projectId: string
   areas: readonly ApiArea[]
   slots: readonly Slot[]
   /** The flat selected on the page: its bays are outlined. */
@@ -23,7 +25,13 @@ type Props = {
 }
 
 /** Car parking by basement: bays in two rows either side of the driveway, plus a list view. */
-export default function ParkingCard({ areas, slots, selectedId, flatsWithParking }: Props) {
+export default function ParkingCard({
+  projectId,
+  areas,
+  slots,
+  selectedId,
+  flatsWithParking,
+}: Props) {
   const [areaId, setAreaId] = useState(areas[0]?.id ?? '')
   const [view, setView] = useState<'grid' | 'list'>('grid')
   const area = areas.find((a) => a.id === areaId) ?? areas[0]
@@ -79,6 +87,7 @@ export default function ParkingCard({ areas, slots, selectedId, flatsWithParking
           </div>
         )}
       </div>
+      <ParkingLayout projectId={projectId} />
       {view === 'grid' ? (
         <div className="thin-scroll overflow-x-auto">
           <div className="min-w-[520px]">

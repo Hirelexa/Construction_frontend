@@ -1,17 +1,18 @@
 /**
  * Drawings, site layouts and the parking layout of a project, stored by the server under
- * `/projects/{id}/inventory-media`. Same limits as every project file: a PDF, PNG or JPEG of up to
- * 10 MB, served only once the virus scan has passed.
+ * `/projects/{id}/inventory-media`. A drawing belongs to one flat; a site layout and the parking
+ * layout belong to the whole project. Same limits as every project file: a PDF, PNG or JPEG of up
+ * to 10 MB, served only once the virus scan has passed.
  */
 import { authedFetch } from '@shared/auth/authedFetch'
 
 export type MediaKind = 'drawing' | 'site_layout' | 'parking_layout'
 
-export const MEDIA_KINDS: { kind: MediaKind; label: string; singular: string }[] = [
-  { kind: 'drawing', label: 'Drawings', singular: 'Drawing' },
-  { kind: 'site_layout', label: 'Site layouts', singular: 'Site layout' },
-  { kind: 'parking_layout', label: 'Parking layout', singular: 'Parking layout' },
-]
+export const KIND_LABEL: Record<MediaKind, string> = {
+  drawing: 'Drawing',
+  site_layout: 'Site layout',
+  parking_layout: 'Parking layout',
+}
 
 export const MEDIA_TYPES = ['application/pdf', 'image/png', 'image/jpeg'] as const
 export const MEDIA_MAX_BYTES = 10 * 1024 * 1024
@@ -24,8 +25,7 @@ type ApiMedia = {
   content_type: string
   size_bytes: number
   scan_status: 'pending' | 'clean' | 'infected'
-  uploaded_by: string | null
-  tower_id: string | null
+  unit_id: string | null
   created_at: string
 }
 
@@ -36,7 +36,7 @@ export type Media = {
   contentType: string
   sizeBytes: number
   scan: ApiMedia['scan_status']
-  towerId: string | null
+  unitId: string | null
   uploadedAt: string
 }
 
@@ -47,12 +47,15 @@ const toMedia = (m: ApiMedia): Media => ({
   contentType: m.content_type,
   sizeBytes: m.size_bytes,
   scan: m.scan_status,
-  towerId: m.tower_id,
+  unitId: m.unit_id,
   uploadedAt: m.created_at,
 })
 
 export const isImage = (m: Pick<Media, 'contentType'>): boolean =>
   m.contentType.startsWith('image/')
+
+export const fileSize = (b: number): string =>
+  b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`
 
 /** A reason the file cannot be uploaded, or null. Mirrors the server's limits. */
 export function mediaProblem(file: File): string | null {
@@ -63,9 +66,16 @@ export function mediaProblem(file: File): string | null {
   return null
 }
 
-export async function listMedia(projectId: string): Promise<Media[]> {
+/** The files of one kind; for drawings, those of the flat `unitId`. */
+export async function listMedia(
+  projectId: string,
+  kind: MediaKind,
+  unitId?: string,
+): Promise<Media[]> {
+  const query = new URLSearchParams({ kind, limit: '100' })
+  if (unitId) query.set('unit_id', unitId)
   const page = await authedFetch<{ items: ApiMedia[] }>(
-    `/projects/${projectId}/inventory-media?limit=100`,
+    `/projects/${projectId}/inventory-media?${query.toString()}`,
   )
   return page.items.map(toMedia)
 }
@@ -74,7 +84,7 @@ export async function listMedia(projectId: string): Promise<Media[]> {
 export async function uploadMedia(
   projectId: string,
   kind: MediaKind,
-  towerId: string,
+  unitId: string | undefined,
   files: readonly File[],
   failure: (error: unknown) => string,
 ): Promise<{ name: string; why: string }[]> {
@@ -83,7 +93,7 @@ export async function uploadMedia(
     const form = new FormData()
     form.append('file', file)
     form.append('doc_type', kind)
-    if (kind === 'drawing' && towerId) form.append('tower_id', towerId)
+    if (kind === 'drawing' && unitId) form.append('unit_id', unitId)
     try {
       await authedFetch(`/projects/${projectId}/inventory-media`, { method: 'POST', body: form })
     } catch (error) {
