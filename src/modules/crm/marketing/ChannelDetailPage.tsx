@@ -81,7 +81,7 @@ function Back({ query }: { query: string }) {
       to={`/marketing?${query}`}
       className="inline-flex items-center gap-1 text-caption text-brand"
     >
-      <ArrowLeft size={13} aria-hidden="true" /> All channels
+      <ArrowLeft size={13} aria-hidden="true" /> All sources
     </Link>
   )
 }
@@ -102,11 +102,11 @@ function Loader({ name }: { name: string }) {
     <div className="flex flex-col gap-4">
       <Back query={filterQuery} />
       {found.error ? (
-        <EmptyState title="Could not load this channel" description={errorMessage(found.error)} />
+        <EmptyState title="Could not load this source" description={errorMessage(found.error)} />
       ) : found.loading ? (
         <Card>
           <p role="status" className="text-body text-foreground-muted">
-            Loading channel…
+            Loading source…
           </p>
         </Card>
       ) : (
@@ -185,7 +185,7 @@ function ChannelView({
     return (
       <div className="flex flex-col gap-4">
         <Back query={filterQuery} />
-        <EmptyState title="Could not load this channel" description={errorMessage(channel.error)} />
+        <EmptyState title="Could not load this source" description={errorMessage(channel.error)} />
       </div>
     )
   }
@@ -194,8 +194,8 @@ function ChannelView({
       <div className="flex flex-col gap-4">
         <Back query={filterQuery} />
         <EmptyState
-          title="Channel not found"
-          description="It may belong to another project, or it was removed. Go back to see this project's channels."
+          title="Source not found"
+          description="It may belong to another project, or it was removed. Go back to see this project's sources."
         />
       </div>
     )
@@ -206,7 +206,7 @@ function ChannelView({
         <Back query={filterQuery} />
         <Card>
           <p role="status" className="text-body text-foreground-muted">
-            Loading channel…
+            Loading source…
           </p>
         </Card>
       </div>
@@ -229,7 +229,7 @@ function ChannelView({
         title={row.label}
         subtitle={
           m.leads === 0 && m.spend === 0
-            ? 'Nothing recorded for this channel in the period.'
+            ? 'Nothing recorded for this source in the period.'
             : `What ${row.label} costs, what it brings in, and whether it is worth paying for.`
         }
         actions={
@@ -257,7 +257,7 @@ function ChannelView({
                   ? 'You need the Record spend permission'
                   : row.isActive
                     ? undefined
-                    : 'This channel is switched off'
+                    : 'This source is switched off'
               }
               onClick={() => setAddSpend(true)}
             >
