@@ -210,6 +210,9 @@ export type OwnerBooking = {
   primary_customer_id: string | null
   co_owners: string[]
   agreement_value: string
+  /** The money received on the booking so far (recorded payments). */
+  amount_paid: string
+  sales_person: string | null
   kyc_status: KycStatus
 }
 
@@ -294,8 +297,11 @@ export type BookingDetail = {
 export type BookingFilters = {
   status?: BookingStatus[]
   towerId?: string[]
+  floor?: number[]
   kyc?: KycStatus[]
   loan?: LoanStatus[]
+  /** The relationship managers (CRM executives) of the bookings: extended data. */
+  crm?: string[]
   customerId?: string
   q?: string
   sort?: string
@@ -372,8 +378,10 @@ const customerParams = (f: CustomerFilters): Param[] => [
 const bookingParams = (f: BookingFilters, withSort = true): Param[] => [
   ['status', f.status],
   ['tower_id', f.towerId],
+  ['floor', f.floor?.map(String)],
   ['kyc_status', f.kyc],
   ['loan_status', f.loan],
+  ['crm_executive_id', f.crm],
   ['customer_id', f.customerId],
   ['q', f.q?.trim()],
   ['sort', withSort && f.sort !== DEFAULT_SORT ? f.sort : undefined],

@@ -99,7 +99,7 @@ function Header({ project, actions }: { project: string; actions?: ReactNode }) 
     <PageHeader
       eyebrow="Marketing"
       title="Where leads come from"
-      subtitle={`Every channel for ${project} in one place: what it costs, what it brings in, and whether it is worth paying for.`}
+      subtitle={`Every source for ${project} in one place: what it costs, what it brings in, and whether it is worth paying for.`}
       actions={actions}
     />
   )
@@ -122,7 +122,7 @@ function Loader({ name }: { name: string }) {
       ) : found.loading ? (
         <Card>
           <p role="status" className="text-body text-foreground-muted">
-            Loading channels…
+            Loading sources…
           </p>
         </Card>
       ) : (
@@ -254,7 +254,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
       ) : !summary ? (
         <Card>
           <p role="status" className="text-body text-foreground-muted">
-            Loading channels…
+            Loading sources…
           </p>
         </Card>
       ) : (
@@ -266,7 +266,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
             {best && worst ? (
               <p>
                 <strong>
-                  {best.label} is the best paid channel {period}:
+                  {best.label} is the best paid source {period}:
                 </strong>{' '}
                 {best.perLead !== null ? `${inr(best.perLead)} a lead and ` : ''}
                 {best.booked} bookings.{' '}
@@ -286,7 +286,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                 yet {period}.
               </p>
             ) : (
-              <p>Add spend to see which channels are worth paying for.</p>
+              <p>Add spend to see which sources are worth paying for.</p>
             )}
           </div>
 
@@ -317,7 +317,8 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                   <h2 className="text-heading">
                     {g.label}{' '}
                     <span className="text-caption font-normal text-foreground-muted">
-                      {inGroup.length} channels · {inGroup.reduce((n, r) => n + r.leads, 0)} leads
+                      {inGroup.length} {inGroup.length === 1 ? 'source' : 'sources'} ·
+                      {inGroup.reduce((n, r) => n + r.leads, 0)} leads
                     </span>
                   </h2>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{cards}</div>
@@ -326,7 +327,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
             })}
             {rows.some((r) => !r.key) && (
               <section aria-label="No channel" className="flex flex-col gap-3">
-                <h2 className="text-heading">No channel</h2>
+                <h2 className="text-heading">No source</h2>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {rows
                     .filter((r) => !r.key)
@@ -364,7 +365,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
             <table className="w-full min-w-[480px] text-left text-body">
               <thead>
                 <tr className="text-label uppercase text-foreground-muted">
-                  {['Channel', 'Cost per lead', 'Visit rate', 'Cost per booking', 'Verdict'].map(
+                  {['Source', 'Cost per lead', 'Visit rate', 'Cost per booking', 'Verdict'].map(
                     (h) => (
                       <th key={h} className="border-b border-line px-2 py-2 font-medium">
                         {h}

@@ -6,6 +6,7 @@ import { cn } from '@shared/utils/cn'
 import CommissionRulesPage from './CommissionRulesPage'
 import PartnerDetailPage from './PartnerDetailPage'
 import PartnerListPage from './PartnerListPage'
+import PartnersReportPage from './PartnersReportPage'
 
 const SECTIONS = [
   ['Partner list', '/partners', true],
@@ -48,6 +49,7 @@ export default function PartnersModule() {
       <Routes>
         <Route index element={<PartnerListPage />} />
         <Route path="commission-rules" element={<CommissionRulesPage />} />
+        <Route path="reports" element={<PartnersReportPage />} />
         <Route path=":partnerId" element={<PartnerDetailPage />} />
         <Route path="*" element={<Navigate to="/partners" replace />} />
       </Routes>

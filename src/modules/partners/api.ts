@@ -44,8 +44,13 @@ type ApiPartner = {
   company_name: string | null
   phone_e164: string | null
   email: string | null
+  alternate_emails: string[]
+  alternate_phones: string[]
   labels: string[]
   source_manager: Person | null
+  commission_percent: string | null
+  existing_cp_code: string | null
+  date_of_birth: string | null
   address_line: string | null
   locality: string | null
   city: string | null
@@ -54,6 +59,7 @@ type ApiPartner = {
   rera_number: string | null
   gst_number: string | null
   pan_last4: string | null
+  aadhaar_last4: string | null
   tds_percent: string
   bank: {
     bank_name: string | null
@@ -118,8 +124,14 @@ export type Partner = {
   company: string | null
   phone: string | null
   email: string | null
+  alternateEmails: string[]
+  alternatePhones: string[]
   labels: string[]
   manager: Person | null
+  /** What the partner earns by default when no commission rule of a project says otherwise. */
+  commissionPercent: string | null
+  existingCpCode: string | null
+  dateOfBirth: string | null
   address: string | null
   locality: string | null
   city: string | null
@@ -128,6 +140,7 @@ export type Partner = {
   rera: string | null
   gst: string | null
   panLast4: string | null
+  aadhaarLast4: string | null
   tdsPercent: string
   bank: { bankName: string | null; holder: string; last4: string; ifsc: string } | null
   status: PartnerStatus
@@ -181,8 +194,13 @@ const toPartner = (p: ApiPartner): Partner => ({
   company: p.company_name,
   phone: p.phone_e164,
   email: p.email,
+  alternateEmails: p.alternate_emails ?? [],
+  alternatePhones: p.alternate_phones ?? [],
   labels: p.labels,
   manager: p.source_manager,
+  commissionPercent: p.commission_percent ?? null,
+  existingCpCode: p.existing_cp_code ?? null,
+  dateOfBirth: p.date_of_birth ?? null,
   address: p.address_line,
   locality: p.locality,
   city: p.city,
@@ -191,6 +209,7 @@ const toPartner = (p: ApiPartner): Partner => ({
   rera: p.rera_number,
   gst: p.gst_number,
   panLast4: p.pan_last4,
+  aadhaarLast4: p.aadhaar_last4 ?? null,
   tdsPercent: p.tds_percent,
   bank: p.bank && {
     bankName: p.bank.bank_name,
@@ -357,8 +376,14 @@ export type PartnerPayload = {
   company_name?: string | null
   phone_e164?: string | null
   email?: string | null
+  alternate_emails?: string[]
+  alternate_phones?: string[]
   labels?: string[]
   source_manager_id?: string | null
+  commission_percent?: string | null
+  existing_cp_code?: string | null
+  date_of_birth?: string | null
+  aadhaar?: string | null
   address_line?: string | null
   locality?: string | null
   city?: string | null
@@ -374,6 +399,77 @@ export type PartnerPayload = {
     ifsc: string
     bank_name: string | null
   } | null
+}
+
+// --- the Partners Dashboard -------------------------------------------------------------------
+
+type ApiAnalyticsRow = {
+  id: string
+  partner_code: string
+  name: string
+  status: PartnerStatus
+  company_name: string | null
+  leads: number
+  site_visit_leads: number
+  booked_leads: number
+  bookings: number
+  booking_value: string
+  commission_estimate: string | null
+}
+
+export type PartnerAnalyticsRow = {
+  id: string
+  code: string
+  name: string
+  status: PartnerStatus
+  company: string | null
+  leads: number
+  siteVisits: number
+  bookings: number
+  bookingValue: number
+  /** An estimate from the commission rules; null when no rate applies. */
+  commission: number | null
+}
+
+export async function listPartnerAnalytics(
+  q: string,
+  page: number,
+  rows: number,
+): Promise<{ items: PartnerAnalyticsRow[]; total: number }> {
+  const params = new URLSearchParams({ page: String(page), rows: String(rows) })
+  if (q.trim()) params.set('q', q.trim())
+  const data = await authedFetch<{ items: ApiAnalyticsRow[]; total: number }>(
+    `/partners/analytics?${params}`,
+  )
+  return {
+    total: data.total,
+    items: data.items.map((r) => ({
+      id: r.id,
+      code: r.partner_code,
+      name: r.name,
+      status: r.status,
+      company: r.company_name,
+      leads: r.leads,
+      siteVisits: r.site_visit_leads,
+      bookings: r.bookings,
+      bookingValue: Number(r.booking_value),
+      commission: r.commission_estimate === null ? null : Number(r.commission_estimate),
+    })),
+  }
+}
+
+export async function exportPartnerAnalytics(q: string): Promise<void> {
+  const params = new URLSearchParams()
+  if (q.trim()) params.set('q', q.trim())
+  const blob = await authedFetch<Blob>(`/partners/analytics/export?${params}`, {
+    responseAs: 'blob',
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'partner-analytics.csv'
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 export async function createPartner(body: PartnerPayload): Promise<Partner> {
