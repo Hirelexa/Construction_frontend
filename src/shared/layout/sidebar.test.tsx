@@ -38,12 +38,12 @@ describe('main navigation in the top bar', () => {
     const labels = [
       'Dashboard',
       'Marketing',
-      'Campaign',
       'Partners',
       'Sales',
       'Inventory',
       'Owners',
       'Finance',
+      'Campaign',
     ]
     const links = within(nav()).getAllByRole('link')
     expect(links.map((a) => a.textContent)).toEqual(labels)

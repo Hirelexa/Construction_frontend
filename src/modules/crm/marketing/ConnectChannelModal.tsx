@@ -2,12 +2,7 @@ import { useState } from 'react'
 import { Check, Copy, KeyRound, Link2, Unplug } from 'lucide-react'
 import { Badge, Button, FormField, Input, Modal, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
-import {
-  createIntakeKey,
-  revokeIntakeKey,
-  type IntakeKeyCreated,
-  type Row,
-} from './api'
+import { createIntakeKey, revokeIntakeKey, type IntakeKeyCreated, type Row } from './api'
 import { STATE_TONE } from './ui'
 
 type CreatedKey = IntakeKeyCreated & { sourceId: string; sourceLabel: string }
@@ -98,7 +93,11 @@ export default function ConnectChannelModal({
       subtitle="Create an intake key for one channel at a time. No external providers are enabled automatically."
       onClose={close}
       className="max-w-[720px]"
-      footer={<Button onClick={close} disabled={Boolean(busy)}>Close</Button>}
+      footer={
+        <Button onClick={close} disabled={Boolean(busy)}>
+          Close
+        </Button>
+      }
     >
       <div className="flex flex-col gap-4">
         <p className="rounded-card border border-line bg-canvas px-4 py-3 text-caption text-foreground-muted">
@@ -108,7 +107,10 @@ export default function ConnectChannelModal({
         </p>
 
         {error && (
-          <p role="alert" className="rounded-card border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger">
+          <p
+            role="alert"
+            className="rounded-card border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger"
+          >
             {error}
           </p>
         )}
@@ -133,11 +135,7 @@ export default function ConnectChannelModal({
               <Button onClick={() => void copyKey()}>
                 <Copy size={14} className="mr-2" /> Copy key
               </Button>
-              <Button
-                variant="danger"
-                disabled={busy !== null}
-                onClick={() => void revoke()}
-              >
+              <Button variant="danger" disabled={busy !== null} onClick={() => void revoke()}>
                 <Unplug size={14} className="mr-2" /> Revoke key
               </Button>
             </div>
@@ -152,7 +150,10 @@ export default function ConnectChannelModal({
         <div className="flex items-center justify-between">
           <h3 className="text-subheading">Digital lead channels</h3>
           <span className="text-caption text-foreground-muted">
-            {channels.filter((row) => row.state === 'Connected' || row.key === created?.sourceId).length}{' '}
+            {
+              channels.filter((row) => row.state === 'Connected' || row.key === created?.sourceId)
+                .length
+            }{' '}
             connected
           </span>
         </div>
@@ -173,13 +174,13 @@ export default function ConnectChannelModal({
                       <Link2 size={16} className="text-foreground-muted" aria-hidden="true" />
                       <span className="text-subheading">{row.label}</span>
                     </div>
-                    <Badge
-                      tone={isConnected ? (STATE_TONE.Connected ?? 'success') : 'neutral'}
-                    >
+                    <Badge tone={isConnected ? (STATE_TONE.Connected ?? 'success') : 'neutral'}>
                       {isConnected ? (
-                        <><Check size={12} className="mr-1" /> Connected</>
+                        <>
+                          <Check size={12} className="mr-1" /> Connected
+                        </>
                       ) : (
-                        row.state ?? 'Not connected'
+                        (row.state ?? 'Not connected')
                       )}
                     </Badge>
                   </div>

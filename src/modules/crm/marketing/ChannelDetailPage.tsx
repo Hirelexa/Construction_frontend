@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Download, Plus } from 'lucide-react'
+import { ArrowLeft, Download, Image as ImageIcon, Plus } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
@@ -17,7 +17,6 @@ import {
   rangeDates,
   parseDateRange,
   type MarketingDateRange,
-  type Breakdown,
   type ChannelDetail,
   type RangeKey,
   type SpendFilter,
@@ -25,6 +24,7 @@ import {
 } from './api'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import AiCallLauncher from './AiCallLauncher'
+import AssetsLibrary from './AssetsLibrary'
 import ChannelLeads from './ChannelLeads'
 import DateRangeFilter from './DateRangeFilter'
 import { GROUPS, kindOfRow } from './groups'
@@ -65,45 +65,6 @@ function Stat({
         {value}
       </div>
       <div className="min-h-[16px] text-caption text-foreground-muted">{note}</div>
-    </Card>
-  )
-}
-
-const money = (value: number | null): string => (value === null ? '—' : inr(value))
-
-function Campaigns({ rows }: { rows: Breakdown[] }) {
-  return (
-    <Card>
-      <div className="text-eyebrow uppercase text-foreground-muted">Campaigns</div>
-      <h2 className="text-heading">What each campaign brought</h2>
-      {rows.length === 0 ? (
-        <p className="mt-3 text-body text-foreground-muted">No campaigns in this range.</p>
-      ) : (
-        <div className="thin-scroll mt-3 overflow-x-auto">
-          <table className="w-full min-w-[420px] text-left text-body">
-            <thead>
-              <tr className="text-label uppercase text-foreground-muted">
-                {['Campaign', 'Leads', 'Spend', 'Per lead', 'Bookings'].map((h) => (
-                  <th key={h} className="border-b border-line px-2 py-2 font-medium">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c) => (
-                <tr key={c.key || 'none'} className="border-b border-line">
-                  <td className="px-2 py-2 font-semibold">{c.label}</td>
-                  <td className="px-2 py-2">{c.metrics.leads}</td>
-                  <td className="px-2 py-2">{c.metrics.spend ? inr(c.metrics.spend) : '—'}</td>
-                  <td className="px-2 py-2">{money(c.metrics.perLead)}</td>
-                  <td className="px-2 py-2">{c.metrics.booked}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </Card>
   )
 }
@@ -173,6 +134,8 @@ function ChannelView({
   const [, setParams] = useSearchParams()
   const toast = useToast()
   const canSpend = useCan('marketing:spend')
+  const canManageAssets = useCan('marketing:campaign')
+  const [assetsOpen, setAssetsOpen] = useState(false)
   const [range, setRange] = useState<RangeKey>(initialRange)
   const [customRange, setCustomRange] = useState<MarketingDateRange | null>(initialCustomRange)
   const [addSpend, setAddSpend] = useState(false)
@@ -283,6 +246,9 @@ function ChannelView({
               onApply={applyCustomRange}
               onPreset={applyPreset}
             />
+            <Button onClick={() => setAssetsOpen(true)}>
+              <ImageIcon size={14} className="mr-2" /> Assets
+            </Button>
             <Button
               variant="primary"
               disabled={!canSpend || !row.isActive}
@@ -315,34 +281,36 @@ function ChannelView({
 
       <section aria-label="Numbers" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Stat
-          label="Leads"
-          value={String(m.leads)}
-          note={versus(m.leads, previous?.leads, period)}
-        />
-        <Stat
-          label="Spend"
+          label="Total spend"
           value={m.spend ? inr(m.spend) : '—'}
           note={versus(m.spend, previous?.spend, period, true)}
         />
         <Stat
-          label="Per lead"
-          value={row.noLeadsYet ? 'No leads yet' : money(m.perLead)}
-          danger={row.noLeadsYet}
+          label="Leads generated"
+          value={String(m.leads)}
+          note={versus(m.leads, previous?.leads, period)}
         />
         <Stat
-          label="Bookings"
+          label="Bookings made"
           value={String(m.booked)}
           note={versus(m.booked, previous?.booked, period)}
         />
-        <Stat label="Per booking" value={money(m.perBooking)} />
+        {m.roi !== undefined && (
+          <Stat
+            label="ROI"
+            value={m.roi === null ? '—' : `${Math.round(m.roi * 100)}%`}
+            note={
+              m.bookingValue ? `${inr(m.bookingValue)} booked on ${inr(m.spend)} spent` : undefined
+            }
+            danger={m.roi !== null && m.roi < 0}
+          />
+        )}
         <Stat
           label="Visit rate"
           value={m.visitRate === null ? '—' : `${Math.round(m.visitRate * 100)}%`}
           note={`${m.visits} site ${m.visits === 1 ? 'visit' : 'visits'}`}
         />
       </section>
-
-      <Campaigns rows={detail.campaigns} />
 
       <div className="grid gap-4">
         <Card>
@@ -402,6 +370,14 @@ function ChannelView({
         projectId={projectId}
         onClose={() => setVoiding(null)}
         onDone={refresh}
+      />
+      <AssetsLibrary
+        open={assetsOpen}
+        projectId={projectId}
+        sourceId={sourceId}
+        channelName={row.label}
+        canManage={canManageAssets}
+        onClose={() => setAssetsOpen(false)}
       />
     </div>
   )

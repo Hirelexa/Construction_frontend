@@ -22,11 +22,16 @@ function sizeLabel(size: number): string {
 export default function AssetsLibrary({
   open,
   projectId,
+  sourceId,
+  channelName,
   canManage,
   onClose,
 }: {
   open: boolean
   projectId: string
+  /** The channel whose assets these are. Without it the whole project's library is shown. */
+  sourceId?: string
+  channelName?: string
   canManage: boolean
   onClose: () => void
 }) {
@@ -44,12 +49,12 @@ export default function AssetsLibrary({
   const [selected, setSelected] = useState<File | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
-  const pageKey = `${projectId}:${refresh}`
+  const pageKey = `${projectId}:${sourceId ?? ''}:${refresh}`
 
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    loadAssets(projectId, 0, PAGE_SIZE)
+    loadAssets(projectId, 0, PAGE_SIZE, sourceId)
       .then((page) => {
         if (!cancelled) {
           setPage({ key: pageKey, projectId, items: page.items, total: page.total })
@@ -69,7 +74,7 @@ export default function AssetsLibrary({
     return () => {
       cancelled = true
     }
-  }, [open, pageKey, projectId])
+  }, [open, pageKey, projectId, sourceId])
 
   const assets = page?.projectId === projectId ? page.items : []
   const total = page?.projectId === projectId ? page.total : 0
@@ -102,7 +107,7 @@ export default function AssetsLibrary({
     setBusy(true)
     setActionError(null)
     try {
-      await uploadAsset(projectId, selected)
+      await uploadAsset(projectId, selected, sourceId)
       setSelected(null)
       setRefresh((value) => value + 1)
       toast('Asset uploaded.')
@@ -117,7 +122,7 @@ export default function AssetsLibrary({
     setLoadingMore(true)
     setActionError(null)
     try {
-      const next = await loadAssets(projectId, assets.length, PAGE_SIZE)
+      const next = await loadAssets(projectId, assets.length, PAGE_SIZE, sourceId)
       setPage({ key: pageKey, projectId, items: [...assets, ...next.items], total: next.total })
     } catch (cause) {
       setActionError(errorMessage(cause))
@@ -154,10 +159,18 @@ export default function AssetsLibrary({
     <Modal
       open={open}
       title="Marketing assets"
-      subtitle="Project brochures and digital images."
+      subtitle={
+        channelName
+          ? `Brochures and images for ${channelName}.`
+          : 'Project brochures and digital images.'
+      }
       onClose={close}
       className="max-w-[720px]"
-      footer={<Button onClick={close} disabled={busy}>Close</Button>}
+      footer={
+        <Button onClick={close} disabled={busy}>
+          Close
+        </Button>
+      }
     >
       <div className="flex flex-col gap-4">
         {canManage ? (
@@ -186,21 +199,30 @@ export default function AssetsLibrary({
         )}
 
         <div className="flex items-center justify-between">
-          <h3 className="text-subheading">Project library</h3>
+          <h3 className="text-subheading">
+            {channelName ? `${channelName} library` : 'Project library'}
+          </h3>
           <span className="text-caption text-foreground-muted">{total} assets</span>
         </div>
 
         {error && (
-          <p role="alert" className="rounded-card border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger">
+          <p
+            role="alert"
+            className="rounded-card border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger"
+          >
             {error}
           </p>
         )}
 
         {loading && assets.length === 0 ? (
-          <p role="status" className="text-body text-foreground-muted">Loading assets…</p>
+          <p role="status" className="text-body text-foreground-muted">
+            Loading assets…
+          </p>
         ) : assets.length === 0 ? (
           <p className="rounded-card border border-line px-4 py-5 text-center text-body text-foreground-muted">
-            No marketing assets have been uploaded for this project.
+            {channelName
+              ? `No assets have been uploaded for ${channelName}.`
+              : 'No marketing assets have been uploaded for this project.'}
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -234,7 +256,9 @@ export default function AssetsLibrary({
                       (removing === asset.id ? (
                         <>
                           <span className="text-caption text-foreground-muted">Remove?</span>
-                          <Button disabled={busy} onClick={() => setRemoving(null)}>Keep</Button>
+                          <Button disabled={busy} onClick={() => setRemoving(null)}>
+                            Keep
+                          </Button>
                           <Button
                             variant="danger"
                             disabled={busy}

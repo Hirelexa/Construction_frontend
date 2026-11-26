@@ -48,6 +48,8 @@ const GOOGLE = {
   cost_per_lead: '2500.00',
   cost_per_booking: '15000.00',
   visit_rate: '0.2500',
+  booking_value: '120000.00',
+  roi: '3.0000',
 }
 const summary = (rows: unknown[], extra: Record<string, unknown> = {}) => ({
   date_from: '2026-11-01',
@@ -176,18 +178,6 @@ function routes(range: 'month' | 'quarter' = 'month') {
         previous: metrics({ leads: 9, spend: '24000.00', booked_leads: 1 }),
       }),
     },
-    [search(range, '&group_by=campaign')]: {
-      body: summary([
-        {
-          ...channelRow('search', 'Search', {
-            leads: 10,
-            spend: '25000.00',
-            cost_per_lead: '2500.00',
-          }),
-        },
-        { ...channelRow('', 'No campaign', { leads: 2 }), key: null },
-      ]),
-    },
     [`${M}/spend?from=${from}&to=${to}&source_id=g1&limit=10`]: {
       body: { items: [spendEntry], next_cursor: null, total_amount: '20000.00', entry_count: 1 },
     },
@@ -208,7 +198,6 @@ function aiChannelRoutes() {
     [aiSummary('&compare=previous')]: {
       body: summary([channelRow('ai1', 'AI calling', { leads: 3 })]),
     },
-    [aiSummary('&group_by=campaign')]: { body: summary([]) },
     [`${M}/spend?from=${from}&to=${to}&source_id=ai1&limit=10`]: {
       body: { items: [], next_cursor: null, total_amount: '0.00', entry_count: 0 },
     },
@@ -391,17 +380,25 @@ describe('Channel page', () => {
     expect(window.location.pathname).toBe('/marketing/channels/g1')
   })
 
-  it("shows the channel's numbers, campaigns and spend, and no funnel or trend", async () => {
+  it("shows the channel's numbers and spend, and no funnel, trend or campaign table", async () => {
     mockApi(routes())
     renderAt('/marketing/channels/g1')
     expect(await screen.findByRole('heading', { level: 1, name: 'Google Ads' })).toBeInTheDocument()
 
     const numbers = screen.getByRole('region', { name: 'Numbers' })
+    expect(within(numbers).getByText('Total spend')).toBeInTheDocument()
+    expect(within(numbers).getByText('Leads generated')).toBeInTheDocument()
+    expect(within(numbers).getByText('Bookings made')).toBeInTheDocument()
     expect(within(numbers).getByText('12')).toBeInTheDocument() // leads
     expect(within(numbers).getByText('₹30,000')).toBeInTheDocument()
-    expect(within(numbers).getByText('₹2,500')).toBeInTheDocument() // per lead
-    expect(within(numbers).getByText('₹15,000')).toBeInTheDocument() // per booking
+    expect(within(numbers).getByText('300%')).toBeInTheDocument() // ROI
+    expect(within(numbers).getByText('₹1,20,000 booked on ₹30,000 spent')).toBeInTheDocument()
     expect(within(numbers).getByText('25%')).toBeInTheDocument() // visit rate
+    // Cost per lead and per booking are no longer shown.
+    expect(within(numbers).queryByText('Per lead')).not.toBeInTheDocument()
+    expect(within(numbers).queryByText('Per booking')).not.toBeInTheDocument()
+    expect(within(numbers).queryByText('₹2,500')).not.toBeInTheDocument()
+    expect(within(numbers).queryByText('₹15,000')).not.toBeInTheDocument()
     expect(within(numbers).getByText('+3 vs last month')).toBeInTheDocument()
     expect(within(numbers).getByText('+₹6,000 vs last month')).toBeInTheDocument()
 
@@ -409,9 +406,8 @@ describe('Channel page', () => {
     expect(screen.queryByText('From lead to booking')).not.toBeInTheDocument()
     expect(screen.queryByText('Last six months')).not.toBeInTheDocument()
 
-    const campaigns = screen.getByText('What each campaign brought').parentElement!
-    expect(within(campaigns).getByText('Search')).toBeInTheDocument()
-    expect(within(campaigns).getByText('No campaign')).toBeInTheDocument()
+    // The per-campaign table is gone too.
+    expect(screen.queryByText('What each campaign brought')).not.toBeInTheDocument()
 
     expect(await screen.findByText('November burst')).toBeInTheDocument()
     expect(screen.getByText('₹20,000')).toBeInTheDocument()
@@ -581,9 +577,6 @@ describe('Channel page', () => {
       [`${M}/summary?${query}&compare=previous&source_id=g1`]: {
         body: summary([channelRow('g1', 'Google Ads', GOOGLE)], { date_from: from, date_to: to }),
       },
-      [`${M}/summary?${query}&group_by=campaign&source_id=g1`]: {
-        body: summary([], { date_from: from, date_to: to }),
-      },
       [`${M}/spend?${query}&source_id=g1&limit=10`]: {
         body: { items: [], next_cursor: null, total_amount: '0.00', entry_count: 0 },
       },
@@ -620,6 +613,84 @@ describe('Channel page', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add spend/ }))
     const drawer = await screen.findByRole('dialog', { name: 'Add spend' })
     expect(within(drawer).getByLabelText('Channel')).toHaveValue('g1')
+  })
+
+  it("opens this channel's own assets, read-only without the asset permission", async () => {
+    const { calls } = mockApi({
+      ...routes(),
+      [`${M}/assets?offset=0&limit=50&source_id=g1`]: { body: { items: [], total: 0 } },
+    })
+    renderAt('/marketing/channels/g1')
+    await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
+    fireEvent.click(screen.getByRole('button', { name: 'Assets' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Marketing assets' })
+    expect(within(dialog).getByText('Brochures and images for Google Ads.')).toBeInTheDocument()
+    expect(
+      await within(dialog).findByText('No assets have been uploaded for Google Ads.'),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByText(/Manage marketing assets permission/)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Upload asset' })).not.toBeInTheDocument()
+    // Only this channel's assets were asked for.
+    expect(calls.some((c) => c.url.endsWith(`${M}/assets?offset=0&limit=50&source_id=g1`))).toBe(
+      true,
+    )
+  })
+
+  it('uploads and removes an asset under this channel', async () => {
+    startSession(
+      {
+        id: 'u1',
+        name: 'Praveena K',
+        email: 'praveena@example.com',
+        roleLabel: 'Marketing',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: ['marketing:view', 'marketing:spend', 'marketing:campaign'],
+      },
+      'test-access-token',
+      900,
+    )
+    let uploaded = false
+    let removed = false
+    const asset = {
+      id: 'asset-1',
+      source_id: 'g1',
+      file_name: 'brochure.pdf',
+      content_type: 'application/pdf',
+      size_bytes: 8,
+      created_at: '2026-11-18T00:00:00Z',
+    }
+    const { calls } = mockApi({
+      ...routes(),
+      [`${M}/assets?offset=0&limit=50&source_id=g1`]: () => ({
+        body: { items: uploaded && !removed ? [asset] : [], total: uploaded && !removed ? 1 : 0 },
+      }),
+      [`${M}/assets?source_id=g1`]: (init) => {
+        uploaded = true
+        expect(init.method).toBe('POST')
+        return { body: asset }
+      },
+      [`${M}/assets/asset-1`]: () => {
+        removed = true
+        return { status: 204 }
+      },
+    })
+    renderAt('/marketing/channels/g1')
+    await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
+    fireEvent.click(screen.getByRole('button', { name: 'Assets' }))
+    await screen.findByRole('dialog', { name: 'Marketing assets' })
+    const file = new File(['brochure'], 'brochure.pdf', { type: 'application/pdf' })
+    fireEvent.change(screen.getByTestId('file-input'), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Upload asset' }))
+
+    expect(await screen.findByRole('button', { name: 'Download brochure.pdf' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove brochure.pdf' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(removed).toBe(true))
+    expect(
+      calls.filter((c) => c.url.endsWith(`${M}/assets?source_id=g1`) && c.init.method === 'POST'),
+    ).toHaveLength(1)
+    expect(calls.filter((c) => c.url.endsWith(`${M}/assets/asset-1`))).toHaveLength(1)
   })
 
   it('does not let someone without the permission add spend', async () => {

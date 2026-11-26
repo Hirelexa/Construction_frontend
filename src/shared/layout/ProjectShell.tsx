@@ -108,13 +108,13 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                       'nav-link flex items-center gap-2 rounded-full py-[6px] pl-[10px] text-body whitespace-nowrap transition-colors duration-150',
                       on
                         ? 'bg-surface pr-4 font-semibold text-foreground-ink shadow-[0_6px_16px_-8px_rgb(0_0_0/0.4)] ring-1 ring-brand/25'
-                        : 'pr-[10px] font-medium text-foreground-body hover:bg-white hover:text-foreground-ink max-lg:pr-4 2xl:pr-4',
+                        : 'pr-[10px] font-medium text-foreground-body hover:bg-white hover:text-foreground-ink max-lg:pr-4',
                     )}
                   >
                     <NavIcon3D id={item.id} />
                     {/* On a laptop-width screen only the open page shows its name, so the whole
                         row fits; the others keep theirs for screen readers and as a tooltip. */}
-                    <span className={on ? undefined : 'sr-only max-lg:not-sr-only 2xl:not-sr-only'}>
+                    <span className={on ? undefined : 'sr-only max-lg:not-sr-only'}>
                       {item.label}
                     </span>
                     {on && (

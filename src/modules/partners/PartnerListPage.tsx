@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Download, MoreHorizontal, Plus, Search, Users } from 'lucide-react'
+import { BarChart3, Download, MoreHorizontal, Plus, Search, Users } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useSession } from '@shared/auth/session'
@@ -343,6 +343,9 @@ export default function PartnerListPage() {
         subtitle="Channel partners and brokers who bring buyers. Partners belong to the organization and are empanelled per project."
         actions={
           <>
+            <Button onClick={() => navigate('/partners/reports')}>
+              <BarChart3 size={14} className="mr-2" /> View reports
+            </Button>
             <Button disabled={downloading || total === 0} onClick={() => void download()}>
               <Download size={14} className="mr-2" /> {downloading ? 'Downloading…' : 'Download'}
             </Button>

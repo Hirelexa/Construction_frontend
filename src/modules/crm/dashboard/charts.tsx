@@ -590,8 +590,12 @@ export function CashBridge({
   const H = 150
   const base = 118
   const top = 22
-  const max = Math.max(invested + inflow, cash, 1)
-  const y = (v: number) => base - (v / max) * (base - top)
+  // The scale runs from the lowest point reached (below zero when more went out than came in)
+  // to the highest, so a negative amount hangs below the zero line instead of off the chart.
+  const high = Math.max(invested + inflow, cash, 1)
+  const low = Math.min(0, cash, invested + inflow - outflow)
+  const y = (v: number) => top + ((high - v) / (high - low)) * (base - top)
+  const zero = y(0)
   const bars = [
     {
       label: 'Invested',
@@ -638,11 +642,12 @@ export function CashBridge({
         aria-label={`Invested ${fmt(invested)}, plus inflow ${fmt(inflow)}, minus outflow ${fmt(outflow)}, equals cash ${fmt(cash)}`}
         className="h-auto w-full overflow-visible"
       >
-        <line x1="0" x2={W} y1={base} y2={base} stroke="var(--color-line-input)" />
+        <line x1="0" x2={W} y1={zero} y2={zero} stroke="var(--color-line-input)" />
         {bars.map((b, i) => {
           const cx = slot * i + slot / 2
-          const y1 = y(b.to)
-          const y0 = y(b.from)
+          // A bar spans from one value to the other, whichever is higher on the chart.
+          const y1 = Math.min(y(b.to), y(b.from))
+          const y0 = Math.max(y(b.to), y(b.from))
           return (
             <g key={b.label}>
               {i < bars.length - 1 && (

@@ -1,16 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Download, Image as ImageIcon, Link2, Plus, Sparkles } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  Card,
-  Chip,
-  EmptyState,
-  PageHeader,
-  ProgressBar,
-  useToast,
-} from '@shared/components'
+import { Download, Link2, Plus, Sparkles, UserPlus } from 'lucide-react'
+import { Badge, Button, Card, Chip, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
@@ -24,7 +15,6 @@ import {
   loadSummary,
   parseDateRange,
   rangeDates,
-  type MarketingDateRange,
   type RangeKey,
   type Row,
   type SpendFilter,
@@ -32,14 +22,23 @@ import {
 } from './api'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import { GROUPS, kindOfRow } from './groups'
-import AssetsLibrary from './AssetsLibrary'
+import { PartnerFormDrawer } from '@modules/partners'
 import ChannelChart from './ChannelChart'
+import ChannelPartnersBoard from './ChannelPartnersBoard'
 import ConnectChannelModal from './ConnectChannelModal'
-import DateRangeFilter from './DateRangeFilter'
 import SpendEntries from './SpendEntries'
 import { STATE_TONE } from './ui'
 
-function ChannelCard({ s, max, filterQuery }: { s: Row; max: number; filterQuery: string }) {
+function ChannelCard({
+  s,
+  filterQuery,
+  onConnect,
+}: {
+  s: Row
+  filterQuery: string
+  /** Given for a digital channel that can be connected: its card then has a Connect button. */
+  onConnect?: (row: Row) => void
+}) {
   return (
     <Card
       className={cn(
@@ -63,29 +62,33 @@ function ChannelCard({ s, max, filterQuery }: { s: Row; max: number; filterQuery
         </h3>
         {s.state && <Badge tone={STATE_TONE[s.state] ?? 'neutral'}>{s.state}</Badge>}
       </div>
-      <div>
-        <span className="text-[28px] leading-[32px] font-semibold">{s.leads}</span>{' '}
-        <span className="text-caption text-foreground-muted">leads</span>
-      </div>
-      <ProgressBar value={max ? (s.leads / max) * 100 : 0} label={`${s.label} leads`} />
-      <div className="mt-1 grid grid-cols-3 gap-1 text-[11.5px]">
-        <div>
-          <div className="text-foreground-muted">Spend</div>
-          <div className="text-subheading">{s.spend ? inr(s.spend) : '—'}</div>
-        </div>
-        <div>
-          <div className="text-foreground-muted">Per lead</div>
-          <div className={cn('text-subheading', s.noLeadsYet && 'text-danger')}>
-            {s.noLeadsYet ? 'No leads yet' : s.perLead !== null ? inr(s.perLead) : '—'}
+      <div className="mt-1 grid grid-cols-3 gap-2">
+        <div className="min-w-0">
+          <div className="text-caption text-foreground-muted">Spend</div>
+          <div className="truncate text-[20px] leading-[26px] font-semibold">
+            {s.spend ? inr(s.spend) : '—'}
           </div>
         </div>
-        <div>
-          <div className="text-foreground-muted">Bookings</div>
-          <div className="text-subheading">{s.booked}</div>
+        <div className="min-w-0">
+          <div className="text-caption text-foreground-muted">Leads generated</div>
+          <div className="text-[20px] leading-[26px] font-semibold">{s.leads}</div>
+        </div>
+        <div className="min-w-0">
+          <div className="text-caption text-foreground-muted">Bookings made</div>
+          <div className="text-[20px] leading-[26px] font-semibold">{s.booked}</div>
         </div>
       </div>
+      {s.noLeadsYet && <p className="text-caption text-danger">No leads yet</p>}
       {s.lowVolume && s.leads > 0 && (
         <p className="text-caption text-foreground-muted">Few leads so far: too early to judge.</p>
+      )}
+      {onConnect && (
+        <div className="mt-auto flex justify-end pt-1">
+          {/* Above the card's link, which covers the whole card. */}
+          <Button className="relative z-10" onClick={() => onConnect(s)}>
+            <Link2 size={14} className="mr-2" /> Connect
+          </Button>
+        </div>
       )}
     </Card>
   )
@@ -96,7 +99,7 @@ function Header({ project, actions }: { project: string; actions?: ReactNode }) 
     <PageHeader
       eyebrow="Marketing"
       title="Where leads come from"
-      subtitle={`Every channel for ${project} in one place: what it costs, what it brings in, and whether it is worth paying for.`}
+      subtitle={`Every source for ${project} in one place: what it costs, what it brings in, and whether it is worth paying for.`}
       actions={actions}
     />
   )
@@ -119,7 +122,7 @@ function Loader({ name }: { name: string }) {
       ) : found.loading ? (
         <Card>
           <p role="status" className="text-body text-foreground-muted">
-            Loading channels…
+            Loading sources…
           </p>
         </Card>
       ) : (
@@ -135,21 +138,20 @@ function Loader({ name }: { name: string }) {
 function MarketingView({ projectId, name }: { projectId: string; name: string }) {
   const toast = useToast()
   const canSpend = useCan('marketing:spend')
-  const canManageAssets = useCan('marketing:campaign')
   const canConnectMarketing = useCan('marketing:connect')
   const canManageLeadSources = useCan('sales:sources')
   const canConnect = canConnectMarketing || canManageLeadSources
-  const [params, setParams] = useSearchParams()
-  const [range, setRange] = useState<RangeKey>(
-    params.get('range') === 'quarter' ? 'quarter' : 'month',
-  )
-  const [customRange, setCustomRange] = useState<MarketingDateRange | null>(() =>
-    parseDateRange(params.get('from'), params.get('to')),
-  )
+  const canManagePartners = useCan('partners:manage')
+  const [params] = useSearchParams()
+  // The page shows this month. A link that carries another period (the channel pages' Back link
+  // does) is still honoured, but there is no date control on this page.
+  const range: RangeKey = params.get('range') === 'quarter' ? 'quarter' : 'month'
+  const customRange = parseDateRange(params.get('from'), params.get('to'))
   const [spendFilter, setSpendFilter] = useState<string>('all')
   const [addSpend, setAddSpend] = useState(false)
-  const [assetsOpen, setAssetsOpen] = useState(false)
-  const [connectOpen, setConnectOpen] = useState(false)
+  const [connecting, setConnecting] = useState<Row | null>(null)
+  const [addingPartner, setAddingPartner] = useState(false)
+  const [partnersRev, setPartnersRev] = useState(0)
   const [voiding, setVoiding] = useState<SpendItem | null>(null)
   const [rev, setRev] = useState(0)
   const refresh = () => setRev((r) => r + 1)
@@ -191,8 +193,20 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
       ),
     [summary],
   )
+  // The cards. A channel that is not connected yet and has no numbers is hidden, unless the person
+  // may connect channels: its card is where they do it.
+  const cardRows = useMemo(
+    () =>
+      (summary?.rows ?? []).filter(
+        (r) =>
+          r.state !== 'Not connected' ||
+          r.leads > 0 ||
+          r.spend > 0 ||
+          (canConnect && r.isActive === true),
+      ),
+    [summary, canConnect],
+  )
   const byKey = useMemo(() => new Map(rows.map((r) => [r.key, r])), [rows])
-  const max = Math.max(1, ...rows.map((r) => r.leads))
   const best = summary?.best ? byKey.get(summary.best) : undefined
   const worst = summary?.worst ? byKey.get(summary.worst) : undefined
   const ranked = useMemo(
@@ -218,42 +232,17 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
   const filterQuery = customRange
     ? new URLSearchParams({ from, to }).toString()
     : new URLSearchParams({ range }).toString()
-  const applyPreset = (next: RangeKey) => {
-    setRange(next)
-    setCustomRange(null)
-    setParams({ range: next }, { replace: true })
-  }
-  const applyCustomRange = (next: MarketingDateRange) => {
-    setCustomRange(next)
-    setParams({ from: next.from, to: next.to }, { replace: true })
-  }
 
   return (
     <div className="flex flex-col gap-4">
       <Header
         project={name}
         actions={
-          <>
-            <DateRangeFilter
-              value={selectedRange}
-              onApply={applyCustomRange}
-              onPreset={applyPreset}
-            />
-            <Button onClick={() => setAssetsOpen(true)}>
-              <ImageIcon size={14} className="mr-2" /> Assets
+          canManagePartners ? (
+            <Button variant="primary" onClick={() => setAddingPartner(true)}>
+              <UserPlus size={14} className="mr-2" /> Add channel partner
             </Button>
-            <Button onClick={() => setConnectOpen(true)}>
-              <Link2 size={14} className="mr-2" /> Connect channel
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!canSpend || channels.length === 0}
-              title={canSpend ? undefined : 'You need the Record spend permission'}
-              onClick={() => setAddSpend(true)}
-            >
-              <Plus size={14} className="mr-2" /> Add spend
-            </Button>
-          </>
+          ) : undefined
         }
       />
 
@@ -265,7 +254,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
       ) : !summary ? (
         <Card>
           <p role="status" className="text-body text-foreground-muted">
-            Loading channels…
+            Loading sources…
           </p>
         </Card>
       ) : (
@@ -277,7 +266,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
             {best && worst ? (
               <p>
                 <strong>
-                  {best.label} is the best paid channel {period}:
+                  {best.label} is the best paid source {period}:
                 </strong>{' '}
                 {best.perLead !== null ? `${inr(best.perLead)} a lead and ` : ''}
                 {best.booked} bookings.{' '}
@@ -297,38 +286,53 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                 yet {period}.
               </p>
             ) : (
-              <p>Add spend to see which channels are worth paying for.</p>
+              <p>Add spend to see which sources are worth paying for.</p>
             )}
           </div>
 
           <section className="flex flex-col gap-5" aria-label="Channels">
             {GROUPS.map((g) => {
-              const inGroup = rows.filter((r) => r.key && kindOfRow(r) === g.kind)
+              const inGroup = cardRows.filter((r) => r.key && kindOfRow(r) === g.kind)
+              const cards = inGroup.map((s) => (
+                <ChannelCard
+                  key={s.key}
+                  s={s}
+                  filterQuery={filterQuery}
+                  onConnect={
+                    canConnect && s.kind === 'digital' && s.isActive && s.state !== 'Connected'
+                      ? setConnecting
+                      : undefined
+                  }
+                />
+              ))
+              // Channel partners are a board of their own: the source's card and the partners.
+              if (g.kind === 'partners') {
+                return (
+                  <ChannelPartnersBoard key={g.kind} reloadKey={partnersRev} sourceCards={cards} />
+                )
+              }
               if (inGroup.length === 0) return null
               return (
                 <section key={g.kind} aria-label={g.label} className="flex flex-col gap-3">
                   <h2 className="text-heading">
                     {g.label}{' '}
                     <span className="text-caption font-normal text-foreground-muted">
-                      {inGroup.length} channels · {inGroup.reduce((n, r) => n + r.leads, 0)} leads
+                      {inGroup.length} {inGroup.length === 1 ? 'source' : 'sources'} ·
+                      {inGroup.reduce((n, r) => n + r.leads, 0)} leads
                     </span>
                   </h2>
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    {inGroup.map((s) => (
-                      <ChannelCard key={s.key} s={s} max={max} filterQuery={filterQuery} />
-                    ))}
-                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{cards}</div>
                 </section>
               )
             })}
             {rows.some((r) => !r.key) && (
               <section aria-label="No channel" className="flex flex-col gap-3">
-                <h2 className="text-heading">No channel</h2>
+                <h2 className="text-heading">No source</h2>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {rows
                     .filter((r) => !r.key)
                     .map((s) => (
-                      <ChannelCard key="none" s={s} max={max} filterQuery={filterQuery} />
+                      <ChannelCard key="none" s={s} filterQuery={filterQuery} />
                     ))}
                 </div>
               </section>
@@ -361,7 +365,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
             <table className="w-full min-w-[480px] text-left text-body">
               <thead>
                 <tr className="text-label uppercase text-foreground-muted">
-                  {['Channel', 'Cost per lead', 'Visit rate', 'Cost per booking', 'Verdict'].map(
+                  {['Source', 'Cost per lead', 'Visit rate', 'Cost per booking', 'Verdict'].map(
                     (h) => (
                       <th key={h} className="border-b border-line px-2 py-2 font-medium">
                         {h}
@@ -483,19 +487,23 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         onClose={() => setVoiding(null)}
         onDone={refresh}
       />
-      <AssetsLibrary
-        open={assetsOpen}
-        projectId={projectId}
-        canManage={canManageAssets}
-        onClose={() => setAssetsOpen(false)}
-      />
       <ConnectChannelModal
-        open={connectOpen}
+        open={connecting !== null}
         projectId={projectId}
-        rows={summary?.rows ?? []}
+        rows={connecting ? [connecting] : []}
         canConnect={canConnect}
-        onClose={() => setConnectOpen(false)}
+        onClose={() => setConnecting(null)}
         onChanged={refresh}
+      />
+      <PartnerFormDrawer
+        open={addingPartner}
+        partner={null}
+        onClose={() => setAddingPartner(false)}
+        onSaved={(p) => {
+          setAddingPartner(false)
+          setPartnersRev((n) => n + 1)
+          toast(`${p.name} added as ${p.code}`)
+        }}
       />
     </div>
   )
