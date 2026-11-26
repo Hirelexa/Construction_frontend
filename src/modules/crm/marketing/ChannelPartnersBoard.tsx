@@ -54,17 +54,11 @@ function PartnerCard({ p }: { p: PartnerRow }) {
 /**
  * The channel partners board. It holds the "Channel partners" lead source's own card (what that
  * source spent and brought in, from the summary) and, for people who may view partners, a card for
- * each partner and broker. `reloadKey` changes after a partner is added.
+ * each partner and broker.
  */
-export default function ChannelPartnersBoard({
-  reloadKey,
-  sourceCards,
-}: {
-  reloadKey: number
-  sourceCards: ReactNode[]
-}) {
+export default function ChannelPartnersBoard({ sourceCards }: { sourceCards: ReactNode[] }) {
   const canView = useCan('partners:view')
-  const list = useAsync(`marketing-partners:${canView}:${reloadKey}`, () =>
+  const list = useAsync(`marketing-partners:${canView}`, () =>
     canView ? listPartners(EVERYONE, 1, PARTNER_REQUEST_ROWS) : Promise.resolve(null),
   )
   if (!canView && sourceCards.length === 0) return null

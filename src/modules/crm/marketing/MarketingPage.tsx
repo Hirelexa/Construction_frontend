@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Download, Link2, Plus, Sparkles, UserPlus } from 'lucide-react'
 import { Badge, Button, Card, Chip, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
@@ -22,7 +22,6 @@ import {
 } from './api'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import { GROUPS, kindOfRow } from './groups'
-import { PartnerFormDrawer } from '@modules/partners'
 import ChannelChart from './ChannelChart'
 import ChannelPartnersBoard from './ChannelPartnersBoard'
 import ConnectChannelModal from './ConnectChannelModal'
@@ -150,8 +149,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
   const [spendFilter, setSpendFilter] = useState<string>('all')
   const [addSpend, setAddSpend] = useState(false)
   const [connecting, setConnecting] = useState<Row | null>(null)
-  const [addingPartner, setAddingPartner] = useState(false)
-  const [partnersRev, setPartnersRev] = useState(0)
+  const navigate = useNavigate()
   const [voiding, setVoiding] = useState<SpendItem | null>(null)
   const [rev, setRev] = useState(0)
   const refresh = () => setRev((r) => r + 1)
@@ -239,7 +237,8 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         project={name}
         actions={
           canManagePartners ? (
-            <Button variant="primary" onClick={() => setAddingPartner(true)}>
+            // The Partners page opens the form, so a partner is added in one place.
+            <Button variant="primary" onClick={() => navigate('/partners?add=1')}>
               <UserPlus size={14} className="mr-2" /> Add channel partner
             </Button>
           ) : undefined
@@ -307,9 +306,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
               ))
               // Channel partners are a board of their own: the source's card and the partners.
               if (g.kind === 'partners') {
-                return (
-                  <ChannelPartnersBoard key={g.kind} reloadKey={partnersRev} sourceCards={cards} />
-                )
+                return <ChannelPartnersBoard key={g.kind} sourceCards={cards} />
               }
               if (inGroup.length === 0) return null
               return (
@@ -494,16 +491,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         canConnect={canConnect}
         onClose={() => setConnecting(null)}
         onChanged={refresh}
-      />
-      <PartnerFormDrawer
-        open={addingPartner}
-        partner={null}
-        onClose={() => setAddingPartner(false)}
-        onSaved={(p) => {
-          setAddingPartner(false)
-          setPartnersRev((n) => n + 1)
-          toast(`${p.name} added as ${p.code}`)
-        }}
       />
     </div>
   )
