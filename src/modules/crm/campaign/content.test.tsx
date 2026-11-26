@@ -106,6 +106,14 @@ beforeEach(() => {
 })
 
 describe('Template approval', () => {
+  it('shows only the empty-state action when there are no templates', async () => {
+    mockApi(routes({ [`${T}?limit=100`]: { body: page([]) } }))
+    renderAt('/campaign/templates')
+
+    expect(await screen.findByText('No templates yet')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /New template/ })).toHaveLength(1)
+  })
+
   it('shows the status and approves or rejects with a note; the writer is refused', async () => {
     let current = template({ approval: 'pending', changed_by_name: 'Ravi Kumar' })
     let tries = 0

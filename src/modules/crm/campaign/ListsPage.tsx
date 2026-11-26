@@ -43,7 +43,7 @@ export default function ListsPage({ projectId, projectName }: Props) {
         eyebrow={`Campaign · ${projectName}`}
         title="Lists"
         subtitle="Groups of leads you pick by hand, such as everyone from an expo. A lead can be in many lists and is never copied."
-        actions={create}
+        actions={loaded.data && all.length > 0 ? create : undefined}
       />
       {loaded.error ? (
         <EmptyState title="Could not load the lists" description={errorMessage(loaded.error)} />

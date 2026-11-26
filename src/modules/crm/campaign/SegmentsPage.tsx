@@ -47,7 +47,7 @@ export default function SegmentsPage({ projectId, projectName }: Props) {
         eyebrow={`Campaign · ${projectName}`}
         title="Segments"
         subtitle="Groups built from rules, such as hot leads with no site visit yet. Leads join and leave on their own as they change."
-        actions={create}
+        actions={loaded.data && all.length > 0 ? create : undefined}
       />
       {loaded.error ? (
         <EmptyState title="Could not load the segments" description={errorMessage(loaded.error)} />

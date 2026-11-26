@@ -70,7 +70,7 @@ export default function CampaignsPage({ projectId, projectName }: Props) {
         eyebrow={`Campaign · ${projectName}`}
         title="Campaigns"
         subtitle="Plan a campaign, choose who it is for and track what it brings. Send it from here once it runs, or run it in your own tools."
-        actions={create}
+        actions={first.data && (filtered || total > 0) ? create : undefined}
       />
       {first.error ? (
         <EmptyState title="Could not load the campaigns" description={errorMessage(first.error)} />

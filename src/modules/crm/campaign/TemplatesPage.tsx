@@ -102,7 +102,7 @@ export default function TemplatesPage({ projectId, projectName }: Props) {
         eyebrow={`Campaign · ${projectName}`}
         title="Templates"
         subtitle="Messages a running campaign can send. Placeholders such as {first_name} fill in each lead's details."
-        actions={create}
+        actions={loaded.data && (loaded.data.length > 0 || archived) ? create : undefined}
       />
       <div className="flex flex-wrap items-center gap-4">
         <Segmented label="Channel" options={FILTERS} value={channel} onChange={setChannel} />

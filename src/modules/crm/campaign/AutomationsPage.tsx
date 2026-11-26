@@ -62,7 +62,7 @@ export default function AutomationsPage({ projectId, projectName }: Props) {
         eyebrow={`Campaign · ${projectName}`}
         title="Automations"
         subtitle="When something happens to a lead, take the next step for you: send a message, call, assign or follow up."
-        actions={create}
+        actions={first.data && (q || total > 0) ? create : undefined}
       />
       {first.error ? (
         <EmptyState

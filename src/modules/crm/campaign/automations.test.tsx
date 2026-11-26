@@ -266,7 +266,9 @@ describe('Building an automation', () => {
     )
     renderAt('/campaign/automations')
     expect(await screen.findByText('No automations yet')).toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('button', { name: /New automation/ })[0]!)
+    const createButton = screen.getByRole('button', { name: /New automation/ })
+    expect(screen.getAllByRole('button', { name: /New automation/ })).toHaveLength(1)
+    fireEvent.click(createButton)
 
     const drawer = await screen.findByRole('dialog', { name: 'New automation' })
     const starters = await within(drawer).findByRole('list', { name: 'Starting points' })

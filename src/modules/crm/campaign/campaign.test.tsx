@@ -127,6 +127,14 @@ describe('Campaign lists', () => {
     expect(window.location.pathname).toBe('/campaign/lists')
   })
 
+  it('shows only the empty-state action when there are no lists', async () => {
+    mockApi(routes({ [`${P}/lead-lists${ALL}`]: { body: page([]) } }))
+    renderAt('/campaign/lists')
+
+    expect(await screen.findByText('No lists yet')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Create list/ })).toHaveLength(1)
+  })
+
   it('creates a list and opens it', async () => {
     const created = list({ id: 'l2', name: 'Premium Investors', category: 'vip', member_count: 0 })
     const { calls } = mockApi(
@@ -247,6 +255,14 @@ describe('Campaign lists', () => {
 })
 
 describe('Campaign segments', () => {
+  it('shows only the empty-state action when there are no segments', async () => {
+    mockApi(routes({ [`${P}/lead-segments${ALL}`]: { body: page([]) } }))
+    renderAt('/campaign/segments')
+
+    expect(await screen.findByText('No segments yet')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Create segment/ })).toHaveLength(1)
+  })
+
   it('spells out each segment’s conditions on its card', async () => {
     mockApi(routes())
     renderAt('/campaign/segments')
@@ -634,6 +650,20 @@ const campaignRoutes = (over: Routes = {}): Routes =>
   })
 
 describe('Campaigns', () => {
+  it('shows only the empty-state action when there are no campaigns', async () => {
+    mockApi(
+      routes({
+        [`${P}/lead-campaigns?limit=50&offset=0`]: {
+          body: { items: [], total: 0 },
+        },
+      }),
+    )
+    renderAt('/campaign/campaigns')
+
+    expect(await screen.findByText('No campaigns yet')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Create campaign/ })).toHaveLength(1)
+  })
+
   it('lists each campaign with its type, status, channels, dates and size, and filters by status', async () => {
     const { calls } = mockApi(
       campaignRoutes({
