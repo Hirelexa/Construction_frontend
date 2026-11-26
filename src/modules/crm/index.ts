@@ -2,7 +2,7 @@
 export { CampaignModule } from './campaign'
 export { DashboardPage } from './dashboard'
 export { FinanceModule } from './finance'
-export { InventoryPage } from './inventory'
+export { InventoryModule, InventoryPage } from './inventory'
 export { ChannelDetailPage, MarketingPage } from './marketing'
 export { OwnersModule } from './owners'
 export { SalesModule } from './sales'

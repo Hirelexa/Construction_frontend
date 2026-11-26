@@ -9,7 +9,7 @@ import {
   CampaignModule,
   DashboardPage,
   FinanceModule,
-  InventoryPage,
+  InventoryModule,
   ChannelDetailPage,
   MarketingPage,
   OwnersModule,
@@ -55,7 +55,7 @@ function ProjectApp() {
           <Route path="/marketing" element={<MarketingPage />} />
           <Route path="/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
           <Route path="/campaign/*" element={<CampaignModule />} />
-          <Route path="/inventory" element={<InventoryPage />} />
+          <Route path="/inventory/*" element={<InventoryModule />} />
           <Route path="/finance/*" element={<FinanceModule />} />
           <Route path="/owners/*" element={<OwnersModule />} />
           {/* Partners belong to the organization, not to the selected project. */}
