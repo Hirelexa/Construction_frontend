@@ -4,6 +4,7 @@
  * turned into numbers here, once, for display. The server computes every cost and ratio: a ratio it
  * cannot compute (no leads, no bookings) is `null`, never zero.
  */
+import { createLeadSource, createSubSource } from '@shared/api/leadSources'
 import { authedFetch } from '@shared/auth/authedFetch'
 
 type ApiMetrics = {
@@ -484,3 +485,36 @@ export async function exportSpend(projectId: string, filter: SpendFilter): Promi
 export const newKey = (): string =>
   globalThis.crypto?.randomUUID?.() ??
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+
+export type NewSource = { name: string; kind: 'offline' | 'digital'; subSources: string[] }
+
+/**
+ * Add a source (a card on Marketing). Its sub-sources are added one by one after it. Returns the
+ * new source's id and the names of the sub-sources that could not be added, so the form can say so.
+ */
+export async function createSource(input: NewSource): Promise<{ id: string; failed: string[] }> {
+  const { id } = await createLeadSource({ name: input.name, kind: input.kind })
+  const failed: string[] = []
+  for (const name of input.subSources) {
+    try {
+      await createSubSource(id, name)
+    } catch {
+      failed.push(name)
+    }
+  }
+  return { id, failed }
+}
+
+/** The sub-sources typed as "a, b, c": trimmed, without blanks or repeats (case aside). */
+export function parseSubSources(text: string): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const part of text.split(/[,\n]/)) {
+    const name = part.trim()
+    if (name && !seen.has(name.toLowerCase())) {
+      seen.add(name.toLowerCase())
+      out.push(name)
+    }
+  }
+  return out
+}

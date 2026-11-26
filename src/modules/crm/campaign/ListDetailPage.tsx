@@ -202,6 +202,7 @@ function ListView({ projectId, list, rev, refresh }: ViewProps) {
         />
       )}
       <Modal
+        closeOnBackdrop={false}
         open={open === 'delete'}
         title="Delete list"
         subtitle={list.name}

@@ -262,3 +262,27 @@ export async function transition(
     firstReason: result.skipped_units[0]?.reason ?? null,
   }
 }
+
+/**
+ * Cancel the booking on a flat. The booking is found from the flat, and its current version is read
+ * first because the server wants the version the cancel is based on. The server frees the flat and
+ * its parking and puts the lead's rating back; it refuses when money has been received.
+ */
+export async function cancelBookingOfUnit(
+  projectId: string,
+  unitId: string,
+  reason: string,
+): Promise<void> {
+  const found = await authedFetch<{ items: { id: string }[] }>(
+    `/projects/${projectId}/bookings?unit_id=${unitId}&status=booked&limit=1`,
+  )
+  const booking = found.items[0]
+  if (!booking) throw new Error('This flat has no booking to cancel. Reload the page.')
+  const current = await authedFetch<{ version: number }>(
+    `/projects/${projectId}/bookings/${booking.id}`,
+  )
+  await authedFetch(`/projects/${projectId}/bookings/actions`, {
+    method: 'POST',
+    body: { action: 'cancel', booking_id: booking.id, version: current.version, reason },
+  })
+}

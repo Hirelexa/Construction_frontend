@@ -501,6 +501,7 @@ function EraseDialog({
 
   return (
     <Modal
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title="Erase personal data"

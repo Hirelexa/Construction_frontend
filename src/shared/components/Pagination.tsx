@@ -24,6 +24,8 @@ export default function Pagination({
   rowOptions = [20, 50, 100],
 }: PaginationProps) {
   const pages = Math.max(1, Math.ceil(total / rows))
+  // With nothing to page through, every control is off.
+  const empty = total === 0
   const from = total === 0 ? 0 : (page - 1) * rows + 1
   const to = Math.min(total, page * rows)
   return (
@@ -39,6 +41,7 @@ export default function Pagination({
             className="w-[76px]"
             options={rowOptions.map(String)}
             value={String(rows)}
+            disabled={empty}
             onChange={(e) => onRows(Number(e.target.value))}
           />
         </label>
@@ -46,7 +49,7 @@ export default function Pagination({
           <button
             type="button"
             aria-label="Previous page"
-            disabled={page <= 1}
+            disabled={empty || page <= 1}
             onClick={() => onPage(page - 1)}
             className={pageBtn}
           >
@@ -62,6 +65,7 @@ export default function Pagination({
                 key={n}
                 type="button"
                 aria-current={n === page ? 'page' : undefined}
+                disabled={empty}
                 onClick={() => onPage(n)}
                 className={cn(
                   pageBtn,
@@ -76,7 +80,7 @@ export default function Pagination({
           <button
             type="button"
             aria-label="Next page"
-            disabled={page >= pages}
+            disabled={empty || page >= pages}
             onClick={() => onPage(page + 1)}
             className={pageBtn}
           >

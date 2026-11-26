@@ -2,8 +2,10 @@ import { Link } from 'react-router-dom'
 import { addMembers, addedMessage, type LeadList } from '@shared/api/audiences'
 import { errorMessage } from '@shared/api/client'
 import { SCORE_BANDS, bandTone } from '@shared/api/scoring'
-import { Badge } from '@shared/components'
+import { MoreHorizontal } from 'lucide-react'
+import { Badge, MenuItem, Popover } from '@shared/components'
 import { inrShort } from '@shared/utils/format'
+import { statusLabel, statusValue } from '@shared/utils/leadStatus'
 import { PROPERTY_TYPES, PURCHASE_TIMELINES, timelineLabel } from '@shared/utils/leadPreferences'
 import {
   CURRENT_USER_ID,
@@ -30,6 +32,8 @@ import {
   type LeadRow,
 } from '../services/leadService'
 import { isServerId } from '../leadsApi'
+import { DEMO_SOURCES, type SourceOptions } from '../useSourceOptions'
+import { LEAD_STAGES, STAGE_TONE, leadStage } from '../stage'
 import { isLive } from '../liveLeads'
 import { getDb } from '../store'
 import type { Label, LeadStatus, QualificationStatus } from '../types'
@@ -68,7 +72,7 @@ export const leadTabs: TabDef<LeadRow>[] = [
   { id: 'notcontacted', label: 'Not Contacted', predicate: (r) => r.status === 'Not Contacted' },
   {
     id: 'converted',
-    label: 'Converted to Opportunity',
+    label: statusLabel('Converted to Opportunity'),
     predicate: (r) => r.status === 'Converted to Opportunity',
   },
   { id: 'qualified', label: 'Qualified', predicate: (r) => r.qualificationStatus === 'Qualified' },
@@ -84,15 +88,15 @@ export const leadTabs: TabDef<LeadRow>[] = [
 
 const userNames = () => getDb().users.map((u) => u.name)
 
-export function leadFilters(): FilterDef<LeadRow>[] {
+export function leadFilters(sources: SourceOptions = DEMO_SOURCES): FilterDef<LeadRow>[] {
   const users = userNames()
   return [
-    { id: 'source', label: 'Source', type: 'enum', options: SOURCES, get: (r) => r.source },
+    { id: 'source', label: 'Source', type: 'enum', options: sources.sources, get: (r) => r.source },
     {
       id: 'subSource',
       label: 'Sub Source',
       type: 'enum',
-      options: Object.values(SUB_SOURCES).flat(),
+      options: [...new Set(Object.values(sources.subSources).flat())],
       get: (r) => r.subSource,
     },
     {
@@ -207,7 +211,14 @@ export function leadFilters(): FilterDef<LeadRow>[] {
       get: (r) => (r.isFavourite ? 'Yes' : 'No'),
     },
     { id: 'activityDate', label: 'Activity Date', type: 'date', get: (r) => r.activityAt },
-    { id: 'status', label: 'Status', type: 'enum', options: LEAD_STATUSES, get: (r) => r.status },
+    {
+      id: 'status',
+      label: 'Status',
+      type: 'enum',
+      options: LEAD_STATUSES.map(statusLabel),
+      get: (r) => statusLabel(r.status),
+    },
+    { id: 'stage', label: 'Stage', type: 'enum', options: LEAD_STAGES, get: (r) => leadStage(r) },
     {
       id: 'qualification',
       label: 'Qualification Status',
@@ -250,7 +261,13 @@ export function leadFilters(): FilterDef<LeadRow>[] {
   ]
 }
 
-type Ctx = { onCall: (id: string) => void }
+export type Ctx = {
+  onCall: (id: string) => void
+  /** Row menu: open the edit form for the lead. */
+  onEdit?: (id: string) => void
+  /** Row menu: ask to deactivate the lead. */
+  onDeactivate?: (id: string) => void
+}
 
 function col(
   id: string,
@@ -268,9 +285,9 @@ function col(
   }
 }
 
-export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
+export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<LeadRow>[] {
   const ad = (k: keyof LeadRow['ad']) => (r: LeadRow) => r.ad[k] ?? ''
-  return [
+  const columns: ColumnDef<LeadRow>[] = [
     col('name', 'Name', (r) => r.name, {
       visible: true,
       width: 240,
@@ -296,9 +313,13 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
         />
       ),
     }),
-    col('status', 'Status', (r) => r.status, {
+    col('status', 'Status', (r) => statusLabel(r.status), {
       visible: true,
       render: (r) => <StatusChip status={r.status} />,
+    }),
+    col('stage', 'Stage', (r) => leadStage(r), {
+      visible: true,
+      render: (r) => <Badge tone={STAGE_TONE[leadStage(r)]}>{leadStage(r)}</Badge>,
     }),
     col('score', 'Score', (r) => (r.score === undefined ? '' : String(r.score)), {
       visible: true,
@@ -398,6 +419,39 @@ export function leadColumns({ onCall }: Ctx): ColumnDef<LeadRow>[] {
     col('company', 'Company', (r) => r.company ?? ''),
     col('designation', 'Designation', (r) => r.designation ?? ''),
   ]
+  columns.push(
+    col('actions', 'Actions', () => '', {
+      visible: true,
+      width: 70,
+      render: (r) => (
+        <Popover
+          align="right"
+          trigger={({ toggle }) => (
+            <button
+              type="button"
+              aria-label={`Actions for ${r.name}`}
+              className="rounded p-1 hover:bg-surface-muted"
+              onClick={toggle}
+            >
+              <MoreHorizontal size={16} />
+            </button>
+          )}
+        >
+          {(close) => (
+            <>
+              {onEdit && <MenuItem onClick={() => (close(), onEdit(r.id))}>Edit lead</MenuItem>}
+              {onDeactivate && (
+                <MenuItem danger onClick={() => (close(), onDeactivate(r.id))}>
+                  Deactivate lead
+                </MenuItem>
+              )}
+            </>
+          )}
+        </Popover>
+      ),
+    }),
+  )
+  return columns
 }
 
 const idsOfUser = (name: string) => getDb().users.find((u) => u.name === name)!.id
@@ -424,6 +478,20 @@ export function addToListAction(projectId: string, lists: readonly LeadList[]): 
     },
   }
 }
+
+/** Add or change the source of the selected leads, from the sources that exist. */
+export const sourceBulkAction = (sources: SourceOptions): BulkAction => ({
+  id: 'source',
+  label: 'Add/update source',
+  control: { kind: 'enum', label: 'Source', options: sources.sources },
+  apply: (ids, [source]) => (
+    bulkPatchLeads(CURRENT_USER_ID, ids, {
+      source: source!,
+      subSource: sources.subSources[source!]?.[0] ?? '',
+    }),
+    `Source updated for ${ids.length} leads`
+  ),
+})
 
 export const leadBulkActions: BulkAction[] = [
   {
@@ -474,9 +542,9 @@ export const leadBulkActions: BulkAction[] = [
   {
     id: 'status',
     label: 'Change status',
-    control: { kind: 'enum', label: 'Status', options: LEAD_STATUSES },
+    control: { kind: 'enum', label: 'Status', options: LEAD_STATUSES.map(statusLabel) },
     apply: (ids, [s]) => (
-      bulkPatchLeads(CURRENT_USER_ID, ids, { status: s as LeadStatus }),
+      bulkPatchLeads(CURRENT_USER_ID, ids, { status: statusValue(s!) as LeadStatus }),
       `Status changed for ${ids.length} leads`
     ),
   },
@@ -518,9 +586,10 @@ export const leadBulkActions: BulkAction[] = [
   },
   {
     id: 'delete',
-    label: 'Delete',
+    label: 'Deactivate',
+    confirmLabel: 'Deactivate',
     danger: true,
     control: { kind: 'none' },
-    apply: (ids) => (deleteLeads(ids), `${ids.length} leads deleted`),
+    apply: (ids) => (deleteLeads(ids), `${ids.length} leads deactivated`),
   },
 ]

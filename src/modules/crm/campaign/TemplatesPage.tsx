@@ -159,6 +159,7 @@ export default function TemplatesPage({ projectId, projectName }: Props) {
       <ContentLibrary projectId={projectId} canEdit={canEdit} />
       <SendingSettings projectId={projectId} canEdit={canEdit} />
       <Modal
+        closeOnBackdrop={false}
         open={!!rejecting}
         title="Reject template"
         subtitle={rejecting?.name}

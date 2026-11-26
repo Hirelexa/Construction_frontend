@@ -47,9 +47,11 @@ import { daysBetween, fmtDate, fmtDateTime, nowIso } from '../format'
 import { leadFullName, toggleFavourite, updateLead } from '../services/leadService'
 import { updateOpportunity } from '../services/opportunityService'
 import { useDb } from '../store'
+import StageTracker from './StageTracker'
 import type { Label, Lead, Opportunity, QualificationStatus, Rating } from '../types'
 
-export type QuickAction = 'sitevisit' | 'ai' | 'costsheet' | 'transfer' | 'email' | 'delete'
+export type QuickAction =
+  'sitevisit' | 'ai' | 'costsheet' | 'transfer' | 'email' | 'edit' | 'delete'
 
 type Props = {
   lead: Lead
@@ -206,6 +208,7 @@ export default function DetailPanel({
           <>
             {(
               [
+                ['edit', 'Edit lead'],
                 ['sitevisit', 'Site visit'],
                 ['ai', 'AI content generator'],
                 ['costsheet', 'Cost sheet generator'],
@@ -218,11 +221,18 @@ export default function DetailPanel({
               </MenuItem>
             ))}
             <MenuItem danger onClick={() => (close(), onQuick('delete'))}>
-              Delete lead
+              Deactivate lead
             </MenuItem>
           </>
         )}
       </Popover>
+
+      {!opp && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-subheading">Stage</h3>
+          <StageTracker lead={lead} />
+        </section>
+      )}
 
       <section className="flex flex-col gap-3">
         <h3 className="text-subheading">Details</h3>

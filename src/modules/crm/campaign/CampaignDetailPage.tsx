@@ -293,6 +293,7 @@ function CampaignView({ projectId, campaign: c, rev, refresh }: ViewProps) {
         </div>
       </Modal>
       <Modal
+        closeOnBackdrop={false}
         open={open === 'cancel'}
         title="Cancel campaign"
         subtitle={c.name}
@@ -312,6 +313,7 @@ function CampaignView({ projectId, campaign: c, rev, refresh }: ViewProps) {
         </p>
       </Modal>
       <Modal
+        closeOnBackdrop={false}
         open={open === 'delete'}
         title="Delete campaign"
         subtitle={c.name}

@@ -91,6 +91,7 @@ export function AddSpendDrawer({
 
   return (
     <Drawer
+      closeOnBackdrop={!busy}
       open={open}
       onClose={onClose}
       title="Add spend"
@@ -200,6 +201,7 @@ export function VoidSpendModal({ entry, projectId, onClose, onDone }: VoidProps)
 
   return (
     <Modal
+      closeOnBackdrop={false}
       open={entry !== null}
       onClose={onClose}
       title="Void this spend entry"

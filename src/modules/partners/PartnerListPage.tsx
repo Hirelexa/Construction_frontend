@@ -146,7 +146,8 @@ export default function PartnerListPage() {
     action: StatusAction
   } | null>(null)
   const [editing, setEditing] = useState<Partner | null>(null)
-  const [adding, setAdding] = useState(false)
+  // Marketing's "Add channel partner" comes here with ?add=1 and finds the form already open.
+  const [adding, setAdding] = useState(() => canManage && params.get('add') === '1')
   const [downloading, setDownloading] = useState(false)
   // The people who can be a source manager: the signed-in person, those already set on a partner,
   // and (with permission) every active user. They fill the Source manager filter and the bulk action.
@@ -169,6 +170,15 @@ export default function PartnerListPage() {
     }
     setParams(next, { replace: true })
   }
+
+  // The link's ?add=1 is dropped once used, so a refresh or Back does not open the form again.
+  useEffect(() => {
+    if (!params.has('add')) return
+    const next = new URLSearchParams(params)
+    next.delete('add')
+    setParams(next, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // The search box waits for a pause in typing before it asks the server.
   useEffect(() => {

@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react'
 import LogCallDrawer from '../sales/components/LogCallDrawer'
+import DeactivatedLeadsButton from '../sales/components/DeactivatedLeads'
+import { useLeadActions } from '../sales/components/useLeadActions'
 import DataListPage from '../sales/list/DataListPage'
-import { leadBulkActions, leadFilters, leadTabs } from '../sales/pages/leadConfig'
+import { leadBulkActions, leadFilters, leadTabs, sourceBulkAction } from '../sales/pages/leadConfig'
+import { useSourceOptions } from '../sales/useSourceOptions'
 import { listLeadRows } from '../sales/services/leadService'
 import { useDb } from '../sales/store'
 import { channelLeadColumns } from './channelLeadColumns'
@@ -18,12 +21,18 @@ export default function ChannelLeads({ channel }: { channel: string }) {
     () => listLeadRows(db).filter((l) => leadIsFromChannel(l, channel)),
     [db, channel],
   )
-  const columns = useMemo(() => channelLeadColumns({ onCall: setCallLead }), [])
-  const filters = useMemo(() => leadFilters(), [])
+  const actions = useLeadActions()
+  const { menu } = actions
+  const columns = useMemo(() => channelLeadColumns({ onCall: setCallLead, ...menu }), [menu])
+  const sourceOptions = useSourceOptions()
+  const filters = useMemo(() => leadFilters(sourceOptions), [sourceOptions])
   // Emailing, drip campaigns and AI calls only write a made-up note today, so they are not offered.
   const bulkActions = useMemo(
-    () => leadBulkActions.filter((a) => !['email', 'drip', 'ai'].includes(a.id)),
-    [],
+    () =>
+      leadBulkActions
+        .filter((a) => !['email', 'drip', 'ai'].includes(a.id))
+        .map((a) => (a.id === 'source' ? sourceBulkAction(sourceOptions) : a)),
+    [sourceOptions],
   )
 
   return (
@@ -40,7 +49,9 @@ export default function ChannelLeads({ channel }: { channel: string }) {
         columns={columns}
         filters={filters}
         bulkActions={bulkActions}
+        headerActions={<DeactivatedLeadsButton />}
       />
+      {actions.dialogs}
       <LogCallDrawer leadId={callLead} onClose={() => setCallLead(null)} />
     </section>
   )

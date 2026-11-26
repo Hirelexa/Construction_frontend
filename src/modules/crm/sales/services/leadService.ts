@@ -62,7 +62,7 @@ export function listLeadRows(db: Db): LeadRow[] {
       name: `${l.firstName}${l.lastName ? ` ${l.lastName}` : ''}${dup}`,
       ownerName: l.leadOwnerId ? userName(db, l.leadOwnerId) : '',
       createdByName: l.createdById ? userName(db, l.createdById) : '',
-      notesCount: ln.length,
+      notesCount: Math.max(ln.length, l.notesTotal ?? 0),
       callCount: lc.length,
       latestNote: ln[0]?.text,
       latestNoteAt: ln[0]?.createdAt,
@@ -343,6 +343,9 @@ export function deleteLeads(ids: readonly string[]): void {
     db.opportunities = db.opportunities.filter((o) => !set.has(o.leadId))
   })
 }
+
+/** Deactivate is the same as delete: the lead leaves the lists, the server keeps it and its history. */
+export const deactivateLeads = deleteLeads
 
 export function bulkPatchLeads(actor: string, ids: readonly string[], patch: LeadPatch): void {
   mutate((db) => ids.forEach((id) => applyLeadPatch(db, actor, id, patch)))

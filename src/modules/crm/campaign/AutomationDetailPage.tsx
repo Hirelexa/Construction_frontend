@@ -239,6 +239,7 @@ function AutomationView({ projectId, automation: a, rev, refresh, onChanged }: V
         </p>
       </Modal>
       <Modal
+        closeOnBackdrop={false}
         open={open === 'delete'}
         title="Delete automation"
         subtitle={a.name}

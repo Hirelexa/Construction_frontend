@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom'
 import { Phone, Star } from 'lucide-react'
 import { Avatar, Badge } from '@shared/components'
+import { statusLabel } from '@shared/utils/leadStatus'
 import { ratingTone, statusTone } from '../constants'
 import type { LeadStatus } from '../types'
 
 export const Dash = () => <span className="text-foreground-muted">—</span>
 
 export const StatusChip = ({ status }: { status: LeadStatus }) => (
-  <Badge tone={statusTone(status)}>{status}</Badge>
+  <Badge tone={statusTone(status)}>{statusLabel(status)}</Badge>
 )
 
 export function Chips({ items }: { items: readonly string[] }) {

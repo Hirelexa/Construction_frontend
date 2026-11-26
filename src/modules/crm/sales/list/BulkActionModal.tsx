@@ -21,6 +21,7 @@ export default function BulkActionModal({ action, count, onClose, onApply }: Pro
 
   return (
     <Modal
+      closeOnBackdrop={!action.danger}
       open
       title={action.label}
       subtitle={`Applies to ${count} selected`}
@@ -29,7 +30,7 @@ export default function BulkActionModal({ action, count, onClose, onApply }: Pro
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" disabled={!ready} onClick={() => onApply(action, value)}>
-            {action.danger ? `Delete (${count})` : 'Apply'}
+            {action.danger ? `${action.confirmLabel ?? 'Delete'} (${count})` : 'Apply'}
           </Button>
         </>
       }
