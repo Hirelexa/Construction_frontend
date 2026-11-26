@@ -286,3 +286,97 @@ describe('Campaign analytics', () => {
     expect(await screen.findByRole('link', { name: 'Diwali ads' })).toBeInTheDocument()
   })
 })
+
+describe('Revenue, rates and linear attribution', () => {
+  const RICH = {
+    ...BUSY,
+    revenue: '24000000.00',
+    roas: '53.3333',
+    contact_rate: '0.7258',
+    qualification_rate: '0.2500',
+    visits: { planned: 120, no_shows: 24, no_show_rate: '0.2000' },
+  }
+  const RICH_BEFORE = {
+    ...BEFORE,
+    revenue: '12000000.00',
+    roas: '40.0000',
+    contact_rate: '0.7000',
+    qualification_rate: '0.3100',
+    visits: { planned: 50, no_shows: 5, no_show_rate: '0.1000' },
+  }
+
+  it('shows revenue, ROAS, contact, qualification and no-show rates', async () => {
+    const p = presetPeriod('90d')
+    mockApi(routes(p, { [`${P}/overview${q(p)}`]: { body: overview(p, RICH, RICH_BEFORE) } }))
+    renderAt('/campaign/analytics')
+    const tiles = await screen.findByRole('region', { name: 'Key figures' })
+    const tile = (label: string) => within(tiles).getByText(label).parentElement as HTMLElement
+    expect(within(tile('Revenue')).getByText('₹2.40 Cr')).toBeInTheDocument()
+    expect(within(tile('Revenue')).getByText('+100% vs previous period')).toBeInTheDocument()
+    expect(within(tile('ROAS')).getByText('53.33×')).toBeInTheDocument()
+    expect(within(tile('Contact rate')).getByText('72.6%')).toBeInTheDocument()
+    expect(
+      within(tile('Contact rate')).getByText('+2.6 pts vs previous period'),
+    ).toBeInTheDocument()
+    expect(within(tile('Qualification rate')).getByText('25%')).toBeInTheDocument()
+    expect(
+      within(tile('Qualification rate')).getByText('−6 pts vs previous period'),
+    ).toBeInTheDocument()
+    expect(within(tile('No-show rate')).getByText('20%')).toBeInTheDocument()
+    expect(
+      within(tile('No-show rate')).getByText('24 of 120 visits · +10 pts vs previous period'),
+    ).toBeInTheDocument()
+  })
+
+  it('asks for linear attribution and shows its fractional counts', async () => {
+    const p = presetPeriod('90d')
+    const linear = `${P}/sources${q(p, '&attribution=linear&group_by=source')}`
+    const { calls } = mockApi(
+      routes(p, {
+        [linear]: { body: sources(p, [row('s3', 'Housing portal', { leads: 12.5 })]) },
+      }),
+    )
+    renderAt('/campaign/analytics')
+    const table = await screen.findByRole('region', { name: 'Where leads come from' })
+    expect(await within(table).findByText('Google Ads')).toBeInTheDocument()
+    fireEvent.click(within(table).getByRole('button', { name: 'Linear' }))
+    expect(await within(table).findByText('Housing portal')).toBeInTheDocument()
+    expect(within(table).getByText('12.5')).toBeInTheDocument()
+    expect(requested(calls, 'attribution=linear&group_by=source')).toBe(true)
+  })
+
+  it('shows each campaign’s revenue, ROAS, messages and response rate', async () => {
+    const p = presetPeriod('90d')
+    mockApi(
+      routes(p, {
+        [`${P}/campaigns?limit=100&offset=0`]: {
+          body: {
+            items: [
+              campaignRow({
+                revenue: '9000000.00',
+                roas: '75.0000',
+                sent: 1500,
+                delivered: 1420,
+                responded: 71,
+                response_rate: '0.0500',
+              }),
+            ],
+            total: 1,
+            limit: 100,
+            offset: 0,
+          },
+        },
+      }),
+    )
+    renderAt('/campaign/analytics')
+    const table = await screen.findByRole('region', { name: 'Campaigns' })
+    await within(table).findByRole('link', { name: 'Diwali ads' })
+    for (const header of ['Revenue', 'ROAS', 'Sent', 'Delivered', 'Response rate'])
+      expect(within(table).getByRole('separator', { name: `Resize ${header}` })).toBeInTheDocument()
+    expect(within(table).getByText('₹90.0 L')).toBeInTheDocument()
+    expect(within(table).getByText('75×')).toBeInTheDocument()
+    expect(within(table).getByText('1,500')).toBeInTheDocument()
+    expect(within(table).getByText('1,420')).toBeInTheDocument()
+    expect(within(table).getByText('5%')).toBeInTheDocument()
+  })
+})

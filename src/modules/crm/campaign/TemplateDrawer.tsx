@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
+import { MAX_TEMPLATE_ASSETS, assetKindLabel, listAssets } from '@shared/api/campaignContent'
 import { ApiError, errorMessage } from '@shared/api/client'
 import {
   PLACEHOLDERS,
+  VISIT_PLACEHOLDERS,
   TEMPLATE_CHANNELS,
   createTemplate,
   getTemplate,
@@ -14,7 +16,16 @@ import {
   type TemplateChannel,
 } from '@shared/api/outreach'
 import { useAsync } from '@shared/api/useAsync'
-import { Button, Chip, Drawer, FormField, Input, Segmented, Textarea } from '@shared/components'
+import {
+  Button,
+  Checkbox,
+  Chip,
+  Drawer,
+  FormField,
+  Input,
+  Segmented,
+  Textarea,
+} from '@shared/components'
 import { useDebounced } from './useDebounced'
 
 type Props = {
@@ -38,6 +49,7 @@ export default function TemplateDrawer({ projectId, template, onClose, onSaved }
   const [subject, setSubject] = useState(template?.subject ?? '')
   const [body, setBody] = useState(template?.body ?? '')
   const [approved, setApproved] = useState(template?.providerTemplateId ?? '')
+  const [assetIds, setAssetIds] = useState<string[]>(template?.assetIds ?? [])
   const [error, setError] = useState('')
   const [stale, setStale] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -70,6 +82,7 @@ export default function TemplateDrawer({ projectId, template, onClose, onSaved }
       subject: email ? subject.trim() : null,
       body,
       providerTemplateId: channel === 'whatsapp' ? approved.trim() || null : null,
+      assetIds,
     }
     try {
       if (!base) return onSaved(await createTemplate(projectId, { ...input, channel }))
@@ -80,6 +93,7 @@ export default function TemplateDrawer({ projectId, template, onClose, onSaved }
       if (input.body !== base.body) changes.body = input.body
       if (input.providerTemplateId !== base.providerTemplateId)
         changes.providerTemplateId = input.providerTemplateId
+      if (assetIds.join() !== base.assetIds.join()) changes.assetIds = assetIds
       onSaved(
         Object.keys(changes).length
           ? await updateTemplate(projectId, base.id, base.version, changes)
@@ -102,6 +116,7 @@ export default function TemplateDrawer({ projectId, template, onClose, onSaved }
       setSubject(latest.subject ?? '')
       setBody(latest.body)
       setApproved(latest.providerTemplateId ?? '')
+      setAssetIds(latest.assetIds)
       setError('')
       setStale(false)
     } catch (e) {
@@ -183,7 +198,8 @@ export default function TemplateDrawer({ projectId, template, onClose, onSaved }
             ))}
           </div>
           <p className="text-caption text-foreground-muted">
-            {body.length} / {MAX_BODY} characters
+            {VISIT_PLACEHOLDERS.map((p) => `{${p}}`).join(', ')} are filled only in automations
+            started by a site visit. {body.length} / {MAX_BODY} characters
           </p>
         </div>
         {channel === 'whatsapp' && (
@@ -196,11 +212,13 @@ export default function TemplateDrawer({ projectId, template, onClose, onSaved }
             />
           </FormField>
         )}
+        <AssetPicker projectId={projectId} value={assetIds} onChange={setAssetIds} />
         <LivePreview
           projectId={projectId}
           channel={channel}
           subject={email ? subject : null}
           body={body}
+          assetIds={assetIds}
         />
         {error && (
           <div className="flex flex-col gap-2">
@@ -220,18 +238,87 @@ export default function TemplateDrawer({ projectId, template, onClose, onSaved }
   )
 }
 
+/** Up to 3 content library items, sent under the text as links tracked per lead. */
+function AssetPicker({
+  projectId,
+  value,
+  onChange,
+}: {
+  projectId: string
+  value: string[]
+  onChange: (ids: string[]) => void
+}) {
+  const loaded = useAsync(`campaign-assets:${projectId}:picker`, () => listAssets(projectId))
+  const items = (loaded.data ?? []).filter((a) => a.scanStatus !== 'infected')
+  const full = value.length >= MAX_TEMPLATE_ASSETS
+  return (
+    <fieldset className="flex flex-col gap-2" aria-label="Content to send">
+      <legend className="text-label font-medium text-foreground-body">
+        Content to send (up to {MAX_TEMPLATE_ASSETS})
+      </legend>
+      <p className="text-caption text-foreground-muted">
+        Each lead gets their own tracked link under the message, so you can see who opened it.
+      </p>
+      {loaded.error ? (
+        <p className="text-caption text-foreground-muted">
+          Could not load the content library. {errorMessage(loaded.error)}
+        </p>
+      ) : !loaded.data ? (
+        <p className="text-caption text-foreground-muted">Loading content…</p>
+      ) : items.length === 0 ? (
+        <p className="text-caption text-foreground-muted">
+          Nothing in the content library yet. Add brochures or video links under Content.
+        </p>
+      ) : (
+        items.map((a) => {
+          const on = value.includes(a.id)
+          return (
+            <Checkbox
+              key={a.id}
+              aria-label={`Send ${a.name}`}
+              checked={on}
+              disabled={!on && full}
+              onChange={() => onChange(on ? value.filter((id) => id !== a.id) : [...value, a.id])}
+              label={
+                <span>
+                  {a.name}{' '}
+                  <span className="text-caption text-foreground-muted">
+                    · {assetKindLabel(a.kind)}
+                    {a.scanStatus === 'pending' ? ' · waiting for virus scan' : ''}
+                  </span>
+                </span>
+              }
+            />
+          )
+        })
+      )}
+    </fieldset>
+  )
+}
+
 /** The server renders it, so the preview is exactly what a lead gets. */
 function LivePreview(props: {
   projectId: string
   channel: TemplateChannel
   subject: string | null
   body: string
+  assetIds: string[]
 }) {
-  const text = useDebounced(JSON.stringify([props.channel, props.subject, props.body]), 400)
-  const [channel, subject, body] = JSON.parse(text) as [TemplateChannel, string | null, string]
+  const text = useDebounced(
+    JSON.stringify([props.channel, props.subject, props.body, props.assetIds]),
+    400,
+  )
+  const [channel, subject, body, assetIds] = JSON.parse(text) as [
+    TemplateChannel,
+    string | null,
+    string,
+    string[],
+  ]
   const ready = body.trim().length > 0 && (channel !== 'email' || !!subject?.trim())
   const shown = useAsync<Preview | null>(`preview:${props.projectId}:${text}`, () =>
-    ready ? previewTemplate(props.projectId, { channel, subject, body }) : Promise.resolve(null),
+    ready
+      ? previewTemplate(props.projectId, { channel, subject, body, assetIds })
+      : Promise.resolve(null),
   )
   return (
     <section aria-label="Preview" className="flex flex-col gap-2 rounded-card bg-canvas p-4">

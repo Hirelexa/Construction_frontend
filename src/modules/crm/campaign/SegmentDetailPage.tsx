@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, Copy, Pencil, Trash2 } from 'lucide-react'
 import { deleteSegment, getSegment, type Segment } from '@shared/api/audiences'
+import { listCampaigns } from '@shared/api/campaigns'
 import { ApiError, errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { Badge, Button, Card, EmptyState, Modal, PageHeader, useToast } from '@shared/components'
 import MembersTable from './MembersTable'
 import SegmentBuilder from './SegmentBuilder'
-import { count, describeRules, matchText } from './rules'
+import { count, describeRules, matchText, usesCampaigns } from './rules'
 import { useLookups } from './useLookups'
 
 const Back = () => (
@@ -65,8 +66,19 @@ function SegmentView({ projectId, segment, rev, refresh }: ViewProps) {
   const canEdit = useCan('marketing:campaign')
   const toast = useToast()
   const navigate = useNavigate()
-  const lookups = useLookups(projectId)
-  const [open, setOpen] = useState<'edit' | 'delete' | null>(null)
+  const base = useLookups(projectId)
+  // Campaign names for "In campaign: …"; without them the line says how many.
+  const campaigns = useAsync(
+    `segment-campaigns:${projectId}:${usesCampaigns(segment)}`,
+    async () =>
+      usesCampaigns(segment)
+        ? listCampaigns(projectId, { limit: 100 })
+            .then((page) => page.items.map((c) => ({ id: c.id, name: c.name })))
+            .catch(() => [])
+        : [],
+  )
+  const lookups = { ...base, campaigns: campaigns.data }
+  const [open, setOpen] = useState<'edit' | 'copy' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
 
   const destroy = async () => {
@@ -94,6 +106,9 @@ function SegmentView({ projectId, segment, rev, refresh }: ViewProps) {
             <>
               <Button onClick={() => setOpen('edit')}>
                 <Pencil size={14} className="mr-2" /> Edit
+              </Button>
+              <Button onClick={() => setOpen('copy')}>
+                <Copy size={14} className="mr-2" /> Duplicate
               </Button>
               <Button variant="ghost" onClick={() => setOpen('delete')}>
                 <Trash2 size={14} className="mr-2" /> Delete
@@ -130,6 +145,19 @@ function SegmentView({ projectId, segment, rev, refresh }: ViewProps) {
             toast('Segment saved')
             setOpen(null)
             refresh()
+          }}
+        />
+      )}
+      {open === 'copy' && (
+        <SegmentBuilder
+          projectId={projectId}
+          lookups={lookups}
+          copyOf={segment}
+          onClose={() => setOpen(null)}
+          onSaved={(copy) => {
+            toast(`Segment "${copy.name}" created`)
+            setOpen(null)
+            navigate(`/campaign/segments/${copy.id}`)
           }}
         />
       )}

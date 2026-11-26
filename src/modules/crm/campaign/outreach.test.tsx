@@ -107,6 +107,7 @@ const routes = (over: Routes = {}): Routes => ({
   [`${C}/c1`]: { body: detail() },
   [`${P}/leads?campaign_id=c1&limit=25`]: { body: { items: [], next_cursor: null } },
   [`${C}/c1/messages?limit=25`]: { body: messages([]) },
+  [`${C}/c1/sends`]: { body: { items: [] } },
   ...over,
 })
 
@@ -423,5 +424,100 @@ describe('Messages', () => {
     )
     expect(within(section).getByRole('link', { name: 'Bala Rao' })).toBeInTheDocument()
     expect(sent(calls, `${C}/c1/messages?status=failed&limit=25`, 'GET')).toHaveLength(1)
+  })
+})
+
+describe('Planned sends and reach', () => {
+  it('plans a send for later with a timezone and cancels it', async () => {
+    const planned = {
+      id: 's1',
+      channel: 'whatsapp',
+      template_id: 't1',
+      template_name: 'Open house invite',
+      send_at: '2026-12-02T04:30:00Z',
+      status: 'planned',
+      result: '',
+      created_at: '2026-11-26T05:00:00Z',
+      done_at: null,
+    }
+    let items: unknown[] = []
+    const posted: { send_at: string }[] = []
+    const { calls } = mockApi(
+      routes({
+        [`${T}?channel=whatsapp&limit=100`]: { body: page([template()]) },
+        [`${C}/c1/sends/s1`]: () => {
+          items = [{ ...planned, status: 'cancelled' }]
+          return { body: { items } }
+        },
+        [`${C}/c1/sends`]: (init) => {
+          if (init.method === 'POST') {
+            posted.push(JSON.parse(String(init.body)) as { send_at: string })
+            items = [planned]
+            return { status: 201, body: { items } }
+          }
+          return { body: { items } }
+        },
+      }),
+    )
+    renderAt('/campaign/campaigns/c1')
+    const panel = await screen.findByRole('region', { name: 'Send messages' })
+    fireEvent.click(within(panel).getByRole('button', { name: /Send messages/ }))
+    const picker = await within(panel).findByLabelText('Template')
+    await waitFor(() => expect(within(picker).getByText('Open house invite')).toBeInTheDocument())
+    fireEvent.change(picker, { target: { value: 'Open house invite' } })
+    fireEvent.click(
+      within(within(panel).getByRole('group', { name: 'When' })).getByText('Send at…'),
+    )
+    fireEvent.change(within(panel).getByLabelText('Send at'), {
+      target: { value: '2026-12-02T10:00' },
+    })
+    fireEvent.click(within(panel).getByRole('button', { name: /Plan send/ }))
+    expect(await within(panel).findByRole('status', { name: 'Planned' })).toHaveTextContent(
+      'Planned for 2 Dec, 10:00 AM.',
+    )
+    expect(posted[0].send_at).toMatch(/^2026-12-02T10:00:00[+-]\d{2}:\d{2}$/)
+    const list = await within(panel).findByRole('list', { name: 'Planned sends' })
+    expect(list).toHaveTextContent('Open house invite')
+    fireEvent.click(within(list).getByRole('button', { name: /Cancel the send at/ }))
+    expect(await within(list).findByText('Cancelled')).toBeInTheDocument()
+    expect(sent(calls, `${C}/c1/sends/s1`, 'DELETE')).toHaveLength(1)
+  })
+
+  it('shows the reach and cost before the start, with the new skip reasons', async () => {
+    mockApi(
+      routes({
+        [`${C}/c1`]: { body: detail({ status: 'draft', started_at: null }) },
+        [`${C}/c1/reach-preview`]: {
+          body: {
+            people: 20,
+            basis: 'audience',
+            channels: [
+              {
+                channel: 'whatsapp',
+                will_reach: 15,
+                already_sent: 0,
+                skipped: { customer: 3, recently_contacted: 2 },
+                cost_each: '0.80',
+                estimated_cost: '12.00',
+                delivery: 'log',
+              },
+            ],
+            estimated_cost: '12.00',
+          },
+        },
+      }),
+    )
+    renderAt('/campaign/campaigns/c1')
+    const card = await screen.findByRole('region', { name: 'Reach' })
+    const table = await within(card).findByRole('table', { name: 'Reach by channel' })
+    expect(table).toHaveTextContent('3 already customers, 2 contacted recently')
+    expect(table).toHaveTextContent('₹0.80')
+    expect(card).toHaveTextContent('20 people in the current audience · estimated cost ₹12.00')
+
+    fireEvent.click(screen.getByRole('button', { name: /Start/ }))
+    const modal = await screen.findByRole('dialog', { name: 'Start campaign' })
+    expect(await within(modal).findByRole('table', { name: 'Reach by channel' })).toHaveTextContent(
+      'WhatsApp',
+    )
   })
 })

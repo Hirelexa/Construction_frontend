@@ -4,6 +4,8 @@ import { ApiError, errorMessage } from '@shared/api/client'
 import {
   EMPTY_AUDIENCE,
   MAX_CHANNELS,
+  MAX_CONTACTED_DAYS,
+  MAX_REPEAT_DAYS,
   channelsFor,
   createCampaign,
   hasIncluded,
@@ -18,7 +20,14 @@ import {
   type CampaignKind,
   type CampaignStatus,
 } from '@shared/api/campaigns'
-import type { Named } from '@shared/api/audiences'
+import {
+  addMembers,
+  createList,
+  listLists,
+  loadMembers,
+  type MemberRow,
+  type Named,
+} from '@shared/api/audiences'
 import { useAsync } from '@shared/api/useAsync'
 import {
   Button,
@@ -27,12 +36,14 @@ import {
   Drawer,
   FormField,
   Input,
+  Modal,
+  SearchField,
   Select,
   Textarea,
 } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import { inrShort, parseRupees } from '@shared/utils/format'
-import { changeable, leadsText, lockNote, peopleText } from './campaignText'
+import { changeable, leadsText, lockNote, peopleText, pickedListName } from './campaignText'
 import { count } from './rules'
 import { useDebounced } from './useDebounced'
 import { useCampaignChoices } from './useLookups'
@@ -65,6 +76,9 @@ type Form = {
   message: string
   trackingName: string
   audience: CampaignAudience
+  /** Recurring: days between occurrences as typed, empty for a one-off campaign. */
+  repeatEvery: string
+  repeatUntil: string
 }
 
 const formOf = (c: Campaign | undefined): Form => ({
@@ -79,7 +93,12 @@ const formOf = (c: Campaign | undefined): Form => ({
   message: c?.message ?? '',
   trackingName: c?.trackingName ?? '',
   audience: c?.audience ?? EMPTY_AUDIENCE,
+  repeatEvery: c?.repeatEveryDays ? String(c.repeatEveryDays) : '',
+  repeatUntil: c?.repeatUntil ?? '',
 })
+
+const wholeNumber = (text: string): number | null =>
+  /^\d+$/.test(text.trim()) ? Number(text.trim()) : null
 
 /** What the form asks for: the audience for engagement, the campaign name for acquisition. */
 function inputOf(f: Form): CampaignInput {
@@ -94,6 +113,8 @@ function inputOf(f: Form): CampaignInput {
     startDate: f.startDate || null,
     endDate: f.endDate || null,
     message: f.message.trim(),
+    repeatEveryDays: wholeNumber(f.repeatEvery),
+    repeatUntil: wholeNumber(f.repeatEvery) && f.repeatUntil ? f.repeatUntil : null,
   }
   return f.kind === 'engagement'
     ? { ...base, audience: f.audience }
@@ -106,6 +127,17 @@ function problemOf(f: Form): string | null {
   if (Number.isNaN(parseRupees(f.budget))) return 'Write the budget like 95 L, 1.4 Cr or 9500000.'
   if (f.startDate && f.endDate && f.endDate < f.startDate)
     return 'The end date is before the start date.'
+  const days = f.audience.skip_contacted_within_days
+  if (days !== null && (!Number.isInteger(days) || days < 1 || days > MAX_CONTACTED_DAYS))
+    return `Skip recently contacted leads for 1 to ${MAX_CONTACTED_DAYS} days.`
+  if (f.repeatEvery.trim()) {
+    const every = wholeNumber(f.repeatEvery)
+    if (every === null || every < 1 || every > MAX_REPEAT_DAYS)
+      return `Repeat every 1 to ${MAX_REPEAT_DAYS} days.`
+    if (!f.startDate) return 'A recurring campaign needs a start date.'
+    if (f.repeatUntil && f.repeatUntil < f.startDate)
+      return 'The repeat end date is before the start date.'
+  }
   return null
 }
 
@@ -121,6 +153,8 @@ const KEYS = [
   'message',
   'trackingName',
   'audience',
+  'repeatEveryDays',
+  'repeatUntil',
 ] as const
 
 /** Lists compared as sets: the same channels picked in another order are no change. */
@@ -182,6 +216,9 @@ export default function CampaignFormDrawer({
   const [form, setForm] = useState<Form>(() => formOf(campaign))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Leads picked by hand: saved into a list of their own, which the audience includes.
+  const [picked, setPicked] = useState<Map<string, MemberRow>>(new Map())
+  const [picking, setPicking] = useState(false)
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }))
   const setAudience = (patch: Partial<CampaignAudience>) =>
     setForm((f) => ({ ...f, audience: { ...f.audience, ...patch } }))
@@ -200,10 +237,19 @@ export default function CampaignFormDrawer({
   const save = async () => {
     const problem = problemOf(form)
     if (problem) return setError(problem)
-    const input = inputOf(form)
+    let input = inputOf(form)
     setBusy(true)
     setError('')
     try {
+      if (input.kind === 'engagement' && input.audience && picked.size > 0) {
+        const listId = await savePicked(projectId, input.name, [...picked.keys()])
+        const include = input.audience.include_lists
+        const include_lists = include.includes(listId) ? include : [...include, listId]
+        input = { ...input, audience: { ...input.audience, include_lists } }
+        // Saved once: trying again after a failure does not add the leads twice.
+        setPicked(new Map())
+        setAudience({ include_lists })
+      }
       if (!campaign || !baseline) {
         onSaved(await createCampaign(projectId, input))
         return
@@ -361,6 +407,39 @@ export default function CampaignFormDrawer({
           </FormField>
         </div>
 
+        <fieldset className="flex flex-col gap-2" disabled={!can.fields}>
+          <legend className="mb-2 text-label font-medium text-foreground-body">Repeat</legend>
+          <div className="flex flex-wrap items-center gap-2 text-body text-foreground-body">
+            Repeat every
+            <Input
+              aria-label="Repeat every (days)"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_REPEAT_DAYS}
+              className="w-[80px]"
+              placeholder="—"
+              value={form.repeatEvery}
+              onChange={(e) => set({ repeatEvery: e.target.value })}
+            />
+            days until
+            <Input
+              aria-label="Repeat until"
+              type="date"
+              className="w-[170px]"
+              value={form.repeatUntil}
+              min={form.startDate || undefined}
+              disabled={!can.fields || !form.repeatEvery.trim()}
+              onChange={(e) => set({ repeatUntil: e.target.value })}
+            />
+          </div>
+          <span className="text-caption text-foreground-muted">
+            Leave empty for a one-off campaign. Each occurrence is its own campaign with the same
+            plan and audience, scheduled automatically once the one before has started. Needs a
+            start date; no end date repeats until you cancel.
+          </span>
+        </fieldset>
+
         <FormField label="Message, script or notes">
           <Textarea
             aria-label="Message, script or notes"
@@ -412,6 +491,28 @@ export default function CampaignFormDrawer({
               empty={choices.ready ? 'No segments yet.' : 'Loading segments…'}
               onChange={(include_segments) => setAudience({ include_segments })}
             />
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button disabled={!can.audience} onClick={() => setPicking(true)}>
+                  Pick leads
+                </Button>
+                {picked.size > 0 && (
+                  <>
+                    <span aria-label="Picked leads" className="text-caption text-foreground-body">
+                      {leadsText(picked.size)} picked
+                    </span>
+                    <Button variant="ghost" onClick={() => setPicked(new Map())}>
+                      Clear
+                    </Button>
+                  </>
+                )}
+              </div>
+              <span className="text-caption text-foreground-muted">
+                {picked.size > 0
+                  ? `Saving puts them in the list “${pickedListName(form.name.trim() || 'Campaign')}” and includes it.`
+                  : 'Add particular leads by hand: they are saved in a list of their own, which the campaign includes.'}
+              </span>
+            </div>
             <SourcePicker
               label="Lists to leave out"
               options={choices.lists}
@@ -444,6 +545,39 @@ export default function CampaignFormDrawer({
               disabled={!can.audience}
               onChange={(e) => setAudience({ skip_lost: e.target.checked })}
             />
+            <Checkbox
+              label="Skip customers with a live booking"
+              checked={a.skip_booked}
+              disabled={!can.audience}
+              onChange={(e) => setAudience({ skip_booked: e.target.checked })}
+            />
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-2 text-body text-foreground-body">
+                Skip leads another campaign or automation messaged in the last
+                <Input
+                  aria-label="Skip leads contacted within days"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_CONTACTED_DAYS}
+                  className="w-[80px]"
+                  placeholder="—"
+                  value={a.skip_contacted_within_days ?? ''}
+                  disabled={!can.audience}
+                  onChange={(e) =>
+                    setAudience({
+                      skip_contacted_within_days:
+                        e.target.value === '' ? null : Number(e.target.value),
+                    })
+                  }
+                />
+                days
+              </div>
+              <span className="text-caption text-foreground-muted">
+                Checked at every send, so people are not messaged too often. Leave empty to send
+                regardless.
+              </span>
+            </div>
           </section>
         ) : (
           <section aria-label="Tracking" className="flex flex-col gap-3">
@@ -472,6 +606,17 @@ export default function CampaignFormDrawer({
         )}
         <button type="submit" hidden />
       </form>
+      {picking && (
+        <PickLeadsModal
+          projectId={projectId}
+          initial={picked}
+          onClose={() => setPicking(false)}
+          onPicked={(next) => {
+            setPicked(next)
+            setPicking(false)
+          }}
+        />
+      )}
     </Drawer>
   )
 }
@@ -657,5 +802,114 @@ function TrackingCount({ projectId, name }: { projectId: string; name: string })
             ? 'Counting…'
             : trackingText(preview.data)}
     </div>
+  )
+}
+
+/**
+ * The campaign's own list of hand-picked leads ("<name> – picked leads"), made the first time and
+ * reused after, with the leads added. Answers the list id.
+ */
+async function savePicked(projectId: string, campaignName: string, leadIds: string[]) {
+  const name = pickedListName(campaignName)
+  const same = (n: string) => n.trim().toLowerCase() === name.toLowerCase()
+  let list = (await listLists(projectId)).find((l) => same(l.name))
+  if (!list) {
+    try {
+      list = await createList(projectId, {
+        name,
+        category: 'other',
+        description: `Leads picked by hand for the campaign “${campaignName}”.`,
+      })
+    } catch (e) {
+      // Made meanwhile (a name is unique): use that one.
+      list = (await listLists(projectId)).find((l) => same(l.name))
+      if (!list) throw e
+    }
+  }
+  await addMembers(projectId, list.id, leadIds)
+  return list.id
+}
+
+type PickProps = {
+  projectId: string
+  initial: Map<string, MemberRow>
+  onClose: () => void
+  onPicked: (picked: Map<string, MemberRow>) => void
+}
+
+/** Find leads by name, phone or email and tick the ones the campaign should reach. */
+function PickLeadsModal({ projectId, initial, onClose, onPicked }: PickProps) {
+  const [text, setText] = useState('')
+  const q = useDebounced(text.trim(), 300)
+  const found = useAsync(`campaign-pick:${projectId}:${q}`, () =>
+    loadMembers(projectId, { q, limit: 20 }),
+  )
+  const [picked, setPicked] = useState<Map<string, MemberRow>>(() => new Map(initial))
+  const toggle = (row: MemberRow) =>
+    setPicked((current) => {
+      const next = new Map(current)
+      if (!next.delete(row.id)) next.set(row.id, row)
+      return next
+    })
+  const rows = found.data?.items ?? []
+  return (
+    <Modal
+      open
+      title="Pick leads"
+      subtitle="For this campaign"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={() => onPicked(picked)}>
+            {picked.size === 1 ? 'Pick 1 lead' : `Pick ${picked.size} leads`}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <SearchField
+          aria-label="Find leads"
+          placeholder="Name, phone or email"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          autoFocus
+        />
+        <div className="thin-scroll flex max-h-[320px] flex-col overflow-y-auto">
+          {found.error ? (
+            <p role="alert" className="text-caption text-danger">
+              {errorMessage(found.error)}
+            </p>
+          ) : found.loading && !found.data ? (
+            <p role="status" className="text-caption text-foreground-muted">
+              Searching…
+            </p>
+          ) : rows.length === 0 ? (
+            <p className="text-caption text-foreground-muted">No leads found.</p>
+          ) : (
+            rows.map((row) => (
+              <Checkbox
+                key={row.id}
+                checked={picked.has(row.id)}
+                onChange={() => toggle(row)}
+                className="rounded-control px-2 py-[6px] hover:bg-hover"
+                label={
+                  <span className="flex flex-col">
+                    <span className="text-foreground-ink">{row.name}</span>
+                    <span className="text-caption text-foreground-muted">
+                      {[row.number, row.phone ?? row.email].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                }
+              />
+            ))
+          )}
+        </div>
+        <p className="text-caption text-foreground-muted">
+          {picked.size > 0 ? `${picked.size} selected. ` : ''}Nothing is saved until you save the
+          campaign.
+        </p>
+      </div>
+    </Modal>
   )
 }

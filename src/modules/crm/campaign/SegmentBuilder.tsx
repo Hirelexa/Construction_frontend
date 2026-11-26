@@ -2,10 +2,12 @@ import { useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import {
   MAX_GROUPS,
+  channelWithoutStatus,
   cleanRules,
   createSegment,
   emptyBlocks,
   hasRules,
+  loadSegmentOptions,
   previewSegment,
   updateSegment,
   type Match,
@@ -14,11 +16,12 @@ import {
   type SegmentConditions,
   type SegmentRules,
 } from '@shared/api/audiences'
+import { listCampaigns } from '@shared/api/campaigns'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { Button, Drawer, FormField, Input, Segmented, Textarea } from '@shared/components'
 import ConditionsEditor from './ConditionsEditor'
-import { budgetsCrossed, count, scoresCrossed, type Lookups } from './rules'
+import { budgetsCrossed, copyName, matchingText, scoresCrossed, type Lookups } from './rules'
 import { useDebounced } from './useDebounced'
 
 const MATCHES = [
@@ -31,6 +34,8 @@ type Props = {
   lookups: Lookups
   /** The segment to edit; none to create one. */
   segment?: Segment
+  /** A segment to start a new one from (Duplicate): its rules, and "Copy of" its name. */
+  copyOf?: Segment
   onClose: () => void
   onSaved: (segment: Segment) => void
 }
@@ -39,13 +44,22 @@ type Props = {
 type Group = { key: number; block: SegmentBlock }
 
 /** Name a segment and set its conditions; the matching count updates as you go. */
-export default function SegmentBuilder({ projectId, lookups, segment, onClose, onSaved }: Props) {
-  const { groups: savedGroups, exclude: savedExclude, ...savedTop } = segment?.rules ?? {}
+export default function SegmentBuilder({
+  projectId,
+  lookups: given,
+  segment,
+  copyOf,
+  onClose,
+  onSaved,
+}: Props) {
+  const lookups = useBuilderLookups(projectId, given)
+  const source = segment ?? copyOf
+  const { groups: savedGroups, exclude: savedExclude, ...savedTop } = source?.rules ?? {}
   // Saved groups get keys 1..n; groups added here continue from there.
   const keys = useRef(savedGroups?.length ?? 0)
   const nextKey = () => (keys.current += 1)
-  const [name, setName] = useState(segment?.name ?? '')
-  const [description, setDescription] = useState(segment?.description ?? '')
+  const [name, setName] = useState(segment?.name ?? (copyOf ? copyName(copyOf.name) : ''))
+  const [description, setDescription] = useState(source?.description ?? '')
   const [top, setTop] = useState<SegmentBlock>(savedTop)
   const [groups, setGroups] = useState<Group[]>(() =>
     (savedGroups ?? []).map((block, i) => ({ key: i + 1, block })),
@@ -75,11 +89,14 @@ export default function SegmentBuilder({ projectId, lookups, segment, onClose, o
   const blocks = [top, ...groups.map((g) => g.block), ...(exclude ? [exclude] : [])]
   const crossed = blocks.some(budgetsCrossed)
   const scoresAreCrossed = blocks.some(scoresCrossed)
+  const statusMissing = blocks.some(channelWithoutStatus)
 
   const save = async () => {
     if (!name.trim()) return setError('Give the segment a name.')
     if (crossed) return setError('The lowest budget is above the highest.')
     if (scoresAreCrossed) return setError('The lowest score is above the highest.')
+    if (statusMissing)
+      return setError('Choose what happened to the messages on the channel you picked.')
     if (emptyBlocks(rules))
       return setError('Each group and the leave-out block need a condition. Add one or remove it.')
     if (!hasRules(rules)) return setError('Add at least one condition.')
@@ -127,7 +144,7 @@ export default function SegmentBuilder({ projectId, lookups, segment, onClose, o
                 ? errorMessage(preview.error)
                 : preview.loading || preview.data === undefined || preview.data === null
                   ? 'Counting…'
-                  : `${count(preview.data)} ${preview.data === 1 ? 'lead' : 'leads'}`}
+                  : matchingText(preview.data.count, preview.data.ofTotal)}
           </div>
         </div>
 
@@ -210,6 +227,27 @@ export default function SegmentBuilder({ projectId, lookups, segment, onClose, o
       </div>
     </Drawer>
   )
+}
+
+/**
+ * The builder's choices: the ones given, plus the labels in use, the opportunity stages and the
+ * campaigns of the project. Any that cannot be loaded are left out; the rest still work.
+ */
+function useBuilderLookups(projectId: string, given: Lookups): Lookups {
+  const extra = useAsync(`segment-choices:${projectId}`, async () => {
+    const [options, campaigns] = await Promise.all([
+      loadSegmentOptions(projectId).catch(() => null),
+      listCampaigns(projectId, { limit: 100 })
+        .then((page) => page.items.map((c) => ({ id: c.id, name: c.name })))
+        .catch(() => undefined),
+    ])
+    return {
+      labels: options?.labels.map((l) => l.label),
+      stages: options?.opportunityStages,
+      campaigns,
+    }
+  })
+  return { ...given, ...extra.data }
 }
 
 function MatchSwitch({

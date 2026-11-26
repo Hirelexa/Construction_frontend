@@ -122,7 +122,15 @@ export const PLACEHOLDERS = [
   { id: 'last_name', label: 'Last name' },
   { id: 'project_name', label: 'Project name' },
   { id: 'owner_name', label: 'Owner name' },
+  { id: 'project_city', label: 'Project city' },
+  { id: 'project_address', label: 'Project address' },
+  { id: 'visit_date', label: 'Visit date' },
+  { id: 'visit_time', label: 'Visit time' },
+  { id: 'visit_host', label: 'Visit host' },
 ] as const
+
+/** Filled only in automations started by a site visit; elsewhere they are left empty. */
+export const VISIT_PLACEHOLDERS: readonly string[] = ['visit_date', 'visit_time', 'visit_host']
 
 const KNOWN = new Set<string>(PLACEHOLDERS.map((p) => p.id))
 
@@ -133,6 +141,8 @@ export function unknownPlaceholders(...texts: string[]): string[] {
     for (const m of text.matchAll(/\{([^{}\n]{0,60})\}/g)) if (!KNOWN.has(m[1])) found.add(m[0])
   return [...found]
 }
+
+export type TemplateApproval = 'pending' | 'approved' | 'rejected'
 
 export type MessageTemplate = {
   id: string
@@ -147,6 +157,17 @@ export type MessageTemplate = {
   createdAt: string
   updatedAt: string
   version: number
+  /** Only an approved template can be sent. Approved by default when the project asks for none. */
+  approval: TemplateApproval
+  approvalNote: string
+  approvedByName: string | null
+  approvedAt: string | null
+  /** Who last wrote the text: they cannot approve it themselves. */
+  changedByName: string | null
+  /** Uses {visit_date}, {visit_time} or {visit_host}. */
+  usesVisit: boolean
+  /** Content library items sent as tracked links under the text (at most 3). */
+  assetIds: string[]
 }
 
 type ApiTemplate = {
@@ -161,6 +182,13 @@ type ApiTemplate = {
   created_at: string
   updated_at: string
   version: number
+  approval?: TemplateApproval
+  approval_note?: string
+  approved_by_name?: string | null
+  approved_at?: string | null
+  changed_by_name?: string | null
+  uses_visit?: boolean
+  asset_ids?: string[]
 }
 
 const mapTemplate = (t: ApiTemplate): MessageTemplate => ({
@@ -175,6 +203,13 @@ const mapTemplate = (t: ApiTemplate): MessageTemplate => ({
   createdAt: t.created_at,
   updatedAt: t.updated_at,
   version: t.version,
+  approval: t.approval ?? 'approved',
+  approvalNote: t.approval_note ?? '',
+  approvedByName: t.approved_by_name ?? null,
+  approvedAt: t.approved_at ?? null,
+  changedByName: t.changed_by_name ?? null,
+  usesVisit: t.uses_visit ?? false,
+  assetIds: t.asset_ids ?? [],
 })
 
 const templatesPath = (projectId: string) => `/projects/${projectId}/message-templates`
@@ -204,23 +239,24 @@ export type TemplateInput = {
   subject: string | null
   body: string
   providerTemplateId: string | null
+  /** Content library items (at most 3). */
+  assetIds?: string[]
 }
 
 export async function createTemplate(
   projectId: string,
   input: TemplateInput,
 ): Promise<MessageTemplate> {
+  const body: Record<string, unknown> = {
+    name: input.name,
+    channel: input.channel,
+    subject: input.channel === 'email' ? input.subject : null,
+    body: input.body,
+    provider_template_id: input.channel === 'whatsapp' ? input.providerTemplateId : null,
+  }
+  if (input.assetIds?.length) body.asset_ids = input.assetIds
   return mapTemplate(
-    await authedFetch<ApiTemplate>(templatesPath(projectId), {
-      method: 'POST',
-      body: {
-        name: input.name,
-        channel: input.channel,
-        subject: input.channel === 'email' ? input.subject : null,
-        body: input.body,
-        provider_template_id: input.channel === 'whatsapp' ? input.providerTemplateId : null,
-      },
-    }),
+    await authedFetch<ApiTemplate>(templatesPath(projectId), { method: 'POST', body }),
   )
 }
 
@@ -240,6 +276,7 @@ export async function updateTemplate(
   if (changes.providerTemplateId !== undefined)
     body.provider_template_id = changes.providerTemplateId
   if (changes.archived !== undefined) body.archived = changes.archived
+  if (changes.assetIds !== undefined) body.asset_ids = changes.assetIds
   return mapTemplate(
     await authedFetch<ApiTemplate>(`${templatesPath(projectId)}/${templateId}`, {
       method: 'PATCH',
@@ -254,7 +291,8 @@ export type Preview = { subject: string | null; body: string; sample: boolean }
 export async function previewTemplate(
   projectId: string,
   source:
-    { templateId: string } | { channel: TemplateChannel; subject: string | null; body: string },
+    | { templateId: string }
+    | { channel: TemplateChannel; subject: string | null; body: string; assetIds?: string[] },
   leadId?: string,
   signal?: AbortSignal,
 ): Promise<Preview> {
@@ -266,6 +304,7 @@ export async function previewTemplate(
           subject: source.channel === 'email' ? source.subject : null,
           body: source.body,
         }
+  if ('channel' in source && source.assetIds?.length) body.asset_ids = source.assetIds
   if (leadId) body.lead_id = leadId
   return authedFetch<Preview>(`${templatesPath(projectId)}/preview`, {
     method: 'POST',
@@ -278,7 +317,14 @@ export async function previewTemplate(
 
 /** `cancelled`: an automation stopped it before it went out. */
 export type SkipReason =
-  'opted_out' | 'no_consent' | 'no_phone' | 'no_email' | 'lead_unavailable' | 'cancelled'
+  | 'opted_out'
+  | 'no_consent'
+  | 'no_phone'
+  | 'no_email'
+  | 'lead_unavailable'
+  | 'cancelled'
+  | 'customer'
+  | 'recently_contacted'
 
 export const SKIP_LABEL: Record<SkipReason, string> = {
   no_consent: 'no consent',
@@ -287,6 +333,8 @@ export const SKIP_LABEL: Record<SkipReason, string> = {
   no_email: 'no email',
   lead_unavailable: 'archived or merged',
   cancelled: 'stopped',
+  customer: 'already customers',
+  recently_contacted: 'contacted recently',
 }
 
 /** Where messages go on this server. Null: the channel is not set up. */
@@ -381,6 +429,10 @@ export type MessagesPage = {
   summary: ChannelSummary[]
   /** Sent or delivered from the app, and confirmed delivered. */
   sentFromApp: { sent: number; delivered: number }
+  /** Placed AI calls by outcome and disposition (null: not known yet). */
+  calls: { outcome: string | null; disposition: string | null; calls: number }[]
+  /** People who opened each content link of the campaign's messages. */
+  clicks: { assetId: string; name: string; people: number }[]
   items: OutreachMessage[]
   nextCursor: string | null
 }
@@ -419,12 +471,16 @@ export async function listMessages(
   const r = await authedFetch<{
     summary: ChannelSummary[]
     sent_from_app: { sent: number; delivered: number }
+    calls?: MessagesPage['calls']
+    clicks?: { asset_id: string; name: string; people: number }[]
     items: ApiMessage[]
     next_cursor: string | null
   }>(`/projects/${projectId}/lead-campaigns/${campaignId}/messages?${params.toString()}`)
   return {
     summary: r.summary,
     sentFromApp: r.sent_from_app,
+    calls: r.calls ?? [],
+    clicks: (r.clicks ?? []).map((c) => ({ assetId: c.asset_id, name: c.name, people: c.people })),
     items: r.items.map((m) => ({
       id: m.id,
       leadId: m.lead_id,

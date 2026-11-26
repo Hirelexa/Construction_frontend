@@ -1,20 +1,33 @@
 import { useState } from 'react'
 import {
-  LABEL_VALUES,
+  CALL_DISPOSITIONS,
+  CALL_OUTCOMES,
   LEAD_STATUS_VALUES,
+  MESSAGE_CHANNELS,
+  MESSAGE_STATUSES,
   QUALIFICATION_VALUES,
-  RATING_VALUES,
+  RATING_CHOICES,
+  SITE_VISIT_STATES,
+  channelWithoutStatus,
   type SegmentConditions,
+  type YesNo,
 } from '@shared/api/audiences'
-import { Checkbox, Chip, FormField, Input, Segmented, Select } from '@shared/components'
+import { Button, Checkbox, Chip, FormField, Input, Segmented, Select } from '@shared/components'
 import { inrShort, parseRupees } from '@shared/utils/format'
 import { MAX_CITY, PROPERTY_TYPES, PURCHASE_TIMELINES } from '@shared/utils/leadPreferences'
-import { budgetsCrossed, scoresCrossed, type Lookups } from './rules'
+import { budgetsCrossed, campaignOptions, labelChoices, scoresCrossed, type Lookups } from './rules'
 
 type Option = { id: string; name: string }
 const plain = (values: readonly string[]): Option[] => values.map((v) => ({ id: v, name: v }))
 const NO_OWNER = '__no_owner__'
-const TIMELINES: Option[] = PURCHASE_TIMELINES.map((t) => ({ id: t.id, name: t.label }))
+const TIMELINES: Option[] = [
+  ...PURCHASE_TIMELINES.map((t) => ({ id: t.id, name: t.label })),
+  { id: 'unknown', name: 'Not recorded' },
+]
+/** The most labels a condition takes, and the longest a label may be. */
+const MAX_LABELS = 20
+const MAX_LABEL = 40
+const EITHER = 'either'
 const NRI_CHOICES = [
   { id: 'either', label: 'Either' },
   { id: 'yes', label: 'NRI' },
@@ -74,23 +87,19 @@ export default function ConditionsEditor({ value: rules, onChange: set, lookups 
       />
       <ChipGroup
         label="Rating"
-        options={plain(RATING_VALUES)}
+        options={RATING_CHOICES}
         value={rules.rating ?? []}
         onChange={(v) => set({ rating: v })}
       />
       <ChipGroup label="Owner" options={owners} value={ownerValue} onChange={setOwners} />
-      <ChipGroup
-        label="Label"
-        options={plain(LABEL_VALUES)}
+      <LabelsField
+        inUse={lookups.labels ?? []}
         value={rules.labels ?? []}
-        onChange={(v) => set({ labels: v })}
+        onChange={(labels) => set({ labels })}
       />
       <ChipGroup
         label="Site visit"
-        options={[
-          { id: 'done', name: 'Done' },
-          { id: 'none', name: 'Not yet' },
-        ]}
+        options={SITE_VISIT_STATES}
         value={rules.site_visit ? [rules.site_visit] : []}
         onChange={(v) => set({ site_visit: v.at(-1) as SegmentConditions['site_visit'] })}
       />
@@ -211,6 +220,182 @@ export default function ConditionsEditor({ value: rules, onChange: set, lookups 
         checked={!!rules.follow_up_due}
         onChange={(e) => set({ follow_up_due: e.target.checked })}
       />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <YesNoField
+          label="Budget recorded"
+          yes="Recorded"
+          no="Not recorded"
+          value={rules.budget_known}
+          onChange={(budget_known) => set({ budget_known })}
+        />
+        <YesNoField
+          label="Property type recorded"
+          yes="Recorded"
+          no="Not recorded"
+          value={rules.property_type_known}
+          onChange={(property_type_known) => set({ property_type_known })}
+        />
+      </div>
+
+      <h4 className="text-label font-semibold text-foreground-ink">Sales pipeline</h4>
+      {(lookups.stages !== undefined || !!rules.opportunity_stage?.length) && (
+        <ChipGroup
+          label="Opportunity stage"
+          options={plain([
+            ...new Set([...(lookups.stages ?? []), ...(rules.opportunity_stage ?? [])]),
+          ])}
+          value={rules.opportunity_stage ?? []}
+          onChange={(v) => set({ opportunity_stage: v })}
+          empty="No opportunity stages to choose from."
+        />
+      )}
+      <YesNoField
+        label="Booking"
+        yes="Has a booking"
+        no="No booking"
+        value={rules.booking}
+        onChange={(booking) => set({ booking })}
+      />
+
+      <h4 className="text-label font-semibold text-foreground-ink">Engagement</h4>
+      <YesNoField
+        label="Email reply"
+        yes="Replied"
+        no="Not replied"
+        value={rules.email_replied}
+        onChange={(email_replied) => set({ email_replied })}
+      />
+      <ChipGroup
+        label="AI call outcome"
+        options={CALL_OUTCOMES}
+        value={rules.ai_call_outcome ?? []}
+        onChange={(v) => set({ ai_call_outcome: v as SegmentConditions['ai_call_outcome'] })}
+      />
+      <ChipGroup
+        label="AI call result"
+        options={CALL_DISPOSITIONS}
+        value={rules.ai_call_disposition ?? []}
+        onChange={(v) =>
+          set({ ai_call_disposition: v as SegmentConditions['ai_call_disposition'] })
+        }
+      />
+      {(lookups.campaigns !== undefined || !!rules.in_campaigns?.length) && (
+        <ChipGroup
+          label="Member of campaign"
+          options={campaignOptions(lookups.campaigns ?? [], rules.in_campaigns ?? [])}
+          value={rules.in_campaigns ?? []}
+          onChange={(v) => set({ in_campaigns: v })}
+          empty="No campaigns to choose from."
+        />
+      )}
+      <ChipGroup
+        label="Message channel"
+        options={MESSAGE_CHANNELS}
+        value={rules.message_channel ? [rules.message_channel] : []}
+        onChange={(v) => set({ message_channel: v.at(-1) as SegmentConditions['message_channel'] })}
+      />
+      <ChipGroup
+        label="Message status"
+        options={MESSAGE_STATUSES}
+        value={rules.message_status ?? []}
+        onChange={(v) => set({ message_status: v as SegmentConditions['message_status'] })}
+      />
+      {channelWithoutStatus(rules) ? (
+        <p role="alert" className="text-caption text-danger">
+          Choose what happened to the messages on this channel.
+        </p>
+      ) : (
+        !rules.message_channel &&
+        !!rules.message_status?.length && (
+          <p className="text-caption text-foreground-muted">Messages on any channel.</p>
+        )
+      )}
+    </div>
+  )
+}
+
+/** A condition that is yes, no or not set ("Either"). */
+function YesNoField({
+  label,
+  yes,
+  no,
+  value,
+  onChange,
+}: {
+  label: string
+  yes: string
+  no: string
+  value: YesNo | undefined
+  onChange: (value: YesNo | undefined) => void
+}) {
+  const choices = [
+    { id: EITHER, label: 'Either' },
+    { id: 'yes', label: yes },
+    { id: 'no', label: no },
+  ] as const
+  return (
+    <div className="flex flex-col gap-[6px]">
+      <span className="text-label font-medium text-foreground-body">{label}</span>
+      <Segmented
+        label={label}
+        className="self-start"
+        options={choices}
+        value={value ?? EITHER}
+        onChange={(id) => onChange(id === EITHER ? undefined : id)}
+      />
+    </div>
+  )
+}
+
+/** The fixed labels, those in use on the project's leads, and a box to type any other. */
+function LabelsField({
+  inUse,
+  value,
+  onChange,
+}: {
+  inUse: readonly string[]
+  value: readonly string[]
+  onChange: (labels: string[]) => void
+}) {
+  const [text, setText] = useState('')
+  const typed = text.trim()
+  const full = value.length >= MAX_LABELS
+  const add = () => {
+    if (!typed || full) return
+    if (!value.includes(typed)) onChange([...value, typed])
+    setText('')
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <ChipGroup
+        label="Label"
+        options={plain(labelChoices(inUse, value))}
+        value={value}
+        onChange={onChange}
+      />
+      <div className="flex gap-2">
+        <Input
+          aria-label="Other label"
+          placeholder="Another label"
+          maxLength={MAX_LABEL}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              add()
+            }
+          }}
+        />
+        <Button disabled={!typed || full} onClick={add}>
+          Add label
+        </Button>
+      </div>
+      {full && (
+        <span className="text-caption text-foreground-muted">
+          A condition takes up to {MAX_LABELS} labels.
+        </span>
+      )}
     </div>
   )
 }

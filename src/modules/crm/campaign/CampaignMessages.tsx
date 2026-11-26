@@ -147,6 +147,8 @@ export default function CampaignMessages({ projectId, campaignId, rev }: Props) 
             ))}
           </dl>
           {data.summary.length > 0 && <SummaryTable page={data} />}
+          {data.calls.length > 0 && <CallsTable page={data} />}
+          {data.clicks.length > 0 && <ClicksTable page={data} />}
           <Segmented label="Message status" options={FILTERS} value={status} onChange={setStatus} />
           <DataTable
             columns={COLUMNS}
@@ -198,6 +200,72 @@ function SummaryTable({ page }: { page: MessagesPage }) {
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/** "callback_requested" -> "Callback requested"; null -> "Not known yet". */
+const words = (value: string | null): string =>
+  value ? value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ') : 'Not known yet'
+
+/** The AI calls placed for this campaign, by outcome and disposition. */
+function CallsTable({ page }: { page: MessagesPage }) {
+  const total = page.calls.reduce((n, r) => n + r.calls, 0)
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-label font-medium text-foreground-body">
+        AI call results · {count(total)} {total === 1 ? 'call' : 'calls'}
+      </h3>
+      <div className="thin-scroll overflow-x-auto rounded-card border border-line bg-surface">
+        <table aria-label="AI call results" className="w-full text-body">
+          <thead className="bg-canvas text-left text-label text-foreground-muted">
+            <tr>
+              <th className="px-4 py-2 font-medium">Outcome</th>
+              <th className="px-4 py-2 font-medium">Disposition</th>
+              <th className="px-4 py-2 text-right font-medium">Calls</th>
+            </tr>
+          </thead>
+          <tbody>
+            {page.calls.map((row) => (
+              <tr
+                key={`${row.outcome ?? ''}:${row.disposition ?? ''}`}
+                className="border-t border-line"
+              >
+                <td className="px-4 py-2">{words(row.outcome)}</td>
+                <td className="px-4 py-2">{words(row.disposition)}</td>
+                <td className="px-4 py-2 text-right tabular-nums">{count(row.calls)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+/** People who opened each content link sent in this campaign's messages. */
+function ClicksTable({ page }: { page: MessagesPage }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-label font-medium text-foreground-body">Link opens</h3>
+      <div className="thin-scroll overflow-x-auto rounded-card border border-line bg-surface">
+        <table aria-label="Link opens" className="w-full text-body">
+          <thead className="bg-canvas text-left text-label text-foreground-muted">
+            <tr>
+              <th className="px-4 py-2 font-medium">Content</th>
+              <th className="px-4 py-2 text-right font-medium">People who opened it</th>
+            </tr>
+          </thead>
+          <tbody>
+            {page.clicks.map((row) => (
+              <tr key={row.assetId} className="border-t border-line">
+                <td className="px-4 py-2">{row.name}</td>
+                <td className="px-4 py-2 text-right tabular-nums">{count(row.people)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

@@ -79,6 +79,10 @@ export type CampaignAudience = {
   skip_converted: boolean
   /** Leave out Lost and Junk/Invalid leads. */
   skip_lost: boolean
+  /** Leave out customers: a live booking or rated Booked (at the start and at every send). */
+  skip_booked: boolean
+  /** At every send: skip a lead another campaign or automation messaged within these days (1–30). */
+  skip_contacted_within_days: number | null
 }
 
 export const EMPTY_AUDIENCE: CampaignAudience = {
@@ -88,7 +92,13 @@ export const EMPTY_AUDIENCE: CampaignAudience = {
   exclude_segments: [],
   skip_converted: true,
   skip_lost: true,
+  skip_booked: true,
+  skip_contacted_within_days: null,
 }
+
+/** The most days between two occurrences of a recurring campaign, and of "contacted within". */
+export const MAX_REPEAT_DAYS = 90
+export const MAX_CONTACTED_DAYS = 30
 
 export const hasIncluded = (a: CampaignAudience): boolean =>
   a.include_lists.length + a.include_segments.length > 0
@@ -125,6 +135,9 @@ type ApiCampaign = {
   audience: CampaignAudience
   recorded: ApiRecorded
   audience_size: number
+  repeat_every_days?: number | null
+  repeat_until?: string | null
+  series_id?: string | null
   started_at: string | null
   completed_at: string | null
   created_by_name: string | null
@@ -153,6 +166,11 @@ export type Campaign = {
   recorded: Recorded
   /** Engagement: fixed member count once started, live count before. Acquisition: leads tracked. */
   audienceSize: number
+  /** Recurring: a new occurrence (its own campaign) every this many days, until `repeatUntil`. */
+  repeatEveryDays: number | null
+  repeatUntil: string | null
+  /** An occurrence: the first campaign of its series. Null on the first one and on one-offs. */
+  seriesId: string | null
   startedAt: string | null
   completedAt: string | null
   createdByName: string | null
@@ -219,7 +237,8 @@ const mapCampaign = (c: ApiCampaign): Campaign => ({
   endDate: c.end_date,
   message: c.message,
   trackingName: c.tracking_name,
-  audience: c.audience,
+  // Older answers lack the newer skip rules: the server's defaults apply.
+  audience: { ...EMPTY_AUDIENCE, ...c.audience },
   recorded: {
     sent: c.recorded.sent,
     delivered: c.recorded.delivered,
@@ -227,6 +246,9 @@ const mapCampaign = (c: ApiCampaign): Campaign => ({
     actualSpend: money(c.recorded.actual_spend),
   },
   audienceSize: c.audience_size,
+  repeatEveryDays: c.repeat_every_days ?? null,
+  repeatUntil: c.repeat_until ?? null,
+  seriesId: c.series_id ?? null,
   startedAt: c.started_at,
   completedAt: c.completed_at,
   createdByName: c.created_by_name,
@@ -267,6 +289,9 @@ export type CampaignInput = {
   trackingName?: string | null
   /** Engagement only. */
   audience?: CampaignAudience
+  /** Recurring: needs a start date. */
+  repeatEveryDays?: number | null
+  repeatUntil?: string | null
 }
 
 /** The request body for the fields given; fields left out are not sent. */
@@ -283,6 +308,8 @@ function toApi(input: Partial<CampaignInput>): Record<string, unknown> {
   if (input.message !== undefined) out.message = input.message
   if (input.trackingName !== undefined) out.tracking_name = input.trackingName
   if (input.audience !== undefined) out.audience = input.audience
+  if (input.repeatEveryDays !== undefined) out.repeat_every_days = input.repeatEveryDays
+  if (input.repeatUntil !== undefined) out.repeat_until = input.repeatUntil
   return out
 }
 
@@ -312,6 +339,23 @@ export async function listCampaigns(
     `${campaigns(projectId)}?${params.toString()}`,
   )
   return { items: page.items.map(mapCampaign), total: page.total }
+}
+
+/** The first campaign of a series: its own id when it is the first or a one-off. */
+export const seriesOf = (c: Pick<Campaign, 'id' | 'seriesId'>): string => c.seriesId ?? c.id
+
+/** Most campaigns looked through for a series (the list has no series filter). */
+const SERIES_SCAN = 500
+
+/** Every campaign of the series `seriesId` (the first one included), earliest start first. */
+export async function listSeries(projectId: string, seriesId: string): Promise<Campaign[]> {
+  const found: Campaign[] = []
+  for (let offset = 0; offset < SERIES_SCAN; offset += 100) {
+    const page = await listCampaigns(projectId, { limit: 100, offset })
+    found.push(...page.items.filter((c) => seriesOf(c) === seriesId))
+    if (offset + page.items.length >= page.total || page.items.length === 0) break
+  }
+  return found.sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? ''))
 }
 
 export async function getCampaign(projectId: string, campaignId: string): Promise<CampaignDetail> {

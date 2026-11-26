@@ -54,6 +54,9 @@ const money = (n: number | null) => (n === null ? '—' : inrShort(n))
 const rate = (r: number | null) =>
   r === null ? '—' : `${Number((r * 100).toFixed(r < 0.1 ? 2 : 1))}%`
 
+/** Revenue for each rupee spent: "3.2×". */
+const roasText = (r: number | null) => (r === null ? '—' : `${Number(r.toFixed(2))}×`)
+
 /** 25 min, 3.5 h, 2.1 days. */
 function hoursText(h: number | null): string {
   if (h === null) return '—'
@@ -261,6 +264,32 @@ function KeyFigures({ overview }: { overview: Overview }) {
       value: money(now.perBooking),
       note: change(now.perBooking, before.perBooking),
     },
+    { label: 'Revenue', value: inrShort(now.revenue), note: change(now.revenue, before.revenue) },
+    {
+      label: 'ROAS',
+      value: roasText(now.roas),
+      note: now.roas === null ? 'No spend to compare with' : change(now.roas, before.roas),
+    },
+    {
+      label: 'Contact rate',
+      value: rate(now.contactRate),
+      note: pointChange(now.contactRate, before.contactRate),
+    },
+    {
+      label: 'Qualification rate',
+      value: rate(now.qualificationRate),
+      note: pointChange(now.qualificationRate, before.qualificationRate),
+    },
+    {
+      label: 'No-show rate',
+      value: rate(now.visits?.noShowRate ?? null),
+      note: now.visits
+        ? `${count(now.visits.noShows)} of ${count(now.visits.planned)} visits · ${pointChange(
+            now.visits.noShowRate,
+            before.visits?.noShowRate ?? null,
+          )}`
+        : 'No visits planned',
+    },
     {
       label: 'Lead to booking',
       value: rate(now.leadToBooking),
@@ -386,7 +415,7 @@ function SourceTable({ projectId, period }: { projectId: string; period: Period 
     <Card role="region" aria-label="Where leads come from" className="flex flex-col gap-3">
       <SectionTitle
         title="Where leads come from"
-        note="First touch credits each lead to where the person first came from; last touch, to their latest enquiry. Spend stays where it was paid."
+        note="First touch credits each lead to where the person first came from; last touch, to their latest enquiry; linear shares it equally across every enquiry, so counts can be fractions. Spend stays where it was paid."
         actions={
           <>
             <Segmented
@@ -396,6 +425,7 @@ function SourceTable({ projectId, period }: { projectId: string; period: Period 
               options={[
                 { id: 'first', label: 'First touch' },
                 { id: 'last', label: 'Last touch' },
+                { id: 'linear', label: 'Linear' },
               ]}
             />
             <Segmented
@@ -500,6 +530,21 @@ const campaignColumns: Column<CampaignResult>[] = [
   },
   { id: 'perQualified', header: 'Per qualified', width: 116, render: (c) => money(c.perQualified) },
   { id: 'perBooking', header: 'Per booking', width: 110, render: (c) => money(c.perBooking) },
+  {
+    id: 'revenue',
+    header: 'Revenue',
+    width: 110,
+    render: (c) => (c.revenue ? inrShort(c.revenue) : '—'),
+  },
+  { id: 'roas', header: 'ROAS', width: 80, render: (c) => roasText(c.roas) },
+  { id: 'sent', header: 'Sent', width: 80, render: (c) => count(c.sent) },
+  { id: 'delivered', header: 'Delivered', width: 96, render: (c) => count(c.delivered) },
+  {
+    id: 'responseRate',
+    header: 'Response rate',
+    width: 120,
+    render: (c) => rate(c.responseRate),
+  },
 ]
 
 function CampaignTable({ projectId }: { projectId: string }) {

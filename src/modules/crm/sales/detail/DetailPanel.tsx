@@ -39,6 +39,8 @@ import {
 } from '../constants'
 import UserPicker from '../components/UserPicker'
 import ContactPreferences from './ContactPreferences'
+import LeadAudiences from './LeadAudiences'
+import LeadMessages from './LeadMessages'
 import LeadScore from './LeadScore'
 import { StatusChip } from '../components/cells'
 import { daysBetween, fmtDate, fmtDateTime, nowIso } from '../format'
@@ -465,6 +467,8 @@ export default function DetailPanel({
         </Field>
 
         <ContactPreferences lead={lead} />
+        <LeadMessages lead={lead} />
+        <LeadAudiences lead={lead} />
 
         <button
           type="button"

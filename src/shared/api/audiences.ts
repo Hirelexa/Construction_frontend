@@ -176,6 +176,60 @@ export function addedMessage(r: AddResult, listName?: string): string {
 
 // --- segments -----------------------------------------------------------------------------------
 
+export type YesNo = 'yes' | 'no'
+
+/** Rating "Unknown": not rated. */
+export const RATING_CHOICES = [
+  ...RATING_VALUES.map((r) => ({ id: r as string, name: r as string })),
+  { id: 'Unknown', name: 'Not rated' },
+]
+
+/** done / none: visits completed or not; scheduled: one coming up; missed / cancelled: the latest. */
+export const SITE_VISIT_STATES = [
+  { id: 'done', name: 'Done' },
+  { id: 'none', name: 'Not yet' },
+  { id: 'scheduled', name: 'Scheduled' },
+  { id: 'missed', name: 'Missed' },
+  { id: 'cancelled', name: 'Cancelled' },
+] as const
+export type SiteVisitState = (typeof SITE_VISIT_STATES)[number]['id']
+
+export const CALL_OUTCOMES = [
+  { id: 'connected', name: 'Connected' },
+  { id: 'no_answer', name: 'No answer' },
+  { id: 'busy', name: 'Busy' },
+  { id: 'failed', name: 'Failed' },
+] as const
+export type CallOutcome = (typeof CALL_OUTCOMES)[number]['id']
+
+export const CALL_DISPOSITIONS = [
+  { id: 'hot_lead', name: 'Hot lead' },
+  { id: 'warm_lead', name: 'Warm lead' },
+  { id: 'cold_lead', name: 'Cold lead' },
+  { id: 'not_interested', name: 'Not interested' },
+  { id: 'callback_requested', name: 'Callback requested' },
+  { id: 'wrong_person', name: 'Wrong person' },
+  { id: 'dnc', name: 'Do not call' },
+] as const
+export type CallDisposition = (typeof CALL_DISPOSITIONS)[number]['id']
+
+export const MESSAGE_CHANNELS = [
+  { id: 'whatsapp', name: 'WhatsApp' },
+  { id: 'sms', name: 'SMS' },
+  { id: 'email', name: 'Email' },
+  { id: 'call', name: 'Call' },
+] as const
+export type MessageChannel = (typeof MESSAGE_CHANNELS)[number]['id']
+
+export const MESSAGE_STATUSES = [
+  { id: 'queued', name: 'Queued' },
+  { id: 'sent', name: 'Sent' },
+  { id: 'delivered', name: 'Delivered' },
+  { id: 'failed', name: 'Failed' },
+  { id: 'skipped', name: 'Skipped' },
+] as const
+export type MessageStatus = (typeof MESSAGE_STATUSES)[number]['id']
+
 /** The conditions a segment can use, as the server stores them. A list matches any of its values. */
 export type SegmentConditions = {
   source_id?: string[]
@@ -188,7 +242,7 @@ export type SegmentConditions = {
   campaign?: string
   created_within_days?: number
   inactive_for_days?: number
-  site_visit?: 'done' | 'none'
+  site_visit?: SiteVisitState
   follow_up_due?: boolean
   list_id?: string
   /** Budget at least this many rupees. */
@@ -207,6 +261,23 @@ export type SegmentConditions = {
   score_min?: number
   /** Lead score at most this (0–100). */
   score_max?: number
+  /** no: no budget recorded. */
+  budget_known?: YesNo
+  /** no: no property type recorded. */
+  property_type_known?: YesNo
+  /** The opportunity is in any of these stages (by name, ignoring case). */
+  opportunity_stage?: string[]
+  /** A live booking (yes) or none (no). */
+  booking?: YesNo
+  email_replied?: YesNo
+  ai_call_outcome?: CallOutcome[]
+  ai_call_disposition?: CallDisposition[]
+  /** A member of any of these campaigns (ids). */
+  in_campaigns?: string[]
+  /** Absent: any channel. Needs `message_status`. */
+  message_channel?: MessageChannel
+  /** A campaign or automation message (on `message_channel`) is in any of these states. */
+  message_status?: MessageStatus[]
 }
 
 /** `all`: every condition must hold (the default, and not stored); `any`: one is enough. */
@@ -238,15 +309,25 @@ const LIST_KEYS = [
   'labels',
   'property_types',
   'purchase_timeline',
+  'opportunity_stage',
+  'ai_call_outcome',
+  'ai_call_disposition',
+  'in_campaigns',
+  'message_status',
 ] as const
+
+const YES_NO_KEYS = ['budget_known', 'property_type_known', 'booking', 'email_replied'] as const
 
 /** The conditions without empty ones: what is sent, and what decides "no condition yet". */
 export function cleanConditions(rules: SegmentConditions): SegmentConditions {
   const out: SegmentConditions = {}
   for (const key of LIST_KEYS) {
     const values = rules[key]
-    if (values && values.length > 0) out[key] = values
+    if (values && values.length > 0) (out as Record<string, unknown>)[key] = values
   }
+  for (const key of YES_NO_KEYS) if (rules[key]) out[key] = rules[key]
+  // A channel means something only with the states of its messages; until one is ticked it waits.
+  if (rules.message_channel && out.message_status) out.message_channel = rules.message_channel
   if (rules.unassigned) out.unassigned = true
   const campaign = rules.campaign?.trim()
   if (campaign) out.campaign = campaign
@@ -390,18 +471,38 @@ export async function updateSegment(
 export const deleteSegment = (projectId: string, segmentId: string): Promise<void> =>
   authedFetch<void>(`${segments(projectId)}/${segmentId}`, { method: 'DELETE' })
 
+/** A message channel is chosen but not what happened to its messages: the server refuses it. */
+export const channelWithoutStatus = (c: SegmentConditions): boolean =>
+  !!c.message_channel && !c.message_status?.length
+
+/** The leads the rules match, and the leads the viewer may see in all (0 when not known). */
+export type SegmentPreview = { count: number; ofTotal: number }
+
 /** How many leads the rules match right now (the builder's live count). */
 export async function previewSegment(
   projectId: string,
   rules: SegmentRules,
   signal?: AbortSignal,
-): Promise<number> {
-  const r = await authedFetch<{ count: number }>(`${segments(projectId)}/preview`, {
-    method: 'POST',
-    body: { rules: cleanRules(rules) },
-    signal,
-  })
-  return r.count
+): Promise<SegmentPreview> {
+  const r = await authedFetch<{ count: number; of_total?: number }>(
+    `${segments(projectId)}/preview`,
+    { method: 'POST', body: { rules: cleanRules(rules) }, signal },
+  )
+  return { count: r.count, ofTotal: r.of_total ?? 0 }
+}
+
+/** Values to choose from in the builder: the labels in use (most used first) and the stages. */
+export type SegmentOptions = {
+  labels: { label: string; leads: number }[]
+  opportunityStages: string[]
+}
+
+export async function loadSegmentOptions(projectId: string): Promise<SegmentOptions> {
+  const r = await authedFetch<{
+    labels: { label: string; leads: number }[]
+    opportunity_stages: string[]
+  }>(`${segments(projectId)}/options`)
+  return { labels: r.labels, opportunityStages: r.opportunity_stages }
 }
 
 // --- members: the leads endpoint, filtered by list or segment -----------------------------------

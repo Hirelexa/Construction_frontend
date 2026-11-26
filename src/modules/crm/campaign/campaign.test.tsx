@@ -556,6 +556,8 @@ const audience = (over: Record<string, unknown> = {}) => ({
   exclude_segments: [],
   skip_converted: true,
   skip_lost: true,
+  skip_booked: true,
+  skip_contacted_within_days: null,
   ...over,
 })
 /** The hand-entered results as the server sends them (counts, and the spend as a decimal string). */
@@ -759,6 +761,8 @@ describe('Campaigns', () => {
       end_date: null,
       message: '',
       audience: audience(),
+      repeat_every_days: null,
+      repeat_until: null,
     })
     expect(window.location.pathname).toBe('/campaign/campaigns/c9')
     expect(
@@ -825,6 +829,8 @@ describe('Campaigns', () => {
       end_date: null,
       message: '',
       tracking_name: 'Diwali Search',
+      repeat_every_days: null,
+      repeat_until: null,
     })
     expect(screen.getByRole('heading', { name: 'Leads from this campaign' })).toBeInTheDocument()
   })

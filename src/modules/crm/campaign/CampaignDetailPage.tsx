@@ -1,6 +1,16 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Ban, CalendarClock, CircleCheck, Pencil, Play, Trash2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  Ban,
+  CalendarClock,
+  CircleCheck,
+  Pencil,
+  Play,
+  Repeat,
+  Trash2,
+} from 'lucide-react'
+import { previewReach } from '@shared/api/campaignSends'
 import { ApiError, errorMessage } from '@shared/api/client'
 import {
   campaignAction,
@@ -8,11 +18,14 @@ import {
   deleteCampaign,
   getCampaign,
   kindLabel,
+  listSeries,
+  seriesOf,
   statusLabel,
   type CampaignAction,
   type CampaignDetail,
   type CampaignSource,
 } from '@shared/api/campaigns'
+import { deliveryNote, outreachChannelLabel } from '@shared/api/outreach'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import {
@@ -32,7 +45,16 @@ import CampaignMessages from './CampaignMessages'
 import MembersTable from './MembersTable'
 import RecordedResults from './RecordedResults'
 import SendPanel from './SendPanel'
-import { STATUS_TONE, datesText, peopleText, startBlocker } from './campaignText'
+import {
+  STATUS_TONE,
+  costText,
+  datesText,
+  peopleText,
+  repeatText,
+  skipRulesText,
+  skippedText,
+  startBlocker,
+} from './campaignText'
 import { count } from './rules'
 
 const Back = () => (
@@ -205,13 +227,28 @@ function CampaignView({ projectId, campaign: c, rev, refresh }: ViewProps) {
         onSaved={refresh}
         onConflict={refresh}
       />
-      {engagement && status === 'running' && canEdit && (
+      {engagement && notStarted && !blocked && (
+        <Card role="region" aria-label="Reach" className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-subheading text-foreground-ink">Who a send would reach</h2>
+            <p className="text-caption text-foreground-muted">
+              Per channel, from the current audience: who can get a message now, who would be
+              skipped and why, and what it would cost.
+            </p>
+          </div>
+          <Reach projectId={projectId} campaignId={c.id} rev={rev} />
+        </Card>
+      )}
+      {engagement && (status === 'running' || notStarted) && canEdit && (
         <SendPanel projectId={projectId} campaign={c} onSent={() => setSends((n) => n + 1)} />
       )}
       {engagement && c.startedAt && (
         <CampaignMessages projectId={projectId} campaignId={c.id} rev={`${rev}:${sends}`} />
       )}
       {engagement && <AudienceCard campaign={c} />}
+      {(c.repeatEveryDays || c.seriesId) && (
+        <SeriesCard projectId={projectId} campaign={c} rev={rev} />
+      )}
       <People projectId={projectId} campaign={c} rev={rev} />
 
       {open === 'edit' && (
@@ -249,9 +286,10 @@ function CampaignView({ projectId, campaign: c, rev, refresh }: ViewProps) {
           </p>
           <p className="text-foreground-muted">
             {c.kind === 'engagement'
-              ? 'Starting sends nothing. Once it runs, you can send WhatsApp, SMS, email or AI calls from this page, or use your own tools.'
+              ? 'Starting sends nothing by itself; sends planned for later go out when they are due. Once it runs, you can send WhatsApp, SMS, email or AI calls from this page, or use your own tools.'
               : 'Ads and events run in their own tools; this page tracks the leads and spend they bring.'}
           </p>
+          {c.kind === 'engagement' && <Reach projectId={projectId} campaignId={c.id} rev={rev} />}
         </div>
       </Modal>
       <Modal
@@ -317,6 +355,7 @@ function PlanCard({ campaign: c }: { campaign: CampaignDetail }) {
         </Item>
         <Item label="Channels">{c.channels.map(channelLabel).join(', ')}</Item>
         <Item label="Dates">{datesText(c.startDate, c.endDate, fmtDayYear)}</Item>
+        {c.repeatEveryDays && <Item label="Repeats">{repeatText(c, fmtDayYear)}</Item>}
         <Item label="Owner">{c.ownerName ?? 'No owner'}</Item>
         <Item label="Planned budget">{c.budget ? inrShort(c.budget) : '—'}</Item>
         {c.kind === 'acquisition' && (
@@ -439,10 +478,7 @@ function SourceRow({
 }
 
 function AudienceCard({ campaign: c }: { campaign: CampaignDetail }) {
-  const skips = [
-    c.audience.skip_converted && 'Skips leads already converted to an opportunity.',
-    c.audience.skip_lost && 'Skips lost and junk leads.',
-  ].filter(Boolean)
+  const skips = skipRulesText(c.audience)
   return (
     <Card role="region" aria-label="Audience" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
@@ -515,5 +551,155 @@ function People({
       </div>
       <MembersTable projectId={projectId} campaignId={c.id} rev={rev} emptyMessage={empty} />
     </section>
+  )
+}
+
+/**
+ * Who a send would reach now on each sending channel of the campaign, who would be skipped and
+ * why, and the estimated cost. Nothing is sent or saved.
+ */
+function Reach({
+  projectId,
+  campaignId,
+  rev,
+}: {
+  projectId: string
+  campaignId: string
+  rev: number
+}) {
+  const reach = useAsync(`reach:${projectId}:${campaignId}:${rev}`, () =>
+    previewReach(projectId, campaignId),
+  )
+  const r = reach.data
+  if (reach.error && !r)
+    return (
+      <p className="text-caption text-foreground-muted">
+        Could not work out the reach. {errorMessage(reach.error)}
+      </p>
+    )
+  if (!r)
+    return (
+      <p role="status" className="text-caption text-foreground-muted">
+        Working out who a send would reach…
+      </p>
+    )
+  if (r.channels.length === 0)
+    return (
+      <p className="text-caption text-foreground-muted">
+        None of its channels sends from the app (WhatsApp, SMS, email or AI calls).
+      </p>
+    )
+  return (
+    <div role="region" aria-label="Reach preview" className="flex flex-col gap-2">
+      <p className="text-caption text-foreground-body">
+        {peopleText(r.people)}{' '}
+        {r.basis === 'audience' ? 'in the current audience' : 'in the campaign'}
+        {r.estimatedCost !== null ? ` · estimated cost ${costText(r.estimatedCost)}` : ''}
+      </p>
+      <div className="thin-scroll overflow-x-auto rounded-card border border-line bg-surface">
+        <table aria-label="Reach by channel" className="w-full text-body">
+          <thead className="bg-canvas text-left text-label text-foreground-muted">
+            <tr>
+              <th className="px-4 py-2 font-medium">Channel</th>
+              <th className="px-4 py-2 text-right font-medium">Will reach</th>
+              <th className="px-4 py-2 font-medium">Skipped</th>
+              <th className="px-4 py-2 text-right font-medium">Cost each</th>
+              <th className="px-4 py-2 text-right font-medium">Estimated cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.channels.map((ch) => (
+              <tr key={ch.channel} className="border-t border-line align-top">
+                <td className="px-4 py-2">
+                  <span className="flex flex-col">
+                    {outreachChannelLabel(ch.channel)}
+                    {ch.delivery !== 'smtp' && (
+                      <span className="text-caption text-foreground-muted">
+                        {deliveryNote(ch.channel, ch.delivery)}
+                      </span>
+                    )}
+                  </span>
+                </td>
+                <td className="px-4 py-2 text-right tabular-nums">
+                  {count(ch.willReach)}
+                  {ch.alreadySent > 0 && (
+                    <span className="block text-caption text-foreground-muted">
+                      {count(ch.alreadySent)} already sent
+                    </span>
+                  )}
+                </td>
+                <td className="px-4 py-2">{skippedText(ch.skipped) || '—'}</td>
+                <td className="px-4 py-2 text-right tabular-nums">
+                  {ch.costEach === null ? '—' : costText(ch.costEach)}
+                </td>
+                <td className="px-4 py-2 text-right tabular-nums">
+                  {ch.estimatedCost === null ? 'No cost set' : costText(ch.estimatedCost)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+/** The other occurrences of a recurring campaign: each one is its own campaign. */
+function SeriesCard({
+  projectId,
+  campaign: c,
+  rev,
+}: {
+  projectId: string
+  campaign: CampaignDetail
+  rev: number
+}) {
+  const root = seriesOf(c)
+  const series = useAsync(`series:${projectId}:${root}:${rev}`, () => listSeries(projectId, root))
+  const repeat = repeatText(c, fmtDayYear)
+  return (
+    <Card role="region" aria-label="Series" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 className="flex items-center gap-2 text-subheading text-foreground-ink">
+          <Repeat size={16} aria-hidden="true" /> {repeat ?? 'Part of a recurring series'}
+        </h2>
+        <p className="text-caption text-foreground-muted">
+          Each occurrence is its own campaign, created and scheduled automatically once the one
+          before it has started.
+        </p>
+      </div>
+      {series.error && !series.data ? (
+        <p className="text-caption text-foreground-muted">
+          Could not load the series. {errorMessage(series.error)}
+        </p>
+      ) : !series.data ? (
+        <p role="status" className="text-caption text-foreground-muted">
+          Loading the series…
+        </p>
+      ) : (
+        <ul aria-label="Campaigns in this series" className="flex flex-col divide-y divide-line">
+          {series.data.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              {s.id === c.id ? (
+                <span className="text-body font-medium text-foreground-ink">
+                  {s.name} (this one)
+                </span>
+              ) : (
+                <Link
+                  to={`/campaign/campaigns/${s.id}`}
+                  className="text-body text-foreground-ink hover:text-brand hover:underline"
+                >
+                  {s.name}
+                </Link>
+              )}
+              <span className="flex items-center gap-2 text-caption text-foreground-muted">
+                {datesText(s.startDate, s.endDate, fmtDayYear)}
+                <Badge tone={STATUS_TONE[s.status]}>{statusLabel(s.status)}</Badge>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }

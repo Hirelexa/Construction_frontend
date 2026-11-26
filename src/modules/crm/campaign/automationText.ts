@@ -2,6 +2,8 @@ import type { Named } from '@shared/api/audiences'
 import {
   type ActionType,
   type AutomationAction,
+  type CallDisposition,
+  type CallOutcome,
   type RunCounts,
   type RunStatus,
   type TriggerConfig,
@@ -25,9 +27,38 @@ export const TRIGGER_CHOICES: readonly { id: TriggerType; label: string }[] = [
   { id: 'site_visit_completed', label: 'A site visit is completed' },
   { id: 'site_visit_missed', label: 'A lead misses a site visit' },
   { id: 'booking_confirmed', label: 'A booking is confirmed' },
+  { id: 'ai_call_completed', label: 'An AI call is completed' },
 ]
 export const triggerChoiceLabel = (type: TriggerType): string =>
   TRIGGER_CHOICES.find((t) => t.id === type)?.label ?? type
+
+/** How an AI call ended, in words. */
+export const CALL_OUTCOME_LABEL: Record<CallOutcome, string> = {
+  connected: 'Connected',
+  no_answer: 'No answer',
+  busy: 'Busy',
+  failed: 'Failed',
+}
+
+/** What the AI call concluded, in words. */
+export const CALL_DISPOSITION_LABEL: Record<CallDisposition, string> = {
+  hot_lead: 'Hot lead',
+  warm_lead: 'Warm lead',
+  cold_lead: 'Cold lead',
+  not_interested: 'Not interested',
+  callback_requested: 'Callback requested',
+  wrong_person: 'Wrong person',
+  dnc: 'Do not call',
+}
+
+/** "When an AI call is completed (no answer or busy; hot lead)". */
+function callCompletedText(config: TriggerConfig): string {
+  const parts = [
+    orList((config.outcomes ?? []).map((o) => CALL_OUTCOME_LABEL[o].toLowerCase())),
+    orList((config.dispositions ?? []).map((d) => CALL_DISPOSITION_LABEL[d].toLowerCase())),
+  ].filter(Boolean)
+  return `When an AI call is completed${parts.length ? ` (${parts.join('; ')})` : ''}`
+}
 
 const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 ? one : many}`
 
@@ -68,6 +99,8 @@ export function triggerText(
       return 'When a lead misses a site visit'
     case 'booking_confirmed':
       return 'When a booking is confirmed'
+    case 'ai_call_completed':
+      return callCompletedText(config)
   }
 }
 
@@ -77,10 +110,14 @@ export const ACTION_CHOICES: readonly { id: ActionType; label: string }[] = [
   { id: 'ai_call', label: 'Place an AI call' },
   { id: 'assign_owner', label: 'Assign an owner' },
   { id: 'add_to_list', label: 'Add to a list' },
+  { id: 'remove_from_list', label: 'Remove from a list' },
   { id: 'set_status', label: 'Set the status' },
+  { id: 'set_qualification', label: 'Set the qualification' },
   { id: 'set_rating', label: 'Set the rating' },
   { id: 'add_label', label: 'Add a label' },
+  { id: 'remove_label', label: 'Remove a label' },
   { id: 'create_follow_up', label: 'Create a follow-up' },
+  { id: 'apply_call_answers', label: 'Fill in answers from the AI call' },
   { id: 'stop_messages', label: 'Stop queued messages' },
 ]
 
@@ -94,6 +131,10 @@ const SHORT: Record<ActionType, string> = {
   add_label: 'Add label',
   create_follow_up: 'Create follow-up',
   stop_messages: 'Stop messages',
+  remove_from_list: 'Remove from list',
+  set_qualification: 'Set qualification',
+  remove_label: 'Remove label',
+  apply_call_answers: 'Fill call answers',
 }
 
 /** An action in two or three words: "Send WhatsApp", "Assign owner". */
@@ -152,6 +193,18 @@ export function actionSentence(action: AutomationAction, names: ActionNames): st
       return `Create the follow-up “${action.title}”, due ${dueText(action.due_in_hours)}`
     case 'stop_messages':
       return 'Stop the messages still waiting to go out'
+    case 'remove_from_list': {
+      const list = nameOf(action.list_id, names.lists)
+      return list ? `Remove from the list “${list}”` : 'Remove from a list (no longer available)'
+    }
+    case 'set_qualification':
+      return `Set the qualification to ${action.qualification}`
+    case 'remove_label':
+      return `Remove the label “${action.label}”`
+    case 'apply_call_answers':
+      return action.overwrite
+        ? 'Fill in budget, BHK and timeline from the latest AI call, replacing what is there'
+        : 'Fill in budget, BHK and timeline from the latest AI call, where they are empty'
   }
 }
 
@@ -180,6 +233,7 @@ const TRIGGER_SHORT: Record<TriggerType, string> = {
   site_visit_completed: 'Visit completed',
   site_visit_missed: 'Visit missed',
   booking_confirmed: 'Booking confirmed',
+  ai_call_completed: 'AI call completed',
 }
 
 /** What set a run off ("No response"); the trigger key as it is when the type is not known. */

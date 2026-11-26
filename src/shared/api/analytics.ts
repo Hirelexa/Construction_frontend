@@ -48,6 +48,10 @@ type ApiFunnel = {
   cost_per_qualified_lead: string | null
   cost_per_booking: string | null
   lead_to_booking_rate: string | null
+  revenue?: string
+  roas?: string | null
+  contact_rate?: string | null
+  qualification_rate?: string | null
 }
 type ApiTotals = ApiFunnel & {
   first_response: {
@@ -57,6 +61,7 @@ type ApiTotals = ApiFunnel & {
     within_hour: number
     within_hour_rate: string | null
   }
+  visits?: { planned: number; no_shows: number; no_show_rate: string | null } | null
 }
 type ApiOverview = {
   date_from: string
@@ -100,10 +105,17 @@ type ApiCampaignRow = {
   spend_basis: 'recorded' | 'tracked' | null
   cost_per_qualified_lead: string | null
   cost_per_booking: string | null
+  revenue?: string
+  roas?: string | null
+  sent?: number
+  delivered?: number
+  responded?: number | null
+  response_rate?: string | null
 }
 
 // --- screen shapes ------------------------------------------------------------------------------
 
+/** Counts are whole leads, except with linear attribution: shares of leads (2 places). */
 export type Funnel = {
   leads: number
   /** Status no longer Not Contacted. */
@@ -122,6 +134,14 @@ export type Funnel = {
   perBooking: number | null
   /** Bookings ÷ leads, from 0 to 1. */
   leadToBooking: number | null
+  /** Rupees: the agreement value of the live bookings. */
+  revenue: number
+  /** Revenue ÷ spend; null without spend. */
+  roas: number | null
+  /** Contacted ÷ leads, from 0 to 1. */
+  contactRate: number | null
+  /** Qualified ÷ leads, from 0 to 1. */
+  qualificationRate: number | null
 }
 
 export type FirstResponse = {
@@ -134,7 +154,15 @@ export type FirstResponse = {
   withinHourRate: number | null
 }
 
-export type Totals = Funnel & { firstResponse: FirstResponse }
+/** The site visits of the period's leads (any but cancelled). */
+export type Visits = {
+  planned: number
+  noShows: number
+  /** No-shows ÷ planned, from 0 to 1. */
+  noShowRate: number | null
+}
+
+export type Totals = Funnel & { firstResponse: FirstResponse; visits: Visits | null }
 
 export type Overview = {
   period: Period
@@ -143,7 +171,8 @@ export type Overview = {
   previous: Totals
 }
 
-export type Attribution = 'first' | 'last'
+/** Linear shares each lead across every source it came through, so counts can be decimals. */
+export type Attribution = 'first' | 'last' | 'linear'
 export type GroupBy = 'source' | 'campaign'
 
 export type SourceRow = Funnel & {
@@ -192,11 +221,22 @@ export type CampaignResult = {
   spendBasis: 'recorded' | 'tracked' | null
   perQualified: number | null
   perBooking: number | null
+  /** Rupees: the agreement value of its people's live bookings. */
+  revenue: number
+  roas: number | null
+  /** Messages sent and delivered (from the app, or recorded by hand when larger). */
+  sent: number
+  delivered: number
+  /** Recorded by hand; null when not recorded. */
+  responded: number | null
+  /** Responded ÷ delivered (or sent), from 0 to 1. */
+  responseRate: number | null
 }
 
 export type CampaignResults = { items: CampaignResult[]; total: number }
 
-const num = (value: string | null): number | null => (value === null ? null : Number(value))
+const num = (value: string | null | undefined): number | null =>
+  value === null || value === undefined ? null : Number(value)
 
 const toFunnel = (f: ApiFunnel): Funnel => ({
   leads: f.leads,
@@ -210,6 +250,10 @@ const toFunnel = (f: ApiFunnel): Funnel => ({
   perQualified: num(f.cost_per_qualified_lead),
   perBooking: num(f.cost_per_booking),
   leadToBooking: num(f.lead_to_booking_rate),
+  revenue: Number(f.revenue ?? 0),
+  roas: num(f.roas),
+  contactRate: num(f.contact_rate),
+  qualificationRate: num(f.qualification_rate),
 })
 
 const toTotals = (t: ApiTotals): Totals => ({
@@ -221,6 +265,13 @@ const toTotals = (t: ApiTotals): Totals => ({
     withinHour: t.first_response.within_hour,
     withinHourRate: num(t.first_response.within_hour_rate),
   },
+  visits: t.visits
+    ? {
+        planned: t.visits.planned,
+        noShows: t.visits.no_shows,
+        noShowRate: num(t.visits.no_show_rate),
+      }
+    : null,
 })
 
 const base = (projectId: string) => `/projects/${projectId}/analytics`
@@ -297,6 +348,12 @@ export async function loadCampaignResults(projectId: string): Promise<CampaignRe
       spendBasis: c.spend_basis,
       perQualified: num(c.cost_per_qualified_lead),
       perBooking: num(c.cost_per_booking),
+      revenue: Number(c.revenue ?? 0),
+      roas: num(c.roas),
+      sent: c.sent ?? 0,
+      delivered: c.delivered ?? 0,
+      responded: c.responded ?? null,
+      responseRate: num(c.response_rate),
     })),
   }
 }

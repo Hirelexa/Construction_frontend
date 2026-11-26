@@ -1,7 +1,10 @@
 import { LEAD_STATUS_VALUES, cleanRules, hasRules, type SegmentRules } from '@shared/api/audiences'
 import {
   AUTOMATION_RATINGS,
+  CALL_DISPOSITIONS,
+  CALL_OUTCOMES,
   LIMITS,
+  QUALIFICATIONS,
   isStateTrigger,
   type ActionType,
   type Automation,
@@ -9,6 +12,7 @@ import {
   type AutomationDraft,
   type AutomationInput,
   type AutomationRating,
+  type Qualification,
   type TriggerConfig,
   type TriggerType,
 } from '@shared/api/automations'
@@ -24,6 +28,9 @@ export type TriggerForm = {
   minScore: string
   segmentId: string
   hoursBefore: string
+  /** ai_call_completed: none picked means any. */
+  outcomes: string[]
+  dispositions: string[]
 }
 
 /** One action as the builder edits it. Only the fields of its type are sent. */
@@ -43,6 +50,9 @@ export type ActionForm = {
   label: string
   title: string
   dueInHours: string
+  qualification: string
+  /** apply_call_answers: replace what is already filled in too. */
+  overwrite: boolean
 }
 
 export type AutomationForm = {
@@ -64,6 +74,8 @@ const BLANK_TRIGGER: TriggerForm = {
   minScore: '70',
   segmentId: '',
   hoursBefore: '24',
+  outcomes: [],
+  dispositions: [],
 }
 
 export function blankAction(key: number, type: ActionType = 'send_message'): ActionForm {
@@ -82,6 +94,8 @@ export function blankAction(key: number, type: ActionType = 'send_message'): Act
     label: '',
     title: '',
     dueInHours: '24',
+    qualification: '',
+    overwrite: false,
   }
 }
 
@@ -95,6 +109,8 @@ export function triggerFormOf(type: TriggerType, config: TriggerConfig): Trigger
     minScore: text(config.min_score, BLANK_TRIGGER.minScore),
     segmentId: config.segment_id ?? '',
     hoursBefore: text(config.hours_before, BLANK_TRIGGER.hoursBefore),
+    outcomes: config.outcomes ?? [],
+    dispositions: config.dispositions ?? [],
   }
 }
 
@@ -108,7 +124,14 @@ export function actionFormOf(action: AutomationAction, key: number): ActionForm 
         ? { ...form, assign: 'round_robin', roundRobin: action.round_robin }
         : { ...form, userId: action.user_id }
     case 'add_to_list':
+    case 'remove_from_list':
       return { ...form, listId: action.list_id }
+    case 'set_qualification':
+      return { ...form, qualification: action.qualification }
+    case 'remove_label':
+      return { ...form, label: action.label }
+    case 'apply_call_answers':
+      return { ...form, overwrite: action.overwrite }
     case 'set_status':
       return { ...form, status: action.status, lostReason: action.lost_reason ?? '' }
     case 'set_rating':
@@ -192,6 +215,11 @@ export function triggerConfigOf(t: TriggerForm): Built<TriggerConfig> {
         ? problem(`Set the hours before the visit (${range(LIMITS.hoursBefore)}).`)
         : ok({ hours_before: hours })
     }
+    case 'ai_call_completed':
+      return ok({
+        outcomes: CALL_OUTCOMES.filter((o) => t.outcomes.includes(o)),
+        dispositions: CALL_DISPOSITIONS.filter((d) => t.dispositions.includes(d)),
+      })
     default:
       return ok({})
   }
@@ -220,6 +248,20 @@ export function actionOf(a: ActionForm): Built<AutomationAction> {
     }
     case 'add_to_list':
       return a.listId ? ok({ type: 'add_to_list', list_id: a.listId }) : problem('Pick a list.')
+    case 'remove_from_list':
+      return a.listId
+        ? ok({ type: 'remove_from_list', list_id: a.listId })
+        : problem('Pick a list.')
+    case 'set_qualification':
+      return (QUALIFICATIONS as readonly string[]).includes(a.qualification)
+        ? ok({ type: 'set_qualification', qualification: a.qualification as Qualification })
+        : problem('Pick a qualification.')
+    case 'remove_label': {
+      const label = a.label.trim()
+      return label ? ok({ type: 'remove_label', label }) : problem('Write the label.')
+    }
+    case 'apply_call_answers':
+      return ok({ type: 'apply_call_answers', overwrite: a.overwrite })
     case 'set_status': {
       if (!a.status) return problem('Pick a status.')
       if (a.status !== 'Lost') return ok({ type: 'set_status', status: a.status })

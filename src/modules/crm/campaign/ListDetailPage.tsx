@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import {
   addedMessage,
   categoryLabel,
@@ -9,11 +9,13 @@ import {
   removeMembers,
   type LeadList,
 } from '@shared/api/audiences'
+import { bulkConsentMessage } from '@shared/api/campaignContent'
 import { ApiError, errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { Button, Card, EmptyState, Modal, PageHeader, useToast } from '@shared/components'
 import AddLeadsModal from './AddLeadsModal'
+import BulkConsentModal from './BulkConsentModal'
 import ListFormDrawer from './ListFormDrawer'
 import MembersTable from './MembersTable'
 import { count } from './rules'
@@ -66,7 +68,9 @@ function ListView({ projectId, list, rev, refresh }: ViewProps) {
   const toast = useToast()
   const navigate = useNavigate()
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [open, setOpen] = useState<'add' | 'edit' | 'delete' | null>(null)
+  const [open, setOpen] = useState<
+    'add' | 'edit' | 'delete' | 'consent-list' | 'consent-selected' | null
+  >(null)
   const [busy, setBusy] = useState(false)
 
   const remove = async () => {
@@ -116,6 +120,9 @@ function ListView({ projectId, list, rev, refresh }: ViewProps) {
               <Button variant="primary" onClick={() => setOpen('add')}>
                 <Plus size={14} className="mr-2" /> Add leads
               </Button>
+              <Button onClick={() => setOpen('consent-list')}>
+                <ShieldCheck size={14} className="mr-2" /> Record consent
+              </Button>
               <Button onClick={() => setOpen('edit')}>
                 <Pencil size={14} className="mr-2" /> Edit
               </Button>
@@ -131,6 +138,9 @@ function ListView({ projectId, list, rev, refresh }: ViewProps) {
           <span className="text-body text-foreground-ink">{selected.size} selected</span>
           <Button size="sm" variant="danger" disabled={busy} onClick={() => void remove()}>
             Remove from list
+          </Button>
+          <Button size="sm" onClick={() => setOpen('consent-selected')}>
+            Record consent
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
             Clear
@@ -161,6 +171,21 @@ function ListView({ projectId, list, rev, refresh }: ViewProps) {
             toast(addedMessage(result))
             setOpen(null)
             refresh()
+          }}
+        />
+      )}
+      {(open === 'consent-list' || open === 'consent-selected') && (
+        <BulkConsentModal
+          projectId={projectId}
+          target={
+            open === 'consent-list'
+              ? { listId: list.id, listName: list.name }
+              : { leadIds: [...selected] }
+          }
+          onClose={() => setOpen(null)}
+          onDone={(result) => {
+            toast(bulkConsentMessage(result))
+            setOpen(null)
           }}
         />
       )}

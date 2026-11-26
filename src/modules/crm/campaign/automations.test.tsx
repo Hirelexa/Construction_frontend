@@ -638,3 +638,135 @@ describe('Read-only', () => {
     expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
   })
 })
+
+describe('AI call results and the newer actions', () => {
+  it('acts on a completed AI call: fills its answers, qualifies, and cleans up lists and labels', async () => {
+    const created: unknown[] = []
+    mockApi(
+      routes({
+        [LIST]: { body: page([]) },
+        [`${A}/preview`]: { body: preview() },
+        [A]: (init) => {
+          created.push(JSON.parse(String(init.body)))
+          return { status: 201, body: automation({ id: 'a9', name: 'After the call' }) }
+        },
+      }),
+    )
+    renderAt('/campaign/automations')
+    fireEvent.click(await screen.findByRole('button', { name: /New automation/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'New automation' })
+    fireEvent.click(await within(drawer).findByRole('button', { name: /Start from scratch/ }))
+    fireEvent.change(within(drawer).getByLabelText(/Name/), { target: { value: 'After the call' } })
+    fireEvent.change(within(drawer).getByLabelText('When this happens'), {
+      target: { value: 'An AI call is completed' },
+    })
+    expect(within(drawer).getByText('None picked: any outcome or disposition.')).toBeInTheDocument()
+    const outcomes = within(drawer).getByRole('group', { name: 'Call outcome (optional)' })
+    fireEvent.click(within(outcomes).getByRole('button', { name: 'Connected' }))
+    const dispositions = within(drawer).getByRole('group', { name: 'Lead disposition (optional)' })
+    fireEvent.click(within(dispositions).getByRole('button', { name: 'Hot lead' }))
+    fireEvent.click(within(dispositions).getByRole('button', { name: 'Warm lead' }))
+
+    const doThis = (n: number, value: string) =>
+      fireEvent.change(
+        within(within(drawer).getByRole('region', { name: `Action ${n}` })).getByLabelText(
+          'Do this',
+        ),
+        { target: { value } },
+      )
+    doThis(1, 'Fill in answers from the AI call')
+    const fill = within(drawer).getByRole('region', { name: 'Action 1' })
+    expect(within(fill).getByText(/Only empty fields are filled/)).toBeInTheDocument()
+    fireEvent.click(within(fill).getByLabelText('Replace what is already filled in'))
+    expect(within(fill).getByText(/replace what the sales team entered/)).toBeInTheDocument()
+
+    const add = () => fireEvent.click(within(drawer).getByRole('button', { name: /Add an action/ }))
+    add()
+    doThis(2, 'Set the qualification')
+    fireEvent.change(
+      within(within(drawer).getByRole('region', { name: 'Action 2' })).getByLabelText(
+        'Qualification',
+      ),
+      { target: { value: 'Qualified' } },
+    )
+    add()
+    doThis(3, 'Remove from a list')
+    fireEvent.change(
+      within(within(drawer).getByRole('region', { name: 'Action 3' })).getByLabelText('List'),
+      { target: { value: 'Re-engage' } },
+    )
+    add()
+    doThis(4, 'Remove a label')
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Create automation' }))
+    expect(within(drawer).getByRole('alert')).toHaveTextContent('Action 4: Write the label.')
+    fireEvent.change(
+      within(within(drawer).getByRole('region', { name: 'Action 4' })).getByLabelText('Label'),
+      { target: { value: 'Cold' } },
+    )
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Create automation' }))
+    await waitFor(() => expect(created).toHaveLength(1))
+    expect(created[0]).toEqual({
+      name: 'After the call',
+      description: '',
+      trigger_type: 'ai_call_completed',
+      trigger_config: { outcomes: ['connected'], dispositions: ['hot_lead', 'warm_lead'] },
+      conditions: null,
+      actions: [
+        { type: 'apply_call_answers', overwrite: true },
+        { type: 'set_qualification', qualification: 'Qualified' },
+        { type: 'remove_from_list', list_id: 'l1' },
+        { type: 'remove_label', label: 'Cold' },
+      ],
+      include_existing: false,
+    })
+  })
+
+  it('tells a site-visit message which visit placeholders it can use', async () => {
+    mockApi(routes({ [LIST]: { body: page([]) }, [`${A}/preview`]: { body: preview() } }))
+    renderAt('/campaign/automations')
+    fireEvent.click(await screen.findByRole('button', { name: /New automation/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'New automation' })
+    fireEvent.click(await within(drawer).findByRole('button', { name: /Start from scratch/ }))
+    const action = within(drawer).getByRole('region', { name: 'Action 1' })
+    expect(within(action).queryByText(/\{visit_date\}/)).not.toBeInTheDocument()
+    fireEvent.change(within(drawer).getByLabelText('When this happens'), {
+      target: { value: 'A site visit is coming up' },
+    })
+    expect(
+      within(action).getByText(/\{visit_date\}, \{visit_time\} and \{visit_host\}/),
+    ).toBeInTheDocument()
+  })
+
+  it('describes the new trigger and actions in plain words on its page', async () => {
+    mockApi(
+      routes({
+        [`${A}/a1`]: {
+          body: automation({
+            trigger_type: 'ai_call_completed',
+            trigger_config: { outcomes: ['no_answer', 'busy'], dispositions: [] },
+            actions: [
+              { type: 'apply_call_answers', overwrite: false },
+              { type: 'remove_from_list', list_id: 'l1' },
+              { type: 'remove_label', label: 'Cold' },
+              { type: 'set_qualification', qualification: 'Unqualified' },
+            ],
+          }),
+        },
+        [`${A}/a1/preview`]: { body: preview() },
+        [RUNS]: { body: { items: [], total: 0 } },
+      }),
+    )
+    renderAt('/campaign/automations/a1')
+    expect(
+      await screen.findByText('When an AI call is completed (no answer or busy)'),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        'Fill in budget, BHK and timeline from the latest AI call, where they are empty',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Remove from the list “Re-engage”')).toBeInTheDocument()
+    expect(screen.getByText('Remove the label “Cold”')).toBeInTheDocument()
+    expect(screen.getByText('Set the qualification to Unqualified')).toBeInTheDocument()
+  })
+})

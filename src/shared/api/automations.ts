@@ -30,6 +30,7 @@ export const TRIGGER_TYPES = [
   'site_visit_completed',
   'site_visit_missed',
   'booking_confirmed',
+  'ai_call_completed',
 ] as const
 export type TriggerType = (typeof TRIGGER_TYPES)[number]
 
@@ -59,7 +60,27 @@ export type TriggerConfig = {
   segment_id?: string
   /** site_visit_upcoming: 1 to 168. */
   hours_before?: number
+  /** ai_call_completed: any of these outcomes; empty or missing for any. */
+  outcomes?: CallOutcome[]
+  /** ai_call_completed: any of these dispositions; empty or missing for any. */
+  dispositions?: CallDisposition[]
 }
+
+/** How an AI call ended. */
+export const CALL_OUTCOMES = ['connected', 'no_answer', 'busy', 'failed'] as const
+export type CallOutcome = (typeof CALL_OUTCOMES)[number]
+
+/** What the AI call concluded about the lead. */
+export const CALL_DISPOSITIONS = [
+  'hot_lead',
+  'warm_lead',
+  'cold_lead',
+  'not_interested',
+  'callback_requested',
+  'wrong_person',
+  'dnc',
+] as const
+export type CallDisposition = (typeof CALL_DISPOSITIONS)[number]
 
 /** The ranges the server accepts, [lowest, highest]. */
 export const LIMITS = {
@@ -84,6 +105,8 @@ export const MAX_ACTIONS = 5
 export const SETTABLE_STATUSES = LEAD_STATUS_VALUES.filter((s) => s !== 'Converted to Opportunity')
 export const AUTOMATION_RATINGS = ['Cold', 'Warm', 'Hot', 'Hold'] as const
 export type AutomationRating = (typeof AUTOMATION_RATINGS)[number]
+export const QUALIFICATIONS = ['Qualification Pending', 'Qualified', 'Unqualified'] as const
+export type Qualification = (typeof QUALIFICATIONS)[number]
 
 export type AutomationAction =
   | { type: 'send_message'; channel: TemplateChannel; template_id: string }
@@ -99,6 +122,14 @@ export type AutomationAction =
   | { type: 'create_follow_up'; title: string; due_in_hours: number }
   /** Cancels the lead's messages that are queued and not sent yet. */
   | { type: 'stop_messages' }
+  | { type: 'remove_from_list'; list_id: string }
+  | { type: 'set_qualification'; qualification: Qualification }
+  | { type: 'remove_label'; label: string }
+  /**
+   * Fill budget, BHK and timeline from the lead's latest AI call with answers. Without `overwrite`
+   * only the empty ones are filled.
+   */
+  | { type: 'apply_call_answers'; overwrite: boolean }
 
 export type ActionType = AutomationAction['type']
 
@@ -107,10 +138,14 @@ export const ACTION_TYPES: readonly ActionType[] = [
   'ai_call',
   'assign_owner',
   'add_to_list',
+  'remove_from_list',
   'set_status',
+  'set_qualification',
   'set_rating',
   'add_label',
+  'remove_label',
   'create_follow_up',
+  'apply_call_answers',
   'stop_messages',
 ]
 

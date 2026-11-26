@@ -25,6 +25,7 @@ import {
 import { ProfilePage } from '@modules/profile'
 import { OverviewPage } from '@modules/overview'
 import { PartnersModule } from '@modules/partners'
+import { LinkRedirectPage } from '@modules/links'
 import { UnsubscribePage } from '@modules/unsubscribe'
 
 function NotFoundPage() {
@@ -80,6 +81,8 @@ export default function App() {
       <Route path="/request-access" element={<RequestAccessPage />} />
       {/* The link in campaign emails: for the people emailed, never signed in. */}
       <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
+      {/* A tracked link in a campaign message: the server counts the click and redirects. */}
+      <Route path="/l/:token" element={<LinkRedirectPage />} />
       <Route
         path="/admin/*"
         element={

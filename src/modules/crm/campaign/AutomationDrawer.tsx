@@ -4,8 +4,11 @@ import { Plus, X } from 'lucide-react'
 import { LEAD_STATUS_VALUES, type Named, type SegmentConditions } from '@shared/api/audiences'
 import {
   AUTOMATION_RATINGS,
+  CALL_DISPOSITIONS,
+  CALL_OUTCOMES,
   LIMITS,
   MAX_ACTIONS,
+  QUALIFICATIONS,
   SETTABLE_STATUSES,
   createAutomation,
   isStateTrigger,
@@ -13,6 +16,7 @@ import {
   updateAutomation,
   type Automation,
   type AutomationDraft,
+  type TriggerType,
 } from '@shared/api/automations'
 import { ApiError, errorMessage } from '@shared/api/client'
 import { TEMPLATE_CHANNELS, outreachChannelLabel } from '@shared/api/outreach'
@@ -43,7 +47,12 @@ import {
   type StarterId,
   type TriggerForm,
 } from './automationForm'
-import { ACTION_CHOICES, TRIGGER_CHOICES } from './automationText'
+import {
+  ACTION_CHOICES,
+  CALL_DISPOSITION_LABEL,
+  CALL_OUTCOME_LABEL,
+  TRIGGER_CHOICES,
+} from './automationText'
 import { useDebounced } from './useDebounced'
 import { useAutomationChoices, type AutomationChoices } from './useLookups'
 
@@ -252,6 +261,7 @@ export default function AutomationDrawer({
                 key={a.key}
                 index={i}
                 action={a}
+                triggerType={form.trigger.type}
                 choices={choices}
                 onChange={(next) => setAction(a.key, next)}
                 onRemove={
@@ -441,6 +451,18 @@ function NumberField({
 }
 
 const STATUS_OPTIONS: Named[] = LEAD_STATUS_VALUES.map((s) => ({ id: s, name: s }))
+const OUTCOME_OPTIONS: Named[] = CALL_OUTCOMES.map((o) => ({ id: o, name: CALL_OUTCOME_LABEL[o] }))
+const DISPOSITION_OPTIONS: Named[] = CALL_DISPOSITIONS.map((d) => ({
+  id: d,
+  name: CALL_DISPOSITION_LABEL[d],
+}))
+/** Triggers about a site visit: their messages can use the visit's date, time and host. */
+const VISIT_TRIGGERS: readonly TriggerType[] = [
+  'site_visit_scheduled',
+  'site_visit_upcoming',
+  'site_visit_completed',
+  'site_visit_missed',
+]
 
 function TriggerEditor({
   trigger: t,
@@ -519,6 +541,27 @@ function TriggerEditor({
           onChange={(hoursBefore) => onChange({ hoursBefore })}
         />
       )}
+      {t.type === 'ai_call_completed' && (
+        <>
+          <ChipPicker
+            label="Call outcome (optional)"
+            options={OUTCOME_OPTIONS}
+            value={t.outcomes}
+            onChange={(outcomes) => onChange({ outcomes })}
+            empty="No outcomes."
+          />
+          <ChipPicker
+            label="Lead disposition (optional)"
+            options={DISPOSITION_OPTIONS}
+            value={t.dispositions}
+            onChange={(dispositions) => onChange({ dispositions })}
+            empty="No dispositions."
+          />
+          <p className="text-caption text-foreground-muted">
+            None picked: any outcome or disposition.
+          </p>
+        </>
+      )}
       {!isStateTrigger(t.type) && (
         <p className="text-caption text-foreground-muted">
           It acts on what happens after you switch it on.
@@ -534,12 +577,14 @@ const plainOptions = (values: readonly string[]): Named[] => values.map((v) => (
 function ActionEditor({
   index,
   action: a,
+  triggerType,
   choices,
   onChange,
   onRemove,
 }: {
   index: number
   action: ActionForm
+  triggerType: TriggerType
   choices: AutomationChoices
   onChange: (next: ActionForm) => void
   onRemove?: () => void
@@ -601,6 +646,12 @@ function ActionEditor({
               onChange={(templateId) => set({ templateId })}
             />
           )}
+          {VISIT_TRIGGERS.includes(triggerType) && (
+            <p className="text-caption text-foreground-muted">
+              The template can use {'{visit_date}'}, {'{visit_time}'} and {'{visit_host}'} for this
+              site visit.
+            </p>
+          )}
         </>
       )}
 
@@ -648,7 +699,7 @@ function ActionEditor({
         </>
       )}
 
-      {a.type === 'add_to_list' &&
+      {(a.type === 'add_to_list' || a.type === 'remove_from_list') &&
         (choices.ready && choices.lists.length === 0 && !a.listId ? (
           <p className="text-caption text-foreground-muted">
             No lists yet.{' '}
@@ -689,6 +740,16 @@ function ActionEditor({
         </>
       )}
 
+      {a.type === 'set_qualification' && (
+        <NamedSelect
+          label="Qualification"
+          options={plainOptions(QUALIFICATIONS)}
+          value={a.qualification}
+          placeholder="Choose a qualification"
+          onChange={(qualification) => set({ qualification })}
+        />
+      )}
+
       {a.type === 'set_rating' && (
         <NamedSelect
           label="Rating"
@@ -699,7 +760,7 @@ function ActionEditor({
         />
       )}
 
-      {a.type === 'add_label' && (
+      {(a.type === 'add_label' || a.type === 'remove_label') && (
         <FormField label="Label">
           <Input
             value={a.label}
@@ -726,6 +787,24 @@ function ActionEditor({
             range={LIMITS.dueInHours}
             onChange={(dueInHours) => set({ dueInHours })}
           />
+        </div>
+      )}
+
+      {a.type === 'apply_call_answers' && (
+        <div className="flex flex-col gap-1">
+          <p className="text-caption text-foreground-muted">
+            Fills budget, BHK and timeline from the lead&apos;s latest AI call that has answers.
+          </p>
+          <Checkbox
+            label="Replace what is already filled in"
+            checked={a.overwrite}
+            onChange={(e) => set({ overwrite: e.target.checked })}
+          />
+          <p className="text-caption text-foreground-muted">
+            {a.overwrite
+              ? 'The call’s answers replace what the sales team entered.'
+              : 'Only empty fields are filled; what the sales team entered is kept.'}
+          </p>
         </div>
       )}
 
