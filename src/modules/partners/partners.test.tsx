@@ -160,12 +160,12 @@ describe('Partners navigation', () => {
     ).toEqual([
       'Dashboard',
       'Marketing',
+      'Campaign',
       'Partners',
       'Sales',
       'Inventory',
       'Owners',
       'Finance',
-      'Campaign',
     ])
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument()
   })

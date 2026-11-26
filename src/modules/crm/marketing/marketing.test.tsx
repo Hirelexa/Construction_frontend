@@ -195,7 +195,7 @@ describe('Marketing page', () => {
     expect(within(channels).queryByText('Per lead')).not.toBeInTheDocument()
     expect(within(channels).getByText('No leads yet')).toBeInTheDocument() // Hoarding
     expect(within(channels).queryByText('YouTube ads')).not.toBeInTheDocument() // not connected, no data
-    expect(screen.getByText(/Google Ads is the best paid channel this month/)).toBeInTheDocument()
+    expect(screen.getByText(/Google Ads is the best paid source this month/)).toBeInTheDocument()
     expect(screen.getByText(/Hoarding has spent ₹5,000 with no bookings yet/)).toBeInTheDocument()
   })
 
