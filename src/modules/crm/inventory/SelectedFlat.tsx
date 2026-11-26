@@ -185,7 +185,8 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
           : 'No parking linked'}
       </p>
 
-      <div className="flex gap-2">
+      {/* Wraps, so a booked flat's three buttons stay inside the card. */}
+      <div className="flex flex-wrap gap-2">
         {/* Booking is created by the booking flow, which moves the flat to booked. */}
         <Button
           variant="primary"
