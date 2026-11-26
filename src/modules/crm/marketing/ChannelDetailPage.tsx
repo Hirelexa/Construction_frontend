@@ -69,8 +69,6 @@ function Stat({
   )
 }
 
-const money = (value: number | null): string => (value === null ? '—' : inr(value))
-
 function Campaigns({ rows }: { rows: Breakdown[] }) {
   return (
     <Card>
@@ -83,7 +81,7 @@ function Campaigns({ rows }: { rows: Breakdown[] }) {
           <table className="w-full min-w-[420px] text-left text-body">
             <thead>
               <tr className="text-label uppercase text-foreground-muted">
-                {['Campaign', 'Leads', 'Spend', 'Per lead', 'Bookings'].map((h) => (
+                {['Campaign', 'Spend', 'Leads generated', 'Bookings made'].map((h) => (
                   <th key={h} className="border-b border-line px-2 py-2 font-medium">
                     {h}
                   </th>
@@ -94,9 +92,8 @@ function Campaigns({ rows }: { rows: Breakdown[] }) {
               {rows.map((c) => (
                 <tr key={c.key || 'none'} className="border-b border-line">
                   <td className="px-2 py-2 font-semibold">{c.label}</td>
-                  <td className="px-2 py-2">{c.metrics.leads}</td>
                   <td className="px-2 py-2">{c.metrics.spend ? inr(c.metrics.spend) : '—'}</td>
-                  <td className="px-2 py-2">{money(c.metrics.perLead)}</td>
+                  <td className="px-2 py-2">{c.metrics.leads}</td>
                   <td className="px-2 py-2">{c.metrics.booked}</td>
                 </tr>
               ))}
@@ -315,26 +312,30 @@ function ChannelView({
 
       <section aria-label="Numbers" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Stat
-          label="Leads"
-          value={String(m.leads)}
-          note={versus(m.leads, previous?.leads, period)}
-        />
-        <Stat
-          label="Spend"
+          label="Total spend"
           value={m.spend ? inr(m.spend) : '—'}
           note={versus(m.spend, previous?.spend, period, true)}
         />
         <Stat
-          label="Per lead"
-          value={row.noLeadsYet ? 'No leads yet' : money(m.perLead)}
-          danger={row.noLeadsYet}
+          label="Leads generated"
+          value={String(m.leads)}
+          note={versus(m.leads, previous?.leads, period)}
         />
         <Stat
-          label="Bookings"
+          label="Bookings made"
           value={String(m.booked)}
           note={versus(m.booked, previous?.booked, period)}
         />
-        <Stat label="Per booking" value={money(m.perBooking)} />
+        {m.roi !== undefined && (
+          <Stat
+            label="ROI"
+            value={m.roi === null ? '—' : `${Math.round(m.roi * 100)}%`}
+            note={
+              m.bookingValue ? `${inr(m.bookingValue)} booked on ${inr(m.spend)} spent` : undefined
+            }
+            danger={m.roi !== null && m.roi < 0}
+          />
+        )}
         <Stat
           label="Visit rate"
           value={m.visitRate === null ? '—' : `${Math.round(m.visitRate * 100)}%`}

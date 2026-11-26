@@ -194,7 +194,11 @@ describe('Marketing page', () => {
     const channels = await screen.findByRole('region', { name: 'Channels' })
     expect(within(channels).getByText('Google Ads')).toBeInTheDocument()
     expect(within(channels).getByText('₹30,000')).toBeInTheDocument()
-    expect(within(channels).getByText('₹2,500')).toBeInTheDocument()
+    // Each card shows three things: what was spent, the leads it generated and the bookings made.
+    expect(within(channels).getAllByText('Spend').length).toBeGreaterThan(0)
+    expect(within(channels).getAllByText('Leads generated').length).toBeGreaterThan(0)
+    expect(within(channels).getAllByText('Bookings made').length).toBeGreaterThan(0)
+    expect(within(channels).queryByText('Per lead')).not.toBeInTheDocument()
     expect(within(channels).getByText('No leads yet')).toBeInTheDocument() // Hoarding
     expect(within(channels).queryByText('YouTube ads')).not.toBeInTheDocument() // not connected, no data
     expect(screen.getByText(/Google Ads is the best paid channel this month/)).toBeInTheDocument()
@@ -373,7 +377,9 @@ describe('Marketing page', () => {
     expect(screen.queryByRole('button', { name: /Bulk send/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Assets' }))
     expect(await screen.findByRole('dialog', { name: 'Marketing assets' })).toBeInTheDocument()
-    expect(screen.getByText('No marketing assets have been uploaded for this project.')).toBeInTheDocument()
+    expect(
+      screen.getByText('No marketing assets have been uploaded for this project.'),
+    ).toBeInTheDocument()
     expect(screen.getByText(/Manage marketing assets permission/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Upload asset' })).not.toBeInTheDocument()
   })
@@ -398,7 +404,9 @@ describe('Marketing page', () => {
 
     expect(await screen.findByRole('dialog', { name: 'Connect lead channels' })).toBeInTheDocument()
     expect(screen.getByText('1 connected')).toBeInTheDocument()
-    expect(within(screen.getByRole('dialog', { name: 'Connect lead channels' })).getByText('Google Ads')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('dialog', { name: 'Connect lead channels' })).getByText('Google Ads'),
+    ).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Intake key name for YouTube ads'), {
       target: { value: 'YouTube web form' },
     })

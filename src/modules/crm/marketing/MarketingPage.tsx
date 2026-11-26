@@ -1,16 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Download, Image as ImageIcon, Link2, Plus, Sparkles } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  Card,
-  Chip,
-  EmptyState,
-  PageHeader,
-  ProgressBar,
-  useToast,
-} from '@shared/components'
+import { Badge, Button, Card, Chip, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
@@ -39,7 +30,7 @@ import DateRangeFilter from './DateRangeFilter'
 import SpendEntries from './SpendEntries'
 import { STATE_TONE } from './ui'
 
-function ChannelCard({ s, max, filterQuery }: { s: Row; max: number; filterQuery: string }) {
+function ChannelCard({ s, filterQuery }: { s: Row; filterQuery: string }) {
   return (
     <Card
       className={cn(
@@ -63,27 +54,23 @@ function ChannelCard({ s, max, filterQuery }: { s: Row; max: number; filterQuery
         </h3>
         {s.state && <Badge tone={STATE_TONE[s.state] ?? 'neutral'}>{s.state}</Badge>}
       </div>
-      <div>
-        <span className="text-[28px] leading-[32px] font-semibold">{s.leads}</span>{' '}
-        <span className="text-caption text-foreground-muted">leads</span>
-      </div>
-      <ProgressBar value={max ? (s.leads / max) * 100 : 0} label={`${s.label} leads`} />
-      <div className="mt-1 grid grid-cols-3 gap-1 text-[11.5px]">
-        <div>
-          <div className="text-foreground-muted">Spend</div>
-          <div className="text-subheading">{s.spend ? inr(s.spend) : '—'}</div>
-        </div>
-        <div>
-          <div className="text-foreground-muted">Per lead</div>
-          <div className={cn('text-subheading', s.noLeadsYet && 'text-danger')}>
-            {s.noLeadsYet ? 'No leads yet' : s.perLead !== null ? inr(s.perLead) : '—'}
+      <div className="mt-1 grid grid-cols-3 gap-2">
+        <div className="min-w-0">
+          <div className="text-caption text-foreground-muted">Spend</div>
+          <div className="truncate text-[20px] leading-[26px] font-semibold">
+            {s.spend ? inr(s.spend) : '—'}
           </div>
         </div>
-        <div>
-          <div className="text-foreground-muted">Bookings</div>
-          <div className="text-subheading">{s.booked}</div>
+        <div className="min-w-0">
+          <div className="text-caption text-foreground-muted">Leads generated</div>
+          <div className="text-[20px] leading-[26px] font-semibold">{s.leads}</div>
+        </div>
+        <div className="min-w-0">
+          <div className="text-caption text-foreground-muted">Bookings made</div>
+          <div className="text-[20px] leading-[26px] font-semibold">{s.booked}</div>
         </div>
       </div>
+      {s.noLeadsYet && <p className="text-caption text-danger">No leads yet</p>}
       {s.lowVolume && s.leads > 0 && (
         <p className="text-caption text-foreground-muted">Few leads so far: too early to judge.</p>
       )}
@@ -192,7 +179,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
     [summary],
   )
   const byKey = useMemo(() => new Map(rows.map((r) => [r.key, r])), [rows])
-  const max = Math.max(1, ...rows.map((r) => r.leads))
   const best = summary?.best ? byKey.get(summary.best) : undefined
   const worst = summary?.worst ? byKey.get(summary.worst) : undefined
   const ranked = useMemo(
@@ -315,7 +301,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                   </h2>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     {inGroup.map((s) => (
-                      <ChannelCard key={s.key} s={s} max={max} filterQuery={filterQuery} />
+                      <ChannelCard key={s.key} s={s} filterQuery={filterQuery} />
                     ))}
                   </div>
                 </section>
@@ -328,7 +314,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                   {rows
                     .filter((r) => !r.key)
                     .map((s) => (
-                      <ChannelCard key="none" s={s} max={max} filterQuery={filterQuery} />
+                      <ChannelCard key="none" s={s} filterQuery={filterQuery} />
                     ))}
                 </div>
               </section>

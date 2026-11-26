@@ -157,7 +157,11 @@ export default function AssetsLibrary({
       subtitle="Project brochures and digital images."
       onClose={close}
       className="max-w-[720px]"
-      footer={<Button onClick={close} disabled={busy}>Close</Button>}
+      footer={
+        <Button onClick={close} disabled={busy}>
+          Close
+        </Button>
+      }
     >
       <div className="flex flex-col gap-4">
         {canManage ? (
@@ -191,13 +195,18 @@ export default function AssetsLibrary({
         </div>
 
         {error && (
-          <p role="alert" className="rounded-card border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger">
+          <p
+            role="alert"
+            className="rounded-card border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger"
+          >
             {error}
           </p>
         )}
 
         {loading && assets.length === 0 ? (
-          <p role="status" className="text-body text-foreground-muted">Loading assets…</p>
+          <p role="status" className="text-body text-foreground-muted">
+            Loading assets…
+          </p>
         ) : assets.length === 0 ? (
           <p className="rounded-card border border-line px-4 py-5 text-center text-body text-foreground-muted">
             No marketing assets have been uploaded for this project.
@@ -234,7 +243,9 @@ export default function AssetsLibrary({
                       (removing === asset.id ? (
                         <>
                           <span className="text-caption text-foreground-muted">Remove?</span>
-                          <Button disabled={busy} onClick={() => setRemoving(null)}>Keep</Button>
+                          <Button disabled={busy} onClick={() => setRemoving(null)}>
+                            Keep
+                          </Button>
                           <Button
                             variant="danger"
                             disabled={busy}

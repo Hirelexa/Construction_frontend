@@ -19,6 +19,10 @@ type ApiMetrics = {
   cost_per_site_visit: string | null
   cost_per_booking: string | null
   visit_rate: string | null
+  /** Agreement value of the live bookings these leads made. Not sent by older servers. */
+  booking_value?: string | null
+  /** (booking value - spend) / spend; null while nothing was spent. Not sent by older servers. */
+  roi?: string | null
 }
 type ApiRow = ApiMetrics & {
   key: string | null
@@ -172,9 +176,17 @@ export type Metrics = {
   perBooking: number | null
   /** A share from 0 to 1, or null when there are no leads. */
   visitRate: number | null
+  /** What the bookings are worth, and the return on spend. Undefined when the server sends neither. */
+  bookingValue?: number | null
+  roi?: number | null
 }
 
+const optionalNum = (value: string | null | undefined): number | null | undefined =>
+  value === undefined ? undefined : num(value)
+
 const toMetrics = (m: ApiMetrics): Metrics => ({
+  bookingValue: optionalNum(m.booking_value),
+  roi: optionalNum(m.roi),
   leads: m.leads,
   qualified: m.qualified_leads,
   visits: m.site_visit_leads,

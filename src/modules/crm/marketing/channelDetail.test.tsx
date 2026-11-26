@@ -48,6 +48,8 @@ const GOOGLE = {
   cost_per_lead: '2500.00',
   cost_per_booking: '15000.00',
   visit_rate: '0.2500',
+  booking_value: '120000.00',
+  roi: '3.0000',
 }
 const summary = (rows: unknown[], extra: Record<string, unknown> = {}) => ({
   date_from: '2026-11-01',
@@ -397,11 +399,19 @@ describe('Channel page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Google Ads' })).toBeInTheDocument()
 
     const numbers = screen.getByRole('region', { name: 'Numbers' })
+    expect(within(numbers).getByText('Total spend')).toBeInTheDocument()
+    expect(within(numbers).getByText('Leads generated')).toBeInTheDocument()
+    expect(within(numbers).getByText('Bookings made')).toBeInTheDocument()
     expect(within(numbers).getByText('12')).toBeInTheDocument() // leads
     expect(within(numbers).getByText('₹30,000')).toBeInTheDocument()
-    expect(within(numbers).getByText('₹2,500')).toBeInTheDocument() // per lead
-    expect(within(numbers).getByText('₹15,000')).toBeInTheDocument() // per booking
+    expect(within(numbers).getByText('300%')).toBeInTheDocument() // ROI
+    expect(within(numbers).getByText('₹1,20,000 booked on ₹30,000 spent')).toBeInTheDocument()
     expect(within(numbers).getByText('25%')).toBeInTheDocument() // visit rate
+    // Cost per lead and per booking are no longer shown.
+    expect(within(numbers).queryByText('Per lead')).not.toBeInTheDocument()
+    expect(within(numbers).queryByText('Per booking')).not.toBeInTheDocument()
+    expect(within(numbers).queryByText('₹2,500')).not.toBeInTheDocument()
+    expect(within(numbers).queryByText('₹15,000')).not.toBeInTheDocument()
     expect(within(numbers).getByText('+3 vs last month')).toBeInTheDocument()
     expect(within(numbers).getByText('+₹6,000 vs last month')).toBeInTheDocument()
 
