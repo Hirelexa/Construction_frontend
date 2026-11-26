@@ -102,4 +102,16 @@ describe('main navigation in the top bar', () => {
     expect(document.querySelector('aside')).toBeNull()
     expect(screen.queryByRole('button', { name: /sidebar/i })).toBeNull()
   })
+
+  it('keeps every page name for screen readers and as a tooltip, but shows only the open one on a laptop', () => {
+    signInWith(['dashboard:view', 'partners:view'])
+    renderApp('/sales/leads')
+    const open = within(nav()).getByRole('link', { name: 'Sales' })
+    expect(open.querySelector('span')?.className ?? '').not.toContain('sr-only')
+    const other = within(nav()).getByRole('link', { name: 'Finance' })
+    expect(other).toHaveAttribute('title', 'Finance')
+    // Visually tucked away between laptop widths, still read out and still in the link's text.
+    expect(other.querySelector('span')?.className).toContain('sr-only')
+    expect(other).toHaveTextContent('Finance')
+  })
 })

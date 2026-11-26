@@ -64,8 +64,7 @@ export function Skyline({
   const towers = [...new Set(units.map((u) => u.tower))].sort((a, b) =>
     a.localeCompare(b, undefined, { numeric: true }),
   )
-  // wide, short window cells keep the towers low while they fill the panel width; the
-  // landscaped gaps between them stay moderate
+  // Wide, short window cells keep the tower facades low; landscaped gaps stay moderate.
   const cell = { w: 14, h: 7, gap: 2.5 }
   const towerGap = 48
   const depth = { dx: 7, dy: 4.5 } // side wall / roof receding up and to the right
@@ -90,12 +89,16 @@ export function Skyline({
   const widthOf = (cols: number) => cols * (cell.w + cell.gap) - cell.gap + 8
   const totalW =
     shape.reduce((s, x) => s + widthOf(x.cols), 0) + towerGap * (shape.length - 1) + depth.dx
+  // Keep small projects at the same drawing scale; otherwise a narrow SVG viewBox makes one
+  // tower expand to fill the whole panel.
+  const sceneW = Math.max(totalW, 420)
+  const xOffset = (sceneW - totalW) / 2
   const H = pad.top + maxFloors * (cell.h + cell.gap) + pad.bottom
   const ground = pad.top + maxFloors * (cell.h + cell.gap)
-  const vb = { x: -8, w: totalW + 16 }
+  const vb = { x: -8, w: sceneW + 16 }
 
   const layout = shape.map((s, i) => {
-    const x0 = shape.slice(0, i).reduce((sum, p) => sum + widthOf(p.cols) + towerGap, 0)
+    const x0 = xOffset + shape.slice(0, i).reduce((sum, p) => sum + widthOf(p.cols) + towerGap, 0)
     const w = widthOf(s.cols)
     const top = ground - s.floors * (cell.h + cell.gap) - 5
     // bounds of the lifting group; must match the transparent rect drawn inside it
@@ -153,8 +156,8 @@ export function Skyline({
           </radialGradient>
         </defs>
         <line
-          x1={vb.x}
-          x2={totalW + 4}
+          x1={xOffset - 8}
+          x2={xOffset + totalW + 4}
           y1={ground + 2.5}
           y2={ground + 2.5}
           stroke="var(--color-navy-ink)"

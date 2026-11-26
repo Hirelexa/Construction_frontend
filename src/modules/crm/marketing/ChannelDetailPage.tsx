@@ -1,26 +1,22 @@
 import { useState } from 'react'
-import { ArrowLeft, Calendar, Download, Plus } from 'lucide-react'
+import { ArrowLeft, Download, Plus } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  PageHeader,
-  Segmented,
-  useToast,
-} from '@shared/components'
+import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { useProject } from '@shared/project/project'
-import { addDays, fmtDay, inr } from '@shared/utils/format'
+import { inr } from '@shared/utils/format'
+import { useDb } from '../sales/store'
+import { useLiveLeads } from '../sales/liveLeads'
 import {
   exportSpend,
   loadChannel,
   loadSpend,
   rangeDates,
+  parseDateRange,
+  type MarketingDateRange,
   type Breakdown,
   type ChannelDetail,
   type RangeKey,
@@ -28,7 +24,9 @@ import {
   type SpendItem,
 } from './api'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
+import AiCallLauncher from './AiCallLauncher'
 import ChannelLeads from './ChannelLeads'
+import DateRangeFilter from './DateRangeFilter'
 import { GROUPS, kindOfRow } from './groups'
 import SpendEntries from './SpendEntries'
 import { STATE_TONE } from './ui'
@@ -116,10 +114,10 @@ export default function ChannelDetailPage() {
   return <Loader key={project.id} name={project.name} />
 }
 
-function Back({ range }: { range: RangeKey }) {
+function Back({ query }: { query: string }) {
   return (
     <Link
-      to={`/marketing?range=${range}`}
+      to={`/marketing?${query}`}
       className="inline-flex items-center gap-1 text-caption text-brand"
     >
       <ArrowLeft size={13} aria-hidden="true" /> All channels
@@ -130,11 +128,18 @@ function Back({ range }: { range: RangeKey }) {
 function Loader({ name }: { name: string }) {
   const [params] = useSearchParams()
   const range: RangeKey = params.get('range') === 'quarter' ? 'quarter' : 'month'
+  const customRange = parseDateRange(params.get('from'), params.get('to'))
+  const filterQuery = customRange
+    ? new URLSearchParams({ from: customRange.from, to: customRange.to }).toString()
+    : new URLSearchParams({ range }).toString()
   const found = useAsync(`project:${name}`, () => findProjectId(name))
-  if (found.data) return <ChannelView projectId={found.data} initialRange={range} />
+  if (found.data)
+    return (
+      <ChannelView projectId={found.data} initialRange={range} initialCustomRange={customRange} />
+    )
   return (
     <div className="flex flex-col gap-4">
-      <Back range={range} />
+      <Back query={filterQuery} />
       {found.error ? (
         <EmptyState title="Could not load this channel" description={errorMessage(found.error)} />
       ) : found.loading ? (
@@ -153,18 +158,30 @@ function Loader({ name }: { name: string }) {
   )
 }
 
-function ChannelView({ projectId, initialRange }: { projectId: string; initialRange: RangeKey }) {
+function ChannelView({
+  projectId,
+  initialRange,
+  initialCustomRange,
+}: {
+  projectId: string
+  initialRange: RangeKey
+  initialCustomRange: MarketingDateRange | null
+}) {
+  const liveState = useLiveLeads()
+  const db = useDb()
   const { sourceId = '' } = useParams()
   const [, setParams] = useSearchParams()
   const toast = useToast()
   const canSpend = useCan('marketing:spend')
   const [range, setRange] = useState<RangeKey>(initialRange)
+  const [customRange, setCustomRange] = useState<MarketingDateRange | null>(initialCustomRange)
   const [addSpend, setAddSpend] = useState(false)
   const [voiding, setVoiding] = useState<SpendItem | null>(null)
   const [rev, setRev] = useState(0)
   const refresh = () => setRev((r) => r + 1)
 
-  const { from, to } = rangeDates(range)
+  const selectedRange = customRange ?? rangeDates(range)
+  const { from, to } = selectedRange
   const channel = useAsync(`channel:${projectId}:${sourceId}:${from}:${to}:${rev}`, () =>
     loadChannel(projectId, sourceId, from, to),
   )
@@ -179,6 +196,18 @@ function ChannelView({ projectId, initialRange }: { projectId: string; initialRa
   const extra = more?.key === logKey ? more : null
   const spendRows = [...(first.data?.items ?? []), ...(extra?.items ?? [])]
   const nextCursor = extra ? extra.next : (first.data?.next ?? null)
+  const filterQuery = customRange
+    ? new URLSearchParams({ from, to }).toString()
+    : new URLSearchParams({ range }).toString()
+  const applyPreset = (next: RangeKey) => {
+    setRange(next)
+    setCustomRange(null)
+    setParams({ range: next }, { replace: true })
+  }
+  const applyCustomRange = (next: MarketingDateRange) => {
+    setCustomRange(next)
+    setParams({ from: next.from, to: next.to }, { replace: true })
+  }
   const loadMore = async () => {
     if (!nextCursor) return
     try {
@@ -192,7 +221,7 @@ function ChannelView({ projectId, initialRange }: { projectId: string; initialRa
   if (channel.error) {
     return (
       <div className="flex flex-col gap-4">
-        <Back range={range} />
+        <Back query={filterQuery} />
         <EmptyState title="Could not load this channel" description={errorMessage(channel.error)} />
       </div>
     )
@@ -200,7 +229,7 @@ function ChannelView({ projectId, initialRange }: { projectId: string; initialRa
   if (detail === null) {
     return (
       <div className="flex flex-col gap-4">
-        <Back range={range} />
+        <Back query={filterQuery} />
         <EmptyState
           title="Channel not found"
           description="It may belong to another project, or it was removed. Go back to see this project's channels."
@@ -211,7 +240,7 @@ function ChannelView({ projectId, initialRange }: { projectId: string; initialRa
   if (!detail) {
     return (
       <div className="flex flex-col gap-4">
-        <Back range={range} />
+        <Back query={filterQuery} />
         <Card>
           <p role="status" className="text-body text-foreground-muted">
             Loading channel…
@@ -222,13 +251,16 @@ function ChannelView({ projectId, initialRange }: { projectId: string; initialRa
   }
 
   const { row, metrics: m, previous } = detail
-  const period = range === 'month' ? 'last month' : 'last quarter'
+  const period = customRange
+    ? 'the selected date range'
+    : range === 'month'
+      ? 'last month'
+      : 'last quarter'
   const group = GROUPS.find((g) => g.kind === kindOfRow(row))
-  const dates = `${fmtDay(detail.from)} – ${fmtDay(addDays(detail.to, -1))} ${detail.to.slice(0, 4)}`
 
   return (
     <div className="flex flex-col gap-4">
-      <Back range={range} />
+      <Back query={filterQuery} />
       <PageHeader
         eyebrow={group?.label ?? 'Marketing'}
         title={row.label}
@@ -239,22 +271,18 @@ function ChannelView({ projectId, initialRange }: { projectId: string; initialRa
         }
         actions={
           <>
-            <Segmented
-              label="Period"
-              value={range}
-              onChange={(next) => {
-                setRange(next)
-                // The period is in the address, so a refresh or a shared link keeps it.
-                setParams({ range: next }, { replace: true })
-              }}
-              options={[
-                { id: 'month', label: 'This month' },
-                { id: 'quarter', label: 'Quarter' },
-              ]}
+            <AiCallLauncher
+              channel={row.label}
+              projectId={projectId}
+              leads={db.leads}
+              ready={liveState === 'live'}
+              onUpdated={refresh}
             />
-            <span className="inline-flex items-center gap-2 rounded-full border border-brand bg-pale px-3 py-[7px] text-caption font-medium text-brand">
-              <Calendar size={13} /> {dates}
-            </span>
+            <DateRangeFilter
+              value={selectedRange}
+              onApply={applyCustomRange}
+              onPreset={applyPreset}
+            />
             <Button
               variant="primary"
               disabled={!canSpend || !row.isActive}

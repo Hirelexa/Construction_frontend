@@ -68,7 +68,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                   </span>
                   <span className="hidden sm:block">
                     <span className="block text-subheading leading-[16px]">{project.name}</span>
-                    <span className="block text-tag font-normal text-foreground-muted">
+                    <span className="hidden text-tag font-normal text-foreground-muted xl:block">
                       {project.subtitle}
                     </span>
                   </span>
@@ -93,7 +93,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
               switcher or the search button. Centred while it fits; scrolls sideways when it does not. */}
           <nav
             aria-label="Main navigation"
-            className="no-scroll order-last col-span-3 -mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+            className="no-scroll order-last col-span-3 -mx-4 min-w-0 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:order-none lg:col-span-1 lg:mx-0 lg:max-w-full lg:justify-self-center lg:px-0"
           >
             <div className="mx-auto flex w-max gap-1 rounded-full bg-white/75 p-1 shadow-[0_4px_16px_-8px_rgb(16_40_34/0.25)] ring-1 ring-line">
               {rail.map((item) => {
@@ -103,15 +103,20 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                     key={item.id}
                     to={item.to}
                     aria-current={on ? 'page' : undefined}
+                    title={item.label}
                     className={cn(
-                      'nav-link flex items-center gap-2 rounded-full py-[6px] pr-4 pl-[10px] text-body whitespace-nowrap transition-colors duration-150',
+                      'nav-link flex items-center gap-2 rounded-full py-[6px] pl-[10px] text-body whitespace-nowrap transition-colors duration-150',
                       on
-                        ? 'bg-surface font-semibold text-foreground-ink shadow-[0_6px_16px_-8px_rgb(0_0_0/0.4)] ring-1 ring-brand/25'
-                        : 'font-medium text-foreground-body hover:bg-white hover:text-foreground-ink',
+                        ? 'bg-surface pr-4 font-semibold text-foreground-ink shadow-[0_6px_16px_-8px_rgb(0_0_0/0.4)] ring-1 ring-brand/25'
+                        : 'pr-[10px] font-medium text-foreground-body hover:bg-white hover:text-foreground-ink max-lg:pr-4 2xl:pr-4',
                     )}
                   >
                     <NavIcon3D id={item.id} />
-                    <span>{item.label}</span>
+                    {/* On a laptop-width screen only the open page shows its name, so the whole
+                        row fits; the others keep theirs for screen readers and as a tooltip. */}
+                    <span className={on ? undefined : 'sr-only max-lg:not-sr-only 2xl:not-sr-only'}>
+                      {item.label}
+                    </span>
                     {on && (
                       <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full bg-brand" />
                     )}

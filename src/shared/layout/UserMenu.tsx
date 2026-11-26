@@ -45,7 +45,7 @@ export default function UserMenu({
             aria-haspopup="menu"
             aria-expanded={open}
             onClick={toggle}
-            className="flex h-[44px] cursor-pointer items-center gap-2 rounded-full bg-white/80 py-1 pr-2 pl-1 text-left shadow-[0_4px_14px_-8px_rgb(16_40_34/0.35)] ring-1 ring-brand/25 transition-colors hover:bg-white hover:ring-brand/50 md:pr-3"
+            className="flex h-[44px] cursor-pointer items-center gap-2 rounded-full bg-white/80 py-1 pr-1 pl-1 text-left shadow-[0_4px_14px_-8px_rgb(16_40_34/0.35)] ring-1 ring-brand/25 transition-colors hover:bg-white hover:ring-brand/50 xl:pr-3"
           >
             <span
               aria-hidden="true"
@@ -53,13 +53,13 @@ export default function UserMenu({
             >
               {initialsOf(session.name)}
             </span>
-            <span className="hidden leading-tight md:block">
+            <span className="hidden leading-tight xl:block">
               <span className="block text-subheading">{session.name}</span>
               <span className="block text-tag font-normal text-foreground-muted">
                 {session.roleLabel}
               </span>
             </span>
-            <ChevronDown size={14} className="hidden text-foreground-muted md:block" />
+            <ChevronDown size={14} className="hidden text-foreground-muted xl:block" />
           </button>
         ) : (
           <button

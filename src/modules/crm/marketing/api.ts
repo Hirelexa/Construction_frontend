@@ -115,9 +115,21 @@ const toRow = (r: ApiRow): Row => ({
 })
 
 export type RangeKey = 'month' | 'quarter'
+export type MarketingDateRange = { from: string; to: string }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+/** An explicit date range from a shared URL; `to` is exclusive. */
+export function parseDateRange(from: string | null, to: string | null): MarketingDateRange | null {
+  const validDate = (value: string | null): value is string => {
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+    const parsed = new Date(`${value}T00:00:00Z`)
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+  }
+  if (!validDate(from) || !validDate(to) || from >= to) return null
+  return { from, to }
+}
 
 /** The calendar month or quarter so far, as `from` (first day) and `to` (tomorrow: exclusive). */
 export function rangeDates(range: RangeKey, now = new Date()): { from: string; to: string } {
@@ -242,6 +254,31 @@ export type SpendPage = { items: SpendItem[]; next: string | null; total: number
 
 export const SPEND_PAGE = 10
 
+export type MarketingAsset = {
+  id: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  createdAt: string
+}
+
+export type MarketingAssetPage = { items: MarketingAsset[]; total: number }
+
+type ApiMarketingAsset = {
+  id: string
+  file_name: string
+  content_type: string
+  size_bytes: number
+  created_at: string
+}
+
+export type IntakeKeyCreated = {
+  id: string
+  name: string
+  key_prefix: string
+  key: string
+}
+
 const toSpend = (e: ApiSpend): SpendItem => ({
   id: e.id,
   sourceId: e.source_id,
@@ -332,6 +369,79 @@ export async function attachFile(projectId: string, entryId: string, file: File)
     method: 'POST',
     headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
     body: file,
+  })
+}
+
+export async function loadAssets(
+  projectId: string,
+  offset = 0,
+  limit = 50,
+): Promise<MarketingAssetPage> {
+  const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
+  const page = await authedFetch<{ items: ApiMarketingAsset[]; total: number }>(
+    `/projects/${projectId}/marketing/assets?${query}`,
+  )
+  return {
+    items: page.items.map((asset) => ({
+      id: asset.id,
+      fileName: asset.file_name,
+      contentType: asset.content_type,
+      sizeBytes: asset.size_bytes,
+      createdAt: asset.created_at,
+    })),
+    total: page.total,
+  }
+}
+
+export async function uploadAsset(projectId: string, file: File): Promise<MarketingAsset> {
+  const asset = await authedFetch<ApiMarketingAsset>(`/projects/${projectId}/marketing/assets`, {
+    method: 'POST',
+    headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+    body: file,
+  })
+  return {
+    id: asset.id,
+    fileName: asset.file_name,
+    contentType: asset.content_type,
+    sizeBytes: asset.size_bytes,
+    createdAt: asset.created_at,
+  }
+}
+
+export async function downloadAsset(projectId: string, asset: MarketingAsset): Promise<void> {
+  const blob = await authedFetch<Blob>(`/projects/${projectId}/marketing/assets/${asset.id}/file`, {
+    responseAs: 'blob',
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = asset.fileName
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+export async function removeAsset(projectId: string, assetId: string): Promise<void> {
+  await authedFetch(`/projects/${projectId}/marketing/assets/${assetId}`, { method: 'DELETE' })
+}
+
+export async function createIntakeKey(
+  projectId: string,
+  sourceId: string,
+  name: string,
+): Promise<IntakeKeyCreated> {
+  return authedFetch<IntakeKeyCreated>(
+    `/projects/${projectId}/lead-sources/${sourceId}/intake-keys`,
+    { method: 'POST', body: { name: name.trim() } },
+  )
+}
+
+export async function revokeIntakeKey(
+  projectId: string,
+  sourceId: string,
+  keyId: string,
+): Promise<void> {
+  await authedFetch(`/projects/${projectId}/lead-sources/${sourceId}/intake-keys/${keyId}`, {
+    method: 'DELETE',
   })
 }
 

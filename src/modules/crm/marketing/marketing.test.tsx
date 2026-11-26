@@ -362,13 +362,102 @@ describe('Marketing page', () => {
     expect(screen.queryByRole('button', { name: 'Void' })).not.toBeInTheDocument()
   })
 
-  it('does not offer what is not built yet', async () => {
-    mockApi(routes())
+  it('opens the project asset library and shows it read-only without asset permissions', async () => {
+    mockApi(
+      routes({
+        [`${M}/assets?offset=0&limit=50`]: { body: { items: [], total: 0 } },
+      }),
+    )
     renderAt('/marketing')
     await screen.findByRole('region', { name: 'Channels' })
-    for (const name of [/Assets/, /Bulk send/, /Connect channel/]) {
-      expect(screen.getByRole('button', { name })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Bulk send/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Assets' }))
+    expect(await screen.findByRole('dialog', { name: 'Marketing assets' })).toBeInTheDocument()
+    expect(screen.getByText('No marketing assets have been uploaded for this project.')).toBeInTheDocument()
+    expect(screen.getByText(/Manage marketing assets permission/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Upload asset' })).not.toBeInTheDocument()
+  })
+
+  it('connects digital channels individually and displays the generated key once', async () => {
+    signInWith(['marketing:view', 'marketing:spend', 'marketing:connect'])
+    const { calls: all } = mockApi(
+      routes({
+        '/projects/pid/lead-sources/y1/intake-keys': {
+          body: {
+            id: 'key-1',
+            name: 'YouTube web form',
+            key_prefix: 'intake_',
+            key: 'secret-intake-key',
+          },
+        },
+      }),
+    )
+    renderAt('/marketing')
+    await screen.findByRole('region', { name: 'Channels' })
+    fireEvent.click(screen.getByRole('button', { name: 'Connect channel' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Connect lead channels' })).toBeInTheDocument()
+    expect(screen.getByText('1 connected')).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog', { name: 'Connect lead channels' })).getByText('Google Ads')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Intake key name for YouTube ads'), {
+      target: { value: 'YouTube web form' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create intake key' }))
+
+    expect(await screen.findByText('secret-intake-key')).toBeInTheDocument()
+    expect(screen.getByText('/api/v1/intake/leads')).toBeInTheDocument()
+    const createCall = calls(all, '/projects/pid/lead-sources/y1/intake-keys')[0]
+    expect(bodyOf(createCall)).toEqual({ name: 'YouTube web form' })
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Connect lead channels' })).getByTitle('Close'),
+    )
+    expect(screen.queryByText('secret-intake-key')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Connect channel' }))
+    await screen.findByRole('dialog', { name: 'Connect lead channels' })
+    expect(screen.queryByText('secret-intake-key')).not.toBeInTheDocument()
+  })
+
+  it('uploads and removes a project marketing asset', async () => {
+    signInWith(['marketing:view', 'marketing:campaign'])
+    let uploaded = false
+    let removed = false
+    const asset = {
+      id: 'asset-1',
+      file_name: 'brochure.pdf',
+      content_type: 'application/pdf',
+      size_bytes: 8,
+      created_at: '2026-11-18T00:00:00Z',
     }
+    const { calls: all } = mockApi(
+      routes({
+        [`${M}/assets?offset=0&limit=50`]: () => ({
+          body: { items: uploaded && !removed ? [asset] : [], total: uploaded && !removed ? 1 : 0 },
+        }),
+        [`${M}/assets`]: (init) => {
+          uploaded = true
+          expect(init.method).toBe('POST')
+          return { body: asset }
+        },
+        [`${M}/assets/asset-1`]: () => {
+          removed = true
+          return { status: 204 }
+        },
+      }),
+    )
+    renderAt('/marketing')
+    await screen.findByRole('region', { name: 'Channels' })
+    fireEvent.click(screen.getByRole('button', { name: 'Assets' }))
+    await screen.findByRole('dialog', { name: 'Marketing assets' })
+    const file = new File(['brochure'], 'brochure.pdf', { type: 'application/pdf' })
+    fireEvent.change(screen.getByTestId('file-input'), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Upload asset' }))
+
+    expect(await screen.findByRole('button', { name: 'Download brochure.pdf' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove brochure.pdf' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(removed).toBe(true))
+    expect(calls(all, '/projects/pid/marketing/assets', 'POST')).toHaveLength(1)
+    expect(calls(all, '/projects/pid/marketing/assets/asset-1', 'DELETE')).toHaveLength(1)
   })
 
   it('says so when the project does not exist in the backend', async () => {
@@ -431,7 +520,7 @@ describe('Marketing page', () => {
     expect(screen.queryByText(/Cheap and converting/)).not.toBeInTheDocument()
   })
 
-  it('the period buttons ask for the quarter, show its dates, and say while they update', async () => {
+  it('choosing quarter to date updates the summary and spend period', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }) // only the clock, so the page still loads normally
     try {
       vi.setSystemTime(new Date('2026-11-23T10:00:00'))
@@ -458,11 +547,9 @@ describe('Marketing page', () => {
       await screen.findByText('Google Ads brings the most leads: 12 of 18.')
       expect(screen.queryByText(/Updating…/)).not.toBeInTheDocument()
 
-      fireEvent.click(
-        within(screen.getByRole('group', { name: 'Period' })).getByRole('button', {
-          name: 'Quarter',
-        }),
-      )
+      fireEvent.click(screen.getByRole('button', { name: 'Choose date range' }))
+      const dateDialog = screen.getByRole('dialog', { name: 'Filter by date' })
+      fireEvent.click(within(dateDialog).getByRole('button', { name: 'Quarter to date' }))
       // The numbers on screen stay until the new ones arrive, and the page says it is updating.
       expect(await screen.findByText(/Updating…/)).toBeInTheDocument()
       expect(
@@ -472,13 +559,48 @@ describe('Marketing page', () => {
       gate.resolve({ body: withRange(quarter) })
       expect(await screen.findByText(/This quarter · .*Oct/)).toBeInTheDocument()
       await waitFor(() => expect(screen.queryByText(/Updating…/)).not.toBeInTheDocument())
-      expect(
-        within(screen.getByRole('group', { name: 'Period' })).getByRole('button', {
-          name: 'Quarter',
-        }),
-      ).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'Choose date range' })).toHaveTextContent(
+        '1 Oct – 23 Nov 2026',
+      )
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('applies a custom date range to every marketing query and channel link', async () => {
+    const custom = { from: '2026-11-05', to: '2026-11-16' }
+    const customSummary = { ...SUMMARY, date_from: custom.from, date_to: custom.to }
+    const { calls: all } = mockApi(
+      routes({
+        [`${M}/summary?from=${custom.from}&to=${custom.to}`]: { body: customSummary },
+        [`${M}/spend?from=${custom.from}&to=${custom.to}&limit=10`]: { body: PAGE },
+      }),
+    )
+    renderAt('/marketing')
+    await screen.findByRole('region', { name: 'Channels' })
+    fireEvent.click(screen.getByRole('button', { name: 'Choose date range' }))
+    const dialog = screen.getByRole('dialog', { name: 'Filter by date' })
+    fireEvent.change(within(dialog).getByLabelText(/From/), {
+      target: { value: '2026-11-05' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(/Through/), {
+      target: { value: '2026-11-15' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply dates' }))
+
+    await screen.findByText(/in the selected date range/)
+    expect(window.location.search).toBe(`?from=${custom.from}&to=${custom.to}`)
+    expect(
+      all.some((call) => call.url.endsWith(`${M}/summary?from=${custom.from}&to=${custom.to}`)),
+    ).toBe(true)
+    expect(
+      all.some((call) =>
+        call.url.endsWith(`${M}/spend?from=${custom.from}&to=${custom.to}&limit=10`),
+      ),
+    ).toBe(true)
+    expect(screen.getByRole('link', { name: 'Google Ads' })).toHaveAttribute(
+      'href',
+      `/marketing/channels/g1?from=${custom.from}&to=${custom.to}`,
+    )
   })
 })

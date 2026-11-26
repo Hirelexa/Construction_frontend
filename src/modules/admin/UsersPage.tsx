@@ -171,7 +171,7 @@ export default function UsersPage() {
             className="h-[38px] w-[240px] rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
           />
         </label>
-        <div className="w-[190px]">
+        <div className="w-[160px]">
           <Select
             aria-label="Filter by role"
             options={['All roles', ...roles.map((r) => r.name)]}
@@ -188,7 +188,7 @@ export default function UsersPage() {
 
       <Card padded={false} className="overflow-hidden">
         <div className="thin-scroll overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left text-body">
+          <table className="w-full min-w-[720px] text-left text-body">
             <thead>
               <tr className="text-label uppercase text-foreground-muted">
                 {['User', 'Role', 'Status', 'Projects', 'Last active', ''].map((h) => (
@@ -232,8 +232,8 @@ export default function UsersPage() {
                     <td className="px-4 py-3">
                       <Badge tone={TONE[u.status]}>{u.status}</Badge>
                     </td>
-                    <td className="px-4 py-3">{u.projects}</td>
-                    <td className="px-4 py-3 text-foreground-muted">
+                    <td className="px-4 py-3 whitespace-nowrap">{u.projects}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-foreground-muted">
                       {u.lastActive ? fmtDayTime(u.lastActive) : 'Never'}
                     </td>
                     <td className="px-4 py-3 text-right">{rowActions(u)}</td>

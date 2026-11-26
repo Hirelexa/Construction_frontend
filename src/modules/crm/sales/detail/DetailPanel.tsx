@@ -106,13 +106,26 @@ export default function DetailPanel({
 
   return (
     <aside className="thin-scroll flex w-full shrink-0 flex-col gap-4 overflow-y-auto rounded-card border border-line bg-surface p-card lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:w-[320px]">
-      <button
-        type="button"
-        onClick={onBack}
-        className="flex items-center gap-1 self-start text-body text-foreground-muted"
-      >
-        <ArrowLeft size={14} /> Back
-      </button>
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex items-center gap-1 text-body text-foreground-muted"
+        >
+          <ArrowLeft size={14} /> Back
+        </button>
+        {!opp && onAiCall && (
+          <Button
+            className="shrink-0"
+            variant="outline"
+            disabled={!lead.mobile}
+            title={lead.mobile ? 'Start an AI voice call' : 'Add a phone number before calling'}
+            onClick={onAiCall}
+          >
+            <PhoneCall size={14} className="mr-1" /> AI call
+          </Button>
+        )}
+      </div>
 
       <div className="flex items-start gap-3">
         <Avatar name={name} size={44} />
@@ -141,18 +154,6 @@ export default function DetailPanel({
             <CopyButton value={opp ? opp.opportunityId : lead.leadId} label="Copy ID" />
           </p>
         </div>
-        {!opp && onAiCall && (
-          <Button
-            className="w-full"
-            variant="outline"
-            disabled={!lead.mobile}
-            title={lead.mobile ? 'Start an AI voice call' : 'Add a phone number before calling'}
-            onClick={onAiCall}
-          >
-            <PhoneCall size={14} className="mr-1" /> AI call
-          </Button>
-        )}
-
         <Popover
           align="right"
           trigger={({ toggle }) => (

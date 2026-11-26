@@ -26,7 +26,7 @@ describe('app routes', () => {
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 
-  it('shows the seven side-nav items, Campaign beside Marketing and Finance last', () => {
+  it('shows the seven top-nav items in order, Campaign beside Marketing and Finance last', () => {
     renderApp('/dashboard')
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
     const labels = within(nav)
