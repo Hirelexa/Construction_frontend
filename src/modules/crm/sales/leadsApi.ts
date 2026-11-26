@@ -5,7 +5,9 @@
  * is what the server holds. Fields the backend does not hold (ad block details, profile) stay empty.
  */
 import { findProjectId } from '@shared/api/projects'
+import type { ScoreBand, ScoreFactor } from '@shared/api/scoring'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { sortTypes, type PurchaseTimeline } from '@shared/utils/leadPreferences'
 import { CURRENT_USER_ID } from './constants'
 import type {
   Activity,
@@ -40,10 +42,21 @@ type ApiLeadRow = {
   next_follow_up_at: string | null
   site_visit_count: number
   labels: string[]
+  /** Rupees as a decimal string, e.g. "14000000.00". */
+  budget: string | null
+  lost_reason: string | null
+  /** What the buyer is looking for; older servers leave these out. */
+  property_types?: string[]
+  purchase_timeline?: PurchaseTimeline | null
+  city?: string | null
+  nri?: boolean
   duplicate_count: number
   is_favourite: boolean
   created_at: string
   activity_at: string
+  /** 0–100 and its band; older servers leave them out. */
+  score?: number | null
+  score_band?: ScoreBand | null
 }
 type ApiPage = { items: ApiLeadRow[]; next_cursor: string | null }
 type ApiSource = {
@@ -138,11 +151,19 @@ export function mapLead(row: ApiLeadRow): Lead {
     activityAt: row.activity_at,
     nextFollowUpAt: row.next_follow_up_at ?? undefined,
     siteVisitCompletedCount: row.site_visit_count,
+    budget: row.budget == null ? undefined : Number(row.budget),
+    lostReason: row.lost_reason ?? undefined,
+    propertyTypes: sortTypes(row.property_types ?? []),
+    purchaseTimeline: row.purchase_timeline ?? undefined,
+    city: row.city ?? undefined,
+    nri: row.nri ?? false,
     profile: {},
     reEngagedCount: 0,
     ivrMissed: false,
     emailReplied: false,
     duplicateCount: row.duplicate_count,
+    score: row.score ?? undefined,
+    scoreBand: row.score_band ?? undefined,
   }
 }
 
@@ -218,6 +239,11 @@ export type CreateLeadBody = {
   campaign?: string
   ownerId?: string
   description?: string
+  budget?: number
+  propertyTypes?: string[]
+  purchaseTimeline?: PurchaseTimeline
+  city?: string
+  nri?: boolean
 }
 
 export type CreateLeadResult = {
@@ -243,6 +269,11 @@ export async function createLeadApi(
       campaign: input.campaign || null,
       description: input.description ?? '',
       owner_id: serverUser(input.ownerId) ?? null,
+      budget: input.budget ?? null,
+      property_types: input.propertyTypes ?? [],
+      purchase_timeline: input.purchaseTimeline ?? null,
+      city: input.city?.trim() || null,
+      nri: input.nri ?? false,
     },
   })
 }
@@ -275,6 +306,14 @@ export type FieldPatch = Partial<{
   annualIncome: string
   referralName: string
   labels: string[]
+  /** `null` clears it. */
+  budget: number | null
+  propertyTypes: string[]
+  /** `null` clears it. */
+  purchaseTimeline: PurchaseTimeline | null
+  /** Empty clears it. */
+  city: string
+  nri: boolean
 }>
 
 /** Edit fields. The server wants the version the edit is based on, so the lead is read first. */
@@ -298,6 +337,11 @@ export async function patchLeadFields(
   if (patch.annualIncome !== undefined) body.annual_income = patch.annualIncome
   if (patch.referralName !== undefined) body.referral_name = patch.referralName
   if (patch.labels !== undefined) body.labels = patch.labels
+  if (patch.budget !== undefined) body.budget = patch.budget
+  if (patch.propertyTypes !== undefined) body.property_types = patch.propertyTypes
+  if (patch.purchaseTimeline !== undefined) body.purchase_timeline = patch.purchaseTimeline
+  if (patch.city !== undefined) body.city = patch.city.trim() || null
+  if (patch.nri !== undefined) body.nri = patch.nri
   if (Object.keys(body).length === 1) return
   await authedFetch(`/projects/${projectId}/leads/${leadId}`, { method: 'PATCH', body })
 }
@@ -409,20 +453,31 @@ export function decodeTask(detail: string): { title: string; dueAt: string | nul
 }
 
 /** A CSV import. Rows without a source use `Bulk Data Upload`, which is created if missing. */
-export async function importCsv(projectId: string, rows: string[][]): Promise<number> {
+/**
+ * Import rows as leads. With `listId` the server also adds them to that list: people who are already
+ * leads are matched, never created twice, and each lands in the list once.
+ */
+export async function importCsv(
+  projectId: string,
+  rows: string[][],
+  listId?: string,
+): Promise<number> {
   const { sourceId } = await resolveSource('Bulk Data Upload', '')
   const quote = (v: string) => `"${v.replace(/"/g, '""')}"`
   const csv = [
-    'first_name,last_name,phone,email',
-    ...rows.slice(1).map((r) =>
-      r
-        .slice(0, 4)
-        .map((c) => quote(c ?? ''))
-        .join(','),
-    ),
+    'first_name,last_name,phone,email,budget,bhk,timeline,city,nri',
+    // The template's columns: firstName, lastName, mobile, email, channel, campaign, notes, budget,
+    // bhk, timeline, city, nri. Files made before the last four existed simply leave them empty.
+    ...rows
+      .slice(1)
+      .map((r) =>
+        [...r.slice(0, 4), ...[7, 8, 9, 10, 11].map((i) => r[i] ?? '')]
+          .map((c) => quote(c ?? ''))
+          .join(','),
+      ),
   ].join('\n')
   const report = await authedFetch<{ created: number; duplicates: number; errors: unknown[] }>(
-    `/projects/${projectId}/leads/import?dry_run=false&source_id=${sourceId}`,
+    `/projects/${projectId}/leads/import?dry_run=false&source_id=${sourceId}${listId ? `&list_id=${listId}` : ''}`,
     {
       method: 'POST',
       body: new Blob([csv], { type: 'text/csv' }),
@@ -518,6 +573,20 @@ export async function loadLeadTimeline(projectId: string, leadId: string): Promi
     })
   }
   return out
+}
+
+export type LeadScore = { score: number; band: ScoreBand; breakdown: ScoreFactor[] }
+
+/**
+ * The lead's score as the server works it out now, and why: each factor that applied with its
+ * points (they add up to the score). Null from a server without lead scoring.
+ */
+export async function loadLeadScore(projectId: string, leadId: string): Promise<LeadScore | null> {
+  const detail = await authedFetch<ApiLeadRow & { score_breakdown?: ScoreFactor[] | null }>(
+    `/projects/${projectId}/leads/${leadId}`,
+  )
+  if (detail.score == null || !detail.score_band) return null
+  return { score: detail.score, band: detail.score_band, breakdown: detail.score_breakdown ?? [] }
 }
 
 /** Kept for callers that only want the timeline. */

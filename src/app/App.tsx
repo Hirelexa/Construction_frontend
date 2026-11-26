@@ -6,6 +6,7 @@ import { useNoProjects } from '@shared/project/project'
 import { AdminModule } from '@modules/admin'
 import { SetupPage } from '@modules/onboarding'
 import {
+  CampaignModule,
   DashboardPage,
   FinanceModule,
   InventoryPage,
@@ -24,6 +25,8 @@ import {
 import { ProfilePage } from '@modules/profile'
 import { OverviewPage } from '@modules/overview'
 import { PartnersModule } from '@modules/partners'
+import { LinkRedirectPage } from '@modules/links'
+import { UnsubscribePage } from '@modules/unsubscribe'
 
 function NotFoundPage() {
   return (
@@ -51,6 +54,7 @@ function ProjectApp() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/marketing" element={<MarketingPage />} />
           <Route path="/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
+          <Route path="/campaign/*" element={<CampaignModule />} />
           <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/finance/*" element={<FinanceModule />} />
           <Route path="/owners/*" element={<OwnersModule />} />
@@ -75,6 +79,10 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/request-access" element={<RequestAccessPage />} />
+      {/* The link in campaign emails: for the people emailed, never signed in. */}
+      <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
+      {/* A tracked link in a campaign message: the server counts the click and redirects. */}
+      <Route path="/l/:token" element={<LinkRedirectPage />} />
       <Route
         path="/admin/*"
         element={

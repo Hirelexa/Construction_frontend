@@ -69,6 +69,20 @@ const Marketing = () => (
   </>
 )
 
+const Campaign = () => (
+  <>
+    <Cube cx={24} cy={40} w={11} h={5} c={C} />
+    <path
+      d="M24 33 V8"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      style={{ stroke: `color-mix(in srgb, var(--ico-d) 55%, black)` }}
+    />
+    <polygon points="25,8 41,11 39,15.5 41,20 25,21" style={{ fill: I.r }} />
+    <polygon points="25,8 41,11 39,15.5 25,14.5" style={{ fill: I.t }} />
+  </>
+)
+
 const Sales = () => (
   <>
     <Cube cx={12} cy={38} w={6} h={7} c={C} />
@@ -173,6 +187,7 @@ const Partners = () => (
 const ICONS: Record<string, () => JSX.Element> = {
   dashboard: Dashboard,
   marketing: Marketing,
+  campaign: Campaign,
   sales: Sales,
   inventory: Inventory,
   finance: Finance,
