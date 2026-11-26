@@ -69,14 +69,7 @@ const ORDER: readonly [id: string, header: string][] = [
  * The server's lead list carries no note, call or task counts and no latest note or call, so for a
  * lead the server holds these are unknown, not zero: they show a dash instead of a made-up number.
  */
-const NOT_IN_THE_LIST = new Set([
-  'notes',
-  'calls',
-  'latestNote',
-  'latestNoteAt',
-  'latestCall',
-  'tasks',
-])
+const NOT_IN_THE_LIST = new Set(['calls', 'latestNote', 'latestNoteAt', 'latestCall', 'tasks'])
 
 const own = (column: ColumnDef<LeadRow>): ColumnDef<LeadRow> => ({
   ...column,

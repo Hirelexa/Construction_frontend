@@ -26,6 +26,7 @@ import {
   updateOpportunity,
   type OppRow,
 } from '../services/opportunityService'
+import { INTERESTS, INTEREST_TONE, interestIsSet, opportunityInterest } from '../interest'
 import { getDb } from '../store'
 import type { Label, OpportunityStage, OpportunityStatus } from '../types'
 
@@ -34,6 +35,9 @@ export const oppTabs: TabDef<OppRow>[] = [
   { id: 'favourites', label: '★ Favourites', predicate: (r) => r.isFavourite },
   { id: 'open', label: 'Open', predicate: (r) => r.status === 'Open' },
   { id: 'won', label: 'Won', predicate: (r) => r.status === 'Won' },
+  { id: 'hot', label: 'Hot', predicate: (r) => opportunityInterest(r) === 'Hot' },
+  { id: 'warm', label: 'Warm', predicate: (r) => opportunityInterest(r) === 'Warm' },
+  { id: 'cold', label: 'Cold', predicate: (r) => opportunityInterest(r) === 'Cold' },
   { id: 'lost', label: 'Lost', predicate: (r) => r.status === 'Lost' },
   { id: 'reengaged', label: 'Re-engaged', predicate: (r) => r.reEngaged },
   {
@@ -62,6 +66,13 @@ export function oppFilters(): FilterDef<OppRow>[] {
       type: 'enum',
       options: CONFIGURATIONS,
       get: (r) => r.configuration,
+    },
+    {
+      id: 'interest',
+      label: 'Interest',
+      type: 'enum',
+      options: INTERESTS,
+      get: (r) => opportunityInterest(r),
     },
     { id: 'rating', label: 'Rating', type: 'enum', options: RATINGS, get: (r) => r.rating },
     { id: 'source', label: 'Source', type: 'enum', options: SOURCES, get: (r) => r.source },
@@ -150,6 +161,21 @@ export function oppColumns({ onCall }: { onCall: (leadId: string) => void }): Co
     col('stage', 'Stage', (r) => r.stage, { render: (r) => <Badge tone="info">{r.stage}</Badge> }),
     col('status', 'Status', (r) => r.status, {
       render: (r) => <Badge tone={oppStatusTone(r.status)}>{r.status}</Badge>,
+    }),
+    col('interest', 'Interest', (r) => opportunityInterest(r), {
+      width: 110,
+      render: (r) => (
+        <Badge
+          tone={INTEREST_TONE[opportunityInterest(r)]}
+          title={
+            interestIsSet(r)
+              ? 'Set on the opportunity'
+              : 'Worked out from its stage, site visits and recent activity'
+          }
+        >
+          {opportunityInterest(r)}
+        </Badge>
+      ),
     }),
     col('lostReason', 'Lost Reason', (r) => r.lostReason ?? ''),
     col('owner', 'Opportunity Owner', (r) => r.ownerName, {

@@ -62,7 +62,7 @@ export function listLeadRows(db: Db): LeadRow[] {
       name: `${l.firstName}${l.lastName ? ` ${l.lastName}` : ''}${dup}`,
       ownerName: l.leadOwnerId ? userName(db, l.leadOwnerId) : '',
       createdByName: l.createdById ? userName(db, l.createdById) : '',
-      notesCount: ln.length,
+      notesCount: Math.max(ln.length, l.notesTotal ?? 0),
       callCount: lc.length,
       latestNote: ln[0]?.text,
       latestNoteAt: ln[0]?.createdAt,

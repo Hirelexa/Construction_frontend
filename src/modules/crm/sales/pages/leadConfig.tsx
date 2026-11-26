@@ -5,6 +5,7 @@ import { SCORE_BANDS, bandTone } from '@shared/api/scoring'
 import { MoreHorizontal } from 'lucide-react'
 import { Badge, MenuItem, Popover } from '@shared/components'
 import { inrShort } from '@shared/utils/format'
+import { statusLabel, statusValue } from '@shared/utils/leadStatus'
 import { PROPERTY_TYPES, PURCHASE_TIMELINES, timelineLabel } from '@shared/utils/leadPreferences'
 import {
   CURRENT_USER_ID,
@@ -70,7 +71,7 @@ export const leadTabs: TabDef<LeadRow>[] = [
   { id: 'notcontacted', label: 'Not Contacted', predicate: (r) => r.status === 'Not Contacted' },
   {
     id: 'converted',
-    label: 'Converted to Opportunity',
+    label: statusLabel('Converted to Opportunity'),
     predicate: (r) => r.status === 'Converted to Opportunity',
   },
   { id: 'qualified', label: 'Qualified', predicate: (r) => r.qualificationStatus === 'Qualified' },
@@ -209,7 +210,13 @@ export function leadFilters(): FilterDef<LeadRow>[] {
       get: (r) => (r.isFavourite ? 'Yes' : 'No'),
     },
     { id: 'activityDate', label: 'Activity Date', type: 'date', get: (r) => r.activityAt },
-    { id: 'status', label: 'Status', type: 'enum', options: LEAD_STATUSES, get: (r) => r.status },
+    {
+      id: 'status',
+      label: 'Status',
+      type: 'enum',
+      options: LEAD_STATUSES.map(statusLabel),
+      get: (r) => statusLabel(r.status),
+    },
     { id: 'stage', label: 'Stage', type: 'enum', options: LEAD_STAGES, get: (r) => leadStage(r) },
     {
       id: 'qualification',
@@ -305,7 +312,7 @@ export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<Le
         />
       ),
     }),
-    col('status', 'Status', (r) => r.status, {
+    col('status', 'Status', (r) => statusLabel(r.status), {
       visible: true,
       render: (r) => <StatusChip status={r.status} />,
     }),
@@ -520,9 +527,9 @@ export const leadBulkActions: BulkAction[] = [
   {
     id: 'status',
     label: 'Change status',
-    control: { kind: 'enum', label: 'Status', options: LEAD_STATUSES },
+    control: { kind: 'enum', label: 'Status', options: LEAD_STATUSES.map(statusLabel) },
     apply: (ids, [s]) => (
-      bulkPatchLeads(CURRENT_USER_ID, ids, { status: s as LeadStatus }),
+      bulkPatchLeads(CURRENT_USER_ID, ids, { status: statusValue(s!) as LeadStatus }),
       `Status changed for ${ids.length} leads`
     ),
   },

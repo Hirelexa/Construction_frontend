@@ -51,6 +51,7 @@ type ApiLeadRow = {
   city?: string | null
   nri?: boolean
   duplicate_count: number
+  notes_count: number
   is_favourite: boolean
   created_at: string
   activity_at: string
@@ -162,6 +163,7 @@ export function mapLead(row: ApiLeadRow): Lead {
     ivrMissed: false,
     emailReplied: false,
     duplicateCount: row.duplicate_count,
+    notesTotal: row.notes_count,
     score: row.score ?? undefined,
     scoreBand: row.score_band ?? undefined,
   }
