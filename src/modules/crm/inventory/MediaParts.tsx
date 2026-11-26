@@ -146,6 +146,7 @@ export function AddMediaDrawer({
 
   return (
     <Drawer
+      closeOnBackdrop={!busy}
       open={open}
       onClose={onClose}
       title="Add media"

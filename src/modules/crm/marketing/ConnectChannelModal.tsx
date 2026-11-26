@@ -88,6 +88,7 @@ export default function ConnectChannelModal({
 
   return (
     <Modal
+      closeOnBackdrop={created === null && !busy}
       open={open}
       title="Connect lead channels"
       subtitle="Create an intake key for one channel at a time. No external providers are enabled automatically."

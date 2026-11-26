@@ -80,6 +80,7 @@ export default function AddSourceDrawer({
 
   return (
     <Drawer
+      closeOnBackdrop={!busy}
       open={open}
       onClose={close}
       title={added ? `${added.name} is added` : 'Add source'}

@@ -225,6 +225,7 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
       </div>
 
       <Modal
+        closeOnBackdrop={false}
         open={cancelling}
         title={`Cancel the booking of ${unit.number}`}
         onClose={() => setCancelling(false)}

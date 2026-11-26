@@ -21,6 +21,7 @@ export default function BulkActionModal({ action, count, onClose, onApply }: Pro
 
   return (
     <Modal
+      closeOnBackdrop={!action.danger}
       open
       title={action.label}
       subtitle={`Applies to ${count} selected`}

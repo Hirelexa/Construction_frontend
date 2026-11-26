@@ -29,6 +29,7 @@ export function useLeadActions(): {
         <EditLeadDrawer leadId={editId} onClose={() => setEditId(null)} />
         {target && (
           <Modal
+            closeOnBackdrop={false}
             open
             title="Deactivate lead"
             onClose={() => setDeactivateId(null)}

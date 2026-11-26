@@ -67,6 +67,7 @@ export default function AddDocumentDrawer({
 
   return (
     <Drawer
+      closeOnBackdrop={!busy}
       open={open}
       onClose={onClose}
       title="Add document"

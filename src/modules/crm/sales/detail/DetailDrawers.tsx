@@ -318,6 +318,7 @@ export function DeleteModal({
 }) {
   return (
     <Modal
+      closeOnBackdrop={false}
       open
       title="Deactivate lead"
       onClose={onClose}
