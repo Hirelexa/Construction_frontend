@@ -71,6 +71,11 @@ export default function MediaFiles({
               onClick={() => void open(m)}
             >
               <span className="block truncate font-medium">{m.fileName}</span>
+              {m.description && (
+                <span className="block whitespace-pre-line text-body text-foreground-body">
+                  {m.description}
+                </span>
+              )}
               <span className="block text-caption text-foreground-muted">
                 {fileSize(m.sizeBytes)} · {fmtDayYear(m.uploadedAt.slice(0, 10))}
               </span>
