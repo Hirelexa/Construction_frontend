@@ -165,15 +165,36 @@ function Remind({ row, projectId }: { row: Chase; projectId: string }) {
   )
 }
 
+/** Only for the error and "not set up" screens: the greeting belongs to the loaded dashboard. */
 function Header({ name }: { name: string }) {
-  const firstName = useSession()?.name.split(' ')[0] ?? 'there'
   const headerLine = useHeaderLine('Project overview')
+  return <PageHeader eyebrow={headerLine} title={name} />
+}
+
+/**
+ * The shape of the dashboard while its numbers load, so a refresh goes straight from this to the
+ * real page instead of flashing a different header first.
+ */
+function DashboardSkeleton() {
+  const block = 'animate-pulse rounded-card bg-line/60'
   return (
-    <PageHeader
-      eyebrow={headerLine}
-      title={`${greeting()}, ${firstName}`}
-      subtitle={`Here is how ${name} is doing today.`}
-    />
+    <div className="flex flex-col gap-5" role="status" aria-busy="true">
+      <span className="sr-only">Loading the dashboard…</span>
+      <div className="flex flex-col gap-2">
+        <div className={cn(block, 'h-[14px] w-[160px]')} />
+        <div className={cn(block, 'h-[32px] w-[min(420px,80%)]')} />
+        <div className={cn(block, 'h-[16px] w-[min(320px,60%)]')} />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className={cn(block, 'h-[112px]')} />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className={cn(block, 'h-[280px] xl:col-span-2')} />
+        <div className={cn(block, 'h-[280px]')} />
+      </div>
+    </div>
   )
 }
 
@@ -286,17 +307,12 @@ export default function DashboardPage() {
 function Loader({ name }: { name: string }) {
   const found = useAsync(`project:${name}`, () => findProjectId(name))
   if (found.data) return <DashboardView projectId={found.data} name={name} />
+  if (found.loading && !found.error) return <DashboardSkeleton />
   return (
     <div className="flex flex-col gap-4">
       <Header name={name} />
       {found.error ? (
         <EmptyState title="Could not load the dashboard" description={errorMessage(found.error)} />
-      ) : found.loading ? (
-        <Card>
-          <p role="status" className="text-body text-foreground-muted">
-            Loading the dashboard…
-          </p>
-        </Card>
       ) : (
         <EmptyState
           title={`${name} is not set up in the backend yet`}
@@ -310,18 +326,11 @@ function Loader({ name }: { name: string }) {
 function DashboardView({ projectId, name }: { projectId: string; name: string }) {
   const loaded = useAsync(`dashboard:${projectId}`, () => loadDashboard(projectId))
   if (loaded.data) return <Board projectId={projectId} name={name} d={loaded.data} />
+  if (!loaded.error) return <DashboardSkeleton />
   return (
     <div className="flex flex-col gap-4">
       <Header name={name} />
-      {loaded.error ? (
-        <EmptyState title="Could not load the dashboard" description={errorMessage(loaded.error)} />
-      ) : (
-        <Card>
-          <p role="status" className="text-body text-foreground-muted">
-            Loading the dashboard…
-          </p>
-        </Card>
-      )}
+      <EmptyState title="Could not load the dashboard" description={errorMessage(loaded.error)} />
     </div>
   )
 }
