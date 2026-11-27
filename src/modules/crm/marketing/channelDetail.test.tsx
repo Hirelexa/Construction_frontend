@@ -78,6 +78,7 @@ const COLUMNS = [
   'Campaign',
   'Lead Owner',
   'Status',
+  'Stage',
   'Qualification Status',
   'Created By',
   'Created Date',
@@ -118,6 +119,7 @@ const COLUMNS = [
   'Annual Income',
   'Company',
   'Designation',
+  'Actions',
 ]
 
 const LEAD_A = '11111111-1111-4111-8111-111111111111'
@@ -445,7 +447,7 @@ describe('Channel page', () => {
     renderAt('/marketing/channels/g1')
     const leads = await screen.findByRole('region', { name: 'Leads from Google Ads' })
     await within(leads).findByText('Asha Rao (2)')
-    // All 51, in the order asked for, with nothing hidden.
+    // All 53, in the order asked for, with nothing hidden.
     expect(
       within(leads)
         .getAllByRole('columnheader')
@@ -487,7 +489,7 @@ describe('Channel page', () => {
     const row = within(leads).getAllByRole('row')[1]
     const cells = within(row).getAllByRole('cell')
     const at = (header: string) => cells[headers.indexOf(header)]?.textContent?.trim()
-    expect(at('Notes Count')).toBe('—') // not 0: the list does not say
+    expect(at('Notes Count')).toBe('0') // the server sends the real number of notes
     expect(at('Latest Note')).toBe('—')
     expect(at('Ad Name')).toBe('—')
     expect(at('Duplicate Count')).toBe('2') // the server's own number
