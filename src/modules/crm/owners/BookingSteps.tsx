@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Search } from 'lucide-react'
 import { Badge, Button, FormField, Input, Textarea } from '@shared/components'
 import { cn } from '@shared/utils/cn'
-import { inr } from '@shared/utils/format'
+import { inr, towerLabel } from '@shared/utils/format'
 import type { BookableUnit, LeadPick, PossibleMatch, ProjectPick } from './api'
 import {
   ageOf,
@@ -92,7 +92,7 @@ export function LeadStep(p: LeadStepProps) {
     },
     ...p.units.rows.map((u) => ({
       id: u.id,
-      label: `${u.number} · ${u.unit_type_name} · Tower ${u.tower_name} · ${inr(Number(u.price))}`,
+      label: `${u.number} · ${u.unit_type_name} · ${towerLabel(u.tower_name)} · ${inr(Number(u.price))}`,
     })),
   ]
   return (
