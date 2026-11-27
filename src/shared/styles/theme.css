@@ -753,6 +753,17 @@ button:not([class*='focus-visible']):focus-visible,
 .anim-slide {
   animation: anim-slide 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* A button the page wants noticed: a steady ring, with a glow that pulses a few times. The
+   ring stays when motion is reduced. */
+@keyframes nudge-glow {
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-brand) 0%, transparent);
+  }
+}
+.nudge-ring {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand) 35%, transparent);
+  animation: nudge-glow 1.4s ease-in-out 5;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
