@@ -90,6 +90,9 @@ export type NewLeadInput = {
   email?: string
   source: string
   subSource: string
+  /** The channel partner who brought the lead, and the name to show for it until a reload. */
+  partnerId?: string
+  partnerName?: string
   campaign?: string
   ownerId?: string
   description?: string
@@ -115,6 +118,8 @@ export function createLead(actor: string, input: NewLeadInput, source = input.so
       secondaryNumbers: [],
       source,
       subSource: input.subSource,
+      partnerId: input.partnerId,
+      partnerName: input.partnerName,
       campaign: input.campaign ?? '',
       sourceUpdatedAt: now,
       leadOwnerId: input.ownerId || undefined,
@@ -237,6 +242,8 @@ type LeadPatch = Partial<
     | 'qualificationStatus'
     | 'source'
     | 'subSource'
+    | 'partnerId'
+    | 'partnerName'
     | 'campaign'
     | 'email'
     | 'mobile'

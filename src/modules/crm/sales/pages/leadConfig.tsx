@@ -99,6 +99,8 @@ export function leadFilters(sources: SourceOptions = DEMO_SOURCES): FilterDef<Le
       options: [...new Set(Object.values(sources.subSources).flat())],
       get: (r) => r.subSource,
     },
+    // The partners found in the leads, so only a partner who brought one can be chosen.
+    { id: 'partner', label: 'Channel Partner', type: 'enum', get: (r) => r.partnerName ?? '' },
     {
       id: 'assignedTo',
       label: 'Assigned To',
@@ -303,6 +305,17 @@ export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<Le
     }),
     col('source', 'Source', (r) => r.source, { visible: true }),
     col('subSource', 'Sub Source', (r) => r.subSource, { visible: true }),
+    col('partner', 'Channel Partner', (r) => r.partnerName ?? '', {
+      visible: true,
+      render: (r) =>
+        r.partnerId ? (
+          <Link to={`/partners/${r.partnerId}`} className="text-info">
+            {r.partnerName || 'View partner'}
+          </Link>
+        ) : (
+          orDash('')
+        ),
+    }),
     col('campaign', 'Campaign', (r) => r.campaign, { visible: true }),
     col('owner', 'Lead Owner', (r) => r.ownerName, {
       visible: true,

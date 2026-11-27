@@ -140,6 +140,8 @@ export function pushPatch(ids: readonly string[], patch: Partial<Lead>): Promise
     const fields: FieldPatch = {
       sourceId: sourceIds?.sourceId,
       subSourceId: sourceIds ? sourceIds.subSourceId : undefined,
+      // A partner taken off is sent as null, so the server clears it too.
+      partnerId: 'partnerId' in patch ? (patch.partnerId ?? null) : undefined,
       firstName: patch.firstName,
       lastName: patch.lastName,
       email: patch.email,

@@ -24,6 +24,8 @@ import {
 } from '@shared/utils/leadPreferences'
 import { CURRENT_USER_ID } from '../constants'
 import { useSourceOptions } from '../useSourceOptions'
+import { isPartnerSource } from '../partnerSource'
+import PartnerSelect, { type PickedPartner } from './PartnerSelect'
 import { createLead, importLeadRows, importProblems } from '../services/leadService'
 import { readRows } from '../spreadsheet'
 import { useDb } from '../store'
@@ -56,8 +58,12 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
   const [types, setTypes] = useState<PropertyType[]>([])
   const [nri, setNri] = useState(false)
   const [touched, setTouched] = useState(false)
-  const set = (k: keyof typeof f, v: string) =>
+  // Who brought the lead; asked only when the source is a channel partner.
+  const [partner, setPartner] = useState<PickedPartner>(null)
+  const set = (k: keyof typeof f, v: string) => {
     setF({ ...f, [k]: v, ...(k === 'source' ? { subSource: '' } : {}) })
+    if (k === 'source' && !isPartnerSource(v)) setPartner(null)
+  }
   const sources = useSourceOptions()
   // A source with no sub-sources is chosen on its own.
   const subs = sources.subSources[f.source] ?? []
@@ -88,6 +94,8 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
                 email: f.email,
                 source: f.source,
                 subSource: f.subSource,
+                partnerId: partner?.id,
+                partnerName: partner?.name,
                 campaign: f.campaign || undefined,
                 ownerId: db.users.find((u) => u.name === f.owner)?.id,
                 description: f.description,
@@ -141,6 +149,9 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
             onChange={(e) => set('subSource', e.target.value)}
           />
         </FormField>
+        {isPartnerSource(f.source) && (
+          <PartnerSelect value={partner?.id ?? ''} onChange={setPartner} />
+        )}
         <FormField label="Campaign">
           <Input value={f.campaign} onChange={(e) => set('campaign', e.target.value)} />
         </FormField>

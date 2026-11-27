@@ -13,6 +13,7 @@ import EmpanelmentCard from './EmpanelmentCard'
 import { Field } from './fields'
 import { ACTION_LABEL, NEXT_ACTIONS, STATUS_LABEL, STATUS_TONE, phoneText, pctText } from './format'
 import PartnerFormDrawer from './PartnerFormDrawer'
+import PartnerLeads from './PartnerLeads'
 
 const when = (iso: string | null) => (iso ? fmtDayTime(toLocalMinute(iso)) : '')
 
@@ -275,6 +276,7 @@ export default function PartnerDetailPage() {
 
         <div className="flex flex-col gap-4">
           <EmpanelmentCard partner={p} onSaved={saved} />
+          <PartnerLeads partnerId={p.id} />
           <Card className="flex flex-col gap-3">
             <h2 className="text-heading">Record</h2>
             <div className="grid grid-cols-2 gap-3">

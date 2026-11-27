@@ -15,6 +15,8 @@ import { errorMessage } from '@shared/api/client'
 import { useProject } from '@shared/project/project'
 import { CURRENT_USER_ID } from '../constants'
 import { useSourceOptions, withCurrent } from '../useSourceOptions'
+import { isPartnerSource } from '../partnerSource'
+import PartnerSelect, { type PickedPartner } from '../components/PartnerSelect'
 import { keptOnServer, saveNote, saveSiteVisit, saveTask } from '../services/liveEntityService'
 import { updateLead } from '../services/leadService'
 import { useDb } from '../store'
@@ -222,6 +224,10 @@ export function EditSourceDrawer({ lead, onClose }: { lead: Lead; onClose: () =>
   const [source, setSource] = useState<string>(lead.source)
   const [sub, setSub] = useState(lead.subSource)
   const [campaign, setCampaign] = useState(lead.campaign)
+  // Who brought the lead: kept while the source is a channel partner, dropped when it is not.
+  const [partner, setPartner] = useState<PickedPartner>(
+    lead.partnerId ? { id: lead.partnerId, name: lead.partnerName ?? '' } : null,
+  )
   const sources = useSourceOptions()
   const subs = withCurrent(
     sources.subSources[source] ?? [],
@@ -237,10 +243,19 @@ export function EditSourceDrawer({ lead, onClose }: { lead: Lead; onClose: () =>
           onClose={onClose}
           label="Update"
           disabled={!source || (!sub && subs.length > 0)}
-          onSave={() => (
-            updateLead(CURRENT_USER_ID, lead.id, { source, subSource: sub, campaign }),
+          onSave={() => {
+            const brought = isPartnerSource(source) ? partner : null
+            updateLead(CURRENT_USER_ID, lead.id, {
+              source,
+              subSource: sub,
+              campaign,
+              // Only sent when it changed, so a source edit does not rewrite an untouched partner.
+              ...((brought?.id ?? undefined) !== lead.partnerId
+                ? { partnerId: brought?.id, partnerName: brought?.name }
+                : {}),
+            })
             onClose()
-          )}
+          }}
         />
       }
     >
@@ -260,6 +275,13 @@ export function EditSourceDrawer({ lead, onClose }: { lead: Lead; onClose: () =>
             onChange={(e) => setSub(e.target.value)}
           />
         </FormField>
+        {isPartnerSource(source) && (
+          <PartnerSelect
+            value={partner?.id ?? ''}
+            currentName={lead.partnerName}
+            onChange={setPartner}
+          />
+        )}
         <FormField label="Select Campaign">
           <Input value={campaign} onChange={(e) => setCampaign(e.target.value)} />
         </FormField>
