@@ -208,6 +208,9 @@ const signInWith = (permissions: string[]) =>
     900,
   )
 
+/** What the browser keeps apart from the selected project (which the app remembers on purpose). */
+const storedOtherThanProject = () =>
+  Object.keys(window.localStorage).filter((key) => !key.startsWith('project:'))
 beforeEach(() => {
   window.localStorage.clear()
   resetProject()
@@ -469,10 +472,12 @@ describe('Owners bookings', () => {
     })
   })
 
-  it('says so when the project does not exist in the backend', async () => {
+  it('sends you to setup when the organization has no project', async () => {
     mockApi({ [PROJECTS]: { body: { items: [], total: 0, limit: 100, offset: 0 } } })
     renderAt('/owners/bookings')
-    expect(await screen.findByText(/is not set up in the backend yet/)).toBeInTheDocument()
+    // With no project at all the app goes to setup rather than showing an empty page.
+    await waitFor(() => expect(window.location.pathname).toBe('/setup'))
+    expect(await screen.findByRole('heading', { name: /set up your project/i })).toBeInTheDocument()
   })
 
   it('shows the server message when the bookings cannot be loaded', async () => {
@@ -1159,7 +1164,7 @@ describe('New booking', () => {
       expect(String(put.init.body)).not.toMatch(/"pan"|"aadhaar"/)
       expect(callsTo(calls, `${P}/units/transitions`, 'POST')).toHaveLength(0)
       // Nothing about a draft is kept in the browser any more.
-      expect(window.localStorage.length).toBe(0)
+      expect(storedOtherThanProject()).toEqual([])
 
       // Opening the form again brings the draft back, with the held unit chosen.
       modal = await open()
@@ -1181,7 +1186,7 @@ describe('New booking', () => {
       expect(callsTo(calls, `${P}/units/transitions`, 'POST')).toHaveLength(0)
       expect(within(modal).queryByText(/Continuing your saved draft/)).toBeNull()
       expect(within(modal).getByRole('combobox', { name: 'Unit (available only)' })).toHaveValue('')
-      expect(window.localStorage.length).toBe(0)
+      expect(storedOtherThanProject()).toEqual([])
     })
 
     it('says when the hold on the unit has ended', async () => {
