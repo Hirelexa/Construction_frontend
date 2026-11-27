@@ -106,8 +106,9 @@ describe('Lead scoring page', () => {
   it('shows the points per factor, the bands and how the leads score now', async () => {
     mockApi(routes().table)
     renderAt('/campaign/scoring')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Lead scoring' })).toBeVisible()
+    // The heading shows while loading too; check it once the loaded page has replaced it.
     expect(await screen.findByLabelText('Rated Hot')).toHaveValue(30)
+    expect(screen.getByRole('heading', { level: 1, name: 'Lead scoring' })).toBeVisible()
     expect(screen.getByLabelText('No activity for 30 days or more')).toHaveValue(-10)
     expect(screen.getByLabelText('High from')).toHaveValue(70)
     expect(screen.getByLabelText('Medium from')).toHaveValue(40)

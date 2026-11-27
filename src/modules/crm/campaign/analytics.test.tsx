@@ -270,10 +270,12 @@ describe('Campaign analytics', () => {
     expect(within(table).getByText('₹60,000')).toBeInTheDocument()
   })
 
-  it('says so when the project is not on the server', async () => {
+  it('sends you to setup when the organization has no project', async () => {
     mockApi({ [PROJECTS]: { body: { items: [], total: 0, limit: 100, offset: 0 } } })
     renderAt('/campaign/analytics')
-    expect(await screen.findByText(/is not set up in the backend yet/)).toBeInTheDocument()
+    // With no project at all the app goes to setup rather than showing an empty page.
+    await waitFor(() => expect(window.location.pathname).toBe('/setup'))
+    expect(await screen.findByRole('heading', { name: /set up your project/i })).toBeInTheDocument()
   })
 
   it('says so when nothing happened in the period', async () => {

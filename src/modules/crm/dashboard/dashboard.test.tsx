@@ -483,9 +483,7 @@ describe('Dashboard lead analytics', () => {
     expect(
       analytics.getByText(/Leads grouped by creation week; qualification, visits and bookings/),
     ).toBeInTheDocument()
-    expect(
-      analytics.getByRole('img', { name: /2 weeks, 100 leads in all/ }),
-    ).toBeInTheDocument()
+    expect(analytics.getByRole('img', { name: /2 weeks, 100 leads in all/ })).toBeInTheDocument()
     expect(analytics.getByRole('link', { name: 'Full analytics' })).toHaveAttribute(
       'href',
       '/campaign/analytics',
@@ -502,7 +500,9 @@ describe('Dashboard lead analytics', () => {
       }),
     )
     renderAt('/dashboard')
-    expect(await screen.findByText('Lead analytics are temporarily unavailable.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Lead analytics are temporarily unavailable.'),
+    ).toBeInTheDocument()
   })
 })
 
@@ -774,10 +774,12 @@ describe('Dashboard on live data: reminders and permissions', () => {
     expect(screen.getByText('Cash position')).toBeInTheDocument()
   })
 
-  it('says so when the project is not in the backend', async () => {
+  it('sends you to setup when the organization has no project', async () => {
     mockApi({ [PROJECTS]: { body: { items: [], total: 0, limit: 100, offset: 0 } } })
     renderAt('/dashboard')
-    expect(await screen.findByText(/is not set up in the backend yet/)).toBeInTheDocument()
+    // With no project at all the app goes to setup rather than showing an empty page.
+    await waitFor(() => expect(window.location.pathname).toBe('/setup'))
+    expect(await screen.findByRole('heading', { name: /set up your project/i })).toBeInTheDocument()
   })
 
   it('shows the server message when the dashboard cannot be loaded', async () => {
