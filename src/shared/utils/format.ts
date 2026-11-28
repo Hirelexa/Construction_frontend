@@ -103,3 +103,12 @@ export function parseRupees(text: string): number | null {
   const value = Math.round(Number(m[1]!.replace(/,/g, '')) * factor * 100) / 100
   return value > 0 && value <= MAX_BUDGET ? value : NaN
 }
+
+/**
+ * A tower's display name with "Tower" in front, unless the name already says it: "A" -> "Tower A",
+ * "Tower A" stays "Tower A" (towers are named either way when a project is set up).
+ */
+export const towerLabel = (name: string): string => {
+  const trimmed = name.trim()
+  return /^tower\b/i.test(trimmed) ? trimmed : `Tower ${trimmed}`
+}

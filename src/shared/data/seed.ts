@@ -238,7 +238,7 @@ const CHANNELS: Channel[] = [
   { id: 'facebook', name: 'Facebook', kind: 'digital', state: 'Connected' },
   { id: 'ai-calling', name: 'AI calling', kind: 'built-in', state: 'Built in' },
   { id: 'whatsapp', name: 'WhatsApp', kind: 'built-in', state: 'Built in' },
-  { id: 'chatbot', name: 'AI chatbot', kind: 'built-in', state: 'Built in' },
+  { id: 'chatbot', name: 'Website chatbot', kind: 'built-in', state: 'Built in' },
   { id: 'walkin', name: 'Walk-in & referral', kind: 'offline', state: 'Manual' },
   { id: 'hoardings', name: 'Hoardings', kind: 'offline', state: 'Manual' },
   { id: 'newspaper', name: 'Newspaper', kind: 'offline', state: 'Manual' },

@@ -44,7 +44,9 @@ export default function CompanyMark({ to, compact = false }: { to?: string; comp
     />
   )
 
-  if (!to) return mark
+  // Wrapped either way, so the mark sits centred in a header row (the product mark on its own
+  // aligns to the top, which suits the stacked sign-in pages but not a header).
+  if (!to) return <span className="flex shrink-0 items-center">{mark}</span>
   return (
     <Link to={to} aria-label={showProduct ? PRODUCT_NAME : organization} className="shrink-0">
       {mark}

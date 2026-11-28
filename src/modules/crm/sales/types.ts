@@ -100,6 +100,8 @@ export type Lead = {
   ivrMissed: boolean
   emailReplied: boolean
   duplicateCount: number
+  /** How many notes the server holds for the lead; the notes themselves load when it is opened. */
+  notesTotal?: number
   /** 0–100, worked out by the server from the project's scoring; the demo data has none. */
   score?: number
   scoreBand?: ScoreBand

@@ -174,6 +174,7 @@ export default function CompanyPage() {
       </Card>
 
       <Modal
+        closeOnBackdrop={false}
         open={confirming}
         onClose={() => setConfirming(false)}
         title="Remove the logo?"

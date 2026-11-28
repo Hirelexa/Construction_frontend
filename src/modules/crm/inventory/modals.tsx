@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Modal, useToast } from '@shared/components'
-import { inrShort } from '@shared/utils/format'
+import { inrShort, towerLabel } from '@shared/utils/format'
 import { loadPriceList, transition, type ApiTower, type PriceRow, type Unit } from './api'
 import { errorMessage } from './useInventory'
 
@@ -62,7 +62,7 @@ export function PriceListModal({ open, onClose, projectId, projectName, towers }
           <tbody>
             {rows.map((r) => (
               <tr key={r.key} className="border-b border-line">
-                <td className="px-2 py-2">Tower {r.tower}</td>
+                <td className="px-2 py-2">{towerLabel(r.tower)}</td>
                 <td className="px-2 py-2">{r.type}</td>
                 <td className="px-2 py-2">{r.count}</td>
                 <td className="px-2 py-2">{r.saleable.toLocaleString('en-IN')} sq ft</td>
@@ -147,7 +147,7 @@ export function OpenUnitsModal({ open, onClose, projectId, units, towers, reload
       <ul className="mt-2 text-body text-foreground-muted">
         {byTower.map(([name, n]) => (
           <li key={name}>
-            Tower {name}: {n} flats
+            {towerLabel(name)}: {n} flats
           </li>
         ))}
       </ul>

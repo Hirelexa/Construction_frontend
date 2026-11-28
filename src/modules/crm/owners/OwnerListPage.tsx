@@ -4,7 +4,7 @@ import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/c
 import { useCan } from '@shared/auth/useCan'
 import { cn } from '@shared/utils/cn'
 import { downloadBlob } from '@shared/utils/download'
-import { fmtDayYear, inr } from '@shared/utils/format'
+import { fmtDayYear, inr, towerLabel } from '@shared/utils/format'
 import {
   bookingStats,
   errorMessage,
@@ -189,7 +189,7 @@ export default function OwnerListPage({
                     <td className="px-3 py-3 font-semibold">
                       {b.unit.number}
                       <span className="ml-2 text-caption font-normal text-foreground-muted">
-                        Tower {b.unit.tower}
+                        {towerLabel(b.unit.tower)}
                       </span>
                     </td>
                     <td className="px-3 py-3">{[b.buyer_name, ...b.co_owners].join(', ')}</td>

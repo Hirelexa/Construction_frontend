@@ -14,6 +14,7 @@ import {
 } from '@shared/api/audiences'
 import { Button, Checkbox, Chip, FormField, Input, Segmented, Select } from '@shared/components'
 import { inrShort, parseRupees } from '@shared/utils/format'
+import { statusLabel } from '@shared/utils/leadStatus'
 import { MAX_CITY, PROPERTY_TYPES, PURCHASE_TIMELINES } from '@shared/utils/leadPreferences'
 import { budgetsCrossed, campaignOptions, labelChoices, scoresCrossed, type Lookups } from './rules'
 
@@ -75,7 +76,7 @@ export default function ConditionsEditor({ value: rules, onChange: set, lookups 
       />
       <ChipGroup
         label="Status"
-        options={plain(LEAD_STATUS_VALUES)}
+        options={LEAD_STATUS_VALUES.map((s) => ({ id: s, name: statusLabel(s) }))}
         value={rules.status ?? []}
         onChange={(v) => set({ status: v })}
       />

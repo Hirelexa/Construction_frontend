@@ -21,6 +21,7 @@ import {
 import { ApiError, errorMessage } from '@shared/api/client'
 import { TEMPLATE_CHANNELS, outreachChannelLabel } from '@shared/api/outreach'
 import { useAsync } from '@shared/api/useAsync'
+import { statusLabel } from '@shared/utils/leadStatus'
 import {
   Button,
   Checkbox,
@@ -450,7 +451,7 @@ function NumberField({
   )
 }
 
-const STATUS_OPTIONS: Named[] = LEAD_STATUS_VALUES.map((s) => ({ id: s, name: s }))
+const STATUS_OPTIONS: Named[] = LEAD_STATUS_VALUES.map((s) => ({ id: s, name: statusLabel(s) }))
 const OUTCOME_OPTIONS: Named[] = CALL_OUTCOMES.map((o) => ({ id: o, name: CALL_OUTCOME_LABEL[o] }))
 const DISPOSITION_OPTIONS: Named[] = CALL_DISPOSITIONS.map((d) => ({
   id: d,

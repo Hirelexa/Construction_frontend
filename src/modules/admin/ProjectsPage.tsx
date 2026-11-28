@@ -250,7 +250,12 @@ export default function ProjectsPage() {
         )}
       </Modal>
 
-      <Modal open={archiving !== null} title="Archive this project?" onClose={closeArchive}>
+      <Modal
+        closeOnBackdrop={false}
+        open={archiving !== null}
+        title="Archive this project?"
+        onClose={closeArchive}
+      >
         {archiving && (
           <div className="flex flex-col gap-3">
             <p className="text-body text-foreground-body">

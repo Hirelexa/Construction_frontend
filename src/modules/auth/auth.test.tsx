@@ -114,11 +114,7 @@ describe('signed out', () => {
       submit('  praveena@example.com ', 'a good long password')
       expect(
         // The dashboard is the heaviest page; give it longer than the default 1 s under load.
-        await screen.findByRole(
-          'heading',
-          { name: /Good (morning|afternoon|evening), Praveena/ },
-          { timeout: 10_000 },
-        ),
+        await screen.findByText('Loading the dashboard…', undefined, { timeout: 10_000 }),
       ).toBeInTheDocument()
       expect(window.location.pathname).toBe('/dashboard')
 

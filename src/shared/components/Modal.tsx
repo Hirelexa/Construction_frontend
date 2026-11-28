@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '../utils/cn'
+import Button from './Button'
 
 type OverlayProps = {
   open: boolean
@@ -10,6 +11,12 @@ type OverlayProps = {
   children: ReactNode
   footer?: ReactNode
   className?: string
+  /**
+   * Whether a click on the dimmed area outside the panel closes it. It does by default. Turn it off
+   * for a dialog that must be answered with its buttons (a delete or a cancel), or while it is
+   * saving or uploading, so a stray click cannot cut it short.
+   */
+  closeOnBackdrop?: boolean
 }
 
 function useEscape(open: boolean, onClose: () => void) {
@@ -21,6 +28,62 @@ function useEscape(open: boolean, onClose: () => void) {
   }, [open, onClose])
 }
 
+/**
+ * Closing by a click outside the panel. The press and the release must both land on the dimmed area
+ * itself, so selecting text in a field and letting go outside does not close anything, and a click
+ * inside a panel stacked on top never reaches the one below. With `ask`, a panel in which something
+ * was typed or chosen asks before closing, so work is not lost by accident.
+ */
+function useBackdrop(onClose: () => void, enabled: boolean, ask: boolean) {
+  const pressedOnBackdrop = useRef(false)
+  const [edited, setEdited] = useState(false)
+  const [asking, setAsking] = useState(false)
+  return {
+    asking,
+    keep: () => setAsking(false),
+    discard: () => (setAsking(false), onClose()),
+    // On the dimmed area.
+    backdrop: {
+      onMouseDown: (e: React.MouseEvent) => {
+        pressedOnBackdrop.current = e.target === e.currentTarget
+      },
+      onClick: (e: React.MouseEvent) => {
+        const outside = pressedOnBackdrop.current && e.target === e.currentTarget
+        pressedOnBackdrop.current = false
+        if (!enabled || !outside) return
+        if (ask && edited) setAsking(true)
+        else onClose()
+      },
+    },
+    // On the panel: any typing, choosing or file picking inside it counts as an edit.
+    panel: { onInput: () => setEdited(true) },
+  }
+}
+
+function DiscardPrompt({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
+  return (
+    <div className="absolute inset-0 z-10 flex items-center justify-center bg-overlay p-4">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="Discard your changes?"
+        className="w-full max-w-[360px] rounded-[14px] bg-surface p-5 shadow-[0_24px_48px_-12px_rgb(45_60_35/0.25)]"
+      >
+        <h3 className="text-subheading text-foreground-ink">Discard your changes?</h3>
+        <p className="mt-1 text-body text-foreground-muted">
+          What you entered here has not been saved.
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button onClick={onKeep}>Keep editing</Button>
+          <Button variant="primary" className="bg-danger border-danger" onClick={onDiscard}>
+            Discard
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Panel({
   title,
   subtitle,
@@ -28,12 +91,14 @@ function Panel({
   children,
   footer,
   className,
-}: Omit<OverlayProps, 'open'>) {
+  onInput,
+}: Omit<OverlayProps, 'open' | 'closeOnBackdrop'> & { onInput?: () => void }) {
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
+      onInput={onInput}
       className={cn(
         'flex max-h-full flex-col overflow-hidden bg-surface shadow-[0_24px_48px_-12px_rgb(45_60_35/0.25)]',
         className,
@@ -64,12 +129,16 @@ function Panel({
   )
 }
 
-/** Centered dialog. */
-export function Modal(props: OverlayProps) {
+/** Centered dialog. A click outside it closes it, unless `closeOnBackdrop` is off. */
+export function Modal({ closeOnBackdrop = true, ...props }: OverlayProps) {
   useEscape(props.open, props.onClose)
+  const outside = useBackdrop(props.onClose, closeOnBackdrop, false)
   if (!props.open) return null
   return (
-    <div className="anim-fade fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-[1px]">
+    <div
+      {...outside.backdrop}
+      className="anim-fade fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-[1px]"
+    >
       <Panel
         {...props}
         className={cn('anim-pop max-h-[90vh] w-full max-w-[560px] rounded-[14px]', props.className)}
@@ -78,19 +147,28 @@ export function Modal(props: OverlayProps) {
   )
 }
 
-/** Right-side drawer. */
-export function Drawer(props: OverlayProps) {
+/**
+ * Right-side drawer, the form panel. A click outside it closes it, unless `closeOnBackdrop` is off;
+ * if something was typed or chosen in it, it asks before discarding.
+ */
+export function Drawer({ closeOnBackdrop = true, ...props }: OverlayProps) {
   useEscape(props.open, props.onClose)
+  const outside = useBackdrop(props.onClose, closeOnBackdrop, true)
   if (!props.open) return null
   return (
-    <div className="anim-fade fixed inset-0 z-50 flex justify-end bg-overlay backdrop-blur-[1px]">
+    <div
+      {...outside.backdrop}
+      className="anim-fade fixed inset-0 z-50 flex justify-end bg-overlay backdrop-blur-[1px]"
+    >
       <Panel
         {...props}
+        {...outside.panel}
         className={cn(
           'anim-slide h-full w-full max-w-[480px] sm:rounded-l-[14px]',
           props.className,
         )}
       />
+      {outside.asking && <DiscardPrompt onKeep={outside.keep} onDiscard={outside.discard} />}
     </div>
   )
 }

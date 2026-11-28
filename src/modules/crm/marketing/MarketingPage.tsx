@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Download, Link2, Plus, Sparkles, UserPlus } from 'lucide-react'
 import { Badge, Button, Card, Chip, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
@@ -20,9 +20,10 @@ import {
   type SpendFilter,
   type SpendItem,
 } from './api'
+import AddSourceDrawer from './AddSourceDrawer'
+import ManageSourcesDrawer from './ManageSourcesDrawer'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import { GROUPS, kindOfRow } from './groups'
-import { PartnerFormDrawer } from '@modules/partners'
 import ChannelChart from './ChannelChart'
 import ChannelPartnersBoard from './ChannelPartnersBoard'
 import ConnectChannelModal from './ConnectChannelModal'
@@ -150,8 +151,11 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
   const [spendFilter, setSpendFilter] = useState<string>('all')
   const [addSpend, setAddSpend] = useState(false)
   const [connecting, setConnecting] = useState<Row | null>(null)
-  const [addingPartner, setAddingPartner] = useState(false)
-  const [partnersRev, setPartnersRev] = useState(0)
+  const navigate = useNavigate()
+  const [addSource, setAddSource] = useState(false)
+  const [manageSources, setManageSources] = useState(false)
+  // What to do with a source that was just added, once its card has loaded.
+  const [next, setNext] = useState<{ id: string; action: 'spend' | 'connect' } | null>(null)
   const [voiding, setVoiding] = useState<SpendItem | null>(null)
   const [rev, setRev] = useState(0)
   const refresh = () => setRev((r) => r + 1)
@@ -224,6 +228,8 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
       ),
     [summary],
   )
+  const nextToConnect =
+    next?.action === 'connect' ? (summary?.rows ?? []).find((r) => r.key === next.id) : undefined
   const period = customRange
     ? 'in the selected date range'
     : range === 'month'
@@ -238,10 +244,18 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
       <Header
         project={name}
         actions={
-          canManagePartners ? (
-            <Button variant="primary" onClick={() => setAddingPartner(true)}>
-              <UserPlus size={14} className="mr-2" /> Add channel partner
-            </Button>
+          canManagePartners || canManageLeadSources ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {canManageLeadSources && (
+                <Button onClick={() => setManageSources(true)}>Manage sources</Button>
+              )}
+              {canManagePartners && (
+                // The Partners page opens the form, so a partner is added in one place.
+                <Button variant="primary" onClick={() => navigate('/partners?add=1')}>
+                  <UserPlus size={14} className="mr-2" /> Add channel partner
+                </Button>
+              )}
+            </div>
           ) : undefined
         }
       />
@@ -307,9 +321,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
               ))
               // Channel partners are a board of their own: the source's card and the partners.
               if (g.kind === 'partners') {
-                return (
-                  <ChannelPartnersBoard key={g.kind} reloadKey={partnersRev} sourceCards={cards} />
-                )
+                return <ChannelPartnersBoard key={g.kind} sourceCards={cards} />
               }
               if (inGroup.length === 0) return null
               return (
@@ -474,11 +486,26 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         </Card>
       </div>
 
+      <AddSourceDrawer
+        open={addSource}
+        onClose={() => setAddSource(false)}
+        onSaved={refresh}
+        onNext={(action, id) => setNext({ id, action })}
+      />
+      <ManageSourcesDrawer
+        open={manageSources}
+        onClose={() => setManageSources(false)}
+        onChanged={refresh}
+        onAdd={() => (setManageSources(false), setAddSource(true))}
+      />
+      {/* Remounted for each new source, so the spend form starts on it. It opens once the card is there. */}
       <AddSpendDrawer
-        open={addSpend}
-        onClose={() => setAddSpend(false)}
+        key={next?.id ?? 'none'}
+        open={addSpend || (next?.action === 'spend' && channels.some((c) => c.id === next.id))}
+        onClose={() => (setAddSpend(false), setNext(null))}
         projectId={projectId}
         channels={channels}
+        defaultSourceId={next?.action === 'spend' ? next.id : undefined}
         onSaved={refresh}
       />
       <VoidSpendModal
@@ -488,22 +515,12 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
         onDone={refresh}
       />
       <ConnectChannelModal
-        open={connecting !== null}
+        open={connecting !== null || nextToConnect !== undefined}
         projectId={projectId}
-        rows={connecting ? [connecting] : []}
+        rows={connecting ? [connecting] : nextToConnect ? [nextToConnect] : []}
         canConnect={canConnect}
-        onClose={() => setConnecting(null)}
+        onClose={() => (setConnecting(null), setNext(null))}
         onChanged={refresh}
-      />
-      <PartnerFormDrawer
-        open={addingPartner}
-        partner={null}
-        onClose={() => setAddingPartner(false)}
-        onSaved={(p) => {
-          setAddingPartner(false)
-          setPartnersRev((n) => n + 1)
-          toast(`${p.name} added as ${p.code}`)
-        }}
       />
     </div>
   )

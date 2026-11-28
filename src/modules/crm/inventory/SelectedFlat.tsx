@@ -1,12 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Car } from 'lucide-react'
-import { Badge, Button, Card, useToast, type BadgeTone } from '@shared/components'
+import {
+  Badge,
+  Button,
+  Card,
+  FormField,
+  Modal,
+  Textarea,
+  useToast,
+  type BadgeTone,
+} from '@shared/components'
 import { useCan } from '@shared/auth/useCan'
 import { UNIT_STATUS_LABEL } from '@shared/data/selectors'
 import type { UnitStatus } from '@shared/data/types'
-import { fmtDayTime, inr, toLocalMinute } from '@shared/utils/format'
+import { fmtDayTime, inr, toLocalMinute, towerLabel } from '@shared/utils/format'
 import { cn } from '@shared/utils/cn'
-import { transition, loadUnitDetail, type Action, type Unit, type UnitDetail } from './api'
+import {
+  cancelBookingOfUnit,
+  transition,
+  loadUnitDetail,
+  type Action,
+  type Unit,
+  type UnitDetail,
+} from './api'
 import { errorMessage } from './useInventory'
 
 const TONE: Record<UnitStatus, BadgeTone> = {
@@ -38,6 +54,10 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
   const toast = useToast()
   const canOpen = useCan('inventory:open')
   const canHold = useCan('inventory:hold')
+  const canCancelBooking = useCan('sales:manage_bookings')
+  const [cancelling, setCancelling] = useState(false)
+  const [reason, setReason] = useState('')
+  const [cancelProblem, setCancelProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState<{ unitId: string; detail: UnitDetail } | null>(null)
   const detail = loaded?.unitId === unit.id ? loaded.detail : null
@@ -67,16 +87,33 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
     }
   }
 
+  const cancelBooking = async () => {
+    setBusy(true)
+    setCancelProblem(null)
+    try {
+      await cancelBookingOfUnit(projectId, unit.id, reason.trim())
+      toast(`Booking cancelled. ${unit.number} is open for booking again`)
+      setCancelling(false)
+      setReason('')
+      await reload()
+    } catch (error) {
+      // Kept in the dialog: the usual cause is money received, which the person has to read.
+      setCancelProblem(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const money = (n: number | undefined) => (n === undefined ? '—' : inr(n))
 
   return (
-    <Card className="flex flex-col gap-3 xl:sticky xl:top-[78px]">
+    <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between">
         <div>
           <div className="text-eyebrow uppercase text-foreground-muted">Selected flat</div>
           <h2 className="text-[24px] leading-[30px] font-semibold">{unit.number}</h2>
           <p className="text-body text-foreground-muted">
-            {unit.type} · tower {towerName} · floor {unit.floor} · {unit.facing.toLowerCase()}{' '}
+            {unit.type} · {towerLabel(towerName)} · floor {unit.floor} · {unit.facing.toLowerCase()}{' '}
             facing
           </p>
         </div>
@@ -148,7 +185,8 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
           : 'No parking linked'}
       </p>
 
-      <div className="flex gap-2">
+      {/* Wraps, so a booked flat's three buttons stay inside the card. */}
+      <div className="flex flex-wrap gap-2">
         {/* Booking is created by the booking flow, which moves the flat to booked. */}
         <Button
           variant="primary"
@@ -157,6 +195,18 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
         >
           Book this flat
         </Button>
+        {unit.status === 'booked' && (
+          <Button
+            disabled={busy || !canCancelBooking}
+            title={canCancelBooking ? undefined : 'You need permission to manage bookings'}
+            onClick={() => {
+              setCancelProblem(null)
+              setCancelling(true)
+            }}
+          >
+            Cancel booking
+          </Button>
+        )}
         {unit.status === 'hold' ? (
           <Button
             disabled={busy || !(canHold || canOpen)}
@@ -173,6 +223,47 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
           </Button>
         )}
       </div>
+
+      <Modal
+        closeOnBackdrop={false}
+        open={cancelling}
+        title={`Cancel the booking of ${unit.number}`}
+        onClose={() => setCancelling(false)}
+        footer={
+          <>
+            <Button onClick={() => setCancelling(false)}>Keep booking</Button>
+            <Button
+              variant="primary"
+              className="bg-danger border-danger"
+              disabled={!reason.trim() || busy}
+              onClick={() => void cancelBooking()}
+            >
+              Cancel booking
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-body">
+            The flat goes back to open for booking, its parking is freed and the lead returns to
+            where it was. A booking with money received cannot be cancelled until that is dealt
+            with.
+          </p>
+          <FormField label="Reason" required>
+            <Textarea
+              value={reason}
+              maxLength={300}
+              placeholder="Why is the booking being cancelled?"
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </FormField>
+          {cancelProblem && (
+            <p role="alert" className="text-caption text-danger">
+              {cancelProblem}
+            </p>
+          )}
+        </div>
+      </Modal>
     </Card>
   )
 }

@@ -22,7 +22,8 @@ import {
   timelineOf,
   type PropertyType,
 } from '@shared/utils/leadPreferences'
-import { CURRENT_USER_ID, SOURCES, SUB_SOURCES } from '../constants'
+import { CURRENT_USER_ID } from '../constants'
+import { useSourceOptions } from '../useSourceOptions'
 import { createLead, importLeadRows, importProblems } from '../services/leadService'
 import { readRows } from '../spreadsheet'
 import { useDb } from '../store'
@@ -57,11 +58,15 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
   const [touched, setTouched] = useState(false)
   const set = (k: keyof typeof f, v: string) =>
     setF({ ...f, [k]: v, ...(k === 'source' ? { subSource: '' } : {}) })
+  const sources = useSourceOptions()
+  // A source with no sub-sources is chosen on its own.
+  const subs = sources.subSources[f.source] ?? []
   const err = (k: 'firstName' | 'mobile' | 'source' | 'subSource') =>
-    touched && !f[k] ? 'Required' : undefined
+    touched && !f[k] && (k !== 'subSource' || subs.length > 0) ? 'Required' : undefined
   const budget = parseRupees(f.budget)
   const budgetBad = Number.isNaN(budget)
-  const valid = f.firstName && f.mobile && f.source && f.subSource && !budgetBad
+  const valid =
+    f.firstName && f.mobile && f.source && (f.subSource || subs.length === 0) && !budgetBad
 
   return (
     <Drawer
@@ -120,16 +125,18 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
         </FormField>
         <FormField label="Source" required error={err('source')}>
           <Select
-            options={SOURCES}
-            placeholder="Select Source"
+            options={sources.sources}
+            placeholder={sources.loading ? 'Loading sources…' : 'Select Source'}
             value={f.source}
             onChange={(e) => set('source', e.target.value)}
           />
         </FormField>
-        <FormField label="Sub Source" required error={err('subSource')}>
+        <FormField label="Sub Source" required={subs.length > 0} error={err('subSource')}>
           <Select
-            options={SUB_SOURCES[f.source] ?? []}
-            placeholder="Select Sub Source"
+            options={subs}
+            placeholder={
+              subs.length > 0 || !f.source ? 'Select Sub Source' : 'None for this source'
+            }
             value={f.subSource}
             onChange={(e) => set('subSource', e.target.value)}
           />

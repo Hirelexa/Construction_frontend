@@ -162,6 +162,7 @@ function SegmentView({ projectId, segment, rev, refresh }: ViewProps) {
         />
       )}
       <Modal
+        closeOnBackdrop={false}
         open={open === 'delete'}
         title="Delete segment"
         subtitle={segment.name}

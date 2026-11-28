@@ -266,6 +266,7 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
       </Card>
 
       <Modal
+        closeOnBackdrop={false}
         open={voiding}
         onClose={() => setVoiding(false)}
         title={`Void ${v.number}`}

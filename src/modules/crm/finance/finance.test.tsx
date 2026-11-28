@@ -286,10 +286,12 @@ describe('Finance: invoices and payments', () => {
     expect(await screen.findByText('The database is down.')).toBeInTheDocument()
   })
 
-  it('says so when the project is not in the backend', async () => {
+  it('sends you to setup when the organization has no project', async () => {
     mockApi(routes({ [PROJECTS]: { body: { items: [], total: 0, limit: 100, offset: 0 } } }))
     renderAt('/finance/invoices')
-    expect(await screen.findByText(/is not set up in the backend yet/)).toBeInTheDocument()
+    // With no project at all the app goes to setup rather than showing an empty page.
+    await waitFor(() => expect(window.location.pathname).toBe('/setup'))
+    expect(await screen.findByRole('heading', { name: /set up your project/i })).toBeInTheDocument()
   })
 
   it('hides what the role cannot do', async () => {

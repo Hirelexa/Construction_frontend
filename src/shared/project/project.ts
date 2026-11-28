@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { getSessionUser, subscribeSession } from '../auth/session'
 
 export type Project = { id: string; name: string; subtitle: string }
 
@@ -6,6 +7,8 @@ export type Project = { id: string; name: string; subtitle: string }
 const NONE: Project = { id: '', name: 'No project', subtitle: 'Create one to get started' }
 
 const KEY = 'project:selected'
+/** The selected project as last seen, so a refresh can name it before the server's list arrives. */
+const LAST_KEY = 'project:last'
 const listeners = new Set<() => void>()
 
 type State = {
@@ -29,7 +32,38 @@ function build(projects: readonly Project[], wanted: string, loaded: boolean): S
   return { projects, selected: project.id, project, loaded }
 }
 
-let state: State = build([], remembered(), false)
+function lastSeen(): Project | null {
+  try {
+    const raw = window.localStorage.getItem(LAST_KEY)
+    const p = raw ? (JSON.parse(raw) as Partial<Project>) : null
+    return p && typeof p.id === 'string' && p.id && typeof p.name === 'string'
+      ? { id: p.id, name: p.name, subtitle: typeof p.subtitle === 'string' ? p.subtitle : '' }
+      : null
+  } catch {
+    return null
+  }
+}
+
+function rememberLastSeen(project: Project): void {
+  try {
+    if (project.id) window.localStorage.setItem(LAST_KEY, JSON.stringify(project))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function forgetLastSeen(): void {
+  try {
+    window.localStorage.removeItem(LAST_KEY)
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+// Until the server answers, show the project this browser had selected last time (not "No
+// project"). `loaded` stays false, so nothing treats it as the server's answer.
+const last = lastSeen()
+let state: State = build(last ? [last] : [], last?.id ?? remembered(), false)
 
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
@@ -39,8 +73,17 @@ const subscribe = (fn: () => void) => {
 }
 const publish = (next: State) => {
   state = next
+  if (next.loaded) rememberLastSeen(next.project)
   listeners.forEach((l) => l())
 }
+
+// Signing out forgets it, so the next person never sees the last one's project name.
+let signedIn = getSessionUser() !== null
+subscribeSession(() => {
+  const now = getSessionUser() !== null
+  if (signedIn && !now) forgetLastSeen()
+  signedIn = now
+})
 
 /** The organization's projects, as the server lists them. The remembered choice is kept if it still exists. */
 export function setProjects(projects: readonly Project[]): void {
@@ -70,6 +113,11 @@ export function useProject(): Project {
 
 export function useProjects(): readonly Project[] {
   return useSyncExternalStore(subscribe, snapshot).projects
+}
+
+/** True once the server's list has arrived (before that the project is only the last one seen). */
+export function useProjectsLoaded(): boolean {
+  return useSyncExternalStore(subscribe, snapshot).loaded
 }
 
 /** True when the server has answered and the organization has no project at all. */

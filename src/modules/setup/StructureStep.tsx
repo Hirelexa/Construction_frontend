@@ -28,6 +28,7 @@ import {
   type RowField,
   type TowerRow,
 } from './structureForm'
+import { towerLabel } from '@shared/utils/format'
 
 type StructureStepProps = {
   projectId: string
@@ -117,7 +118,7 @@ function ExistingTowers({ towers }: { towers: readonly SetupTower[] }) {
             key={t.id}
             className="rounded-full border border-line bg-surface px-[10px] py-[2px] text-caption text-foreground-body"
           >
-            Tower {t.name} · {plural(t.floors, 'floor')}
+            {towerLabel(t.name)} · {plural(t.floors, 'floor')}
           </li>
         ))}
       </ul>
@@ -457,7 +458,7 @@ function TowerRowEditor({
       </div>
       <p className="mt-2 text-desc text-foreground-muted">
         {preview && floors !== null && per !== null
-          ? `Tower ${row.name.trim()}: ${plural(floors, 'floor')} × ${plural(per, 'flat')} = ${plural(preview.flats, 'flat')}, first flat ${preview.first}, last ${preview.last}`
+          ? `${towerLabel(row.name)}: ${plural(floors, 'floor')} × ${plural(per, 'flat')} = ${plural(preview.flats, 'flat')}, first flat ${preview.first}, last ${preview.last}`
           : 'Fill in the name, floors and flats per floor to see the flats.'}
       </p>
     </div>

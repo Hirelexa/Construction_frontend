@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { getSessionUser, subscribeSession } from '../auth/session'
 
 export type Async<T> = {
   /** The last result that arrived. Kept while the next one loads, so a refresh does not flash. */
@@ -10,6 +11,74 @@ export type Async<T> = {
 }
 
 /**
+ * Results shared by every component on the page, keyed like `useAsync`.
+ *
+ * - One request per key at a time: two components (or React's development double render) asking
+ *   for the same key share the request that is already on its way.
+ * - The last answer per key is kept, so coming back to a page shows it at once while a fresh
+ *   request runs (stale while revalidate). Every mount still asks the server again.
+ * - Bounded (oldest entries go first) and emptied when the session changes, so nothing grows
+ *   without limit and one person's data never shows for the next.
+ */
+type Entry = { data?: unknown; hasData: boolean; pending?: Promise<unknown> }
+
+const MAX_ENTRIES = 200
+const cache = new Map<string, Entry>()
+let epoch = 0
+
+function remember(key: string, entry: Entry): void {
+  cache.delete(key) // re-insert so the Map's order is "least recently stored first"
+  cache.set(key, entry)
+  while (cache.size > MAX_ENTRIES) {
+    const oldest = cache.keys().next().value
+    if (oldest === undefined) break
+    cache.delete(oldest)
+  }
+}
+
+function fetchShared(key: string, load: () => Promise<unknown>): Promise<unknown> {
+  const existing = cache.get(key)
+  if (existing?.pending) return existing.pending
+  const started = epoch
+  const pending = load().then(
+    (data) => {
+      if (epoch === started) remember(key, { data, hasData: true })
+      return data
+    },
+    (error: unknown) => {
+      const current = cache.get(key)
+      if (epoch === started && current?.pending === pending) {
+        if (current.hasData) remember(key, { data: current.data, hasData: true })
+        else cache.delete(key)
+      }
+      throw error
+    },
+  )
+  remember(key, { data: existing?.data, hasData: existing?.hasData ?? false, pending })
+  return pending
+}
+
+/** Forget every shared result (on sign-in, sign-out and between tests). */
+export function clearAsyncCache(): void {
+  epoch += 1
+  cache.clear()
+}
+
+// A different person (or nobody) is signed in: nothing loaded for the last one may show.
+const whoIsSignedIn = () => {
+  const user = getSessionUser()
+  return user ? `${user.id}@${user.organization}` : ''
+}
+let signedIn = whoIsSignedIn()
+subscribeSession(() => {
+  const now = whoIsSignedIn()
+  if (now !== signedIn) {
+    signedIn = now
+    clearAsyncCache()
+  }
+})
+
+/**
  * Run `load` whenever `key` changes. The caller puts everything `load` depends on into `key`, and
  * bumps a counter in it to ask for a refresh. A slow answer to an old key is ignored.
  */
@@ -18,9 +87,9 @@ export function useAsync<T>(key: string, load: () => Promise<T>): Async<T> {
 
   useEffect(() => {
     let live = true
-    load().then(
+    fetchShared(key, load).then(
       (data) => {
-        if (live) setDone({ key, data })
+        if (live) setDone({ key, data: data as T })
       },
       (error: unknown) => {
         if (live) setDone({ key, error })
@@ -33,6 +102,12 @@ export function useAsync<T>(key: string, load: () => Promise<T>): Async<T> {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
-  const current = done?.key === key
-  return { data: done?.data, error: current ? done.error : undefined, loading: !current }
+  if (done?.key === key) return { data: done.data, error: done.error, loading: false }
+  // Still loading: show what this key answered last time, else what the previous key answered.
+  const cached = cache.get(key)
+  return {
+    data: cached?.hasData ? (cached.data as T) : done?.data,
+    error: undefined,
+    loading: true,
+  }
 }

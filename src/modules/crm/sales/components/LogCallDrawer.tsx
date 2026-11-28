@@ -5,6 +5,7 @@ import { CURRENT_USER_ID, LEAD_STATUSES, RATINGS } from '../constants'
 import { nowIso } from '../format'
 import { saveCall } from '../services/liveEntityService'
 import { errorMessage } from '@shared/api/client'
+import { statusLabel, statusValue } from '@shared/utils/leadStatus'
 import { leadFullName } from '../services/leadService'
 import { useDb } from '../store'
 import type { LeadStatus, Rating } from '../types'
@@ -90,9 +91,9 @@ function Form({ leadId, onClose, onSavedAndList }: LogCallDrawerProps & { leadId
         </FormField>
         <FormField label="Change Status To">
           <Select
-            options={LEAD_STATUSES}
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            options={LEAD_STATUSES.map(statusLabel)}
+            value={statusLabel(status)}
+            onChange={(e) => setStatus(statusValue(e.target.value))}
           />
         </FormField>
         <FormField label="Rating">

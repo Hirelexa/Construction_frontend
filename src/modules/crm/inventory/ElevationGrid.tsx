@@ -3,6 +3,7 @@ import { UNIT_STATUS_LABEL, UNIT_STATUS_LETTER, UNIT_STATUSES } from '@shared/da
 import { cn } from '@shared/utils/cn'
 import type { ApiTower, Unit } from './api'
 import { UNIT_CELL, UNIT_DOT } from './colors'
+import { towerLabel } from '@shared/utils/format'
 
 type Props = {
   towers: readonly ApiTower[]
@@ -38,7 +39,7 @@ export default function ElevationGrid({ towers, units, matches, selectedId, onSe
           const floors = Array.from({ length: t.floors }, (_, i) => t.floors - i)
           return (
             <div key={t.id} className="shrink-0">
-              <div className="text-subheading">Tower {t.name}</div>
+              <div className="text-subheading">{towerLabel(t.name)}</div>
               <div className="mb-3 text-caption text-foreground-muted">
                 {t.floors} floors · {openByTower.get(t.id) ?? 0} open
               </div>

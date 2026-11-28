@@ -11,6 +11,7 @@ import type { Inventory, Unit } from './api'
 import ElevationGrid from './ElevationGrid'
 import { OpenUnitsModal, PriceListModal } from './modals'
 import ParkingCard from './ParkingCard'
+import MediaPanel from './MediaPanel'
 import SelectedFlat from './SelectedFlat'
 import UnitList from './UnitList'
 import { UNIT_DOT } from './colors'
@@ -228,6 +229,7 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
             )}
           </Card>
           <ParkingCard
+            projectId={projectId}
             areas={structure.parking_areas}
             slots={slots}
             selectedId={selected.id}
@@ -235,14 +237,22 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
           />
         </div>
 
-        <SelectedFlat
-          key={selected.id}
-          unit={selected}
-          towerName={structure.towers.find((t) => t.id === selected.towerId)?.name ?? ''}
-          projectId={projectId}
-          rev={rev}
-          reload={refresh}
-        />
+        {/* One sticky column, so the media card never slides under the selected flat. */}
+        <div className="thin-scroll flex flex-col gap-4 xl:sticky xl:top-[78px] xl:max-h-[calc(100vh-94px)] xl:overflow-y-auto">
+          <SelectedFlat
+            key={selected.id}
+            unit={selected}
+            towerName={structure.towers.find((t) => t.id === selected.towerId)?.name ?? ''}
+            projectId={projectId}
+            rev={rev}
+            reload={refresh}
+          />
+          <MediaPanel
+            key={selected.id}
+            projectId={projectId}
+            unit={{ id: selected.id, number: selected.number }}
+          />
+        </div>
       </div>
 
       <PriceListModal

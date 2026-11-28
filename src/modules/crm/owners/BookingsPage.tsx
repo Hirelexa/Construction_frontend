@@ -34,6 +34,7 @@ import NewBookingModal from './NewBookingModal'
 import { ExportMenu, LoadError, Loading, OptionSelect, type Option } from './controls'
 import { useDebounced, useKeyset, useLoad, useTowers, type Tower } from './hooks'
 import { BOOKING_STATUS_LABEL, KYC_LABEL, KYC_STATUSES, LOAN_LABEL, LOAN_STATUSES } from './labels'
+import { towerLabel } from '@shared/utils/format'
 
 const PAGE_SIZE = 50
 const ALL = ''
@@ -296,7 +297,7 @@ export default function BookingsPage({ projectId, projectName }: Props) {
               onChange={setTower}
               options={[
                 { id: ALL, label: 'All towers' },
-                ...towers.map((t) => ({ id: t.id, label: `Tower ${t.name}` })),
+                ...towers.map((t) => ({ id: t.id, label: towerLabel(t.name) })),
               ]}
             />
           </div>

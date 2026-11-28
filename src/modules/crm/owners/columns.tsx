@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Badge } from '@shared/components'
-import { fmtDayYear, inr } from '@shared/utils/format'
+import { fmtDayYear, inr, towerLabel } from '@shared/utils/format'
 import { money, type BookingRow } from './api'
 import {
   BOOKING_STATUS_LABEL,
@@ -43,7 +43,7 @@ export const BOOKING_COLUMNS: readonly BookingColumn[] = [
       <span>
         <span className="block text-subheading">{b.buyer_name}</span>
         <span className="block text-caption text-foreground-muted">
-          {b.unit.number} · {b.unit.unit_type} · Tower {b.unit.tower}
+          {b.unit.number} · {b.unit.unit_type} · {towerLabel(b.unit.tower)}
         </span>
       </span>
     ),

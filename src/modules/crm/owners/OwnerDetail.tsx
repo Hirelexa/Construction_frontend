@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, Modal, Tabs, Textarea, useToast } from '@shared/components'
 import { ApiError } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
-import { fmtDayYear, inr } from '@shared/utils/format'
+import { fmtDayYear, inr, towerLabel } from '@shared/utils/format'
 import {
   customerAction,
   errorMessage,
@@ -132,7 +132,7 @@ export default function OwnerDetail({ customerId, projectId, onCustomer }: Props
                 </Badge>
               </div>
               <div className="mt-1 text-caption text-foreground-muted">
-                Booking {bookingRef(u.booking_number)} · Tower {u.tower} · floor {u.floor} ·{' '}
+                Booking {bookingRef(u.booking_number)} · {towerLabel(u.tower)} · floor {u.floor} ·{' '}
                 {ROLE_LABEL[u.role]}
                 {u.share_percent ? ` (${Number(u.share_percent)}%)` : ''} ·{' '}
                 {inr(money(u.agreement_value) ?? 0)} · booked {fmtDayYear(u.booked_on)}
@@ -501,6 +501,7 @@ function EraseDialog({
 
   return (
     <Modal
+      closeOnBackdrop={false}
       open
       onClose={onClose}
       title="Erase personal data"

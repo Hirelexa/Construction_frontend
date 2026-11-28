@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   ArrowUpRight,
   Building2,
@@ -11,6 +11,7 @@ import {
   PhoneCall,
   ReceiptText,
   Send,
+  TrendingUp,
   Users,
   Wallet,
   type LucideIcon,
@@ -26,6 +27,7 @@ import {
   PageHeader,
   PageLink,
   Popover,
+  StatTile,
   useToast,
   type IconTone,
 } from '@shared/components'
@@ -37,8 +39,10 @@ import { useSession } from '@shared/auth/session'
 import { useHeaderLine } from '@shared/layout/useHeaderLine'
 import { useProject } from '@shared/project/project'
 import { cn } from '@shared/utils/cn'
+import { loadOverview, loadTrend, presetPeriod } from '@shared/api/analytics'
 import { fmtDay, inr, inrShort, pct } from '@shared/utils/format'
 import { sendReminder } from '../finance/api'
+import { TrendChart } from '../campaign/AnalyticsCharts'
 import {
   loadDashboard,
   type ChannelGroup,
@@ -47,7 +51,7 @@ import {
   type Funnel as FunnelCounts,
 } from './dashboardApi'
 import { STATUS_FILL, STATUS_ORDER, UNIT_STATUS_LABEL } from './chartColors'
-import { AgingBar, CashBridge, Funnel, Skyline, StatusDonut, StatusLegend } from './charts'
+import { AgingBar, CashBridge, Funnel, StatusDonut } from './charts'
 
 type Group = 'all' | ChannelGroup
 const GROUPS: { id: Group; label: string; note: string }[] = [
@@ -76,6 +80,27 @@ const greeting = () => {
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 const dayOf = (iso: string) => iso.slice(0, 10)
+const rateText = (value: number | null) =>
+  value === null ? '—' : `${Number((value * 100).toFixed(value < 0.1 ? 2 : 1))}%`
+const responseText = (hours: number | null) => {
+  if (hours === null) return '—'
+  if (hours < 1) return `${Math.round(hours * 60)} min`
+  if (hours < 48) return `${Number(hours.toFixed(1))} h`
+  return `${Number((hours / 24).toFixed(1))} days`
+}
+const pointChange = (now: number | null, before: number | null) => {
+  if (now === null || before === null) return 'No comparison'
+  const difference = Number(((now - before) * 100).toFixed(1))
+  if (difference === 0) return 'Same as previous period'
+  return `${difference > 0 ? '+' : '−'}${Math.abs(difference)} pts vs previous period`
+}
+const relativeChange = (now: number | null, before: number | null) => {
+  if (now === null || before === null) return 'No comparison'
+  if (before === 0) return now === 0 ? 'Same as previous period' : 'None in previous period'
+  const difference = Math.round(((now - before) / before) * 100)
+  if (difference === 0) return 'Same as previous period'
+  return `${difference > 0 ? '+' : '−'}${Math.abs(difference)}% vs previous period`
+}
 
 /** Card header: title with a one-line description underneath, optional action on the right. */
 function CardHead({
@@ -110,57 +135,6 @@ function NotAvailable({ children }: { children: ReactNode }) {
   return <p className="mt-4 text-body text-foreground-muted">{children}</p>
 }
 
-/**
- * Isometric building mark for the Inventory position panel: a glass tower with a low wing,
- * lit from the left (bright left faces, deeper right faces), on a frosted tile.
- */
-function Building3D() {
-  return (
-    <span
-      aria-hidden="true"
-      className="icon-tile icon-tile-brand flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[12px]"
-    >
-      <svg viewBox="0 0 32 32" className="building-3d h-[30px] w-[30px]">
-        <defs>
-          <linearGradient id="b3d-left" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffffff" />
-            <stop offset="1" style={{ stopColor: 'var(--color-pale)' }} />
-          </linearGradient>
-          <linearGradient id="b3d-right" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" style={{ stopColor: 'var(--color-brand-light)' }} />
-            <stop
-              offset="1"
-              style={{
-                stopColor: 'color-mix(in srgb, var(--color-brand-light) 55%, var(--color-brand))',
-              }}
-            />
-          </linearGradient>
-        </defs>
-        <polygon points="17,17.5 24,14 30,17 23,20.5" fill="var(--color-pale)" />
-        <polygon points="23,20.5 30,17 30,24 23,27.5" fill="url(#b3d-right)" />
-        <polygon points="17,17.5 23,20.5 23,27.5 17,24.5" fill="url(#b3d-left)" />
-        <polygon points="5,7 12,3.5 19,7 12,10.5" fill="#ffffff" />
-        <polygon points="5,7 12,10.5 12,29 5,25.5" fill="url(#b3d-left)" />
-        <polygon points="12,10.5 19,7 19,25.5 12,29" fill="url(#b3d-right)" />
-        {[13, 16.5, 20, 23.5].map((y) => (
-          <g key={y}>
-            <polygon
-              points={`6.3,${y - 4.2} 10.7,${y - 2} 10.7,${y - 0.8} 6.3,${y - 3}`}
-              fill="var(--color-brand)"
-              fillOpacity="0.28"
-            />
-            <polygon
-              points={`13.3,${y - 2} 17.7,${y - 4.2} 17.7,${y - 3} 13.3,${y - 0.8}`}
-              fill="var(--color-brand-dark)"
-              fillOpacity="0.35"
-            />
-          </g>
-        ))}
-      </svg>
-    </span>
-  )
-}
-
 const AGENDA_ICON: Record<'visit' | 'call' | 'bank', { icon: LucideIcon; tone: IconTone }> = {
   visit: { icon: MapPin, tone: 'brand' },
   call: { icon: PhoneCall, tone: 'amber' },
@@ -191,15 +165,136 @@ function Remind({ row, projectId }: { row: Chase; projectId: string }) {
   )
 }
 
+/** Only for the error and "not set up" screens: the greeting belongs to the loaded dashboard. */
 function Header({ name }: { name: string }) {
-  const firstName = useSession()?.name.split(' ')[0] ?? 'there'
   const headerLine = useHeaderLine('Project overview')
+  return <PageHeader eyebrow={headerLine} title={name} />
+}
+
+/**
+ * The shape of the dashboard while its numbers load, so a refresh goes straight from this to the
+ * real page instead of flashing a different header first.
+ */
+function DashboardSkeleton() {
+  const block = 'animate-pulse rounded-card bg-line/60'
   return (
-    <PageHeader
-      eyebrow={headerLine}
-      title={`${greeting()}, ${firstName}`}
-      subtitle={`Here is how ${name} is doing today.`}
-    />
+    <div className="flex flex-col gap-5" role="status" aria-busy="true">
+      <span className="sr-only">Loading the dashboard…</span>
+      <div className="flex flex-col gap-2">
+        <div className={cn(block, 'h-[14px] w-[160px]')} />
+        <div className={cn(block, 'h-[32px] w-[min(420px,80%)]')} />
+        <div className={cn(block, 'h-[16px] w-[min(320px,60%)]')} />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className={cn(block, 'h-[112px]')} />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className={cn(block, 'h-[280px] xl:col-span-2')} />
+        <div className={cn(block, 'h-[280px]')} />
+      </div>
+    </div>
+  )
+}
+
+function LeadAnalytics({ projectId }: { projectId: string }) {
+  const period = useMemo(() => presetPeriod('90d'), [])
+  const periodKey = `${projectId}:${period.from}:${period.to}`
+  const overview = useAsync(`dashboard:lead-overview:${periodKey}`, () =>
+    loadOverview(projectId, period),
+  )
+  const trend = useAsync(`dashboard:lead-trend:${periodKey}`, () =>
+    loadTrend(projectId, period, 'week'),
+  )
+  const current = overview.data?.current
+  const previous = overview.data?.previous
+
+  return (
+    <Card role="region" aria-label="Lead analytics" className="flex flex-col">
+      <CardHead
+        title="Lead performance"
+        description="Quality, response speed and bookings · last 90 days vs previous 90 days"
+        icon={TrendingUp}
+        action={<PageLink to="/campaign/analytics">Full analytics</PageLink>}
+      />
+      {overview.error ? (
+        <p role="alert" className="mt-4 text-body text-danger">
+          {errorMessage(overview.error)}
+        </p>
+      ) : current && previous ? (
+        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <StatTile
+            label="Qualification rate"
+            value={rateText(current.qualificationRate)}
+            note={pointChange(current.qualificationRate, previous.qualificationRate)}
+          />
+          <StatTile
+            label="Contact rate"
+            value={rateText(current.contactRate)}
+            note={pointChange(current.contactRate, previous.contactRate)}
+          />
+          <StatTile
+            label="Lead-to-booking rate"
+            value={rateText(current.leadToBooking)}
+            note={pointChange(current.leadToBooking, previous.leadToBooking)}
+          />
+          <StatTile
+            label="Median first response"
+            value={responseText(current.firstResponse.medianHours)}
+            note={
+              current.firstResponse.withinHourRate === null
+                ? 'No leads to compare'
+                : `${rateText(current.firstResponse.withinHourRate)} of leads answered within 1 hour`
+            }
+          />
+          <StatTile
+            label="Visit no-show rate"
+            value={rateText(current.visits?.noShowRate ?? null)}
+            note={
+              current.visits
+                ? `${current.visits.noShows} of ${current.visits.planned} planned · ${pointChange(
+                    current.visits.noShowRate,
+                    previous.visits?.noShowRate ?? null,
+                  )}`
+                : 'No visit data available'
+            }
+          />
+          <StatTile
+            label="Cost per qualified lead"
+            value={current.perQualified === null ? '—' : inrShort(current.perQualified)}
+            note={relativeChange(current.perQualified, previous.perQualified)}
+          />
+          <StatTile
+            label="Cost per booking"
+            value={current.perBooking === null ? '—' : inrShort(current.perBooking)}
+            note={relativeChange(current.perBooking, previous.perBooking)}
+          />
+        </div>
+      ) : (
+        <p role="status" className="mt-4 text-body text-foreground-muted">
+          Loading lead analytics…
+        </p>
+      )}
+      <div className="mt-4 border-t border-line pt-4">
+        <h3 className="mb-2 text-subheading text-foreground-ink">Weekly lead trend</h3>
+        <p className="mb-2 text-caption text-foreground-muted">
+          Leads grouped by creation week; qualification, visits and bookings show how far those
+          leads have progressed.
+        </p>
+        {trend.error ? (
+          <p role="alert" className="text-body text-danger">
+            {errorMessage(trend.error)}
+          </p>
+        ) : trend.data ? (
+          <TrendChart points={trend.data} interval="week" />
+        ) : (
+          <p role="status" className="text-body text-foreground-muted">
+            Loading weekly trend…
+          </p>
+        )}
+      </div>
+    </Card>
   )
 }
 
@@ -212,17 +307,12 @@ export default function DashboardPage() {
 function Loader({ name }: { name: string }) {
   const found = useAsync(`project:${name}`, () => findProjectId(name))
   if (found.data) return <DashboardView projectId={found.data} name={name} />
+  if (found.loading && !found.error) return <DashboardSkeleton />
   return (
     <div className="flex flex-col gap-4">
       <Header name={name} />
       {found.error ? (
         <EmptyState title="Could not load the dashboard" description={errorMessage(found.error)} />
-      ) : found.loading ? (
-        <Card>
-          <p role="status" className="text-body text-foreground-muted">
-            Loading the dashboard…
-          </p>
-        </Card>
       ) : (
         <EmptyState
           title={`${name} is not set up in the backend yet`}
@@ -236,27 +326,18 @@ function Loader({ name }: { name: string }) {
 function DashboardView({ projectId, name }: { projectId: string; name: string }) {
   const loaded = useAsync(`dashboard:${projectId}`, () => loadDashboard(projectId))
   if (loaded.data) return <Board projectId={projectId} name={name} d={loaded.data} />
+  if (!loaded.error) return <DashboardSkeleton />
   return (
     <div className="flex flex-col gap-4">
       <Header name={name} />
-      {loaded.error ? (
-        <EmptyState title="Could not load the dashboard" description={errorMessage(loaded.error)} />
-      ) : (
-        <Card>
-          <p role="status" className="text-body text-foreground-muted">
-            Loading the dashboard…
-          </p>
-        </Card>
-      )}
+      <EmptyState title="Could not load the dashboard" description={errorMessage(loaded.error)} />
     </div>
   )
 }
 
 function Board({ projectId, name, d }: { projectId: string; name: string; d: Dashboard }) {
   const [group, setGroup] = useState<Group>('all')
-  // tower whose row in "Tower absorption" is hovered; raised in the skyline
-  const [absTower, setAbsTower] = useState<string | null>(null)
-  const navigate = useNavigate()
+  const canViewMarketing = useCan('marketing:view')
   const firstName = useSession()?.name.split(' ')[0] ?? 'there'
   const headerLine = useHeaderLine('Project overview')
 
@@ -398,104 +479,19 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <section
-          aria-label="Inventory position"
-          className="panel-soft relative overflow-hidden rounded-[22px] p-5 sm:px-6 sm:py-5 lg:col-span-2 xl:col-span-1"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <Building3D />
-              <div className="min-w-0">
-                <h2 className="text-heading">Inventory position</h2>
-                {flats && counts && (
-                  <p className="mt-[2px] flex flex-wrap items-center gap-x-2 text-caption text-foreground-muted">
-                    <span>{total} units</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-[6px]">
-                      <span className="h-[7px] w-[7px] rounded-full bg-[var(--color-chart-open)]" />
-                      <b className="font-semibold text-foreground-ink">{counts.open}</b> open for
-                      booking
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      <b className="font-semibold text-foreground-ink">{counts.hold}</b> on hold
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      <b className="font-semibold text-foreground-ink">{counts.not_released}</b> not
-                      released
-                    </span>
-                  </p>
-                )}
-              </div>
-            </div>
-            <PageLink to={GO.inventory}>Open inventory</PageLink>
-          </div>
-
-          {flats ? (
-            <div className="mt-4 flex flex-col gap-4">
-              <div className="glass order-last rounded-[16px] px-4 py-3">
-                <div className="flex items-baseline justify-between">
-                  <h3 className="text-subheading">Tower absorption</h3>
-                  <span className="text-tag font-normal text-foreground-muted">Units sold</span>
-                </div>
-                <ul className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-3 sm:gap-3">
-                  {flats.towers.map((t) => {
-                    const towerSold = t.counts.booked + t.counts.registered
-                    const share = pct(towerSold, t.flats)
-                    return (
-                      <li
-                        key={t.id}
-                        onMouseEnter={() => setAbsTower(t.name)}
-                        onMouseLeave={() => setAbsTower(null)}
-                        className={cn(
-                          '-mx-2 rounded-[10px] px-2 py-[6px] transition-colors duration-200',
-                          absTower === t.name && 'bg-hover ring-1 ring-line',
-                        )}
-                      >
-                        <div className="flex items-baseline justify-between text-caption">
-                          <span className="font-medium text-foreground-body">Tower {t.name}</span>
-                          <span className="font-semibold tabular-nums">{share}%</span>
-                        </div>
-                        <div className="mt-[6px] h-[5px] overflow-hidden rounded-full bg-neutral-soft">
-                          <div
-                            className="h-full rounded-full bg-[linear-gradient(90deg,var(--color-brand),var(--color-brand-light))]"
-                            style={{ width: `${share}%` }}
-                          />
-                        </div>
-                        <div className="mt-[5px] text-tag font-normal text-foreground-muted">
-                          {towerSold} of {t.flats} units · {t.counts.open} open
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-                {flats.towers.length === 0 && (
-                  <p className="mt-2 text-body text-foreground-muted">No towers yet.</p>
-                )}
-              </div>
-
-              {flats.units && flats.units.length > 0 && (
-                <figure className="flex flex-col items-center gap-3">
-                  <Skyline
-                    units={flats.units}
-                    onOpen={(number) =>
-                      navigate(`${GO.inventory}?unit=${encodeURIComponent(number)}`)
-                    }
-                    highlightTower={absTower}
-                  />
-                  <StatusLegend className="justify-center text-foreground-body" />
-                  <figcaption className="sr-only">
-                    Each cell is one flat; colour shows its status. Hover a cell for the flat
-                    number.
-                  </figcaption>
-                </figure>
-              )}
-            </div>
-          ) : (
-            <NotAvailable>Inventory is not available to your role.</NotAvailable>
-          )}
-        </section>
+        {canViewMarketing ? (
+          <LeadAnalytics projectId={projectId} />
+        ) : (
+          <Card role="region" aria-label="Lead analytics" className="flex flex-col">
+            <CardHead
+              title="Lead performance"
+              description="Quality, response speed and bookings · last 90 days vs previous 90 days"
+              icon={TrendingUp}
+              action={<PageLink to="/campaign/analytics">Full analytics</PageLink>}
+            />
+            <NotAvailable>Marketing analytics are not available to your role.</NotAvailable>
+          </Card>
+        )}
 
         <Card className="flex flex-col">
           <CardHead
@@ -741,7 +737,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
                   </div>
                   <ul className="flex flex-col gap-3">
                     {flats.stock.map((r) => (
-                      <li key={r.type}>
+                      <li key={r.id}>
                         <div className="flex items-baseline justify-between gap-3">
                           <span className="text-subheading text-foreground-ink">{r.type}</span>
                           <span className="text-caption text-foreground-muted">
