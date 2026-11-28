@@ -13,6 +13,9 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
+    "graph:setup": "node scripts/graph-tool.mjs setup",
+    "graph:update": "graphify update .",
+    "graph:check": "node scripts/graph-tool.mjs check",
     "check": "npm run format:check && npm run lint && npm run test:coverage && npm run build",
     "format": "prettier --write .",
     "format:check": "prettier --check .github/workflows/ci.yml README.md eslint.config.js index.html package.json src/app src/modules/README.md src/modules/overview src/shared/components src/shared/layout src/shared/styles/theme.css src/shared/utils src/test tsconfig.json vite.config.ts"

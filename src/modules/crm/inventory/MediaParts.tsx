@@ -1,9 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Button, Drawer, FileDrop, FormField, Modal, Select, useToast } from '@shared/components'
+import {
+  Button,
+  Drawer,
+  FileDrop,
+  FormField,
+  Modal,
+  Select,
+  Textarea,
+  useToast,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import {
+  DESCRIPTION_MAX,
   KIND_LABEL,
   MEDIA_MAX_COUNT,
   fetchMedia,
@@ -83,7 +93,8 @@ export function MediaViewer({
 
 /**
  * Upload files. `kinds` are the types on offer: a drawing is of `unit` (the flat on the page), a
- * site layout or the parking layout is of the whole project.
+ * site layout or the parking layout is of the whole project. An "other" picture needs a
+ * description of what it shows.
  */
 export function AddMediaDrawer({
   open,
@@ -104,8 +115,11 @@ export function AddMediaDrawer({
   const toast = useToast()
   const [kind, setKind] = useState<MediaKind>(kinds[0]!)
   const [files, setFiles] = useState<File[]>([])
+  const [description, setDescription] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  const other = kind === 'media_other'
 
   const label = (k: MediaKind) =>
     k === 'drawing' && unit
@@ -126,7 +140,14 @@ export function AddMediaDrawer({
     setBusy(true)
     setProblem(null)
     try {
-      const failed = await uploadMedia(projectId, kind, unit?.id, files, errorMessage)
+      const failed = await uploadMedia(
+        projectId,
+        kind,
+        unit?.id,
+        files,
+        kind === 'media_other' ? description.trim() : undefined,
+        errorMessage,
+      )
       const added = files.length - failed.length
       if (added > 0) {
         toast(added === 1 ? 'File added' : `${added} files added`)
@@ -134,6 +155,7 @@ export function AddMediaDrawer({
       }
       if (failed.length === 0) {
         setFiles([])
+        setDescription('')
         onClose()
       } else {
         setFiles(files.filter((f) => failed.some((x) => x.name === f.name)))
@@ -160,7 +182,7 @@ export function AddMediaDrawer({
           <Button onClick={onClose}>Cancel</Button>
           <Button
             variant="primary"
-            disabled={files.length === 0 || busy}
+            disabled={files.length === 0 || busy || (other && !description.trim())}
             onClick={() => void save()}
           >
             {busy ? 'Uploading…' : 'Add'}
@@ -175,6 +197,16 @@ export function AddMediaDrawer({
               options={kinds.map(label)}
               value={label(kind)}
               onChange={(e) => setKind(kinds.find((k) => label(k) === e.target.value) ?? kinds[0]!)}
+            />
+          </FormField>
+        )}
+        {other && (
+          <FormField label="Description" required>
+            <Textarea
+              value={description}
+              maxLength={DESCRIPTION_MAX}
+              placeholder="What do these pictures show?"
+              onChange={(e) => setDescription(e.target.value)}
             />
           </FormField>
         )}

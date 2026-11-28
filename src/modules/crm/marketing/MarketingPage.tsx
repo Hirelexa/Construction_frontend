@@ -250,8 +250,8 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                 <Button onClick={() => setManageSources(true)}>Manage sources</Button>
               )}
               {canManagePartners && (
-                // The Partners page opens the form, so a partner is added in one place.
-                <Button variant="primary" onClick={() => navigate('/partners?add=1')}>
+                // A partner is added on the Partners page, which points out its Add partner button.
+                <Button variant="primary" onClick={() => navigate('/partners?highlight=add')}>
                   <UserPlus size={14} className="mr-2" /> Add channel partner
                 </Button>
               )}

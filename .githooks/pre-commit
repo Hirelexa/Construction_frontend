@@ -22,5 +22,9 @@ run npm run lint
 run npm run typecheck
 run npm test
 
+# Keeps graphify-out/graph.json in step with the code, in the same commit. It never blocks a commit:
+# without Graphify installed it only says so. See the README, section "Code graph".
+node scripts/graph-tool.mjs update
+
 echo ""
 echo "pre-commit: all checks passed."

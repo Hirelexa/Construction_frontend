@@ -237,10 +237,12 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
           />
         </div>
 
-        {/* One sticky column, so the media card never slides under the selected flat. */}
+        {/* One sticky column, so the media card never slides under the selected flat. The two
+            cards start afresh for every flat, each under its own key: the same key on both makes
+            React keep the cards of the flats clicked before. */}
         <div className="thin-scroll flex flex-col gap-4 xl:sticky xl:top-[78px] xl:max-h-[calc(100vh-94px)] xl:overflow-y-auto">
           <SelectedFlat
-            key={selected.id}
+            key={`flat-${selected.id}`}
             unit={selected}
             towerName={structure.towers.find((t) => t.id === selected.towerId)?.name ?? ''}
             projectId={projectId}
@@ -248,7 +250,7 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
             reload={refresh}
           />
           <MediaPanel
-            key={selected.id}
+            key={`media-${selected.id}`}
             projectId={projectId}
             unit={{ id: selected.id, number: selected.number }}
           />

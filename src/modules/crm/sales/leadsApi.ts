@@ -36,6 +36,9 @@ type ApiLeadRow = {
   rating: Rating | null
   source_name: string | null
   sub_source_name: string | null
+  /** The channel partner who brought the lead; older servers leave these out. */
+  partner_id?: string | null
+  partner_name?: string | null
   campaign: string | null
   owner_id: string | null
   owner_name: string | null
@@ -138,6 +141,8 @@ export function mapLead(row: ApiLeadRow): Lead {
     secondaryNumbers: [],
     source: row.source_name ?? '',
     subSource: row.sub_source_name ?? '',
+    partnerId: row.partner_id ?? undefined,
+    partnerName: row.partner_name ?? undefined,
     campaign: row.campaign ?? '',
     sourceUpdatedAt: row.created_at,
     leadOwnerId: uiUser(row.owner_id),
@@ -238,6 +243,8 @@ export type CreateLeadBody = {
   email?: string
   source: string
   subSource: string
+  /** The channel partner who brought the lead. */
+  partnerId?: string
   campaign?: string
   ownerId?: string
   description?: string
@@ -264,6 +271,7 @@ export async function createLeadApi(
     body: {
       source_id: sourceId,
       sub_source_id: subSourceId,
+      partner_id: input.partnerId ?? null,
       first_name: input.firstName,
       last_name: input.lastName || null,
       phone: `${input.countryCode ?? '+91'}${input.mobile}`,
@@ -293,6 +301,17 @@ export async function leadAction(projectId: string, body: Action): Promise<void>
   await authedFetch(`/projects/${projectId}/leads/actions`, { method: 'POST', body })
 }
 
+/** The leads a channel partner brought to this project (as many as the person may see), newest first. */
+export async function listLeadsOfPartner(
+  projectId: string,
+  partnerId: string,
+  limit = 50,
+): Promise<{ leads: Lead[]; more: boolean }> {
+  const query = new URLSearchParams({ partner_id: partnerId, limit: String(limit) })
+  const page = await authedFetch<ApiPage>(`/projects/${projectId}/leads?${query.toString()}`)
+  return { leads: page.items.map(mapLead), more: page.next_cursor !== null }
+}
+
 /** The project's deactivated (archived) leads, newest activity first, for reactivating. */
 export async function loadDeactivatedLeads(projectId: string): Promise<Lead[]> {
   const page = await authedFetch<ApiPage>(`/projects/${projectId}/leads?archived=true&limit=100`)
@@ -320,6 +339,8 @@ export type FieldPatch = Partial<{
   /** A source and sub-source by id (see `findSourceIds`); the sub-source `null` clears it. */
   sourceId: string
   subSourceId: string | null
+  /** The channel partner who brought the lead; `null` takes the partner off. */
+  partnerId: string | null
   firstName: string
   lastName: string
   email: string
@@ -358,6 +379,7 @@ export async function patchLeadFields(
   if (patch.mobile !== undefined) body.phone = `${patch.countryCode ?? '+91'}${patch.mobile}`
   if (patch.sourceId !== undefined) body.source_id = patch.sourceId
   if (patch.subSourceId !== undefined) body.sub_source_id = patch.subSourceId
+  if (patch.partnerId !== undefined) body.partner_id = patch.partnerId
   if (patch.campaign !== undefined) body.campaign = patch.campaign
   if (patch.rating !== undefined) body.rating = patch.rating
   if (patch.qualificationStatus !== undefined) body.qualification_status = patch.qualificationStatus

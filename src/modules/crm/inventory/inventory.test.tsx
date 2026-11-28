@@ -153,6 +153,18 @@ describe('Inventory page', () => {
     expect(screen.getByRole('switch', { name: 'Open for booking' })).toBeChecked()
   })
 
+  it('shows only the clicked flat in the side panel, however many are clicked', async () => {
+    mockApi(routes())
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
+    for (const number of ['A-0102', 'A-0201', 'A-0101', 'A-0102']) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${number} `) }))
+      expect(await screen.findByRole('heading', { name: number })).toBeInTheDocument()
+      expect(screen.getAllByText('Selected flat')).toHaveLength(1)
+      expect(screen.getAllByRole('heading', { level: 2, name: /^[A-Z]-\d{4}$/ })).toHaveLength(1)
+    }
+  })
+
   it('holds a flat back with a transition, then shows the new status', async () => {
     const { calls } = mockApi(
       routes({
