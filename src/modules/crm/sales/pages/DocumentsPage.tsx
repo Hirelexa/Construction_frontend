@@ -1,7 +1,15 @@
 import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Download, FileText, Plus, Trash2 } from 'lucide-react'
-import { Badge, Button, EmptyState, Tabs, Text, useToast } from '@shared/components'
+import { Download, Eye, FileText, Plus, Trash2 } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  EmptyState,
+  FilePreviewDialog,
+  Tabs,
+  Text,
+  useToast,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -10,6 +18,7 @@ import { DOCUMENT_TYPES } from '../constants'
 import {
   deleteProjectDocumentApi,
   downloadProjectDocument,
+  fetchProjectDocument,
   listProjectDocuments,
   type LiveDocument,
 } from '../documentsApi'
@@ -64,6 +73,7 @@ export default function DocumentsPage() {
       toast(errorMessage(error))
     }
   }
+  const [previewing, setPreviewing] = useState<LiveDocument | null>(null)
   const download = async (d: LiveDocument) => {
     if (!projectId) return toast('Download started')
     try {
@@ -159,6 +169,18 @@ export default function DocumentsPage() {
                 </span>
                 <button
                   type="button"
+                  aria-label={`Preview ${d.fileName}`}
+                  disabled={d.scan !== 'clean' || !projectId}
+                  title={
+                    d.scan === 'clean' ? 'Preview' : 'Available once the virus check has passed'
+                  }
+                  className="disabled:opacity-40"
+                  onClick={() => setPreviewing(d)}
+                >
+                  <Eye size={16} />
+                </button>
+                <button
+                  type="button"
                   aria-label={`Download ${d.fileName}`}
                   disabled={d.scan !== 'clean'}
                   title={
@@ -186,6 +208,16 @@ export default function DocumentsPage() {
             ))}
           </ul>
         </>
+      )}
+
+      {projectId && previewing && (
+        <FilePreviewDialog
+          title={previewing.fileName}
+          subtitle={previewing.type}
+          cacheKey={`sales-document:${previewing.id}`}
+          load={() => fetchProjectDocument(projectId, previewing.id)}
+          onClose={() => setPreviewing(null)}
+        />
       )}
 
       {projectId && (

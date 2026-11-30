@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
-import { FileText, Printer } from 'lucide-react'
-import { Badge, Button, Modal, useToast } from '@shared/components'
+import { Eye, FileText, Printer } from 'lucide-react'
+import { Badge, Button, FilePreviewDialog, Modal, useToast } from '@shared/components'
 import { ApiError } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import { downloadBlob } from '@shared/utils/download'
@@ -8,6 +8,7 @@ import { fmtDayTime, toLocalMinute } from '@shared/utils/format'
 import {
   attachSignedCopy,
   contractPdf,
+  downloadDocument,
   errorMessage,
   generateContract,
   getContract,
@@ -145,6 +146,7 @@ function ContractModal({ contract, bookingLabel, isLatest, onClose, onSigned }: 
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
+  const [previewing, setPreviewing] = useState<'agreement' | 'signed' | null>(null)
 
   const print = async () => {
     setBusy(true)
@@ -187,6 +189,14 @@ function ContractModal({ contract, bookingLabel, isLatest, onClose, onSigned }: 
       footer={
         <>
           <Button onClick={onClose}>Close</Button>
+          <Button onClick={() => setPreviewing('agreement')}>
+            <Eye size={13} className="mr-2" /> Preview
+          </Button>
+          {contract.signed && contract.signed_document_id && (
+            <Button onClick={() => setPreviewing('signed')}>
+              <Eye size={13} className="mr-2" /> Preview signed copy
+            </Button>
+          )}
           {canAttach && isLatest && !contract.signed && (
             <Button disabled={busy} onClick={() => input.current?.click()}>
               Attach signed copy
@@ -208,6 +218,22 @@ function ContractModal({ contract, bookingLabel, isLatest, onClose, onSigned }: 
         <p role="alert" className="mt-2 text-caption text-danger">
           {refused}
         </p>
+      )}
+      {previewing === 'agreement' && (
+        <FilePreviewDialog
+          title={`Agreement ${bookingLabel} (version ${contract.generation})`}
+          cacheKey={`contract-pdf:${contract.id}`}
+          load={() => contractPdf(contract.id, 1)}
+          onClose={() => setPreviewing(null)}
+        />
+      )}
+      {previewing === 'signed' && contract.signed_document_id && (
+        <FilePreviewDialog
+          title={`Signed copy of ${bookingLabel}`}
+          cacheKey={`contract-signed:${contract.signed_document_id}`}
+          load={() => downloadDocument(contract.signed_document_id!)}
+          onClose={() => setPreviewing(null)}
+        />
       )}
       <input
         ref={input}

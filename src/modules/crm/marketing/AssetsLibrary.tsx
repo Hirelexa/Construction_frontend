@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Download, FileText, Image as ImageIcon, Trash2 } from 'lucide-react'
-import { Button, FileDrop, Modal, useToast } from '@shared/components'
+import { Download, Eye, FileText, Image as ImageIcon, Trash2 } from 'lucide-react'
+import {
+  Button,
+  ChosenFile,
+  FileDrop,
+  FilePreviewDialog,
+  Modal,
+  useToast,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import {
   downloadAsset,
+  fetchAsset,
   fileProblem,
   loadAssets,
   removeAsset,
@@ -147,6 +155,8 @@ export default function AssetsLibrary({
     }
   }
 
+  const [previewing, setPreviewing] = useState<MarketingAsset | null>(null)
+
   const download = async (asset: MarketingAsset) => {
     try {
       await downloadAsset(projectId, asset)
@@ -156,138 +166,158 @@ export default function AssetsLibrary({
   }
 
   return (
-    <Modal
-      open={open}
-      title="Marketing assets"
-      subtitle={
-        channelName
-          ? `Brochures and images for ${channelName}.`
-          : 'Project brochures and digital images.'
-      }
-      onClose={close}
-      className="max-w-[720px]"
-      footer={
-        <Button onClick={close} disabled={busy}>
-          Close
-        </Button>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        {canManage ? (
-          <div className="rounded-card border border-line p-4">
-            <FileDrop
-              label="Choose a brochure or image"
-              hint="PDF, PNG or JPEG · up to 5 MB"
-              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-              multiple={false}
-              onFiles={(files) => choose(files[0])}
-            />
-            {selected && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="min-w-0 truncate text-body">{selected.name}</span>
-                <Button variant="primary" disabled={busy} onClick={() => void upload()}>
-                  {busy ? 'Uploading…' : 'Upload asset'}
-                </Button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <p className="rounded-card border border-line bg-canvas px-4 py-3 text-caption text-foreground-muted">
-            You can download assets. You need the Manage marketing assets permission to upload or
-            remove them.
-          </p>
-        )}
-
-        <div className="flex items-center justify-between">
-          <h3 className="text-subheading">
-            {channelName ? `${channelName} library` : 'Project library'}
-          </h3>
-          <span className="text-caption text-foreground-muted">{total} assets</span>
-        </div>
-
-        {error && (
-          <p
-            role="alert"
-            className="rounded-card border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger"
-          >
-            {error}
-          </p>
-        )}
-
-        {loading && assets.length === 0 ? (
-          <p role="status" className="text-body text-foreground-muted">
-            Loading assets…
-          </p>
-        ) : assets.length === 0 ? (
-          <p className="rounded-card border border-line px-4 py-5 text-center text-body text-foreground-muted">
-            {channelName
-              ? `No assets have been uploaded for ${channelName}.`
-              : 'No marketing assets have been uploaded for this project.'}
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {assets.map((asset) => (
-              <li key={asset.id} className="rounded-card border border-line px-3 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-pale text-brand">
-                      {asset.contentType === 'application/pdf' ? (
-                        <FileText size={17} aria-hidden="true" />
-                      ) : (
-                        <ImageIcon size={17} aria-hidden="true" />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-body font-medium">{asset.fileName}</p>
-                      <p className="text-caption text-foreground-muted">
-                        {asset.contentType === 'application/pdf' ? 'PDF' : 'Image'} ·{' '}
-                        {sizeLabel(asset.sizeBytes)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      aria-label={`Download ${asset.fileName}`}
-                      onClick={() => void download(asset)}
-                    >
-                      <Download size={14} className="mr-1" /> Download
+    <>
+      <Modal
+        open={open}
+        title="Marketing assets"
+        subtitle={
+          channelName
+            ? `Brochures and images for ${channelName}.`
+            : 'Project brochures and digital images.'
+        }
+        onClose={close}
+        className="max-w-[720px]"
+        footer={
+          <Button onClick={close} disabled={busy}>
+            Close
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          {canManage ? (
+            <div className="rounded-card border border-line p-4">
+              <FileDrop
+                label="Choose a brochure or image"
+                hint="PDF, PNG or JPEG · up to 5 MB"
+                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                multiple={false}
+                onFiles={(files) => choose(files[0])}
+              />
+              {selected && (
+                <div className="mt-3 flex flex-col gap-3">
+                  <ul aria-label="Chosen file">
+                    <ChosenFile file={selected} onRemove={() => setSelected(null)} />
+                  </ul>
+                  <div className="flex justify-end">
+                    <Button variant="primary" disabled={busy} onClick={() => void upload()}>
+                      {busy ? 'Uploading…' : 'Upload asset'}
                     </Button>
-                    {canManage &&
-                      (removing === asset.id ? (
-                        <>
-                          <span className="text-caption text-foreground-muted">Remove?</span>
-                          <Button disabled={busy} onClick={() => setRemoving(null)}>
-                            Keep
-                          </Button>
-                          <Button
-                            variant="danger"
-                            disabled={busy}
-                            onClick={() => void remove(asset)}
-                          >
-                            Confirm
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          aria-label={`Remove ${asset.fileName}`}
-                          disabled={busy}
-                          onClick={() => setRemoving(asset.id)}
-                        >
-                          <Trash2 size={14} />
-                        </Button>
-                      ))}
                   </div>
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        {assets.length < total && (
-          <Button disabled={loadingMore} onClick={() => void showMore()}>
-            {loadingMore ? 'Loading…' : 'Show more'}
-          </Button>
-        )}
-      </div>
-    </Modal>
+              )}
+            </div>
+          ) : (
+            <p className="rounded-card border border-line bg-canvas px-4 py-3 text-caption text-foreground-muted">
+              You can download assets. You need the Manage marketing assets permission to upload or
+              remove them.
+            </p>
+          )}
+
+          <div className="flex items-center justify-between">
+            <h3 className="text-subheading">
+              {channelName ? `${channelName} library` : 'Project library'}
+            </h3>
+            <span className="text-caption text-foreground-muted">{total} assets</span>
+          </div>
+
+          {error && (
+            <p
+              role="alert"
+              className="rounded-card border border-danger/30 bg-danger/5 px-3 py-2 text-caption text-danger"
+            >
+              {error}
+            </p>
+          )}
+
+          {loading && assets.length === 0 ? (
+            <p role="status" className="text-body text-foreground-muted">
+              Loading assets…
+            </p>
+          ) : assets.length === 0 ? (
+            <p className="rounded-card border border-line px-4 py-5 text-center text-body text-foreground-muted">
+              {channelName
+                ? `No assets have been uploaded for ${channelName}.`
+                : 'No marketing assets have been uploaded for this project.'}
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {assets.map((asset) => (
+                <li key={asset.id} className="rounded-card border border-line px-3 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-pale text-brand">
+                        {asset.contentType === 'application/pdf' ? (
+                          <FileText size={17} aria-hidden="true" />
+                        ) : (
+                          <ImageIcon size={17} aria-hidden="true" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-body font-medium">{asset.fileName}</p>
+                        <p className="text-caption text-foreground-muted">
+                          {asset.contentType === 'application/pdf' ? 'PDF' : 'Image'} ·{' '}
+                          {sizeLabel(asset.sizeBytes)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        aria-label={`Preview ${asset.fileName}`}
+                        onClick={() => setPreviewing(asset)}
+                      >
+                        <Eye size={14} className="mr-1" /> Preview
+                      </Button>
+                      <Button
+                        aria-label={`Download ${asset.fileName}`}
+                        onClick={() => void download(asset)}
+                      >
+                        <Download size={14} className="mr-1" /> Download
+                      </Button>
+                      {canManage &&
+                        (removing === asset.id ? (
+                          <>
+                            <span className="text-caption text-foreground-muted">Remove?</span>
+                            <Button disabled={busy} onClick={() => setRemoving(null)}>
+                              Keep
+                            </Button>
+                            <Button
+                              variant="danger"
+                              disabled={busy}
+                              onClick={() => void remove(asset)}
+                            >
+                              Confirm
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            aria-label={`Remove ${asset.fileName}`}
+                            disabled={busy}
+                            onClick={() => setRemoving(asset.id)}
+                          >
+                            <Trash2 size={14} />
+                          </Button>
+                        ))}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {assets.length < total && (
+            <Button disabled={loadingMore} onClick={() => void showMore()}>
+              {loadingMore ? 'Loading…' : 'Show more'}
+            </Button>
+          )}
+        </div>
+      </Modal>
+      {previewing && (
+        <FilePreviewDialog
+          title={previewing.fileName}
+          cacheKey={`marketing-asset:${previewing.id}`}
+          load={() => fetchAsset(projectId, previewing.id)}
+          onClose={() => setPreviewing(null)}
+        />
+      )}
+    </>
   )
 }

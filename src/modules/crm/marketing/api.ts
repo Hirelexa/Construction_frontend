@@ -423,10 +423,39 @@ export async function uploadAsset(
   }
 }
 
-export async function downloadAsset(projectId: string, asset: MarketingAsset): Promise<void> {
-  const blob = await authedFetch<Blob>(`/projects/${projectId}/marketing/assets/${asset.id}/file`, {
+/** An asset's bytes, to preview or save. */
+export const fetchAsset = (projectId: string, assetId: string): Promise<Blob> =>
+  authedFetch<Blob>(`/projects/${projectId}/marketing/assets/${assetId}/file`, {
     responseAs: 'blob',
   })
+
+export type SpendFile = { id: string; fileName: string; contentType: string; sizeBytes: number }
+
+/** The invoices and receipts attached to one spend entry. */
+export async function loadSpendFiles(projectId: string, entryId: string): Promise<SpendFile[]> {
+  const entry = await authedFetch<{
+    attachments: { id: string; file_name: string; content_type: string; size_bytes: number }[]
+  }>(`/projects/${projectId}/marketing/spend/${entryId}`)
+  return entry.attachments.map((a) => ({
+    id: a.id,
+    fileName: a.file_name,
+    contentType: a.content_type,
+    sizeBytes: a.size_bytes,
+  }))
+}
+
+/** One attached file's bytes, to preview or save. */
+export const fetchAttachment = (
+  projectId: string,
+  entryId: string,
+  fileId: string,
+): Promise<Blob> =>
+  authedFetch<Blob>(`/projects/${projectId}/marketing/spend/${entryId}/attachments/${fileId}`, {
+    responseAs: 'blob',
+  })
+
+export async function downloadAsset(projectId: string, asset: MarketingAsset): Promise<void> {
+  const blob = await fetchAsset(projectId, asset.id)
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

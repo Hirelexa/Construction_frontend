@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Archive, ArchiveRestore, Download, ExternalLink, FileText, Plus } from 'lucide-react'
+import { Archive, ArchiveRestore, Download, Eye, ExternalLink, Plus } from 'lucide-react'
 import { ApiError, errorMessage } from '@shared/api/client'
 import {
   ASSET_KINDS,
@@ -22,7 +22,9 @@ import {
   Button,
   Card,
   Checkbox,
+  ChosenFile,
   FileDrop,
+  FilePreviewDialog,
   FormField,
   Input,
   Modal,
@@ -58,6 +60,8 @@ export default function ContentLibrary({ projectId, canEdit }: Props) {
     }
     refresh()
   }
+
+  const [previewing, setPreviewing] = useState<CampaignAsset | null>(null)
 
   const download = async (a: CampaignAsset) => {
     try {
@@ -141,13 +145,22 @@ export default function ContentLibrary({ projectId, canEdit }: Props) {
                     </a>
                   ) : (
                     a.scanStatus === 'clean' && (
-                      <Button
-                        size="sm"
-                        aria-label={`Download ${a.name}`}
-                        onClick={() => void download(a)}
-                      >
-                        <Download size={14} className="mr-2" /> Download
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          aria-label={`Preview ${a.name}`}
+                          onClick={() => setPreviewing(a)}
+                        >
+                          <Eye size={14} className="mr-2" /> Preview
+                        </Button>
+                        <Button
+                          size="sm"
+                          aria-label={`Download ${a.name}`}
+                          onClick={() => void download(a)}
+                        >
+                          <Download size={14} className="mr-2" /> Download
+                        </Button>
+                      </>
                     )
                   )}
                   {canEdit && (
@@ -170,6 +183,15 @@ export default function ContentLibrary({ projectId, canEdit }: Props) {
             </li>
           ))}
         </ul>
+      )}
+      {previewing && (
+        <FilePreviewDialog
+          title={previewing.fileName ?? previewing.name}
+          subtitle={previewing.name}
+          cacheKey={`campaign-content:${previewing.id}`}
+          load={() => downloadAsset(projectId, previewing.id)}
+          onClose={() => setPreviewing(null)}
+        />
       )}
       {adding && (
         <AddContentModal
@@ -298,9 +320,9 @@ function AddContentModal({
               onFiles={pick}
             />
             {file && (
-              <p className="flex items-center gap-1 text-caption text-foreground-body">
-                <FileText size={14} aria-hidden="true" /> {file.name} · {fileSize(file.size)}
-              </p>
+              <ul aria-label="Chosen file" className="mt-1">
+                <ChosenFile file={file} onRemove={() => setFile(null)} />
+              </ul>
             )}
           </div>
         ) : (

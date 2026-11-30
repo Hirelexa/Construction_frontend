@@ -95,13 +95,15 @@ export async function uploadProjectDocuments(
   return failed
 }
 
+/** The file's bytes (it must have passed the virus check), to preview or save. */
+export const fetchProjectDocument = (projectId: string, id: string): Promise<Blob> =>
+  authedFetch<Blob>(`/projects/${projectId}/documents/${id}/download`, { responseAs: 'blob' })
+
 export async function downloadProjectDocument(
   projectId: string,
   doc: Pick<LiveDocument, 'id' | 'fileName'>,
 ): Promise<void> {
-  const blob = await authedFetch<Blob>(`/projects/${projectId}/documents/${doc.id}/download`, {
-    responseAs: 'blob',
-  })
+  const blob = await fetchProjectDocument(projectId, doc.id)
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

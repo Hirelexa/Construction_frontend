@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   Button,
+  ChosenFile,
   Drawer,
   FileDrop,
   FormField,
@@ -145,7 +146,7 @@ export function AddSpendDrawer({
         <FileDrop
           multiple={false}
           accept="application/pdf,image/png,image/jpeg"
-          label={file ? file.name : 'Attach invoice or receipt'}
+          label="Attach invoice or receipt"
           hint="PDF, PNG or JPEG, up to 5 MB"
           onFiles={([picked]) => {
             const why = fileProblem(picked)
@@ -153,6 +154,17 @@ export function AddSpendDrawer({
             setFile(why ? null : picked)
           }}
         />
+        {file && (
+          <ul aria-label="Chosen file">
+            <ChosenFile
+              file={file}
+              onRemove={() => {
+                setFile(null)
+                setFileError(null)
+              }}
+            />
+          </ul>
+        )}
         {fileError && (
           <p role="alert" className="text-caption text-danger">
             {fileError}
