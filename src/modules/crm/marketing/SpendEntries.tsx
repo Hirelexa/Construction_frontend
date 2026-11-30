@@ -44,10 +44,18 @@ export default function SpendEntries({ rows, loading, canVoid, onVoid, showSourc
             )}
           </div>
           <div className="text-right">
-            <div className={cn('text-subheading', s.voided && 'line-through')}>{inr(s.amount)}</div>
-            <div className="flex items-center justify-end gap-1 text-caption text-foreground-muted">
-              {s.files > 0 && <Paperclip size={11} aria-label={`${s.files} files`} />}
-              {s.voided ? 'Voided' : ORIGIN_LABEL[s.origin]}
+            <div className={cn('text-subheading font-semibold', s.voided && 'line-through')}>{inr(s.amount)}</div>
+            <div className="mt-0.5 flex items-center justify-end gap-1.5 text-caption text-foreground-muted">
+              {s.files > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded bg-pale px-1.5 py-0.5 text-[11px] font-medium text-brand">
+                  <Paperclip size={11} aria-label={`${s.files} files`} />
+                  Receipt ({s.files})
+                </span>
+              ) : (
+                <span className="text-[11px] text-foreground-muted">No receipt</span>
+              )}
+              <span>·</span>
+              <span>{s.voided ? 'Voided' : ORIGIN_LABEL[s.origin]}</span>
             </div>
             {canVoid && !s.voided && (
               <button type="button" className="text-caption text-brand" onClick={() => onVoid(s)}>
