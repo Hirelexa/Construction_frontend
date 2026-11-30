@@ -6,6 +6,7 @@
  */
 import { createLeadSource, createSubSource } from '@shared/api/leadSources'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { isRemote, openFile, saveFile, type FileSource } from '@shared/utils/fileSource'
 
 type ApiMetrics = {
   leads: number
@@ -423,6 +424,12 @@ export async function uploadAsset(
   }
 }
 
+/** The asset to preview or save: a short-lived direct link, or its bytes if it has no link. */
+export const openAsset = (projectId: string, assetId: string): Promise<FileSource> =>
+  openFile(`/projects/${projectId}/marketing/assets/${assetId}/link`, () =>
+    fetchAsset(projectId, assetId),
+  )
+
 /** An asset's bytes, to preview or save. */
 export const fetchAsset = (projectId: string, assetId: string): Promise<Blob> =>
   authedFetch<Blob>(`/projects/${projectId}/marketing/assets/${assetId}/file`, {
@@ -455,7 +462,9 @@ export const fetchAttachment = (
   })
 
 export async function downloadAsset(projectId: string, asset: MarketingAsset): Promise<void> {
-  const blob = await fetchAsset(projectId, asset.id)
+  const source = await openAsset(projectId, asset.id)
+  if (isRemote(source)) return saveFile(asset.fileName, source)
+  const blob = source
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

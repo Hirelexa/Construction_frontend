@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Download, Eye, FileText, Image as ImageIcon, Trash2 } from 'lucide-react'
 import { Badge, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
-import { downloadBlob } from '@shared/utils/download'
+import { saveFile } from '@shared/utils/fileSource'
 import { fmtDayYear } from '@shared/utils/format'
-import { deleteMedia, fetchMedia, fileSize, isImage, type Media } from './mediaApi'
+import { deleteMedia, fileSize, isImage, openMedia, type Media } from './mediaApi'
 import { MediaViewer } from './MediaParts'
 
 /**
@@ -34,7 +34,7 @@ export default function MediaFiles({
   }
   const save = async (m: Media) => {
     try {
-      downloadBlob(m.fileName, await fetchMedia(projectId, m.id))
+      saveFile(m.fileName, await openMedia(projectId, m.id))
     } catch (error) {
       toast(errorMessage(error))
     }

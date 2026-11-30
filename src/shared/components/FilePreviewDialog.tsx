@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { errorMessage } from '../api/client'
 import { useAsync } from '../api/useAsync'
-import { downloadBlob } from '../utils/download'
+import { saveFile, type FileSource } from '../utils/fileSource'
 import Button from './Button'
 import { FilePreview } from './FilePreview'
 import { Modal } from './Modal'
@@ -23,7 +23,7 @@ export default function FilePreviewDialog({
   title: string
   subtitle?: string
   cacheKey: string
-  load: () => Promise<Blob>
+  load: () => Promise<FileSource>
   onClose: () => void
 }) {
   const file = useAsync(`file-preview:${cacheKey}`, load)
@@ -45,7 +45,7 @@ export default function FilePreviewDialog({
       title={title}
       subtitle={subtitle}
       onClose={onClose}
-      footer={<>{ready && <Button onClick={() => downloadBlob(title, ready)}>Download</Button>}</>}
+      footer={<>{ready && <Button onClick={() => saveFile(title, ready)}>Download</Button>}</>}
     >
       {file.error ? (
         <p role="alert" className="text-caption text-danger">
@@ -55,7 +55,7 @@ export default function FilePreviewDialog({
         <FilePreview
           file={ready}
           name={title}
-          fallback={<Button onClick={() => downloadBlob(title, ready)}>Download it instead</Button>}
+          fallback={<Button onClick={() => saveFile(title, ready)}>Download it instead</Button>}
         />
       ) : (
         <p role="status" className="text-body text-foreground-muted">

@@ -11,7 +11,7 @@ import {
 import { errorMessage } from '@shared/api/client'
 import {
   downloadAsset,
-  fetchAsset,
+  openAsset,
   fileProblem,
   loadAssets,
   removeAsset,
@@ -314,7 +314,7 @@ export default function AssetsLibrary({
         <FilePreviewDialog
           title={previewing.fileName}
           cacheKey={`marketing-asset:${previewing.id}`}
-          load={() => fetchAsset(projectId, previewing.id)}
+          load={() => openAsset(projectId, previewing.id)}
           onClose={() => setPreviewing(null)}
         />
       )}

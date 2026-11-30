@@ -33,10 +33,16 @@ const PDF = media({
 const PENDING = media({ id: 'm3', fileName: 'new-plan.png', scan: 'pending' })
 
 const P = '/projects/pid/inventory-media'
+const NO_LINK = {
+  body: { url: null, download_url: null, content_type: 'image/png', file_name: 'x' },
+}
 const files = () =>
   mockApi({
     [`${P}/m1/download`]: { body: 'png', headers: { 'Content-Type': 'image/png' } },
     [`${P}/m2/download`]: { body: 'pdf', headers: { 'Content-Type': 'application/pdf' } },
+    // Storage without links (or a sensitive file): the server answers "no link", so it is streamed.
+    [`${P}/m1/link`]: NO_LINK,
+    [`${P}/m2/link`]: NO_LINK,
   })
 
 beforeEach(() => {

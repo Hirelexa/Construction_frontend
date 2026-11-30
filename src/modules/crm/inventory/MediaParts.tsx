@@ -18,7 +18,7 @@ import {
   DESCRIPTION_MAX,
   KIND_LABEL,
   MEDIA_MAX_COUNT,
-  fetchMedia,
+  openMedia,
   mediaProblem,
   uploadMedia,
   type Media,
@@ -44,7 +44,7 @@ export function MediaViewer({
   )
   const current = items[at]
   const blob = useAsync(`media-file:${current?.id ?? ''}`, () =>
-    current ? fetchMedia(projectId, current.id) : Promise.resolve(null),
+    current ? openMedia(projectId, current.id) : Promise.resolve(null),
   )
   const step = (by: number) => setId(items[(at + by + items.length) % items.length]!.id)
   if (!current) return null

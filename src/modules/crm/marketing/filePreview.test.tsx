@@ -152,6 +152,9 @@ describe('marketing assets library', () => {
     mockApi({
       [`${M}/assets?offset=0&limit=50&source_id=s1`]: { body: { items: [ASSET], total: 1 } },
       [`${M}/assets/a1/file`]: { body: 'png', headers: { 'Content-Type': 'image/png' } },
+      [`${M}/assets/a1/link`]: {
+        body: { url: null, download_url: null, content_type: 'image/png', file_name: 'x' },
+      },
     })
     inApp(
       <AssetsLibrary

@@ -18,7 +18,7 @@ import { DOCUMENT_TYPES } from '../constants'
 import {
   deleteProjectDocumentApi,
   downloadProjectDocument,
-  fetchProjectDocument,
+  openProjectDocument,
   listProjectDocuments,
   type LiveDocument,
 } from '../documentsApi'
@@ -215,7 +215,7 @@ export default function DocumentsPage() {
           title={previewing.fileName}
           subtitle={previewing.type}
           cacheKey={`sales-document:${previewing.id}`}
-          load={() => fetchProjectDocument(projectId, previewing.id)}
+          load={() => openProjectDocument(projectId, previewing.id)}
           onClose={() => setPreviewing(null)}
         />
       )}

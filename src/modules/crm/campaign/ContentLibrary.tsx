@@ -7,7 +7,7 @@ import {
   addAssetLink,
   assetKindId,
   assetKindLabel,
-  downloadAsset,
+  openCampaignAsset,
   fileProblem,
   fileSize,
   listAssets,
@@ -32,7 +32,7 @@ import {
   Select,
   useToast,
 } from '@shared/components'
-import { downloadBlob } from '@shared/utils/download'
+import { saveFile } from '@shared/utils/fileSource'
 import { fmtDay } from '@shared/utils/format'
 
 type Props = { projectId: string; canEdit: boolean }
@@ -65,7 +65,7 @@ export default function ContentLibrary({ projectId, canEdit }: Props) {
 
   const download = async (a: CampaignAsset) => {
     try {
-      downloadBlob(a.fileName ?? a.name, await downloadAsset(projectId, a.id))
+      saveFile(a.fileName ?? a.name, await openCampaignAsset(projectId, a.id))
     } catch (e) {
       toast(errorMessage(e))
     }
@@ -189,7 +189,7 @@ export default function ContentLibrary({ projectId, canEdit }: Props) {
           title={previewing.fileName ?? previewing.name}
           subtitle={previewing.name}
           cacheKey={`campaign-content:${previewing.id}`}
-          load={() => downloadAsset(projectId, previewing.id)}
+          load={() => openCampaignAsset(projectId, previewing.id)}
           onClose={() => setPreviewing(null)}
         />
       )}

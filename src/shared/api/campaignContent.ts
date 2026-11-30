@@ -5,6 +5,7 @@
  * at once.
  */
 import { authedFetch } from '../auth/authedFetch'
+import { openFile, type FileSource } from '../utils/fileSource'
 import type { ConsentStatus, OutreachChannel, TemplateApproval } from './outreach'
 
 // --- content library ----------------------------------------------------------------------------
@@ -131,6 +132,10 @@ export async function updateAsset(
     }),
   )
 }
+
+/** The file to preview or save: a short-lived direct link, or its bytes if it has no link. */
+export const openCampaignAsset = (projectId: string, assetId: string): Promise<FileSource> =>
+  openFile(`${assetsPath(projectId)}/${assetId}/link`, () => downloadAsset(projectId, assetId))
 
 export async function downloadAsset(projectId: string, assetId: string): Promise<Blob> {
   return authedFetch<Blob>(`${assetsPath(projectId)}/${assetId}/file`, {

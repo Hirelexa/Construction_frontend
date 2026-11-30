@@ -77,8 +77,9 @@ export function stockByType(units: readonly StockUnit[]): StockByType[] {
     }
     rows.set(u.typeId, row)
   }
-  return [...rows.values()].sort((a, b) =>
-    a.type.localeCompare(b.type, undefined, { numeric: true }) || a.id.localeCompare(b.id),
+  return [...rows.values()].sort(
+    (a, b) =>
+      a.type.localeCompare(b.type, undefined, { numeric: true }) || a.id.localeCompare(b.id),
   )
 }
 
