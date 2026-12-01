@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Columns3, Download, Search, Tag } from 'lucide-react'
+import { Columns3, Download, Search, Tag, Upload } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -23,6 +23,7 @@ import type { UnitStatus } from '@shared/data/types'
 import { downloadBlob } from '@shared/utils/download'
 import { inr } from '@shared/utils/format'
 import { OptionSelect } from '../owners/controls'
+import ImportFlatsModal from './ImportFlatsModal'
 import {
   bulkLabels,
   exportFlats,
@@ -131,6 +132,7 @@ export default function InventoryListPage({ projectId }: { projectId: string }) 
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [editing, setEditing] = useState<FlatRow | null>(null)
   const [labelling, setLabelling] = useState<'add' | 'remove' | null>(null)
+  const [importing, setImporting] = useState(false)
   const [exporting, setExporting] = useState(false)
 
   const structure = useAsync(`structure:${projectId}`, () => loadStructure(projectId))
@@ -199,6 +201,11 @@ export default function InventoryListPage({ projectId }: { projectId: string }) 
         subtitle="Access and manage all inventory"
         actions={
           <>
+            {canManage && (
+              <Button onClick={() => setImporting(true)}>
+                <Upload size={14} className="mr-2" /> Import
+              </Button>
+            )}
             <Button disabled={exporting} onClick={() => void exportFile()}>
               <Download size={14} className="mr-2" /> Export
             </Button>
@@ -479,6 +486,13 @@ export default function InventoryListPage({ projectId }: { projectId: string }) 
         </Card>
       )}
 
+      {importing && (
+        <ImportFlatsModal
+          projectId={projectId}
+          onClose={() => setImporting(false)}
+          onImported={refresh}
+        />
+      )}
       <DetailsModal
         flat={editing}
         projectId={projectId}
@@ -610,6 +624,7 @@ function DetailsForm({
   const [ready, setReady] = useState(flat.ready_to_move_in)
   const [corpus, setCorpus] = useState(flat.corpus_fund ?? '')
   const [maintenance, setMaintenance] = useState(flat.maintenance_deposit ?? '')
+  const [allocation, setAllocation] = useState<string>(flat.allocation ?? '')
   // The area statement the Agreement of Sale prints.
   const [areas, setAreas] = useState({
     balcony_area: flat.balcony_area ?? '',
@@ -639,6 +654,7 @@ function DetailsForm({
         ready_to_move_in: ready,
         corpus_fund: orNull(corpus),
         maintenance_deposit: orNull(maintenance),
+        allocation: allocation === '' ? null : (allocation as 'landowner' | 'developer'),
         balcony_area: orNull(areas.balcony_area),
         walls_area: orNull(areas.walls_area),
         common_area: orNull(areas.common_area),
@@ -703,6 +719,18 @@ function DetailsForm({
               value={maintenance}
               onChange={(e) => setMaintenance(e.target.value)}
             />
+          </FormField>
+          <FormField label="Owner share">
+            <select
+              aria-label="Owner share"
+              className="h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input"
+              value={allocation}
+              onChange={(e) => setAllocation(e.target.value)}
+            >
+              <option value="">Not set</option>
+              <option value="landowner">Landowners' share</option>
+              <option value="developer">Developer's share</option>
+            </select>
           </FormField>
           {AREA_FIELDS.map(([key, label]) => (
             <FormField key={key} label={label}>
