@@ -14,7 +14,7 @@ import {
 import { useCan } from '@shared/auth/useCan'
 import { UNIT_STATUS_LABEL } from '@shared/data/selectors'
 import type { UnitStatus } from '@shared/data/types'
-import { fmtDayTime, inr, toLocalMinute } from '@shared/utils/format'
+import { fmtDayTime, inr, toLocalMinute, towerLabel } from '@shared/utils/format'
 import { cn } from '@shared/utils/cn'
 import {
   cancelBookingOfUnit,
@@ -131,7 +131,7 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
           <div className="text-eyebrow uppercase text-foreground-muted">Selected flat</div>
           <h2 className="text-[24px] leading-[30px] font-semibold">{unit.number}</h2>
           <p className="text-body text-foreground-muted">
-            {unit.type} · tower {towerName} · floor {unit.floor} · {unit.facing.toLowerCase()}{' '}
+            {unit.type} · {towerLabel(towerName)} · floor {unit.floor} · {unit.facing.toLowerCase()}{' '}
             facing
           </p>
         </div>

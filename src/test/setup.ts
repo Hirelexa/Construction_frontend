@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { cleanup, configure } from '@testing-library/react'
+import { forgetProjectsRequest } from '../shared/api/projects'
+import { clearAsyncCache } from '../shared/api/useAsync'
 import { endSession, startSession } from '../shared/auth/session'
 import { setProjects } from '../shared/project/project'
 
@@ -38,4 +40,7 @@ afterEach(() => {
   cleanup()
   endSession()
   vi.unstubAllGlobals()
+  // Every test answers requests with its own mocks: nothing loaded in one may reach the next.
+  clearAsyncCache()
+  forgetProjectsRequest()
 })

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SkyUnit, UnitStatus } from './dashboardApi'
 import { cn } from '@shared/utils/cn'
-import { inr } from '@shared/utils/format'
+import { inr, towerLabel } from '@shared/utils/format'
 import { ChartTooltip, useChartHover } from '@shared/components'
 import { STATUS_FILL, STATUS_ORDER, UNIT_STATUS_LABEL } from './chartColors'
 
@@ -340,7 +340,7 @@ export function Skyline({
                 fill="var(--color-navy-ink)"
                 fillOpacity={up ? 1 : 0.85}
               >
-                Tower {t}
+                {towerLabel(t)}
                 <tspan fontWeight="400" fillOpacity="0.65">
                   {' '}
                   · {open} open

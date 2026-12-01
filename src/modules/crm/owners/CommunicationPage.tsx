@@ -23,7 +23,7 @@ import {
 import { useCan } from '@shared/auth/useCan'
 import { cn } from '@shared/utils/cn'
 import { downloadBlob } from '@shared/utils/download'
-import { fmtDayYear } from '@shared/utils/format'
+import { fmtDayYear, towerLabel } from '@shared/utils/format'
 import {
   errorMessage,
   exportCommunications,
@@ -378,7 +378,7 @@ export default function CommunicationPage({ projectId }: { projectId: string }) 
                     <td className="px-3 py-3 font-semibold">
                       {c.unit_number}
                       <span className="ml-2 text-caption font-normal text-foreground-muted">
-                        Tower {c.tower}
+                        {towerLabel(c.tower)}
                       </span>
                     </td>
                     <td className="px-3 py-3">{c.owner_name}</td>

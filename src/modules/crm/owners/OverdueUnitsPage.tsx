@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { Search } from 'lucide-react'
 import { Button, Card, EmptyState, PageHeader } from '@shared/components'
 import { cn } from '@shared/utils/cn'
-import { fmtDayYear, inr } from '@shared/utils/format'
+import { fmtDayYear, inr, towerLabel } from '@shared/utils/format'
 import { listDues, money, type DuesKind } from './api'
 import { LoadError, Loading, OptionSelect } from './controls'
 import { useDebounced, useLoad, useTowers } from './hooks'
@@ -134,7 +134,7 @@ export default function OverdueUnitsPage({ projectId }: { projectId: string }) {
                     <td className="px-3 py-3 font-semibold">
                       {r.unit_number}
                       <span className="ml-2 text-caption font-normal text-foreground-muted">
-                        Tower {r.tower}
+                        {towerLabel(r.tower)}
                       </span>
                     </td>
                     <td className="px-3 py-3">{r.owner_name}</td>

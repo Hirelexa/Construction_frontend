@@ -431,10 +431,12 @@ describe('Marketing page', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('says so when the project does not exist in the backend', async () => {
+  it('sends you to setup when the organization has no project', async () => {
     mockApi({ [PROJECTS]: { body: { items: [], total: 0, limit: 100, offset: 0 } } })
     renderAt('/marketing')
-    expect(await screen.findByText(/is not set up in the backend yet/)).toBeInTheDocument()
+    // With no project at all the app goes to setup rather than showing an empty page.
+    await waitFor(() => expect(window.location.pathname).toBe('/setup'))
+    expect(await screen.findByRole('heading', { name: /set up your project/i })).toBeInTheDocument()
   })
 
   it('shows the server message when loading fails', async () => {

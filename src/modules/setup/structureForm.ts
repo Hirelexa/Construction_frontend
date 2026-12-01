@@ -5,6 +5,7 @@
  */
 import { ApiError, errorMessage } from '@shared/api/client'
 import { LIMITS, type GenerateTower } from './setupApi'
+import { towerLabel } from '@shared/utils/format'
 
 /** One row of the form. Every field is what the person typed; `key` only identifies the row. */
 export type TowerRow = {
@@ -128,7 +129,7 @@ export function validateRows(
     if (!name) e.name = 'Give the tower a name, for example A.'
     else if (name.length > LIMITS.nameLength)
       e.name = `Use at most ${LIMITS.nameLength} characters.`
-    else if (existing.has(name.toLowerCase())) e.name = `Tower ${name} already exists.`
+    else if (existing.has(name.toLowerCase())) e.name = `${towerLabel(name)} already exists.`
     else if ((seen.get(name.toLowerCase()) ?? 0) > 1) e.name = 'Two towers cannot share a name.'
 
     const floors = wholeNumber(r.floors)

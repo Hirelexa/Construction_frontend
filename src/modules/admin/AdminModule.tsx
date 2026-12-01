@@ -78,20 +78,24 @@ export default function AdminModule() {
   return (
     <ToastProvider>
       <div className="min-h-screen bg-canvas font-sans">
-        <header className="sticky top-0 z-30 flex h-[58px] items-center gap-3 border-b border-line bg-surface px-3 sm:px-4">
-          <CompanyMark />
-          <Link
-            to="/dashboard"
-            className="ml-auto flex items-center gap-1 text-caption font-medium text-foreground-body"
-          >
-            <ArrowLeft size={14} /> Back to app
-          </Link>
+        {/* Same frame as the app header (ProjectShell): width, side padding and height, so the
+            logo sits in exactly the same place on both. */}
+        <header className="sticky top-0 z-30 border-b border-line bg-surface">
+          <div className="mx-auto flex min-h-[68px] max-w-[1600px] lg:min-h-[74px] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+            <CompanyMark />
+            <Link
+              to="/dashboard"
+              className="ml-auto flex items-center gap-1 text-caption font-medium text-foreground-body"
+            >
+              <ArrowLeft size={14} /> Back to app
+            </Link>
+          </div>
         </header>
 
         <div className="flex flex-col lg:flex-row">
           <nav
             aria-label="Admin sections"
-            className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface p-3 lg:min-h-[calc(100vh-58px)] lg:w-[220px] lg:flex-col lg:border-r lg:border-b-0"
+            className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface p-3 lg:min-h-[calc(100vh-75px)] lg:w-[220px] lg:flex-col lg:border-r lg:border-b-0"
           >
             {sections.map(([label, to, Icon]) => (
               <NavLink

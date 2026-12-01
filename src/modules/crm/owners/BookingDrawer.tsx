@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { Badge, Drawer } from '@shared/components'
-import { fmtDayYear, inr } from '@shared/utils/format'
+import { fmtDayYear, inr, towerLabel } from '@shared/utils/format'
 import { getBookingDetail, money } from './api'
 import BuyersSection from './BuyersSection'
 import ContractsSection from './ContractsSection'
@@ -60,7 +60,7 @@ export default function BookingDrawer({ projectId, bookingId, onClose, onChanged
       open
       onClose={onClose}
       title={`Booking ${ref} · ${b.buyer_name}`}
-      subtitle={`${b.unit.number} · ${b.unit.unit_type} · Tower ${b.unit.tower} · floor ${b.unit.floor}`}
+      subtitle={`${b.unit.number} · ${b.unit.unit_type} · ${towerLabel(b.unit.tower)} · floor ${b.unit.floor}`}
       className="max-w-[560px]"
     >
       <div className="flex flex-col gap-5">

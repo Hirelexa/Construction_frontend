@@ -3,7 +3,7 @@ import { ChevronDown, Search } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useSession } from '../auth/session'
 import { MenuItem, Popover } from '../components'
-import { setProject, useProject, useProjects } from '../project/project'
+import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
 import { railItems } from './navigation'
@@ -29,6 +29,8 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const { pathname } = useLocation()
   const project = useProject()
   const projects = useProjects()
+  // Nothing to name yet: the server's list has not arrived and no project was remembered.
+  const pending = !useProjectsLoaded() && !project.id
   useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
   const held = useSession()?.permissions
@@ -63,15 +65,28 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                   onClick={toggle}
                   className="flex cursor-pointer items-center gap-2 rounded-full bg-white/70 py-1 pr-3 pl-1 text-left ring-1 ring-line transition-colors hover:bg-white"
                 >
-                  <span className="flex h-[28px] w-[28px] items-center justify-center rounded-full bg-brand-dark text-tag text-white">
-                    {project.name.slice(0, 2).toUpperCase()}
-                  </span>
-                  <span className="hidden sm:block">
-                    <span className="block text-subheading leading-[16px]">{project.name}</span>
-                    <span className="hidden text-tag font-normal text-foreground-muted xl:block">
-                      {project.subtitle}
-                    </span>
-                  </span>
+                  {pending ? (
+                    // The list is on its way and this browser has no project to show yet: a
+                    // placeholder of the same size, never a misleading "No project".
+                    <>
+                      <span className="h-[28px] w-[28px] animate-pulse rounded-full bg-line" />
+                      <span className="hidden sm:block">
+                        <span className="block h-[12px] w-[88px] animate-pulse rounded bg-line" />
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex h-[28px] w-[28px] items-center justify-center rounded-full bg-brand-dark text-tag text-white">
+                        {project.name.slice(0, 2).toUpperCase()}
+                      </span>
+                      <span className="hidden sm:block">
+                        <span className="block text-subheading leading-[16px]">{project.name}</span>
+                        <span className="hidden text-tag font-normal text-foreground-muted xl:block">
+                          {project.subtitle}
+                        </span>
+                      </span>
+                    </>
+                  )}
                   <ChevronDown size={14} className="text-foreground-muted" />
                 </button>
               )}

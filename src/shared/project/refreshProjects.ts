@@ -1,4 +1,4 @@
-import { allPages } from '../api/projects'
+import { listProjects } from '../api/projects'
 import { setProjects } from './project'
 
 type ApiProject = { id: string; name: string; city?: string | null; code?: string; status?: string }
@@ -9,7 +9,7 @@ type ApiProject = { id: string; name: string; city?: string | null; code?: strin
  * (the switcher then keeps what it had).
  */
 export async function refreshProjects(): Promise<void> {
-  const items = await allPages<ApiProject>('/projects', 100)
+  const items = await listProjects<ApiProject>()
   setProjects(
     items
       .filter((p) => p.status !== 'archived')
