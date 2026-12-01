@@ -388,6 +388,44 @@ export default function CashFlowPage() {
             </Card>
 
             <Card>
+              <div className="text-eyebrow uppercase text-foreground-muted">Inflow by source</div>
+              <h2 className="text-heading">Where the money came from</h2>
+              <StackedBar
+                className="mt-4"
+                segments={c.bySource.map((r, i) => ({
+                  value: r.amount,
+                  className: HEAD_COLOR[i % HEAD_COLOR.length],
+                  label: r.head,
+                }))}
+              />
+              <ul aria-label="Inflow by source" className="mt-4 flex flex-col gap-2">
+                {c.bySource.map((r, i) => (
+                  <li
+                    key={r.head}
+                    className="grid grid-cols-[12px_1fr_44px_80px] items-center gap-2 text-body"
+                  >
+                    <span
+                      className={`h-[9px] w-[9px] rounded-full ${HEAD_COLOR[i % HEAD_COLOR.length]}`}
+                    />
+                    <span>{r.head}</span>
+                    <span className="text-right text-foreground-muted">
+                      {pct(r.amount, c.inflow)}%
+                    </span>
+                    <span className="text-right font-semibold">{inrShort(r.amount)}</span>
+                  </li>
+                ))}
+                {c.bySource.length === 0 && (
+                  <li className="text-body text-foreground-muted">No money received yet.</li>
+                )}
+              </ul>
+              <hr className="my-3 border-line" />
+              <div className="flex justify-between text-subheading">
+                <span>Total in</span>
+                <span>{inrShort(c.inflow)}</span>
+              </div>
+            </Card>
+
+            <Card>
               <div className="text-eyebrow uppercase text-foreground-muted">Outflow by head</div>
               <h2 className="text-heading">Where the money went</h2>
               <StackedBar
