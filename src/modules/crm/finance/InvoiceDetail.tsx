@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Ban, Download, Plus, Send } from 'lucide-react'
+import { Ban, Download, FileText, Plus, Send } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -18,7 +18,8 @@ import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
 import logo from '../../../assets/bonsai-logo.png'
 import { cn } from '@shared/utils/cn'
 import { fmtDay, fmtDayYear, inr } from '@shared/utils/format'
-import { loadInvoice, sendReminder, voidInvoice } from './api'
+import { downloadBlob } from '@shared/utils/download'
+import { demandLetter, loadInvoice, sendReminder, voidInvoice } from './api'
 import { useFinance } from './useFinance'
 import { RECON_LABEL, RECON_TONE, STATUS_LABEL, STATUS_TONE } from './status'
 
@@ -101,6 +102,20 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
       const r = await sendReminder(projectId, v.id)
       return r.changed > 0 ? `Reminder logged for ${v.buyer}` : 'No reminder was needed'
     })
+  const letter = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      downloadBlob(
+        `Demand letter ${v.number.replace(/\//g, '-')}.pdf`,
+        await demandLetter(projectId, v.id),
+      )
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   const doVoid = async () => {
     if (await run(async () => (await voidInvoice(projectId, v.id, reason), `${v.number} voided`))) {
       setVoiding(false)
@@ -119,6 +134,11 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
         {canInvoice && live && v.received === 0 && (
           <Button disabled={busy} onClick={() => setVoiding(true)}>
             <Ban size={13} className="mr-2" /> Void
+          </Button>
+        )}
+        {live && (
+          <Button disabled={busy} onClick={() => void letter()}>
+            <FileText size={13} className="mr-2" /> Demand letter
           </Button>
         )}
         <Button onClick={() => window.print()}>

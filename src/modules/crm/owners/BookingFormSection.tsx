@@ -12,7 +12,7 @@ import {
   type SalesBooking,
   type Signatory,
 } from './api'
-import { SIGNATORIES } from './bookingForm'
+import { AOS_SHARE, SIGNATORIES } from './bookingForm'
 import { useLoad } from './hooks'
 
 /** Signing and cancelling a booking are booking-manager actions on the server. */
@@ -25,6 +25,9 @@ type Props = {
   aosOverdue: boolean
   /** Whether the booking has a second applicant (Applicant 2 signs only then). */
   twoApplicants: boolean
+  /** Money received so far, and the agreement value: the AOS is given once 20% is received. */
+  paid: number
+  agreementValue: number
   onChanged: () => void
 }
 
@@ -38,6 +41,8 @@ export default function BookingFormSection({
   bookingId,
   aosOverdue,
   twoApplicants,
+  paid,
+  agreementValue,
   onChanged,
 }: Props) {
   const { state, set } = useLoad(
@@ -50,6 +55,8 @@ export default function BookingFormSection({
       booking={state.data}
       aosOverdue={aosOverdue}
       twoApplicants={twoApplicants}
+      paid={paid}
+      needed={Math.round(agreementValue * AOS_SHARE * 100) / 100}
       onSaved={(next) => {
         set(next)
         // A signature changes only this section; a cancel changes the booking everywhere.
@@ -64,12 +71,16 @@ function FormSection({
   booking: b,
   aosOverdue,
   twoApplicants,
+  paid,
+  needed,
   onSaved,
 }: {
   projectId: string
   booking: SalesBooking
   aosOverdue: boolean
   twoApplicants: boolean
+  paid: number
+  needed: number
   onSaved: (next: SalesBooking) => void
 }) {
   const canManage = useCan(MANAGE)
@@ -146,6 +157,21 @@ function FormSection({
           <dt className="text-caption text-foreground-muted">AOS due by</dt>
           <dd className="text-subheading">{b.aos_due_on ? fmtDayYear(b.aos_due_on) : '—'}</dd>
         </div>
+        {live && (
+          <div className="col-span-2">
+            <dt className="text-caption text-foreground-muted">
+              Received towards the AOS (20% is needed before it is given)
+            </dt>
+            <dd className="text-subheading">
+              {inr(paid)} of {inr(needed)}{' '}
+              {paid >= needed ? (
+                <Badge tone="success">Ready for the AOS</Badge>
+              ) : (
+                <Badge tone="warning">{inr(needed - paid)} to go</Badge>
+              )}
+            </dd>
+          </div>
+        )}
         <div>
           <dt className="text-caption text-foreground-muted">Car parking</dt>
           <dd className="text-subheading">{parkingLabel(b)}</dd>

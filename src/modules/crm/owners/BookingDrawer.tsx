@@ -109,6 +109,8 @@ export default function BookingDrawer({ projectId, bookingId, onClose, onChanged
           projectId={projectId}
           bookingId={b.id}
           aosOverdue={Boolean(b.aos_overdue)}
+          paid={money(b.amount_paid) ?? 0}
+          agreementValue={money(b.agreement_value) ?? 0}
           twoApplicants={parties.length > 1}
           onChanged={changed}
         />

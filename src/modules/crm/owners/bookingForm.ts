@@ -79,6 +79,7 @@ export type Applicant = {
   dob: string
   relation: string
   relativeName: string
+  occupation: string
   pan: string
   aadhaar: string
   mobile: string
@@ -110,6 +111,8 @@ export type BookingForm = {
   unitCost: string
   parking: string
   parkingLevel: string
+  /** The bay's size for the Agreement of Sale, for example "9 x 18 ft". */
+  parkingSize: string
   slots: string
   parkingAmount: string
   gstRate: string
@@ -134,6 +137,7 @@ export const emptyApplicant = (): Applicant => ({
   dob: '',
   relation: '',
   relativeName: '',
+  occupation: '',
   pan: '',
   aadhaar: '',
   mobile: '',
@@ -159,6 +163,7 @@ export const emptyForm = (projectId: string): BookingForm => ({
   unitCost: '',
   parking: PARKING_TYPES[0],
   parkingLevel: PARKING_LEVELS[0],
+  parkingSize: '',
   slots: '1',
   parkingAmount: '',
   gstRate: DEFAULT_GST,
@@ -280,6 +285,7 @@ function applicantBody(a: Applicant): ApplicantBody {
     salutation: text(a.salutation),
     relation_type: RELATION_WIRE[a.relation],
     relative_name: text(a.relativeName),
+    occupation: text(a.occupation),
     date_of_birth: text(a.dob),
     pan: text(a.pan.toUpperCase()),
     // Only the last four digits ever leave the form.
@@ -316,6 +322,7 @@ export function bookingRequest(f: BookingForm, can: Abilities = ALL_ABILITIES): 
       level: (PARKING_LEVELS as readonly string[]).includes(f.parkingLevel)
         ? (f.parkingLevel as ParkingLevel)
         : PARKING_LEVELS[0],
+      ...(f.parkingSize.trim() ? { size: f.parkingSize.trim().slice(0, 40) } : {}),
       slots: Number(f.slots) || 1,
       amount: wire(c.parking),
     }

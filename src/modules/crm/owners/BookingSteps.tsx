@@ -283,6 +283,13 @@ function ApplicantFields({ title, applicant: a, prefix, errors, onChange }: Appl
           />
         </FormField>
       </div>
+      <FormField label="Occupation">
+        <Input
+          value={a.occupation}
+          maxLength={100}
+          onChange={(e) => onChange({ occupation: e.target.value })}
+        />
+      </FormField>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <FormField label="PAN" required={!a.customerId} error={err('pan')}>
           <Input
@@ -643,6 +650,15 @@ export function CostStep({
             error={errors.parkingAmount}
           />
         </div>
+        {!noParking && (
+          <FormField label="Bay size (for the AOS, e.g. 9 x 18 ft)">
+            <Input
+              value={form.parkingSize}
+              maxLength={40}
+              onChange={(e) => patch({ parkingSize: e.target.value })}
+            />
+          </FormField>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FormField label="GST rate (%)" error={errors.gstRate}>
             <Input

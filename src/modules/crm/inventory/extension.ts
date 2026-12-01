@@ -41,6 +41,11 @@ export type FlatRow = {
   ready_to_move_in: boolean
   corpus_fund: string | null
   maintenance_deposit: string | null
+  /** The Agreement of Sale's area statement (sq ft) and undivided land share (sq yds). */
+  balcony_area?: string | null
+  walls_area?: string | null
+  common_area?: string | null
+  land_share?: string | null
   north: string | null
   south: string | null
   east: string | null
@@ -102,6 +107,10 @@ export type FlatDetailsBody = {
   ready_to_move_in?: boolean
   corpus_fund?: string | null
   maintenance_deposit?: string | null
+  balcony_area?: string | null
+  walls_area?: string | null
+  common_area?: string | null
+  land_share?: string | null
   north?: string | null
   south?: string | null
   east?: string | null

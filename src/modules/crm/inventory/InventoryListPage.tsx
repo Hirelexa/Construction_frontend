@@ -584,6 +584,14 @@ function DetailsModal({
   )
 }
 
+/** The Agreement of Sale's area statement, kept on the flat. */
+const AREA_FIELDS = [
+  ['balcony_area', 'Balcony area (sq ft)'],
+  ['walls_area', 'Walls area (sq ft)'],
+  ['common_area', 'Common area (sq ft)'],
+  ['land_share', 'Undivided land share (sq yds)'],
+] as const
+
 function DetailsForm({
   flat,
   projectId,
@@ -602,6 +610,13 @@ function DetailsForm({
   const [ready, setReady] = useState(flat.ready_to_move_in)
   const [corpus, setCorpus] = useState(flat.corpus_fund ?? '')
   const [maintenance, setMaintenance] = useState(flat.maintenance_deposit ?? '')
+  // The area statement the Agreement of Sale prints.
+  const [areas, setAreas] = useState({
+    balcony_area: flat.balcony_area ?? '',
+    walls_area: flat.walls_area ?? '',
+    common_area: flat.common_area ?? '',
+    land_share: flat.land_share ?? '',
+  })
   const [sides, setSides] = useState({
     north: flat.north ?? '',
     south: flat.south ?? '',
@@ -624,6 +639,10 @@ function DetailsForm({
         ready_to_move_in: ready,
         corpus_fund: orNull(corpus),
         maintenance_deposit: orNull(maintenance),
+        balcony_area: orNull(areas.balcony_area),
+        walls_area: orNull(areas.walls_area),
+        common_area: orNull(areas.common_area),
+        land_share: orNull(areas.land_share),
         north: orNull(sides.north),
         south: orNull(sides.south),
         east: orNull(sides.east),
@@ -642,7 +661,7 @@ function DetailsForm({
     <Modal
       open
       title={`Flat ${flat.number}`}
-      subtitle="Labels, flags, deposits and the dimensions of each side."
+      subtitle="Labels, flags, deposits, the area statement and the dimensions of each side."
       onClose={onClose}
       footer={
         <>
@@ -685,6 +704,16 @@ function DetailsForm({
               onChange={(e) => setMaintenance(e.target.value)}
             />
           </FormField>
+          {AREA_FIELDS.map(([key, label]) => (
+            <FormField key={key} label={label}>
+              <Input
+                aria-label={label}
+                inputMode="decimal"
+                value={areas[key]}
+                onChange={(e) => setAreas({ ...areas, [key]: e.target.value })}
+              />
+            </FormField>
+          ))}
           {(['north', 'south', 'east', 'west'] as const).map((side) => (
             <FormField key={side} label={side[0].toUpperCase() + side.slice(1)}>
               <Input

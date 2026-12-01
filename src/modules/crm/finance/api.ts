@@ -256,6 +256,15 @@ export async function voidInvoice(
   })
 }
 
+/**
+ * The invoice's demand letter in the company's format (a PDF). The server refuses (422) until the
+ * project's collection account is set in the project settings.
+ */
+export const demandLetter = (projectId: string, invoiceId: string) =>
+  authedFetch<Blob>(`${base(projectId)}/invoices/${invoiceId}/demand-letter`, {
+    responseAs: 'blob',
+  })
+
 export async function sendReminder(projectId: string, invoiceId: string): Promise<ActionResult> {
   return authedFetch<ActionResult>(`${base(projectId)}/invoices/actions`, {
     method: 'POST',
@@ -478,6 +487,22 @@ export async function loadPlans(projectId: string): Promise<Plan[]> {
       dueInDays: m.due_in_days,
     })),
   }))
+}
+
+/**
+ * Create a payment plan, or change one (its name, default, on/off and instalments). A booking that
+ * already follows a plan keeps its own copy, so changing a plan never changes a booking's schedule.
+ */
+export async function savePlan(
+  projectId: string,
+  planId: string | null,
+  body: Record<string, unknown>,
+  isActive = true,
+): Promise<void> {
+  await authedFetch(
+    planId ? `${base(projectId)}/payment-plans/${planId}` : `${base(projectId)}/payment-plans`,
+    { method: planId ? 'PATCH' : 'POST', body: planId ? { ...body, is_active: isActive } : body },
+  )
 }
 
 export async function applyPlan(
