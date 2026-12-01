@@ -20,6 +20,8 @@ const SELECT = 'h-[38px] w-full rounded-control border border-line-input bg-surf
 
 type Props = {
   projectId: string
+  /** The project's towers: a plan can be the one a tower follows. */
+  towers: { id: string; name: string }[]
   /** The plan being changed; without it the editor makes a new plan. */
   plan?: Plan
   onSaved: () => void
@@ -31,7 +33,7 @@ type Props = {
  * falls due. For the booking flow: booking amount on booking, the AOS instalment due 15 days after
  * booking, then the construction stages (Schedule D of the Agreement of Sale).
  */
-export default function PlanEditor({ projectId, plan, onSaved, onCancel }: Props) {
+export default function PlanEditor({ projectId, towers, plan, onSaved, onCancel }: Props) {
   const toast = useToast()
   const [draft, setDraft] = useState<PlanDraft>(() => (plan ? fromPlan(plan) : newPlan()))
   const [tried, setTried] = useState(false)
@@ -76,6 +78,21 @@ export default function PlanEditor({ projectId, plan, onSaved, onCancel }: Props
           maxLength={100}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })}
         />
+      </FormField>
+      <FormField label="Tower that follows this plan">
+        <select
+          aria-label="Tower that follows this plan"
+          className={SELECT}
+          value={draft.towerId}
+          onChange={(e) => setDraft({ ...draft, towerId: e.target.value })}
+        >
+          <option value="">Whole project (no one tower)</option>
+          {towers.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
       </FormField>
       <div className="flex flex-wrap gap-4 text-body text-foreground-ink">
         <label className="flex items-center gap-2">
@@ -170,6 +187,18 @@ export default function PlanEditor({ projectId, plan, onSaved, onCancel }: Props
                 onChange={(e) => setRow(i, { dueInDays: e.target.value.replace(/\D/g, '') })}
               />
             </div>
+            {r.trigger === 'on_stage' && (
+              <label className="flex items-center gap-2 text-caption text-foreground-muted">
+                Estimated end date
+                <Input
+                  type="date"
+                  aria-label={`Instalment ${i + 1} estimated end date`}
+                  className="max-w-[180px]"
+                  value={r.expectedOn}
+                  onChange={(e) => setRow(i, { expectedOn: e.target.value })}
+                />
+              </label>
+            )}
           </li>
         ))}
       </ol>

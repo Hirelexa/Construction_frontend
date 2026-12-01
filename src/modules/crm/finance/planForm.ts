@@ -17,21 +17,37 @@ export const TRIGGERS: readonly { id: Trigger; label: string }[] = [
   { id: 'on_stage', label: 'Construction stage' },
 ]
 
-export type Row = { name: string; percent: string; trigger: Trigger; dueInDays: string }
+export type Row = {
+  name: string
+  percent: string
+  trigger: Trigger
+  dueInDays: string
+  /** A construction stage's estimated end date (yyyy-mm-dd), or empty. */
+  expectedOn: string
+}
 
-export type PlanDraft = { name: string; isDefault: boolean; isActive: boolean; rows: Row[] }
+export type PlanDraft = {
+  name: string
+  isDefault: boolean
+  isActive: boolean
+  /** The tower that follows the plan, or empty for a plan of the whole project. */
+  towerId: string
+  rows: Row[]
+}
 
 export const emptyRow = (): Row => ({
   name: '',
   percent: '',
   trigger: 'on_stage',
   dueInDays: '7',
+  expectedOn: '',
 })
 
 export const newPlan = (): PlanDraft => ({
   name: '',
   isDefault: false,
   isActive: true,
+  towerId: '',
   rows: [emptyRow()],
 })
 
@@ -39,11 +55,13 @@ export const fromPlan = (p: Plan): PlanDraft => ({
   name: p.name,
   isDefault: p.isDefault,
   isActive: p.isActive,
+  towerId: p.towerId ?? '',
   rows: p.milestones.map((m) => ({
     name: m.name,
     percent: String(m.percent),
     trigger: (TRIGGERS.some((t) => t.id === m.trigger) ? m.trigger : 'on_stage') as Trigger,
     dueInDays: String(m.dueInDays),
+    expectedOn: m.expectedOn ?? '',
   })),
 })
 
@@ -86,11 +104,13 @@ export function planBody(d: PlanDraft): Record<string, unknown> {
   return {
     name: d.name.trim(),
     is_default: d.isDefault,
+    tower_id: d.towerId || null,
     milestones: d.rows.map((r) => ({
       name: r.name.trim(),
       percent: Number(r.percent).toFixed(2),
       trigger: r.trigger,
       due_in_days: Number(r.dueInDays),
+      expected_on: r.trigger === 'on_stage' && r.expectedOn ? r.expectedOn : null,
     })),
   }
 }
