@@ -3,6 +3,7 @@ import {
   Building2,
   ClipboardList,
   FolderKanban,
+  KeyRound,
   Palette,
   Settings2,
   Users,
@@ -18,6 +19,7 @@ import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
 import ProjectsPage from './ProjectsPage'
 import SiteConfigurationPage from './SiteConfigurationPage'
+import SourcesSettingsPage from './SourcesSettingsPage'
 import UsersPage from './UsersPage'
 
 /** Each section and the permission(s) that open it; the server enforces the same rules. */
@@ -29,6 +31,12 @@ const NAV = [
     '/admin/projects',
     FolderKanban,
     ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
+  ],
+  [
+    'Lead sources & keys',
+    '/admin/sources',
+    KeyRound,
+    ['roles:manage', 'sales:sources', 'marketing:connect'],
   ],
   ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
@@ -113,6 +121,9 @@ export default function AdminModule() {
                 )}
                 {sections.some(([, to]) => to.endsWith('projects')) && (
                   <Route path="projects" element={<ProjectsPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('sources')) && (
+                  <Route path="sources" element={<SourcesSettingsPage />} />
                 )}
                 {sections.some(([, to]) => to.endsWith('users')) && (
                   <Route path="users" element={<UsersPage />} />
