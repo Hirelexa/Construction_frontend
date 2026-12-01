@@ -57,25 +57,33 @@ export default function SpendEntries({
               )}
             </div>
             <div className="text-right">
-              <div className={cn('text-subheading', s.voided && 'line-through')}>
+              <div className={cn('text-subheading font-semibold', s.voided && 'line-through')}>
                 {inr(s.amount)}
               </div>
-              <div className="flex items-center justify-end gap-1 text-caption text-foreground-muted">
-                {s.files > 0 &&
-                  (projectId ? (
+              <div className="mt-0.5 flex items-center justify-end gap-1.5 text-caption text-foreground-muted">
+                {s.files > 0 ? (
+                  projectId ? (
                     <button
                       type="button"
                       aria-label={`View ${s.files} attached ${s.files === 1 ? 'file' : 'files'}`}
                       title="View the invoice or receipt"
-                      className="inline-flex items-center gap-[2px] text-brand"
+                      className="inline-flex items-center gap-1 rounded bg-pale px-1.5 py-0.5 text-[11px] font-medium text-brand"
                       onClick={() => setViewing(s)}
                     >
-                      <Paperclip size={11} aria-hidden="true" /> {s.files}
+                      <Paperclip size={11} aria-hidden="true" />
+                      Receipt ({s.files})
                     </button>
                   ) : (
-                    <Paperclip size={11} aria-label={`${s.files} files`} />
-                  ))}
-                {s.voided ? 'Voided' : ORIGIN_LABEL[s.origin]}
+                    <span className="inline-flex items-center gap-1 rounded bg-pale px-1.5 py-0.5 text-[11px] font-medium text-brand">
+                      <Paperclip size={11} aria-label={`${s.files} files`} />
+                      Receipt ({s.files})
+                    </span>
+                  )
+                ) : (
+                  <span className="text-[11px] text-foreground-muted">No receipt</span>
+                )}
+                <span>·</span>
+                <span>{s.voided ? 'Voided' : ORIGIN_LABEL[s.origin]}</span>
               </div>
               {canVoid && !s.voided && (
                 <button type="button" className="text-caption text-brand" onClick={() => onVoid(s)}>

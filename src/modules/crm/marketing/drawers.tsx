@@ -147,7 +147,7 @@ export function AddSpendDrawer({
           multiple={false}
           accept="application/pdf,image/png,image/jpeg"
           label="Attach invoice or receipt"
-          hint="PDF, PNG or JPEG, up to 5 MB"
+          hint="PDF, PNG or JPEG, up to 10 MB"
           onFiles={([picked]) => {
             const why = fileProblem(picked)
             setFileError(why)

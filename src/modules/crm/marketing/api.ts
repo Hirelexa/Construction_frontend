@@ -356,13 +356,13 @@ export async function createSpend(
 }
 
 export const FILE_TYPES = ['application/pdf', 'image/png', 'image/jpeg'] as const
-export const MAX_FILE_BYTES = 5 * 1024 * 1024
+export const MAX_FILE_BYTES = 10 * 1024 * 1024
 
 /** Why a file cannot be attached, or null. The server checks again, by content. */
 export function fileProblem(file: File): string | null {
   if (!(FILE_TYPES as readonly string[]).includes(file.type))
     return 'Attach a PDF, PNG or JPEG file.'
-  if (file.size > MAX_FILE_BYTES) return 'The file is larger than 5 MB.'
+  if (file.size > MAX_FILE_BYTES) return 'The file is larger than 10 MB.'
   if (file.size === 0) return 'The file is empty.'
   return null
 }
