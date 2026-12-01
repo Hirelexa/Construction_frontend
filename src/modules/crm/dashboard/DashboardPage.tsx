@@ -478,7 +478,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         {canViewMarketing ? (
           <LeadAnalytics projectId={projectId} />
         ) : (
@@ -493,130 +493,134 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
           </Card>
         )}
 
-        <Card className="flex flex-col">
-          <CardHead
-            title="Cash position"
-            description="Capital and collections, less expenditure"
-            icon={Wallet}
-            action={<PageLink to={GO.cashFlow}>Open cash flow</PageLink>}
-          />
-          {cash ? (
-            <>
-              <div className="mt-4 flex items-end justify-between gap-3">
-                <div className="text-stat tabular-nums text-foreground-ink">
-                  {inrShort(cash.cashInHand)}
-                </div>
-                <div className="text-right">
-                  <div className="text-tag font-normal text-foreground-muted">
-                    Net movement, MTD
-                  </div>
-                  <div
-                    className={cn(
-                      'mt-[2px] inline-flex items-center rounded-full px-[10px] py-[3px] text-caption font-semibold tabular-nums',
-                      cash.netThisMonth >= 0
-                        ? 'bg-success-soft text-success'
-                        : 'bg-danger-soft text-danger',
-                    )}
-                  >
-                    {cash.netThisMonth >= 0 ? '+' : '−'}
-                    {inrShort(Math.abs(cash.netThisMonth))}
-                  </div>
-                </div>
-              </div>
-              <div className="my-4 flex flex-1 items-center">
-                <CashBridge
-                  invested={cash.invested}
-                  inflow={cash.inflow}
-                  outflow={cash.outflow}
-                  cash={cash.cashInHand}
-                  fmt={(n) => inrShort(n)}
-                />
-              </div>
-              {money && (
-                <dl className="mt-auto grid grid-cols-2 gap-3 border-t border-line pt-3">
-                  <div>
-                    <dt className="text-caption text-foreground-muted">
-                      Receivable, open invoices
-                    </dt>
-                    <dd className="text-subheading tabular-nums text-foreground-ink">
-                      {inrShort(money.pending)}
-                    </dd>
+        <div className="flex flex-col gap-5">
+          <Card className="flex flex-col">
+            <CardHead
+              title="Cash position"
+              description="Capital and collections, less expenditure"
+              icon={Wallet}
+              action={<PageLink to={GO.cashFlow}>Open cash flow</PageLink>}
+            />
+            {cash ? (
+              <>
+                <div className="mt-4 flex items-end justify-between gap-3">
+                  <div className="text-stat tabular-nums text-foreground-ink">
+                    {inrShort(cash.cashInHand)}
                   </div>
                   <div className="text-right">
-                    <dt className="text-caption text-foreground-muted">Projected cash</dt>
-                    <dd className="text-subheading tabular-nums text-foreground-ink">
-                      {inrShort(cash.cashInHand + money.pending)}
-                    </dd>
-                  </div>
-                </dl>
-              )}
-            </>
-          ) : (
-            <NotAvailable>Finance numbers are not available to your role.</NotAvailable>
-          )}
-        </Card>
-
-        <Card className="flex flex-col">
-          <CardHead
-            title="Today's agenda"
-            description="Site visits, follow-ups and finance tasks"
-            icon={CalendarDays}
-            action={
-              <span className="rounded-full bg-neutral-soft px-[10px] py-[3px] text-tag text-foreground-body">
-                {agenda.length} items
-              </span>
-            }
-          />
-          <ol aria-label="Coming up" className="mt-3 flex flex-col gap-[6px]">
-            {agenda.map((a, i) => (
-              <li
-                key={`${a.title}-${i}`}
-                className="grid grid-cols-[52px_32px_minmax(0,1fr)_auto] items-center gap-3 rounded-[12px] border border-line px-3 py-[7px] transition-colors hover:bg-hover"
-              >
-                <span className="text-subheading tabular-nums text-foreground-ink">{a.when}</span>
-                <IconTile icon={AGENDA_ICON[a.icon].icon} tone={AGENDA_ICON[a.icon].tone} />
-                <span className="min-w-0">
-                  <Link
-                    to={a.to}
-                    className="block truncate text-subheading hover:text-brand hover:underline"
-                  >
-                    {a.title}
-                  </Link>
-                  <span className="mt-[2px] block truncate text-caption text-foreground-muted">
-                    {a.sub}
-                  </span>
-                </span>
-                <span className="rounded-full bg-pale px-[9px] py-[2px] text-tag text-brand xl:hidden 2xl:inline">
-                  {AGENDA_TAG[a.icon]}
-                </span>
-              </li>
-            ))}
-            {agenda.length === 0 && (
-              <li className="py-6 text-center text-body text-foreground-muted">Nothing planned</li>
-            )}
-          </ol>
-          {attention.length > 0 && (
-            <div className="mt-auto pt-4">
-              <div className="mb-2 text-caption font-medium text-foreground-muted">
-                Also needs attention
-              </div>
-              <ul className="flex flex-col gap-[6px]">
-                {attention.map(([Icon, text, to, tone]) => (
-                  <li key={to}>
-                    <Link
-                      to={to}
-                      className="flex items-center gap-3 rounded-[10px] px-2 py-[6px] text-body text-foreground-body transition-colors hover:bg-hover hover:text-foreground-ink"
+                    <div className="text-tag font-normal text-foreground-muted">
+                      Net movement, MTD
+                    </div>
+                    <div
+                      className={cn(
+                        'mt-[2px] inline-flex items-center rounded-full px-[10px] py-[3px] text-caption font-semibold tabular-nums',
+                        cash.netThisMonth >= 0
+                          ? 'bg-success-soft text-success'
+                          : 'bg-danger-soft text-danger',
+                      )}
                     >
-                      <IconTile icon={Icon} size="sm" tone={tone} />
-                      <span className="min-w-0 flex-1 truncate">{text}</span>
-                      <ArrowUpRight size={13} className="shrink-0 text-foreground-muted" />
+                      {cash.netThisMonth >= 0 ? '+' : '−'}
+                      {inrShort(Math.abs(cash.netThisMonth))}
+                    </div>
+                  </div>
+                </div>
+                <div className="my-4 flex flex-1 items-center">
+                  <CashBridge
+                    invested={cash.invested}
+                    inflow={cash.inflow}
+                    outflow={cash.outflow}
+                    cash={cash.cashInHand}
+                    fmt={(n) => inrShort(n)}
+                  />
+                </div>
+                {money && (
+                  <dl className="mt-auto grid grid-cols-2 gap-3 border-t border-line pt-3">
+                    <div>
+                      <dt className="text-caption text-foreground-muted">
+                        Receivable, open invoices
+                      </dt>
+                      <dd className="text-subheading tabular-nums text-foreground-ink">
+                        {inrShort(money.pending)}
+                      </dd>
+                    </div>
+                    <div className="text-right">
+                      <dt className="text-caption text-foreground-muted">Projected cash</dt>
+                      <dd className="text-subheading tabular-nums text-foreground-ink">
+                        {inrShort(cash.cashInHand + money.pending)}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+              </>
+            ) : (
+              <NotAvailable>Finance numbers are not available to your role.</NotAvailable>
+            )}
+          </Card>
+
+          <Card className="flex flex-col">
+            <CardHead
+              title="Today's agenda"
+              description="Site visits, follow-ups and finance tasks"
+              icon={CalendarDays}
+              action={
+                <span className="rounded-full bg-neutral-soft px-[10px] py-[3px] text-tag text-foreground-body">
+                  {agenda.length} items
+                </span>
+              }
+            />
+            <ol aria-label="Coming up" className="mt-3 flex flex-col gap-[6px]">
+              {agenda.map((a, i) => (
+                <li
+                  key={`${a.title}-${i}`}
+                  className="grid grid-cols-[52px_32px_minmax(0,1fr)_auto] items-center gap-3 rounded-[12px] border border-line px-3 py-[7px] transition-colors hover:bg-hover"
+                >
+                  <span className="text-subheading tabular-nums text-foreground-ink">{a.when}</span>
+                  <IconTile icon={AGENDA_ICON[a.icon].icon} tone={AGENDA_ICON[a.icon].tone} />
+                  <span className="min-w-0">
+                    <Link
+                      to={a.to}
+                      className="block truncate text-subheading hover:text-brand hover:underline"
+                    >
+                      {a.title}
                     </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Card>
+                    <span className="mt-[2px] block truncate text-caption text-foreground-muted">
+                      {a.sub}
+                    </span>
+                  </span>
+                  <span className="rounded-full bg-pale px-[9px] py-[2px] text-tag text-brand xl:hidden 2xl:inline">
+                    {AGENDA_TAG[a.icon]}
+                  </span>
+                </li>
+              ))}
+              {agenda.length === 0 && (
+                <li className="py-6 text-center text-body text-foreground-muted">
+                  Nothing planned
+                </li>
+              )}
+            </ol>
+            {attention.length > 0 && (
+              <div className="mt-auto pt-4">
+                <div className="mb-2 text-caption font-medium text-foreground-muted">
+                  Also needs attention
+                </div>
+                <ul className="flex flex-col gap-[6px]">
+                  {attention.map(([Icon, text, to, tone]) => (
+                    <li key={to}>
+                      <Link
+                        to={to}
+                        className="flex items-center gap-3 rounded-[10px] px-2 py-[6px] text-body text-foreground-body transition-colors hover:bg-hover hover:text-foreground-ink"
+                      >
+                        <IconTile icon={Icon} size="sm" tone={tone} />
+                        <span className="min-w-0 flex-1 truncate">{text}</span>
+                        <ArrowUpRight size={13} className="shrink-0 text-foreground-muted" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </Card>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
