@@ -36,6 +36,7 @@ type ApiLeadRow = {
   rating: Rating | null
   source_name: string | null
   sub_source_name: string | null
+  source_kind?: 'digital' | 'offline' | 'built_in' | null
   /** The channel partner who brought the lead; older servers leave these out. */
   partner_id?: string | null
   partner_name?: string | null
@@ -55,6 +56,13 @@ type ApiLeadRow = {
   nri?: boolean
   duplicate_count: number
   notes_count: number
+  latest_note?: string | null
+  latest_note_at?: string | null
+  email_replied?: boolean
+  latest_whatsapp_status?: string | null
+  latest_email_status?: string | null
+  latest_call_outcome?: string | null
+  latest_call_disposition?: string | null
   is_favourite: boolean
   created_at: string
   activity_at: string
@@ -141,6 +149,7 @@ export function mapLead(row: ApiLeadRow): Lead {
     secondaryNumbers: [],
     source: row.source_name ?? '',
     subSource: row.sub_source_name ?? '',
+    sourceKind: row.source_kind ?? undefined,
     partnerId: row.partner_id ?? undefined,
     partnerName: row.partner_name ?? undefined,
     campaign: row.campaign ?? '',
@@ -166,7 +175,13 @@ export function mapLead(row: ApiLeadRow): Lead {
     profile: {},
     reEngagedCount: 0,
     ivrMissed: false,
-    emailReplied: false,
+    emailReplied: row.email_replied ?? false,
+    latestNote: row.latest_note ?? undefined,
+    latestNoteAt: row.latest_note_at ?? undefined,
+    latestWhatsappStatus: row.latest_whatsapp_status ?? undefined,
+    latestEmailStatus: row.latest_email_status ?? undefined,
+    latestCallOutcome: row.latest_call_outcome ?? undefined,
+    latestCallDisposition: row.latest_call_disposition ?? undefined,
     duplicateCount: row.duplicate_count,
     notesTotal: row.notes_count,
     score: row.score ?? undefined,
@@ -667,25 +682,36 @@ const VISIT_API: Partial<Record<SiteVisitStatus, 'completed' | 'no_show' | 'canc
   Cancelled: 'cancelled',
 }
 
+function mapVisit(v: ApiVisit, now: number): SiteVisit {
+  const at = new Date(v.scheduled_at)
+  const status = VISIT_STATUS[v.status]
+  return {
+    id: v.id,
+    entityId: v.lead_id,
+    scheduledAt: localIso(at),
+    status: status === 'Scheduled' && at.getTime() < now ? 'Overdue' : status,
+    assignedToId: uiUser(v.host_id) ?? '',
+    notes: v.outcome_note ?? undefined,
+    version: v.version,
+  }
+}
+
 /** The lead's site visits. A scheduled visit whose time has passed shows as Overdue. */
 export async function loadSiteVisits(projectId: string, leadId: string): Promise<SiteVisit[]> {
   const page = await authedFetch<{ items: ApiVisit[] }>(
     `/projects/${projectId}/site-visits?lead_id=${leadId}&limit=100`,
   )
   const now = Date.now()
-  return page.items.map((v) => {
-    const at = new Date(v.scheduled_at)
-    const status = VISIT_STATUS[v.status]
-    return {
-      id: v.id,
-      entityId: leadId,
-      scheduledAt: localIso(at),
-      status: status === 'Scheduled' && at.getTime() < now ? 'Overdue' : status,
-      assignedToId: uiUser(v.host_id) ?? '',
-      notes: v.outcome_note ?? undefined,
-      version: v.version,
-    }
-  })
+  return page.items.map((v) => mapVisit(v, now))
+}
+
+/** All scheduled/completed site visits in the project. */
+export async function loadProjectSiteVisits(projectId: string): Promise<SiteVisit[]> {
+  const page = await authedFetch<{ items: ApiVisit[] }>(
+    `/projects/${projectId}/site-visits?limit=100`,
+  )
+  const now = Date.now()
+  return page.items.map((v) => mapVisit(v, now))
 }
 
 export async function createSiteVisitApi(

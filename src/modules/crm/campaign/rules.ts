@@ -4,6 +4,7 @@ import {
   LABEL_VALUES,
   MESSAGE_CHANNELS,
   MESSAGE_STATUSES,
+  SOURCE_KINDS,
   type Named,
   type SegmentBlock,
   type SegmentConditions,
@@ -57,6 +58,8 @@ const names = (ids: readonly string[], known: readonly Named[], one: string, man
 /** Each condition of one set as a short phrase, in the order the builder shows them. */
 export function describeConditions(rules: SegmentConditions, lookups: Lookups): string[] {
   const out: string[] = []
+  if (rules.source_kind?.length)
+    out.push(`Channel type: ${namesOf(SOURCE_KINDS, rules.source_kind)}`)
   if (rules.source_id?.length)
     out.push(`Source: ${names(rules.source_id, lookups.sources, 'source', 'sources')}`)
   if (rules.status?.length) out.push(`Status: ${rules.status.join(', ')}`)
@@ -86,7 +89,10 @@ export function describeConditions(rules: SegmentConditions, lookups: Lookups): 
   if (rules.inactive_for_days) out.push(`No activity for ${days(rules.inactive_for_days)}`)
   if (rules.site_visit) out.push(SITE_VISIT_TEXT[rules.site_visit] ?? rules.site_visit)
   if (rules.follow_up_due) out.push('Follow-up due')
-  if (rules.list_id) out.push(`In list: ${names([rules.list_id], lookups.lists, 'list', 'lists')}`)
+  if (rules.in_lists?.length)
+    out.push(`In lists: ${names(rules.in_lists, lookups.lists, 'list', 'lists')}`)
+  else if (rules.list_id)
+    out.push(`In list: ${names([rules.list_id], lookups.lists, 'list', 'lists')}`)
   for (const key of ['budget_known', 'property_type_known', 'booking', 'email_replied'] as const) {
     const answer = rules[key]
     if (answer) out.push(YES_NO_TEXT[key][answer === 'yes' ? 0 : 1])

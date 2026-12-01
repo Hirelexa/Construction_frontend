@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ListPlus, Plus } from 'lucide-react'
+import { Filter, ListPlus, Plus } from 'lucide-react'
 import { categoryLabel, listLists, type LeadList } from '@shared/api/audiences'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
@@ -17,6 +17,8 @@ import {
 import { fmtDay } from '@shared/utils/format'
 import ListFormDrawer from './ListFormDrawer'
 import { count } from './rules'
+import SegmentBuilder from './SegmentBuilder'
+import { useLookups } from './useLookups'
 
 type Props = { projectId: string; projectName: string }
 
@@ -24,7 +26,9 @@ export default function ListsPage({ projectId, projectName }: Props) {
   const canEdit = useCan('marketing:campaign')
   const toast = useToast()
   const navigate = useNavigate()
+  const lookups = useLookups(projectId)
   const [creating, setCreating] = useState(false)
+  const [combining, setCombining] = useState(false)
   const [q, setQ] = useState('')
   const loaded = useAsync(`lists:${projectId}`, () => listLists(projectId))
   const all = loaded.data ?? []
@@ -37,13 +41,27 @@ export default function ListsPage({ projectId, projectName }: Props) {
     </Button>
   ) : undefined
 
+  const actions =
+    loaded.data && all.length > 0 && canEdit ? (
+      <>
+        {all.length > 1 && (
+          <Button variant="outline" size="lg" onClick={() => setCombining(true)}>
+            <Filter size={14} className="mr-2" /> Combine into segment
+          </Button>
+        )}
+        {create}
+      </>
+    ) : loaded.data && all.length > 0 ? (
+      create
+    ) : undefined
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow={`Campaign · ${projectName}`}
         title="Lists"
         subtitle="Groups of leads you pick by hand, such as everyone from an expo. A lead can be in many lists and is never copied."
-        actions={loaded.data && all.length > 0 ? create : undefined}
+        actions={actions}
       />
       {loaded.error ? (
         <EmptyState title="Could not load the lists" description={errorMessage(loaded.error)} />
@@ -86,6 +104,18 @@ export default function ListsPage({ projectId, projectName }: Props) {
           onSaved={(list) => {
             toast(`List "${list.name}" created`)
             navigate(`/campaign/lists/${list.id}`)
+          }}
+        />
+      )}
+      {combining && (
+        <SegmentBuilder
+          projectId={projectId}
+          lookups={lookups}
+          onClose={() => setCombining(false)}
+          onSaved={(segment) => {
+            toast(`Segment "${segment.name}" created`)
+            setCombining(false)
+            navigate(`/campaign/segments/${segment.id}`)
           }}
         />
       )}

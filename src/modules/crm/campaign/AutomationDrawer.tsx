@@ -194,7 +194,7 @@ export default function AutomationDrawer({
             <Input
               value={form.name}
               maxLength={LIMITS.name}
-              placeholder="Welcome new leads"
+              placeholder="e.g. Diwali offer — Physical leads"
               onChange={(e) => set({ name: e.target.value })}
             />
           </FormField>

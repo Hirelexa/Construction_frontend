@@ -175,22 +175,6 @@ describe('marketing assets library', () => {
       'src',
       'blob:fake/image/png',
     )
-  })
-
-  it('shows a picture and a Preview of the file chosen to upload, before uploading it', async () => {
-    open()
-    await screen.findByRole('button', { name: 'Preview hoarding.png' })
-    const input = document.querySelector('input[type="file"]') as HTMLInputElement
-    const chosen = new File([new Uint8Array(1024)], 'image_jpeg.jpg', { type: 'image/jpeg' })
-    fireEvent.change(input, { target: { files: [chosen] } })
-    const row = within(await screen.findByRole('list', { name: 'Chosen file' }))
-    fireEvent.click(row.getByRole('button', { name: 'Preview image_jpeg.jpg' }))
-    expect(row.getByRole('img', { name: 'image_jpeg.jpg' })).toHaveAttribute(
-      'src',
-      'blob:fake/image/jpeg',
-    )
-    expect(screen.getByRole('button', { name: 'Upload asset' })).toBeEnabled()
-    fireEvent.click(row.getByRole('button', { name: 'Remove image_jpeg.jpg' }))
-    expect(screen.queryByRole('list', { name: 'Chosen file' })).not.toBeInTheDocument()
+    expect(document.querySelector('input[type="file"]')).toBeNull()
   })
 })

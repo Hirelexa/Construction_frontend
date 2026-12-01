@@ -62,6 +62,7 @@ export type Lead = {
   secondaryNumbers: string[]
   source: string
   subSource: string
+  sourceKind?: 'digital' | 'offline' | 'built_in'
   /** The channel partner who brought the lead, if one did (by the partner's id and name). */
   partnerId?: string
   partnerName?: string
@@ -102,6 +103,12 @@ export type Lead = {
   reEngagedCount: number
   ivrMissed: boolean
   emailReplied: boolean
+  latestNote?: string
+  latestNoteAt?: string
+  latestWhatsappStatus?: string
+  latestEmailStatus?: string
+  latestCallOutcome?: string
+  latestCallDisposition?: string
   duplicateCount: number
   /** How many notes the server holds for the lead; the notes themselves load when it is opened. */
   notesTotal?: number

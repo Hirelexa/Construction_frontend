@@ -61,7 +61,7 @@ export default function AutomationsPage({ projectId, projectName }: Props) {
       <PageHeader
         eyebrow={`Campaign · ${projectName}`}
         title="Automations"
-        subtitle="When something happens to a lead, take the next step for you: send a message, call, assign or follow up."
+        subtitle="Create campaign automations (e.g. Diwali offer) for selected lists or segments using AI calling, WhatsApp, and Email."
         actions={first.data && (q || total > 0) ? create : undefined}
       />
       {first.error ? (

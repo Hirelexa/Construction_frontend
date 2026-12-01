@@ -272,7 +272,7 @@ describe('Building an automation', () => {
 
     const drawer = await screen.findByRole('dialog', { name: 'New automation' })
     const starters = await within(drawer).findByRole('list', { name: 'Starting points' })
-    expect(within(starters).getAllByRole('button')).toHaveLength(5)
+    expect(within(starters).getAllByRole('button')).toHaveLength(6)
     fireEvent.click(within(starters).getByRole('button', { name: /Welcome new leads on WhatsApp/ }))
 
     expect(within(drawer).getByLabelText(/Name/)).toHaveValue('Welcome new leads on WhatsApp')

@@ -8,11 +8,12 @@ import {
   QUALIFICATION_VALUES,
   RATING_CHOICES,
   SITE_VISIT_STATES,
+  SOURCE_KINDS,
   channelWithoutStatus,
   type SegmentConditions,
   type YesNo,
 } from '@shared/api/audiences'
-import { Button, Checkbox, Chip, FormField, Input, Segmented, Select } from '@shared/components'
+import { Button, Checkbox, Chip, FormField, Input, Segmented } from '@shared/components'
 import { inrShort, parseRupees } from '@shared/utils/format'
 import { statusLabel } from '@shared/utils/leadStatus'
 import { MAX_CITY, PROPERTY_TYPES, PURCHASE_TIMELINES } from '@shared/utils/leadPreferences'
@@ -67,6 +68,12 @@ export default function ConditionsEditor({ value: rules, onChange: set, lookups 
 
   return (
     <div className="flex flex-col gap-5">
+      <ChipGroup
+        label="Channel type"
+        options={SOURCE_KINDS}
+        value={rules.source_kind ?? []}
+        onChange={(v) => set({ source_kind: v })}
+      />
       <ChipGroup
         label="Source"
         options={lookups.sources}
@@ -206,16 +213,15 @@ export default function ConditionsEditor({ value: rules, onChange: set, lookups 
           onChange={(e) => set({ campaign: e.target.value })}
         />
       </FormField>
-      <FormField label="In list">
-        <Select
-          options={lookups.lists.map((l) => l.name)}
-          placeholder="Any list"
-          value={lookups.lists.find((l) => l.id === rules.list_id)?.name ?? ''}
-          onChange={(e) =>
-            set({ list_id: lookups.lists.find((l) => l.name === e.target.value)?.id })
-          }
-        />
-      </FormField>
+      <ChipGroup
+        label="Combine lists"
+        options={lookups.lists}
+        value={
+          rules.in_lists?.length ? rules.in_lists : rules.list_id ? [rules.list_id] : []
+        }
+        onChange={(v) => set({ in_lists: v, list_id: undefined })}
+        empty="No lists to choose from."
+      />
       <Checkbox
         label="Follow-up is due"
         checked={!!rules.follow_up_due}
@@ -366,18 +372,25 @@ function LabelsField({
     if (!value.includes(typed)) onChange([...value, typed])
     setText('')
   }
+  const allChoices = labelChoices(inUse, value)
+  const shownChoices = typed
+    ? allChoices.filter(
+        (l) => value.includes(l) || l.toLowerCase().includes(typed.toLowerCase()),
+      )
+    : allChoices
   return (
     <div className="flex flex-col gap-2">
       <ChipGroup
         label="Label"
-        options={plain(labelChoices(inUse, value))}
+        options={plain(shownChoices)}
         value={value}
         onChange={onChange}
+        empty="No label matches that search — press Add label to add it."
       />
       <div className="flex gap-2">
         <Input
           aria-label="Other label"
-          placeholder="Another label"
+          placeholder="Search or add label"
           maxLength={MAX_LABEL}
           value={text}
           onChange={(e) => setText(e.target.value)}

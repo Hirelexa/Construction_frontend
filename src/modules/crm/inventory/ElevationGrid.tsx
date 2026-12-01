@@ -81,7 +81,7 @@ export default function ElevationGrid({ towers, units, matches, selectedId, onSe
                     {floors.map((floor) => (
                       <div
                         key={floor}
-                        className="relative flex gap-[4px] border-b-[3px] border-b-[#b9c1dc] pb-[3px]"
+                        className="relative flex min-h-[27px] items-center gap-[4px] border-b-[3px] border-b-[#b9c1dc] pb-[3px]"
                       >
                         <span className="absolute top-1/2 right-full mr-[10px] w-[18px] -translate-y-1/2 text-right text-tag font-normal text-foreground-muted">
                           {floor}

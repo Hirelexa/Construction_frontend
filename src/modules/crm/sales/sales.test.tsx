@@ -245,7 +245,14 @@ describe('sales ui', () => {
     )
     expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/sales/leads')
-    expect(screen.getAllByRole('link', { name: 'Bookings' }).length).toBeGreaterThan(0)
+    const salesNav = screen.getByRole('navigation', { name: 'Sales sections' })
+    expect(within(salesNav).getByRole('link', { name: 'Leads' })).toBeInTheDocument()
+    expect(within(salesNav).getByRole('link', { name: 'Qualified Leads' })).toBeInTheDocument()
+    expect(
+      within(salesNav).getByRole('link', { name: 'Schedule Site Visits' }),
+    ).toBeInTheDocument()
+    expect(within(salesNav).queryByRole('link', { name: 'Bookings' })).not.toBeInTheDocument()
+    expect(within(salesNav).queryByRole('link', { name: 'Documents' })).not.toBeInTheDocument()
   })
 
   it('shows leads with live tab counts and switches tabs', () => {
@@ -359,17 +366,34 @@ describe('sales ui', () => {
     })
   })
 
-  it('lists bookings and opens the form detail', () => {
+  it('shows Qualified Leads under Sales', () => {
+    renderAt('/sales/qualified-leads')
+    expect(screen.getByRole('heading', { name: 'Qualified Leads' })).toBeInTheDocument()
+  })
+
+  it('lists and schedules site visits under Sales', () => {
+    renderAt('/sales/site-visits')
+    expect(screen.getByRole('heading', { name: 'Schedule Site Visits' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Schedule site visit/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Schedule site visit' })
+    fireEvent.change(within(dialog).getByLabelText(/Date & time/), {
+      target: { value: '2026-12-10T11:30' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Schedule visit' }))
+    expect(getDb().siteVisits.some((v) => v.scheduledAt === '2026-12-10T11:30')).toBe(true)
+  })
+
+  it('shows Documents under Bookings', () => {
+    renderAt('/bookings/documents')
+    expect(screen.getByText('No documents yet')).toBeInTheDocument()
+  })
+
+  it('lists legacy sales bookings and opens the form detail', () => {
     renderAt('/sales/bookings')
     expect(screen.getByText('All bookings in Cedar')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Search bookings'), { target: { value: '204' } })
     expect(screen.getByText('Booking Cancelled')).toBeInTheDocument()
     renderAt(`/sales/bookings/${getDb().bookings[0].id}`)
     expect(screen.getAllByText('Agreement/ Registration details').length).toBeGreaterThan(0)
-  })
-
-  it('shows the documents empty state', () => {
-    renderAt('/sales/documents')
-    expect(screen.getByText('No documents yet')).toBeInTheDocument()
   })
 })
