@@ -7,6 +7,7 @@ const SECTIONS = [
   ['Leads', '/sales/leads'],
   ['Qualified Leads', '/sales/qualified-leads'],
   ['Schedule Site Visits', '/sales/site-visits'],
+  ['Targets & Receivables', '/sales/targets'],
 ] as const
 
 /** Section tabs + outlet shared by every Sales page (the top bar lives in the project shell). */
