@@ -260,6 +260,18 @@ describe('Segment rule text', () => {
     expect(
       describeConditions({ message_channel: 'sms', message_status: ['failed'] }, none),
     ).toEqual(['SMS message: Failed'])
+    expect(
+      describeConditions(
+        { in_lists: ['l1', 'l2'] },
+        {
+          ...none,
+          lists: [
+            { id: 'l1', name: 'Expo A' },
+            { id: 'l2', name: 'Digital B' },
+          ],
+        },
+      ),
+    ).toEqual(['In lists: Expo A, Digital B'])
   })
 
   it('counts with the share of all leads, and offers each label once', () => {

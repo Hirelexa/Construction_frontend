@@ -88,9 +88,35 @@ export const leadTabs: TabDef<LeadRow>[] = [
 
 const userNames = () => getDb().users.map((u) => u.name)
 
+const SOURCE_KIND_LABELS: Record<string, string> = {
+  digital: 'Digital',
+  offline: 'Offline / Physical',
+  built_in: 'Built-in',
+}
+
+function outreachSummary(r: LeadRow): string {
+  const parts: string[] = []
+  if (r.latestWhatsappStatus) parts.push(`WA: ${r.latestWhatsappStatus}`)
+  if (r.emailReplied) parts.push('Email: replied')
+  else if (r.latestEmailStatus) parts.push(`Email: ${r.latestEmailStatus}`)
+  if (r.latestCallOutcome) {
+    parts.push(
+      `AI Call: ${r.latestCallDisposition ? r.latestCallDisposition.replace('_', ' ') : r.latestCallOutcome}`,
+    )
+  }
+  return parts.join(' · ')
+}
+
 export function leadFilters(sources: SourceOptions = DEMO_SOURCES): FilterDef<LeadRow>[] {
   const users = userNames()
   return [
+    {
+      id: 'sourceKind',
+      label: 'Channel Type',
+      type: 'enum',
+      options: ['Digital', 'Offline / Physical', 'Built-in'],
+      get: (r) => (r.sourceKind ? (SOURCE_KIND_LABELS[r.sourceKind] ?? r.sourceKind) : undefined),
+    },
     { id: 'source', label: 'Source', type: 'enum', options: sources.sources, get: (r) => r.source },
     {
       id: 'subSource',
@@ -369,6 +395,18 @@ export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<Le
     }),
     col('latestNote', 'Latest Note', (r) => r.latestNote ?? '', { visible: true }),
     col('latestNoteAt', 'Latest Note Date', (r) => fmtDate(r.latestNoteAt), { visible: true }),
+    col('engagement', 'Outreach & Notes', outreachSummary, {
+      visible: true,
+      width: 240,
+      render: (r) => {
+        const text = outreachSummary(r)
+        return text ? (
+          <span className="text-caption text-foreground-ink">{text}</span>
+        ) : (
+          orDash('')
+        )
+      },
+    }),
     col('description', 'Description', (r) => r.description, { visible: true }),
     col('latestCall', 'Latest Call Log Description', (r) => r.latestCall ?? '', {
       visible: true,

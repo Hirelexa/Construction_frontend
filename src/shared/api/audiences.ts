@@ -221,6 +221,13 @@ export const MESSAGE_CHANNELS = [
 ] as const
 export type MessageChannel = (typeof MESSAGE_CHANNELS)[number]['id']
 
+export const SOURCE_KINDS = [
+  { id: 'offline', name: 'Physical marketing' },
+  { id: 'digital', name: 'Digital marketing' },
+  { id: 'built_in', name: 'Built-in' },
+] as const
+export type SourceKind = (typeof SOURCE_KINDS)[number]['id']
+
 export const MESSAGE_STATUSES = [
   { id: 'queued', name: 'Queued' },
   { id: 'sent', name: 'Sent' },
@@ -233,6 +240,7 @@ export type MessageStatus = (typeof MESSAGE_STATUSES)[number]['id']
 /** The conditions a segment can use, as the server stores them. A list matches any of its values. */
 export type SegmentConditions = {
   source_id?: string[]
+  source_kind?: string[]
   status?: string[]
   qualification?: string[]
   rating?: string[]
@@ -245,6 +253,8 @@ export type SegmentConditions = {
   site_visit?: SiteVisitState
   follow_up_due?: boolean
   list_id?: string
+  /** Leads in any of these lists (combine 2+ lists into one segment). */
+  in_lists?: string[]
   /** Budget at least this many rupees. */
   budget_min?: number
   /** Budget at most this many rupees. */
@@ -302,11 +312,13 @@ export const MAX_GROUPS = 5
 
 const LIST_KEYS = [
   'source_id',
+  'source_kind',
   'status',
   'qualification',
   'rating',
   'owner_id',
   'labels',
+  'in_lists',
   'property_types',
   'purchase_timeline',
   'opportunity_stage',
@@ -517,6 +529,7 @@ type ApiLeadRow = {
   status: string
   rating: string | null
   source_name: string | null
+  source_kind?: string | null
   owner_name: string | null
   labels: string[]
   /** Rupees as a decimal string; older servers leave it out. */
@@ -533,6 +546,7 @@ export type MemberRow = {
   status: string
   rating: string | null
   sourceName: string | null
+  sourceKind: string | null
   ownerName: string | null
   labels: string[]
   budget: number | null
@@ -548,6 +562,7 @@ const mapMember = (r: ApiLeadRow): MemberRow => ({
   status: r.status,
   rating: r.rating,
   sourceName: r.source_name,
+  sourceKind: r.source_kind ?? null,
   ownerName: r.owner_name,
   labels: r.labels,
   budget: r.budget == null ? null : Number(r.budget),
@@ -561,6 +576,8 @@ export type MemberQuery = {
   segmentId?: string
   /** A campaign's people: its fixed members once started, its live audience or tracked leads. */
   campaignId?: string
+  sourceKind?: readonly string[]
+  labels?: readonly string[]
   q?: string
   cursor?: string | null
   limit?: number
@@ -579,6 +596,8 @@ export async function loadMembers(
   if (query.listId) params.set('list_id', query.listId)
   if (query.segmentId) params.set('segment_id', query.segmentId)
   if (query.campaignId) params.set('campaign_id', query.campaignId)
+  for (const kind of query.sourceKind ?? []) params.append('source_kind', kind)
+  for (const label of query.labels ?? []) if (label.trim()) params.append('label', label.trim())
   const q = query.q?.trim()
   if (q) params.set('q', q)
   params.set('limit', String(query.limit ?? 25))

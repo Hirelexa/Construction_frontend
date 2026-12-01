@@ -41,8 +41,7 @@ describe('main navigation in the top bar', () => {
       'Partners',
       'Campaign',
       'Sales',
-      'Inventory',
-      'Owners',
+      'Bookings',
       'Finance',
     ]
     const links = within(nav()).getAllByRole('link')

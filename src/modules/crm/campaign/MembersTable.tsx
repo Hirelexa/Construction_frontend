@@ -1,19 +1,23 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { loadMembers, type MemberRow } from '@shared/api/audiences'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ListPlus } from 'lucide-react'
+import { addMembers, loadMembers, type MemberRow } from '@shared/api/audiences'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
 import {
   Badge,
   Button,
   DataTable,
   EmptyState,
-  SearchField,
   useToast,
   type BadgeTone,
   type Column,
 } from '@shared/components'
 import { fmtDay, inrShort } from '@shared/utils/format'
+import AudienceFilterBar from './AudienceFilterBar'
+import { sortMembers, type MemberSort } from './audienceFilters'
+import ListFormDrawer from './ListFormDrawer'
 import { useDebounced } from './useDebounced'
 
 const RATING_TONE: Record<string, BadgeTone> = {
@@ -76,10 +80,26 @@ export default function MembersTable({
   emptyMessage,
 }: Props) {
   const toast = useToast()
+  const navigate = useNavigate()
+  const canEdit = useCan('marketing:campaign')
   const [text, setText] = useState('')
+  const [sourceKind, setSourceKind] = useState('')
+  const [labelText, setLabelText] = useState('')
+  const [sort, setSort] = useState<MemberSort>('newest')
+  const [savingList, setSavingList] = useState(false)
   const q = useDebounced(text.trim(), 300)
-  const key = `members:${projectId}:${listId ?? ''}:${segmentId ?? ''}:${campaignId ?? ''}:${q}:${rev}`
-  const first = useAsync(key, () => loadMembers(projectId, { listId, segmentId, campaignId, q }))
+  const label = useDebounced(labelText.trim(), 300)
+  const key = `members:${projectId}:${listId ?? ''}:${segmentId ?? ''}:${campaignId ?? ''}:${sourceKind}:${label}:${q}:${rev}`
+  const first = useAsync(key, () =>
+    loadMembers(projectId, {
+      listId,
+      segmentId,
+      campaignId,
+      ...(sourceKind ? { sourceKind: [sourceKind] } : {}),
+      ...(label ? { labels: [label] } : {}),
+      q,
+    }),
+  )
   const [more, setMore] = useState<{
     key: string
     items: MemberRow[]
@@ -87,8 +107,14 @@ export default function MembersTable({
   } | null>(null)
   const [busy, setBusy] = useState(false)
   const extra = more?.key === key ? more : null
-  const rows = [...(first.data?.items ?? []), ...(extra?.items ?? [])]
+  const firstItems = first.data?.items
+  const extraItems = extra?.items
+  const rows = useMemo(
+    () => sortMembers([...(firstItems ?? []), ...(extraItems ?? [])], sort),
+    [firstItems, extraItems, sort],
+  )
   const next = extra ? extra.next : (first.data?.nextCursor ?? null)
+  const filtered = Boolean(q || sourceKind || label)
 
   const loadMore = async () => {
     if (!next) return
@@ -98,6 +124,8 @@ export default function MembersTable({
         listId,
         segmentId,
         campaignId,
+        ...(sourceKind ? { sourceKind: [sourceKind] } : {}),
+        ...(label ? { labels: [label] } : {}),
         q,
         cursor: next,
       })
@@ -111,13 +139,27 @@ export default function MembersTable({
 
   return (
     <section aria-label="Leads" className="flex flex-col gap-3">
-      <SearchField
-        aria-label="Search leads"
-        placeholder="Search by name, phone or email"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        className="max-w-[360px]"
-      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <AudienceFilterBar
+            search={text}
+            onSearchChange={setText}
+            searchLabel="Search leads"
+            searchPlaceholder="Search by name, phone or email"
+            sourceKind={sourceKind}
+            onSourceKindChange={setSourceKind}
+            labelQuery={labelText}
+            onLabelQueryChange={setLabelText}
+            sort={sort}
+            onSortChange={setSort}
+          />
+        </div>
+        {canEdit && rows.length > 0 && (
+          <Button variant="outline" onClick={() => setSavingList(true)}>
+            <ListPlus size={14} className="mr-1.5" /> Save filtered to new list
+          </Button>
+        )}
+      </div>
       {first.error ? (
         <EmptyState title="Could not load the leads" description={errorMessage(first.error)} />
       ) : first.loading && !first.data ? (
@@ -131,13 +173,30 @@ export default function MembersTable({
           rowKey={(r) => r.id}
           selected={selected}
           onSelectedChange={onSelectedChange}
-          emptyMessage={q ? 'No lead matches the search.' : emptyMessage}
+          emptyMessage={filtered ? 'No lead matches the filter.' : emptyMessage}
         />
       )}
       {next && (
         <Button className="self-center" disabled={busy} onClick={() => void loadMore()}>
           {busy ? 'Loading…' : 'Load more'}
         </Button>
+      )}
+      {savingList && (
+        <ListFormDrawer
+          projectId={projectId}
+          onClose={() => setSavingList(false)}
+          onSaved={async (created) => {
+            const targetIds = selected && selected.size > 0 ? [...selected] : rows.map((r) => r.id)
+            try {
+              const res = await addMembers(projectId, created.id, targetIds)
+              toast(`Saved ${res.added} leads into "${created.name}"`)
+            } catch (e) {
+              toast(errorMessage(e))
+            }
+            setSavingList(false)
+            navigate(`/campaign/lists/${created.id}`)
+          }}
+        />
       )}
     </section>
   )
