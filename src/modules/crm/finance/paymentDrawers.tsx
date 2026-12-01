@@ -149,7 +149,7 @@ function RecordForm({
           <div className="rounded-control border border-line px-3 py-2">
             <div className="text-subheading">{invoice.buyer}</div>
             <div className="text-caption text-foreground-muted">
-              Booking {invoice.bookingNumber}
+              {invoice.unit ? `Flat ${invoice.unit} · ` : ''}Booking {invoice.bookingNumber}
             </div>
           </div>
         ) : (
