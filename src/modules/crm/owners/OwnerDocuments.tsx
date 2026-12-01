@@ -1,6 +1,13 @@
 import { useRef, useState } from 'react'
-import { Download, FileText, RefreshCw, Trash2, Upload } from 'lucide-react'
-import { Badge, Button, FileDrop, useToast, type BadgeTone } from '@shared/components'
+import { Download, Eye, FileText, RefreshCw, Trash2, Upload } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  FileDrop,
+  FilePreviewDialog,
+  useToast,
+  type BadgeTone,
+} from '@shared/components'
 import { useCan } from '@shared/auth/useCan'
 import { downloadBlob } from '@shared/utils/download'
 import { fileSize, fmtDay } from '@shared/utils/format'
@@ -120,6 +127,8 @@ export default function OwnerDocuments({ owner, docs, onChanged, readOnly = fals
     }
   }
 
+  const [previewing, setPreviewing] = useState<Doc | null>(null)
+
   const download = async (doc: Doc) => {
     try {
       downloadBlob(doc.file_name, await downloadDocument(doc.id))
@@ -208,6 +217,22 @@ export default function OwnerDocuments({ owner, docs, onChanged, readOnly = fals
               <span className="flex items-center gap-2">
                 <button
                   type="button"
+                  aria-label={`Preview ${x.file_name}`}
+                  title={
+                    x.scan_status === 'clean'
+                      ? 'Preview'
+                      : x.scan_status === 'pending'
+                        ? 'Available once the virus scan has passed'
+                        : 'This file failed the virus scan'
+                  }
+                  disabled={x.scan_status !== 'clean'}
+                  onClick={() => setPreviewing(x)}
+                  className="text-foreground-muted hover:text-brand disabled:opacity-40"
+                >
+                  <Eye size={15} />
+                </button>
+                <button
+                  type="button"
                   aria-label={`Download ${x.file_name}`}
                   title={
                     x.scan_status === 'clean'
@@ -285,6 +310,15 @@ export default function OwnerDocuments({ owner, docs, onChanged, readOnly = fals
             <RefreshCw size={12} aria-hidden="true" /> Check again
           </button>
         </p>
+      )}
+      {previewing && (
+        <FilePreviewDialog
+          title={previewing.file_name}
+          subtitle={DOC_LABEL[previewing.doc_type] ?? previewing.doc_type}
+          cacheKey={`owner-document:${previewing.id}`}
+          load={() => downloadDocument(previewing.id)}
+          onClose={() => setPreviewing(null)}
+        />
       )}
     </section>
   )

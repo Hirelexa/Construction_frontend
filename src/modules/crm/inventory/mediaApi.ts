@@ -5,6 +5,7 @@
  * to 10 MB, served only once the virus scan has passed.
  */
 import { authedFetch } from '@shared/auth/authedFetch'
+import { openFile, type FileSource } from '@shared/utils/fileSource'
 
 export type MediaKind = 'drawing' | 'site_layout' | 'parking_layout' | 'media_other'
 
@@ -117,6 +118,10 @@ export const fetchMedia = (projectId: string, id: string): Promise<Blob> =>
   authedFetch<Blob>(`/projects/${projectId}/inventory-media/${id}/download`, {
     responseAs: 'blob',
   })
+
+/** The file to preview or save: a short-lived direct link, or its bytes if it has no link. */
+export const openMedia = (projectId: string, id: string): Promise<FileSource> =>
+  openFile(`/projects/${projectId}/inventory-media/${id}/link`, () => fetchMedia(projectId, id))
 
 export async function deleteMedia(projectId: string, id: string): Promise<void> {
   await authedFetch(`/projects/${projectId}/inventory-media/${id}`, { method: 'DELETE' })
