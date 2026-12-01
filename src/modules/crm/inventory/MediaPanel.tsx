@@ -8,11 +8,11 @@ import MediaFiles from './MediaFiles'
 import { AddMediaDrawer } from './MediaParts'
 import { listMedia } from './mediaApi'
 
-type Tab = 'drawing' | 'site_layout'
+type Tab = 'drawing' | 'site_layout' | 'media_other'
 
 /**
- * The selected flat's media: its own drawings, and the site layouts, which are the same for every
- * flat. The parking layout is on the Car parking card. Adding and deleting need the Open for
+ * The selected flat's media: its own drawings, and the site layouts and other described pictures,
+ * which are the same for every flat. The parking layout is on the Car parking card. Adding and deleting need the Open for
  * booking permission; looking needs only Inventory.
  */
 export default function MediaPanel({
@@ -32,7 +32,10 @@ export default function MediaPanel({
   const sites = useAsync(`site-layouts:${projectId}:${rev}`, () =>
     listMedia(projectId, 'site_layout'),
   )
-  const current = tab === 'drawing' ? drawings : sites
+  const others = useAsync(`other-media:${projectId}:${rev}`, () =>
+    listMedia(projectId, 'media_other'),
+  )
+  const current = tab === 'drawing' ? drawings : tab === 'site_layout' ? sites : others
   // The list of another flat stays until the new one arrives; it is not shown as this flat's.
   const items = current.loading ? [] : (current.data ?? [])
 
@@ -67,6 +70,11 @@ export default function MediaPanel({
             label: 'Site layouts',
             count: sites.loading ? undefined : (sites.data?.length ?? 0),
           },
+          {
+            id: 'media_other',
+            label: 'Other',
+            count: others.loading ? undefined : (others.data?.length ?? 0),
+          },
         ]}
       />
 
@@ -96,7 +104,7 @@ export default function MediaPanel({
         open={adding}
         projectId={projectId}
         unit={unit}
-        kinds={['drawing', 'site_layout']}
+        kinds={['drawing', 'site_layout', 'media_other']}
         onClose={() => setAdding(false)}
         onSaved={(kind) => {
           setTab(kind as Tab)

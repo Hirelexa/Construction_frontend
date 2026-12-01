@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -43,6 +44,7 @@ import LeadAudiences from './LeadAudiences'
 import LeadMessages from './LeadMessages'
 import LeadScore from './LeadScore'
 import { StatusChip } from '../components/cells'
+import { isPartnerSource } from '../partnerSource'
 import { daysBetween, fmtDate, fmtDateTime, nowIso } from '../format'
 import { leadFullName, toggleFavourite, updateLead } from '../services/leadService'
 import { updateOpportunity } from '../services/opportunityService'
@@ -472,6 +474,17 @@ export default function DetailPanel({
             </button>
           </div>
         </div>
+        {(lead.partnerId || isPartnerSource(lead.source)) && (
+          <Field label="Channel Partner" info="The partner who brought this lead">
+            {lead.partnerId ? (
+              <Link to={`/partners/${lead.partnerId}`} className="text-info">
+                {lead.partnerName || 'View partner'}
+              </Link>
+            ) : (
+              '—'
+            )}
+          </Field>
+        )}
         <Field label="Campaign">{lead.campaign || '—'}</Field>
         <Field label="Source Updated" info="When the source was last changed">
           {fmtDateTime(lead.sourceUpdatedAt)}

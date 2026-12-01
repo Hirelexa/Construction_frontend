@@ -275,6 +275,7 @@ const routes = (over: Routes = {}): Routes => ({
       next_cursor: null,
     },
   },
+  [`${P}/invoices?status=all&limit=20`]: { body: { items: [], next_cursor: null } },
   [`${P}/cash-flow?granularity=month`]: {
     body: {
       invested: '60000000.00',

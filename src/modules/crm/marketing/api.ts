@@ -6,6 +6,8 @@
  */
 import { createLeadSource, createSubSource } from '@shared/api/leadSources'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { apiFetch } from '@shared/api/client'
+import { isRemote, openFile, saveFile, type FileSource } from '@shared/utils/fileSource'
 
 type ApiMetrics = {
   leads: number
@@ -282,6 +284,90 @@ export type IntakeKeyCreated = {
   key: string
 }
 
+export type IntakeKeyStatus = {
+  id: string
+  sourceId: string
+  name: string
+  keyPrefix: string
+  lastUsedAt: string | null
+  revokedAt: string | null
+  createdAt: string
+  rejectedLast7Days: number
+}
+
+export type CaptureForm = {
+  id: string
+  projectId: string
+  sourceId: string
+  sourceName: string
+  name: string
+  token: string
+  campaign: string | null
+  headline: string
+  subtitle: string
+  isActive: boolean
+  submissionsCount: number
+  lastSubmittedAt: string | null
+  createdAt: string
+}
+
+export type PublicCaptureForm = {
+  token: string
+  organizationName: string
+  projectName: string
+  projectCity: string | null
+  sourceName: string
+  campaign: string | null
+  name: string
+  headline: string
+  subtitle: string
+  isActive: boolean
+}
+
+export type PublicFormSubmitResult = {
+  outcome: 'created' | 'duplicate'
+  reference: string
+  message: string
+}
+
+type ApiCaptureForm = {
+  id: string
+  project_id: string
+  source_id: string
+  source_name: string
+  name: string
+  token: string
+  campaign: string | null
+  headline: string
+  subtitle: string
+  is_active: boolean
+  submissions_count: number
+  last_submitted_at: string | null
+  created_at: string
+}
+
+const toCaptureForm = (f: ApiCaptureForm): CaptureForm => ({
+  id: f.id,
+  projectId: f.project_id,
+  sourceId: f.source_id,
+  sourceName: f.source_name,
+  name: f.name,
+  token: f.token,
+  campaign: f.campaign,
+  headline: f.headline,
+  subtitle: f.subtitle,
+  isActive: f.is_active,
+  submissionsCount: f.submissions_count,
+  lastSubmittedAt: f.last_submitted_at,
+  createdAt: f.created_at,
+})
+
+/** Full public link using the running app origin (localhost in dev, domain in production). */
+export const captureFormUrl = (token: string): string => {
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  return `${origin}/capture/${token}`
+}
+
 const toSpend = (e: ApiSpend): SpendItem => ({
   id: e.id,
   sourceId: e.source_id,
@@ -355,13 +441,13 @@ export async function createSpend(
 }
 
 export const FILE_TYPES = ['application/pdf', 'image/png', 'image/jpeg'] as const
-export const MAX_FILE_BYTES = 5 * 1024 * 1024
+export const MAX_FILE_BYTES = 10 * 1024 * 1024
 
 /** Why a file cannot be attached, or null. The server checks again, by content. */
 export function fileProblem(file: File): string | null {
   if (!(FILE_TYPES as readonly string[]).includes(file.type))
     return 'Attach a PDF, PNG or JPEG file.'
-  if (file.size > MAX_FILE_BYTES) return 'The file is larger than 5 MB.'
+  if (file.size > MAX_FILE_BYTES) return 'The file is larger than 10 MB.'
   if (file.size === 0) return 'The file is empty.'
   return null
 }
@@ -423,10 +509,47 @@ export async function uploadAsset(
   }
 }
 
-export async function downloadAsset(projectId: string, asset: MarketingAsset): Promise<void> {
-  const blob = await authedFetch<Blob>(`/projects/${projectId}/marketing/assets/${asset.id}/file`, {
+/** The asset to preview or save: a short-lived direct link, or its bytes if it has no link. */
+export const openAsset = (projectId: string, assetId: string): Promise<FileSource> =>
+  openFile(`/projects/${projectId}/marketing/assets/${assetId}/link`, () =>
+    fetchAsset(projectId, assetId),
+  )
+
+/** An asset's bytes, to preview or save. */
+export const fetchAsset = (projectId: string, assetId: string): Promise<Blob> =>
+  authedFetch<Blob>(`/projects/${projectId}/marketing/assets/${assetId}/file`, {
     responseAs: 'blob',
   })
+
+export type SpendFile = { id: string; fileName: string; contentType: string; sizeBytes: number }
+
+/** The invoices and receipts attached to one spend entry. */
+export async function loadSpendFiles(projectId: string, entryId: string): Promise<SpendFile[]> {
+  const entry = await authedFetch<{
+    attachments: { id: string; file_name: string; content_type: string; size_bytes: number }[]
+  }>(`/projects/${projectId}/marketing/spend/${entryId}`)
+  return entry.attachments.map((a) => ({
+    id: a.id,
+    fileName: a.file_name,
+    contentType: a.content_type,
+    sizeBytes: a.size_bytes,
+  }))
+}
+
+/** One attached file's bytes, to preview or save. */
+export const fetchAttachment = (
+  projectId: string,
+  entryId: string,
+  fileId: string,
+): Promise<Blob> =>
+  authedFetch<Blob>(`/projects/${projectId}/marketing/spend/${entryId}/attachments/${fileId}`, {
+    responseAs: 'blob',
+  })
+
+export async function downloadAsset(projectId: string, asset: MarketingAsset): Promise<void> {
+  const source = await openAsset(projectId, asset.id)
+  if (isRemote(source)) return saveFile(asset.fileName, source)
+  const blob = source
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -457,6 +580,139 @@ export async function revokeIntakeKey(
 ): Promise<void> {
   await authedFetch(`/projects/${projectId}/lead-sources/${sourceId}/intake-keys/${keyId}`, {
     method: 'DELETE',
+  })
+}
+
+type ApiIntakeKeyStatus = {
+  id: string
+  source_id: string
+  name: string
+  key_prefix: string
+  last_used_at: string | null
+  revoked_at: string | null
+  created_at: string
+  rejected_last_7_days: number
+}
+
+export async function loadIntakeKeys(projectId: string): Promise<IntakeKeyStatus[]> {
+  const res = await authedFetch<{ intake_keys: ApiIntakeKeyStatus[] }>(
+    `/projects/${projectId}/lead-sources/rules`,
+  )
+  return (res.intake_keys ?? []).map((k) => ({
+    id: k.id,
+    sourceId: k.source_id,
+    name: k.name,
+    keyPrefix: k.key_prefix,
+    lastUsedAt: k.last_used_at,
+    revokedAt: k.revoked_at,
+    createdAt: k.created_at,
+    rejectedLast7Days: k.rejected_last_7_days,
+  }))
+}
+
+export async function loadCaptureForms(
+  projectId: string,
+  sourceId?: string,
+): Promise<CaptureForm[]> {
+  const query = sourceId ? `?${new URLSearchParams({ source_id: sourceId })}` : ''
+  const rows = await authedFetch<ApiCaptureForm[]>(`/projects/${projectId}/lead-forms${query}`)
+  return rows.map(toCaptureForm)
+}
+
+export async function createCaptureForm(
+  projectId: string,
+  sourceId: string,
+  input: { name: string; campaign?: string; headline?: string; subtitle?: string },
+): Promise<CaptureForm> {
+  const body: Record<string, unknown> = {
+    name: input.name.trim(),
+    headline: input.headline?.trim() ?? '',
+    subtitle: input.subtitle?.trim() ?? '',
+  }
+  if (input.campaign?.trim()) body.campaign = input.campaign.trim()
+  const row = await authedFetch<ApiCaptureForm>(
+    `/projects/${projectId}/lead-sources/${sourceId}/forms`,
+    { method: 'POST', body },
+  )
+  return toCaptureForm(row)
+}
+
+export async function updateCaptureForm(
+  projectId: string,
+  formId: string,
+  patch: {
+    name?: string
+    campaign?: string | null
+    headline?: string
+    subtitle?: string
+    isActive?: boolean
+  },
+): Promise<CaptureForm> {
+  const body: Record<string, unknown> = {}
+  if (patch.name !== undefined) body.name = patch.name.trim()
+  if (patch.campaign !== undefined) body.campaign = patch.campaign?.trim() || null
+  if (patch.headline !== undefined) body.headline = patch.headline.trim()
+  if (patch.subtitle !== undefined) body.subtitle = patch.subtitle.trim()
+  if (patch.isActive !== undefined) body.is_active = patch.isActive
+  const row = await authedFetch<ApiCaptureForm>(`/projects/${projectId}/lead-forms/${formId}`, {
+    method: 'PATCH',
+    body,
+  })
+  return toCaptureForm(row)
+}
+
+export async function deleteCaptureForm(projectId: string, formId: string): Promise<void> {
+  await authedFetch(`/projects/${projectId}/lead-forms/${formId}`, { method: 'DELETE' })
+}
+
+export async function loadPublicForm(token: string): Promise<PublicCaptureForm> {
+  const f = await apiFetch<{
+    token: string
+    organization_name: string
+    project_name: string
+    project_city: string | null
+    source_name: string
+    campaign: string | null
+    name: string
+    headline: string
+    subtitle: string
+    is_active: boolean
+  }>(`/intake/forms/${token}`)
+  return {
+    token: f.token,
+    organizationName: f.organization_name,
+    projectName: f.project_name,
+    projectCity: f.project_city,
+    sourceName: f.source_name,
+    campaign: f.campaign,
+    name: f.name,
+    headline: f.headline,
+    subtitle: f.subtitle,
+    isActive: f.is_active,
+  }
+}
+
+export async function submitPublicForm(
+  token: string,
+  input: {
+    name: string
+    phone?: string
+    email?: string
+    message?: string
+    consentWhatsapp: boolean
+    consentCall: boolean
+  },
+): Promise<PublicFormSubmitResult> {
+  return apiFetch<PublicFormSubmitResult>(`/intake/forms/${token}`, {
+    method: 'POST',
+    body: {
+      name: input.name.trim(),
+      phone: input.phone?.trim() || undefined,
+      email: input.email?.trim() || undefined,
+      message: input.message?.trim() ?? '',
+      consent_whatsapp: input.consentWhatsapp,
+      consent_call: input.consentCall,
+    },
   })
 }
 

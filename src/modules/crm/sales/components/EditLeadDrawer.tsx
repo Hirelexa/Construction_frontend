@@ -7,6 +7,8 @@ import { CURRENT_USER_ID, LEAD_STATUSES, QUALIFICATIONS } from '../constants'
 import { updateLead } from '../services/leadService'
 import { useDb } from '../store'
 import type { LeadStatus, QualificationStatus } from '../types'
+import { isPartnerSource } from '../partnerSource'
+import PartnerSelect, { type PickedPartner } from './PartnerSelect'
 
 /**
  * Change what is recorded about a lead. Moving its status moves its stage on the way to a booking
@@ -40,6 +42,10 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
   })
   const [nri, setNri] = useState(lead?.nri ?? false)
   const [touched, setTouched] = useState(false)
+  // Who brought the lead: the partner on it now, until another is chosen (or none).
+  const [partner, setPartner] = useState<PickedPartner>(
+    lead?.partnerId ? { id: lead.partnerId, name: lead.partnerName ?? '' } : null,
+  )
   if (!lead) return null
 
   const set = (k: keyof typeof f, v: string) => setF({ ...f, [k]: v })
@@ -65,6 +71,9 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
       // Only what changed is sent, so an untouched status or owner is not written to the history.
       ...(f.status !== lead.status ? { status: f.status as LeadStatus } : {}),
       ...(ownerId !== lead.leadOwnerId ? { leadOwnerId: ownerId } : {}),
+      ...((partner?.id ?? undefined) !== lead.partnerId
+        ? { partnerId: partner?.id, partnerName: partner?.name }
+        : {}),
     })
     toast('Lead updated')
     onClose()
@@ -123,6 +132,13 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
             onChange={(e) => set('owner', e.target.value)}
           />
         </FormField>
+        {(isPartnerSource(lead.source) || lead.partnerId) && (
+          <PartnerSelect
+            value={partner?.id ?? ''}
+            currentName={lead.partnerName}
+            onChange={setPartner}
+          />
+        )}
         <FormField label="Campaign">
           <Input value={f.campaign} onChange={(e) => set('campaign', e.target.value)} />
         </FormField>

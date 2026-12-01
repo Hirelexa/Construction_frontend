@@ -17,6 +17,39 @@ npm run dev
 - **pre-commit** runs the Prettier check, ESLint, the TypeScript check and the tests. A failing check refuses the commit.
 - **pre-push** runs `npm run check`, the same command as CI, so a push that would fail CI is refused.
 
+## Code graph
+
+`graphify-out/graph.json` is a map of the code (files, functions, components and who uses whom). An AI
+assistant can ask it "what uses `useCan`?" instead of searching many files, which saves time and
+tokens. It is built on your machine from the code alone: no AI model, no network, no API key.
+
+**One-time setup per machine** (the version is pinned; it is also in `scripts/graph-tool.mjs`):
+
+```
+uv tool install "graphifyy==0.9.121"   # then open a new terminal (or: uv tool update-shell)
+npm ci                                 # registers the commit hook and the merge rule for the graph
+```
+
+**Day to day you do nothing extra.** When you commit, the hook updates the graph (about 10 to 20
+seconds) and adds it to the same commit, so the code and its graph arrive on GitHub together and a
+`git pull` gives you both. If a commit does not change the code's shape, the graph file is left
+exactly as it was. Without Graphify installed a commit still works; the hook only says the graph was
+not updated, and the "Code graph" check on the pull request reports it.
+
+**Ask it things** (use exact names; they are much better than free text):
+
+```
+graphify explain "useCan"                  # where it is, who imports it, who uses it
+graphify path "LeadsPage" "useCan"         # how two things are connected
+graphify query "lead stage"                # broader, noisier
+```
+
+If `git pull` reports a conflict in `graphify-out/graph.json`, run `npm run graph:setup` (the merge
+rule was missing), then `git checkout --theirs graphify-out/graph.json && graphify update .` and
+commit. `npm run graph:check` tells you whether the committed graph is current. Skip the hook once
+with `GRAPHIFY_SKIP_HOOK=1 git commit ...`. The graph holds names and paths from the code, so do not
+publish it outside the team. Remove everything with `graphify uninstall`.
+
 ## Sign-in (connected to the backend)
 
 The app opens at `/sign-in`; every other route needs a session. Sign-in calls the backend

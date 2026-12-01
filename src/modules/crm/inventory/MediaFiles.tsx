@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { FileText, Image as ImageIcon, Trash2 } from 'lucide-react'
+import { Download, Eye, FileText, Image as ImageIcon, Trash2 } from 'lucide-react'
 import { Badge, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
+import { saveFile } from '@shared/utils/fileSource'
 import { fmtDayYear } from '@shared/utils/format'
-import { deleteMedia, fetchMedia, fileSize, isImage, type Media } from './mediaApi'
+import { deleteMedia, fileSize, isImage, openMedia, type Media } from './mediaApi'
 import { MediaViewer } from './MediaParts'
 
 /**
- * A list of media files. An image opens in a larger view (next and previous through the images
- * of this list), a PDF in the browser's own viewer. A file cannot be opened until the server's
- * virus scan has passed it.
+ * A list of media files. Preview opens an image or a PDF in a larger view (next and previous
+ * through the files of this list), and Download saves it. A file cannot be opened until the
+ * server's virus scan has passed it.
  */
 export default function MediaFiles({
   projectId,
@@ -25,15 +26,15 @@ export default function MediaFiles({
 }) {
   const toast = useToast()
   const [viewing, setViewing] = useState<string | null>(null)
-  const images = items.filter((m) => isImage(m) && m.scan === 'clean')
+  // Every file that has passed the virus check can be previewed here, a PDF as well as a picture.
+  const viewable = items.filter((m) => m.scan === 'clean')
 
-  const open = async (m: Media) => {
-    if (m.scan !== 'clean') return
-    if (isImage(m)) return setViewing(m.id)
+  const open = (m: Media) => {
+    if (m.scan === 'clean') setViewing(m.id)
+  }
+  const save = async (m: Media) => {
     try {
-      const url = URL.createObjectURL(await fetchMedia(projectId, m.id))
-      window.open(url, '_blank', 'noopener')
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      saveFile(m.fileName, await openMedia(projectId, m.id))
     } catch (error) {
       toast(errorMessage(error))
     }
@@ -54,9 +55,13 @@ export default function MediaFiles({
         {items.map((m) => (
           <li
             key={m.id}
-            className="flex items-center gap-2 rounded-control border border-line p-2 text-body"
+            className="flex items-start gap-2 rounded-control border border-line p-2 text-body"
           >
-            {isImage(m) ? <ImageIcon size={18} /> : <FileText size={18} />}
+            {isImage(m) ? (
+              <ImageIcon size={18} className="shrink-0" />
+            ) : (
+              <FileText size={18} className="shrink-0" />
+            )}
             <button
               type="button"
               disabled={m.scan !== 'clean'}
@@ -68,18 +73,43 @@ export default function MediaFiles({
                     : 'Open'
               }
               className="min-w-0 flex-1 text-left disabled:opacity-60"
-              onClick={() => void open(m)}
+              onClick={() => open(m)}
             >
               <span className="block truncate font-medium">{m.fileName}</span>
+              {m.description && (
+                <span className="block whitespace-pre-line text-body text-foreground-body">
+                  {m.description}
+                </span>
+              )}
               <span className="block text-caption text-foreground-muted">
                 {fileSize(m.sizeBytes)} · {fmtDayYear(m.uploadedAt.slice(0, 10))}
               </span>
+              {m.scan !== 'clean' && (
+                <Badge tone={m.scan === 'infected' ? 'danger' : 'warning'} className="mt-1">
+                  {m.scan === 'infected' ? 'Blocked' : 'Being checked'}
+                </Badge>
+              )}
             </button>
-            {m.scan !== 'clean' && (
-              <Badge tone={m.scan === 'infected' ? 'danger' : 'warning'}>
-                {m.scan === 'infected' ? 'Blocked' : 'Being checked'}
-              </Badge>
-            )}
+            <button
+              type="button"
+              aria-label={`Preview ${m.fileName}`}
+              title={m.scan === 'clean' ? 'Preview' : 'Available once the virus check has passed'}
+              disabled={m.scan !== 'clean'}
+              className="shrink-0 disabled:opacity-40"
+              onClick={() => open(m)}
+            >
+              <Eye size={15} />
+            </button>
+            <button
+              type="button"
+              aria-label={`Download ${m.fileName}`}
+              title={m.scan === 'clean' ? 'Download' : 'Available once the virus check has passed'}
+              disabled={m.scan !== 'clean'}
+              className="shrink-0 disabled:opacity-40"
+              onClick={() => void save(m)}
+            >
+              <Download size={15} />
+            </button>
             {canEdit && (
               <button
                 type="button"
@@ -95,7 +125,7 @@ export default function MediaFiles({
       {viewing && (
         <MediaViewer
           projectId={projectId}
-          items={images}
+          items={viewable}
           startId={viewing}
           onClose={() => setViewing(null)}
         />

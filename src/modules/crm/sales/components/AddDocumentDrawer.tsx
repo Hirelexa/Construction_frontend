@@ -1,6 +1,13 @@
 import { useState } from 'react'
-import { X } from 'lucide-react'
-import { Button, Drawer, FileDrop, FormField, Select, useToast } from '@shared/components'
+import {
+  Button,
+  ChosenFile,
+  Drawer,
+  FileDrop,
+  FormField,
+  Select,
+  useToast,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import {
   DOCUMENT_TYPES,
@@ -9,9 +16,6 @@ import {
   uploadProjectDocuments,
 } from '../documentsApi'
 import type { DocumentType } from '../types'
-
-const size = (b: number) =>
-  b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`
 
 /** Add brochures, cost sheets, plans and agreements to the project. */
 export default function AddDocumentDrawer({
@@ -100,21 +104,13 @@ export default function AddDocumentDrawer({
           onFiles={pick}
         />
         {files.length > 0 && (
-          <ul className="flex flex-col gap-1">
+          <ul aria-label="Chosen files" className="flex flex-col gap-2">
             {files.map((f) => (
-              <li key={f.name} className="flex items-center justify-between gap-2 text-body">
-                <span className="min-w-0 truncate">{f.name}</span>
-                <span className="flex items-center gap-2 text-caption text-foreground-muted">
-                  {size(f.size)}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${f.name}`}
-                    onClick={() => setFiles(files.filter((x) => x !== f))}
-                  >
-                    <X size={14} />
-                  </button>
-                </span>
-              </li>
+              <ChosenFile
+                key={f.name}
+                file={f}
+                onRemove={() => setFiles(files.filter((x) => x !== f))}
+              />
             ))}
           </ul>
         )}

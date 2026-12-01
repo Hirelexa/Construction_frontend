@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Car } from 'lucide-react'
 import {
   Badge,
@@ -23,6 +24,8 @@ import {
   type Unit,
   type UnitDetail,
 } from './api'
+import { listMedia, type Media } from './mediaApi'
+import UnitVisualsSection from './UnitVisualsSection'
 import { errorMessage } from './useInventory'
 
 const TONE: Record<UnitStatus, BadgeTone> = {
@@ -51,6 +54,7 @@ type Props = {
 
 /** Right-hand panel: price breakup, open-for-booking switch, hold and release. */
 export default function SelectedFlat({ unit, towerName, projectId, rev, reload }: Props) {
+  const navigate = useNavigate()
   const toast = useToast()
   const canOpen = useCan('inventory:open')
   const canHold = useCan('inventory:hold')
@@ -60,6 +64,9 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
   const [cancelProblem, setCancelProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState<{ unitId: string; detail: UnitDetail } | null>(null)
+  const [drawings, setDrawings] = useState<Media[]>([])
+  const [parkingLayouts, setParkingLayouts] = useState<Media[]>([])
+  const [otherMedia, setOtherMedia] = useState<Media[]>([])
   const detail = loaded?.unitId === unit.id ? loaded.detail : null
   const switchable = unit.status === 'open' || unit.status === 'not_released'
 
@@ -68,6 +75,17 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
     loadUnitDetail(projectId, unit.id)
       .then((d) => live && setLoaded({ unitId: unit.id, detail: d }))
       .catch(() => undefined) // the numbers from the list stay on screen
+
+    listMedia(projectId, 'drawing', unit.id)
+      .then((items) => live && setDrawings(items))
+      .catch(() => undefined)
+    listMedia(projectId, 'parking_layout')
+      .then((items) => live && setParkingLayouts(items))
+      .catch(() => undefined)
+    listMedia(projectId, 'media_other')
+      .then((items) => live && setOtherMedia(items))
+      .catch(() => undefined)
+
     return () => {
       live = false
     }
@@ -185,13 +203,25 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
           : 'No parking linked'}
       </p>
 
+      {/* Visual layouts: Floor Plan, Parking Lot, Parking Grid & Customer View */}
+      <UnitVisualsSection
+        projectId={projectId}
+        unit={unit}
+        towerName={towerName}
+        detail={detail}
+        drawings={drawings}
+        parkingLayouts={parkingLayouts}
+        otherMedia={otherMedia}
+        onBook={() => navigate(`/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`)}
+      />
+
       {/* Wraps, so a booked flat's three buttons stay inside the card. */}
       <div className="flex flex-wrap gap-2">
-        {/* Booking is created by the booking flow, which moves the flat to booked. */}
         <Button
           variant="primary"
-          disabled
-          title="Flats are booked from Sales, which is not connected yet"
+          disabled={busy || unit.status !== 'open'}
+          title={unit.status === 'open' ? 'Proceed to book this flat' : 'Only open flats can be booked'}
+          onClick={() => navigate(`/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`)}
         >
           Book this flat
         </Button>

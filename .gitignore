@@ -27,3 +27,7 @@ coverage
 
 # Meeting transcripts (internal, not for the repo)
 construction_docs/2026-11-19-crm-hrms-product-review-transcript.md
+
+# Code graph (Graphify): only the graph itself is committed, the rest is rebuilt on each machine
+graphify-out/*
+!graphify-out/graph.json

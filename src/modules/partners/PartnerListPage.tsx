@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BarChart3, ChevronDown, Download, MoreHorizontal, Plus, Search, Users } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
@@ -146,8 +146,11 @@ export default function PartnerListPage() {
     action: StatusAction
   } | null>(null)
   const [editing, setEditing] = useState<Partner | null>(null)
-  // Marketing's "Add channel partner" comes here with ?add=1 and finds the form already open.
-  const [adding, setAdding] = useState(() => canManage && params.get('add') === '1')
+  const [adding, setAdding] = useState(false)
+  // Marketing's "Add channel partner" comes here with ?highlight=add: the Add partner button is
+  // pointed out, and the person opens the form themselves.
+  const [nudge, setNudge] = useState(() => canManage && params.get('highlight') === 'add')
+  const addButton = useRef<HTMLSpanElement>(null)
   const [downloading, setDownloading] = useState(false)
   // The people who can be a source manager: the signed-in person, those already set on a partner,
   // and (with permission) every active user. They fill the Source manager filter and the bulk action.
@@ -171,14 +174,28 @@ export default function PartnerListPage() {
     setParams(next, { replace: true })
   }
 
-  // The link's ?add=1 is dropped once used, so a refresh or Back does not open the form again.
+  // The link's ?highlight=add is dropped once used, so a refresh or Back does not point it out again.
   useEffect(() => {
-    if (!params.has('add')) return
+    if (!params.has('highlight')) return
     const next = new URLSearchParams(params)
-    next.delete('add')
+    next.delete('highlight')
     setParams(next, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // The button is brought into view, and the pointing stops after a few seconds or at the first
+  // click anywhere. Using the button stops it too (a keyboard press fires no pointer event).
+  useEffect(() => {
+    if (!nudge) return
+    addButton.current?.scrollIntoView?.({ block: 'nearest' })
+    const stop = () => setNudge(false)
+    const timer = setTimeout(stop, 8000)
+    document.addEventListener('pointerdown', stop)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('pointerdown', stop)
+    }
+  }, [nudge])
 
   // The search box waits for a pause in typing before it asks the server.
   useEffect(() => {
@@ -359,9 +376,23 @@ export default function PartnerListPage() {
               <Download size={14} className="mr-2" /> {downloading ? 'Downloading…' : 'Download'}
             </Button>
             {canManage && (
-              <Button variant="primary" onClick={() => setAdding(true)}>
-                <Plus size={14} className="mr-2" /> Add partner
-              </Button>
+              <span ref={addButton} className="relative inline-flex">
+                <Button
+                  variant="primary"
+                  className={nudge ? 'nudge-ring' : undefined}
+                  onClick={() => (setNudge(false), setAdding(true))}
+                >
+                  <Plus size={14} className="mr-2" /> Add partner
+                </Button>
+                {nudge && (
+                  <span
+                    role="status"
+                    className="anim-pop absolute top-full right-0 z-10 mt-2 whitespace-nowrap rounded-control bg-foreground-ink px-3 py-1.5 text-caption text-white shadow-lg"
+                  >
+                    Click here to add a partner
+                  </span>
+                )}
+              </span>
             )}
           </>
         }

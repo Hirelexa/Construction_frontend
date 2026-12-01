@@ -30,7 +30,6 @@ export type RailItem = {
 export const railItems: readonly RailItem[] = [
   { id: 'dashboard', label: 'Dashboard', to: '/dashboard', match: '/dashboard', icon: LayoutGrid },
   { id: 'marketing', label: 'Marketing', to: '/marketing', match: '/marketing', icon: Megaphone },
-  { id: 'campaign', label: 'Campaign', to: '/campaign', match: '/campaign', icon: Flag },
   {
     id: 'partners',
     label: 'Partners',
@@ -39,6 +38,7 @@ export const railItems: readonly RailItem[] = [
     icon: Handshake,
     permission: 'partners:view',
   },
+  { id: 'campaign', label: 'Campaign', to: '/campaign', match: '/campaign', icon: Flag },
   { id: 'sales', label: 'Sales', to: '/sales/leads', match: '/sales', icon: TrendingUp },
   {
     id: 'inventory',

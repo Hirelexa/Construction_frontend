@@ -416,7 +416,7 @@ describe('Marketing page', () => {
     expect(screen.queryByRole('button', { name: 'Add channel partner' })).not.toBeInTheDocument()
   })
 
-  it('adds a channel partner from the page header, only for people who manage partners', async () => {
+  it('sends the person to the Partners page to add a channel partner, only if they manage partners', async () => {
     signInWith(['marketing:view', 'partners:view', 'partners:manage'])
     mockApi(
       routes({
@@ -426,7 +426,9 @@ describe('Marketing page', () => {
     renderAt('/marketing')
     await screen.findByRole('region', { name: 'Channels' })
     fireEvent.click(screen.getByRole('button', { name: 'Add channel partner' }))
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    // The form is not opened for them: the Add partner button is pointed out instead.
+    expect(await screen.findByText('Click here to add a partner')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('sends you to setup when the organization has no project', async () => {

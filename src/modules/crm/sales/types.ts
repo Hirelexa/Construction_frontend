@@ -62,6 +62,9 @@ export type Lead = {
   secondaryNumbers: string[]
   source: string
   subSource: string
+  /** The channel partner who brought the lead, if one did (by the partner's id and name). */
+  partnerId?: string
+  partnerName?: string
   campaign: string
   sourceUpdatedAt: string
   leadOwnerId?: string

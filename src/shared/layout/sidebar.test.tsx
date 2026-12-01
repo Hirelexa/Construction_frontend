@@ -38,8 +38,8 @@ describe('main navigation in the top bar', () => {
     const labels = [
       'Dashboard',
       'Marketing',
-      'Campaign',
       'Partners',
+      'Campaign',
       'Sales',
       'Inventory',
       'Owners',

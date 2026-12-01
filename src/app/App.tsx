@@ -27,6 +27,7 @@ import { OverviewPage } from '@modules/overview'
 import { PartnersModule } from '@modules/partners'
 import { LinkRedirectPage } from '@modules/links'
 import { UnsubscribePage } from '@modules/unsubscribe'
+import { CaptureFormPage } from '@modules/capture'
 
 function NotFoundPage() {
   return (
@@ -83,6 +84,8 @@ export default function App() {
       <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
       {/* A tracked link in a campaign message: the server counts the click and redirects. */}
       <Route path="/l/:token" element={<LinkRedirectPage />} />
+      {/* Public QR / web lead capture form for any marketing source. */}
+      <Route path="/capture/:token" element={<CaptureFormPage />} />
       <Route
         path="/admin/*"
         element={

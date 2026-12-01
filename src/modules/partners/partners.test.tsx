@@ -160,8 +160,8 @@ describe('Partners navigation', () => {
     ).toEqual([
       'Dashboard',
       'Marketing',
-      'Campaign',
       'Partners',
+      'Campaign',
       'Sales',
       'Inventory',
       'Owners',
@@ -216,6 +216,36 @@ describe('Partner list', () => {
     await waitFor(() =>
       expect(sent(calls, '/partners?q=ravi&status=pending&page=1&rows=20', 'GET')).toHaveLength(1),
     )
+  })
+
+  it('points out the Add partner button for ?highlight=add, without opening the form', async () => {
+    mockApi(routes())
+    renderAt('/partners?highlight=add')
+    expect(await screen.findByText('Click here to add a partner')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Add partner/ })).toHaveClass('nudge-ring')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(window.location.search).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: /Add partner/ }))
+    expect(screen.getByRole('dialog', { name: 'Add partner' })).toBeInTheDocument()
+    expect(screen.queryByText('Click here to add a partner')).not.toBeInTheDocument()
+  })
+
+  it('stops pointing out the button at the first click elsewhere', async () => {
+    mockApi(routes())
+    renderAt('/partners?highlight=add')
+    expect(await screen.findByText('Click here to add a partner')).toBeInTheDocument()
+    fireEvent.pointerDown(screen.getByRole('heading', { name: 'Partner list' }))
+    expect(screen.queryByText('Click here to add a partner')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Add partner/ })).not.toHaveClass('nudge-ring')
+  })
+
+  it('does not point it out to a role that cannot add partners', async () => {
+    signInWith(['partners:view'])
+    mockApi(routes())
+    renderAt('/partners?highlight=add')
+    await screen.findByText('Ravi Kumar')
+    expect(screen.queryByText('Click here to add a partner')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add partner/ })).not.toBeInTheDocument()
   })
 
   it('hides Add partner and bulk actions from a read-only role', async () => {
