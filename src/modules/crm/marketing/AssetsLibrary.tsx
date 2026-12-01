@@ -177,7 +177,7 @@ export default function AssetsLibrary({
           <div className="rounded-card border border-line p-4">
             <FileDrop
               label="Choose a brochure or image"
-              hint="PDF, PNG or JPEG · up to 5 MB"
+              hint="PDF, PNG or JPEG · up to 10 MB (brochures, newspaper ads, creatives)"
               accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
               multiple={false}
               onFiles={(files) => choose(files[0])}

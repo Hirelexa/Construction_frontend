@@ -23,7 +23,6 @@ const TABS = [
   ['Campaigns', '/campaign/campaigns'],
   ['Automations', '/campaign/automations'],
   ['Templates', '/campaign/templates'],
-  ['Scoring', '/campaign/scoring'],
   ['Analytics', '/campaign/analytics'],
 ] as const
 

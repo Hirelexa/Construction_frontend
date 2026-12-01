@@ -28,6 +28,7 @@ import AssetsLibrary from './AssetsLibrary'
 import ChannelLeads from './ChannelLeads'
 import DateRangeFilter from './DateRangeFilter'
 import { GROUPS, kindOfRow } from './groups'
+import PublishingWorkflow from './PublishingWorkflow'
 import SpendEntries from './SpendEntries'
 import { STATE_TONE } from './ui'
 
@@ -354,6 +355,15 @@ function ChannelView({
           )}
         </Card>
       </div>
+
+      <PublishingWorkflow
+        channelName={row.label}
+        leadsCount={m.leads}
+        visitsCount={m.visits}
+        bookedCount={m.booked}
+        spendTotal={m.spend}
+        onOpenAssets={() => setAssetsOpen(true)}
+      />
 
       <ChannelLeads channel={row.label} />
 

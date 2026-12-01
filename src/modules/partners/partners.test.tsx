@@ -160,8 +160,8 @@ describe('Partners navigation', () => {
     ).toEqual([
       'Dashboard',
       'Marketing',
-      'Campaign',
       'Partners',
+      'Campaign',
       'Sales',
       'Inventory',
       'Owners',
