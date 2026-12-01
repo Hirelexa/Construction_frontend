@@ -472,6 +472,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
             </p>
           ) : (
             <SpendEntries
+              projectId={projectId}
               rows={spendRows}
               loading={first.loading}
               canVoid={canSpend}

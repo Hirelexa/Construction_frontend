@@ -58,7 +58,8 @@ export default function PublishingWorkflow({
           <div className="text-eyebrow uppercase text-foreground-muted">Publishing to Leads</div>
           <h2 className="text-heading">Lead Publishing & Distribution Workflow</h2>
           <p className="text-caption text-foreground-muted">
-            End-to-end operational pipeline from physical publication to CRM lead capture and automated follow-up.
+            End-to-end operational pipeline from physical publication to CRM lead capture and
+            automated follow-up.
           </p>
         </div>
         <Badge tone="info">Live Workflow</Badge>
@@ -83,9 +84,7 @@ export default function PublishingWorkflow({
                   <Icon size={16} className="text-brand shrink-0" />
                   <h3 className="text-subheading text-[14px] leading-[18px]">{s.title}</h3>
                 </div>
-                <p className="mt-1.5 text-caption text-foreground-muted leading-[16px]">
-                  {s.desc}
-                </p>
+                <p className="mt-1.5 text-caption text-foreground-muted leading-[16px]">{s.desc}</p>
                 {s.num === '1' && onOpenAssets && (
                   <div className="mt-2">
                     <Button

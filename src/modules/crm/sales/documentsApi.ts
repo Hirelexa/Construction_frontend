@@ -4,6 +4,7 @@
  * 10 MB, checks it from its first bytes, and serves it only after the virus scan has passed.
  */
 import { authedFetch } from '@shared/auth/authedFetch'
+import { openFile, saveFile, type FileSource } from '@shared/utils/fileSource'
 import { DOCUMENT_TYPES } from './constants'
 import type { DocumentType } from './types'
 
@@ -95,19 +96,22 @@ export async function uploadProjectDocuments(
   return failed
 }
 
+/** The file's bytes (it must have passed the virus check), to preview or save. */
+export const fetchProjectDocument = (projectId: string, id: string): Promise<Blob> =>
+  authedFetch<Blob>(`/projects/${projectId}/documents/${id}/download`, { responseAs: 'blob' })
+
+/**
+ * The file to preview or save. A brochure, plan or similar file comes as a short-lived direct link;
+ * an agreement or the RERA document (and any file when storage has no links) is streamed.
+ */
+export const openProjectDocument = (projectId: string, id: string): Promise<FileSource> =>
+  openFile(`/projects/${projectId}/documents/${id}/link`, () => fetchProjectDocument(projectId, id))
+
 export async function downloadProjectDocument(
   projectId: string,
   doc: Pick<LiveDocument, 'id' | 'fileName'>,
 ): Promise<void> {
-  const blob = await authedFetch<Blob>(`/projects/${projectId}/documents/${doc.id}/download`, {
-    responseAs: 'blob',
-  })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = doc.fileName
-  link.click()
-  URL.revokeObjectURL(url)
+  saveFile(doc.fileName, await openProjectDocument(projectId, doc.id))
 }
 
 export async function deleteProjectDocumentApi(projectId: string, id: string): Promise<void> {

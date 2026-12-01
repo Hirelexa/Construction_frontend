@@ -483,9 +483,7 @@ describe('Dashboard lead analytics', () => {
     expect(
       analytics.getByText(/Leads grouped by creation week; qualification, visits and bookings/),
     ).toBeInTheDocument()
-    expect(
-      analytics.getByRole('img', { name: /2 weeks, 100 leads in all/ }),
-    ).toBeInTheDocument()
+    expect(analytics.getByRole('img', { name: /2 weeks, 100 leads in all/ })).toBeInTheDocument()
     expect(analytics.getByRole('link', { name: 'Full analytics' })).toHaveAttribute(
       'href',
       '/campaign/analytics',
@@ -502,7 +500,9 @@ describe('Dashboard lead analytics', () => {
       }),
     )
     renderAt('/dashboard')
-    expect(await screen.findByText('Lead analytics are temporarily unavailable.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Lead analytics are temporarily unavailable.'),
+    ).toBeInTheDocument()
   })
 })
 

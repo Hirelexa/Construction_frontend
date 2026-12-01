@@ -341,6 +341,7 @@ function ChannelView({
             </p>
           ) : (
             <SpendEntries
+              projectId={projectId}
               rows={spendRows}
               loading={first.loading}
               canVoid={canSpend}
