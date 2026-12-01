@@ -214,6 +214,9 @@ export type OwnerBooking = {
   amount_paid: string
   sales_person: string | null
   kyc_status: KycStatus
+  /** The Agreement of Sale is due by this date; overdue once it passes with no agreement date. */
+  aos_due_on?: string | null
+  aos_overdue?: boolean
 }
 
 export type ExtendedFields = {
@@ -766,7 +769,7 @@ export type NewBookingBody = {
   cost?: {
     unit_cost?: string
     gst_rate?: string
-    parking?: { type: 'open' | 'covered'; slots: number; amount: string }
+    parking?: { type: BayType; level: ParkingLevel; slots: number; amount: string }
     corpus_fund?: string
     caution_deposit?: string
   }
@@ -778,8 +781,78 @@ export type NewBookingBody = {
     received_on: string
     drawee_bank?: string
   }
-  terms?: { accepted: boolean; signed: boolean; notes?: string }
+  terms?: { accepted: boolean; signed: boolean; signatures: Signatory[]; notes?: string }
 }
+
+/** The parking the printed form sells: a basement level and a bay type. */
+export type ParkingLevel = 'B1' | 'B2'
+export type BayType = 'side_by_side' | 'back_to_back'
+
+/** The signature boxes of the printed booking form, in print order. */
+export type Signatory =
+  'applicant_1' | 'applicant_2' | 'sales' | 'customer_support' | 'finance' | 'management'
+
+/** Who ticked a signature box, and when. */
+export type Signature = { by: string; name: string; at: string }
+
+/** The booking form's terms for a project, and the AOS rules they describe. */
+export type BookingTerms = {
+  terms: string[]
+  custom: boolean
+  aos_days: number
+  aos_share_percent: number
+  cancellation_charge: string
+}
+
+export const getBookingTerms = (projectId: string) =>
+  authedFetch<BookingTerms>(`${projectPath(projectId)}/bookings/terms`)
+
+/** The sales side of a booking: what the sign-offs and the cancel need (its version, its boxes). */
+export type SalesBooking = {
+  id: string
+  version: number
+  status: BookingStatus
+  aos_due_on: string | null
+  parking_type: string | null
+  parking_level: string | null
+  signatures: Partial<Record<Signatory, Signature>>
+  terms_snapshot: string[] | null
+  cancellation_charge: string | null
+  cancel_reason: string | null
+}
+
+export const getSalesBooking = (projectId: string, bookingId: string) =>
+  authedFetch<SalesBooking>(`${projectPath(projectId)}/bookings/${bookingId}`)
+
+/** Tick (or clear) one signature box. Needs the booking's current version. */
+export const signBooking = (
+  projectId: string,
+  b: Pick<SalesBooking, 'id' | 'version'>,
+  role: Signatory,
+  signed: boolean,
+) =>
+  authedFetch<SalesBooking>(`${projectPath(projectId)}/bookings/actions`, {
+    method: 'POST',
+    body: { action: 'sign', booking_id: b.id, version: b.version, role, signed },
+  })
+
+/** Cancel a booking, optionally levying a cancellation charge (a missed AOS). */
+export const cancelBooking = (
+  projectId: string,
+  b: Pick<SalesBooking, 'id' | 'version'>,
+  reason: string,
+  charge: string | null,
+) =>
+  authedFetch<SalesBooking>(`${projectPath(projectId)}/bookings/actions`, {
+    method: 'POST',
+    body: {
+      action: 'cancel',
+      booking_id: b.id,
+      version: b.version,
+      reason,
+      ...(charge ? { cancellation_charge: charge } : {}),
+    },
+  })
 
 /**
  * Makes the booking, its buyers, its deposits and its receipt in one request. `idempotencyKey`

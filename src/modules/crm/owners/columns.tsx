@@ -86,7 +86,10 @@ export const BOOKING_COLUMNS: readonly BookingColumn[] = [
     label: 'Status',
     group: 'base',
     render: (b) => (
-      <Badge tone={BOOKING_STATUS_TONE[b.status]}>{BOOKING_STATUS_LABEL[b.status]}</Badge>
+      <span className="flex flex-wrap gap-1">
+        <Badge tone={BOOKING_STATUS_TONE[b.status]}>{BOOKING_STATUS_LABEL[b.status]}</Badge>
+        {b.aos_overdue && <Badge tone="danger">AOS overdue</Badge>}
+      </span>
     ),
   },
   {

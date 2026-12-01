@@ -19,6 +19,10 @@ export type ProjectDetail = {
   launch_date: string | null
   /** `YYYY-MM-DD` */
   possession_date: string | null
+  /** The booking form's terms, one per numbered term; null shows the default terms. */
+  booking_terms?: string[] | null
+  /** Levied when a booking misses its Agreement of Sale; null uses the default charge. */
+  aos_cancellation_charge?: string | null
   created_at: string
   updated_at: string
 }
@@ -36,6 +40,9 @@ export type ProjectInput = {
   rera_number?: string | null
   launch_date?: string | null
   possession_date?: string | null
+  /** Empty or null goes back to the default terms. */
+  booking_terms?: string[] | null
+  aos_cancellation_charge?: string | null
 }
 
 const NULLABLE = ['city', 'address', 'rera_number', 'launch_date', 'possession_date'] as const
@@ -48,6 +55,14 @@ function toBody(input: ProjectInput): Record<string, unknown> {
   for (const key of NULLABLE) {
     const value = input[key]
     if (value !== undefined) body[key] = value === null || value.trim() === '' ? null : value.trim()
+  }
+  if (input.booking_terms !== undefined) {
+    const terms = (input.booking_terms ?? []).map((t) => t.trim()).filter(Boolean)
+    body.booking_terms = terms.length > 0 ? terms : null
+  }
+  if (input.aos_cancellation_charge !== undefined) {
+    const charge = input.aos_cancellation_charge?.trim() ?? ''
+    body.aos_cancellation_charge = charge === '' ? null : Number(charge).toFixed(2)
   }
   return body
 }
