@@ -23,6 +23,12 @@ export type ProjectDetail = {
   booking_terms?: string[] | null
   /** Levied when a booking misses its Agreement of Sale; null uses the default charge. */
   aos_cancellation_charge?: string | null
+  /** The account buyers pay into, printed in full on every demand letter. */
+  collection_account_name?: string | null
+  collection_account_no?: string | null
+  collection_ifsc?: string | null
+  collection_bank?: string | null
+  collection_branch?: string | null
   created_at: string
   updated_at: string
 }
@@ -43,9 +49,25 @@ export type ProjectInput = {
   /** Empty or null goes back to the default terms. */
   booking_terms?: string[] | null
   aos_cancellation_charge?: string | null
+  collection_account_name?: string | null
+  collection_account_no?: string | null
+  collection_ifsc?: string | null
+  collection_bank?: string | null
+  collection_branch?: string | null
 }
 
-const NULLABLE = ['city', 'address', 'rera_number', 'launch_date', 'possession_date'] as const
+const NULLABLE = [
+  'city',
+  'address',
+  'rera_number',
+  'launch_date',
+  'possession_date',
+  'collection_account_name',
+  'collection_account_no',
+  'collection_ifsc',
+  'collection_bank',
+  'collection_branch',
+] as const
 
 /** The request body: trimmed text, and empty text for a nullable field as `null`. */
 function toBody(input: ProjectInput): Record<string, unknown> {

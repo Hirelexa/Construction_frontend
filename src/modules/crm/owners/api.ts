@@ -64,6 +64,8 @@ export type Customer = {
   /** "Son of ..." and the relative's name, as the booking form takes them. */
   relation_type: RelationType | null
   relative_name: string | null
+  /** Printed in the Agreement of Sale. */
+  occupation?: string | null
   email: string | null
   phone: string | null
   alternate_phone: string | null
@@ -153,6 +155,7 @@ export type CustomerInput = {
   full_name?: string
   relation_type?: RelationType | null
   relative_name?: string | null
+  occupation?: string | null
   email?: string | null
   phone?: string | null
   alternate_phone?: string | null
@@ -743,6 +746,7 @@ export type ApplicantBody = {
   salutation?: string
   relation_type?: RelationType
   relative_name?: string
+  occupation?: string
   date_of_birth?: string
   pan?: string
   /** Only the last four digits of the Aadhaar number ever leave the form. */
@@ -769,7 +773,14 @@ export type NewBookingBody = {
   cost?: {
     unit_cost?: string
     gst_rate?: string
-    parking?: { type: BayType; level: ParkingLevel; slots: number; amount: string }
+    parking?: {
+      type: BayType
+      level: ParkingLevel
+      /** The bay's size, printed in the Agreement of Sale (for example "9 x 18 ft"). */
+      size?: string
+      slots: number
+      amount: string
+    }
     corpus_fund?: string
     caution_deposit?: string
   }
