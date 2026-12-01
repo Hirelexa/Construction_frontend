@@ -28,7 +28,7 @@ describe('cost sheet', () => {
   it('adds parking, then GST on the subtotal, and keeps corpus fund apart', () => {
     const c = costSheet(
       base({
-        parking: 'Covered parking',
+        parking: 'Back to back',
         parkingAmount: '200000',
         corpusFund: '50000',
         cautionDeposit: '25000',
@@ -73,6 +73,8 @@ describe('rules', () => {
 
     const ok = base({ accepted: true })
     ok.applicants[0] = { ...ok.applicants[0], fullName: 'Meera Iyer', mobile: '9811122233' }
+    expect(validate(ok).applicants['a0.pan']).toBe('PAN is mandatory')
+    ok.applicants[0] = { ...ok.applicants[0], pan: 'ABCDE1234F' }
     expect(firstBadStep(validate(ok))).toBeNull()
   })
 
@@ -136,7 +138,7 @@ const full = (over: Partial<BookingForm> = {}): BookingForm => {
   const f = base({
     bookedOn: '2026-11-20',
     second: true,
-    parking: 'Covered parking',
+    parking: 'Back to back',
     slots: '2',
     parkingAmount: '200000',
     gstRate: '5',
@@ -148,7 +150,7 @@ const full = (over: Partial<BookingForm> = {}): BookingForm => {
     bank: 'HDFC Bank',
     paymentDate: '2026-11-19',
     accepted: true,
-    signed: true,
+    signatures: ['applicant_1', 'sales'],
     notes: ' Wants an east view ',
     ...over,
   })
@@ -207,7 +209,7 @@ describe('the booking request', () => {
       cost: {
         unit_cost: '9500000.00',
         gst_rate: '5.00',
-        parking: { type: 'covered', slots: 2, amount: '200000.00' },
+        parking: { type: 'back_to_back', level: 'B1', slots: 2, amount: '200000.00' },
         corpus_fund: '50000.00',
         caution_deposit: '25000.00',
       },
@@ -219,7 +221,12 @@ describe('the booking request', () => {
         received_on: '2026-11-19',
         drawee_bank: 'HDFC Bank',
       },
-      terms: { accepted: true, signed: true, notes: 'Wants an east view' },
+      terms: {
+        accepted: true,
+        signed: true,
+        signatures: ['applicant_1', 'sales'],
+        notes: 'Wants an east view',
+      },
     })
     const text = JSON.stringify(body)
     // The full Aadhaar number never leaves the form, and the server works out the price.
@@ -244,7 +251,9 @@ describe('the booking request', () => {
     })
     // Cash has no reference, bank or instrument date, even if they were typed before switching.
     expect(mode('CASH')).toEqual({ amount: '100000.00', mode: 'cash', received_on: '2026-11-19' })
-    expect(bookingRequest(full({ parking: 'Open parking' })).cost?.parking?.type).toBe('open')
+    expect(bookingRequest(full({ parking: 'Side by side' })).cost?.parking?.type).toBe(
+      'side_by_side',
+    )
     expect(bookingRequest(full({ parking: 'No parking' })).cost?.parking).toBeUndefined()
   })
 
@@ -271,7 +280,7 @@ describe('the booking request', () => {
     expect(body.cost).toEqual({
       unit_cost: '9500000.00',
       gst_rate: '5.00',
-      parking: { type: 'covered', slots: 2, amount: '200000.00' },
+      parking: { type: 'back_to_back', level: 'B1', slots: 2, amount: '200000.00' },
     })
     expect(body.payment).toBeDefined()
   })
@@ -293,6 +302,24 @@ describe('the booking request', () => {
     f.applicants[0] = { ...f.applicants[0], customerId: 'c9' }
     expect(applicantFor(f, match('+919811122233', null))).toBe(1)
     expect(applicantFor({ ...f, second: false }, match('+919811122233', null))).toBeNull()
+  })
+})
+
+describe('the printed form', () => {
+  it('sells parking by basement level and bay type, and needs the level', () => {
+    const body = bookingRequest(full({ parking: 'Side by side', parkingLevel: 'B2' }))
+    expect(body.cost?.parking).toMatchObject({ type: 'side_by_side', level: 'B2' })
+    expect(validate(full({ parking: 'Back to back', parkingLevel: '' })).cost.parkingLevel).toBe(
+      'Choose B1 or B2',
+    )
+  })
+
+  it("counts Applicant 2's signature only with a second applicant", () => {
+    const signatures: BookingForm['signatures'] = ['applicant_1', 'applicant_2', 'finance']
+    expect(bookingRequest(full({ signatures })).terms?.signatures).toEqual(signatures)
+    const alone = bookingRequest(full({ signatures, second: false })).terms
+    expect(alone?.signatures).toEqual(['applicant_1', 'finance'])
+    expect(alone?.signed).toBe(true)
   })
 })
 
