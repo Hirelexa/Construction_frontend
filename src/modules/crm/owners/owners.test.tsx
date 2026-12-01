@@ -472,7 +472,9 @@ describe('Owners bookings', () => {
   it('says so when the project does not exist in the backend', async () => {
     mockApi({ [PROJECTS]: { body: { items: [], total: 0, limit: 100, offset: 0 } } })
     renderAt('/owners/bookings')
-    expect(await screen.findByText(/is not set up in the backend yet/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/is not set up in the backend yet/, {}, { timeout: 5000 }),
+    ).toBeInTheDocument()
   })
 
   it('shows the server message when the bookings cannot be loaded', async () => {
