@@ -49,51 +49,40 @@ export default function UnitVisualsSection({
   const parkingLotItem = otherMedia.find((m) => m.description?.toLowerCase().includes('parking')) ?? otherMedia[0]
 
   return (
-    <div className="flex flex-col gap-3 rounded-card border border-line bg-canvas p-3">
-      <div className="flex items-center justify-between">
-        <div className="flex gap-1 rounded-full border border-line bg-surface p-0.5">
-          <button
-            type="button"
-            className={`rounded-full px-2.5 py-1 text-caption font-medium transition ${
-              activeTab === 'layout'
-                ? 'bg-pale text-brand font-semibold'
-                : 'text-foreground-muted hover:text-foreground-ink'
-            }`}
-            onClick={() => setActiveTab('layout')}
-          >
-            Unit Layout
-          </button>
-          <button
-            type="button"
-            className={`rounded-full px-2.5 py-1 text-caption font-medium transition ${
-              activeTab === 'parking_lot'
-                ? 'bg-pale text-brand font-semibold'
-                : 'text-foreground-muted hover:text-foreground-ink'
-            }`}
-            onClick={() => setActiveTab('parking_lot')}
-          >
-            Parking Lot
-          </button>
-          <button
-            type="button"
-            className={`rounded-full px-2.5 py-1 text-caption font-medium transition ${
-              activeTab === 'parking_grid'
-                ? 'bg-pale text-brand font-semibold'
-                : 'text-foreground-muted hover:text-foreground-ink'
-            }`}
-            onClick={() => setActiveTab('parking_grid')}
-          >
-            Parking Grid
-          </button>
-        </div>
-
+    <div className="flex flex-col gap-2.5 rounded-card border border-line bg-canvas p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-caption font-medium text-foreground-ink">Visuals & layout</span>
         <Button
           variant="outline"
-          className="h-7 px-2 text-caption"
+          size="sm"
+          className="h-7 shrink-0 px-2.5 text-[11px]"
           onClick={() => setCustomerModal(true)}
         >
           <Eye size={12} className="mr-1" /> Customer view
         </Button>
+      </div>
+
+      <div className="grid grid-cols-3 gap-0.5 rounded-full border border-line bg-surface p-0.5">
+        {(
+          [
+            ['layout', 'Unit Layout'],
+            ['parking_lot', 'Parking Lot'],
+            ['parking_grid', 'Parking Grid'],
+          ] as const
+        ).map(([tabId, label]) => (
+          <button
+            key={tabId}
+            type="button"
+            className={`truncate whitespace-nowrap rounded-full px-2 py-1 text-center text-[11px] font-medium transition ${
+              activeTab === tabId
+                ? 'bg-pale text-brand font-semibold'
+                : 'text-foreground-muted hover:text-foreground-ink'
+            }`}
+            onClick={() => setActiveTab(tabId)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {/* Visual Content based on active tab */}
@@ -208,9 +197,9 @@ export default function UnitVisualsSection({
               </div>
             ) : (
               <div className="flex w-full flex-col gap-1.5 py-1">
-                <div className="flex items-center justify-between border-b border-line pb-1 text-caption">
+                <div className="flex flex-wrap items-center justify-between gap-1 border-b border-line pb-1 text-left text-caption">
                   <span className="font-medium text-foreground-ink">Basement Grid Position</span>
-                  <span className="text-[11px] text-brand">Grid view active</span>
+                  <span className="whitespace-nowrap text-[11px] text-brand">Grid view active</span>
                 </div>
                 <div className="grid grid-cols-4 gap-1.5 py-2">
                   {['P-01', 'P-02', 'P-03', 'P-04', 'P-05', 'P-06', 'P-07', 'P-08'].map((slot, i) => {
