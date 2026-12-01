@@ -163,7 +163,9 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
           <div>
             <div className="text-eyebrow uppercase text-foreground-muted">Agreement value</div>
             <div className="text-subheading">{inr(v.agreementValue)}</div>
-            <div className="text-caption text-foreground-muted">Booking {v.bookingNumber}</div>
+            <div className="text-caption text-foreground-muted">
+              {v.unit ? `Flat ${v.unit} · ` : ''}Booking {v.bookingNumber}
+            </div>
           </div>
         </div>
 

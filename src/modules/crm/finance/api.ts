@@ -33,6 +33,8 @@ type ApiInvoiceRow = {
   booking_id: string
   booking_number: number
   billed_to_name: string
+  /** The flat of the booking; older servers leave it out. */
+  unit_number?: string | null
   milestone_name: string | null
   issued_on: string
   due_date: string
@@ -48,6 +50,8 @@ export type InvoiceRow = {
   bookingId: string
   bookingNumber: number
   buyer: string
+  /** The flat the invoice is for. */
+  unit: string | null
   milestone: string | null
   issuedOn: string
   dueOn: string
@@ -63,6 +67,7 @@ const toInvoice = (r: ApiInvoiceRow): InvoiceRow => ({
   bookingId: r.booking_id,
   bookingNumber: r.booking_number,
   buyer: r.billed_to_name,
+  unit: r.unit_number ?? null,
   milestone: r.milestone_name,
   issuedOn: r.issued_on,
   dueOn: r.due_date,
@@ -620,6 +625,8 @@ export type CashFlow = {
     cashInHand: number
   }[]
   byHead: { head: string; amount: number }[]
+  /** Where the money in came from: the milestone each payment paid, and the rest. */
+  bySource: { head: string; amount: number }[]
   expected: number
 }
 
@@ -642,6 +649,8 @@ export async function loadCashFlow(projectId: string, granularity: Granularity):
       cash_in_hand: string
     }[]
     outflow_by_head: { head: string; amount: string }[]
+    /** Older servers leave it out. */
+    inflow_by_source?: { head: string; amount: string }[]
     expected_inflow: { period: string; amount: string }[]
   }>(`${base(projectId)}/cash-flow${query({ granularity })}`)
   return {
@@ -662,6 +671,7 @@ export async function loadCashFlow(projectId: string, granularity: Granularity):
       cashInHand: n(p.cash_in_hand),
     })),
     byHead: c.outflow_by_head.map((h) => ({ head: h.head, amount: n(h.amount) })),
+    bySource: (c.inflow_by_source ?? []).map((h) => ({ head: h.head, amount: n(h.amount) })),
     expected: c.expected_inflow.reduce((sum, e) => sum + n(e.amount), 0),
   }
 }
