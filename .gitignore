@@ -13,6 +13,8 @@ dist-ssr
 coverage
 *.local
 .env
+# TypeScript build cache (`tsc -b`), different on every machine
+*.tsbuildinfo
 
 # Editor directories and files
 .vscode/*
