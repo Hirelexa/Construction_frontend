@@ -236,6 +236,7 @@ export default function AutomationDrawer({
                     setForm((f) => ({ ...f, conditions: { ...f.conditions, ...patch } }))
                   }
                   lookups={choices}
+                  includeCampaignFields={false}
                 />
                 <Button
                   className="self-start"

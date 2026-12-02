@@ -40,13 +40,20 @@ type Props = {
   value: SegmentConditions
   onChange: (patch: SegmentConditions) => void
   lookups: Lookups
+  /** Hide legacy campaign filters when shown inside Automation creation (automation Name is already the workflow identifier). */
+  includeCampaignFields?: boolean
 }
 
 /**
  * Every condition a segment can use, for one set of conditions: the segment's own, a group's or
  * the leads to leave out. How the set combines (all or any) is chosen by whoever shows it.
  */
-export default function ConditionsEditor({ value: rules, onChange: set, lookups }: Props) {
+export default function ConditionsEditor({
+  value: rules,
+  onChange: set,
+  lookups,
+  includeCampaignFields = true,
+}: Props) {
   const owners: Option[] = [{ id: NO_OWNER, name: 'No owner' }, ...lookups.owners]
   const ownerValue = rules.unassigned ? [NO_OWNER] : (rules.owner_id ?? [])
   const setOwners = (next: string[]) =>
@@ -205,14 +212,16 @@ export default function ConditionsEditor({ value: rules, onChange: set, lookups 
           The lowest score is above the highest.
         </p>
       )}
-      <FormField label="Campaign name contains">
-        <Input
-          value={rules.campaign ?? ''}
-          maxLength={200}
-          placeholder="Diwali"
-          onChange={(e) => set({ campaign: e.target.value })}
-        />
-      </FormField>
+      {includeCampaignFields && (
+        <FormField label="Campaign name contains">
+          <Input
+            value={rules.campaign ?? ''}
+            maxLength={200}
+            placeholder="Diwali"
+            onChange={(e) => set({ campaign: e.target.value })}
+          />
+        </FormField>
+      )}
       <ChipGroup
         label="Combine lists"
         options={lookups.lists}
@@ -286,15 +295,16 @@ export default function ConditionsEditor({ value: rules, onChange: set, lookups 
           set({ ai_call_disposition: v as SegmentConditions['ai_call_disposition'] })
         }
       />
-      {(lookups.campaigns !== undefined || !!rules.in_campaigns?.length) && (
-        <ChipGroup
-          label="Member of campaign"
-          options={campaignOptions(lookups.campaigns ?? [], rules.in_campaigns ?? [])}
-          value={rules.in_campaigns ?? []}
-          onChange={(v) => set({ in_campaigns: v })}
-          empty="No campaigns to choose from."
-        />
-      )}
+      {includeCampaignFields &&
+        (lookups.campaigns !== undefined || !!rules.in_campaigns?.length) && (
+          <ChipGroup
+            label="Member of campaign"
+            options={campaignOptions(lookups.campaigns ?? [], rules.in_campaigns ?? [])}
+            value={rules.in_campaigns ?? []}
+            onChange={(v) => set({ in_campaigns: v })}
+            empty="No campaigns to choose from."
+          />
+        )}
       <ChipGroup
         label="Message channel"
         options={MESSAGE_CHANNELS}
