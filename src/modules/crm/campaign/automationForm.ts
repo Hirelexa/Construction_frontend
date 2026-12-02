@@ -389,7 +389,7 @@ export function changesOf(
 export const STARTERS = [
   {
     id: 'multi_channel',
-    title: 'Multi-channel campaign workflow',
+    title: 'Multi-channel lead outreach',
     hint: 'Target selected lists or physical leads via AI calling, WhatsApp, and Email together.',
   },
   {
@@ -434,7 +434,7 @@ export function starterForm(
     case 'multi_channel':
       return {
         ...base,
-        name: 'Multi-channel campaign',
+        name: 'Multi-channel lead outreach',
         trigger: { ...BLANK_TRIGGER, type: 'lead_created' },
         useConditions: true,
         actions: [

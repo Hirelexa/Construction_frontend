@@ -321,6 +321,31 @@ describe('Building an automation', () => {
     ).toHaveAttribute('aria-checked', 'false')
   })
 
+  it('starts from "Multi-channel lead outreach" without duplicate campaign condition fields', async () => {
+    mockApi(
+      routes({
+        [LIST]: { body: page([]) },
+        [`${A}/preview`]: { body: preview({ count: 5 }) },
+      }),
+    )
+    renderAt('/campaign/automations')
+    fireEvent.click(await screen.findByRole('button', { name: /New automation/ }))
+
+    const drawer = await screen.findByRole('dialog', { name: 'New automation' })
+    const starters = await within(drawer).findByRole('list', { name: 'Starting points' })
+    fireEvent.click(within(starters).getByRole('button', { name: /Multi-channel lead outreach/ }))
+
+    expect(within(drawer).getByLabelText(/Name/)).toHaveValue('Multi-channel lead outreach')
+    expect(within(drawer).queryByLabelText('Campaign name contains')).not.toBeInTheDocument()
+    expect(
+      within(drawer).queryByRole('group', { name: 'Member of campaign' }),
+    ).not.toBeInTheDocument()
+    expect(within(drawer).getByRole('group', { name: 'Combine lists' })).toBeInTheDocument()
+    expect(within(drawer).getByRole('region', { name: 'Action 1' })).toBeInTheDocument()
+    expect(within(drawer).getByRole('region', { name: 'Action 2' })).toBeInTheDocument()
+    expect(within(drawer).getByRole('region', { name: 'Action 3' })).toBeInTheDocument()
+  })
+
   it('hands high scorers to sales once a person is picked, with conditions and existing leads', async () => {
     const previews: { include_existing: boolean; conditions: unknown }[] = []
     const created: unknown[] = []
