@@ -338,6 +338,7 @@ function Wizard({
   }
 
   const canNext = !bad('lead')
+  const last = step === STEPS.length - 1
   return (
     <Modal
       open
@@ -355,22 +356,28 @@ function Wizard({
             <ChevronLeft size={14} className="mr-2" /> Back
           </Button>
           <div className="flex flex-wrap items-center gap-2">
-            {step < STEPS.length - 1 && (step > 0 || canNext) && (
-              <Button disabled={busy !== null} onClick={() => go(step + 1)}>
-                Next <ChevronRight size={14} className="ml-2" />
-              </Button>
-            )}
             <Button disabled={busy !== null || !form.unitId} onClick={() => void saveAsDraft()}>
               {busy === 'save' ? 'Saving…' : 'Save draft'}
             </Button>
-            <Button
-              variant="primary"
-              disabled={busy !== null || bad('lead')}
-              onClick={() => void submit()}
-            >
-              <Check size={14} className="mr-2" />
-              {busy === 'submit' ? 'Submitting…' : 'Submit booking'}
-            </Button>
+            {/* Each step moves on with Continue; the booking is submitted only from the last one. */}
+            {last ? (
+              <Button
+                variant="primary"
+                disabled={busy !== null || bad('lead')}
+                onClick={() => void submit()}
+              >
+                <Check size={14} className="mr-2" />
+                {busy === 'submit' ? 'Submitting…' : 'Submit booking'}
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                disabled={busy !== null || (step === 0 && !canNext)}
+                onClick={() => go(step + 1)}
+              >
+                Continue <ChevronRight size={14} className="ml-2" />
+              </Button>
+            )}
           </div>
         </div>
       }
