@@ -199,6 +199,45 @@ describe('Finance: invoices and payments', () => {
     expect(await screen.findByLabelText('Invoice INV/2026-27/0002')).toBeInTheDocument()
   })
 
+  it('names the flat and the milestone on each invoice, and the flat on its detail', async () => {
+    mockApi(
+      routes({
+        [`${P}/invoices?status=all&limit=20`]: {
+          body: {
+            items: [
+              row({ unit_number: '4B' }),
+              row({
+                id: 'inv2',
+                invoice_number: 'INV/2026-27/0002',
+                billed_to_name: 'Vikram Shah',
+                unit_number: '9A',
+                milestone_name: null,
+              }),
+            ],
+            next_cursor: null,
+          },
+        },
+        [`${P}/invoices/inv1`]: { body: { ...DETAIL, unit_number: '4B' } },
+      }),
+    )
+    renderAt('/finance/invoices')
+    const list = await screen.findByLabelText('Invoices')
+    expect(await within(list).findByText('Flat 4B · Foundation')).toBeInTheDocument()
+    expect(within(list).getByText('Flat 9A · Ad hoc invoice')).toBeInTheDocument()
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    expect(within(invoice).getByText('Flat 4B · Booking 7')).toBeInTheDocument()
+  })
+
+  it('still shows the milestone, with no flat, when the server does not send one yet', async () => {
+    mockApi(routes()) // the rows carry no unit_number, as an older server answers
+    renderAt('/finance/invoices')
+    const list = await screen.findByLabelText('Invoices')
+    expect(await within(list).findAllByText('Foundation')).toHaveLength(2)
+    expect(within(list).queryByText(/Flat /)).toBeNull()
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    expect(within(invoice).getByText('Booking 7')).toBeInTheDocument()
+  })
+
   it('starts with the invoice number the global search links with (?q=)', async () => {
     const number = 'INV/2026-27/0002'
     const { calls } = mockApi(
@@ -526,6 +565,37 @@ describe('Finance: cash flow and profit and loss', () => {
         .getAllByRole('link')
         .map((a) => a.textContent),
     ).toEqual(['Invoices & payments', 'Cash flow & P&L', 'Reconciliation'])
+  })
+
+  it('shows where the money came from, as parts of the inflow', async () => {
+    mockApi(
+      flow({
+        [`${P}/cash-flow?granularity=month`]: {
+          body: {
+            ...FLOW,
+            inflow_by_source: [
+              { head: 'Foundation', amount: '20000000.00' },
+              { head: 'Not yet applied to an invoice', amount: '10000000.00' },
+            ],
+          },
+        },
+      }),
+    )
+    renderAt('/finance/cash-flow')
+    const sources = await screen.findByLabelText('Inflow by source')
+    const foundation = within(sources).getByText('Foundation').closest('li')!
+    expect(within(foundation).getByText('67%')).toBeInTheDocument() // of the ₹3 Cr in
+    expect(within(foundation).getByText('₹2.00 Cr')).toBeInTheDocument()
+    const unapplied = within(sources).getByText('Not yet applied to an invoice').closest('li')!
+    expect(within(unapplied).getByText('33%')).toBeInTheDocument()
+    expect(screen.getByText('Total in')).toBeInTheDocument()
+  })
+
+  it('says no money has been received when the server has none, or does not send sources', async () => {
+    mockApi(flow()) // FLOW has no inflow_by_source, as an older server answers
+    renderAt('/finance/cash-flow')
+    const sources = await screen.findByLabelText('Inflow by source')
+    expect(within(sources).getByText('No money received yet.')).toBeInTheDocument()
   })
 
   it('adds an expense with a key and the amount as typed', async () => {

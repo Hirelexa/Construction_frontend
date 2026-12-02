@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { addMembers, loadMembers, type AddResult, type MemberRow } from '@shared/api/audiences'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
-import { Button, Checkbox, Modal, SearchField } from '@shared/components'
+import { Button, Checkbox, Modal } from '@shared/components'
+import AudienceFilterBar from './AudienceFilterBar'
+import { sortMembers, type MemberSort } from './audienceFilters'
 import { useDebounced } from './useDebounced'
 
 type Props = {
@@ -13,19 +15,40 @@ type Props = {
   onAdded: (result: AddResult) => void
 }
 
-/** Find leads by name, phone or email and add the ticked ones. Leads already in the list stay once. */
+/** Find leads by name, phone, email, channel type, or label and add the ticked ones. */
 export default function AddLeadsModal({ projectId, listId, listName, onClose, onAdded }: Props) {
   const [text, setText] = useState('')
+  const [sourceKind, setSourceKind] = useState('')
+  const [labelText, setLabelText] = useState('')
+  const [sort, setSort] = useState<MemberSort>('newest')
   const q = useDebounced(text.trim(), 300)
-  const found = useAsync(`pick:${projectId}:${q}`, () => loadMembers(projectId, { q, limit: 20 }))
+  const label = useDebounced(labelText.trim(), 300)
+  const found = useAsync(`pick:${projectId}:${q}:${sourceKind}:${label}`, () =>
+    loadMembers(projectId, {
+      q,
+      ...(sourceKind ? { sourceKind: [sourceKind] } : {}),
+      ...(label ? { labels: [label] } : {}),
+      limit: 20,
+    }),
+  )
   const [picked, setPicked] = useState<Map<string, MemberRow>>(new Map())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  const rawRows = found.data?.items
+  const rows = useMemo(() => sortMembers(rawRows ?? [], sort), [rawRows, sort])
 
   const toggle = (row: MemberRow) =>
     setPicked((current) => {
       const next = new Map(current)
       if (!next.delete(row.id)) next.set(row.id, row)
+      return next
+    })
+
+  const selectAllShown = () =>
+    setPicked((current) => {
+      const next = new Map(current)
+      for (const row of rows) next.set(row.id, row)
       return next
     })
 
@@ -40,7 +63,6 @@ export default function AddLeadsModal({ projectId, listId, listName, onClose, on
     }
   }
 
-  const rows = found.data?.items ?? []
   return (
     <Modal
       open
@@ -57,13 +79,30 @@ export default function AddLeadsModal({ projectId, listId, listName, onClose, on
       }
     >
       <div className="flex flex-col gap-3">
-        <SearchField
-          aria-label="Find leads"
-          placeholder="Name, phone or email"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          autoFocus
+        <AudienceFilterBar
+          search={text}
+          onSearchChange={setText}
+          searchLabel="Find leads"
+          searchPlaceholder="Name, phone or email"
+          sourceKind={sourceKind}
+          onSourceKindChange={setSourceKind}
+          labelQuery={labelText}
+          onLabelQueryChange={setLabelText}
+          sort={sort}
+          onSortChange={setSort}
         />
+        {rows.length > 0 && (
+          <div className="flex items-center justify-between text-caption text-foreground-muted">
+            <span>Showing {rows.length} leads</span>
+            <button
+              type="button"
+              className="font-medium text-brand hover:underline"
+              onClick={selectAllShown}
+            >
+              Select all shown
+            </button>
+          </div>
+        )}
         <div className="thin-scroll flex max-h-[320px] flex-col overflow-y-auto">
           {found.error ? (
             <p role="alert" className="text-caption text-danger">

@@ -9,7 +9,6 @@ import AnalyticsPage from './AnalyticsPage'
 import AutomationDetailPage from './AutomationDetailPage'
 import AutomationsPage from './AutomationsPage'
 import CampaignDetailPage from './CampaignDetailPage'
-import CampaignsPage from './CampaignsPage'
 import ListDetailPage from './ListDetailPage'
 import ListsPage from './ListsPage'
 import ScoringPage from './ScoringPage'
@@ -20,7 +19,6 @@ import TemplatesPage from './TemplatesPage'
 const TABS = [
   ['Lists', '/campaign/lists'],
   ['Segments', '/campaign/segments'],
-  ['Campaigns', '/campaign/campaigns'],
   ['Automations', '/campaign/automations'],
   ['Templates', '/campaign/templates'],
   ['Analytics', '/campaign/analytics'],
@@ -74,10 +72,7 @@ function ProjectRoutes({ name }: { name: string }) {
           element={<SegmentsPage projectId={projectId} projectName={name} />}
         />
         <Route path="segments/:segmentId" element={<SegmentDetailPage projectId={projectId} />} />
-        <Route
-          path="campaigns"
-          element={<CampaignsPage projectId={projectId} projectName={name} />}
-        />
+        <Route path="campaigns" element={<Navigate to="/campaign/automations" replace />} />
         <Route
           path="campaigns/:campaignId"
           element={<CampaignDetailPage projectId={projectId} />}
@@ -105,7 +100,7 @@ function ProjectRoutes({ name }: { name: string }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="Campaign" title="Lists, segments and campaigns" />
+      <PageHeader eyebrow="Campaign" title="Lists, segments and automations" />
       {found.error ? (
         <EmptyState title="Could not load the project" description={errorMessage(found.error)} />
       ) : found.loading ? (

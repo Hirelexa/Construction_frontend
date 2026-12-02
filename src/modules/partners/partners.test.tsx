@@ -163,8 +163,7 @@ describe('Partners navigation', () => {
       'Partners',
       'Campaign',
       'Sales',
-      'Inventory',
-      'Owners',
+      'Bookings',
       'Finance',
     ])
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument()

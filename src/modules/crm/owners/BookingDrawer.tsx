@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { Badge, Drawer } from '@shared/components'
 import { fmtDayYear, inr, towerLabel } from '@shared/utils/format'
 import { getBookingDetail, money } from './api'
+import BookingFormSection from './BookingFormSection'
 import BuyersSection from './BuyersSection'
 import ContractsSection from './ContractsSection'
 import DetailsSection from './DetailsSection'
@@ -103,6 +104,15 @@ export default function BookingDrawer({ projectId, bookingId, onClose, onChanged
           parties={parties}
           cancelled={cancelled}
           onSaved={changed}
+        />
+        <BookingFormSection
+          projectId={projectId}
+          bookingId={b.id}
+          aosOverdue={Boolean(b.aos_overdue)}
+          paid={money(b.amount_paid) ?? 0}
+          agreementValue={money(b.agreement_value) ?? 0}
+          twoApplicants={parties.length > 1}
+          onChanged={changed}
         />
         <DetailsSection
           projectId={projectId}

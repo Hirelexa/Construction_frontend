@@ -630,7 +630,7 @@ describe('Channel page', () => {
     expect(
       await within(dialog).findByText('No assets have been uploaded for Google Ads.'),
     ).toBeInTheDocument()
-    expect(within(dialog).getByText(/Manage marketing assets permission/)).toBeInTheDocument()
+    expect(within(dialog).queryByTestId('file-input')).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: 'Upload asset' })).not.toBeInTheDocument()
     // Only this channel's assets were asked for.
     expect(calls.some((c) => c.url.endsWith(`${M}/assets?offset=0&limit=50&source_id=g1`))).toBe(
@@ -638,7 +638,7 @@ describe('Channel page', () => {
     )
   })
 
-  it('uploads and removes an asset under this channel', async () => {
+  it('previews, downloads, and removes an asset under this channel without showing upload controls', async () => {
     startSession(
       {
         id: 'u1',
@@ -652,7 +652,6 @@ describe('Channel page', () => {
       'test-access-token',
       900,
     )
-    let uploaded = false
     let removed = false
     const asset = {
       id: 'asset-1',
@@ -665,13 +664,8 @@ describe('Channel page', () => {
     const { calls } = mockApi({
       ...routes(),
       [`${M}/assets?offset=0&limit=50&source_id=g1`]: () => ({
-        body: { items: uploaded && !removed ? [asset] : [], total: uploaded && !removed ? 1 : 0 },
+        body: { items: !removed ? [asset] : [], total: !removed ? 1 : 0 },
       }),
-      [`${M}/assets?source_id=g1`]: (init) => {
-        uploaded = true
-        expect(init.method).toBe('POST')
-        return { body: asset }
-      },
       [`${M}/assets/asset-1`]: () => {
         removed = true
         return { status: 204 }
@@ -680,18 +674,13 @@ describe('Channel page', () => {
     renderAt('/marketing/channels/g1')
     await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
     fireEvent.click(screen.getByRole('button', { name: 'Assets' }))
-    await screen.findByRole('dialog', { name: 'Marketing assets' })
-    const file = new File(['brochure'], 'brochure.pdf', { type: 'application/pdf' })
-    fireEvent.change(screen.getByTestId('file-input'), { target: { files: [file] } })
-    fireEvent.click(screen.getByRole('button', { name: 'Upload asset' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Marketing assets' })
+    expect(within(dialog).queryByTestId('file-input')).not.toBeInTheDocument()
 
     expect(await screen.findByRole('button', { name: 'Download brochure.pdf' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove brochure.pdf' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     await waitFor(() => expect(removed).toBe(true))
-    expect(
-      calls.filter((c) => c.url.endsWith(`${M}/assets?source_id=g1`) && c.init.method === 'POST'),
-    ).toHaveLength(1)
     expect(calls.filter((c) => c.url.endsWith(`${M}/assets/asset-1`))).toHaveLength(1)
   })
 

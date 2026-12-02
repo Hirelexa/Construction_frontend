@@ -30,15 +30,7 @@ describe('app routes', () => {
     const labels = within(nav)
       .getAllByRole('link')
       .map((a) => a.textContent)
-    expect(labels).toEqual([
-      'Dashboard',
-      'Marketing',
-      'Campaign',
-      'Sales',
-      'Inventory',
-      'Owners',
-      'Finance',
-    ])
+    expect(labels).toEqual(['Dashboard', 'Marketing', 'Campaign', 'Sales', 'Bookings', 'Finance'])
   })
 
   it('opens the campaign lists from its route', async () => {
@@ -58,5 +50,15 @@ describe('app routes', () => {
       'aria-current',
       'page',
     )
+  })
+
+  it('mounts the consolidated Bookings hub tabs at /bookings', () => {
+    renderApp('/bookings')
+    const subNav = screen.getByRole('navigation', { name: 'Bookings sections' })
+    expect(
+      within(subNav)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Bookings', 'Owners list', 'Inventory', 'Car parking', 'Milestones', 'Documents'])
   })
 })

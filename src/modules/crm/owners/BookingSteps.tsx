@@ -3,17 +3,18 @@ import { Search } from 'lucide-react'
 import { Badge, Button, FormField, Input, Textarea } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import { inr, towerLabel } from '@shared/utils/format'
-import type { BookableUnit, LeadPick, PossibleMatch, ProjectPick } from './api'
+import type { BookableUnit, BookingTerms, LeadPick, PossibleMatch, ProjectPick } from './api'
 import {
   ageOf,
   aosDue,
   costSheet,
   leadName,
+  PARKING_LEVELS,
   PARKING_TYPES,
   PAYMENT_MODES,
   RELATIONS,
   SALUTATIONS,
-  TERMS,
+  SIGNATORIES,
   type Applicant,
   type BookingForm,
   type Errors,
@@ -282,8 +283,15 @@ function ApplicantFields({ title, applicant: a, prefix, errors, onChange }: Appl
           />
         </FormField>
       </div>
+      <FormField label="Occupation">
+        <Input
+          value={a.occupation}
+          maxLength={100}
+          onChange={(e) => onChange({ occupation: e.target.value })}
+        />
+      </FormField>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <FormField label="PAN" error={err('pan')}>
+        <FormField label="PAN" required={!a.customerId} error={err('pan')}>
           <Input
             placeholder="ABCDE1234F"
             value={a.pan}
@@ -326,6 +334,7 @@ function ApplicantFields({ title, applicant: a, prefix, errors, onChange }: Appl
           />
         </FormField>
       </div>
+      <PhotoField photo={a.photo ?? null} onChange={(photo) => onChange({ photo })} />
       <FormField label="Correspondence address">
         <Textarea
           value={a.address}
@@ -357,6 +366,47 @@ function ApplicantFields({ title, applicant: a, prefix, errors, onChange }: Appl
         </FormField>
       </div>
     </section>
+  )
+}
+
+const PHOTO_TYPES = 'image/png,image/jpeg'
+const PHOTO_MAX = 10 * 1024 * 1024
+
+/** The applicant's passport-size photograph (the box on the printed form). It is uploaded as the
+ * customer's KYC photo once the booking is made, so it is not kept in the draft. */
+function PhotoField({
+  photo,
+  onChange,
+}: {
+  photo: File | null
+  onChange: (photo: File | null) => void
+}) {
+  const tooBig = photo !== null && photo.size > PHOTO_MAX
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-label text-foreground-ink">Photo</span>
+      {photo ? (
+        <div className="flex flex-wrap items-center gap-3 text-body text-foreground-ink">
+          <span className="truncate">{photo.name}</span>
+          <Button className="h-[28px] px-3" onClick={() => onChange(null)}>
+            Remove
+          </Button>
+        </div>
+      ) : (
+        <input
+          type="file"
+          aria-label="Applicant photo"
+          accept={PHOTO_TYPES}
+          className="text-body text-foreground-body"
+          onChange={(e) => onChange(e.target.files?.[0] ?? null)}
+        />
+      )}
+      <span className={cn('text-caption', tooBig ? 'text-danger' : 'text-foreground-muted')}>
+        {tooBig
+          ? 'The photo must be 10 MB or smaller'
+          : 'PNG or JPEG. Saved as the customer’s KYC photo after booking.'}
+      </span>
+    </div>
   )
 }
 
@@ -569,12 +619,20 @@ export function CostStep({
           onChange={(unitCost) => patch({ unitCost })}
           error={errors.unitCost}
         />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <SelectField
             label="Car parking"
             value={form.parking}
             options={opts(PARKING_TYPES)}
             onChange={(parking) => patch({ parking })}
+          />
+          <SelectField
+            label="Basement"
+            value={noParking ? '' : form.parkingLevel}
+            options={noParking ? opts([], '—') : opts(PARKING_LEVELS)}
+            disabled={noParking}
+            onChange={(parkingLevel) => patch({ parkingLevel })}
+            error={errors.parkingLevel}
           />
           <FormField label="Slots" error={errors.slots}>
             <Input
@@ -592,6 +650,15 @@ export function CostStep({
             error={errors.parkingAmount}
           />
         </div>
+        {!noParking && (
+          <FormField label="Bay size (for the AOS, e.g. 9 x 18 ft)">
+            <Input
+              value={form.parkingSize}
+              maxLength={40}
+              onChange={(e) => patch({ parkingSize: e.target.value })}
+            />
+          </FormField>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FormField label="GST rate (%)" error={errors.gstRate}>
             <Input
@@ -750,14 +817,22 @@ export function ReviewStep({
   errors,
   unit,
   canPay,
+  terms,
   patch,
 }: {
   form: BookingForm
   errors: Errors
   unit: BookableUnit | null
   canPay: boolean
+  /** The project's terms; null while loading, or when they could not be loaded. */
+  terms: BookingTerms | null
   patch: Patch
 }) {
+  const boxes = SIGNATORIES.filter((s) => s.id !== 'applicant_2' || form.second)
+  const toggle = (id: (typeof SIGNATORIES)[number]['id'], on: boolean) =>
+    patch({
+      signatures: on ? [...form.signatures, id] : form.signatures.filter((s) => s !== id),
+    })
   const c = costSheet(form)
   const a = form.applicants[0]
   return (
@@ -779,11 +854,15 @@ export function ReviewStep({
         <h3 className="mb-2 text-subheading font-semibold text-foreground-ink">
           Terms &amp; conditions
         </h3>
-        <ol className="list-decimal space-y-2 pl-5 text-body text-foreground-body">
-          {TERMS.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ol>
+        {terms ? (
+          <ol className="list-decimal space-y-2 pl-5 text-body text-foreground-body">
+            {terms.terms.map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-body text-foreground-muted">Loading the terms…</p>
+        )}
       </div>
       <label className="flex items-center gap-3 text-body text-foreground-ink">
         <input
@@ -795,15 +874,24 @@ export function ReviewStep({
         The customer has read and accepted the terms &amp; conditions.
       </label>
       {errors.accepted && <p className="-mt-2 text-caption text-danger">{errors.accepted}</p>}
-      <label className="flex items-center gap-3 text-body text-foreground-ink">
-        <input
-          type="checkbox"
-          className="h-4 w-4 accent-brand"
-          checked={form.signed}
-          onChange={(e) => patch({ signed: e.target.checked })}
-        />
-        Form signed by the applicant(s)
-      </label>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-label text-foreground-ink">
+          Signatures on the form (the rest can be ticked later on the booking)
+        </legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {boxes.map((s) => (
+            <label key={s.id} className="flex items-center gap-3 text-body text-foreground-ink">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-brand"
+                checked={form.signatures.includes(s.id)}
+                onChange={(e) => toggle(s.id, e.target.checked)}
+              />
+              {s.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <FormField label="Internal notes">
         <Textarea value={form.notes} onChange={(e) => patch({ notes: e.target.value })} />
       </FormField>

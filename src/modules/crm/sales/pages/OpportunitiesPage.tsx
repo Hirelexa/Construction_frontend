@@ -90,7 +90,7 @@ export default function OpportunitiesPage() {
     <>
       <DataListPage
         entity="opportunity"
-        title="Opportunities"
+        title="Qualified Leads"
         rows={rows}
         rowKey={(r) => r.id}
         tabs={oppTabs}

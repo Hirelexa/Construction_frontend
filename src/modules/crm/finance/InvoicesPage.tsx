@@ -193,6 +193,11 @@ export default function InvoicesPage() {
                   >
                     <span className="min-w-0">
                       <span className="block text-subheading">{v.buyer}</span>
+                      <span className="block truncate text-caption text-foreground-body">
+                        {[v.unit ? `Flat ${v.unit}` : null, v.milestone ?? 'Ad hoc invoice']
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
                       <span className="block truncate text-caption text-foreground-muted">
                         {v.number} · {dueNote(v)}
                       </span>

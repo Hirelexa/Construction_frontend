@@ -41,6 +41,13 @@ export type FlatRow = {
   ready_to_move_in: boolean
   corpus_fund: string | null
   maintenance_deposit: string | null
+  /** The Agreement of Sale's area statement (sq ft) and undivided land share (sq yds). */
+  balcony_area?: string | null
+  walls_area?: string | null
+  common_area?: string | null
+  land_share?: string | null
+  /** Whose share the flat is under the development agreement. */
+  allocation?: 'landowner' | 'developer' | null
   north: string | null
   south: string | null
   east: string | null
@@ -102,6 +109,11 @@ export type FlatDetailsBody = {
   ready_to_move_in?: boolean
   corpus_fund?: string | null
   maintenance_deposit?: string | null
+  balcony_area?: string | null
+  walls_area?: string | null
+  common_area?: string | null
+  land_share?: string | null
+  allocation?: 'landowner' | 'developer' | null
   north?: string | null
   south?: string | null
   east?: string | null
@@ -168,7 +180,37 @@ export type ImportReport = {
   unchanged: number
   errors: { row: number; message: string }[]
   skipped: { row: number; message: string }[]
+  /** What the import worked out or will create, for a person to check. */
+  notes?: { row: number; message: string }[]
 }
+
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+/**
+ * Send an Excel (.xlsx) or CSV file of flats: the app's own columns or a price sheet. A dry run
+ * checks every row and writes nothing. ``baseRate`` is the basic price per sq ft where the
+ * sheet's column is empty; ``createMissing`` creates the towers and unit types it needs.
+ */
+export const importFlats = (
+  projectId: string,
+  file: File,
+  o: { dryRun: boolean; baseRate?: string; createMissing: boolean },
+) =>
+  authedFetch<ImportReport>(
+    `${base(projectId)}/inventory/import${query([
+      ['kind', 'units'],
+      ['dry_run', o.dryRun],
+      ['create_missing', o.createMissing],
+      ['default_base_rate', o.baseRate],
+    ])}`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.name.toLowerCase().endsWith('.xlsx') ? XLSX_TYPE : 'text/csv',
+      },
+      body: file,
+    },
+  )
 
 /** Send a CSV of parking bays. A dry run checks every row and writes nothing. */
 export const importParking = (projectId: string, file: File, dryRun: boolean) =>

@@ -388,6 +388,11 @@ export function changesOf(
 
 export const STARTERS = [
   {
+    id: 'multi_channel',
+    title: 'Multi-channel campaign workflow',
+    hint: 'Target selected lists or physical leads via AI calling, WhatsApp, and Email together.',
+  },
+  {
     id: 'welcome',
     title: 'Welcome new leads on WhatsApp',
     hint: 'Send a WhatsApp template as soon as a lead arrives.',
@@ -426,6 +431,24 @@ export function starterForm(
     ...patch,
   })
   switch (id) {
+    case 'multi_channel':
+      return {
+        ...base,
+        name: 'Multi-channel campaign',
+        trigger: { ...BLANK_TRIGGER, type: 'lead_created' },
+        useConditions: true,
+        actions: [
+          action('send_message', {
+            channel: 'whatsapp',
+            templateId: templates.find((t) => t.channel === 'whatsapp')?.id ?? '',
+          }),
+          action('ai_call'),
+          action('send_message', {
+            channel: 'email',
+            templateId: templates.find((t) => t.channel === 'email')?.id ?? '',
+          }),
+        ],
+      }
     case 'welcome':
       return {
         ...base,

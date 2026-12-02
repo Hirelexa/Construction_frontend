@@ -5,9 +5,9 @@ import { useLiveLeads } from './liveLeads'
 
 const SECTIONS = [
   ['Leads', '/sales/leads'],
-  ['Opportunities', '/sales/opportunities'],
-  ['Bookings', '/sales/bookings'],
-  ['Documents', '/sales/documents'],
+  ['Qualified Leads', '/sales/qualified-leads'],
+  ['Schedule Site Visits', '/sales/site-visits'],
+  ['Targets & Receivables', '/sales/targets'],
 ] as const
 
 /** Section tabs + outlet shared by every Sales page (the top bar lives in the project shell). */

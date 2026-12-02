@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, errorMessage } from '@shared/api/client'
-import { Button, FormField, Input, Select } from '@shared/components'
+import { Button, FormField, Input, Select, Textarea } from '@shared/components'
 import {
   createProject,
   updateProject,
@@ -28,7 +28,31 @@ type Values = {
   rera_number: string
   launch_date: string
   possession_date: string
+  /** The booking form's terms, one per paragraph (a blank line between terms). */
+  booking_terms: string
+  aos_cancellation_charge: string
+  collection_account_name: string
+  collection_account_no: string
+  collection_ifsc: string
+  collection_bank: string
+  collection_branch: string
 }
+
+/** The collection account printed on demand letters, as [field, label]. */
+const ACCOUNT_FIELDS = [
+  ['collection_account_name', 'Account name'],
+  ['collection_account_no', 'Account number'],
+  ['collection_ifsc', 'IFSC'],
+  ['collection_bank', 'Bank'],
+  ['collection_branch', 'Branch'],
+] as const
+
+const termsText = (terms: string[] | null | undefined) => (terms ?? []).join('\n\n')
+const termsList = (text: string) =>
+  text
+    .split(/\n\s*\n/)
+    .map((t) => t.replace(/\s*\n\s*/g, ' ').trim())
+    .filter(Boolean)
 
 const valuesOf = (project?: ProjectDetail): Values => ({
   name: project?.name ?? '',
@@ -38,15 +62,51 @@ const valuesOf = (project?: ProjectDetail): Values => ({
   rera_number: project?.rera_number ?? '',
   launch_date: project?.launch_date ?? '',
   possession_date: project?.possession_date ?? '',
+  booking_terms: termsText(project?.booking_terms),
+  aos_cancellation_charge: project?.aos_cancellation_charge
+    ? String(Number(project.aos_cancellation_charge))
+    : '',
+  collection_account_name: project?.collection_account_name ?? '',
+  collection_account_no: project?.collection_account_no ?? '',
+  collection_ifsc: project?.collection_ifsc ?? '',
+  collection_bank: project?.collection_bank ?? '',
+  collection_branch: project?.collection_branch ?? '',
 })
 
-type Errors = Partial<Record<'name' | 'possession_date', string>>
+type Errors = Partial<
+  Record<
+    | 'name'
+    | 'possession_date'
+    | 'booking_terms'
+    | 'aos_cancellation_charge'
+    | 'collection_account_no'
+    | 'collection_ifsc',
+    string
+  >
+>
 
 function validate(v: Values): Errors {
   const errors: Errors = {}
   if (!v.name.trim()) errors.name = 'Enter a project name.'
   if (v.launch_date && v.possession_date && v.possession_date < v.launch_date) {
     errors.possession_date = 'The possession date cannot be before the launch date.'
+  }
+  const terms = termsList(v.booking_terms)
+  if (terms.length > 30) errors.booking_terms = 'Keep the terms to 30 or fewer.'
+  else if (terms.some((t) => t.length > 2000)) {
+    errors.booking_terms = 'Keep each term to 2,000 characters or fewer.'
+  }
+  const charge = v.aos_cancellation_charge.trim()
+  if (charge && !/^\d+(\.\d{1,2})?$/.test(charge)) {
+    errors.aos_cancellation_charge = 'Enter an amount in rupees.'
+  }
+  const account = v.collection_account_no.trim()
+  if (account && !/^\d{6,30}$/.test(account)) {
+    errors.collection_account_no = 'Enter the account number, digits only.'
+  }
+  const ifsc = v.collection_ifsc.trim().toUpperCase()
+  if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+    errors.collection_ifsc = 'An IFSC looks like SBIN0007315.'
   }
   return errors
 }
@@ -104,6 +164,17 @@ export default function ProjectForm({ initial, submitLabel, onSaved, onCancel }:
       if (values.possession_date !== before.possession_date) {
         input.possession_date = values.possession_date
       }
+      if (
+        termsList(values.booking_terms).join('\n') !== termsList(before.booking_terms).join('\n')
+      ) {
+        input.booking_terms = termsList(values.booking_terms)
+      }
+      if (values.aos_cancellation_charge.trim() !== before.aos_cancellation_charge) {
+        input.aos_cancellation_charge = values.aos_cancellation_charge
+      }
+      for (const [key] of ACCOUNT_FIELDS) {
+        if (values[key].trim() !== before[key]) input[key] = values[key]
+      }
       if (Object.keys(input).length === 0) {
         setProblems(['You have not changed anything.'])
         return
@@ -116,6 +187,15 @@ export default function ProjectForm({ initial, submitLabel, onSaved, onCancel }:
       if (values.rera_number.trim()) input.rera_number = values.rera_number
       if (values.launch_date) input.launch_date = values.launch_date
       if (values.possession_date) input.possession_date = values.possession_date
+      if (termsList(values.booking_terms).length > 0) {
+        input.booking_terms = termsList(values.booking_terms)
+      }
+      if (values.aos_cancellation_charge.trim()) {
+        input.aos_cancellation_charge = values.aos_cancellation_charge
+      }
+      for (const [key] of ACCOUNT_FIELDS) {
+        if (values[key].trim()) input[key] = values[key]
+      }
     }
 
     setSaving(true)
@@ -178,6 +258,56 @@ export default function ProjectForm({ initial, submitLabel, onSaved, onCancel }:
           />
         </FormField>
       </div>
+      <FormField label="Booking form terms & conditions" error={errors.booking_terms}>
+        <Textarea
+          rows={8}
+          value={values.booking_terms}
+          onChange={(e) => set('booking_terms', e.target.value)}
+        />
+      </FormField>
+      <p className="-mt-2 text-caption text-foreground-muted">
+        One term per paragraph, with a blank line between terms. Leave empty to use the default
+        terms.
+      </p>
+      <FormField label="AOS cancellation charge (₹)" error={errors.aos_cancellation_charge}>
+        <Input
+          inputMode="decimal"
+          value={values.aos_cancellation_charge}
+          onChange={(e) => set('aos_cancellation_charge', e.target.value)}
+        />
+      </FormField>
+      <p className="-mt-2 text-caption text-foreground-muted">
+        Levied when a booking misses its Agreement of Sale. Leave empty for the default (₹2,00,000).
+      </p>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-1 text-label font-medium text-foreground-body">
+          Collection account (printed on demand letters)
+        </legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {ACCOUNT_FIELDS.map(([key, label]) => (
+            <FormField
+              key={key}
+              label={label}
+              error={
+                key === 'collection_account_no' || key === 'collection_ifsc'
+                  ? errors[key]
+                  : undefined
+              }
+            >
+              <Input
+                maxLength={key === 'collection_ifsc' ? 11 : 120}
+                value={values[key]}
+                onChange={(e) =>
+                  set(
+                    key,
+                    key === 'collection_ifsc' ? e.target.value.toUpperCase() : e.target.value,
+                  )
+                }
+              />
+            </FormField>
+          ))}
+        </div>
+      </fieldset>
       {problems.length > 0 && (
         <div
           role="alert"
