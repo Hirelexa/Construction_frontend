@@ -9,12 +9,14 @@ import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
 const P = '/projects/pid'
 const PROJECTS = '/projects?limit=100&offset=0'
 const STATUS: Record<string, string> = {}
+// A-0101 is a 2 BHK, A-0102 a 1 BHK (no floor plan page) and A-0201 a 3 BHK.
+const TYPE: Record<string, string> = { u1: 'k1', u2: 'k3', u3: 'k2' }
 
 const row = (id: string, number: string, floor: number, position: number) => ({
   id,
   number,
   tower_id: 't1',
-  unit_type_id: 'k1',
+  unit_type_id: TYPE[id],
   floor,
   position,
   facing: 'East',
@@ -89,11 +91,33 @@ const routes = (over: Routes = {}): Routes => ({
   [`${P}/structure`]: {
     body: {
       towers: [{ id: 't1', name: 'A', floors: 2, sort_order: 0 }],
-      unit_types: [{ id: 'k1', name: '2 BHK', bedrooms: 2, sort_order: 0 }],
+      unit_types: [
+        { id: 'k1', name: '2 BHK', bedrooms: 2, sort_order: 0 },
+        { id: 'k2', name: '3 BHK', bedrooms: 3, sort_order: 1 },
+        { id: 'k3', name: '1 BHK', bedrooms: 1, sort_order: 2 },
+      ],
       parking_areas: [{ id: 'a1', name: 'Basement 1', sort_order: 0 }],
     },
   },
   [`${P}/units?view=grid&limit=1000&offset=0`]: () => ({ body: grid() }),
+  // The full list: the pricing the side panel shows while a flat is only hovered.
+  [`${P}/units?view=full&limit=100&offset=0`]: () => ({
+    body: {
+      ...grid(),
+      limit: 100,
+      items: grid().items.map((u) => ({
+        ...u,
+        tower_name: 'A',
+        unit_type_name: '2 BHK',
+        view_label: 'Garden',
+        carpet_area: '950.00',
+        base_rate: '6000.00',
+        floor_rise_amount: '100000.00',
+        view_charge_amount: '50000.00',
+        version: 1,
+      })),
+    },
+  }),
   [`${P}/parking-slots?limit=100&offset=0`]: {
     body: {
       items: [slot('s1', 1, 'A-0101'), slot('s2', 2, null)],
@@ -157,12 +181,104 @@ describe('Inventory page', () => {
     mockApi(routes())
     renderAt('/inventory?unit=A-0101')
     expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'List' })[0])
     for (const number of ['A-0102', 'A-0201', 'A-0101', 'A-0102']) {
-      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${number} `) }))
+      fireEvent.click(within(screen.getByRole('table')).getByText(number))
       expect(await screen.findByRole('heading', { name: number })).toBeInTheDocument()
       expect(screen.getAllByText('Selected flat')).toHaveLength(1)
       expect(screen.getAllByRole('heading', { level: 2, name: /^[A-Z]-\d{4}$/ })).toHaveLength(1)
     }
+  })
+
+  it('previews a hovered flat in the side panel and returns to the selected one', async () => {
+    mockApi(routes())
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
+    const cell = screen.getByRole('button', { name: /^A-0201 / })
+    fireEvent.mouseEnter(cell)
+    expect(await screen.findByRole('heading', { name: 'A-0201' })).toBeInTheDocument()
+    fireEvent.mouseLeave(cell.closest('.thin-scroll')!)
+    expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
+  })
+
+  it('fills the panel from the full list while the flat is hovered', async () => {
+    // The flat's own detail never answers: what shows comes from the one list of every flat.
+    mockApi(routes({ [`${P}/units/u3`]: () => new Promise(() => {}) }))
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
+    fireEvent.mouseEnter(screen.getByRole('button', { name: /^A-0201 / }))
+    expect(screen.getByRole('heading', { name: 'A-0201' })).toBeInTheDocument()
+    expect((await screen.findAllByText('950 sq ft')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('₹6,000 / sq ft').length).toBeGreaterThan(0)
+  })
+
+  it('asks nothing about a flat the pointer only sweeps over', async () => {
+    const { calls } = mockApi(routes())
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
+    const cell = screen.getByRole('button', { name: /^A-0201 / })
+    fireEvent.mouseEnter(cell)
+    fireEvent.mouseLeave(cell.closest('.thin-scroll')!)
+    await waitFor(() => expect(calls.some((c) => c.url.includes('view=full'))).toBe(true))
+    await new Promise((r) => setTimeout(r, 300))
+    expect(calls.some((c) => c.url.includes('/units/u3'))).toBe(false)
+    expect(calls.some((c) => c.url.includes('unit_id=u3'))).toBe(false)
+  })
+
+  it.each([
+    ['A-0101', '2 BHK', '/inventory/plans/2bhk'],
+    ['A-0201', '3 BHK', '/inventory/plans/3bhk'],
+  ])('opens the floor plan page of %s, a %s', async (number, label, path) => {
+    mockApi(routes())
+    renderAt('/inventory')
+    await screen.findByRole('heading', { name: 'Tower elevations' })
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${number} `) }))
+    await waitFor(() => expect(window.location.pathname).toBe(path))
+    expect(window.location.search).toBe(`?unit=${number}`)
+    expect(await screen.findByRole('heading', { name: `${label} floor plan` })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: new RegExp(`^${label} floor plan`) })).toHaveAttribute(
+      'src',
+      expect.stringContaining(path.endsWith('2bhk') ? '2bhk' : '3bhk'),
+    )
+    expect(await screen.findByRole('heading', { name: number })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: /Back to units/ }))
+    expect(await screen.findByRole('heading', { name: 'Tower elevations' })).toBeInTheDocument()
+    expect(window.location.search).toBe(`?unit=${number}`)
+  })
+
+  it.each([
+    ['2bhk', '2 BHK'],
+    ['3bhk', '3 BHK'],
+  ])('switches the %s plan between its 2D and 3D pictures', async (plan, label) => {
+    mockApi(routes())
+    renderAt(`/inventory/plans/${plan}`)
+    // Wait for the flats to load (the page remounts once the project resolves).
+    expect(await screen.findByText('Open for booking')).toBeInTheDocument()
+    const picture = () => screen.getByRole('img', { name: new RegExp(`^${label} `) })
+    expect(picture()).toHaveAttribute('src', expect.stringMatching(new RegExp(`${plan}\\.jpg`)))
+    fireEvent.click(screen.getByRole('button', { name: '3D' }))
+    expect(picture()).toHaveAttribute('src', expect.stringContaining(`${plan}-3d`))
+    expect(picture()).toHaveAccessibleName(new RegExp(`^${label} 3D view`))
+    fireEvent.click(screen.getByRole('button', { name: '2D' }))
+    expect(picture()).toHaveAttribute('src', expect.stringMatching(new RegExp(`${plan}\\.jpg`)))
+  })
+
+  it('only selects a flat that has no floor plan page', async () => {
+    mockApi(routes())
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^A-0102 / }))
+    expect(await screen.findByRole('heading', { name: 'A-0102' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/inventory')
+  })
+
+  it('never shows a flat on the plan page of another configuration', async () => {
+    mockApi(routes())
+    renderAt('/inventory/plans/2bhk?unit=A-0201')
+    // Wait for the flats to load (the page remounts once the project resolves).
+    expect(await screen.findByText('Open for booking')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '2 BHK floor plan' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'A-0201' })).not.toBeInTheDocument()
   })
 
   it('holds a flat back with a transition, then shows the new status', async () => {

@@ -9,6 +9,7 @@ import CarParkingPage from './CarParkingPage'
 import InventoryListPage from './InventoryListPage'
 import InventoryPage from './InventoryPage'
 import MilestonesPage from './MilestonesPage'
+import FloorPlanPage from './plans/FloorPlanPage'
 
 const TABS = [
   ['Units for sale', '/inventory', true],
@@ -56,6 +57,7 @@ export default function InventoryModule() {
           path="milestones"
           element={<ProjectPage key={project.id} name={project.name} page="milestones" />}
         />
+        <Route path="plans/:plan" element={<FloorPlanPage />} />
         <Route path="*" element={<InventoryPage />} />
       </Routes>
     </div>

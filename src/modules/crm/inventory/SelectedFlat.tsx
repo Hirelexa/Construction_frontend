@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Car } from 'lucide-react'
 import {
@@ -24,9 +24,12 @@ import {
   type Unit,
   type UnitDetail,
 } from './api'
+import { useAsync } from '@shared/api/useAsync'
 import { listMedia, type Media } from './mediaApi'
 import UnitVisualsSection from './UnitVisualsSection'
 import { errorMessage } from './useInventory'
+
+const NO_MEDIA: Media[] = []
 
 const TONE: Record<UnitStatus, BadgeTone> = {
   open: 'success',
@@ -50,10 +53,25 @@ type Props = {
   /** Goes up after every reload of the page's data, so the detail is fetched again. */
   rev: number
   reload: () => Promise<void>
+  /** The flat's pricing from the page's list, shown at once while its own detail loads. */
+  facts?: UnitDetail
+  /**
+   * False while the flat is only being swept over with the pointer: the panel shows what is already
+   * known and asks the server nothing until the pointer rests on the flat.
+   */
+  settled?: boolean
 }
 
 /** Right-hand panel: price breakup, open-for-booking switch, hold and release. */
-export default function SelectedFlat({ unit, towerName, projectId, rev, reload }: Props) {
+export default function SelectedFlat({
+  unit,
+  towerName,
+  projectId,
+  rev,
+  reload,
+  facts,
+  settled = true,
+}: Props) {
   const navigate = useNavigate()
   const toast = useToast()
   const canOpen = useCan('inventory:open')
@@ -63,33 +81,33 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
   const [reason, setReason] = useState('')
   const [cancelProblem, setCancelProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [loaded, setLoaded] = useState<{ unitId: string; detail: UnitDetail } | null>(null)
-  const [drawings, setDrawings] = useState<Media[]>([])
-  const [parkingLayouts, setParkingLayouts] = useState<Media[]>([])
-  const [otherMedia, setOtherMedia] = useState<Media[]>([])
-  const detail = loaded?.unitId === unit.id ? loaded.detail : null
+  // Same keys as the media panel and the parking card, so each list is fetched once for the page.
+  // Every list is shared through the page cache: a flat hovered before shows its answers at once.
+  // The keys change after every edit (rev), so an answer from the last minute is still right.
+  const enabled = { enabled: settled, freshFor: 60_000 }
+  const drawings =
+    useAsync(
+      `flat-drawings:${projectId}:${unit.id}:${rev}`,
+      () => listMedia(projectId, 'drawing', unit.id),
+      enabled,
+    ).data ?? NO_MEDIA
+  const parkingLayouts =
+    useAsync(
+      `parking-layout:${projectId}:${rev}`,
+      () => listMedia(projectId, 'parking_layout'),
+      enabled,
+    ).data ?? NO_MEDIA
+  const otherMedia =
+    useAsync(`other-media:${projectId}:${rev}`, () => listMedia(projectId, 'media_other'), enabled)
+      .data ?? NO_MEDIA
+  // The flat's own detail (with its hold and parking); until it arrives, the list's pricing.
+  const own = useAsync(
+    `unit-detail:${projectId}:${unit.id}:${rev}`,
+    () => loadUnitDetail(projectId, unit.id),
+    enabled,
+  ).data
+  const detail = own ?? facts ?? null
   const switchable = unit.status === 'open' || unit.status === 'not_released'
-
-  useEffect(() => {
-    let live = true
-    loadUnitDetail(projectId, unit.id)
-      .then((d) => live && setLoaded({ unitId: unit.id, detail: d }))
-      .catch(() => undefined) // the numbers from the list stay on screen
-
-    listMedia(projectId, 'drawing', unit.id)
-      .then((items) => live && setDrawings(items))
-      .catch(() => undefined)
-    listMedia(projectId, 'parking_layout')
-      .then((items) => live && setParkingLayouts(items))
-      .catch(() => undefined)
-    listMedia(projectId, 'media_other')
-      .then((items) => live && setOtherMedia(items))
-      .catch(() => undefined)
-
-    return () => {
-      live = false
-    }
-  }, [projectId, unit.id, rev])
 
   /** Send one transition for this flat, then refresh. The server decides whether it is allowed. */
   const act = async (action: Action, done: string) => {

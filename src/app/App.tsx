@@ -1,34 +1,35 @@
+import { Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import RequireAuth from '@shared/auth/RequireAuth'
 import { ToastProvider } from '@shared/components'
+import AppLoading from '@shared/layout/AppLoading'
 import ProjectShell from '@shared/layout/ProjectShell'
 import { useNoProjects } from '@shared/project/project'
-import { AdminModule } from '@modules/admin'
-import { SetupPage } from '@modules/onboarding'
-import {
-  BookingsModule,
-  CampaignModule,
-  DashboardPage,
-  FinanceModule,
-  InventoryModule,
-  ChannelDetailPage,
-  MarketingPage,
-  OwnersModule,
-  SalesModule,
-} from '@modules/crm'
+// Every page is its own chunk, fetched when it is first opened (see ./pages).
 import {
   AcceptInvitePage,
+  AdminModule,
+  BookingsModule,
+  CampaignModule,
+  CaptureFormPage,
+  ChannelDetailPage,
+  DashboardPage,
+  FinanceModule,
   ForgotPasswordPage,
+  InventoryModule,
+  LinkRedirectPage,
+  MarketingPage,
+  OverviewPage,
+  OwnersModule,
+  PartnersModule,
+  ProfilePage,
   RequestAccessPage,
   ResetPasswordPage,
+  SalesModule,
+  SetupPage,
   SignInPage,
-} from '@modules/auth'
-import { ProfilePage } from '@modules/profile'
-import { OverviewPage } from '@modules/overview'
-import { PartnersModule } from '@modules/partners'
-import { LinkRedirectPage } from '@modules/links'
-import { UnsubscribePage } from '@modules/unsubscribe'
-import { CaptureFormPage } from '@modules/capture'
+  UnsubscribePage,
+} from './pages'
 
 function NotFoundPage() {
   return (
@@ -50,25 +51,28 @@ function ProjectApp() {
     <ProjectShell>
       <ToastProvider>
         <NeedsProject />
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/setup" element={<SetupPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/marketing" element={<MarketingPage />} />
-          <Route path="/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
-          <Route path="/campaign/*" element={<CampaignModule />} />
-          <Route path="/bookings/*" element={<BookingsModule />} />
-          <Route path="/inventory/*" element={<InventoryModule />} />
-          <Route path="/finance/*" element={<FinanceModule />} />
-          <Route path="/owners/*" element={<OwnersModule />} />
-          {/* Partners belong to the organization, not to the selected project. */}
-          <Route path="/partners/*" element={<PartnersModule />} />
-          <Route path="/sales/*" element={<SalesModule />} />
-          {/* The platform-level control center is no longer in the main navigation. */}
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/overview" element={<OverviewPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+        {/* Nothing in place of a page whose code is on its way: the shell stays as it is. */}
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/setup" element={<SetupPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/marketing" element={<MarketingPage />} />
+            <Route path="/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
+            <Route path="/campaign/*" element={<CampaignModule />} />
+            <Route path="/bookings/*" element={<BookingsModule />} />
+            <Route path="/inventory/*" element={<InventoryModule />} />
+            <Route path="/finance/*" element={<FinanceModule />} />
+            <Route path="/owners/*" element={<OwnersModule />} />
+            {/* Partners belong to the organization, not to the selected project. */}
+            <Route path="/partners/*" element={<PartnersModule />} />
+            <Route path="/sales/*" element={<SalesModule />} />
+            {/* The platform-level control center is no longer in the main navigation. */}
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/overview" element={<OverviewPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
       </ToastProvider>
     </ProjectShell>
   )
@@ -76,34 +80,36 @@ function ProjectApp() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/sign-in" element={<SignInPage />} />
-      <Route path="/accept-invite" element={<AcceptInvitePage />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route path="/request-access" element={<RequestAccessPage />} />
-      {/* The link in campaign emails: for the people emailed, never signed in. */}
-      <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
-      {/* A tracked link in a campaign message: the server counts the click and redirects. */}
-      <Route path="/l/:token" element={<LinkRedirectPage />} />
-      {/* Public QR / web lead capture form for any marketing source. */}
-      <Route path="/capture/:token" element={<CaptureFormPage />} />
-      <Route
-        path="/admin/*"
-        element={
-          <RequireAuth>
-            <AdminModule />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="*"
-        element={
-          <RequireAuth>
-            <ProjectApp />
-          </RequireAuth>
-        }
-      />
-    </Routes>
+    <Suspense fallback={<AppLoading />}>
+      <Routes>
+        <Route path="/sign-in" element={<SignInPage />} />
+        <Route path="/accept-invite" element={<AcceptInvitePage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/request-access" element={<RequestAccessPage />} />
+        {/* The link in campaign emails: for the people emailed, never signed in. */}
+        <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
+        {/* A tracked link in a campaign message: the server counts the click and redirects. */}
+        <Route path="/l/:token" element={<LinkRedirectPage />} />
+        {/* Public QR / web lead capture form for any marketing source. */}
+        <Route path="/capture/:token" element={<CaptureFormPage />} />
+        <Route
+          path="/admin/*"
+          element={
+            <RequireAuth>
+              <AdminModule />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <RequireAuth>
+              <ProjectApp />
+            </RequireAuth>
+          }
+        />
+      </Routes>
+    </Suspense>
   )
 }

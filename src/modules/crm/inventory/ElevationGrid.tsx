@@ -11,10 +11,19 @@ type Props = {
   matches: (u: Unit) => boolean
   selectedId: string
   onSelect: (u: Unit) => void
+  /** The flat under the pointer, or null once the pointer leaves the towers. */
+  onHover?: (u: Unit | null) => void
 }
 
 /** Floor-by-floor tower elevations: one lettered cell per flat. */
-export default function ElevationGrid({ towers, units, matches, selectedId, onSelect }: Props) {
+export default function ElevationGrid({
+  towers,
+  units,
+  matches,
+  selectedId,
+  onSelect,
+  onHover,
+}: Props) {
   // One pass to group the flats by tower and floor, instead of filtering for every cell.
   const byFloor = useMemo(() => {
     const map = new Map<string, Unit[]>()
@@ -34,20 +43,35 @@ export default function ElevationGrid({ towers, units, matches, selectedId, onSe
 
   return (
     <>
-      <div className="thin-scroll flex gap-12 overflow-x-auto px-2 pb-4">
+      <div
+        className="thin-scroll flex gap-12 overflow-x-auto px-2 pb-4"
+        onMouseLeave={() => onHover?.(null)}
+      >
         {towers.map((t) => {
           const floors = Array.from({ length: t.floors }, (_, i) => t.floors - i)
           return (
-            <div key={t.id} className="shrink-0">
-              <div className="text-subheading">{towerLabel(t.name)}</div>
-              <div className="mb-3 text-caption text-foreground-muted">
-                {t.floors} floors · {openByTower.get(t.id) ?? 0} open
+            <div key={t.id} className="flex shrink-0 flex-col">
+              {/* Centred over the facade: the same insets as the building (floor numbers on the
+                  left, the side wall on the right). The gap below leaves room for the tallest
+                  tower to grow on hover without covering its caption. */}
+              <div className="mb-7 ml-[26px] pr-[26px] text-center">
+                <div className="text-subheading">{towerLabel(t.name)}</div>
+                <div className="text-caption text-foreground-muted">
+                  {t.floors} floors · {openByTower.get(t.id) ?? 0} open
+                </div>
               </div>
               {/* The tower drawn as a block seen from the front-right: the facade is the real
                   grid, the side wall and the roof are flat shapes skewed into place. */}
-              <div className="relative ml-[26px] pt-[16px] pr-[26px] pb-[10px]">
+              <div className="group relative mt-auto ml-[26px] pt-[16px] pr-[26px] pb-[10px]">
+                {/* On hover the building rises a little off its base and grows, while its shadow
+                    stays on the ground and softens, so the tower pops out of the page. */}
                 <div
-                  className="relative rounded-[3px] px-[7px] pt-[7px] pb-[3px]"
+                  className={cn(
+                    'relative rounded-[3px] px-[7px] pt-[7px] pb-[3px]',
+                    'origin-bottom transition-[transform,filter] duration-200 ease-out motion-reduce:transition-none',
+                    'group-hover:-translate-y-[4px] group-hover:scale-[1.035]',
+                    'group-hover:drop-shadow-[0_16px_18px_rgba(30,40,90,0.22)]',
+                  )}
                   style={{
                     background: 'linear-gradient(180deg, #fbfcff 0%, #e8ecf8 100%)',
                     boxShadow: 'inset 0 0 0 1px rgba(120, 130, 170, 0.35)',
@@ -94,10 +118,17 @@ export default function ElevationGrid({ towers, units, matches, selectedId, onSe
                             aria-label={`${u.number} ${UNIT_STATUS_LABEL[u.status]}`}
                             aria-pressed={u.id === selectedId}
                             onClick={() => onSelect(u)}
+                            onMouseEnter={() => onHover?.(u)}
                             className={cn(
-                              'flex h-[21px] w-[24px] items-center justify-center rounded-[4px] text-[10px] font-semibold',
-                              'shadow-[0_2px_0_rgba(40,50,90,0.28),inset_0_1px_0_rgba(255,255,255,0.65)]',
-                              'transition-transform hover:-translate-y-[1px]',
+                              'flex h-[21px] w-[24px] cursor-pointer items-center justify-center rounded-[4px] text-[10px] font-semibold select-none',
+                              // A raised key: a light top bevel, a darker edge underneath and a soft
+                              // drop shadow. Hover lifts it, pressing pushes it down onto its edge.
+                              'border border-black/10 bg-linear-to-b from-white/35 to-transparent',
+                              'shadow-[0_3px_0_rgba(40,50,90,0.32),0_4px_6px_rgba(40,50,90,0.18),inset_0_1px_0_rgba(255,255,255,0.8)]',
+                              'transition-[transform,box-shadow,filter] duration-100 ease-out',
+                              'hover:-translate-y-[1px] hover:brightness-105 hover:shadow-[0_4px_0_rgba(40,50,90,0.32),0_6px_10px_rgba(40,50,90,0.22),inset_0_1px_0_rgba(255,255,255,0.85)]',
+                              'active:translate-y-[2px] active:brightness-95 active:shadow-[0_1px_0_rgba(40,50,90,0.32),inset_0_1px_2px_rgba(40,50,90,0.25)]',
+                              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
                               UNIT_CELL[u.status],
                               !matches(u) && 'opacity-25',
                               u.id === selectedId && 'ring-2 ring-brand ring-offset-1',
@@ -112,7 +143,7 @@ export default function ElevationGrid({ towers, units, matches, selectedId, onSe
                 </div>
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute right-[10px] bottom-0 left-[-4px] h-[8px] rounded-full"
+                  className="pointer-events-none absolute right-[10px] bottom-0 left-[-4px] h-[8px] rounded-full transition-[opacity,transform] duration-200 ease-out group-hover:scale-x-90 group-hover:opacity-60 motion-reduce:transition-none"
                   style={{ background: 'rgba(30, 40, 90, 0.16)', filter: 'blur(5px)' }}
                 />
               </div>

@@ -1,13 +1,14 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Eye, FileText } from 'lucide-react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Card, Checkbox, Chip, EmptyState, PageHeader, Segmented } from '@shared/components'
 import { useCan } from '@shared/auth/useCan'
 import { UNIT_STATUSES, UNIT_STATUS_LABEL } from '@shared/data/selectors'
 import type { UnitStatus } from '@shared/data/types'
 import { INVENTORY_LABEL } from '@shared/layout/navigation'
 import { useProject } from '@shared/project/project'
-import type { Inventory, Unit } from './api'
+import { useAsync } from '@shared/api/useAsync'
+import { loadUnitFacts, type Inventory, type Unit } from './api'
 import ElevationGrid from './ElevationGrid'
 import { OpenUnitsModal, PriceListModal } from './modals'
 import ParkingCard from './ParkingCard'
@@ -16,6 +17,7 @@ import SelectedFlat from './SelectedFlat'
 import UnitList from './UnitList'
 import { UNIT_DOT } from './colors'
 import { useInventory } from './useInventory'
+import { planOf, planPath } from './plans/plans'
 
 function toggle<T>(list: readonly T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item]
@@ -98,6 +100,39 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
   // The URL carries the flat's number (A-0904), which is what people recognise.
   const selected = units.find((u) => u.number === params.get('unit')) ?? units[0]
   const select = (u: Unit) => setParams({ unit: u.number }, { replace: true })
+  // A 2 BHK or 3 BHK cell opens the floor plan of its configuration. The flat is selected first,
+  // so Back returns to it; flats of other configurations are only selected, as before.
+  const navigate = useNavigate()
+  const openFlat = (u: Unit) => {
+    select(u)
+    const plan = planOf(structure.unit_types.find((t) => t.id === u.typeId))
+    if (plan) navigate(planPath(plan, u.number))
+  }
+
+  // Hovering a cell shows that flat in the side panel at once; leaving the towers shows the
+  // selected flat again. The pricing comes from one list of every flat, fetched the first time the
+  // pointer enters the towers. A flat's own requests (hold, parking, drawings) wait until the
+  // pointer rests on it, so sweeping across the grid does not load every flat it crosses.
+  const [hoveredId, setHoveredId] = useState<string | null>(null)
+  const [settledId, setSettledId] = useState<string | null>(null)
+  const [wantFacts, setWantFacts] = useState(false)
+  const settleTimer = useRef<number | undefined>(undefined)
+  const hover = useCallback((u: Unit | null) => {
+    window.clearTimeout(settleTimer.current)
+    setHoveredId(u?.id ?? null)
+    if (u) {
+      setWantFacts(true)
+      settleTimer.current = window.setTimeout(() => setSettledId(u.id), 150)
+    }
+  }, [])
+  useEffect(() => () => window.clearTimeout(settleTimer.current), [])
+  const unitById = useMemo(() => new Map(units.map((u) => [u.id, u])), [units])
+  const hovered = hoveredId && view === 'elevation' ? unitById.get(hoveredId) : undefined
+  const shown = hovered ?? selected
+  const settled = !hovered || settledId === hovered.id
+  const facts = useAsync(`unit-facts:${projectId}:${rev}`, () => loadUnitFacts(projectId), {
+    enabled: wantFacts,
+  }).data
   const refresh = useCallback(() => reload(projectId), [reload, projectId])
 
   const facingOptions = useMemo(() => [...new Set(units.map((u) => u.facing))].sort(), [units])
@@ -195,10 +230,10 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
           <Card>
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
-                <div className="text-eyebrow uppercase text-foreground-muted">
-                  Flats · {units.length}
-                </div>
                 <h2 className="text-heading">Tower elevations</h2>
+                <div className="text-caption text-foreground-muted">
+                  Total number of Flats: {units.length}
+                </div>
               </div>
               <Segmented
                 label="Flats view"
@@ -216,7 +251,8 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
                 units={units}
                 matches={matches}
                 selectedId={selected.id}
-                onSelect={select}
+                onSelect={openFlat}
+                onHover={hover}
               />
             ) : (
               <UnitList
@@ -242,17 +278,20 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
             React keep the cards of the flats clicked before. */}
         <div className="thin-scroll flex flex-col gap-4 xl:sticky xl:top-[78px] xl:max-h-[calc(100vh-94px)] xl:overflow-y-auto">
           <SelectedFlat
-            key={`flat-${selected.id}`}
-            unit={selected}
-            towerName={structure.towers.find((t) => t.id === selected.towerId)?.name ?? ''}
+            key={`flat-${shown.id}`}
+            unit={shown}
+            towerName={structure.towers.find((t) => t.id === shown.towerId)?.name ?? ''}
             projectId={projectId}
             rev={rev}
             reload={refresh}
+            facts={facts?.get(shown.id)}
+            settled={settled}
           />
           <MediaPanel
-            key={`media-${selected.id}`}
+            key={`media-${shown.id}`}
             projectId={projectId}
-            unit={{ id: selected.id, number: selected.number }}
+            unit={{ id: shown.id, number: shown.number }}
+            settled={settled}
           />
         </div>
       </div>
