@@ -1,9 +1,30 @@
 #!/bin/sh
-# Runs no checks: formatting, lint, types, tests and the build are checked in CI (`npm run check`
-# runs the same locally). Install: `npm ci` (the prepare script points git at .githooks/).
+# Refuses the commit unless formatting, lint, types and tests pass.
+# Install: `npm ci` (the prepare script points git at .githooks/). Full CI parity runs in .githooks/pre-push.
+
+if [ ! -d node_modules ]; then
+  echo "pre-commit: node_modules is missing. Run 'npm ci' first." >&2
+  exit 1
+fi
+
+run() {
+  echo ""
+  echo "> $*"
+  if ! "$@"; then
+    echo "" >&2
+    echo "Commit blocked: '$*' failed. Fix it and commit again." >&2
+    exit 1
+  fi
+}
+
+run npm run format:check
+run npm run lint
+run npm run typecheck
+run npm test
 
 # Keeps graphify-out/graph.json in step with the code, in the same commit. It never blocks a commit:
 # without Graphify installed it only says so. See the README, section "Code graph".
-if [ -d node_modules ]; then
-  node scripts/graph-tool.mjs update
-fi
+node scripts/graph-tool.mjs update
+
+echo ""
+echo "pre-commit: all checks passed."
