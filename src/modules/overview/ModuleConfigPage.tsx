@@ -56,6 +56,81 @@ const CRM_LINKS: readonly ConfigLink[] = [
     to: '/crm/finance/invoices',
     action: 'Open finance',
   },
+  {
+    title: 'Commission rules',
+    description: 'Configure channel partner commission rates, tranches, and defaults.',
+    to: '/crm/partners/commission-rules',
+    action: 'Configure rules',
+  },
+  {
+    title: 'Lead scoring & templates',
+    description: 'Tune lead scoring weights, bands, and campaign message templates.',
+    to: '/crm/campaign/scoring',
+    action: 'Configure scoring',
+  },
+  {
+    title: 'Milestones & schedule',
+    description: 'Set up payment milestones, tower schedules, and construction stages.',
+    to: '/crm/bookings/milestones',
+    action: 'Open milestones',
+  },
+]
+
+const CRM_WORKSPACES: readonly ConfigLink[] = [
+  {
+    title: 'Dashboard',
+    description: 'Project overview, lead funnel, cash bridge, and today’s follow-ups.',
+    to: '/crm/dashboard',
+    action: 'Open Dashboard',
+  },
+  {
+    title: 'Marketing',
+    description: 'Channels, spend tracking, value map, and lead capture sources.',
+    to: '/crm/marketing',
+    action: 'Open Marketing',
+  },
+  {
+    title: 'Partners',
+    description: 'Partner list, approvals, commission rules, and analytics reports.',
+    to: '/crm/partners',
+    action: 'Open Partners',
+  },
+  {
+    title: 'Campaign',
+    description: 'Lists, segments, automations, templates, lead scoring, and analytics.',
+    to: '/crm/campaign/lists',
+    action: 'Open Campaign',
+  },
+  {
+    title: 'Sales',
+    description: 'Leads pipeline, qualified opportunities, and site visit scheduling.',
+    to: '/crm/sales/leads',
+    action: 'Open Sales',
+  },
+  {
+    title: 'Bookings',
+    description: 'Consolidated hub for bookings, owners, inventory, parking, milestones, and docs.',
+    to: '/crm/bookings',
+    action: 'Open Bookings',
+  },
+  {
+    title: 'Inventory',
+    description: 'Tower elevation, units for sale, inventory list, car parking, and milestones.',
+    to: '/crm/inventory',
+    action: 'Open Inventory',
+  },
+  {
+    title: 'Finance',
+    description: 'Invoices & payments, cash flow & P&L, and bank reconciliation.',
+    to: '/crm/finance/invoices',
+    action: 'Open Finance',
+  },
+  {
+    title: 'Owners',
+    description: 'Owner bookings, KYC directory, buyer communication, and overdue units.',
+    to: '/crm/owners/bookings',
+    action: 'Open Owners',
+  },
 ]
 
 const HRMS_LINKS: readonly ConfigLink[] = [
@@ -99,6 +174,31 @@ const HRMS_CAPABILITIES = [
   'Safety & compliance',
   'Payroll & performance',
 ]
+
+function ConfigGridSection({ heading, items }: { heading: string; items: readonly ConfigLink[] }) {
+  return (
+    <section className="space-y-3">
+      <SectionHeading>{heading}</SectionHeading>
+      <div className="grid grid-cols-1 gap-grid md:grid-cols-2 xl:grid-cols-3">
+        {items.map((item) => (
+          <Card key={item.title} className="flex flex-col justify-between gap-4">
+            <div>
+              <Text variant="cardTitle">{item.title}</Text>
+              <Text variant="body" tone="muted" className="mt-1.5">
+                {item.description}
+              </Text>
+            </div>
+            <div>
+              <Link to={item.to}>
+                <Button size="sm">{item.action}</Button>
+              </Link>
+            </div>
+          </Card>
+        ))}
+      </div>
+    </section>
+  )
+}
 
 export default function ModuleConfigPage() {
   const { moduleId = '' } = useParams()
@@ -209,7 +309,9 @@ export default function ModuleConfigPage() {
         <Badge tone={isOn ? 'success' : 'neutral'}>{isOn ? 'Module on' : 'Module off'}</Badge>
       </Card>
 
-      {!isCrm && (
+      {isCrm ? (
+        <ConfigGridSection heading="CRM workspaces" items={CRM_WORKSPACES} />
+      ) : (
         <section className="space-y-3">
           <SectionHeading>Included HRMS areas</SectionHeading>
           <div className="flex flex-wrap gap-2">
@@ -222,26 +324,7 @@ export default function ModuleConfigPage() {
         </section>
       )}
 
-      <section className="space-y-3">
-        <SectionHeading>Configuration areas</SectionHeading>
-        <div className="grid grid-cols-1 gap-grid md:grid-cols-2 xl:grid-cols-3">
-          {links.map((item) => (
-            <Card key={item.title} className="flex flex-col justify-between gap-4">
-              <div>
-                <Text variant="cardTitle">{item.title}</Text>
-                <Text variant="body" tone="muted" className="mt-1.5">
-                  {item.description}
-                </Text>
-              </div>
-              <div>
-                <Link to={item.to}>
-                  <Button size="sm">{item.action}</Button>
-                </Link>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </section>
+      <ConfigGridSection heading="Configuration areas" items={links} />
     </div>
   )
 }

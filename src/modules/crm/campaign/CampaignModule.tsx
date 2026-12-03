@@ -21,6 +21,7 @@ const TABS = [
   ['Segments', '/crm/campaign/segments'],
   ['Automations', '/crm/campaign/automations'],
   ['Templates', '/crm/campaign/templates'],
+  ['Scoring', '/crm/campaign/scoring'],
   ['Analytics', '/crm/campaign/analytics'],
 ] as const
 

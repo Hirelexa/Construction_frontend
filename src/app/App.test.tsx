@@ -59,7 +59,17 @@ describe('app routes', () => {
       within(subNav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Bookings', 'Owners list', 'Inventory', 'Car parking', 'Milestones', 'Documents'])
+    ).toEqual([
+      'Bookings',
+      'Owners list',
+      'Owner directory',
+      'Inventory',
+      'Car parking',
+      'Milestones',
+      'Documents',
+      'Communication',
+      'Overdue units',
+    ])
   })
 
   it('hides CRM navigation on /overview and links header logo to /overview', () => {

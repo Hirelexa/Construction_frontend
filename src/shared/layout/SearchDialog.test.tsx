@@ -356,6 +356,18 @@ describe('SearchDialog: keyboard and mouse', () => {
     fireEvent.click(opt('Partners · Commission rules'))
     expect(where()).toBe('/crm/partners/commission-rules')
   })
+
+  it('finds all CRM sub-module shortcuts by query', () => {
+    stubFetch(() => answer([]))
+    const { type } = setup()
+    type('Communication')
+    expect(options().map((o) => o.textContent)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Bookings · Communication'),
+        expect.stringContaining('Owners · Communication'),
+      ]),
+    )
+  })
 })
 
 describe('SearchDialog: requests that change or fail', () => {

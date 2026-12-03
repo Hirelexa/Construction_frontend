@@ -18,10 +18,13 @@ import DocumentsPage from '../sales/pages/DocumentsPage'
 const TABS = [
   ['Bookings', '/crm/bookings', true],
   ['Owners list', '/crm/bookings/owners', false],
+  ['Owner directory', '/crm/bookings/directory', false],
   ['Inventory', '/crm/bookings/inventory', false],
   ['Car parking', '/crm/bookings/parking', false],
   ['Milestones', '/crm/bookings/milestones', false],
   ['Documents', '/crm/bookings/documents', false],
+  ['Communication', '/crm/bookings/communication', false],
+  ['Overdue units', '/crm/bookings/overdue', false],
 ] as const
 
 function ProjectSlot({

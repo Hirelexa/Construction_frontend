@@ -157,6 +157,15 @@ describe('OverviewPage', () => {
       'href',
       '/admin/site-configuration?group=crm',
     )
+    expect(screen.getByRole('heading', { name: 'CRM workspaces' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open Inventory' })).toHaveAttribute(
+      'href',
+      '/crm/inventory',
+    )
+    expect(screen.getByRole('link', { name: 'Open Owners' })).toHaveAttribute(
+      'href',
+      '/crm/owners/bookings',
+    )
 
     fireEvent.click(screen.getByRole('link', { name: 'Back to Control center' }))
     expect(await screen.findByRole('heading', { name: 'Control center' })).toBeInTheDocument()

@@ -11,6 +11,7 @@ import PartnersReportPage from './PartnersReportPage'
 const SECTIONS = [
   ['Partner list', '/crm/partners', true],
   ['Commission rules', '/crm/partners/commission-rules', false],
+  ['Reports', '/crm/partners/reports', false],
 ] as const
 
 /** Partners routes, mounted at /partners/* by the app. Partners belong to the organization. */
