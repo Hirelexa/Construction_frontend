@@ -159,6 +159,42 @@ const HRMS_LINKS: readonly ConfigLink[] = [
     to: '/admin/users',
     action: 'Manage users',
   },
+  {
+    title: 'Contract labour',
+    description: 'Manage contractor firms, project rate cards, and daily muster roll headcounts.',
+    to: '/hrms/contract-labour',
+    action: 'Open Contract labour',
+  },
+  {
+    title: 'Safety & compliance',
+    description: 'Issue work permits, toolbox talks, inspections, and incident resolution.',
+    to: '/hrms/safety',
+    action: 'Open Safety',
+  },
+  {
+    title: 'Shifts & rosters',
+    description: 'Configure shift timings and schedule overlap-checked site rosters.',
+    to: '/hrms/shifts',
+    action: 'Open Shifts',
+  },
+  {
+    title: 'Leave management',
+    description: 'Configure paid/unpaid leave policies and review leave requests.',
+    to: '/hrms/leave',
+    action: 'Open Leave',
+  },
+  {
+    title: 'Timesheets',
+    description: 'Log and approve daily regular and overtime project site hours.',
+    to: '/hrms/timesheets',
+    action: 'Open Timesheets',
+  },
+  {
+    title: 'Payroll & performance',
+    description: 'Manage salary structures, monthly pay runs, payslips, and appraisals.',
+    to: '/hrms/payroll',
+    action: 'Open Payroll',
+  },
 ]
 
 const HRMS_CAPABILITIES = [

@@ -261,11 +261,10 @@ describe('HRMS shell', () => {
     ).toEqual(['Attendance'])
   })
 
-  it('keeps the overview page at /hrms/overview, with the six built areas linked and the rest planned', async () => {
+  it('keeps the overview page at /hrms/overview, with all twelve areas live and linked', async () => {
     mockApi(routes())
     renderAt('/hrms/overview')
     expect(await screen.findByRole('heading', { name: 'HRMS' })).toBeInTheDocument()
-    expect(screen.getByText('Planned HRMS capabilities')).toBeInTheDocument()
     const built: [string, string][] = [
       ['HRMS dashboard', '/hrms/dashboard'],
       ['Employees', '/hrms/employees'],
@@ -273,13 +272,17 @@ describe('HRMS shell', () => {
       ['Recruitment', '/hrms/recruitment'],
       ['Attendance (QR & GPS)', '/hrms/attendance'],
       ['Biometrics', '/hrms/biometrics'],
+      ['Leave', '/hrms/leave'],
+      ['Shifts & rosters', '/hrms/shifts'],
+      ['Timesheets', '/hrms/timesheets'],
+      ['Contract labour', '/hrms/contract-labour'],
+      ['Safety & compliance', '/hrms/safety'],
+      ['Payroll & performance', '/hrms/payroll'],
     ]
     for (const [title, to] of built) {
       expect(screen.getByRole('link', { name: `Open ${title}` })).toHaveAttribute('href', to)
     }
-    // Leave, shifts, timesheets, contract labour, safety and payroll are still to come.
-    expect(screen.getAllByText('Planned')).toHaveLength(6)
-    expect(screen.queryByRole('link', { name: 'Open Leave' })).toBeNull()
+    expect(screen.getAllByText('Live')).toHaveLength(12)
   })
 
   it('links the dashboard to the overview, and a card to its page', async () => {
@@ -291,34 +294,60 @@ describe('HRMS shell', () => {
     expect(window.location.pathname).toBe('/hrms/dashboard')
   })
 
-  it('opens an area that is still being built at its own address, with the bar in place', async () => {
-    mockApi(routes())
+  it('opens Payroll & performance at its own address, with the bar in place', async () => {
+    mockApi(
+      routes({
+        '/hrms/performance/appraisals?limit=100': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
+      }),
+    )
     renderAt('/hrms/payroll')
     expect(
       await screen.findByRole('heading', { name: 'Payroll & performance' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Payroll & performance is being built')).toBeInTheDocument()
     const bar = screen.getByRole('navigation', { name: 'HRMS navigation' })
     expect(within(bar).getByRole('link', { name: 'Payroll & performance' })).toHaveAttribute(
       'aria-current',
       'page',
     )
-    expect(
-      screen.getByRole('link', { name: 'See what is live and what is planned' }),
-    ).toHaveAttribute('href', '/hrms/overview')
   })
 
-  it('opens each planned area from the top bar', async () => {
-    mockApi(routes())
-    for (const [path, title] of [
-      ['leave', 'Leave'],
+  it('opens each workforce ops area from the top bar', async () => {
+    mockApi(
+      routes({
+        '/hrms/leave/policies?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/hrms/leave/requests?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/hrms/shifts?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/hrms/rosters?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/hrms/timesheets?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/hrms/labour/contractors?limit=100': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
+        '/hrms/labour/deployments?limit=100': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
+        '/hrms/labour/muster-rolls?limit=100': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
+        '/hrms/safety/permits?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/hrms/safety/toolbox-talks?limit=100': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
+        '/hrms/safety/incidents?limit=100': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
+      }),
+    )
+    for (const [path, heading] of [
+      ['leave', 'Leave management'],
       ['shifts', 'Shifts & rosters'],
       ['timesheets', 'Timesheets'],
       ['contract-labour', 'Contract labour'],
       ['safety', 'Safety & compliance'],
     ]) {
       const view = renderAt(`/hrms/${path}`)
-      expect(await screen.findByText(`${title} is being built`)).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
       view.unmount()
     }
   })

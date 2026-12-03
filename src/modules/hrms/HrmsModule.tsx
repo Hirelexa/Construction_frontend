@@ -1,42 +1,41 @@
+import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { useSession } from '@shared/auth/session'
+import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
 import AttendancePage from './AttendancePage'
 import BiometricsPage from './BiometricsPage'
 import DashboardPage from './DashboardPage'
 import DepartmentsPage from './DepartmentsPage'
 import EmployeesPage from './EmployeesPage'
 import HrmsHome from './HrmsHome'
-import PlannedPage from './PlannedPage'
+import LabourPage from './LabourPage'
+import LeavePage from './LeavePage'
+import PayrollPage from './PayrollPage'
 import RecruitmentPage from './RecruitmentPage'
+import SafetyPage from './SafetyPage'
 import ScanPage from './ScanPage'
-
-/** The areas still to come: address, name and what it will do. */
-const PLANNED: readonly (readonly [string, string, string])[] = [
-  ['leave', 'Leave', 'Leave requests, balances, approval chains, and holiday calendars.'],
-  ['shifts', 'Shifts & rosters', 'Shift definitions, crew rosters, and site-wise duty schedules.'],
-  [
-    'timesheets',
-    'Timesheets',
-    'Regular and overtime hours logged against project sites and cost heads.',
-  ],
-  [
-    'contract-labour',
-    'Contract labour',
-    'Contractor workforces, muster rolls, and site deployment tracking.',
-  ],
-  [
-    'safety',
-    'Safety & compliance',
-    'Safety inductions, toolbox talks, permits, and statutory workforce checks.',
-  ],
-  [
-    'payroll',
-    'Payroll & performance',
-    'Salary runs from synced attendance, deductions, and performance reviews.',
-  ],
-]
+import ShiftsPage from './ShiftsPage'
+import TimesheetsPage from './TimesheetsPage'
 
 /** HRMS routes, mounted at /hrms/* by the app. */
 export default function HrmsModule() {
+  const session = useSession()
+  const [projects, setProjects] = useState<ProjectDetail[]>([])
+  const [projectId, setProjectId] = useState('')
+
+  useEffect(() => {
+    if (!session) return
+    let cancelled = false
+    loadAllProjects()
+      .then((list) => {
+        if (!cancelled) setProjects(list.filter((p) => p.status !== 'archived'))
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [session])
+
   return (
     <div className="flex flex-col gap-4">
       <Routes>
@@ -44,31 +43,45 @@ export default function HrmsModule() {
         <Route path="scan/:token" element={<ScanPage />} />
         {/* HRMS opens on its dashboard, as CRM does. */}
         <Route index element={<Navigate to="dashboard" replace />} />
+        <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="overview" element={<HrmsHome />} />
+        <Route path="employees" element={<EmployeesPage />} />
+        <Route path="departments" element={<DepartmentsPage />} />
+        <Route path="recruitment" element={<RecruitmentPage />} />
+        <Route path="attendance" element={<AttendancePage />} />
+        <Route path="biometrics" element={<BiometricsPage />} />
         <Route
-          path="*"
+          path="contract-labour"
           element={
-            <>
-              <Routes>
-                <Route path="dashboard" element={<DashboardPage />} />
-                <Route path="overview" element={<HrmsHome />} />
-                <Route path="employees" element={<EmployeesPage />} />
-                <Route path="departments" element={<DepartmentsPage />} />
-                <Route path="recruitment" element={<RecruitmentPage />} />
-                <Route path="attendance" element={<AttendancePage />} />
-                <Route path="biometrics" element={<BiometricsPage />} />
-                {/* Built elsewhere and integrated later: replace the element, keep the path. */}
-                {PLANNED.map(([path, title, summary]) => (
-                  <Route
-                    key={path}
-                    path={path}
-                    element={<PlannedPage title={title} summary={summary} />}
-                  />
-                ))}
-                <Route path="*" element={<Navigate to="/hrms/dashboard" replace />} />
-              </Routes>
-            </>
+            <LabourPage projects={projects} projectId={projectId} onProjectChange={setProjectId} />
           }
         />
+        <Route path="labour" element={<Navigate to="/hrms/contract-labour" replace />} />
+        <Route
+          path="safety"
+          element={
+            <SafetyPage projects={projects} projectId={projectId} onProjectChange={setProjectId} />
+          }
+        />
+        <Route
+          path="shifts"
+          element={
+            <ShiftsPage projects={projects} projectId={projectId} onProjectChange={setProjectId} />
+          }
+        />
+        <Route path="leave" element={<LeavePage />} />
+        <Route
+          path="timesheets"
+          element={
+            <TimesheetsPage
+              projects={projects}
+              projectId={projectId}
+              onProjectChange={setProjectId}
+            />
+          }
+        />
+        <Route path="payroll" element={<PayrollPage projects={projects} projectId={projectId} />} />
+        <Route path="*" element={<Navigate to="/hrms/dashboard" replace />} />
       </Routes>
     </div>
   )

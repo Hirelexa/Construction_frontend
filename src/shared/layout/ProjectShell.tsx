@@ -9,6 +9,7 @@ import { cn } from '../utils/cn'
 import { hrmsItems, railItems } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
 import HrmsNav from './HrmsNav'
+import ModuleSwitcher from './ModuleSwitcher'
 import NavIcon3D from './NavIcon3D'
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
@@ -60,8 +61,9 @@ export default function ProjectShell({ children }: PropsWithChildren) {
       />
       <header className="sticky top-0 z-40 border-b border-white/60 bg-canvas/70 backdrop-blur-xl">
         <div className="mx-auto grid max-w-[1600px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <CompanyMark to="/overview" compact />
+            <ModuleSwitcher />
             {inCrm && (
               <Popover
                 trigger={({ toggle }) => (

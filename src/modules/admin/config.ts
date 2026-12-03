@@ -176,13 +176,13 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'hrms',
     label: 'HRMS',
-    summary: 'Employees, departments, recruitment, attendance and biometric devices',
+    summary: 'Employees, attendance, biometrics, contract labour, safety, shifts, leave & payroll',
     group: 'hrms',
     permissions: [
       {
         id: 'view',
         label: 'View HRMS',
-        hint: 'Directory, departments, attendance and the dashboard',
+        hint: 'Directory, departments, attendance, workforce ops and the dashboard',
       },
       {
         id: 'manage',
@@ -199,6 +199,31 @@ export const MODULES: ModuleDef[] = [
         id: 'biometrics',
         label: 'Manage biometric devices',
         hint: 'Register devices, replace keys, enrol people',
+      },
+      {
+        id: 'labour',
+        label: 'Manage contract labour',
+        hint: 'Add contractors, site deployments and daily muster rolls',
+      },
+      {
+        id: 'safety',
+        label: 'Manage safety & compliance',
+        hint: 'Issue work permits, toolbox talks and resolve safety incidents',
+      },
+      {
+        id: 'shifts',
+        label: 'Manage shifts, rosters & timesheets',
+        hint: 'Define shifts, assign site rosters and approve timesheets',
+      },
+      {
+        id: 'leave',
+        label: 'Manage leave',
+        hint: 'Configure leave policies and approve or reject leave requests',
+      },
+      {
+        id: 'payroll',
+        label: 'Manage payroll & performance',
+        hint: 'Set salary structures, run monthly payroll and complete appraisals',
       },
     ],
   },

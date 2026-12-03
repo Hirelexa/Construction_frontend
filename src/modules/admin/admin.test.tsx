@@ -491,6 +491,8 @@ describe('access to the portal', () => {
     expect(screen.getByRole('heading', { name: 'HRMS' })).toBeInTheDocument()
     expect(screen.getByText('Manage biometric devices')).toBeInTheDocument()
     expect(screen.getByText('Run recruitment')).toBeInTheDocument()
+    expect(screen.getByText('Manage contract labour')).toBeInTheDocument()
+    expect(screen.getByText('Manage payroll & performance')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Sales' })).not.toBeInTheDocument()
   })
 })
