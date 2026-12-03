@@ -580,6 +580,49 @@ describe('HRMS employees', () => {
     })
   })
 
+  it('sends a portal invite when creating an employee with users:invite', async () => {
+    signInWith([...ALL, 'users:invite'])
+    const { calls } = mockApi(
+      list({
+        '/admin/roles': {
+          body: [
+            { id: 'role-admin', name: 'Administrator', is_system: true },
+            { id: 'role-viewer', name: 'Viewer', is_system: false },
+          ],
+        },
+        '/hrms/employees': {
+          status: 201,
+          body: detail({ id: 'e4', full_name: 'Suraz', email: 'suraz@acme.test', user_id: null }),
+        },
+      }),
+    )
+    renderAt('/hrms/employees')
+    await screen.findByLabelText('Open Asha Rao')
+    fireEvent.click(screen.getByRole('button', { name: /Add employee/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add employee' })
+    fireEvent.change(within(dialog).getByLabelText(/Full name/), { target: { value: 'Suraz' } })
+
+    const inviteToggle = within(dialog).getByLabelText('Send portal invitation to create a login')
+    fireEvent.click(inviteToggle)
+    expect(within(dialog).getByText('Email is needed to send an invitation')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    fireEvent.change(within(dialog).getByLabelText(/^Email/), {
+      target: { value: 'suraz@acme.test' },
+    })
+    const save = within(dialog).getByRole('button', { name: 'Save' })
+    expect(save).toBeEnabled()
+    fireEvent.click(save)
+
+    await waitFor(() => expect(posts(calls, '/hrms/employees')).toHaveLength(1))
+    expect(bodyOf(posts(calls, '/hrms/employees')[0])).toMatchObject({
+      full_name: 'Suraz',
+      email: 'suraz@acme.test',
+      user_id: null,
+      invite_role_id: 'role-viewer',
+    })
+  })
+
   it('will not save a phone number or an email that is not one', async () => {
     mockApi(list())
     renderAt('/hrms/employees')

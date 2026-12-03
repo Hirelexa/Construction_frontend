@@ -147,8 +147,10 @@ export type EmployeeInput = {
   emergency_contact_name?: string | null
   emergency_contact_phone?: string | null
   notes?: string | null
+  invite_role_id?: string | null
 }
 export type LinkableUser = { id: string; name: string; email: string }
+export type InviteRole = { id: string; name: string; is_system?: boolean }
 
 export const loadEmployees = (f: EmployeeFilter, limit: number, offset: number) =>
   get<EmployeePage>('/employees', { ...f, limit, offset })
@@ -164,6 +166,7 @@ export const changeEmployeeStatus = (id: string, status: EmployeeStatus, exitedO
   })
 export const loadLinkableUsers = (employeeId?: string) =>
   get<LinkableUser[]>('/linkable-users', { employee_id: employeeId })
+export const loadInviteRoles = () => authedFetch<InviteRole[]>('/admin/roles')
 
 // --- recruitment -------------------------------------------------------------------------------
 

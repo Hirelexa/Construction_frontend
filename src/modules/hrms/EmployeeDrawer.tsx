@@ -1,5 +1,14 @@
 import { useState } from 'react'
-import { Badge, Button, Drawer, FormField, Input, Textarea, useToast } from '@shared/components'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Drawer,
+  FormField,
+  Input,
+  Textarea,
+  useToast,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -11,6 +20,7 @@ import {
   EMPLOYMENT_LABEL,
   KIND_LABEL,
   loadEmployee,
+  loadInviteRoles,
   loadLinkableUsers,
   updateEmployee,
   type EmployeeDetail,
@@ -82,6 +92,7 @@ function EmployeeForm({
 }) {
   const toast = useToast()
   const canManage = useCan('hrms:manage')
+  const canInvite = useCan('users:invite')
   const departments = useDepartmentOptions()
   const people = useEmployeeOptions().filter((p) => p.id !== employee?.id)
   const projects = useProjectOptions()
@@ -97,6 +108,8 @@ function EmployeeForm({
   const [managerId, setManagerId] = useState(employee?.manager_id ?? '')
   const [projectId, setProjectId] = useState(employee?.project_id ?? '')
   const [userId, setUserId] = useState(employee?.user_id ?? '')
+  const [sendInvite, setSendInvite] = useState(false)
+  const [inviteRoleId, setInviteRoleId] = useState('')
   const [kind, setKind] = useState<WorkerKind>(employee?.worker_kind ?? 'office')
   const [type, setType] = useState<EmploymentType>(employee?.employment_type ?? 'full_time')
   const [joinedOn, setJoinedOn] = useState(employee?.joined_on ?? todayIso())
@@ -109,9 +122,30 @@ function EmployeeForm({
   const [exiting, setExiting] = useState(false)
   const [exitedOn, setExitedOn] = useState(todayIso())
 
+  const shouldLoadRoles = canManage && canInvite && !userId && employee?.status !== 'exited'
+  const roles = useAsync(`hrms:invite-roles:${shouldLoadRoles ? '1' : '0'}`, () =>
+    shouldLoadRoles ? loadInviteRoles() : Promise.resolve([]),
+  )
+  const roleList = roles.data ?? []
+  const resolvedInviteRoleId =
+    inviteRoleId ||
+    roleList.find((r) => !r.is_system && r.name.toLowerCase().includes('viewer'))?.id ||
+    roleList.find((r) => !r.is_system)?.id ||
+    roleList[0]?.id ||
+    ''
+
   const phoneBad = phone.trim() !== '' && !PHONE.test(phone.trim())
   const emailBad = email.trim() !== '' && !EMAIL.test(email.trim())
-  const valid = fullName.trim() !== '' && joinedOn !== '' && !phoneBad && !emailBad
+  const inviteActive = sendInvite && !userId && canInvite && employee?.status !== 'exited'
+  const inviteMissingEmail = inviteActive && (email.trim() === '' || emailBad)
+  const inviteMissingRole = inviteActive && resolvedInviteRoleId === ''
+  const valid =
+    fullName.trim() !== '' &&
+    joinedOn !== '' &&
+    !phoneBad &&
+    !emailBad &&
+    !inviteMissingEmail &&
+    !inviteMissingRole
   const readOnly = !canManage
 
   const linkable = [
@@ -154,12 +188,19 @@ function EmployeeForm({
     emergency_contact_name: blank(contactName),
     emergency_contact_phone: blank(contactPhone),
     notes: blank(notes),
+    ...(inviteActive && resolvedInviteRoleId ? { invite_role_id: resolvedInviteRoleId } : {}),
   })
 
   const save = () =>
     run(
       () => (employee ? updateEmployee(employee.id, body()) : createEmployee(body())),
-      employee ? 'Employee saved' : 'Employee added',
+      inviteActive
+        ? employee
+          ? 'Employee saved & portal invite sent'
+          : 'Employee added & portal invite sent'
+        : employee
+          ? 'Employee saved'
+          : 'Employee added',
     )
   const setStatus = (status: EmployeeStatus, date?: string) =>
     run(
@@ -268,12 +309,22 @@ function EmployeeForm({
               onChange={(e) => setPhone(e.target.value)}
             />
           </FormField>
-          <FormField label="Email" error={emailBad ? 'Not a valid email' : undefined}>
+          <FormField
+            label="Email"
+            required={inviteActive}
+            error={
+              emailBad
+                ? 'Not a valid email'
+                : inviteActive && email.trim() === ''
+                  ? 'Email is needed to send an invitation'
+                  : undefined
+            }
+          >
             <Input
               value={email}
               maxLength={254}
               disabled={readOnly}
-              aria-invalid={emailBad}
+              aria-invalid={emailBad || inviteMissingEmail}
               onChange={(e) => setEmail(e.target.value)}
             />
           </FormField>
@@ -355,13 +406,42 @@ function EmployeeForm({
             <IdSelect
               label="Login user"
               value={userId}
-              onChange={setUserId}
+              onChange={(v) => {
+                setUserId(v)
+                if (v) setSendInvite(false)
+              }}
               options={linkable}
               empty="No login"
             />
-            <span className="text-caption text-foreground-muted">
-              A person with a login can check in by scanning a site&apos;s QR code.
-            </span>
+            {canInvite && !userId && employee?.status !== 'exited' ? (
+              <div className="mt-2 flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
+                <Checkbox
+                  label="Send portal invitation to create a login"
+                  checked={sendInvite}
+                  onChange={(e) => setSendInvite(e.target.checked)}
+                />
+                {sendInvite && (
+                  <FormField label="Portal role" required>
+                    <IdSelect
+                      label="Portal role"
+                      value={resolvedInviteRoleId}
+                      onChange={setInviteRoleId}
+                      options={roleList.map((r) => ({ id: r.id, label: r.name }))}
+                      empty={roles.loading ? 'Loading roles…' : 'No roles available'}
+                    />
+                  </FormField>
+                )}
+                <span className="text-caption text-foreground-muted">
+                  {sendInvite
+                    ? 'Sends a 7-day setup link to their email. Once accepted, their login links automatically for QR check-in.'
+                    : 'A person with a login can check in by scanning a site\u2019s QR code.'}
+                </span>
+              </div>
+            ) : (
+              <span className="text-caption text-foreground-muted">
+                A person with a login can check in by scanning a site&apos;s QR code.
+              </span>
+            )}
           </FormField>
         )}
         <FormField label="Address">
