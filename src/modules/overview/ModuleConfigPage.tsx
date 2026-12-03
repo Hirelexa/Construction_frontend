@@ -148,7 +148,8 @@ const HRMS_LINKS: readonly ConfigLink[] = [
   },
   {
     title: 'HRMS role configuration path',
-    description: 'Open the dedicated HRMS filter in Roles & permissions ready for upcoming scopes.',
+    description:
+      'Choose which roles can view, manage, recruit, correct attendance and run biometric devices.',
     to: '/admin/site-configuration?group=hrms',
     action: 'Open HRMS roles',
   },
@@ -203,7 +204,7 @@ function ConfigGridSection({ heading, items }: { heading: string; items: readonl
 export default function ModuleConfigPage() {
   const { moduleId = '' } = useParams()
   const key = moduleId.toLowerCase()
-  const { session, crmEnabled, live } = useOverviewLive()
+  const { session, crmEnabled, hrmsEnabled, live } = useOverviewLive()
 
   if (key !== 'crm' && key !== 'hrms') {
     return (
@@ -224,7 +225,7 @@ export default function ModuleConfigPage() {
 
   const isCrm = key === 'crm'
   const moduleName = isCrm ? 'CRM' : 'HRMS'
-  const isOn = isCrm ? crmEnabled : false
+  const isOn = isCrm ? crmEnabled : hrmsEnabled
   const links = isCrm ? CRM_LINKS : HRMS_LINKS
   const primaryTo = isCrm ? '/crm/dashboard' : '/hrms'
   const rolesTo = isCrm
@@ -246,7 +247,7 @@ export default function ModuleConfigPage() {
         subtitle={
           isCrm
             ? 'Manage active CRM settings, project sites, lead intake, and team roles.'
-            : 'Configure organization readiness, sites, and role paths for the upcoming HRMS module.'
+            : 'Manage the HRMS workspace: organization readiness, sites for check-in, and who can use each area.'
         }
         actions={
           <>
@@ -270,7 +271,7 @@ export default function ModuleConfigPage() {
           {
             label: 'Module status',
             value: isOn ? 'Module on' : 'Module off',
-            note: isCrm ? 'CRM workspace active' : 'Setup path ready',
+            note: isCrm ? 'CRM workspace active' : 'HRMS workspace active',
           },
           {
             label: 'Live sites',
@@ -302,7 +303,9 @@ export default function ModuleConfigPage() {
             <Text variant="caption" tone="muted">
               {isCrm
                 ? 'Active CRM module connected to your projects, leads, bookings, and finance.'
-                : 'HRMS is switched off until backend workforce services are activated; complete site & role setup here.'}
+                : isOn
+                  ? 'Active HRMS module: employees, departments, recruitment, attendance and biometric devices.'
+                  : 'HRMS is off for your role. Ask an administrator to give it an HRMS permission in Roles & permissions.'}
             </Text>
           </div>
         </div>

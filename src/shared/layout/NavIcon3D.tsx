@@ -184,8 +184,188 @@ const Partners = () => (
   </>
 )
 
+const Employees = () => (
+  <>
+    <Cube cx={14} cy={40} w={7} h={11} c={C} />
+    <Cube cx={14} cy={23} w={4.5} h={4} c={C} />
+    <Cube cx={33} cy={40} w={8} h={15} c={I} />
+    <Cube cx={33} cy={19} w={5} h={5} c={I} />
+  </>
+)
+
+const Departments = () => (
+  <>
+    <path
+      d="M24 19 V26 M12 26 H36 M12 26 V31 M36 26 V31"
+      fill="none"
+      strokeWidth="2"
+      strokeLinecap="round"
+      style={{ stroke: `color-mix(in srgb, var(--ico-d) 55%, black)` }}
+    />
+    <Cube cx={24} cy={17} w={8} h={6} c={I} />
+    <Cube cx={12} cy={42} w={7} h={7} c={C} />
+    <Cube cx={36} cy={42} w={7} h={7} c={G} />
+  </>
+)
+
+const Recruitment = () => (
+  <>
+    <Cube cx={18} cy={40} w={8} h={14} c={C} />
+    <Cube cx={18} cy={21} w={5} h={5} c={C} />
+    <path
+      d="M37 9 V21 M31 15 H43"
+      fill="none"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      style={{ stroke: `color-mix(in srgb, var(--ico-d) 70%, white)` }}
+    />
+  </>
+)
+
+const Attendance = () => (
+  <>
+    <Cube cx={24} cy={41} w={12} h={22} c={I} />
+    <path
+      d="M17 25 L22.5 30.5 L32 19"
+      fill="none"
+      strokeWidth="2.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ stroke: `color-mix(in srgb, var(--ico-d) 70%, white)` }}
+    />
+  </>
+)
+
+const Biometrics = () => (
+  <>
+    <Cube cx={24} cy={43} w={14} h={3} c={C} />
+    <path
+      d="M12 28 A12 12 0 0 1 36 28"
+      fill="none"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      style={{ stroke: 'var(--ico-b)' }}
+    />
+    <path
+      d="M17 31 A7 7 0 0 1 31 31"
+      fill="none"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      style={{ stroke: `color-mix(in srgb, var(--ico-b) 70%, white)` }}
+    />
+    <path
+      d="M24 22 V34"
+      fill="none"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      style={{ stroke: 'var(--color-brand)' }}
+    />
+  </>
+)
+
+const Leave = () => (
+  <>
+    <Cube cx={24} cy={41} w={13} h={20} c={C} />
+    <path
+      d="M17 12 V19 M31 12 V19"
+      fill="none"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      style={{ stroke: `color-mix(in srgb, var(--ico-d) 70%, white)` }}
+    />
+    <Cube cx={24} cy={30} w={4} h={3} c={I} />
+  </>
+)
+
+const Shifts = () => (
+  <>
+    <Cube cx={24} cy={43} w={14} h={3} c={C} />
+    <circle
+      cx="24"
+      cy="23"
+      r="13"
+      fill="none"
+      strokeWidth="2.6"
+      style={{ stroke: 'var(--ico-b)' }}
+    />
+    <path
+      d="M24 14 V23 L31 27"
+      fill="none"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ stroke: 'var(--color-brand)' }}
+    />
+  </>
+)
+
+const Timesheets = () => (
+  <>
+    <Cube cx={24} cy={41} w={13} h={4} c={C} />
+    <Cube cx={24} cy={31} w={13} h={4} c={I} />
+    <Cube cx={24} cy={21} w={13} h={4} c={G} />
+  </>
+)
+
+const ContractLabour = () => (
+  <>
+    <path d="M10 30 A14 14 0 0 1 38 30 Z" style={{ fill: I.t }} />
+    <path d="M10 30 H38 V34 H10 Z" style={{ fill: I.l }} />
+    <Cube cx={24} cy={36} w={8} h={5} c={C} />
+    <path
+      d="M24 14 V20"
+      fill="none"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      style={{ stroke: `color-mix(in srgb, var(--ico-d) 70%, white)` }}
+    />
+  </>
+)
+
+const Safety = () => (
+  <>
+    <path d="M24 6 L39 12 V26 C39 34 32 40 24 43 C16 40 9 34 9 26 V12 Z" style={{ fill: I.r }} />
+    <path d="M24 6 L9 12 V26 C9 34 16 40 24 43 Z" style={{ fill: I.l }} />
+    <path
+      d="M16 25 L22 31 L33 18"
+      fill="none"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ stroke: `color-mix(in srgb, var(--ico-d) 70%, white)` }}
+    />
+  </>
+)
+
+const Payroll = () => (
+  <>
+    <Cube cx={24} cy={42} w={12} h={4} c={G} />
+    <Cube cx={24} cy={34} w={12} h={4} c={C} />
+    <Cube cx={24} cy={26} w={12} h={4} c={I} />
+    <path
+      d="M20 14 H28 M20 18 H28 M22 12 V20"
+      fill="none"
+      strokeWidth="2"
+      strokeLinecap="round"
+      style={{ stroke: `color-mix(in srgb, var(--ico-d) 70%, white)` }}
+    />
+  </>
+)
+
 const ICONS: Record<string, () => JSX.Element> = {
   dashboard: Dashboard,
+  'hrms-dashboard': Dashboard,
+  employees: Employees,
+  departments: Departments,
+  recruitment: Recruitment,
+  attendance: Attendance,
+  biometrics: Biometrics,
+  leave: Leave,
+  shifts: Shifts,
+  timesheets: Timesheets,
+  'contract-labour': ContractLabour,
+  safety: Safety,
+  payroll: Payroll,
   marketing: Marketing,
   campaign: Campaign,
   sales: Sales,

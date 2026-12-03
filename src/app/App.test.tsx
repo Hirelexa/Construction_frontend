@@ -83,8 +83,8 @@ describe('app routes', () => {
     )
   })
 
-  it('mounts HRMS at /hrms without CRM navigation', () => {
-    renderApp('/hrms')
+  it('mounts the HRMS overview at /hrms/overview without CRM navigation', () => {
+    renderApp('/hrms/overview')
     expect(screen.getByRole('heading', { level: 1, name: 'HRMS' })).toBeInTheDocument()
     expect(screen.getByText('Attendance (QR & GPS)')).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()

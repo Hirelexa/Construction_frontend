@@ -6,8 +6,9 @@ import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
-import { railItems } from './navigation'
+import { hrmsItems, railItems } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
+import HrmsNav from './HrmsNav'
 import NavIcon3D from './NavIcon3D'
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
@@ -28,6 +29,8 @@ function useLoadProjects(): void {
 export default function ProjectShell({ children }: PropsWithChildren) {
   const { pathname } = useLocation()
   const inCrm = pathname.startsWith('/crm')
+  // The page a site's QR code opens is a single button, so it gets no section bar.
+  const inHrms = pathname.startsWith('/hrms') && !pathname.startsWith('/hrms/scan')
   const project = useProject()
   const projects = useProjects()
   // Nothing to name yet: the server's list has not arrived and no project was remembered.
@@ -35,7 +38,8 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
   const held = useSession()?.permissions
-  const rail = railItems.filter((i) => !i.permission || held?.includes(i.permission))
+  const allowed = (i: { permission?: string }) => !i.permission || held?.includes(i.permission)
+  const rail = (inHrms ? hrmsItems : railItems).filter(allowed)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -111,7 +115,9 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             )}
           </div>
 
-          {inCrm ? (
+          {inHrms ? (
+            <HrmsNav items={rail} pathname={pathname} />
+          ) : inCrm ? (
             /* Its own row under the bar at every width, so no item ever hides behind the project
                switcher or the search button. Centred while it fits; scrolls sideways when it does not. */
             <nav

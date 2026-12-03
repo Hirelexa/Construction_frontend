@@ -10,6 +10,7 @@ import {
   getModuleStatusNote,
   getModuleStatusTag,
   hasCrmPermissions,
+  hasHrmsPermissions,
   MODULE_CATALOG,
   PLATFORM_TOOLS,
 } from './data'
@@ -41,7 +42,14 @@ describe('overview live helpers and catalogs', () => {
 
     expect(getModuleStatusTag(crm, true)).toBe('Module on')
     expect(getModuleStatusTag(crm, false)).toBe('Module off')
-    expect(getModuleStatusTag(hrms, true)).toBe('Module off')
+    expect(getModuleStatusTag(hrms, true)).toBe('Module on')
+    expect(getModuleStatusTag(hrms, false)).toBe('Module off')
+    expect(getModuleStatusNote(hrms, 'Module on', [sampleProject('active')])).toBe(
+      '1 site(s) available · Workforce module active',
+    )
+    expect(getModuleStatusNote(hrms, 'Module off')).toBe('Module off · Not enabled for your role')
+    expect(hasHrmsPermissions(['hrms:view'])).toBe(true)
+    expect(hasHrmsPermissions(['sales:view', 'users:manage'])).toBe(false)
     expect(getModuleStatusNote(crm, 'Module on', [sampleProject('active')])).toContain(
       '1 live site(s)',
     )

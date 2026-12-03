@@ -25,7 +25,15 @@ function renderOverview(initialPath = '/overview') {
   )
 }
 
-function mockAdminOverviewApi() {
+const ADMIN_PERMISSIONS = [
+  'roles:manage',
+  'users:manage',
+  'audit:view',
+  'dashboard:view',
+  'sales:view',
+]
+
+function mockAdminOverviewApi(permissions: string[] = ADMIN_PERMISSIONS) {
   startSession(
     {
       id: 'u1',
@@ -34,7 +42,7 @@ function mockAdminOverviewApi() {
       organization: 'Acme Builders',
       roleLabel: 'Administrator',
       projects: 'All projects',
-      permissions: ['roles:manage', 'users:manage', 'audit:view', 'dashboard:view', 'sales:view'],
+      permissions,
     },
     'tok',
     600,
@@ -169,6 +177,25 @@ describe('OverviewPage', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Back to Control center' }))
     expect(await screen.findByRole('heading', { name: 'Control center' })).toBeInTheDocument()
+  })
+
+  it('turns HRMS on for a role with an HRMS permission', async () => {
+    mockAdminOverviewApi([...ADMIN_PERMISSIONS, 'hrms:view'])
+    renderOverview()
+
+    expect(await screen.findByText('Acme Builders · Live workspace overview')).toBeInTheDocument()
+    expect(screen.getByText('2 site(s) available · Workforce module active')).toBeInTheDocument()
+    expect(screen.getAllByText('Module on')).toHaveLength(2) // CRM and HRMS
+    expect(screen.getAllByText('Module off')).toHaveLength(11)
+  })
+
+  it('leaves HRMS off for a role without an HRMS permission', async () => {
+    mockAdminOverviewApi()
+    renderOverview()
+
+    expect(await screen.findByText('Acme Builders · Live workspace overview')).toBeInTheDocument()
+    expect(screen.getByText('Module off · Not enabled for your role')).toBeInTheDocument()
+    expect(screen.queryByText(/Workforce module active/)).not.toBeInTheDocument()
   })
 
   it('opens full-screen HRMS configuration page directly', async () => {

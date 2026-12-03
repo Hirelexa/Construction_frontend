@@ -174,6 +174,35 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   {
+    id: 'hrms',
+    label: 'HRMS',
+    summary: 'Employees, departments, recruitment, attendance and biometric devices',
+    group: 'hrms',
+    permissions: [
+      {
+        id: 'view',
+        label: 'View HRMS',
+        hint: 'Directory, departments, attendance and the dashboard',
+      },
+      {
+        id: 'manage',
+        label: 'Manage people',
+        hint: 'Add and edit employees and departments, set up sites and QR codes',
+      },
+      { id: 'recruit', label: 'Run recruitment', hint: 'Positions, candidates and hiring' },
+      {
+        id: 'attendance',
+        label: 'Correct attendance',
+        hint: 'Add entries and fix check-in and check-out times',
+      },
+      {
+        id: 'biometrics',
+        label: 'Manage biometric devices',
+        hint: 'Register devices, replace keys, enrol people',
+      },
+    ],
+  },
+  {
     id: 'users',
     label: 'Users',
     summary: 'People and invitations',
