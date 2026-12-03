@@ -8,7 +8,17 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
-import { Badge, Button, Card, PageHeader, StatTile, StackedBar, Text } from '@shared/components'
+import {
+  Badge,
+  Button,
+  Card,
+  ChartTooltip,
+  PageHeader,
+  StatTile,
+  StackedBar,
+  Text,
+  useChartHover,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { fmtDay, fmtDayYear, pct } from '@shared/utils/format'
@@ -54,6 +64,12 @@ const COMING: { title: string; summary: string; icon: LucideIcon }[] = [
 function Dashboard() {
   const board = useAsync('hrms:dashboard', loadDashboard)
   const d = board.data
+  const {
+    ref: trendRef,
+    hover: trendHover,
+    bind: trendBind,
+    clear: trendClear,
+  } = useChartHover<number>(96)
 
   if (board.error !== undefined) return <Problem>{errorMessage(board.error)}</Problem>
   if (!d) return <p className="text-body text-foreground-muted">Loading…</p>
@@ -164,21 +180,37 @@ function Dashboard() {
           <Text variant="caption" tone="muted">
             People present, last 7 days
           </Text>
-          <ul aria-label="Attendance trend" className="mt-4 flex h-[140px] items-end gap-2">
-            {d.attendance_trend.map((t) => (
-              <li
-                key={t.date}
-                className="flex h-full flex-1 flex-col items-center justify-end gap-1"
-              >
-                <span className="text-caption font-semibold">{t.present}</span>
-                <span
-                  className="w-full rounded-t bg-brand"
-                  style={{ height: `${Math.max(4, (t.present / trendMax) * 100)}%` }}
-                />
-                <span className="text-tag text-foreground-muted">{fmtDay(t.date)}</span>
-              </li>
-            ))}
-          </ul>
+          <div ref={trendRef} className="relative" onMouseLeave={trendClear}>
+            <ul aria-label="Attendance trend" className="mt-4 flex h-[140px] items-end gap-2">
+              {d.attendance_trend.map((t, i) => (
+                <li
+                  key={t.date}
+                  {...trendBind(i)}
+                  className="flex h-full flex-1 cursor-default flex-col items-center justify-end gap-1"
+                >
+                  <span className="text-caption font-semibold">{t.present}</span>
+                  <span
+                    className={`w-full rounded-t bg-brand transition-opacity ${
+                      trendHover && trendHover.item !== i ? 'opacity-60' : ''
+                    }`}
+                    style={{ height: `${Math.max(4, (t.present / trendMax) * 100)}%` }}
+                  />
+                  <span className="text-tag text-foreground-muted">{fmtDay(t.date)}</span>
+                </li>
+              ))}
+            </ul>
+            {trendHover && d.attendance_trend[trendHover.item] && (
+              <ChartTooltip
+                x={trendHover.x}
+                y={trendHover.y}
+                title={fmtDayYear(d.attendance_trend[trendHover.item].date)}
+                rows={[
+                  ['People present', String(d.attendance_trend[trendHover.item].present)],
+                  ['Headcount', String(d.headcount)],
+                ]}
+              />
+            )}
+          </div>
         </Card>
 
         <Card>

@@ -228,7 +228,8 @@ describe('the notification centre page', () => {
     render(<Page />)
     expect(await screen.findByText('New lead: Asha')).toBeInTheDocument()
     expect(sent(calls)).toContain(`GET ${LIST}`)
-    expect(screen.getByRole('heading', { name: 'Notification centre' })).toBeVisible()
+    // The top bar already names the page, so the heading is for screen readers only.
+    expect(screen.getByRole('heading', { name: 'Notification centre' })).toHaveClass('sr-only')
     expect(screen.getByText('From the website')).toBeVisible()
     expect(screen.getByText('5 min ago')).toBeVisible()
     expect(screen.getByText('2 h ago')).toBeVisible()

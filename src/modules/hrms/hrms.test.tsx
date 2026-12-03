@@ -149,6 +149,22 @@ describe('HRMS shell', () => {
     expect(window.location.pathname).toBe('/hrms/dashboard')
   })
 
+  it('shows the day, people present and headcount when hovering the attendance trend', async () => {
+    mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
+    renderAt('/hrms/dashboard')
+    await screen.findByRole('heading', { name: 'HRMS dashboard' })
+    const days = within(screen.getByRole('list', { name: 'Attendance trend' })).getAllByRole(
+      'listitem',
+    )
+    fireEvent.mouseMove(days[1], { clientX: 30, clientY: 20 })
+    const tip = screen.getByRole('status')
+    expect(tip).toHaveTextContent('28 Nov')
+    expect(tip).toHaveTextContent('People present')
+    expect(tip).toHaveTextContent('10')
+    fireEvent.mouseLeave(screen.getByRole('list', { name: 'Attendance trend' }).parentElement!)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   it('shows all twelve sections in the top bar, with the open one marked and no project switcher', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms/dashboard')

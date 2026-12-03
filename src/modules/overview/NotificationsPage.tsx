@@ -48,6 +48,7 @@ export default function NotificationsPage() {
       <PageHeader
         eyebrow={project.name ? `Control center · ${project.name}` : 'Control center'}
         title="Notification centre"
+        hideTitle
         subtitle="Live unread alerts, workspace notifications, and operational follow-ups."
         actions={
           <>
