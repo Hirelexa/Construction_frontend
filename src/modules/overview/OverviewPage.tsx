@@ -122,12 +122,10 @@ export default function OverviewPage() {
 
   return (
     <>
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <Text as="h1" variant="title">
-            Control center
-          </Text>
-          <Text variant="body" tone="muted" className="mt-[1px]">
+          <h1 className="sr-only">Control center</h1>
+          <Text variant="body" tone="muted">
             {subtitle}
           </Text>
         </div>

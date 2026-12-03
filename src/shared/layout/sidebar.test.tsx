@@ -113,4 +113,18 @@ describe('main navigation in the top bar', () => {
     expect(other.querySelector('span')?.className).toContain('sr-only')
     expect(other).toHaveTextContent('Finance')
   })
+
+  it('shows the active module as plain text in the header across CRM, HRMS, and Control center', () => {
+    signInWith(['dashboard:view', 'hrms:view'])
+    const crmView = renderApp('/crm/dashboard')
+    expect(screen.getByLabelText('Active module')).toHaveTextContent('/CRM')
+    crmView.unmount()
+
+    const hrmsView = renderApp('/hrms')
+    expect(screen.getByLabelText('Active module')).toHaveTextContent('/HRMS')
+    hrmsView.unmount()
+
+    renderApp('/overview')
+    expect(screen.getByLabelText('Active module')).toHaveTextContent('/Control center')
+  })
 })
