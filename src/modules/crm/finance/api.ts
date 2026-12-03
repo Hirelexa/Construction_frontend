@@ -256,6 +256,15 @@ export async function voidInvoice(
   })
 }
 
+/**
+ * The invoice's demand letter in the company's format (a PDF). The server refuses (422) until the
+ * project's collection account is set in the project settings.
+ */
+export const demandLetter = (projectId: string, invoiceId: string) =>
+  authedFetch<Blob>(`${base(projectId)}/invoices/${invoiceId}/demand-letter`, {
+    responseAs: 'blob',
+  })
+
 export async function sendReminder(projectId: string, invoiceId: string): Promise<ActionResult> {
   return authedFetch<ActionResult>(`${base(projectId)}/invoices/actions`, {
     method: 'POST',
@@ -368,6 +377,7 @@ type ApiMilestone = {
   due_date: string | null
   completed_at: string | null
   invoice_id: string | null
+  expected_on?: string | null
 }
 export type BookingMilestone = {
   id: string
@@ -379,6 +389,8 @@ export type BookingMilestone = {
   dueOn: string | null
   completed: boolean
   invoiceId: string | null
+  /** A construction stage's estimated end date, from its plan. */
+  expectedOn?: string | null
 }
 const toMilestone = (m: ApiMilestone): BookingMilestone => ({
   id: m.id,
@@ -390,6 +402,7 @@ const toMilestone = (m: ApiMilestone): BookingMilestone => ({
   dueOn: m.due_date,
   completed: m.completed_at !== null,
   invoiceId: m.invoice_id,
+  expectedOn: m.expected_on ?? null,
 })
 
 export type BookingFinance = {
@@ -441,12 +454,26 @@ export async function loadBookingFinance(
   }
 }
 
+export type PlanStage = {
+  id: string
+  seq: number
+  name: string
+  percent: number
+  trigger: string
+  dueInDays: number
+  /** A construction stage's estimated end date, and the day it was completed. */
+  expectedOn: string | null
+  completedOn: string | null
+}
+
 export type Plan = {
   id: string
   name: string
   isDefault: boolean
   isActive: boolean
-  milestones: { id: string; name: string; percent: number; trigger: string; dueInDays: number }[]
+  /** The tower that follows this plan; its bookings pick it by themselves. */
+  towerId: string | null
+  milestones: PlanStage[]
 }
 
 export async function loadPlans(projectId: string): Promise<Plan[]> {
@@ -456,12 +483,16 @@ export async function loadPlans(projectId: string): Promise<Plan[]> {
       name: string
       is_default: boolean
       is_active: boolean
+      tower_id?: string | null
       milestones: {
         id: string
+        seq: number
         name: string
         percent: string
         trigger: string
         due_in_days: number
+        expected_on?: string | null
+        completed_on?: string | null
       }[]
     }[]
   >(`${base(projectId)}/payment-plans`)
@@ -470,14 +501,34 @@ export async function loadPlans(projectId: string): Promise<Plan[]> {
     name: p.name,
     isDefault: p.is_default,
     isActive: p.is_active,
+    towerId: p.tower_id ?? null,
     milestones: p.milestones.map((m) => ({
       id: m.id,
+      seq: m.seq,
       name: m.name,
       percent: n(m.percent),
       trigger: m.trigger,
       dueInDays: m.due_in_days,
+      expectedOn: m.expected_on ?? null,
+      completedOn: m.completed_on ?? null,
     })),
   }))
+}
+
+/**
+ * Create a payment plan, or change one (its name, default, on/off and instalments). A booking that
+ * already follows a plan keeps its own copy, so changing a plan never changes a booking's schedule.
+ */
+export async function savePlan(
+  projectId: string,
+  planId: string | null,
+  body: Record<string, unknown>,
+  isActive = true,
+): Promise<void> {
+  await authedFetch(
+    planId ? `${base(projectId)}/payment-plans/${planId}` : `${base(projectId)}/payment-plans`,
+    { method: planId ? 'PATCH' : 'POST', body: planId ? { ...body, is_active: isActive } : body },
+  )
 }
 
 export async function applyPlan(
@@ -490,6 +541,21 @@ export async function applyPlan(
     body: { plan_id: planId },
   })
 }
+
+/** The project's towers, for a plan that one tower follows. */
+export const loadPlanTowers = async (projectId: string) =>
+  (await authedFetch<{ towers: { id: string; name: string }[] }>(`${base(projectId)}/structure`))
+    .towers
+
+/**
+ * A construction stage of a plan is reached (for a tower's plan, the tower's stage). Every live
+ * booking on the plan is billed for it, and bookings made later are billed at once.
+ */
+export const completeStage = (projectId: string, planId: string, seq: number, on?: string) =>
+  authedFetch<ActionResult>(`${base(projectId)}/payment-plans/${planId}/stages/${seq}/complete`, {
+    method: 'POST',
+    body: on ? { completed_on: on } : {},
+  })
 
 /** Complete a construction-stage milestone: the server raises its invoice. */
 export async function completeMilestone(

@@ -103,7 +103,8 @@ const CRM_WORKSPACES: readonly ConfigLink[] = [
   },
   {
     title: 'Sales',
-    description: 'Leads pipeline, qualified opportunities, and site visit scheduling.',
+    description:
+      'Leads pipeline, qualified opportunities, site visit scheduling, and targets & receivables.',
     to: '/crm/sales/leads',
     action: 'Open Sales',
   },

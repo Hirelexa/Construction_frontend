@@ -12,10 +12,10 @@ npm run dev
 
 ## Git hooks
 
-`npm ci` registers the hooks in `.githooks/` (through the `prepare` script). Two hooks run automatically:
-
-- **pre-commit** runs the Prettier check, ESLint, the TypeScript check and the tests. A failing check refuses the commit.
-- **pre-push** runs `npm run check`, the same command as CI, so a push that would fail CI is refused.
+`npm ci` registers the hooks in `.githooks/` (through the `prepare` script). The only hook is
+**pre-commit**, which runs no checks: it updates the code graph (below) and never refuses a commit.
+Formatting, lint, types, tests and the build are checked by CI; run `npm run check` locally to see
+the same result before pushing.
 
 ## Code graph
 

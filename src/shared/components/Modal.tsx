@@ -31,17 +31,28 @@ function useEscape(open: boolean, onClose: () => void) {
 /**
  * Closing by a click outside the panel. The press and the release must both land on the dimmed area
  * itself, so selecting text in a field and letting go outside does not close anything, and a click
- * inside a panel stacked on top never reaches the one below. With `ask`, a panel in which something
- * was typed or chosen asks before closing, so work is not lost by accident.
+ * inside a panel stacked on top never reaches the one below. With `ask`, a panel with unsaved work
+ * asks before closing, so it is not lost by accident.
+ *
+ * Unsaved work is a field typed or chosen in that is still on screen. A form that was saved and
+ * closed (or a dialog opened on top and closed again) has left the screen, so it no longer counts;
+ * nor do controls inside an element marked `data-saves-itself`, which save as soon as they are
+ * used (a checkbox that records a signature, an upload that starts on its own).
  */
 function useBackdrop(onClose: () => void, enabled: boolean, ask: boolean) {
   const pressedOnBackdrop = useRef(false)
-  const [edited, setEdited] = useState(false)
+  // The fields edited while open. Bounded by the fields of one panel; emptied on every close.
+  const edited = useRef(new Set<Element>())
   const [asking, setAsking] = useState(false)
+  const close = () => {
+    edited.current.clear()
+    onClose()
+  }
+  const unsaved = () => [...edited.current].some((field) => field.isConnected)
   return {
     asking,
     keep: () => setAsking(false),
-    discard: () => (setAsking(false), onClose()),
+    discard: () => (setAsking(false), close()),
     // On the dimmed area.
     backdrop: {
       onMouseDown: (e: React.MouseEvent) => {
@@ -51,12 +62,17 @@ function useBackdrop(onClose: () => void, enabled: boolean, ask: boolean) {
         const outside = pressedOnBackdrop.current && e.target === e.currentTarget
         pressedOnBackdrop.current = false
         if (!enabled || !outside) return
-        if (ask && edited) setAsking(true)
-        else onClose()
+        if (ask && unsaved()) setAsking(true)
+        else close()
       },
     },
-    // On the panel: any typing, choosing or file picking inside it counts as an edit.
-    panel: { onInput: () => setEdited(true) },
+    // On the panel itself.
+    panel: {
+      onInput: (e: React.FormEvent<HTMLElement>) => {
+        const field = e.target as Element
+        if (!field.closest('[data-saves-itself]')) edited.current.add(field)
+      },
+    },
   }
 }
 
@@ -92,7 +108,9 @@ function Panel({
   footer,
   className,
   onInput,
-}: Omit<OverlayProps, 'open' | 'closeOnBackdrop'> & { onInput?: () => void }) {
+}: Omit<OverlayProps, 'open' | 'closeOnBackdrop'> & {
+  onInput?: (e: React.FormEvent<HTMLElement>) => void
+}) {
   return (
     <div
       role="dialog"

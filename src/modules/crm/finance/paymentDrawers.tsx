@@ -8,6 +8,8 @@ import { addDays, fmtDay, inr } from '@shared/utils/format'
 import {
   applyPlan,
   completeMilestone,
+  completeStage,
+  loadPlanTowers,
   loadBankAccounts,
   loadBookingFinance,
   loadPlans,
@@ -16,9 +18,11 @@ import {
   recordPayment,
   type BookingPick,
   type InvoiceRow,
+  type Plan,
   type PaymentMode,
 } from './api'
 import BuyerPicker from './BuyerPicker'
+import PlanEditor from './PlanEditor'
 import { useAttemptKey } from './useAttemptKey'
 
 type Common = { open: boolean; onClose: () => void; projectId: string }
@@ -431,7 +435,25 @@ function MilestonesView({ onClose, projectId }: Omit<Common, 'open'>) {
   const [refresh, setRefresh] = useState(0)
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
-  const plans = useAsync(`plans:${projectId}`, () => loadPlans(projectId))
+  const [planRev, setPlanRev] = useState(0)
+  const [editing, setEditing] = useState<Plan | 'new' | null>(null)
+  const plans = useAsync(`plans:${projectId}:${planRev}`, () => loadPlans(projectId))
+  const towers = useAsync(`plan-towers:${projectId}`, () => loadPlanTowers(projectId))
+  const towerName = (id: string | null) => towers.data?.find((t) => t.id === id)?.name
+  const stageDone = async (plan: Plan, seq: number, name: string) => {
+    setBusy(`${plan.id}:${seq}`)
+    setError(undefined)
+    try {
+      const r = await completeStage(projectId, plan.id, seq)
+      toast(`${name} done: ${r.changed} booking(s) billed`)
+      setPlanRev((n) => n + 1)
+      setRefresh((n) => n + 1)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(undefined)
+    }
+  }
   const book = useAsync(`schedule:${picked?.id ?? ''}:${refresh}`, () =>
     picked ? loadBookingFinance(projectId, picked.id) : Promise.resolve(null),
   )
@@ -459,7 +481,29 @@ function MilestonesView({ onClose, projectId }: Omit<Common, 'open'>) {
     >
       <div className="flex flex-col gap-4">
         <section aria-label="Payment plans">
-          <h3 className="text-subheading">Payment plans</h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-subheading">Payment plans</h3>
+            {canManage && editing === null && (
+              <Button className="h-[30px] px-3" onClick={() => setEditing('new')}>
+                New plan
+              </Button>
+            )}
+          </div>
+          {editing !== null && (
+            <div className="mt-2">
+              <PlanEditor
+                key={editing === 'new' ? 'new' : editing.id}
+                projectId={projectId}
+                towers={towers.data ?? []}
+                plan={editing === 'new' ? undefined : editing}
+                onCancel={() => setEditing(null)}
+                onSaved={() => {
+                  setEditing(null)
+                  setPlanRev((n) => n + 1)
+                }}
+              />
+            </div>
+          )}
           {plans.error ? (
             <Problem>{errorMessage(plans.error)}</Problem>
           ) : (
@@ -468,11 +512,52 @@ function MilestonesView({ onClose, projectId }: Omit<Common, 'open'>) {
                 <li key={p.id} className="rounded-control border border-line px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-body">{p.name}</span>
-                    {p.isDefault && <Badge tone="info">Default</Badge>}
+                    <span className="flex items-center gap-2">
+                      {p.towerId && (
+                        <Badge tone="outline">Tower {towerName(p.towerId) ?? ''}</Badge>
+                      )}
+                      {p.isDefault && <Badge tone="info">Default</Badge>}
+                      {!p.isActive && <Badge tone="neutral">Not in use</Badge>}
+                      {canManage && editing === null && (
+                        <Button
+                          variant="ghost"
+                          className="h-[28px] px-2"
+                          aria-label={`Edit ${p.name}`}
+                          onClick={() => setEditing(p)}
+                        >
+                          Edit
+                        </Button>
+                      )}
+                    </span>
                   </div>
-                  <div className="text-caption text-foreground-muted">
-                    {p.milestones.map((m) => `${m.name} ${m.percent}%`).join(' · ')}
-                  </div>
+                  <ol className="mt-1 flex flex-col gap-1" aria-label={`${p.name} stages`}>
+                    {p.milestones.map((m) => (
+                      <li
+                        key={m.id}
+                        className="flex items-center justify-between gap-2 text-caption text-foreground-muted"
+                      >
+                        <span>
+                          {m.name} · {m.percent}%
+                          {m.expectedOn ? ` · expected ${fmtDay(m.expectedOn)}` : ''}
+                        </span>
+                        {m.trigger === 'on_stage' &&
+                          (m.completedOn ? (
+                            <Badge tone="success">Done {fmtDay(m.completedOn)}</Badge>
+                          ) : (
+                            canManage &&
+                            p.isActive && (
+                              <Button
+                                className="h-[26px] px-2"
+                                disabled={busy !== undefined}
+                                onClick={() => void stageDone(p, m.seq, m.name)}
+                              >
+                                Mark done
+                              </Button>
+                            )
+                          ))}
+                      </li>
+                    ))}
+                  </ol>
                 </li>
               ))}
               {plans.data?.length === 0 && (

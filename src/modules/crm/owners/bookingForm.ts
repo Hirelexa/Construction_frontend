@@ -1,12 +1,15 @@
 import type {
   ApplicantBody,
+  BayType,
   BookableUnit,
   BookingDraft,
   LeadPick,
   NewBookingBody,
+  ParkingLevel,
   PaymentMode,
   PossibleMatch,
   RelationType,
+  Signatory,
 } from './api'
 
 /**
@@ -30,7 +33,24 @@ export type StepId = (typeof STEPS)[number]['id']
 
 export const SALUTATIONS = ['Mr', 'Mrs', 'Ms', 'Dr'] as const
 export const RELATIONS = ['Son of', 'Daughter of', 'Wife of', 'Husband of'] as const
-export const PARKING_TYPES = ['No parking', 'Open parking', 'Covered parking'] as const
+/** The printed form sells parking by basement level and bay type. */
+export const PARKING_TYPES = ['No parking', 'Side by side', 'Back to back'] as const
+export const PARKING_LEVELS: readonly ParkingLevel[] = ['B1', 'B2']
+const BAY_WIRE: Record<string, BayType> = {
+  'Side by side': 'side_by_side',
+  'Back to back': 'back_to_back',
+}
+
+/** The six signature boxes of the printed form, in print order. */
+export const SIGNATORIES: readonly { id: Signatory; label: string }[] = [
+  { id: 'applicant_1', label: 'Applicant 1' },
+  { id: 'applicant_2', label: 'Applicant 2' },
+  { id: 'sales', label: 'Sales' },
+  { id: 'customer_support', label: 'Customer Support' },
+  { id: 'finance', label: 'Finance' },
+  { id: 'management', label: 'Management' },
+]
+const SIGNATORY_IDS = new Set<string>(SIGNATORIES.map((s) => s.id))
 export const PAYMENT_MODES = ['CHEQUE', 'NEFT / RTGS', 'UPI', 'DEMAND DRAFT', 'CASH'] as const
 
 /** What the screen's choices are called on the wire. */
@@ -59,6 +79,7 @@ export type Applicant = {
   dob: string
   relation: string
   relativeName: string
+  occupation: string
   pan: string
   aadhaar: string
   mobile: string
@@ -70,6 +91,8 @@ export type Applicant = {
   postalCode: string
   /** An existing customer chosen from the matches: the request then sends this id, not the details. */
   customerId?: string
+  /** The applicant's photograph, uploaded as a KYC photo once the booking is made. Never drafted. */
+  photo?: File | null
 }
 
 export type BookingForm = {
@@ -87,6 +110,9 @@ export type BookingForm = {
   listPrice: string
   unitCost: string
   parking: string
+  parkingLevel: string
+  /** The bay's size for the Agreement of Sale, for example "9 x 18 ft". */
+  parkingSize: string
   slots: string
   parkingAmount: string
   gstRate: string
@@ -98,7 +124,8 @@ export type BookingForm = {
   bank: string
   paymentDate: string
   accepted: boolean
-  signed: boolean
+  /** The signature boxes ticked now; the rest can be ticked later on the booking. */
+  signatures: Signatory[]
   notes: string
 }
 
@@ -110,6 +137,7 @@ export const emptyApplicant = (): Applicant => ({
   dob: '',
   relation: '',
   relativeName: '',
+  occupation: '',
   pan: '',
   aadhaar: '',
   mobile: '',
@@ -134,6 +162,8 @@ export const emptyForm = (projectId: string): BookingForm => ({
   listPrice: '',
   unitCost: '',
   parking: PARKING_TYPES[0],
+  parkingLevel: PARKING_LEVELS[0],
+  parkingSize: '',
   slots: '1',
   parkingAmount: '',
   gstRate: DEFAULT_GST,
@@ -145,7 +175,7 @@ export const emptyForm = (projectId: string): BookingForm => ({
   bank: '',
   paymentDate: today(),
   accepted: false,
-  signed: false,
+  signatures: [],
   notes: '',
 })
 
@@ -255,6 +285,7 @@ function applicantBody(a: Applicant): ApplicantBody {
     salutation: text(a.salutation),
     relation_type: RELATION_WIRE[a.relation],
     relative_name: text(a.relativeName),
+    occupation: text(a.occupation),
     date_of_birth: text(a.dob),
     pan: text(a.pan.toUpperCase()),
     // Only the last four digits ever leave the form.
@@ -287,7 +318,11 @@ export function bookingRequest(f: BookingForm, can: Abilities = ALL_ABILITIES): 
   body.cost = { unit_cost: wire(c.unitCost), gst_rate: wire(num(f.gstRate)) }
   if (f.parking !== PARKING_TYPES[0]) {
     body.cost.parking = {
-      type: f.parking === PARKING_TYPES[2] ? 'covered' : 'open',
+      type: BAY_WIRE[f.parking] ?? 'side_by_side',
+      level: (PARKING_LEVELS as readonly string[]).includes(f.parkingLevel)
+        ? (f.parkingLevel as ParkingLevel)
+        : PARKING_LEVELS[0],
+      ...(f.parkingSize.trim() ? { size: f.parkingSize.trim().slice(0, 40) } : {}),
       slots: Number(f.slots) || 1,
       amount: wire(c.parking),
     }
@@ -312,7 +347,14 @@ export function bookingRequest(f: BookingForm, can: Abilities = ALL_ABILITIES): 
     }
   }
 
-  body.terms = { accepted: f.accepted, signed: f.signed, notes: text(f.notes) }
+  // Applicant 2's box only counts when there is a second applicant.
+  const signatures = f.signatures.filter((s) => s !== 'applicant_2' || f.second)
+  body.terms = {
+    accepted: f.accepted,
+    signed: signatures.includes('applicant_1'),
+    signatures,
+    notes: text(f.notes),
+  }
   return body
 }
 
@@ -353,6 +395,7 @@ export function draftPayload(
     const kept: Partial<Applicant> = { ...a }
     delete kept.pan
     delete kept.aadhaar
+    delete kept.photo
     return kept
   })
   return { version: DRAFT_VERSION, fields: { ...f, applicants }, lead, unit }
@@ -405,6 +448,12 @@ export function readDraft(
   }
   if (!(PAYMENT_MODES as readonly string[]).includes(form.mode)) form.mode = PAYMENT_MODES[0]
   if (!(PARKING_TYPES as readonly string[]).includes(form.parking)) form.parking = PARKING_TYPES[0]
+  if (!(PARKING_LEVELS as readonly string[]).includes(form.parkingLevel)) {
+    form.parkingLevel = PARKING_LEVELS[0]
+  }
+  form.signatures = Array.isArray(form.signatures)
+    ? form.signatures.filter((s) => SIGNATORY_IDS.has(s))
+    : []
   const row = (value: unknown, id: string) =>
     isRecord(value) && value.id === id ? (value as unknown) : null
   return {
@@ -431,7 +480,11 @@ export function applicantErrors(a: Applicant, required: boolean): Errors {
     e.mobile = 'Enter a mobile number or an email'
   }
   if (a.email.trim() && !EMAIL.test(a.email.trim())) e.email = 'Enter a valid email'
-  if (a.pan.trim() && !PAN.test(a.pan.trim().toUpperCase())) e.pan = 'PAN looks like ABCDE1234F'
+  // PAN is mandatory on the printed form. An existing customer is used as it is.
+  if (!a.customerId && !a.pan.trim()) e.pan = 'PAN is mandatory'
+  else if (a.pan.trim() && !PAN.test(a.pan.trim().toUpperCase())) {
+    e.pan = 'PAN looks like ABCDE1234F'
+  }
   if (a.aadhaar.trim() && !/^\d{12}$/.test(a.aadhaar.replace(/\s/g, ''))) {
     e.aadhaar = 'Aadhaar has 12 digits'
   }
@@ -475,6 +528,9 @@ export function validate(f: BookingForm, can: Abilities = ALL_ABILITIES): Record
     if (num(f.parkingAmount) <= 0) cost.parkingAmount = 'Enter the parking amount'
     const slots = Number(f.slots)
     if (!Number.isInteger(slots) || slots < 1 || slots > 20) cost.slots = 'Enter 1 to 20 slots'
+    if (!(PARKING_LEVELS as readonly string[]).includes(f.parkingLevel)) {
+      cost.parkingLevel = 'Choose B1 or B2'
+    }
   }
   if (!/^\d+(\.\d{1,2})?$/.test(f.gstRate.trim()) || num(f.gstRate) > 100) {
     cost.gstRate = 'Enter a rate from 0 to 100'
@@ -520,12 +576,5 @@ export function firstBadStep(errors: Record<StepId, Errors>): number | null {
 }
 
 // --- terms -------------------------------------------------------------------------------------
-
-export const TERMS: readonly string[] = [
-  'We seek to purchase an Apartment/Flat/Unit of the description aforementioned, in accordance with such terms and conditions as may be applicable in the Agreements/Deed to be executed between the customers and Bonsai Housing in the event the Sale of the Apartment/Unit/Flat is confirmed by Bonsai Housing.',
-  'I/We certify that the above information is true and correct and agree to abide by the condition stated herein.',
-  'I/We have gone through all the material which has been given to us by Bonsai Housing with regard to the Apartment/Unit/Flat which we propose to purchase.',
-  'I/We have understood the contents of all the material which have been made available as well as inspected the location and thereafter made the booking of the Apartment/Unit/Flat.',
-  'I/We understand that the confirmation of the Apartment/Unit/Flat by Bonsai Housing is subject to realization of the cheque issued by me/us towards booking advance. I/We understand that Bonsai Housing will also provide us with a receipt for the booking advance.',
-  `I/We understand that the balance towards the Agreement of Sale (AOS) amount is to be paid within ${AOS_DAYS} days of the booking date.`,
-]
+// The terms and conditions come from the server (`getBookingTerms`): each project keeps its own
+// (the printed form's, naming its permits), or the default terms with the AOS rules filled in.

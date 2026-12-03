@@ -546,10 +546,19 @@ describe('New booking', () => {
   const bookingRoutes = (post: Routes[string], store: Store = { draft: null }): Routes =>
     routes(false, {
       [`${P}/leads?limit=50`]: { body: { items: [lead], next_cursor: null } },
-      [`${P}/units?status=open&limit=200`]: {
+      [`${P}/units?status=open&limit=100`]: {
         body: { items: [unit], total: 1, limit: 200, offset: 0 },
       },
       [`${P}/bookings`]: post,
+      [`${P}/bookings/terms`]: {
+        body: {
+          terms: ['First term.', 'Second term.'],
+          custom: false,
+          aos_days: 15,
+          aos_share_percent: 20,
+          cancellation_charge: '200000.00',
+        },
+      },
       [`${P}/bookings/b2/owner-details`]: { body: ownerDetails(false) },
       [DRAFTS]: draftRoute(store),
     })
@@ -561,20 +570,30 @@ describe('New booking', () => {
     return screen.getByRole('dialog', { name: 'New booking' })
   }
   const next = (modal: HTMLElement) =>
-    fireEvent.click(within(modal).getByRole('button', { name: /Next/ }))
-  const submit = (modal: HTMLElement) =>
+    fireEvent.click(within(modal).getByRole('button', { name: /Continue/ }))
+  // Submit is offered only on the last step, so go there first.
+  const submit = (modal: HTMLElement) => {
+    fireEvent.click(within(modal).getByRole('button', { name: /^5 / }))
     fireEvent.click(within(modal).getByRole('button', { name: /Submit booking/ }))
+  }
   const type = (modal: HTMLElement, label: string | RegExp, value: string) =>
     fireEvent.change(within(modal).getByLabelText(label), { target: { value } })
   const posts = (calls: Call[]) => callsTo(calls, `${P}/bookings`, 'POST')
 
-  /** Step 1: pick the lead and the unit. */
+  /**
+   * Step 1: pick the lead and the unit. PAN is mandatory, so the first applicant (filled from the
+   * lead) is given one on step 2 when that step asks for it, and the form goes back to step 1.
+   */
   const pickLeadAndUnit = async (modal: HTMLElement) => {
     fireEvent.click(await within(modal).findByRole('option', { name: /Meera Iyer/ }))
     await within(modal).findByRole('option', { name: /B-0502/ })
     fireEvent.change(within(modal).getByRole('combobox', { name: 'Unit (available only)' }), {
       target: { value: 'u9' },
     })
+    next(modal)
+    const pan = within(modal).queryAllByLabelText(/^PAN/)[0]
+    if (pan) fireEvent.change(pan, { target: { value: 'abcde1234f' } })
+    fireEvent.click(within(modal).getByRole('button', { name: /Back/ }))
   }
   /**
    * Walk to the review step with a corpus fund and a booking amount, and tick the terms. A role
@@ -619,17 +638,18 @@ describe('New booking', () => {
       '4 Booking payment',
       '5 Review & terms',
     ])
-    // Only Submit and Save draft are offered until a lead and a unit are chosen.
-    expect(within(modal).queryByRole('button', { name: /Next/ })).toBeNull()
-    expect(within(modal).getByRole('button', { name: /Submit booking/ })).toBeDisabled()
+    // The first step cannot move on until a lead and a unit are chosen, and Submit is kept for
+    // the last step.
+    expect(within(modal).getByRole('button', { name: /Continue/ })).toBeDisabled()
+    expect(within(modal).queryByRole('button', { name: /Submit booking/ })).toBeNull()
 
     await pickLeadAndUnit(modal)
     next(modal)
     const first = within(modal).getByRole('region', { name: 'Applicant 01' })
-    expect(within(first).getByLabelText('Full name')).toHaveValue('Meera Iyer')
-    expect(within(first).getByLabelText('Mobile')).toHaveValue('+919811122233')
+    expect(within(first).getByLabelText(/^Full name/)).toHaveValue('Meera Iyer')
+    expect(within(first).getByLabelText(/^Mobile/)).toHaveValue('+919811122233')
     expect(within(first).getByLabelText('Email')).toHaveValue('meera@example.com')
-    fireEvent.change(within(first).getByLabelText('Mobile'), {
+    fireEvent.change(within(first).getByLabelText(/^Mobile/), {
       target: { value: '231013858959568' },
     })
     expect(within(first).getByText('Enter a valid mobile number')).toBeInTheDocument()
@@ -666,7 +686,29 @@ describe('New booking', () => {
     expect(within(modal).getByText('B-0502')).toBeInTheDocument()
     expect(within(modal).getByText('Terms & conditions')).toBeInTheDocument()
     expect(within(modal).queryByText(/not stored yet/)).toBeNull()
-    expect(within(modal).queryByRole('button', { name: /Next/ })).toBeNull()
+    expect(within(modal).queryByRole('button', { name: /Continue/ })).toBeNull()
+    expect(within(modal).getByRole('button', { name: /Submit booking/ })).toBeInTheDocument()
+  })
+
+  it('offers a visible uploader for the applicant photo, and lets it be removed', async () => {
+    signInWith(EVERYTHING)
+    mockApi(bookingRoutes(madeBy({ draft: null })))
+    renderAt('/owners/bookings')
+    const modal = await open()
+    await pickLeadAndUnit(modal)
+    next(modal)
+    const first = within(modal).getByRole('region', { name: 'Applicant 01' })
+    expect(
+      within(first).getByRole('button', { name: "Upload the applicant's photo" }),
+    ).toBeInTheDocument()
+    const photo = new File(['png'], 'meera.png', { type: 'image/png' })
+    fireEvent.change(within(first).getByTestId('file-input'), { target: { files: [photo] } })
+    expect(within(first).getByText('meera.png')).toBeInTheDocument()
+    fireEvent.click(within(first).getByRole('button', { name: 'Remove' }))
+    expect(within(first).queryByText('meera.png')).toBeNull()
+    expect(
+      within(first).getByRole('button', { name: "Upload the applicant's photo" }),
+    ).toBeInTheDocument()
   })
 
   it('makes the booking, its buyers, deposits and receipt with one request, and opens it', async () => {
@@ -685,7 +727,7 @@ describe('New booking', () => {
     })
     type(first, 'Son/Daughter/Wife of (name)', 'Ravi Iyer')
     type(first, 'Date of birth', '1990-05-01')
-    type(first, 'PAN', 'abcde1234f')
+    type(first, /^PAN/, 'abcde1234f')
     type(first, 'Aadhaar no.', '123456789012')
     type(first, /^Mobile/, '98111 22233')
     type(first, 'Landmark', 'Near the park')
@@ -700,9 +742,13 @@ describe('New booking', () => {
       target: { value: 'Husband of' },
     })
     type(second, /^Mobile/, '98111 22244')
+    type(second, /^PAN/, 'fghij5678k')
     next(modal)
     fireEvent.change(within(modal).getByRole('combobox', { name: 'Car parking' }), {
-      target: { value: 'Covered parking' },
+      target: { value: 'Back to back' },
+    })
+    fireEvent.change(within(modal).getByRole('combobox', { name: 'Basement' }), {
+      target: { value: 'B2' },
     })
     type(modal, 'Slots', '2')
     type(modal, /^Parking amount/, '200000')
@@ -718,7 +764,8 @@ describe('New booking', () => {
     type(modal, /^Payment date/, '2026-11-19')
     next(modal)
     fireEvent.click(within(modal).getByLabelText(/has read and accepted the terms/))
-    fireEvent.click(within(modal).getByLabelText(/Form signed by the applicant/))
+    fireEvent.click(within(modal).getByRole('checkbox', { name: 'Applicant 1' }))
+    fireEvent.click(within(modal).getByRole('checkbox', { name: 'Sales' }))
     type(modal, 'Internal notes', 'Wants an east view')
     submit(modal)
     expect(await screen.findByText('Booking BK-000002 created')).toBeInTheDocument()
@@ -746,12 +793,17 @@ describe('New booking', () => {
           state: 'MH',
           postal_code: '411001',
         },
-        { full_name: 'Karan Iyer', relation_type: 'husband_of', phone: '+919811122244' },
+        {
+          full_name: 'Karan Iyer',
+          relation_type: 'husband_of',
+          pan: 'FGHIJ5678K',
+          phone: '+919811122244',
+        },
       ],
       cost: {
         unit_cost: '9500000.00',
         gst_rate: '5.00',
-        parking: { type: 'covered', slots: 2, amount: '200000.00' },
+        parking: { type: 'back_to_back', level: 'B2', slots: 2, amount: '200000.00' },
         corpus_fund: '50000.00',
         caution_deposit: '25000.00',
       },
@@ -763,7 +815,12 @@ describe('New booking', () => {
         received_on: '2026-11-19',
         drawee_bank: 'HDFC Bank',
       },
-      terms: { accepted: true, signed: true, notes: 'Wants an east view' },
+      terms: {
+        accepted: true,
+        signed: true,
+        signatures: ['applicant_1', 'sales'],
+        notes: 'Wants an east view',
+      },
     })
     expect(headerOf(posts(calls)[0], 'Idempotency-Key')).toMatch(/^[0-9a-f]{32}$/)
     expect(String(posts(calls)[0].init.body)).not.toMatch(/discount|charge_lines|token_amount/)
@@ -805,7 +862,7 @@ describe('New booking', () => {
       target: { value: '9000000' },
     })
     fireEvent.change(within(modal).getByRole('combobox', { name: 'Car parking' }), {
-      target: { value: 'Covered parking' },
+      target: { value: 'Side by side' },
     })
     // An error, once shown, is part of the shared field's label, so match the start of it.
     fireEvent.change(within(modal).getByLabelText(/^Parking amount/), {
@@ -820,7 +877,7 @@ describe('New booking', () => {
     expect(body.cost).toEqual({
       unit_cost: '9000000.00',
       gst_rate: '5.00',
-      parking: { type: 'covered', slots: 1, amount: '200000.00' },
+      parking: { type: 'side_by_side', level: 'B1', slots: 1, amount: '200000.00' },
     })
     expect(body).not.toHaveProperty('discount_amount')
     expect(body).not.toHaveProperty('charge_lines')
@@ -935,6 +992,7 @@ describe('New booking', () => {
       expect(body.applicants).toEqual([
         {
           full_name: 'Meera Iyer',
+          pan: 'ABCDE1234F',
           phone: '+919811122233',
           email: 'meera@example.com',
         },
@@ -951,7 +1009,7 @@ describe('New booking', () => {
       expect(
         within(modal).getByText(/Saving applicants needs permission to edit owners/),
       ).toHaveTextContent('Meera Iyer')
-      expect(within(modal).queryByLabelText('Full name')).toBeNull()
+      expect(within(modal).queryByLabelText(/^Full name/)).toBeNull()
       expect(within(modal).queryByRole('switch', { name: /Applicant 02/ })).toBeNull()
       next(modal)
       expect(within(modal).queryByLabelText('Corpus fund (₹)')).toBeNull()
@@ -1138,7 +1196,7 @@ describe('New booking', () => {
       let modal = await open()
       await pickLeadAndUnit(modal)
       next(modal)
-      type(modal, 'PAN', 'abcde1234f')
+      type(modal, /^PAN/, 'abcde1234f')
       type(modal, 'Aadhaar no.', '123456789012')
       type(modal, 'Landmark', 'Near the park')
       fireEvent.click(within(modal).getByRole('button', { name: 'Save draft' }))
@@ -1175,9 +1233,9 @@ describe('New booking', () => {
         'u9',
       )
       next(modal)
-      expect(within(modal).getByLabelText('Full name')).toHaveValue('Meera Iyer')
+      expect(within(modal).getByLabelText(/^Full name/)).toHaveValue('Meera Iyer')
       expect(within(modal).getByLabelText('Landmark')).toHaveValue('Near the park')
-      expect(within(modal).getByLabelText('PAN')).toHaveValue('')
+      expect(within(modal).getByLabelText(/^PAN/)).toHaveValue('')
       expect(within(modal).getByLabelText('Aadhaar no.')).toHaveValue('')
 
       fireEvent.click(within(modal).getByRole('button', { name: 'Discard draft' }))
@@ -1244,6 +1302,8 @@ describe('New booking', () => {
 
       modal = await open()
       next(modal)
+      // A draft never keeps the PAN, so it is asked for again.
+      type(modal, /^PAN/, 'abcde1234f')
       next(modal)
       next(modal)
       next(modal)

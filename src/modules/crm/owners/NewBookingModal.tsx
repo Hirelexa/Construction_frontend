@@ -9,12 +9,15 @@ import {
   errorText,
   findBookableUnits,
   findLeads,
+  getBookingDetail,
   getBookingDraft,
+  getBookingTerms,
   isApiError,
   listProjects,
   PERM,
   possibleMatches,
   saveBookingDraft,
+  uploadDocument,
   type BookableUnit,
   type BookingDraft,
   type LeadPick,
@@ -59,6 +62,39 @@ export default function NewBookingModal({ open, onClose, projectId, onCreated }:
 }
 
 const newKey = () => crypto.randomUUID().replace(/-/g, '')
+
+/**
+ * Each applicant's photo becomes their customer's KYC photo. The booking is already made, so a
+ * failed upload does not undo it: the count of photos that could not be uploaded is returned.
+ */
+async function uploadPhotos(form: BookingForm, bookingId: string): Promise<number> {
+  const people = form.second ? form.applicants : [form.applicants[0]]
+  const photos = people.map((a) => a.photo ?? null)
+  if (!photos.some(Boolean)) return 0
+  let missed = 0
+  try {
+    // The buyers are saved in the applicants' order: the primary first, then the co-owner.
+    const { parties } = await getBookingDetail(form.projectId, bookingId)
+    await Promise.all(
+      photos.map(async (photo, i) => {
+        const customerId = parties[i]?.customer_id
+        if (!photo) return
+        if (!customerId) {
+          missed += 1
+          return
+        }
+        try {
+          await uploadDocument({ customerId }, 'kyc_photo', photo)
+        } catch {
+          missed += 1
+        }
+      }),
+    )
+  } catch {
+    missed = photos.filter(Boolean).length
+  }
+  return missed
+}
 const bookingLabel = (n: string | number) => (/^\d+$/.test(String(n)) ? `#${n}` : String(n))
 
 /** Looks for the person's saved draft before the form opens, so a draft is never typed over. */
@@ -109,6 +145,9 @@ function Wizard({
 
   const restored = useMemo(() => (saved ? readDraft(saved, projectId) : null), [saved, projectId])
   const [form, setForm] = useState<BookingForm>(() => restored?.form ?? emptyForm(projectId))
+  // The terms come from the chosen project: its own, or the default terms.
+  const termsLoad = useLoad(useCallback(() => getBookingTerms(form.projectId), [form.projectId]))
+  const terms = termsLoad.state.status === 'ready' ? termsLoad.state.data : null
   const [lead, setLead] = useState<LeadPick | null>(restored?.lead ?? null)
   const [unit, setUnit] = useState<BookableUnit | null>(restored?.unit ?? null)
   // The project the saved draft belongs to, while there is one.
@@ -146,7 +185,7 @@ function Wizard({
   )
   const units = useLoad(
     useCallback(
-      () => (form.projectId ? findBookableUnits(form.projectId, '', 200) : Promise.resolve([])),
+      () => (form.projectId ? findBookableUnits(form.projectId, '', 100) : Promise.resolve([])),
       [form.projectId],
     ),
   )
@@ -276,7 +315,12 @@ function Wizard({
     try {
       const made = await createBooking(form.projectId, bookingRequest(form, can), key.current)
       // The server removes the draft and turns its hold into the booking.
-      toast(`Booking ${bookingLabel(made.booking_number)} created`)
+      const missed = await uploadPhotos(form, made.id)
+      toast(
+        missed > 0
+          ? `Booking ${bookingLabel(made.booking_number)} created. ${missed} photo(s) could not be uploaded; add them from the owner's documents.`
+          : `Booking ${bookingLabel(made.booking_number)} created`,
+      )
       onCreated(made.id)
       onClose()
     } catch (e) {
@@ -294,6 +338,7 @@ function Wizard({
   }
 
   const canNext = !bad('lead')
+  const last = step === STEPS.length - 1
   return (
     <Modal
       open
@@ -311,22 +356,28 @@ function Wizard({
             <ChevronLeft size={14} className="mr-2" /> Back
           </Button>
           <div className="flex flex-wrap items-center gap-2">
-            {step < STEPS.length - 1 && (step > 0 || canNext) && (
-              <Button disabled={busy !== null} onClick={() => go(step + 1)}>
-                Next <ChevronRight size={14} className="ml-2" />
-              </Button>
-            )}
             <Button disabled={busy !== null || !form.unitId} onClick={() => void saveAsDraft()}>
               {busy === 'save' ? 'Saving…' : 'Save draft'}
             </Button>
-            <Button
-              variant="primary"
-              disabled={busy !== null || bad('lead')}
-              onClick={() => void submit()}
-            >
-              <Check size={14} className="mr-2" />
-              {busy === 'submit' ? 'Submitting…' : 'Submit booking'}
-            </Button>
+            {/* Each step moves on with Continue; the booking is submitted only from the last one. */}
+            {last ? (
+              <Button
+                variant="primary"
+                disabled={busy !== null || bad('lead')}
+                onClick={() => void submit()}
+              >
+                <Check size={14} className="mr-2" />
+                {busy === 'submit' ? 'Submitting…' : 'Submit booking'}
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                disabled={busy !== null || (step === 0 && !canNext)}
+                onClick={() => go(step + 1)}
+              >
+                Continue <ChevronRight size={14} className="ml-2" />
+              </Button>
+            )}
           </div>
         </div>
       }
@@ -440,6 +491,7 @@ function Wizard({
             errors={visible('review')}
             unit={unit}
             canPay={can.payments}
+            terms={terms}
             patch={patch}
           />
         )}

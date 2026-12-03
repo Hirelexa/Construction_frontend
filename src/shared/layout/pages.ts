@@ -10,6 +10,7 @@ export const PAGES: readonly (readonly [label: string, to: string])[] = [
   ['Sales · Leads', '/crm/sales/leads'],
   ['Sales · Qualified Leads', '/crm/sales/qualified-leads'],
   ['Sales · Schedule site visits', '/crm/sales/site-visits'],
+  ['Sales · Targets & Receivables', '/crm/sales/targets'],
   ['Sales · Bookings', '/crm/sales/bookings'],
   ['Bookings', '/crm/bookings'],
   ['Bookings · Owners list', '/crm/bookings/owners'],
