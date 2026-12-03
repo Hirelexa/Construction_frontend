@@ -12,7 +12,17 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
-import { Badge, Button, Card, PageHeader, StatTile, StackedBar, Text } from '@shared/components'
+import {
+  Badge,
+  Button,
+  Card,
+  ChartTooltip,
+  PageHeader,
+  StatTile,
+  StackedBar,
+  Text,
+  useChartHover,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { fmtDay, fmtDayYear, pct } from '@shared/utils/format'
@@ -95,6 +105,12 @@ function Dashboard() {
   const board = useAsync('hrms:dashboard', loadDashboard)
   const [opsSummary, setOpsSummary] = useState<HrmsSummary | null>(null)
   const d = board.data
+  const {
+    ref: trendRef,
+    hover: trendHover,
+    bind: trendBind,
+    clear: trendClear,
+  } = useChartHover<number>(96)
 
   useEffect(() => {
     let cancelled = false
@@ -239,30 +255,59 @@ function Dashboard() {
           <Text variant="caption" tone="muted">
             People present, last 7 days
           </Text>
-          <ul aria-label="Attendance trend" className="mt-4 flex h-[140px] items-end gap-2">
-            {d.attendance_trend.map((t) => {
-              const detail = detailByDate.get(t.date)
-              const hasBreakdown = detail && detail.absent + detail.on_leave > 0
-              return (
-                <li
-                  key={t.date}
-                  className="flex h-full flex-1 flex-col items-center justify-end gap-1"
-                >
-                  <span className="text-caption font-semibold">{t.present}</span>
-                  <span
-                    className="w-full rounded-t bg-brand"
-                    style={{ height: `${Math.max(4, (t.present / trendMax) * 100)}%` }}
+          <div ref={trendRef} className="relative" onMouseLeave={trendClear}>
+            <ul aria-label="Attendance trend" className="mt-4 flex h-[140px] items-end gap-2">
+              {d.attendance_trend.map((t, i) => {
+                const detail = detailByDate.get(t.date)
+                const hasBreakdown = detail && detail.absent + detail.on_leave > 0
+                return (
+                  <li
+                    key={t.date}
+                    {...trendBind(i)}
+                    className="flex h-full flex-1 cursor-default flex-col items-center justify-end gap-1"
+                  >
+                    <span className="text-caption font-semibold">{t.present}</span>
+                    <span
+                      className={`w-full rounded-t bg-brand transition-opacity ${
+                        trendHover && trendHover.item !== i ? 'opacity-60' : ''
+                      }`}
+                      style={{ height: `${Math.max(4, (t.present / trendMax) * 100)}%` }}
+                    />
+                    <span className="text-tag text-foreground-muted">{fmtDay(t.date)}</span>
+                    {hasBreakdown && (
+                      <span className="text-[11px] text-foreground-muted">
+                        {detail.absent}a · {detail.on_leave}l
+                      </span>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            {trendHover &&
+              d.attendance_trend[trendHover.item] &&
+              (() => {
+                const hovered = d.attendance_trend[trendHover.item]
+                const detail = detailByDate.get(hovered.date)
+                const rows: [string, string][] = [
+                  ['People present', String(hovered.present)],
+                  ...(detail
+                    ? ([
+                        ['Absent', String(detail.absent)],
+                        ['On leave', String(detail.on_leave)],
+                      ] as [string, string][])
+                    : []),
+                  ['Headcount', String(d.headcount)],
+                ]
+                return (
+                  <ChartTooltip
+                    x={trendHover.x}
+                    y={trendHover.y}
+                    title={fmtDayYear(hovered.date)}
+                    rows={rows}
                   />
-                  <span className="text-tag text-foreground-muted">{fmtDay(t.date)}</span>
-                  {hasBreakdown && (
-                    <span className="text-[11px] text-foreground-muted">
-                      {detail.absent}a · {detail.on_leave}l
-                    </span>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
+                )
+              })()}
+          </div>
         </Card>
 
         <Card>
