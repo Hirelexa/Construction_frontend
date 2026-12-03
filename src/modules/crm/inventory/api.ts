@@ -162,6 +162,35 @@ const toSlot = (s: ApiSlot): Slot => ({
   unitNumber: s.unit_number,
 })
 
+/**
+ * The pricing facts of every flat, by id, from the full list (100 flats a request). Enough to fill
+ * the side panel the moment a flat is hovered; the hold and the parking come with the flat's own
+ * detail. The base is worked out the way the server does: saleable area x base rate, to the paisa.
+ */
+export async function loadUnitFacts(projectId: string): Promise<Map<string, UnitDetail>> {
+  const units = await allPages<ApiUnitFull>(`/projects/${projectId}/units?view=full`, 100)
+  return new Map(
+    units.map((u) => [
+      u.id,
+      {
+        carpet: num(u.carpet_area),
+        saleable: num(u.saleable_area),
+        rate: num(u.base_rate),
+        view: u.view_label,
+        breakup: {
+          base: Math.round(num(u.saleable_area) * num(u.base_rate) * 100) / 100,
+          floorRise: num(u.floor_rise_amount),
+          viewCharge: num(u.view_charge_amount),
+          total: num(u.price),
+        },
+        heldBy: null,
+        holdUntil: null,
+        parking: [],
+      },
+    ]),
+  )
+}
+
 export async function loadUnitDetail(projectId: string, unitId: string): Promise<UnitDetail> {
   const d = await authedFetch<ApiUnitDetail>(`/projects/${projectId}/units/${unitId}`)
   return {

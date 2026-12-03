@@ -172,27 +172,31 @@ function Header({ name }: { name: string }) {
 }
 
 /**
- * The shape of the dashboard while its numbers load, so a refresh goes straight from this to the
- * real page instead of flashing a different header first.
+ * The dashboard while its numbers load: the real header straight away (the project, the date and
+ * the greeting need no data), and the shape of the cards below until their numbers arrive.
  */
-function DashboardSkeleton() {
+function DashboardSkeleton({ name }: { name: string }) {
   const block = 'animate-pulse rounded-card bg-line/60'
+  const headerLine = useHeaderLine('Project overview')
+  const firstName = useSession()?.name.split(' ')[0] ?? 'there'
   return (
-    <div className="flex flex-col gap-5" role="status" aria-busy="true">
-      <span className="sr-only">Loading the dashboard…</span>
-      <div className="flex flex-col gap-2">
-        <div className={cn(block, 'h-[14px] w-[160px]')} />
-        <div className={cn(block, 'h-[32px] w-[min(420px,80%)]')} />
-        <div className={cn(block, 'h-[16px] w-[min(320px,60%)]')} />
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className={cn(block, 'h-[112px]')} />
-        ))}
-      </div>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className={cn(block, 'h-[280px] xl:col-span-2')} />
-        <div className={cn(block, 'h-[280px]')} />
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        eyebrow={headerLine}
+        title={name}
+        subtitle={`${greeting()}, ${firstName}. Here is where ${name} stands today.`}
+      />
+      <div className="flex flex-col gap-5" role="status" aria-busy="true">
+        <span className="sr-only">Loading the dashboard…</span>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={cn(block, 'h-[112px]')} />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <div className={cn(block, 'h-[280px] xl:col-span-2')} />
+          <div className={cn(block, 'h-[280px]')} />
+        </div>
       </div>
     </div>
   )
@@ -307,7 +311,7 @@ export default function DashboardPage() {
 function Loader({ name }: { name: string }) {
   const found = useAsync(`project:${name}`, () => findProjectId(name))
   if (found.data) return <DashboardView projectId={found.data} name={name} />
-  if (found.loading && !found.error) return <DashboardSkeleton />
+  if (found.loading && !found.error) return <DashboardSkeleton name={name} />
   return (
     <div className="flex flex-col gap-4">
       <Header name={name} />
@@ -326,7 +330,7 @@ function Loader({ name }: { name: string }) {
 function DashboardView({ projectId, name }: { projectId: string; name: string }) {
   const loaded = useAsync(`dashboard:${projectId}`, () => loadDashboard(projectId))
   if (loaded.data) return <Board projectId={projectId} name={name} d={loaded.data} />
-  if (!loaded.error) return <DashboardSkeleton />
+  if (!loaded.error) return <DashboardSkeleton name={name} />
   return (
     <div className="flex flex-col gap-4">
       <Header name={name} />
