@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Bell, CheckCheck, Trash2 } from 'lucide-react'
 import {
@@ -14,7 +13,6 @@ import {
 import { useNotifications } from '@shared/notifications/useNotifications'
 import { relativeTime } from '@shared/notifications/relativeTime'
 import { useAlerts } from '@shared/layout/alerts'
-import { useHeaderSlot } from '@shared/layout/headerSlot'
 import { useProject } from '@shared/project/project'
 
 const isAppPath = (link: string | null): link is string =>
@@ -38,47 +36,41 @@ export default function NotificationsPage() {
   const { refresh } = n
   const alerts = useAlerts(project.id)
   const [confirmClearAll, setConfirmClearAll] = useState(false)
-  const headerSlot = useHeaderSlot()
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
-  // The three actions sit in the top bar beside the logo; with no bar (the page shown on its own)
-  // they stay on the page, as before.
-  const actions = (
-    <>
-      <Link to="/overview">
-        <Button>
-          <ArrowLeft size={15} className="mr-1.5" />
-          Back to Control center
-        </Button>
-      </Link>
-      <Button disabled={n.unread === 0} onClick={() => void n.markAllRead()}>
-        <CheckCheck size={15} className="mr-1.5" />
-        Mark all read
-      </Button>
-      <Button
-        variant="danger"
-        disabled={n.items.length === 0 || confirmClearAll}
-        onClick={() => setConfirmClearAll(true)}
-      >
-        <Trash2 size={15} className="mr-1.5" />
-        Clear all
-      </Button>
-    </>
-  )
-
   const visible = filter === 'unread' ? n.items.filter((item) => item.read_at === null) : n.items
 
   return (
     <div className="space-y-6">
-      {headerSlot && createPortal(actions, headerSlot)}
       <PageHeader
         eyebrow={project.name ? `Control center · ${project.name}` : 'Control center'}
         title="Notification centre"
         subtitle="Live unread alerts, workspace notifications, and operational follow-ups."
-        actions={headerSlot ? undefined : actions}
+        actions={
+          <>
+            <Link to="/overview">
+              <Button>
+                <ArrowLeft size={15} className="mr-1.5" />
+                Back to Control center
+              </Button>
+            </Link>
+            <Button disabled={n.unread === 0} onClick={() => void n.markAllRead()}>
+              <CheckCheck size={15} className="mr-1.5" />
+              Mark all read
+            </Button>
+            <Button
+              variant="danger"
+              disabled={n.items.length === 0 || confirmClearAll}
+              onClick={() => setConfirmClearAll(true)}
+            >
+              <Trash2 size={15} className="mr-1.5" />
+              Clear all
+            </Button>
+          </>
+        }
         kpis={[
           { label: 'Unread', value: String(n.unread), note: 'Unread notifications' },
           { label: 'Loaded', value: String(n.items.length), note: 'Recent feed items' },
