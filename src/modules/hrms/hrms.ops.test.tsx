@@ -356,6 +356,9 @@ describe('HRMS operations UI', () => {
         employee_name: 'Arjun Mehta',
         employee_id: null,
         user_id: null,
+        role_title: 'Structural Lead',
+        supervisor_name: 'Rajesh Menon',
+        allocation_pct: 75,
         start_date: '2026-12-01',
         end_date: '2026-12-10',
         notes: 'Footing crew',
@@ -383,6 +386,23 @@ describe('HRMS operations UI', () => {
       },
       '/hrms/shifts?limit=100': {
         body: { items: shifts, total: shifts.length, limit: 100, offset: 0 },
+      },
+      '/hrms/workforce/ghost-signals': {
+        body: {
+          items: [
+            {
+              employee_code: 'EMP-101',
+              employee_name: 'Arjun Mehta',
+              project_id: 'p1',
+              signal_type: 'missing_attendance',
+              severity: 'warning',
+              detail: 'Active site roster allocation today with no punch or approved leave.',
+              advisory: true,
+            },
+          ],
+          advisory_note:
+            'Ghost-labor verification signals are advisory — they require human investigation, never automatic action.',
+        },
       },
       '/hrms/shifts': (init) => {
         const payload = JSON.parse(String(init.body)) as Record<string, unknown>
@@ -413,6 +433,10 @@ describe('HRMS operations UI', () => {
 
     renderHrms('/hrms/shifts')
     expect(await screen.findByText('Arjun Mehta')).toBeInTheDocument()
+    expect(screen.getByText('75% alloc')).toBeInTheDocument()
+    expect(screen.getByText(/Role: Structural Lead/)).toBeInTheDocument()
+    expect(screen.getByText('Ghost-labor Verification')).toBeInTheDocument()
+    expect(screen.getByText(/Arjun Mehta \(EMP-101\)/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Activate' }))
     await waitFor(() => expect(sent(calls, '/hrms/rosters/ro1', 'PATCH')).toHaveLength(1))
@@ -624,5 +648,107 @@ describe('HRMS operations UI', () => {
     renderHrms('/hrms/payroll')
     expect(await screen.findByText('Vikram Singh')).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Pay runs/ })).not.toBeInTheDocument()
+  })
+
+  it('records and reconciles biometric sync batches on Biometrics', async () => {
+    signIn(['hrms:view', 'hrms:biometrics'])
+    let batches = [
+      {
+        id: 'b1',
+        device_id: 'dev1',
+        batch_code: 'SYNC-20261203-01',
+        received_count: 50,
+        processed_count: 48,
+        failed_count: 2,
+        status: 'partial',
+        error_summary: '2 unmatched templates',
+        reconciled: false,
+        reconciled_at: null as string | null,
+        synced_at: '2026-12-03T08:30:00Z',
+      },
+    ]
+
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/biometric/devices': {
+        body: [
+          {
+            id: 'dev1',
+            work_site_id: 's1',
+            work_site_name: 'Cedar Gate',
+            name: 'FacePulse F2',
+            vendor: 'ZK',
+            serial_number: 'SN-001',
+            status: 'active',
+            key_last4: '1234',
+            last_seen_at: '2026-12-03T08:30:00Z',
+            online: true,
+            enrolled: 10,
+          },
+        ],
+      },
+      '/hrms/biometric/batches?limit=50': () => ({
+        body: { items: batches, total: batches.length, limit: 50, offset: 0 },
+      }),
+      '/hrms/biometric/batches/b1/reconcile': () => {
+        batches = [{ ...batches[0], reconciled: true, reconciled_at: '2026-12-03T09:00:00Z' }]
+        return { body: batches[0] }
+      },
+    })
+
+    renderHrms('/hrms/biometrics')
+    expect(await screen.findByText('SYNC-20261203-01')).toBeInTheDocument()
+    expect(screen.getByText('48 / 50')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reconcile' }))
+    await waitFor(() =>
+      expect(sent(calls, '/hrms/biometric/batches/b1/reconcile', 'PATCH')).toHaveLength(1),
+    )
+    expect(await screen.findByText('Reconciled')).toBeInTheDocument()
+  })
+
+  it('displays extended dashboard KPIs (On leave, Site workforce, Attendance exceptions, Project workforce)', async () => {
+    signIn(['hrms:view'])
+    mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/dashboard': {
+        body: {
+          as_of: '2026-12-03',
+          headcount: 11,
+          active: 10,
+          on_notice: 1,
+          exited_this_month: 0,
+          by_department: [{ label: 'Engineering', count: 11 }],
+          by_kind: [{ label: 'office', count: 6 }],
+          by_type: [{ label: 'full_time', count: 11 }],
+          attendance: { total: 11, working: 2, present: 6, absent: 3, total_hours: '48.00' },
+          attendance_trend: [{ date: '2026-12-03', present: 8 }],
+          attendance_trend_detail: [{ date: '2026-12-03', present: 8, absent: 2, on_leave: 1 }],
+          open_positions: 2,
+          open_vacancies: 3,
+          in_pipeline: 4,
+          pipeline: [{ label: 'applied', count: 4 }],
+          devices_active: 2,
+          devices_offline: 0,
+          enrolled: 8,
+          employees_without_login: 1,
+          on_leave_today: 2,
+          site_workforce: 8,
+          attendance_exceptions: 5,
+          project_workforce: [{ label: 'Cedar · Hyderabad', count: 8 }],
+          recent_hires: [],
+        },
+      },
+    })
+
+    renderHrms('/hrms/dashboard')
+    expect(await screen.findByText('HRMS dashboard')).toBeInTheDocument()
+    const totals = screen.getByLabelText('HRMS totals')
+    expect(within(totals).getByText('On leave')).toBeInTheDocument()
+    expect(within(totals).getByText('Site workforce')).toBeInTheDocument()
+    expect(within(totals).getByText('Attendance exceptions')).toBeInTheDocument()
+    expect(
+      within(screen.getByLabelText('Project workforce')).getByText('Cedar · Hyderabad'),
+    ).toBeInTheDocument()
   })
 })

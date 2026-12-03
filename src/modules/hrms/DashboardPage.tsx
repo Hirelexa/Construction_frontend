@@ -1,10 +1,14 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Briefcase,
+  Building2,
   CalendarClock,
+  CheckCircle2,
   ClipboardCheck,
   HardHat,
   ShieldCheck,
+  UserPlus,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -24,6 +28,7 @@ import { useAsync } from '@shared/api/useAsync'
 import { fmtDay, fmtDayYear, pct } from '@shared/utils/format'
 import { EMPLOYMENT_LABEL, KIND_LABEL, loadDashboard, STAGE_LABEL } from './api'
 import type { CandidateStage, EmploymentType, WorkerKind } from './api'
+import { getHrmsSummary, type HrmsSummary } from './hrmsApi'
 import { Gate, Problem } from './ui'
 
 export default function DashboardPage() {
@@ -43,26 +48,62 @@ const COLORS = [
   'bg-foreground-muted',
 ]
 
-/** What is still to come, so the six pages above are not mistaken for all of HRMS. */
-const COMING: { title: string; summary: string; icon: LucideIcon }[] = [
-  { title: 'Leave', summary: 'Requests, balances and approvals.', icon: CalendarClock },
+type OpsArea = {
+  title: string
+  to: string
+  fallback: string
+  metric: (s: HrmsSummary) => string
+  icon: LucideIcon
+}
+
+const WORKFORCE_OPS: readonly OpsArea[] = [
+  {
+    title: 'Leave',
+    to: '/hrms/leave',
+    fallback: 'Requests, balances and approvals.',
+    metric: (s) => `${s.pending_leave_requests} pending request(s)`,
+    icon: CalendarClock,
+  },
   {
     title: 'Shifts & rosters',
-    summary: 'Shift definitions and site-wise duty rosters.',
+    to: '/hrms/shifts',
+    fallback: 'Shift definitions and duty rosters.',
+    metric: (s) => `${s.scheduled_rosters} active / scheduled`,
     icon: ClipboardCheck,
   },
-  { title: 'Timesheets', summary: 'Regular and overtime hours against projects.', icon: Briefcase },
-  { title: 'Contract labour', summary: 'Contractor workforces and muster rolls.', icon: HardHat },
+  {
+    title: 'Timesheets',
+    to: '/hrms/timesheets',
+    fallback: 'Regular and overtime project hours.',
+    metric: (s) => `${s.pending_timesheets} awaiting approval`,
+    icon: Briefcase,
+  },
+  {
+    title: 'Contract labour',
+    to: '/hrms/contract-labour',
+    fallback: 'Contractors, deployments and musters.',
+    metric: (s) => `${s.contractors} firms · ${s.active_deployments} deployments`,
+    icon: HardHat,
+  },
   {
     title: 'Safety & compliance',
-    summary: 'Inductions, toolbox talks and permits.',
+    to: '/hrms/safety',
+    fallback: 'Permits, toolbox talks and incidents.',
+    metric: (s) => `${s.active_permits} permits · ${s.open_incidents} open`,
     icon: ShieldCheck,
   },
-  { title: 'Payroll & performance', summary: 'Salary runs from synced attendance.', icon: Wallet },
+  {
+    title: 'Payroll & performance',
+    to: '/hrms/payroll',
+    fallback: 'Salary runs, payslips and reviews.',
+    metric: (s) => `${s.pay_runs} pay runs · ${s.open_appraisals} reviews`,
+    icon: Wallet,
+  },
 ]
 
 function Dashboard() {
   const board = useAsync('hrms:dashboard', loadDashboard)
+  const [opsSummary, setOpsSummary] = useState<HrmsSummary | null>(null)
   const d = board.data
   const {
     ref: trendRef,
@@ -71,10 +112,23 @@ function Dashboard() {
     clear: trendClear,
   } = useChartHover<number>(96)
 
+  useEffect(() => {
+    let cancelled = false
+    getHrmsSummary()
+      .then((res) => {
+        if (!cancelled) setOpsSummary(res)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   if (board.error !== undefined) return <Problem>{errorMessage(board.error)}</Problem>
   if (!d) return <p className="text-body text-foreground-muted">Loading…</p>
 
   const trendMax = Math.max(1, ...d.attendance_trend.map((t) => t.present))
+  const detailByDate = new Map((d.attendance_trend_detail ?? []).map((x) => [x.date, x]))
   const attention = [
     d.attendance.absent > 0 && `${d.attendance.absent} people have no attendance today`,
     d.devices_offline > 0 &&
@@ -110,7 +164,7 @@ function Dashboard() {
 
       <div aria-label="HRMS totals" role="group" className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Active" value={String(d.active)} color="var(--color-success)" />
-        <StatTile label="Left this month" value={String(d.exited_this_month)} />
+        <StatTile label="On leave" value={String(d.on_leave_today ?? 0)} note="Approved today" />
         <StatTile
           label="Working now"
           value={String(d.attendance.working)}
@@ -121,6 +175,17 @@ function Dashboard() {
           value={String(d.attendance.absent)}
           color="var(--color-danger)"
         />
+        <StatTile
+          label="Site workforce"
+          value={String(d.site_workforce ?? 0)}
+          note="Active site allocations"
+        />
+        <StatTile
+          label="Attendance exceptions"
+          value={String(d.attendance_exceptions ?? 0)}
+          note="Flagged · last 7 days"
+          color={(d.attendance_exceptions ?? 0) > 0 ? 'var(--color-warning)' : undefined}
+        />
         <StatTile label="Open positions" value={String(d.open_positions)} />
         <StatTile label="In the pipeline" value={String(d.in_pipeline)} />
         <StatTile
@@ -129,6 +194,7 @@ function Dashboard() {
           note={`of ${d.devices_active}`}
         />
         <StatTile label="Enrolled on devices" value={String(d.enrolled)} />
+        <StatTile label="Left this month" value={String(d.exited_this_month)} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -144,24 +210,33 @@ function Dashboard() {
               label: r.label,
             }))}
           />
-          <ul aria-label="Headcount by department" className="mt-3 flex flex-col gap-2">
-            {d.by_department.map((r, i) => (
-              <li
-                key={r.label}
-                className="grid grid-cols-[12px_1fr_44px_40px] items-center gap-2 text-body"
-              >
-                <span className={`h-[9px] w-[9px] rounded-full ${COLORS[i % COLORS.length]}`} />
-                <span>{r.label}</span>
-                <span className="text-right text-foreground-muted">
-                  {pct(r.count, d.headcount)}%
-                </span>
-                <span className="text-right font-semibold">{r.count}</span>
-              </li>
-            ))}
-            {d.by_department.length === 0 && (
-              <li className="text-body text-foreground-muted">No employees yet.</li>
-            )}
-          </ul>
+          {d.by_department.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-6 text-center">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-soft text-foreground-muted">
+                <Building2 size={18} aria-hidden="true" />
+              </span>
+              <p className="mt-2.5 text-body font-medium text-foreground-ink">No employees yet.</p>
+              <p className="mt-0.5 text-caption text-foreground-muted">
+                Department breakdown will appear once employees are onboarded.
+              </p>
+            </div>
+          ) : (
+            <ul aria-label="Headcount by department" className="mt-3 flex flex-col gap-2">
+              {d.by_department.map((r, i) => (
+                <li
+                  key={r.label}
+                  className="grid grid-cols-[12px_1fr_44px_40px] items-center gap-2 text-body"
+                >
+                  <span className={`h-[9px] w-[9px] rounded-full ${COLORS[i % COLORS.length]}`} />
+                  <span>{r.label}</span>
+                  <span className="text-right text-foreground-muted">
+                    {pct(r.count, d.headcount)}%
+                  </span>
+                  <span className="text-right font-semibold">{r.count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="mt-3 flex flex-wrap gap-2 text-caption text-foreground-muted">
             {d.by_kind.map((k) => (
               <Badge
@@ -182,34 +257,56 @@ function Dashboard() {
           </Text>
           <div ref={trendRef} className="relative" onMouseLeave={trendClear}>
             <ul aria-label="Attendance trend" className="mt-4 flex h-[140px] items-end gap-2">
-              {d.attendance_trend.map((t, i) => (
-                <li
-                  key={t.date}
-                  {...trendBind(i)}
-                  className="flex h-full flex-1 cursor-default flex-col items-center justify-end gap-1"
-                >
-                  <span className="text-caption font-semibold">{t.present}</span>
-                  <span
-                    className={`w-full rounded-t bg-brand transition-opacity ${
-                      trendHover && trendHover.item !== i ? 'opacity-60' : ''
-                    }`}
-                    style={{ height: `${Math.max(4, (t.present / trendMax) * 100)}%` }}
-                  />
-                  <span className="text-tag text-foreground-muted">{fmtDay(t.date)}</span>
-                </li>
-              ))}
+              {d.attendance_trend.map((t, i) => {
+                const detail = detailByDate.get(t.date)
+                const hasBreakdown = detail && detail.absent + detail.on_leave > 0
+                return (
+                  <li
+                    key={t.date}
+                    {...trendBind(i)}
+                    className="flex h-full flex-1 cursor-default flex-col items-center justify-end gap-1"
+                  >
+                    <span className="text-caption font-semibold">{t.present}</span>
+                    <span
+                      className={`w-full rounded-t bg-brand transition-opacity ${
+                        trendHover && trendHover.item !== i ? 'opacity-60' : ''
+                      }`}
+                      style={{ height: `${Math.max(4, (t.present / trendMax) * 100)}%` }}
+                    />
+                    <span className="text-tag text-foreground-muted">{fmtDay(t.date)}</span>
+                    {hasBreakdown && (
+                      <span className="text-[11px] text-foreground-muted">
+                        {detail.absent}a · {detail.on_leave}l
+                      </span>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
-            {trendHover && d.attendance_trend[trendHover.item] && (
-              <ChartTooltip
-                x={trendHover.x}
-                y={trendHover.y}
-                title={fmtDayYear(d.attendance_trend[trendHover.item].date)}
-                rows={[
-                  ['People present', String(d.attendance_trend[trendHover.item].present)],
+            {trendHover &&
+              d.attendance_trend[trendHover.item] &&
+              (() => {
+                const hovered = d.attendance_trend[trendHover.item]
+                const detail = detailByDate.get(hovered.date)
+                const rows: [string, string][] = [
+                  ['People present', String(hovered.present)],
+                  ...(detail
+                    ? ([
+                        ['Absent', String(detail.absent)],
+                        ['On leave', String(detail.on_leave)],
+                      ] as [string, string][])
+                    : []),
                   ['Headcount', String(d.headcount)],
-                ]}
-              />
-            )}
+                ]
+                return (
+                  <ChartTooltip
+                    x={trendHover.x}
+                    y={trendHover.y}
+                    title={fmtDayYear(hovered.date)}
+                    rows={rows}
+                  />
+                )
+              })()}
           </div>
         </Card>
 
@@ -232,12 +329,69 @@ function Dashboard() {
           </ul>
         </Card>
 
-        <Card>
-          <Text variant="caption" tone="muted">
-            Needs attention
-          </Text>
+        <Card className="flex flex-col">
+          <div className="flex items-center justify-between">
+            <Text variant="caption" tone="muted">
+              Project workforce
+            </Text>
+            <Link to="/hrms/shifts" className="text-caption text-brand">
+              Allocations
+            </Link>
+          </div>
+          {(d.project_workforce ?? []).length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-neutral-soft text-foreground-muted">
+                <HardHat size={20} aria-hidden="true" />
+              </span>
+              <p className="mt-3 text-body font-medium text-foreground-ink">
+                No site allocations yet.
+              </p>
+              <p className="mt-1 text-caption text-foreground-muted">
+                Assign staff to sites in Shifts &amp; rosters to see active project distribution.
+              </p>
+            </div>
+          ) : (
+            <ul aria-label="Project workforce" className="mt-3 flex flex-col gap-2.5">
+              {(d.project_workforce ?? []).map((pw, idx) => {
+                const maxPw = Math.max(1, ...(d.project_workforce ?? []).map((x) => x.count))
+                return (
+                  <li key={pw.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-body">
+                      <span>{pw.label}</span>
+                      <span className="font-semibold">{pw.count}</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-soft">
+                      <div
+                        className={`h-full rounded-full ${COLORS[idx % COLORS.length]}`}
+                        style={{ width: `${Math.round((pw.count / maxPw) * 100)}%` }}
+                      />
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="flex flex-col">
+          <div className="flex items-center justify-between">
+            <Text variant="caption" tone="muted">
+              Needs attention
+            </Text>
+            {attention.length === 0 && <Badge tone="success">All clear</Badge>}
+          </div>
           {attention.length === 0 ? (
-            <p className="mt-3 text-body text-foreground-muted">Nothing needs attention.</p>
+            <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-success-soft text-success">
+                <CheckCircle2 size={20} aria-hidden="true" />
+              </span>
+              <p className="mt-3 text-body font-medium text-foreground-ink">
+                Nothing needs attention.
+              </p>
+              <p className="mt-1 text-caption text-foreground-muted">
+                Attendance, biometric devices, logins, and open vacancies are all up to date.
+              </p>
+            </div>
           ) : (
             <ul
               aria-label="Needs attention"
@@ -250,7 +404,7 @@ function Dashboard() {
           )}
         </Card>
 
-        <Card>
+        <Card className="flex flex-col">
           <div className="flex items-center justify-between">
             <Text variant="caption" tone="muted">
               Recent joiners
@@ -260,7 +414,17 @@ function Dashboard() {
             </Link>
           </div>
           {d.recent_hires.length === 0 ? (
-            <p className="mt-3 text-body text-foreground-muted">No one has joined yet.</p>
+            <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-neutral-soft text-foreground-muted">
+                <UserPlus size={20} aria-hidden="true" />
+              </span>
+              <p className="mt-3 text-body font-medium text-foreground-ink">
+                No one has joined yet.
+              </p>
+              <p className="mt-1 text-caption text-foreground-muted">
+                Newly onboarded team members will appear here once added in Employees.
+              </p>
+            </div>
           ) : (
             <ul aria-label="Recent joiners" className="mt-3 divide-y divide-line">
               {d.recent_hires.map((h) => (
@@ -282,17 +446,34 @@ function Dashboard() {
         </Card>
 
         <Card>
-          <Text variant="caption" tone="muted">
-            Coming next
-          </Text>
-          <ul aria-label="Coming next" className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {COMING.map(({ title, summary, icon: Icon }) => (
-              <li key={title} className="flex items-start gap-2">
-                <Icon size={16} className="mt-[2px] text-foreground-muted" />
-                <span>
-                  <span className="block text-subheading">{title}</span>
-                  <span className="block text-caption text-foreground-muted">{summary}</span>
-                </span>
+          <div className="flex items-center justify-between">
+            <Text variant="caption" tone="muted">
+              Workforce operations
+            </Text>
+            <Link to="/hrms/overview" className="text-caption text-brand">
+              All modules
+            </Link>
+          </div>
+          <ul
+            aria-label="Workforce operations"
+            className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"
+          >
+            {WORKFORCE_OPS.map(({ title, to, fallback, metric, icon: Icon }) => (
+              <li key={title}>
+                <Link
+                  to={to}
+                  className="flex items-start gap-2.5 rounded-control p-2 transition-colors hover:bg-hover"
+                >
+                  <span className="mt-[1px] flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-pale text-brand">
+                    <Icon size={15} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-subheading text-foreground-ink">{title}</span>
+                    <span className="block truncate text-caption text-foreground-muted">
+                      {opsSummary ? metric(opsSummary) : fallback}
+                    </span>
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

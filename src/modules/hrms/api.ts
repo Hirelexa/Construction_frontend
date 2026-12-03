@@ -112,6 +112,8 @@ export type EmployeeRow = {
 export type EmployeeDetail = EmployeeRow & {
   user_id: string | null
   user_email: string | null
+  user_role_id?: string | null
+  user_role_name?: string | null
   address: string | null
   emergency_contact_name: string | null
   emergency_contact_phone: string | null
@@ -147,8 +149,16 @@ export type EmployeeInput = {
   emergency_contact_name?: string | null
   emergency_contact_phone?: string | null
   notes?: string | null
+  invite_role_id?: string | null
 }
-export type LinkableUser = { id: string; name: string; email: string }
+export type LinkableUser = {
+  id: string
+  name: string
+  email: string
+  role_id?: string | null
+  role_name?: string | null
+}
+export type InviteRole = { id: string; name: string; is_system?: boolean }
 
 export const loadEmployees = (f: EmployeeFilter, limit: number, offset: number) =>
   get<EmployeePage>('/employees', { ...f, limit, offset })
@@ -164,6 +174,12 @@ export const changeEmployeeStatus = (id: string, status: EmployeeStatus, exitedO
   })
 export const loadLinkableUsers = (employeeId?: string) =>
   get<LinkableUser[]>('/linkable-users', { employee_id: employeeId })
+export const loadInviteRoles = () => authedFetch<InviteRole[]>('/admin/roles')
+export const updateUserRole = (userId: string, roleId: string) =>
+  authedFetch<void>(`/admin/users/${userId}`, {
+    method: 'PATCH',
+    body: { role_id: roleId },
+  })
 
 // --- recruitment -------------------------------------------------------------------------------
 
@@ -427,6 +443,7 @@ export type HrmsDashboard = {
   by_type: CountBy[]
   attendance: DailySummary
   attendance_trend: { date: string; present: number }[]
+  attendance_trend_detail?: { date: string; present: number; absent: number; on_leave: number }[]
   open_positions: number
   open_vacancies: number
   in_pipeline: number
@@ -435,6 +452,10 @@ export type HrmsDashboard = {
   devices_offline: number
   enrolled: number
   employees_without_login: number
+  on_leave_today?: number
+  site_workforce?: number
+  attendance_exceptions?: number
+  project_workforce?: CountBy[]
   recent_hires: {
     id: string
     employee_code: string

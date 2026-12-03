@@ -282,6 +282,9 @@ export type Roster = {
   employee_name: string
   employee_id: string | null
   user_id: string | null
+  role_title: string | null
+  supervisor_name: string | null
+  allocation_pct: number
   start_date: string
   end_date: string
   notes: string | null
@@ -294,6 +297,9 @@ export type RosterCreateInput = {
   shift_id: string
   employee_code: string
   employee_name: string
+  role_title?: string | null
+  supervisor_name?: string | null
+  allocation_pct?: number
   start_date: string
   end_date: string
   notes?: string | null
@@ -533,3 +539,61 @@ export const updateAppraisal = (
     status?: AppraisalStatus
   },
 ) => authedFetch<Appraisal>(`/hrms/performance/appraisals/${id}`, { method: 'PATCH', body })
+
+export type BatchStatus = 'success' | 'partial' | 'failed'
+
+export type BiometricSyncBatch = {
+  id: string
+  device_id: string
+  batch_code: string
+  received_count: number
+  processed_count: number
+  failed_count: number
+  status: BatchStatus
+  error_summary: string | null
+  reconciled: boolean
+  reconciled_at: string | null
+  synced_at: string
+}
+
+export type BiometricSyncBatchCreateInput = {
+  device_id: string
+  batch_code: string
+  received_count: number
+  processed_count: number
+  failed_count: number
+  error_summary?: string | null
+}
+
+export type GhostSignal = {
+  employee_code: string
+  employee_name: string
+  project_id: string | null
+  signal_type: string
+  severity: string
+  detail: string
+  advisory: boolean
+}
+
+export type GhostSignalsResponse = {
+  items: GhostSignal[]
+  advisory_note: string
+}
+
+export const listSyncBatches = (deviceId?: string) =>
+  authedFetch<PageResponse<BiometricSyncBatch>>(
+    `/hrms/biometric/batches${queryString({ limit: 50, device_id: deviceId })}`,
+  )
+
+export const createSyncBatch = (body: BiometricSyncBatchCreateInput) =>
+  authedFetch<BiometricSyncBatch>('/hrms/biometric/batches', { method: 'POST', body })
+
+export const reconcileSyncBatch = (batchId: string) =>
+  authedFetch<BiometricSyncBatch>(`/hrms/biometric/batches/${batchId}/reconcile`, {
+    method: 'PATCH',
+  })
+
+export const listGhostSignals = (projectId?: string) =>
+  authedFetch<GhostSignalsResponse>(
+    `/hrms/workforce/ghost-signals${queryString({ project_id: projectId })}`,
+  )

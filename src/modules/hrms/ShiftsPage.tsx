@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarClock, Plus } from 'lucide-react'
+import { ArrowLeft, CalendarClock, Plus, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import {
@@ -24,10 +24,12 @@ import { fmtDayYear } from '@shared/utils/format'
 import {
   createRoster,
   createShift,
+  listGhostSignals,
   listRosters,
   listShifts,
   updateRoster,
   updateShift,
+  type GhostSignal,
   type Roster,
   type RosterStatus,
   type Shift,
@@ -61,6 +63,10 @@ export default function ShiftsPage({
   const [tab, setTab] = useState<ShiftsTab>('rosters')
   const [shifts, setShifts] = useState<Shift[]>([])
   const [rosters, setRosters] = useState<Roster[]>([])
+  const [signals, setSignals] = useState<GhostSignal[]>([])
+  const [advisoryNote, setAdvisoryNote] = useState(
+    'Ghost-labor verification signals are advisory — they require human investigation, never automatic action.',
+  )
   const [rev, setRev] = useState(0)
   const loadKey = `${projectId}:${rev}`
   const [settledKey, setSettledKey] = useState<string | null>(null)
@@ -80,6 +86,9 @@ export default function ShiftsPage({
   const [rShift, setRShift] = useState('')
   const [rCode, setRCode] = useState('')
   const [rEmpName, setREmpName] = useState('')
+  const [rRole, setRRole] = useState('')
+  const [rSupervisor, setRSupervisor] = useState('')
+  const [rAlloc, setRAlloc] = useState('100')
   const [rFrom, setRFrom] = useState(todayIso)
   const [rTo, setRTo] = useState(todayIso)
   const [rNotes, setRNotes] = useState('')
@@ -88,11 +97,21 @@ export default function ShiftsPage({
     if (!canView) return
     let cancelled = false
     const filterProject = projectId || undefined
-    Promise.all([listShifts(), listRosters(filterProject)])
-      .then(([sRes, rRes]) => {
+    Promise.all([
+      listShifts(),
+      listRosters(filterProject),
+      listGhostSignals(filterProject).catch(() => ({
+        items: [] as GhostSignal[],
+        advisory_note:
+          'Ghost-labor verification signals are advisory — they require human investigation, never automatic action.',
+      })),
+    ])
+      .then(([sRes, rRes, gRes]) => {
         if (cancelled) return
         setShifts(sRes.items)
         setRosters(rRes.items)
+        setSignals(gRes.items)
+        setAdvisoryNote(gRes.advisory_note)
         setError(null)
         setSettledKey(loadKey)
       })
@@ -161,6 +180,9 @@ export default function ShiftsPage({
         shift_id: rShift,
         employee_code: rCode,
         employee_name: rEmpName,
+        role_title: rRole || null,
+        supervisor_name: rSupervisor || null,
+        allocation_pct: Number(rAlloc || '100'),
         start_date: rFrom,
         end_date: rTo,
         notes: rNotes || null,
@@ -169,6 +191,9 @@ export default function ShiftsPage({
       setRosterModal(false)
       setRCode('')
       setREmpName('')
+      setRRole('')
+      setRSupervisor('')
+      setRAlloc('100')
       setRNotes('')
       reload()
     } catch (err) {
@@ -301,12 +326,15 @@ export default function ShiftsPage({
                       <div className="flex flex-wrap items-center gap-2">
                         <Text variant="cardTitle">{r.employee_name}</Text>
                         <Badge tone="neutral">{r.employee_code}</Badge>
+                        <Badge tone="info">{r.allocation_pct ?? 100}% alloc</Badge>
                         <Badge tone={ROSTER_TONE[r.status]}>{r.status}</Badge>
                       </div>
                       <Text variant="caption" tone="muted">
                         {projectNames.get(r.project_id) ?? 'Site'} ·{' '}
-                        {shift ? `${shift.name} (${shift.start_time}–${shift.end_time})` : 'Shift'}{' '}
-                        · {fmtDayYear(r.start_date)} → {fmtDayYear(r.end_date)}
+                        {shift ? `${shift.name} (${shift.start_time}–${shift.end_time})` : 'Shift'}
+                        {r.role_title ? ` · Role: ${r.role_title}` : ''}
+                        {r.supervisor_name ? ` · Sup: ${r.supervisor_name}` : ''} ·{' '}
+                        {fmtDayYear(r.start_date)} → {fmtDayYear(r.end_date)}
                         {r.notes ? ` · ${r.notes}` : ''}
                       </Text>
                     </div>
@@ -495,6 +523,34 @@ export default function ShiftsPage({
               />
             </FormField>
           </div>
+          <div className="grid grid-cols-3 gap-3">
+            <FormField label="Site role">
+              <Input
+                aria-label="Site role"
+                placeholder="e.g. Structural Lead"
+                value={rRole}
+                onChange={(e) => setRRole(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Supervisor">
+              <Input
+                aria-label="Supervisor"
+                placeholder="Supervisor name"
+                value={rSupervisor}
+                onChange={(e) => setRSupervisor(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Allocation (%)">
+              <Input
+                aria-label="Allocation pct"
+                type="number"
+                min={1}
+                max={100}
+                value={rAlloc}
+                onChange={(e) => setRAlloc(e.target.value)}
+              />
+            </FormField>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <FormField label="Start date" required>
               <Input
@@ -522,6 +578,48 @@ export default function ShiftsPage({
           </FormField>
         </div>
       </Modal>
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldAlert size={16} className="text-warning" aria-hidden="true" />
+            <Text variant="cardTitle">Ghost-labor Verification</Text>
+            <Badge tone="warning">Advisory</Badge>
+          </div>
+          <Text variant="caption" tone="muted">
+            {signals.length} signal(s) flagged
+          </Text>
+        </div>
+        <Text variant="caption" tone="muted" className="mt-1">
+          {advisoryNote}
+        </Text>
+        {signals.length === 0 ? (
+          <div className="mt-4 flex flex-col items-center justify-center rounded-control border border-dashed border-line py-5 text-center">
+            <ShieldCheck size={20} className="text-success" aria-hidden="true" />
+            <Text variant="body" className="mt-1.5 font-medium">
+              No verification anomalies detected
+            </Text>
+          </div>
+        ) : (
+          <ul className="mt-3 divide-y divide-line">
+            {signals.map((s) => (
+              <li
+                key={`${s.signal_type}:${s.employee_code}`}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+              >
+                <div>
+                  <Text variant="subheading">
+                    {s.employee_name} ({s.employee_code})
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    {s.detail}
+                  </Text>
+                </div>
+                <Badge tone="warning">{s.signal_type.replace('_', ' ')}</Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </div>
   )
 }
