@@ -79,14 +79,14 @@ describe('Lead messages', () => {
     expect(within(first).getByText(/Festive hello/)).toBeInTheDocument()
     expect(within(first).getByRole('link', { name: 'Diwali offer' })).toHaveAttribute(
       'href',
-      '/campaign/campaigns/c1',
+      '/crm/campaign/campaigns/c1',
     )
     const second = within(block).getByRole('listitem', { name: 'SMS message m2' })
     expect(within(second).getByText('Skipped')).toBeInTheDocument()
     expect(within(second).getByText('opted out')).toBeInTheDocument()
     expect(within(second).getByRole('link', { name: 'Welcome new leads' })).toHaveAttribute(
       'href',
-      '/campaign/automations/a1',
+      '/crm/campaign/automations/a1',
     )
   })
 
@@ -123,7 +123,7 @@ describe('Lead lists, segments and campaigns', () => {
     const block = screen.getByRole('region', { name: 'Lists, segments and campaigns' })
     expect(await within(block).findByRole('link', { name: 'Re-engage' })).toHaveAttribute(
       'href',
-      '/campaign/lists/l1',
+      '/crm/campaign/lists/l1',
     )
     expect(within(block).getByText('Matches no segment.')).toBeInTheDocument()
     expect(
@@ -132,7 +132,7 @@ describe('Lead lists, segments and campaigns', () => {
     const campaigns = within(block).getByRole('list', { name: 'Campaigns' })
     expect(within(campaigns).getByRole('link', { name: 'Diwali offer' })).toHaveAttribute(
       'href',
-      '/campaign/campaigns/c1',
+      '/crm/campaign/campaigns/c1',
     )
   })
 })

@@ -27,24 +27,42 @@ export type RailItem = {
 
 /** Main navigation order follows the project overview. */
 export const railItems: readonly RailItem[] = [
-  { id: 'dashboard', label: 'Dashboard', to: '/dashboard', match: '/dashboard', icon: LayoutGrid },
-  { id: 'marketing', label: 'Marketing', to: '/marketing', match: '/marketing', icon: Megaphone },
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    to: '/crm/dashboard',
+    match: '/crm/dashboard',
+    icon: LayoutGrid,
+  },
+  {
+    id: 'marketing',
+    label: 'Marketing',
+    to: '/crm/marketing',
+    match: '/crm/marketing',
+    icon: Megaphone,
+  },
   {
     id: 'partners',
     label: 'Partners',
-    to: '/partners',
-    match: '/partners',
+    to: '/crm/partners',
+    match: '/crm/partners',
     icon: Handshake,
     permission: 'partners:view',
   },
-  { id: 'campaign', label: 'Campaign', to: '/campaign', match: '/campaign', icon: Flag },
-  { id: 'sales', label: 'Sales', to: '/sales/leads', match: '/sales', icon: TrendingUp },
+  { id: 'campaign', label: 'Campaign', to: '/crm/campaign', match: '/crm/campaign', icon: Flag },
+  { id: 'sales', label: 'Sales', to: '/crm/sales/leads', match: '/crm/sales', icon: TrendingUp },
   {
     id: 'bookings',
     label: 'Bookings',
-    to: '/bookings',
-    match: '/bookings',
+    to: '/crm/bookings',
+    match: '/crm/bookings',
     icon: Building2,
   },
-  { id: 'finance', label: 'Finance', to: '/finance/invoices', match: '/finance', icon: Wallet },
+  {
+    id: 'finance',
+    label: 'Finance',
+    to: '/crm/finance/invoices',
+    match: '/crm/finance',
+    icon: Wallet,
+  },
 ]

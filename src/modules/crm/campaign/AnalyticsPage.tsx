@@ -483,7 +483,7 @@ const campaignColumns: Column<CampaignResult>[] = [
     header: 'Campaign',
     width: 200,
     render: (c) => (
-      <Link to={`/campaign/campaigns/${c.id}`} className="hover:text-brand hover:underline">
+      <Link to={`/crm/campaign/campaigns/${c.id}`} className="hover:text-brand hover:underline">
         {c.name}
       </Link>
     ),
@@ -565,7 +565,7 @@ function CampaignTable({ projectId }: { projectId: string }) {
       ) : data.total === 0 ? (
         <p className="text-body text-foreground-muted">
           No campaigns yet.{' '}
-          <Link to="/campaign/campaigns" className="text-brand hover:underline">
+          <Link to="/crm/campaign/campaigns" className="text-brand hover:underline">
             Plan one
           </Link>{' '}
           to see its results here.

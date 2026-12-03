@@ -152,7 +152,7 @@ function AutomationCard({
         <h3 className="min-w-0 truncate text-subheading">
           {/* The whole card is the click target: the link's ::after covers it. */}
           <Link
-            to={`/campaign/automations/${a.id}`}
+            to={`/crm/campaign/automations/${a.id}`}
             className="outline-none after:absolute after:inset-0 after:rounded-card"
           >
             {a.name}

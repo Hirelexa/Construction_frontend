@@ -477,7 +477,7 @@ export default function DetailPanel({
         {(lead.partnerId || isPartnerSource(lead.source)) && (
           <Field label="Channel Partner" info="The partner who brought this lead">
             {lead.partnerId ? (
-              <Link to={`/partners/${lead.partnerId}`} className="text-info">
+              <Link to={`/crm/partners/${lead.partnerId}`} className="text-info">
                 {lead.partnerName || 'View partner'}
               </Link>
             ) : (

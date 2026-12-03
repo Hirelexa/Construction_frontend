@@ -3,7 +3,21 @@ import { createStore } from '@shared/data/createStore'
 import { toApiKey, toUiKey, type ApiRole } from './api'
 
 export type Permission = { id: string; label: string; hint: string }
-export type ModuleDef = { id: string; label: string; summary: string; permissions: Permission[] }
+export type ModuleGroup = 'crm' | 'hrms' | 'platform'
+export type ModuleDef = {
+  id: string
+  label: string
+  summary: string
+  group: ModuleGroup
+  permissions: Permission[]
+}
+
+export const MODULE_GROUPS: readonly { id: 'all' | ModuleGroup; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'crm', label: 'CRM' },
+  { id: 'hrms', label: 'HRMS' },
+  { id: 'platform', label: 'Platform' },
+]
 
 /**
  * What can be switched on or off. Add a module or permission here and the UI picks it up. Keep it in
@@ -15,12 +29,14 @@ export const MODULES: ModuleDef[] = [
     id: 'dashboard',
     label: 'Dashboard',
     summary: 'Project overview and KPIs',
+    group: 'crm',
     permissions: [{ id: 'view', label: 'View dashboard', hint: 'Sales, collections and funnel' }],
   },
   {
     id: 'marketing',
     label: 'Marketing',
     summary: 'Channels, lead sources and spend',
+    group: 'crm',
     permissions: [
       { id: 'view', label: 'View marketing', hint: 'Channels, cost per lead, value map' },
       { id: 'spend', label: 'Record spend', hint: 'Add channel spend entries' },
@@ -32,6 +48,7 @@ export const MODULES: ModuleDef[] = [
     id: 'sales',
     label: 'Sales',
     summary: 'Leads, opportunities and bookings',
+    group: 'crm',
     permissions: [
       { id: 'view', label: 'View leads and bookings', hint: 'Read-only access' },
       { id: 'edit', label: 'Create and edit leads', hint: 'Add leads, log calls and notes' },
@@ -58,6 +75,7 @@ export const MODULES: ModuleDef[] = [
     id: 'inventory',
     label: 'Inventory',
     summary: 'Flats and parking',
+    group: 'crm',
     permissions: [
       { id: 'view', label: 'View units', hint: 'Elevation, list and parking' },
       { id: 'open', label: 'Open for booking', hint: 'Release units for sale' },
@@ -74,6 +92,7 @@ export const MODULES: ModuleDef[] = [
     id: 'finance',
     label: 'Finance',
     summary: 'Invoices, payments and reconciliation',
+    group: 'crm',
     permissions: [
       {
         id: 'view',
@@ -112,6 +131,7 @@ export const MODULES: ModuleDef[] = [
     id: 'owners',
     label: 'Owners',
     summary: 'Bookings, owner directory, KYC and contracts',
+    group: 'crm',
     permissions: [
       { id: 'view', label: 'View bookings and owners', hint: 'Base columns, documents, contracts' },
       {
@@ -139,6 +159,7 @@ export const MODULES: ModuleDef[] = [
     id: 'partners',
     label: 'Partners',
     summary: 'Channel partners, empanelment and commission rules',
+    group: 'crm',
     permissions: [
       { id: 'view', label: 'View partners', hint: 'Partner list, profiles and rules' },
       { id: 'manage', label: 'Manage partners', hint: 'Add, edit, empanel, commission rules' },
@@ -156,6 +177,7 @@ export const MODULES: ModuleDef[] = [
     id: 'users',
     label: 'Users',
     summary: 'People and invitations',
+    group: 'platform',
     permissions: [
       { id: 'invite', label: 'Invite users', hint: 'Send, resend and revoke invitations' },
       { id: 'manage', label: 'Manage users', hint: 'Change roles, suspend and remove people' },
@@ -165,12 +187,14 @@ export const MODULES: ModuleDef[] = [
     id: 'roles',
     label: 'Roles',
     summary: 'Roles and permissions',
+    group: 'platform',
     permissions: [{ id: 'manage', label: 'Manage roles', hint: 'Create and edit roles' }],
   },
   {
     id: 'audit',
     label: 'Audit log',
     summary: 'Who changed what',
+    group: 'platform',
     permissions: [{ id: 'view', label: 'View audit log', hint: 'Read and export the log' }],
   },
 ]

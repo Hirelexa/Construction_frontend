@@ -90,7 +90,7 @@ export default function SegmentsPage({ projectId, projectName }: Props) {
           onClose={() => setCreating(false)}
           onSaved={(segment) => {
             toast(`Segment "${segment.name}" created`)
-            navigate(`/campaign/segments/${segment.id}`)
+            navigate(`/crm/campaign/segments/${segment.id}`)
           }}
         />
       )}
@@ -105,7 +105,7 @@ function SegmentCard({ segment, lookups }: { segment: Segment; lookups: Lookups 
       <h3 className="truncate text-subheading">
         {/* The whole card is the click target: the link's ::after covers it. */}
         <Link
-          to={`/campaign/segments/${segment.id}`}
+          to={`/crm/campaign/segments/${segment.id}`}
           className="outline-none after:absolute after:inset-0 after:rounded-card"
         >
           {segment.name}

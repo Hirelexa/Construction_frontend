@@ -193,7 +193,7 @@ describe('Automations list', () => {
     const cards = await screen.findByRole('region', { name: 'Automations' })
     expect(
       within(cards).getByRole('link', { name: 'Welcome new leads on WhatsApp' }),
-    ).toHaveAttribute('href', '/campaign/automations/a1')
+    ).toHaveAttribute('href', '/crm/campaign/automations/a1')
     expect(within(cards).getByText('When a new lead arrives')).toBeInTheDocument()
     expect(within(cards).getByText('Send WhatsApp · Assign owner')).toBeInTheDocument()
     expect(

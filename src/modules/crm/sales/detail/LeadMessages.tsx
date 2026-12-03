@@ -89,7 +89,10 @@ function MessageRow({ message: m }: { message: LeadMessage }) {
         {m.campaignId ? (
           <>
             Campaign{' '}
-            <Link to={`/campaign/campaigns/${m.campaignId}`} className="text-brand hover:underline">
+            <Link
+              to={`/crm/campaign/campaigns/${m.campaignId}`}
+              className="text-brand hover:underline"
+            >
               {m.campaignName ?? 'Campaign'}
             </Link>
           </>
@@ -97,7 +100,7 @@ function MessageRow({ message: m }: { message: LeadMessage }) {
           <>
             Automation{' '}
             <Link
-              to={`/campaign/automations/${m.automationId}`}
+              to={`/crm/campaign/automations/${m.automationId}`}
               className="text-brand hover:underline"
             >
               {m.automationName ?? 'Automation'}

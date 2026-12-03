@@ -11,11 +11,11 @@ import OverdueUnitsPage from './OverdueUnitsPage'
 import OwnerListPage from './OwnerListPage'
 
 const TABS = [
-  ['Bookings', '/owners/bookings'],
-  ['Owner directory', '/owners/directory'],
-  ['Owner list', '/owners/list'],
-  ['Communication', '/owners/communication'],
-  ['Overdue units', '/owners/overdue'],
+  ['Bookings', '/crm/owners/bookings'],
+  ['Owner directory', '/crm/owners/directory'],
+  ['Owner list', '/crm/owners/list'],
+  ['Communication', '/crm/owners/communication'],
+  ['Overdue units', '/crm/owners/overdue'],
 ] as const
 
 /** Owners routes, mounted at /owners/* by the app. */

@@ -14,7 +14,7 @@ import { useLookups } from './useLookups'
 
 const Back = () => (
   <Link
-    to="/campaign/segments"
+    to="/crm/campaign/segments"
     className="inline-flex w-fit items-center gap-1 text-caption text-foreground-muted hover:text-brand"
   >
     <ArrowLeft size={14} aria-hidden="true" /> All segments
@@ -86,7 +86,7 @@ function SegmentView({ projectId, segment, rev, refresh }: ViewProps) {
     try {
       await deleteSegment(projectId, segment.id)
       toast(`Segment "${segment.name}" deleted`)
-      navigate('/campaign/segments')
+      navigate('/crm/campaign/segments')
     } catch (error) {
       toast(errorMessage(error))
       setBusy(false)
@@ -157,7 +157,7 @@ function SegmentView({ projectId, segment, rev, refresh }: ViewProps) {
           onSaved={(copy) => {
             toast(`Segment "${copy.name}" created`)
             setOpen(null)
-            navigate(`/campaign/segments/${copy.id}`)
+            navigate(`/crm/campaign/segments/${copy.id}`)
           }}
         />
       )}

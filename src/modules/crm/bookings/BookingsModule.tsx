@@ -16,12 +16,12 @@ import { useLiveLeads } from '../sales/liveLeads'
 import DocumentsPage from '../sales/pages/DocumentsPage'
 
 const TABS = [
-  ['Bookings', '/bookings', true],
-  ['Owners list', '/bookings/owners', false],
-  ['Inventory', '/bookings/inventory', false],
-  ['Car parking', '/bookings/parking', false],
-  ['Milestones', '/bookings/milestones', false],
-  ['Documents', '/bookings/documents', false],
+  ['Bookings', '/crm/bookings', true],
+  ['Owners list', '/crm/bookings/owners', false],
+  ['Inventory', '/crm/bookings/inventory', false],
+  ['Car parking', '/crm/bookings/parking', false],
+  ['Milestones', '/crm/bookings/milestones', false],
+  ['Documents', '/crm/bookings/documents', false],
 ] as const
 
 function ProjectSlot({
@@ -169,7 +169,7 @@ export default function BookingsModule() {
           <Route element={<DocumentsOutlet />}>
             <Route path="documents" element={<DocumentsPage />} />
           </Route>
-          <Route path="*" element={<Navigate to="/bookings" replace />} />
+          <Route path="*" element={<Navigate to="/crm/bookings" replace />} />
         </Routes>
       </div>
     </ToastProvider>

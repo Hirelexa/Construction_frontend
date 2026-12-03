@@ -22,7 +22,7 @@ import { count } from './rules'
 
 const Back = () => (
   <Link
-    to="/campaign/lists"
+    to="/crm/campaign/lists"
     className="inline-flex w-fit items-center gap-1 text-caption text-foreground-muted hover:text-brand"
   >
     <ArrowLeft size={14} aria-hidden="true" /> All lists
@@ -92,7 +92,7 @@ function ListView({ projectId, list, rev, refresh }: ViewProps) {
     try {
       await deleteList(projectId, list.id)
       toast(`List "${list.name}" deleted`)
-      navigate('/campaign/lists')
+      navigate('/crm/campaign/lists')
     } catch (error) {
       toast(errorMessage(error))
       setBusy(false)
