@@ -112,6 +112,8 @@ export type EmployeeRow = {
 export type EmployeeDetail = EmployeeRow & {
   user_id: string | null
   user_email: string | null
+  user_role_id?: string | null
+  user_role_name?: string | null
   address: string | null
   emergency_contact_name: string | null
   emergency_contact_phone: string | null
@@ -149,7 +151,13 @@ export type EmployeeInput = {
   notes?: string | null
   invite_role_id?: string | null
 }
-export type LinkableUser = { id: string; name: string; email: string }
+export type LinkableUser = {
+  id: string
+  name: string
+  email: string
+  role_id?: string | null
+  role_name?: string | null
+}
 export type InviteRole = { id: string; name: string; is_system?: boolean }
 
 export const loadEmployees = (f: EmployeeFilter, limit: number, offset: number) =>
@@ -167,6 +175,11 @@ export const changeEmployeeStatus = (id: string, status: EmployeeStatus, exitedO
 export const loadLinkableUsers = (employeeId?: string) =>
   get<LinkableUser[]>('/linkable-users', { employee_id: employeeId })
 export const loadInviteRoles = () => authedFetch<InviteRole[]>('/admin/roles')
+export const updateUserRole = (userId: string, roleId: string) =>
+  authedFetch<void>(`/admin/users/${userId}`, {
+    method: 'PATCH',
+    body: { role_id: roleId },
+  })
 
 // --- recruitment -------------------------------------------------------------------------------
 

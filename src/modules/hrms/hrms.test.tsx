@@ -623,6 +623,41 @@ describe('HRMS employees', () => {
     })
   })
 
+  it('shows and updates a linked employee portal role with users:manage', async () => {
+    signInWith([...ALL, 'users:manage'])
+    const { calls } = mockApi(
+      list({
+        '/admin/roles': {
+          body: [
+            { id: 'role-viewer', name: 'Viewer', is_system: false },
+            { id: 'role-pm', name: 'Project manager', is_system: false },
+          ],
+        },
+        '/hrms/employees/e1': (init) => {
+          if (init.method === 'PATCH') {
+            return {
+              body: detail({ user_role_id: 'role-viewer', user_role_name: 'Viewer' }),
+            }
+          }
+          return {
+            body: detail({ user_role_id: 'role-viewer', user_role_name: 'Viewer' }),
+          }
+        },
+        '/admin/users/u9': { status: 200, body: { id: 'u9', role_id: 'role-pm' } },
+      }),
+    )
+    renderAt('/hrms/employees')
+    fireEvent.click(await screen.findByLabelText('Open Asha Rao'))
+    const dialog = await screen.findByRole('dialog', { name: 'Asha Rao' })
+    const roleSelect = await within(dialog).findByLabelText('Portal role')
+    await waitFor(() => expect(roleSelect).toHaveValue('role-viewer'))
+    fireEvent.change(roleSelect, { target: { value: 'role-pm' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(posts(calls, '/admin/users/u9', 'PATCH')).toHaveLength(1))
+    expect(bodyOf(posts(calls, '/admin/users/u9', 'PATCH')[0])).toEqual({ role_id: 'role-pm' })
+  })
+
   it('will not save a phone number or an email that is not one', async () => {
     mockApi(list())
     renderAt('/hrms/employees')

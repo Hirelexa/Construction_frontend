@@ -11,6 +11,7 @@ import {
 } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
+import { useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
 import { fmtDayYear } from '@shared/utils/format'
 import {
@@ -23,6 +24,7 @@ import {
   loadInviteRoles,
   loadLinkableUsers,
   updateEmployee,
+  updateUserRole,
   type EmployeeDetail,
   type EmployeeInput,
   type EmployeeStatus,
@@ -91,8 +93,10 @@ function EmployeeForm({
   onDone: () => void
 }) {
   const toast = useToast()
+  const session = useSession()
   const canManage = useCan('hrms:manage')
   const canInvite = useCan('users:invite')
+  const canManageUsers = useCan('users:manage')
   const departments = useDepartmentOptions()
   const people = useEmployeeOptions().filter((p) => p.id !== employee?.id)
   const projects = useProjectOptions()
@@ -108,6 +112,7 @@ function EmployeeForm({
   const [managerId, setManagerId] = useState(employee?.manager_id ?? '')
   const [projectId, setProjectId] = useState(employee?.project_id ?? '')
   const [userId, setUserId] = useState(employee?.user_id ?? '')
+  const [portalRoleId, setPortalRoleId] = useState('')
   const [sendInvite, setSendInvite] = useState(false)
   const [inviteRoleId, setInviteRoleId] = useState('')
   const [kind, setKind] = useState<WorkerKind>(employee?.worker_kind ?? 'office')
@@ -122,11 +127,22 @@ function EmployeeForm({
   const [exiting, setExiting] = useState(false)
   const [exitedOn, setExitedOn] = useState(todayIso())
 
-  const shouldLoadRoles = canManage && canInvite && !userId && employee?.status !== 'exited'
+  const shouldLoadRoles =
+    canManage &&
+    ((canInvite && !userId && employee?.status !== 'exited') || (canManageUsers && Boolean(userId)))
   const roles = useAsync(`hrms:invite-roles:${shouldLoadRoles ? '1' : '0'}`, () =>
     shouldLoadRoles ? loadInviteRoles() : Promise.resolve([]),
   )
   const roleList = roles.data ?? []
+  const pickedUser = (users.data ?? []).find((u) => u.id === userId)
+  const currentLinkedRoleId =
+    (userId === employee?.user_id ? employee.user_role_id : pickedUser?.role_id) ?? ''
+  const currentLinkedRoleName =
+    (userId === employee?.user_id ? employee.user_role_name : pickedUser?.role_name) ??
+    roleList.find((r) => r.id === currentLinkedRoleId)?.name ??
+    null
+  const effectivePortalRoleId = portalRoleId || currentLinkedRoleId
+  const isSelfUser = Boolean(userId && session?.id && userId === session.id)
   const resolvedInviteRoleId =
     inviteRoleId ||
     roleList.find((r) => !r.is_system && r.name.toLowerCase().includes('viewer'))?.id ||
@@ -193,7 +209,22 @@ function EmployeeForm({
 
   const save = () =>
     run(
-      () => (employee ? updateEmployee(employee.id, body()) : createEmployee(body())),
+      async () => {
+        if (employee) {
+          await updateEmployee(employee.id, body())
+        } else {
+          await createEmployee(body())
+        }
+        if (
+          userId &&
+          canManageUsers &&
+          !isSelfUser &&
+          portalRoleId &&
+          portalRoleId !== currentLinkedRoleId
+        ) {
+          await updateUserRole(userId, portalRoleId)
+        }
+      },
       inviteActive
         ? employee
           ? 'Employee saved & portal invite sent'
@@ -235,6 +266,7 @@ function EmployeeForm({
             <Badge tone={EMPLOYEE_TONE[employee.status]}>
               {EMPLOYEE_STATUS_LABEL[employee.status]}
             </Badge>
+            {employee.user_role_name && <Badge tone="neutral">{employee.user_role_name}</Badge>}
             {employee.exited_on && (
               <span className="text-caption text-foreground-muted">
                 Left on {fmtDayYear(employee.exited_on)}
@@ -408,12 +440,40 @@ function EmployeeForm({
               value={userId}
               onChange={(v) => {
                 setUserId(v)
+                setPortalRoleId('')
                 if (v) setSendInvite(false)
               }}
               options={linkable}
               empty="No login"
             />
-            {canInvite && !userId && employee?.status !== 'exited' ? (
+            {userId ? (
+              <div className="mt-2 flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
+                {canManageUsers && !isSelfUser ? (
+                  <FormField label="Portal role">
+                    <IdSelect
+                      label="Portal role"
+                      value={effectivePortalRoleId}
+                      onChange={setPortalRoleId}
+                      options={roleList.map((r) => ({ id: r.id, label: r.name }))}
+                      empty={
+                        roles.loading
+                          ? 'Loading roles…'
+                          : (currentLinkedRoleName ?? 'No role assigned')
+                      }
+                    />
+                  </FormField>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2 text-caption text-foreground-muted">
+                    <span>Portal role:</span>
+                    <Badge tone="neutral">{currentLinkedRoleName ?? 'Assigned'}</Badge>
+                    {isSelfUser && <span>You cannot change your own role.</span>}
+                  </div>
+                )}
+                <span className="text-caption text-foreground-muted">
+                  A person with a login can check in by scanning a site&apos;s QR code.
+                </span>
+              </div>
+            ) : canInvite && employee?.status !== 'exited' ? (
               <div className="mt-2 flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
                 <Checkbox
                   label="Send portal invitation to create a login"
