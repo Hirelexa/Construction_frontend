@@ -139,7 +139,7 @@ export default function OwnerDetail({ customerId, projectId, onCustomer }: Props
               </div>
               {u.project_id === projectId ? (
                 <Link
-                  to={`/owners/bookings?booking=${u.booking_id}`}
+                  to={`/crm/owners/bookings?booking=${u.booking_id}`}
                   className="mt-1 inline-block text-caption font-medium text-brand"
                 >
                   Open booking

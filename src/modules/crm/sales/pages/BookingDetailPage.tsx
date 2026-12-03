@@ -64,7 +64,7 @@ export default function BookingDetailPage() {
   if (!b) {
     return (
       <div>
-        <Link to="/sales/bookings">Back to bookings</Link>
+        <Link to="/crm/sales/bookings">Back to bookings</Link>
         <Text as="h1" variant="heading">
           Booking not found
         </Text>
@@ -76,7 +76,7 @@ export default function BookingDetailPage() {
   return (
     <div className="flex flex-col gap-4">
       <Link
-        to="/sales/bookings"
+        to="/crm/sales/bookings"
         className="inline-flex items-center gap-1 text-body text-foreground-muted"
       >
         <ArrowLeft size={14} /> Back

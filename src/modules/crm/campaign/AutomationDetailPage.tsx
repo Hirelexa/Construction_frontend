@@ -49,7 +49,7 @@ import { useAutomationChoices, type AutomationChoices } from './useLookups'
 
 const Back = () => (
   <Link
-    to="/campaign/automations"
+    to="/crm/campaign/automations"
     className="inline-flex w-fit items-center gap-1 text-caption text-foreground-muted hover:text-brand"
   >
     <ArrowLeft size={14} aria-hidden="true" /> All automations
@@ -139,7 +139,7 @@ function AutomationView({ projectId, automation: a, rev, refresh, onChanged }: V
     try {
       await deleteAutomation(projectId, a.id)
       toast(`Automation "${a.name}" deleted`)
-      navigate('/campaign/automations')
+      navigate('/crm/campaign/automations')
     } catch (error) {
       toast(errorMessage(error))
       setBusy(false)
@@ -434,7 +434,7 @@ function RunHistory({
       render: (r) =>
         r.leadName ? (
           <span className="flex flex-col">
-            <Link to={`/sales/leads/${r.leadId}`} className="hover:text-brand hover:underline">
+            <Link to={`/crm/sales/leads/${r.leadId}`} className="hover:text-brand hover:underline">
               {r.leadName}
             </Link>
             <span className="text-caption font-normal text-foreground-muted">{r.leadNumber}</span>

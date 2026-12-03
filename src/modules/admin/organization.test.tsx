@@ -70,6 +70,9 @@ describe('Organization page', () => {
     )
     expect(within(nav).queryByRole('link', { name: /Company/ })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Organization' })).toBeInTheDocument()
+    expect(screen.getByText('Organization name')).toBeInTheDocument()
+    expect(screen.getByLabelText('Organization name')).toHaveValue('Acme Builders')
+    expect(screen.getByRole('button', { name: 'Save name' })).toBeDisabled()
     expect(screen.getByText('No logo yet')).toBeInTheDocument()
     expect(
       screen.getByText(/PNG or JPEG, up to 2 MB, at least 16 and at most 4000 pixels/),
@@ -226,11 +229,31 @@ describe('Organization page', () => {
     mockApi({ '/organization/logo?v=3': { body: {} } })
     renderCompany()
     expect(await screen.findByRole('img', { name: 'Acme Builders logo' })).toBeInTheDocument()
+    expect(screen.getByText('Acme Builders')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save name' })).not.toBeInTheDocument()
     expect(screen.getByText(/Only people who can manage roles can change the logo/)).toBeVisible()
     expect(screen.queryByTestId('file-input')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /Upload logo|Replace logo/ }),
     ).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Remove logo' })).not.toBeInTheDocument()
+  })
+
+  it('edits and updates the organization name through the server', async () => {
+    signInWith(['roles:manage'])
+    const { calls } = mockApi({
+      '/organization': {
+        body: { id: 'org-1', name: 'Hirelexa Builders', slug: 'acme', logo_version: null },
+      },
+    })
+    renderCompany()
+    const input = screen.getByLabelText('Organization name')
+    fireEvent.change(input, { target: { value: '  Hirelexa Builders  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
+    expect(await screen.findByText('Organization name updated')).toBeInTheDocument()
+    const patch = calls.find((c) => c.init.method === 'PATCH' && c.url.endsWith('/organization'))
+    expect(patch).toBeDefined()
+    expect(JSON.parse(String(patch!.init.body))).toEqual({ name: 'Hirelexa Builders' })
+    expect(screen.getByLabelText('Organization name')).toHaveValue('Hirelexa Builders')
   })
 })

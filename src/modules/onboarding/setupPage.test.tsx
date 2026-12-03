@@ -116,7 +116,7 @@ describe('First-time setup', () => {
 
     expect(await screen.findByText('No towers yet')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Go to the dashboard' }))
-    await waitFor(() => expect(window.location.pathname).toBe('/dashboard'))
+    await waitFor(() => expect(window.location.pathname).toBe('/crm/dashboard'))
   })
 
   it('tells everyone else that the administrator has not set up a project yet', async () => {

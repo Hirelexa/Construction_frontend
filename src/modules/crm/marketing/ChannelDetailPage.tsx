@@ -80,7 +80,7 @@ export default function ChannelDetailPage() {
 function Back({ query }: { query: string }) {
   return (
     <Link
-      to={`/marketing?${query}`}
+      to={`/crm/marketing?${query}`}
       className="inline-flex items-center gap-1 text-caption text-brand"
     >
       <ArrowLeft size={13} aria-hidden="true" /> All sources

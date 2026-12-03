@@ -19,6 +19,8 @@ type PageHeaderProps = {
   /** context line above the headline, e.g. "Saturday 19 November · Cedar, Finance" */
   eyebrow?: string
   title: string
+  /** Keep the title for screen readers but do not show it, when the top bar already names the page. */
+  hideTitle?: boolean
   subtitle?: ReactNode
   actions?: ReactNode
   /** up to three or four headline figures, shown in a card on the right */
@@ -29,13 +31,26 @@ type PageHeaderProps = {
  * Page header band: context line, headline and summary on the left, key figures in a card on
  * the right. Page actions sit under the summary when figures are shown, otherwise on the right.
  */
-export default function PageHeader({ eyebrow, title, subtitle, actions, kpis }: PageHeaderProps) {
+export default function PageHeader({
+  eyebrow,
+  title,
+  hideTitle,
+  subtitle,
+  actions,
+  kpis,
+}: PageHeaderProps) {
   const hasKpis = !!kpis && kpis.length > 0
   return (
     <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
       <div className="min-w-0 lg:max-w-[760px]">
         {eyebrow && <div className="text-body font-medium text-foreground-muted">{eyebrow}</div>}
-        <h1 className="mt-1 text-[22px] leading-[27px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display">
+        <h1
+          className={
+            hideTitle
+              ? 'sr-only'
+              : 'mt-1 text-[22px] leading-[27px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display'
+          }
+        >
           {title}
         </h1>
         {subtitle && (

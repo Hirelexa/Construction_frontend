@@ -89,7 +89,7 @@ export default function LeadsPage() {
       <LogCallDrawer
         leadId={callLead}
         onClose={() => setCallLead(null)}
-        onSavedAndList={() => navigate('/sales/leads')}
+        onSavedAndList={() => navigate('/crm/sales/leads')}
       />
       {actions.dialogs}
       <AddLeadDrawer open={add === 'one'} onClose={() => setAdd(null)} />

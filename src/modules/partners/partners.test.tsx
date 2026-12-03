@@ -157,15 +157,7 @@ describe('Partners navigation', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual([
-      'Dashboard',
-      'Marketing',
-      'Partners',
-      'Campaign',
-      'Sales',
-      'Bookings',
-      'Finance',
-    ])
+    ).toEqual(['Dashboard', 'Marketing', 'Partners', 'Campaign', 'Sales', 'Bookings', 'Finance'])
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument()
   })
 

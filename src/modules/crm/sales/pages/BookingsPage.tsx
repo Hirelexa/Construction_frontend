@@ -115,7 +115,7 @@ export default function BookingsPage() {
       id: 'unit',
       header: 'Unit Number',
       render: (b) => (
-        <Link to={`/sales/bookings/${b.id}`} className="font-medium">
+        <Link to={`/crm/sales/bookings/${b.id}`} className="font-medium">
           {b.unitNumber} • {b.tower}
         </Link>
       ),
@@ -168,11 +168,11 @@ export default function BookingsPage() {
         >
           {(close) => (
             <>
-              <MenuItem onClick={() => (close(), navigate(`/sales/bookings/${b.id}`))}>
+              <MenuItem onClick={() => (close(), navigate(`/crm/sales/bookings/${b.id}`))}>
                 View
               </MenuItem>
               <MenuItem
-                onClick={() => (close(), navigate(`/sales/bookings/${b.id}?section=agreement`))}
+                onClick={() => (close(), navigate(`/crm/sales/bookings/${b.id}?section=agreement`))}
               >
                 Edit form
               </MenuItem>

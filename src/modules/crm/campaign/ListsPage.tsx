@@ -103,7 +103,7 @@ export default function ListsPage({ projectId, projectName }: Props) {
           onClose={() => setCreating(false)}
           onSaved={(list) => {
             toast(`List "${list.name}" created`)
-            navigate(`/campaign/lists/${list.id}`)
+            navigate(`/crm/campaign/lists/${list.id}`)
           }}
         />
       )}
@@ -115,7 +115,7 @@ export default function ListsPage({ projectId, projectName }: Props) {
           onSaved={(segment) => {
             toast(`Segment "${segment.name}" created`)
             setCombining(false)
-            navigate(`/campaign/segments/${segment.id}`)
+            navigate(`/crm/campaign/segments/${segment.id}`)
           }}
         />
       )}
@@ -130,7 +130,7 @@ function ListCard({ list }: { list: LeadList }) {
         <h3 className="min-w-0 truncate text-subheading">
           {/* The whole card is the click target: the link's ::after covers it. */}
           <Link
-            to={`/campaign/lists/${list.id}`}
+            to={`/crm/campaign/lists/${list.id}`}
             className="outline-none after:absolute after:inset-0 after:rounded-card"
           >
             {list.name}

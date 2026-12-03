@@ -517,7 +517,7 @@ describe('Marketing page', () => {
     ).toBe(true)
     expect(screen.getByRole('link', { name: 'Google Ads' })).toHaveAttribute(
       'href',
-      `/marketing/channels/g1?from=${custom.from}&to=${custom.to}`,
+      `/crm/marketing/channels/g1?from=${custom.from}&to=${custom.to}`,
     )
   })
 })

@@ -109,7 +109,7 @@ export default function SetupPage() {
             <SetupChecklist projectId={project.id} refreshToken={refresh} />
             <div className="flex flex-wrap justify-between gap-2">
               <Button onClick={() => setStage('structure')}>Back to towers and flats</Button>
-              <Button variant="primary" onClick={() => navigate('/dashboard')}>
+              <Button variant="primary" onClick={() => navigate('/crm/dashboard')}>
                 Go to the dashboard
               </Button>
             </div>

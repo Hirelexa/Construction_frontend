@@ -61,7 +61,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
   const opp =
     kind === 'opportunity' ? db.opportunities.find((o) => o.id === params.oppId) : undefined
   const lead = db.leads.find((l) => l.id === (kind === 'lead' ? params.leadId : opp?.leadId))
-  const base = kind === 'lead' ? '/sales/leads' : '/sales/opportunities'
+  const base = kind === 'lead' ? '/crm/sales/leads' : '/crm/sales/opportunities'
 
   // The lead's notes, calls, tasks and site visits come from the server, for every tab.
   const leadId = lead?.id
@@ -233,7 +233,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
       <ConvertModal
         leadId={overlay === 'convert' ? lead.id : null}
         onClose={close}
-        onConverted={(id) => navigate(`/sales/opportunities/${id}`)}
+        onConverted={(id) => navigate(`/crm/sales/opportunities/${id}`)}
       />
       {overlay === 'edit' && <EditLeadDrawer leadId={lead.id} onClose={close} />}
       {overlay === 'note' && <NoteDrawer entityId={lead.id} onClose={close} />}
@@ -252,7 +252,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
           onConfirm={() => {
             deactivateLeads([lead.id])
             toast('Lead deactivated')
-            navigate('/sales/leads')
+            navigate('/crm/sales/leads')
           }}
         />
       )}
@@ -262,7 +262,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
           onStart={(unit) => {
             const b = initiateBooking(CURRENT_USER_ID, opp.id, unit)
             toast('Booking initiated')
-            navigate(`/sales/bookings/${b.id}`)
+            navigate(`/crm/sales/bookings/${b.id}`)
           }}
         />
       )}

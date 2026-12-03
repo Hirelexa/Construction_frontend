@@ -89,6 +89,11 @@ export function setLogoVersion(logoVersion: number | null): void {
   store.update((s) => (s.user ? { ...s, user: { ...s.user, logoVersion } } : s))
 }
 
+/** Update the organization display name in the active session so headers and overview sync at once. */
+export function setOrganizationName(organization: string): void {
+  store.update((s) => (s.user ? { ...s, user: { ...s.user, organization } } : s))
+}
+
 /** Call `listener` after every change of the session; returns the unsubscribe function. */
 export const subscribeSession = (listener: () => void): (() => void) => store.subscribe(listener)
 

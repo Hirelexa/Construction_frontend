@@ -77,7 +77,7 @@ export default function EmpanelmentCard({
           ))}
         </ul>
       )}
-      <Link to="/partners/commission-rules" className="text-caption font-semibold text-brand">
+      <Link to="/crm/partners/commission-rules" className="text-caption font-semibold text-brand">
         Commission rules by project
       </Link>
       {editing && projects.data && (

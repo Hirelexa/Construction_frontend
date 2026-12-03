@@ -116,7 +116,7 @@ describe('signed out', () => {
         // The dashboard is the heaviest page; give it longer than the default 1 s under load.
         await screen.findByText('Loading the dashboard…', undefined, { timeout: 10_000 }),
       ).toBeInTheDocument()
-      expect(window.location.pathname).toBe('/dashboard')
+      expect(window.location.pathname).toBe('/crm/dashboard')
 
       // The shell also asks for the project list and the bell's counts; only the login is checked here.
       expect(calls.filter((c) => c.url.endsWith('/auth/login'))).toHaveLength(1)
@@ -137,7 +137,7 @@ describe('signed out', () => {
       renderApp('/profile')
       fireEvent.click(screen.getByLabelText('Keep me signed in on this device'))
       submit('praveena@example.com', 'a good long password')
-      await screen.findByRole('navigation', { name: 'Main navigation' })
+      await screen.findByRole('heading', { name: 'Profile' })
       expect(bodyOf(calls[0])).toMatchObject({ remember_me: true })
     })
 
@@ -145,7 +145,7 @@ describe('signed out', () => {
       mockApi({ '/auth/login': { body: apiSession('secret-access-token') } })
       renderApp('/profile')
       submit('praveena@example.com', 'a good long password')
-      await screen.findByRole('navigation', { name: 'Main navigation' })
+      await screen.findByRole('heading', { name: 'Profile' })
       expect(getAccessToken()).toBe('secret-access-token')
       const stored = JSON.stringify({ ...window.localStorage, ...window.sessionStorage })
       expect(stored).not.toContain('secret-access-token')
@@ -167,7 +167,7 @@ describe('signed out', () => {
         </AppProviders>,
       )
       submit('praveena@example.com', 'a good long password')
-      await screen.findByRole('navigation', { name: 'Main navigation' })
+      await screen.findByRole('heading', { name: 'Profile' })
       expect(seen).toMatchObject({
         id: 'u1',
         roleLabel: 'Administrator',
@@ -181,7 +181,7 @@ describe('signed out', () => {
       renderApp('/overview')
       expect(window.location.pathname).toBe('/sign-in')
       submit('praveena@example.com', 'a good long password')
-      await screen.findByRole('navigation', { name: 'Main navigation' })
+      await screen.findByRole('heading', { name: 'Control center' })
       expect(window.location.pathname).toBe('/overview')
     })
 
@@ -254,7 +254,7 @@ describe('signed out', () => {
       fireEvent.click(button)
       expect(logins()).toHaveLength(1)
       gate.resolve({ body: apiSession() })
-      await screen.findByRole('navigation', { name: 'Main navigation' })
+      await screen.findByRole('heading', { name: 'Profile' })
       expect(logins()).toHaveLength(1)
     })
   })
@@ -379,7 +379,7 @@ describe('restoring a session on page load', () => {
 describe('signed in', () => {
   it('skips the sign-in page', () => {
     renderApp('/sign-in')
-    expect(window.location.pathname).toBe('/dashboard')
+    expect(window.location.pathname).toBe('/crm/dashboard')
   })
 
   it('shows the signed-in user and organization on the profile page', () => {

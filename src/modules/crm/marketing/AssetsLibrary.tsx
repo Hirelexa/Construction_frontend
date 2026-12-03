@@ -2,13 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, Eye, FileText, Image as ImageIcon, Trash2 } from 'lucide-react'
 import { Button, FilePreviewDialog, Modal, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
-import {
-  downloadAsset,
-  openAsset,
-  loadAssets,
-  removeAsset,
-  type MarketingAsset,
-} from './api'
+import { downloadAsset, openAsset, loadAssets, removeAsset, type MarketingAsset } from './api'
 
 const PAGE_SIZE = 50
 

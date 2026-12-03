@@ -58,7 +58,7 @@ export default function ScoringTab({ lead }: { lead: Lead }) {
           {canSeeScoring && (
             <>
               {' '}
-              <Link to="/campaign/scoring" className="text-brand">
+              <Link to="/crm/campaign/scoring" className="text-brand">
                 See the points
               </Link>
             </>
