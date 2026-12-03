@@ -416,19 +416,18 @@ describe('Marketing page', () => {
     expect(screen.queryByRole('button', { name: 'Add channel partner' })).not.toBeInTheDocument()
   })
 
-  it('sends the person to the Partners page to add a channel partner, only if they manage partners', async () => {
+  it('keeps partners on their own tab: no partner section or button among the channels', async () => {
     signInWith(['marketing:view', 'partners:view', 'partners:manage'])
-    mockApi(
-      routes({
-        '/partners?page=1&rows=20': { body: { items: [], total: 0 } },
-      }),
-    )
+    mockApi(routes())
     renderAt('/marketing')
     await screen.findByRole('region', { name: 'Channels' })
-    fireEvent.click(screen.getByRole('button', { name: 'Add channel partner' }))
-    // The form is not opened for them: the Add partner button is pointed out instead.
-    expect(await screen.findByText('Click here to add a partner')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Channel partners' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add channel partner' })).not.toBeInTheDocument()
+    const areas = screen.getByRole('navigation', { name: 'Marketing areas' })
+    expect(within(areas).getByRole('link', { name: 'Channel partners' })).toHaveAttribute(
+      'href',
+      '/crm/marketing/partners',
+    )
   })
 
   it('sends you to setup when the organization has no project', async () => {

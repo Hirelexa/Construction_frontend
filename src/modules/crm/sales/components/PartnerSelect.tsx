@@ -1,7 +1,7 @@
 import { FormField, Select } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
-import { listPartners, type PartnerFilter } from '../../../partners/api'
+import { listPartners, type PartnerFilter } from '../../marketing/partners/api'
 import { isLive } from '../liveLeads'
 
 const ANY: PartnerFilter = {

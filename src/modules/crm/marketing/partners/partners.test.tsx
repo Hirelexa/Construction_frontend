@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import App from '../../app/App'
-import AppProviders from '../../app/AppProviders'
-import { startSession } from '../../shared/auth/session'
-import { resetProject } from '../../shared/project/project'
-import { apiError, bodyOf, mockApi, type Call } from '../../test/mockApi'
+import App from '../../../../app/App'
+import AppProviders from '../../../../app/AppProviders'
+import { startSession } from '../../../../shared/auth/session'
+import { resetProject } from '../../../../shared/project/project'
+import { apiError, bodyOf, mockApi, type Call } from '../../../../test/mockApi'
 
 const ALL = ['dashboard:view', 'partners:view', 'partners:manage', 'partners:approve']
 
@@ -149,7 +149,7 @@ const sent = (calls: Call[], suffix: string, method = 'POST') =>
   calls.filter((c) => c.url.endsWith(suffix) && (c.init.method ?? 'GET') === method)
 
 describe('Partners navigation', () => {
-  it('adds Partners to the rail, after Marketing, for roles that can view partners', async () => {
+  it('opens Partners inside Marketing: no rail item of its own, old links redirected', async () => {
     mockApi(routes())
     renderAt('/partners')
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
@@ -157,7 +157,16 @@ describe('Partners navigation', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Dashboard', 'Marketing', 'Partners', 'Campaign', 'Sales', 'Bookings', 'Finance'])
+    ).toEqual(['Dashboard', 'Marketing', 'Campaign', 'Sales', 'Bookings', 'Finance'])
+    expect(within(nav).getByRole('link', { name: 'Marketing' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    const areas = screen.getByRole('navigation', { name: 'Marketing areas' })
+    expect(within(areas).getByRole('link', { name: 'Channel partners' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument()
   })
 

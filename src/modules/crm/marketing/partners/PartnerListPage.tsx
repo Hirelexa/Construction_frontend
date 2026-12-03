@@ -279,7 +279,7 @@ export default function PartnerListPage() {
       >
         {(close) => (
           <>
-            <MenuItem onClick={() => (close(), navigate(`/crm/partners/${row.id}`))}>
+            <MenuItem onClick={() => (close(), navigate(`/crm/marketing/partners/${row.id}`))}>
               View profile
             </MenuItem>
             {canManage && row.status !== 'terminated' && (
@@ -321,7 +321,7 @@ export default function PartnerListPage() {
       header: 'Name',
       width: 220,
       render: (r) => (
-        <Link to={`/crm/partners/${r.id}`} className="flex items-center gap-2">
+        <Link to={`/crm/marketing/partners/${r.id}`} className="flex items-center gap-2">
           <Avatar name={r.name} size={28} />
           <span className="font-semibold text-foreground-ink hover:text-brand">{r.name}</span>
         </Link>
@@ -369,7 +369,7 @@ export default function PartnerListPage() {
         subtitle="Channel partners and brokers who bring buyers. Partners belong to the organization and are empanelled per project."
         actions={
           <>
-            <Button onClick={() => navigate('/crm/partners/reports')}>
+            <Button onClick={() => navigate('/crm/marketing/partners/reports')}>
               <BarChart3 size={14} className="mr-2" /> View reports
             </Button>
             <Button disabled={downloading || total === 0} onClick={() => void download()}>
@@ -601,7 +601,7 @@ export default function PartnerListPage() {
           setAdding(false)
           setEditing(null)
           toast(editing ? `${p.code} saved` : `${p.name} added as ${p.code}`)
-          if (!editing) navigate(`/crm/partners/${p.id}`)
+          if (!editing) navigate(`/crm/marketing/partners/${p.id}`)
           else reload()
         }}
       />
