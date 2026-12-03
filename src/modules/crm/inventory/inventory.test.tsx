@@ -198,6 +198,46 @@ describe('Inventory page', () => {
     expect(bodyOf(transitions(calls)[0])).toEqual({ action: 'release', unit_ids: ['u3'] })
   })
 
+  it('opens the booking form here, on the chosen flat, instead of leaving the page', async () => {
+    signInWith(['inventory:view', 'inventory:book'])
+    const bookable = {
+      id: 'u1',
+      number: 'A-0101',
+      tower_name: 'A',
+      unit_type_name: '2 BHK',
+      floor: 1,
+      saleable_area: '1100.00',
+      carpet_area: '850.00',
+      price: '6750000.00',
+    }
+    const { calls } = mockApi(
+      routes({
+        [`${P}/booking-drafts/mine`]: { body: null },
+        [`${P}/units?status=open&q=A-0101&limit=20`]: { body: { items: [bookable] } },
+        [`${P}/units?status=open&limit=100`]: { body: { items: [] } },
+        [`${P}/leads?limit=50`]: { body: { items: [], next_cursor: null } },
+        [`${P}/bookings/terms`]: {
+          body: { terms: [], custom: false, aos_days: 15, aos_share_percent: 20 },
+        },
+      }),
+    )
+    renderAt('/inventory?unit=A-0101')
+    fireEvent.click(await screen.findByRole('button', { name: 'Book this flat' }))
+    // The form replaces the "checking for a draft" dialog once the server has answered.
+    await screen.findByRole('navigation', { name: 'Booking steps' })
+    const modal = screen.getByRole('dialog', { name: 'New booking' })
+    const picker = within(modal).getByRole('combobox', { name: 'Unit (available only)' })
+    await waitFor(() => expect(picker).toHaveValue('u1'))
+    expect(window.location.pathname).toBe('/crm/inventory')
+    expect(calls.some((c) => c.url.includes('/sales/bookings'))).toBe(false)
+  })
+
+  it('does not offer booking to a role that cannot book', async () => {
+    mockApi(routes())
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByRole('button', { name: 'Book this flat' })).toBeDisabled()
+  })
+
   it('tells the person when the server refuses, and changes nothing', async () => {
     mockApi(
       routes({

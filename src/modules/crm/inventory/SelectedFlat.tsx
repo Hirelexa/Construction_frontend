@@ -26,6 +26,8 @@ import {
 } from './api'
 import { listMedia, type Media } from './mediaApi'
 import UnitVisualsSection from './UnitVisualsSection'
+import NewBookingModal from '../owners/NewBookingModal'
+import { PERM } from '../owners/api'
 import { errorMessage } from './useInventory'
 
 const TONE: Record<UnitStatus, BadgeTone> = {
@@ -59,6 +61,11 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
   const canOpen = useCan('inventory:open')
   const canHold = useCan('inventory:hold')
   const canCancelBooking = useCan('sales:manage_bookings')
+  const mayBook = useCan(PERM.book)
+  const mayBookAlt = useCan(PERM.bookAlt)
+  const canBook = mayBook || mayBookAlt
+  // The booking form opens here, on this flat; the new booking then opens on the Bookings page.
+  const [booking, setBooking] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const [cancelProblem, setCancelProblem] = useState<string | null>(null)
@@ -212,20 +219,22 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
         drawings={drawings}
         parkingLayouts={parkingLayouts}
         otherMedia={otherMedia}
-        onBook={() => navigate(`/crm/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`)}
+        onBook={canBook ? () => setBooking(true) : undefined}
       />
 
       {/* Wraps, so a booked flat's three buttons stay inside the card. */}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
-          disabled={busy || unit.status !== 'open'}
+          disabled={busy || unit.status !== 'open' || !canBook}
           title={
-            unit.status === 'open' ? 'Proceed to book this flat' : 'Only open flats can be booked'
+            !canBook
+              ? 'You need permission to book units'
+              : unit.status === 'open'
+                ? 'Fill in the booking form for this flat'
+                : 'Only open flats can be booked'
           }
-          onClick={() =>
-            navigate(`/crm/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`)
-          }
+          onClick={() => setBooking(true)}
         >
           Book this flat
         </Button>
@@ -257,6 +266,20 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
           </Button>
         )}
       </div>
+
+      {canBook && (
+        <NewBookingModal
+          open={booking}
+          onClose={() => {
+            setBooking(false)
+            // Closing may have saved a draft, which holds the flat.
+            void reload()
+          }}
+          projectId={projectId}
+          startUnit={{ id: unit.id, number: unit.number }}
+          onCreated={(id) => navigate(`/crm/bookings?booking=${encodeURIComponent(id)}`)}
+        />
+      )}
 
       <Modal
         closeOnBackdrop={false}
