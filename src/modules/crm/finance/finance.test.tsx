@@ -551,6 +551,30 @@ describe('Finance: cash flow and profit and loss', () => {
       ...over,
     })
 
+  it('shows the figures behind a bar when the pointer is over either chart', async () => {
+    mockApi(flow())
+    renderAt('/finance/cash-flow')
+    await screen.findByText('₹5.50 Cr')
+
+    const month = screen.getByRole('img', { name: 'Monthly cash flow' }).querySelector('g')!
+    fireEvent.mouseMove(month, { clientX: 100, clientY: 60 })
+    let tip = screen.getByRole('status')
+    expect(tip).toHaveTextContent('Oct')
+    expect(tip).toHaveTextContent('Money in₹1.00 Cr')
+    expect(tip).toHaveTextContent('Money out₹1.50 Cr')
+    expect(tip).toHaveTextContent('Net−₹0.50 Cr')
+    fireEvent.mouseLeave(month.closest('svg')!.parentElement!)
+    expect(screen.queryByRole('status')).toBeNull()
+
+    const steps = screen
+      .getByRole('img', { name: 'Profit and loss waterfall' })
+      .querySelectorAll('g')
+    fireEvent.mouseMove(steps[1], { clientX: 200, clientY: 60 })
+    tip = screen.getByRole('status')
+    expect(tip).toHaveTextContent('Construction')
+    expect(tip).toHaveTextContent('Money out−₹2.50 Cr')
+  })
+
   it('shows the server figures, the three tabs, no vendor invoice and no GST filing', async () => {
     mockApi(flow())
     renderAt('/finance/cash-flow')

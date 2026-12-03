@@ -1,6 +1,15 @@
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 
-export type StatItem = readonly [label: string, value: string]
+export type KpiTone = 'brand' | 'amber' | 'slate'
+export type Kpi = {
+  key: 'projects' | 'sites' | 'users' | 'roles' | 'alerts'
+  label: string
+  /** `—` while it is unknown (not loaded, or the role may not read it). */
+  value: string
+  /** A line of real context under the figure, when the data has one. */
+  hint?: string
+  tone: KpiTone
+}
 export type ModuleStatusTag = 'Module on' | 'Module off'
 
 export type ModuleCatalogEntry = {
@@ -12,19 +21,43 @@ export type ModuleCatalogEntry = {
   rolesTo?: string
 }
 
+export type ToolGroupId = 'organization' | 'access' | 'security' | 'notifications' | 'onboarding'
+
 export type ToolDefinition = {
   name: string
   desc: string
   to: string
+  group: ToolGroupId
   permissions?: readonly string[]
 }
 
-export type AccessRow = readonly [name: string, detail: string, flags: readonly (0 | 1)[]]
-export type AttentionItem = readonly [
-  text: string,
-  value: string,
-  tone: 'danger' | 'ink' | 'warning',
+/** How the administration tools are grouped on the page, in display order. */
+export const TOOL_GROUPS: readonly { id: ToolGroupId; label: string; blurb: string }[] = [
+  { id: 'organization', label: 'Organization', blurb: 'Projects, branding and lead intake' },
+  { id: 'access', label: 'Access', blurb: 'Who can sign in and what they can do' },
+  { id: 'security', label: 'Security and audit', blurb: 'What changed, and who changed it' },
+  { id: 'notifications', label: 'Notifications', blurb: 'Alerts and follow-ups' },
+  { id: 'onboarding', label: 'Onboarding', blurb: 'Getting a project ready to run' },
 ]
+
+export type AttentionTone = 'danger' | 'ink' | 'warning'
+export type AttentionItem = {
+  key: string
+  label: string
+  /** How many things need a look. */
+  count: number
+  tone: AttentionTone
+  /** Where to go to deal with it; missing when this role has no page for it. */
+  to?: string
+}
+export type ActivityEntry = {
+  id: string
+  at: string
+  actor: string
+  category: string
+  action: string
+  detail: string
+}
 export type ActivityBar = {
   dateKey: string
   label: string
@@ -34,7 +67,15 @@ export type ActivityBar = {
 
 export type OverviewUser = { id: string; status: string }
 export type OverviewRole = { id: string; name: string; permissions: string[]; user_count?: number }
-export type OverviewAuditEntry = { id: string; created_at: string; action: string }
+export type OverviewAuditEntry = {
+  id: string
+  created_at: string
+  action: string
+  /** The server sends these with every entry; they are optional here so older callers still fit. */
+  actor_label?: string
+  category?: string
+  detail?: string
+}
 
 /** Full platform business module catalog with accurate live implemented status. */
 export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
@@ -131,47 +172,55 @@ export const PLATFORM_TOOLS: readonly ToolDefinition[] = [
     name: 'Projects & sites',
     desc: 'Add, edit, filter, and archive organization project sites',
     to: '/admin/projects',
+    group: 'organization',
     permissions: ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
   },
   {
     name: 'Roles & permissions',
     desc: 'Configure CRM scopes, custom roles, and the HRMS permission path',
     to: '/admin/site-configuration',
+    group: 'access',
     permissions: ['roles:manage'],
   },
   {
     name: 'Users & invitations',
     desc: 'Invite team members, change roles, and review active seats',
     to: '/admin/users',
+    group: 'access',
     permissions: ['users:manage', 'users:invite'],
   },
   {
     name: 'Lead sources & keys',
     desc: 'Manage marketing intake keys and lead capture channels',
     to: '/admin/sources',
+    group: 'organization',
     permissions: ['roles:manage', 'sales:sources', 'marketing:connect'],
   },
   {
     name: 'Organization branding',
     desc: 'Update the company logo displayed across the workspace header',
     to: '/admin/organization',
+    group: 'organization',
     permissions: ['roles:manage'],
   },
   {
     name: 'Audit log',
     desc: 'Review security, role, user, and workspace change history',
     to: '/admin/audit-log',
+    group: 'security',
     permissions: ['audit:view'],
   },
   {
     name: 'Notification centre',
     desc: 'View unread alerts, project updates, and clear notifications',
     to: '/notifications',
+    group: 'notifications',
   },
   {
     name: 'Onboarding setup',
     desc: 'Project readiness checklist, structure, units, and bank setup',
     to: '/setup',
+    group: 'onboarding',
   },
 ]
 
@@ -180,36 +229,6 @@ export const tools = PLATFORM_TOOLS.map((t) => [t.name, t.desc] as const)
 export const toolRoutes: Record<string, string | undefined> = Object.fromEntries(
   PLATFORM_TOOLS.map((t) => [t.name, t.to]),
 )
-
-const ACCESS_PREFIXES = [
-  'dashboard:',
-  'marketing:',
-  'sales:',
-  'inventory:',
-  'finance:',
-  'owners:',
-  'partners:',
-  'users:',
-  'roles:',
-  'audit:',
-  'hrms:',
-] as const
-
-export const accessColumns = [
-  'Dash',
-  'Mktg',
-  'Sales',
-  'Inv',
-  'Fin',
-  'Own',
-  'Partn',
-  'Users',
-  'Roles',
-  'Audit',
-  'HRMS',
-] as const
-
-export const accessColumnWidths = [48, 50, 50, 44, 42, 48, 52, 50, 50, 50, 54] as const
 
 const CRM_PERMISSION_PREFIXES = [
   'dashboard:',
@@ -239,80 +258,62 @@ export function getModuleStatusTag(
   return crmEnabled ? 'Module on' : 'Module off'
 }
 
-export function getModuleStatusNote(
-  entry: ModuleCatalogEntry,
-  tag: ModuleStatusTag,
-  projects?: readonly ProjectDetail[],
-): string {
-  if (entry.name === 'CRM') {
-    if (tag === 'Module off') return 'Module off · Not enabled for your role'
-    if (projects) {
-      const activeCount = projects.filter((p) => p.status === 'active').length
-      return `${projects.length} project(s) · ${activeCount} live site(s)`
-    }
-    return 'Active workspace module'
-  }
-  if (entry.name === 'HRMS') {
-    if (tag === 'Module off') return 'Module off · Not enabled for your role'
-    if (projects) {
-      return `${projects.length} site(s) available · Workforce module active`
-    }
-    return 'Active workspace module'
-  }
-  return 'Not enabled in this workspace'
-}
-
-export function buildLiveStats(params: {
+export function buildKpis(params: {
   projects?: readonly ProjectDetail[]
   users?: readonly OverviewUser[]
   roles?: readonly OverviewRole[]
   unreadCount?: number
-  auditTotal?: number
-}): readonly StatItem[] {
-  const { projects, users, roles, unreadCount, auditTotal } = params
+}): readonly Kpi[] {
+  const { projects, users, roles, unreadCount } = params
   const liveSites = projects?.filter((p) => p.status === 'active').length
+  const planning = projects?.filter((p) => p.status === 'planning').length
   const activeUsers = users?.filter((u) => u.status === 'active').length
-  const activityValue =
-    unreadCount !== undefined
-      ? String(unreadCount)
-      : auditTotal !== undefined
-        ? String(auditTotal)
-        : '—'
-  const activityLabel =
-    unreadCount !== undefined || auditTotal === undefined ? 'Unread alerts' : 'Audit events'
+  const invited = users?.filter((u) => u.status === 'invited').length
+  const assigned = roles?.reduce((sum, r) => sum + (r.user_count ?? 0), 0)
+  const some = (n: number | undefined) => (n === undefined ? '—' : String(n))
 
   return [
-    ['Projects', projects ? String(projects.length) : '—'],
-    ['Live sites', liveSites !== undefined ? String(liveSites) : '—'],
-    ['Active users', activeUsers !== undefined ? String(activeUsers) : '—'],
-    ['Roles', roles ? String(roles.length) : '—'],
-    [activityLabel, activityValue],
+    {
+      key: 'projects',
+      label: 'Projects',
+      value: some(projects?.length),
+      hint: planning ? `${planning} in planning` : undefined,
+      tone: 'brand',
+    },
+    {
+      key: 'sites',
+      label: 'Live sites',
+      value: some(liveSites),
+      hint: projects ? `of ${projects.length} project(s)` : undefined,
+      tone: 'brand',
+    },
+    {
+      key: 'users',
+      label: 'Active users',
+      value: some(activeUsers),
+      hint: invited ? `${invited} invited, not yet joined` : undefined,
+      tone: 'slate',
+    },
+    {
+      key: 'roles',
+      label: 'Roles',
+      value: some(roles?.length),
+      hint: assigned ? `${assigned} people assigned` : undefined,
+      tone: 'slate',
+    },
+    {
+      key: 'alerts',
+      label: 'Unread alerts',
+      value: some(unreadCount),
+      hint:
+        unreadCount === undefined
+          ? undefined
+          : unreadCount > 0
+            ? 'Waiting for you'
+            : 'All caught up',
+      tone: unreadCount ? 'amber' : 'slate',
+    },
   ]
-}
-
-function flagsForPermissions(permissions: readonly string[]): readonly (0 | 1)[] {
-  return ACCESS_PREFIXES.map((prefix) =>
-    permissions.includes('*') || permissions.some((p) => p.startsWith(prefix)) ? 1 : 0,
-  )
-}
-
-export function buildAccessRows(params: {
-  roles?: readonly OverviewRole[]
-  organization?: string
-  sessionPermissions?: readonly string[]
-}): readonly AccessRow[] {
-  const { roles, organization, sessionPermissions } = params
-  if (roles && roles.length > 0) {
-    return roles.map((role) => [
-      role.name,
-      `${role.user_count ?? 0} users`,
-      flagsForPermissions(role.permissions),
-    ])
-  }
-  if (sessionPermissions && organization) {
-    return [[organization, 'Current role', flagsForPermissions(sessionPermissions)]]
-  }
-  return []
 }
 
 export function buildAttentionItems(params: {
@@ -320,25 +321,96 @@ export function buildAttentionItems(params: {
   users?: readonly OverviewUser[]
   auditItems?: readonly OverviewAuditEntry[]
   unreadCount?: number
+  /** Which pages this role can open, so a row never links somewhere it cannot go. */
+  can?: { users?: boolean; audit?: boolean; projects?: boolean }
 }): readonly AttentionItem[] {
-  const { projects, users, auditItems, unreadCount } = params
+  const { projects, users, auditItems, unreadCount, can = {} } = params
   const items: AttentionItem[] = []
   if (unreadCount !== undefined) {
-    items.push(['Unread notifications', String(unreadCount), unreadCount > 0 ? 'warning' : 'ink'])
+    items.push({
+      key: 'unread',
+      label: 'Unread notifications',
+      count: unreadCount,
+      tone: unreadCount > 0 ? 'warning' : 'ink',
+      to: '/notifications',
+    })
   }
   if (users) {
     const invited = users.filter((u) => u.status === 'invited').length
-    items.push(['Pending user invitations', String(invited), invited > 0 ? 'warning' : 'ink'])
+    items.push({
+      key: 'invites',
+      label: 'Pending user invitations',
+      count: invited,
+      tone: invited > 0 ? 'warning' : 'ink',
+      to: can.users ? '/admin/users' : undefined,
+    })
   }
   if (projects) {
     const planning = projects.filter((p) => p.status === 'planning').length
-    items.push(['Projects in planning', String(planning), 'ink'])
+    items.push({
+      key: 'planning',
+      label: 'Projects in planning',
+      count: planning,
+      tone: 'ink',
+      to: can.projects ? '/admin/projects' : undefined,
+    })
   }
   if (auditItems) {
     const failed = auditItems.filter((e) => e.action.toLowerCase().includes('fail')).length
-    items.push(['Recent failed sign-ins', String(failed), failed > 0 ? 'danger' : 'ink'])
+    items.push({
+      key: 'failed',
+      label: 'Recent failed sign-ins',
+      count: failed,
+      tone: failed > 0 ? 'danger' : 'ink',
+      to: can.audit ? '/admin/audit-log' : undefined,
+    })
   }
   return items
+}
+
+/** The newest audit entries as a feed. The server already sends them newest first. */
+export function buildActivityFeed(
+  auditItems: readonly OverviewAuditEntry[] | undefined,
+  limit = 6,
+): ActivityEntry[] {
+  return (auditItems ?? []).slice(0, limit).map((e) => ({
+    id: e.id,
+    at: e.created_at,
+    actor: e.actor_label ?? 'Someone',
+    category: e.category ?? '',
+    action: e.action,
+    detail: e.detail ?? '',
+  }))
+}
+
+/** "Good morning" by the viewer's own clock. */
+export function greeting(now = new Date()): string {
+  const hour = now.getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
+/** A catalogue name on one line ("Dashboards and\nreports" becomes "Dashboards and reports"). */
+export const moduleLabel = (name: string): string => name.replaceAll('\n', ' ')
+
+/** A catalogue description on one line. */
+export const moduleBlurb = (desc: string): string => desc.replaceAll('\n', ' ')
+
+/**
+ * How much of the time between launch and possession has passed, 0 to 100. This is the calendar,
+ * not construction progress: the server holds no completion figure for a project.
+ */
+export function timelineProgress(
+  launch: string | null,
+  possession: string | null,
+  now = new Date(),
+): number | undefined {
+  if (!launch || !possession) return undefined
+  const from = new Date(`${launch}T00:00:00`).getTime()
+  const to = new Date(`${possession}T00:00:00`).getTime()
+  if (Number.isNaN(from) || Number.isNaN(to) || to <= from) return undefined
+  return Math.round(Math.min(1, Math.max(0, (now.getTime() - from) / (to - from))) * 100)
 }
 
 export function buildActivityBars(
