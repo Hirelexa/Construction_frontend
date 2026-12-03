@@ -53,7 +53,8 @@ function ScheduleVisitDrawer({ onClose }: { onClose: () => void }) {
   const db = useDb()
   const toast = useToast()
   const leads = useMemo(
-    () => db.leads.map((l) => ({ id: l.id, label: `${leadFullName(l)} (${l.mobile || l.leadId})` })),
+    () =>
+      db.leads.map((l) => ({ id: l.id, label: `${leadFullName(l)} (${l.mobile || l.leadId})` })),
     [db.leads],
   )
   const [leadLabel, setLeadLabel] = useState(leads[0]?.label ?? '')
@@ -174,9 +175,7 @@ export default function SiteVisitsPage() {
       })
       .filter((r) => (tab === 'all' ? true : r.status === tab))
       .filter((r) =>
-        needle
-          ? `${r.leadName} ${r.leadPhone} ${r.hostName}`.toLowerCase().includes(needle)
-          : true,
+        needle ? `${r.leadName} ${r.leadPhone} ${r.hostName}`.toLowerCase().includes(needle) : true,
       )
       .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
   }, [db.siteVisits, db.leads, db.users, tab, query])
@@ -187,7 +186,10 @@ export default function SiteVisitsPage() {
       header: 'Lead',
       render: (r) => (
         <div>
-          <Link to={`/sales/leads/${r.entityId}`} className="font-medium text-info hover:underline">
+          <Link
+            to={`/crm/sales/leads/${r.entityId}`}
+            className="font-medium text-info hover:underline"
+          >
             {r.leadName}
           </Link>
           <div className="text-caption text-foreground-muted">{r.leadPhone}</div>
@@ -226,11 +228,9 @@ export default function SiteVisitsPage() {
             options={['Completed', 'No show', 'Cancelled']}
             value=""
             onChange={(e) =>
-              void changeVisitStatus(
-                CURRENT_USER_ID,
-                r,
-                e.target.value as SiteVisitStatus,
-              ).catch((error: unknown) => toast(errorMessage(error)))
+              void changeVisitStatus(CURRENT_USER_ID, r, e.target.value as SiteVisitStatus).catch(
+                (error: unknown) => toast(errorMessage(error)),
+              )
             }
           />
         ) : (

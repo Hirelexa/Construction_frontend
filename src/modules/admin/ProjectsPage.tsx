@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FolderPlus } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -35,9 +35,21 @@ const STATUS: Record<ProjectStatus, { label: string; tone: BadgeTone }> = {
 
 const day = (iso: string | null) => (iso ? fmtDayYear(iso) : '—')
 
+type StatusFilter = 'all' | 'active' | 'inactive'
+
 export default function ProjectsPage() {
   const toast = useToast()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawStatus = searchParams.get('status')
+  const statusFilter: StatusFilter =
+    rawStatus === 'active' || rawStatus === 'inactive' ? rawStatus : 'all'
+  const setStatusFilter = (next: StatusFilter) => {
+    const params = new URLSearchParams(searchParams)
+    if (next === 'all') params.delete('status')
+    else params.set('status', next)
+    setSearchParams(params, { replace: true })
+  }
   const canManage = useCan('roles:manage')
   const [version, setVersion] = useState(0)
   const loaded = useAsync(`projects:${version}`, loadAllProjects)
@@ -49,8 +61,17 @@ export default function ProjectsPage() {
   const [added, setAdded] = useState<ProjectDetail | null>(null)
 
   const all = loaded.data ?? []
-  const visible = showArchived ? all : all.filter((p) => p.status !== 'archived')
-  const hiddenCount = all.length - all.filter((p) => p.status !== 'archived').length
+  const nonArchived = all.filter((p) => p.status !== 'archived')
+  const base = showArchived ? all : nonArchived
+  const activeCount = base.filter((p) => p.status === 'active').length
+  const inactiveCount = base.filter((p) => p.status !== 'active').length
+  const visible =
+    statusFilter === 'active'
+      ? base.filter((p) => p.status === 'active')
+      : statusFilter === 'inactive'
+        ? base.filter((p) => p.status !== 'active')
+        : base
+  const hiddenCount = all.length - nonArchived.length
 
   /** Reload this page's list and the project switcher after a change. */
   const refresh = async () => {
@@ -91,7 +112,7 @@ export default function ProjectsPage() {
 
   const openAdded = (project: ProjectDetail) => {
     setProject(project.id)
-    navigate('/dashboard')
+    navigate('/crm/dashboard')
   }
 
   return (
@@ -130,12 +151,34 @@ export default function ProjectsPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Checkbox
-          label="Show archived"
-          checked={showArchived}
-          onChange={(e) => setShowArchived(e.target.checked)}
-        />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div role="tablist" aria-label="Project status filter" className="flex flex-wrap gap-2">
+            {(
+              [
+                ['all', `All (${base.length})`],
+                ['active', `Active (${activeCount})`],
+                ['inactive', `Inactive (${inactiveCount})`],
+              ] as const
+            ).map(([id, label]) => (
+              <Button
+                key={id}
+                size="sm"
+                role="tab"
+                aria-selected={statusFilter === id}
+                variant={statusFilter === id ? 'primary' : 'outline'}
+                onClick={() => setStatusFilter(id)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <Checkbox
+            label="Show archived"
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+          />
+        </div>
         {loaded.data && (
           <p className="text-caption text-foreground-muted">
             {visible.length} {visible.length === 1 ? 'project' : 'projects'}
@@ -153,11 +196,21 @@ export default function ProjectsPage() {
       ) : visible.length === 0 ? (
         <EmptyState
           icon={<FolderPlus size={28} />}
-          title={all.length === 0 ? 'No projects yet' : 'No active projects'}
+          title={
+            all.length === 0
+              ? 'No projects yet'
+              : base.length === 0
+                ? 'No active projects'
+                : statusFilter === 'active'
+                  ? 'No active projects'
+                  : 'No inactive projects'
+          }
           description={
             all.length === 0
               ? 'Add your first project to start setting it up.'
-              : 'All projects are archived. Show archived projects to restore one.'
+              : base.length === 0
+                ? 'All projects are archived. Show archived projects to restore one.'
+                : 'No projects match this status filter.'
           }
           action={
             canManage && all.length === 0 ? (

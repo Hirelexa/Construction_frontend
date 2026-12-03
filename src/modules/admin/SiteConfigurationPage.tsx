@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Copy, Lock, Plus, Trash2 } from 'lucide-react'
 import {
   Badge,
@@ -9,12 +10,14 @@ import {
   Modal,
   PageHeader,
   Select,
+  Text,
   Textarea,
   useToast,
 } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import {
   ALL_KEYS,
+  MODULE_GROUPS,
   MODULES,
   countGranted,
   grantsFrom,
@@ -23,6 +26,7 @@ import {
   saveSiteConfig,
   siteConfig,
   type ModuleDef,
+  type ModuleGroup,
   type Role,
   type SiteConfig,
 } from './config'
@@ -168,6 +172,16 @@ function PermissionCard({
 
 export default function SiteConfigurationPage() {
   const toast = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawGroup = searchParams.get('group')
+  const group: 'all' | ModuleGroup =
+    rawGroup === 'crm' || rawGroup === 'hrms' || rawGroup === 'platform' ? rawGroup : 'all'
+  const setGroup = (next: 'all' | ModuleGroup) => {
+    const params = new URLSearchParams(searchParams)
+    if (next === 'all') params.delete('group')
+    else params.set('group', next)
+    setSearchParams(params, { replace: true })
+  }
   const saved = siteConfig.use()
   // Edits are kept apart from what the server holds, so a reload or a save shows the real state.
   const [edits, setEdits] = useState<SiteConfig | null>(null)
@@ -192,6 +206,11 @@ export default function SiteConfigurationPage() {
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved])
   const role = draft.roles.find((r) => r.id === roleId) ?? draft.roles[0]
+
+  const visibleModules = useMemo(
+    () => (group === 'all' ? MODULES : MODULES.filter((m) => m.group === group)),
+    [group],
+  )
 
   const patchRole = (id: string, fn: (r: Role) => Role) =>
     setDraft((d) => ({ ...d, roles: d.roles.map((r) => (r.id === id ? fn(r) : r)) }))
@@ -306,17 +325,66 @@ export default function SiteConfigurationPage() {
               </div>
             </Card>
 
-            <div className="grid gap-4 xl:grid-cols-2">
-              {MODULES.map((m) => (
-                <PermissionCard
-                  key={m.id}
-                  module={m}
-                  role={role}
-                  onToggle={toggle}
-                  onToggleAll={toggleAll}
-                />
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                role="tablist"
+                aria-label="Module permission groups"
+                className="flex flex-wrap gap-2"
+              >
+                {MODULE_GROUPS.map((item) => (
+                  <Button
+                    key={item.id}
+                    size="sm"
+                    role="tab"
+                    aria-selected={group === item.id}
+                    variant={group === item.id ? 'primary' : 'outline'}
+                    onClick={() => setGroup(item.id)}
+                  >
+                    {item.label}
+                  </Button>
+                ))}
+              </div>
+              <Text variant="caption">
+                {visibleModules.length} {visibleModules.length === 1 ? 'module' : 'modules'} shown
+              </Text>
             </div>
+
+            {visibleModules.length === 0 ? (
+              <Card className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Text variant="cardTitle">HRMS permissions path is ready</Text>
+                  <Badge tone="info">Configuration path active</Badge>
+                </div>
+                <Text variant="body">
+                  Role scopes for HRMS (employees, departments, recruitment, attendance QR &amp;
+                  GPS, biometrics, leave, shifts &amp; rosters, timesheets, contract labour, safety
+                  &amp; compliance, and payroll) will appear here once backend HRMS permissions are
+                  enabled.
+                </Text>
+                <div className="flex flex-wrap gap-2">
+                  <Link to="/hrms">
+                    <Button size="sm" variant="primary">
+                      Open HRMS workspace
+                    </Button>
+                  </Link>
+                  <Button size="sm" onClick={() => setGroup('crm')}>
+                    View CRM permissions
+                  </Button>
+                </div>
+              </Card>
+            ) : (
+              <div className="grid gap-4 xl:grid-cols-2">
+                {visibleModules.map((m) => (
+                  <PermissionCard
+                    key={m.id}
+                    module={m}
+                    role={role}
+                    onToggle={toggle}
+                    onToggleAll={toggleAll}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

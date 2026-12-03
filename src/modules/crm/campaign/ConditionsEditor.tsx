@@ -225,9 +225,7 @@ export default function ConditionsEditor({
       <ChipGroup
         label="Combine lists"
         options={lookups.lists}
-        value={
-          rules.in_lists?.length ? rules.in_lists : rules.list_id ? [rules.list_id] : []
-        }
+        value={rules.in_lists?.length ? rules.in_lists : rules.list_id ? [rules.list_id] : []}
         onChange={(v) => set({ in_lists: v, list_id: undefined })}
         empty="No lists to choose from."
       />
@@ -384,9 +382,7 @@ function LabelsField({
   }
   const allChoices = labelChoices(inUse, value)
   const shownChoices = typed
-    ? allChoices.filter(
-        (l) => value.includes(l) || l.toLowerCase().includes(typed.toLowerCase()),
-      )
+    ? allChoices.filter((l) => value.includes(l) || l.toLowerCase().includes(typed.toLowerCase()))
     : allChoices
   return (
     <div className="flex flex-col gap-2">

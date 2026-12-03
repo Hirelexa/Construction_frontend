@@ -322,7 +322,7 @@ export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<Le
       render: (r) => (
         <NameCell
           name={r.name}
-          to={`/sales/leads/${r.id}`}
+          to={`/crm/sales/leads/${r.id}`}
           favourite={r.isFavourite}
           onCall={() => onCall(r.id)}
           onFavourite={() => toggleFavourite(r.id)}
@@ -335,7 +335,7 @@ export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<Le
       visible: true,
       render: (r) =>
         r.partnerId ? (
-          <Link to={`/partners/${r.partnerId}`} className="text-info">
+          <Link to={`/crm/partners/${r.partnerId}`} className="text-info">
             {r.partnerName || 'View partner'}
           </Link>
         ) : (
@@ -376,12 +376,12 @@ export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<Le
     col('notes', 'Notes', (r) => String(r.notesCount), {
       visible: true,
       width: 80,
-      render: (r) => <CountLink n={r.notesCount} to={`/sales/leads/${r.id}?tab=notes`} />,
+      render: (r) => <CountLink n={r.notesCount} to={`/crm/sales/leads/${r.id}?tab=notes`} />,
     }),
     col('calls', 'Call Log', (r) => String(r.callCount), {
       visible: true,
       width: 80,
-      render: (r) => <CountLink n={r.callCount} to={`/sales/leads/${r.id}?tab=calls`} />,
+      render: (r) => <CountLink n={r.callCount} to={`/crm/sales/leads/${r.id}?tab=calls`} />,
     }),
     col('createdBy', 'Created By', (r) => r.createdByName, { visible: true }),
     col('createdAt', 'Created Date', (r) => fmtDate(r.createdAt), { visible: true }),
@@ -400,11 +400,7 @@ export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<Le
       width: 240,
       render: (r) => {
         const text = outreachSummary(r)
-        return text ? (
-          <span className="text-caption text-foreground-ink">{text}</span>
-        ) : (
-          orDash('')
-        )
+        return text ? <span className="text-caption text-foreground-ink">{text}</span> : orDash('')
       },
     }),
     col('description', 'Description', (r) => r.description, { visible: true }),
@@ -413,7 +409,7 @@ export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<Le
       width: 200,
       render: (r) =>
         r.latestCall ? (
-          <Link to={`/sales/leads/${r.id}?tab=calls`} className="text-info">
+          <Link to={`/crm/sales/leads/${r.id}?tab=calls`} className="text-info">
             {r.latestCall}
           </Link>
         ) : (

@@ -9,8 +9,9 @@ import PartnerListPage from './PartnerListPage'
 import PartnersReportPage from './PartnersReportPage'
 
 const SECTIONS = [
-  ['Partner list', '/partners', true],
-  ['Commission rules', '/partners/commission-rules', false],
+  ['Partner list', '/crm/partners', true],
+  ['Commission rules', '/crm/partners/commission-rules', false],
+  ['Reports', '/crm/partners/reports', false],
 ] as const
 
 /** Partners routes, mounted at /partners/* by the app. Partners belong to the organization. */
@@ -51,7 +52,7 @@ export default function PartnersModule() {
         <Route path="commission-rules" element={<CommissionRulesPage />} />
         <Route path="reports" element={<PartnersReportPage />} />
         <Route path=":partnerId" element={<PartnerDetailPage />} />
-        <Route path="*" element={<Navigate to="/partners" replace />} />
+        <Route path="*" element={<Navigate to="/crm/partners" replace />} />
       </Routes>
     </div>
   )

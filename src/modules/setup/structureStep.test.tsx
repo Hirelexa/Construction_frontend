@@ -299,7 +299,10 @@ describe('Towers and flats step: what is already there', () => {
     expect(screen.getByText('Tower A · 10 floors')).toBeInTheDocument()
     expect(screen.getByText('Tower B · 1 floor')).toBeInTheDocument()
     expect(screen.getByText(/You can add more towers below/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Inventory' })).toHaveAttribute('href', '/inventory')
+    expect(screen.getByRole('link', { name: 'Inventory' })).toHaveAttribute(
+      'href',
+      '/crm/inventory',
+    )
     expect(within(tower(1)).getByLabelText('Tower name')).toHaveValue('C')
   })
 

@@ -46,7 +46,10 @@ export default function PartnerLeads({ partnerId }: { partnerId: string }) {
             {leads.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-2 py-2">
                 <div className="min-w-0">
-                  <Link to={`/sales/leads/${l.id}`} className="block truncate text-body text-info">
+                  <Link
+                    to={`/crm/sales/leads/${l.id}`}
+                    className="block truncate text-body text-info"
+                  >
                     {l.firstName} {l.lastName}
                   </Link>
                   <span className="text-caption text-foreground-muted">

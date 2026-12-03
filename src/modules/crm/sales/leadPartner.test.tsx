@@ -125,7 +125,7 @@ describe('the channel partner of a lead', () => {
     expect(await screen.findByText('Nia Rao')).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /Channel Partner/ })).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'Ravi Kumar' })
-    expect(link).toHaveAttribute('href', `/partners/${PARTNER}`)
+    expect(link).toHaveAttribute('href', `/crm/partners/${PARTNER}`)
 
     fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Channel Partner' }))
@@ -216,7 +216,7 @@ describe('the channel partner of a lead', () => {
       'div',
     )!.parentElement!
     const row = await within(card).findByRole('link', { name: 'Asha Rao' })
-    expect(row).toHaveAttribute('href', `/sales/leads/${BROUGHT}`)
+    expect(row).toHaveAttribute('href', `/crm/sales/leads/${BROUGHT}`)
     expect(within(card).getByText('LD-000001', { exact: false })).toBeInTheDocument()
   })
 })

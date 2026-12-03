@@ -1,9 +1,18 @@
 import { useState } from 'react'
 import { ImageIcon, Trash2 } from 'lucide-react'
-import { Button, Card, FileDrop, Modal, PageHeader, useToast } from '@shared/components'
+import {
+  Button,
+  Card,
+  FileDrop,
+  FormField,
+  Input,
+  Modal,
+  PageHeader,
+  useToast,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { authedFetch } from '@shared/auth/authedFetch'
-import { setLogoVersion, useSession } from '@shared/auth/session'
+import { setLogoVersion, setOrganizationName, useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
 import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
 import { PRODUCT_NAME } from '@shared/layout/BrandMark'
@@ -41,6 +50,32 @@ export default function CompanyPage() {
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
+  const [nameDraft, setNameDraft] = useState<string | null>(null)
+  const [nameBusy, setNameBusy] = useState(false)
+  const [nameError, setNameError] = useState<string>()
+
+  const orgName = nameDraft ?? organization
+  const trimmedName = orgName.trim()
+  const nameChanged = trimmedName.length > 0 && trimmedName !== organization
+
+  const saveName = async () => {
+    if (!nameChanged) return
+    setNameBusy(true)
+    setNameError(undefined)
+    try {
+      const updated = await authedFetch<{ name: string }>('/organization', {
+        method: 'PATCH',
+        body: { name: trimmedName },
+      })
+      setOrganizationName(updated.name)
+      setNameDraft(null)
+      toast('Organization name updated')
+    } catch (e) {
+      setNameError(errorMessage(e))
+    } finally {
+      setNameBusy(false)
+    }
+  }
 
   const choose = (files: File[]) => {
     const next = files[0]
@@ -96,10 +131,38 @@ export default function CompanyPage() {
       <PageHeader
         eyebrow="Admin"
         title="Organization"
-        subtitle="The logo of your organization. Everyone in it sees the logo at the top left of every screen."
+        subtitle="Your organization details and logo. Everyone in it sees the logo at the top left of every screen."
       />
 
       <Card className="flex flex-col gap-5">
+        <div className="max-w-[360px] space-y-2">
+          <h2 className="text-subheading">Organization name</h2>
+          {canManage ? (
+            <>
+              <FormField label="Display name" error={nameError}>
+                <Input
+                  aria-label="Organization name"
+                  value={orgName}
+                  maxLength={200}
+                  onChange={(e) => {
+                    setNameDraft(e.target.value)
+                    setNameError(undefined)
+                  }}
+                />
+              </FormField>
+              <Button
+                variant="primary"
+                disabled={!nameChanged || nameBusy}
+                onClick={() => void saveName()}
+              >
+                {nameBusy ? 'Saving…' : 'Save name'}
+              </Button>
+            </>
+          ) : (
+            <p className="text-body font-medium text-foreground-ink">{organization || '—'}</p>
+          )}
+        </div>
+
         <div>
           <h2 className="text-subheading">Logo</h2>
           <div

@@ -521,7 +521,7 @@ function TriggerEditor({
         (choices.ready && choices.segments.length === 0 && !t.segmentId ? (
           <p className="text-caption text-foreground-muted">
             No segments yet.{' '}
-            <Link to="/campaign/segments" className="text-brand hover:underline">
+            <Link to="/crm/campaign/segments" className="text-brand hover:underline">
               Create one
             </Link>
             .
@@ -634,7 +634,7 @@ function ActionEditor({
           {choices.ready && templates.length === 0 && !a.templateId ? (
             <p className="text-caption text-foreground-muted">
               No {outreachChannelLabel(a.channel)} templates yet.{' '}
-              <Link to="/campaign/templates" className="text-brand hover:underline">
+              <Link to="/crm/campaign/templates" className="text-brand hover:underline">
                 Write one
               </Link>
               .
@@ -705,7 +705,7 @@ function ActionEditor({
         (choices.ready && choices.lists.length === 0 && !a.listId ? (
           <p className="text-caption text-foreground-muted">
             No lists yet.{' '}
-            <Link to="/campaign/lists" className="text-brand hover:underline">
+            <Link to="/crm/campaign/lists" className="text-brand hover:underline">
               Create one
             </Link>
             .
