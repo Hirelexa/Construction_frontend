@@ -447,11 +447,13 @@ describe('HRMS dashboard', () => {
       within(screen.getByLabelText('Recent joiners')).getByText('Meera Nair'),
     ).toBeInTheDocument()
     expect(
-      within(screen.getByLabelText('Coming next')).getByText('Payroll & performance'),
-    ).toBeInTheDocument()
+      within(screen.getByLabelText('Workforce operations')).getByRole('link', {
+        name: /Payroll & performance/,
+      }),
+    ).toHaveAttribute('href', '/hrms/payroll')
   })
 
-  it('says so when nothing needs attention', async () => {
+  it('says so when nothing needs attention or no employees have joined yet', async () => {
     mockApi(
       routes({
         '/hrms/dashboard': {
@@ -461,12 +463,16 @@ describe('HRMS dashboard', () => {
             devices_offline: 0,
             employees_without_login: 0,
             open_vacancies: 0,
+            by_department: [],
+            recent_hires: [],
           },
         },
       }),
     )
     renderAt('/hrms/dashboard')
     expect(await screen.findByText('Nothing needs attention.')).toBeInTheDocument()
+    expect(screen.getByText('No one has joined yet.')).toBeInTheDocument()
+    expect(screen.getByText('No employees yet.')).toBeInTheDocument()
   })
 
   it('shows the server message when the figures cannot be loaded', async () => {

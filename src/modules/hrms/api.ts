@@ -427,6 +427,7 @@ export type HrmsDashboard = {
   by_type: CountBy[]
   attendance: DailySummary
   attendance_trend: { date: string; present: number }[]
+  attendance_trend_detail?: { date: string; present: number; absent: number; on_leave: number }[]
   open_positions: number
   open_vacancies: number
   in_pipeline: number
@@ -435,6 +436,10 @@ export type HrmsDashboard = {
   devices_offline: number
   enrolled: number
   employees_without_login: number
+  on_leave_today?: number
+  site_workforce?: number
+  attendance_exceptions?: number
+  project_workforce?: CountBy[]
   recent_hires: {
     id: string
     employee_code: string
