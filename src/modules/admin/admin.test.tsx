@@ -487,10 +487,8 @@ describe('access to the portal', () => {
     expect(screen.queryByRole('heading', { name: 'Audit log' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'HRMS' }))
-    expect(screen.getByText('HRMS permissions path is ready')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open HRMS workspace' })).toHaveAttribute(
-      'href',
-      '/hrms',
-    )
+    expect(screen.getByRole('heading', { name: 'HRMS operations' })).toBeInTheDocument()
+    expect(screen.getByText('Manage contract labour')).toBeInTheDocument()
+    expect(screen.getByText('Manage safety & compliance')).toBeInTheDocument()
   })
 })

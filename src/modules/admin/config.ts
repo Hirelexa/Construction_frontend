@@ -174,6 +174,44 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   {
+    id: 'hrms',
+    label: 'HRMS operations',
+    summary: 'Contract labour, muster rolls, permits and safety compliance',
+    group: 'hrms',
+    permissions: [
+      {
+        id: 'view',
+        label: 'View HRMS',
+        hint: 'Overview, contractors, muster rolls and safety logs',
+      },
+      {
+        id: 'labour',
+        label: 'Manage contract labour',
+        hint: 'Add contractors, site deployments and daily muster rolls',
+      },
+      {
+        id: 'safety',
+        label: 'Manage safety & compliance',
+        hint: 'Issue work permits, toolbox talks and resolve safety incidents',
+      },
+      {
+        id: 'shifts',
+        label: 'Manage shifts, rosters & timesheets',
+        hint: 'Define shifts, assign site rosters and approve timesheets',
+      },
+      {
+        id: 'leave',
+        label: 'Manage leave',
+        hint: 'Configure leave policies and approve or reject leave requests',
+      },
+      {
+        id: 'payroll',
+        label: 'Manage payroll & performance',
+        hint: 'Set salary structures, run monthly payroll and complete appraisals',
+      },
+    ],
+  },
+  {
     id: 'users',
     label: 'Users',
     summary: 'People and invitations',
