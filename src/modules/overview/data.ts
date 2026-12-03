@@ -49,7 +49,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
   {
     name: 'HRMS',
     desc: 'Attendance, labour contractors, payroll,\nleave, documents',
-    implemented: false,
+    implemented: true,
     configurable: true,
     to: '/hrms',
     rolesTo: '/admin/site-configuration?group=hrms',
@@ -227,6 +227,10 @@ export function hasCrmPermissions(permissions: readonly string[]): boolean {
   )
 }
 
+export function hasHrmsPermissions(permissions: readonly string[]): boolean {
+  return permissions.some((p) => p === '*' || p.startsWith('hrms:'))
+}
+
 export function getModuleStatusTag(
   entry: ModuleCatalogEntry,
   crmEnabled: boolean,
@@ -249,10 +253,11 @@ export function getModuleStatusNote(
     return 'Active workspace module'
   }
   if (entry.name === 'HRMS') {
+    if (tag === 'Module off') return 'Module off · Not enabled for your role'
     if (projects) {
-      return `${projects.length} site(s) available · Configuration ready`
+      return `${projects.length} site(s) available · Workforce module active`
     }
-    return 'Configuration path ready · Not active yet'
+    return 'Active workspace module'
   }
   return 'Not enabled in this workspace'
 }

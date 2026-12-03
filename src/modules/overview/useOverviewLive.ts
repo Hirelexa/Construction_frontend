@@ -7,6 +7,7 @@ import { useProject } from '@shared/project/project'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
 import {
   hasCrmPermissions,
+  hasHrmsPermissions,
   type OverviewAuditEntry,
   type OverviewRole,
   type OverviewUser,
@@ -90,6 +91,12 @@ export function useOverviewLive() {
     return Boolean(live.roles?.some((r) => hasCrmPermissions(r.permissions)))
   }, [session, perms, live.roles])
 
+  const hrmsEnabled = useMemo(() => {
+    if (!session) return false
+    if (hasHrmsPermissions(perms)) return true
+    return Boolean(live.roles?.some((r) => hasHrmsPermissions(r.permissions)))
+  }, [session, perms, live.roles])
+
   return {
     session,
     perms,
@@ -98,6 +105,7 @@ export function useOverviewLive() {
     canReadRoles,
     canViewAudit,
     crmEnabled,
+    hrmsEnabled,
     live,
   }
 }

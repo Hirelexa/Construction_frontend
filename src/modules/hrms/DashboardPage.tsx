@@ -8,7 +8,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
-import { Badge, Card, PageHeader, StatTile, StackedBar, Text } from '@shared/components'
+import { Badge, Button, Card, PageHeader, StatTile, StackedBar, Text } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { fmtDay, fmtDayYear, pct } from '@shared/utils/format'
@@ -76,6 +76,11 @@ function Dashboard() {
         eyebrow="Workforce & site operations"
         title="HRMS dashboard"
         subtitle="Headcount, today's attendance, hiring and devices at a glance."
+        actions={
+          <Link to="/hrms/overview">
+            <Button>HRMS setup &amp; roadmap</Button>
+          </Link>
+        }
         kpis={[
           { label: 'Headcount', value: String(d.headcount), note: `${d.on_notice} on notice` },
           {

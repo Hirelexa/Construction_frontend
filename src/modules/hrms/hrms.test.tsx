@@ -142,9 +142,86 @@ const tile = (group: HTMLElement, label: string) =>
   within(group).getByText(label).nextElementSibling
 
 describe('HRMS shell', () => {
-  it('keeps the overview page, with the six built areas linked and the rest planned', async () => {
-    mockApi(routes())
+  it('opens on the dashboard, as CRM does', async () => {
+    mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms')
+    expect(await screen.findByRole('heading', { name: 'HRMS dashboard' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/hrms/dashboard')
+  })
+
+  it('shows all twelve sections in the top bar, with the open one marked and no project switcher', async () => {
+    mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
+    renderAt('/hrms/dashboard')
+    await screen.findByRole('heading', { name: 'HRMS dashboard' })
+    const bar = screen.getByRole('navigation', { name: 'HRMS navigation' })
+    expect(
+      within(bar)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual([
+      'Dashboard',
+      'Employees',
+      'Departments',
+      'Recruitment',
+      'Attendance',
+      'Biometrics',
+      'Leave',
+      'Shifts & rosters',
+      'Timesheets',
+      'Contract labour',
+      'Safety & compliance',
+      'Payroll & performance',
+    ])
+    expect(within(bar).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(within(bar).getByRole('link', { name: 'Employees' })).not.toHaveAttribute('aria-current')
+    expect(screen.queryByRole('button', { name: 'Project switcher' })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'HRMS sections' })).toBeNull()
+  })
+
+  it('moves between the sections from the top bar', async () => {
+    mockApi(
+      routes({
+        '/hrms/dashboard': { body: DASHBOARD },
+        '/hrms/employees?limit=20&offset=0': { body: EMPLOYEES },
+      }),
+    )
+    renderAt('/hrms/dashboard')
+    await screen.findByRole('heading', { name: 'HRMS dashboard' })
+    const bar = screen.getByRole('navigation', { name: 'HRMS navigation' })
+    fireEvent.click(within(bar).getByRole('link', { name: 'Employees' }))
+    expect(await screen.findByRole('heading', { name: 'Employees' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/hrms/employees')
+    expect(within(bar).getByRole('link', { name: 'Employees' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('offers only the sections the role may open', async () => {
+    signInWith([])
+    mockApi(
+      routes({
+        '/hrms/attendance/me': {
+          body: { employee_id: null, employee_name: null, open_record: null, recent: [] },
+        },
+      }),
+    )
+    renderAt('/hrms/attendance')
+    const bar = await screen.findByRole('navigation', { name: 'HRMS navigation' })
+    expect(
+      within(bar)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Attendance'])
+  })
+
+  it('keeps the overview page at /hrms/overview, with the six built areas linked and the rest planned', async () => {
+    mockApi(routes())
+    renderAt('/hrms/overview')
     expect(await screen.findByRole('heading', { name: 'HRMS' })).toBeInTheDocument()
     expect(screen.getByText('Planned HRMS capabilities')).toBeInTheDocument()
     const built: [string, string][] = [
@@ -163,13 +240,62 @@ describe('HRMS shell', () => {
     expect(screen.queryByRole('link', { name: 'Open Leave' })).toBeNull()
   })
 
-  it('opens a built area from its card, with no tab bar and a way back', async () => {
+  it('links the dashboard to the overview, and a card to its page', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
-    renderAt('/hrms')
+    renderAt('/hrms/dashboard')
+    fireEvent.click(await screen.findByRole('link', { name: 'HRMS setup & roadmap' }))
     fireEvent.click(await screen.findByRole('link', { name: 'Open HRMS dashboard' }))
     expect(await screen.findByRole('heading', { name: 'HRMS dashboard' })).toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: 'HRMS sections' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'HRMS overview' })).toHaveAttribute('href', '/hrms')
+    expect(window.location.pathname).toBe('/hrms/dashboard')
+  })
+
+  it('opens an area that is still being built at its own address, with the bar in place', async () => {
+    mockApi(routes())
+    renderAt('/hrms/payroll')
+    expect(
+      await screen.findByRole('heading', { name: 'Payroll & performance' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Payroll & performance is being built')).toBeInTheDocument()
+    const bar = screen.getByRole('navigation', { name: 'HRMS navigation' })
+    expect(within(bar).getByRole('link', { name: 'Payroll & performance' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(
+      screen.getByRole('link', { name: 'See what is live and what is planned' }),
+    ).toHaveAttribute('href', '/hrms/overview')
+  })
+
+  it('opens each planned area from the top bar', async () => {
+    mockApi(routes())
+    for (const [path, title] of [
+      ['leave', 'Leave'],
+      ['shifts', 'Shifts & rosters'],
+      ['timesheets', 'Timesheets'],
+      ['contract-labour', 'Contract labour'],
+      ['safety', 'Safety & compliance'],
+    ]) {
+      const view = renderAt(`/hrms/${path}`)
+      expect(await screen.findByText(`${title} is being built`)).toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
+  it('gives the QR scan page no section bar', async () => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: () => undefined },
+    })
+    mockApi(
+      routes({
+        '/hrms/attendance/me': {
+          body: { employee_id: 'e1', employee_name: 'Asha Rao', open_record: null, recent: [] },
+        },
+      }),
+    )
+    renderAt('/hrms/scan/token-token-token-token-1')
+    expect(await screen.findByRole('button', { name: 'Check in now' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'HRMS navigation' })).toBeNull()
   })
 
   it('asks for access instead of loading a page the role cannot see', async () => {
@@ -295,7 +421,7 @@ describe('HRMS employees', () => {
     for (const name of ['All (2)', 'Active (1)', 'On notice (1)', 'Left (0)']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
     }
-    expect(screen.getByText('On notice')).toBeInTheDocument()
+    expect(screen.getAllByText('On notice').length).toBeGreaterThan(0) // the badge and the tile
   })
 
   it('asks the server to filter, rather than filtering what it has', async () => {
@@ -384,13 +510,13 @@ describe('HRMS employees', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add employee/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Add employee' })
     fireEvent.change(within(dialog).getByLabelText(/Full name/), { target: { value: 'Meera' } })
-    fireEvent.change(within(dialog).getByLabelText('Phone'), { target: { value: 'abc' } })
+    fireEvent.change(within(dialog).getByLabelText(/^Phone/), { target: { value: 'abc' } })
     expect(within(dialog).getByText('Use digits, +, - and spaces')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
-    fireEvent.change(within(dialog).getByLabelText('Phone'), {
+    fireEvent.change(within(dialog).getByLabelText(/^Phone/), {
       target: { value: '+91 99999 11111' },
     })
-    fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 'nope' } })
+    fireEvent.change(within(dialog).getByLabelText(/^Email/), { target: { value: 'nope' } })
     expect(within(dialog).getByText('Not a valid email')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
   })
@@ -448,11 +574,9 @@ describe('HRMS departments', () => {
     mockApi(routes())
     renderAt('/hrms/departments')
     expect(await screen.findByText('Engineering')).toBeInTheDocument()
-    expect(
-      screen.getByText('ENG · Top level'.replace(' · Top level', ''), { exact: false }),
-    ).toBeInTheDocument()
+    expect(screen.getByText('ENG')).toBeInTheDocument() // its code, under the name
     expect(screen.getAllByText('Asha Rao').length).toBeGreaterThan(0)
-    expect(screen.getByText('7')).toBeInTheDocument()
+    expect(screen.getAllByText('7').length).toBeGreaterThan(0) // the people column and the header
   })
 
   it('adds a department and keeps what the server says when the name is taken', async () => {

@@ -6,7 +6,7 @@ import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
-import { railItems } from './navigation'
+import { hrmsItems, railItems } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
 import NavIcon3D from './NavIcon3D'
 import Notifications from './Notifications'
@@ -28,6 +28,8 @@ function useLoadProjects(): void {
 export default function ProjectShell({ children }: PropsWithChildren) {
   const { pathname } = useLocation()
   const inCrm = pathname.startsWith('/crm')
+  // The page a site's QR code opens is a single button, so it gets no section bar.
+  const inHrms = pathname.startsWith('/hrms') && !pathname.startsWith('/hrms/scan')
   const project = useProject()
   const projects = useProjects()
   // Nothing to name yet: the server's list has not arrived and no project was remembered.
@@ -35,7 +37,8 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
   const held = useSession()?.permissions
-  const rail = railItems.filter((i) => !i.permission || held?.includes(i.permission))
+  const allowed = (i: { permission?: string }) => !i.permission || held?.includes(i.permission)
+  const rail = (inHrms ? hrmsItems : railItems).filter(allowed)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -111,11 +114,11 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             )}
           </div>
 
-          {inCrm ? (
+          {inCrm || inHrms ? (
             /* Its own row under the bar at every width, so no item ever hides behind the project
                switcher or the search button. Centred while it fits; scrolls sideways when it does not. */
             <nav
-              aria-label="Main navigation"
+              aria-label={inHrms ? 'HRMS navigation' : 'Main navigation'}
               className="no-scroll order-last col-span-3 -mx-4 min-w-0 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:order-none lg:col-span-1 lg:mx-0 lg:max-w-full lg:justify-self-center lg:px-0"
             >
               <div className="mx-auto flex w-max gap-1 rounded-full bg-white/75 p-1 shadow-[0_4px_16px_-8px_rgb(16_40_34/0.25)] ring-1 ring-line">
