@@ -163,17 +163,12 @@ describe('HRMS shell', () => {
     expect(screen.queryByRole('link', { name: 'Open Leave' })).toBeNull()
   })
 
-  it('opens a built area from its card, with the six sections and a way back', async () => {
+  it('opens a built area from its card, with no tab bar and a way back', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms')
     fireEvent.click(await screen.findByRole('link', { name: 'Open HRMS dashboard' }))
     expect(await screen.findByRole('heading', { name: 'HRMS dashboard' })).toBeInTheDocument()
-    const tabs = screen.getByRole('navigation', { name: 'HRMS sections' })
-    expect(
-      within(tabs)
-        .getAllByRole('link')
-        .map((a) => a.textContent),
-    ).toEqual(['Dashboard', 'Employees', 'Departments', 'Recruitment', 'Attendance', 'Biometrics'])
+    expect(screen.queryByRole('navigation', { name: 'HRMS sections' })).toBeNull()
     expect(screen.getByRole('link', { name: 'HRMS overview' })).toHaveAttribute('href', '/hrms')
   })
 

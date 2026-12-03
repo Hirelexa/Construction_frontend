@@ -1,6 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
-import { ModuleTabs } from '@shared/components'
 import AttendancePage from './AttendancePage'
 import BiometricsPage from './BiometricsPage'
 import DashboardPage from './DashboardPage'
@@ -9,15 +8,6 @@ import EmployeesPage from './EmployeesPage'
 import HrmsHome from './HrmsHome'
 import RecruitmentPage from './RecruitmentPage'
 import ScanPage from './ScanPage'
-
-const TABS = [
-  ['Dashboard', '/hrms/dashboard'],
-  ['Employees', '/hrms/employees'],
-  ['Departments', '/hrms/departments'],
-  ['Recruitment', '/hrms/recruitment'],
-  ['Attendance', '/hrms/attendance'],
-  ['Biometrics', '/hrms/biometrics'],
-] as const
 
 /** HRMS routes, mounted at /hrms/* by the app. */
 export default function HrmsModule() {
@@ -39,7 +29,6 @@ export default function HrmsModule() {
                 <ArrowLeft size={14} />
                 HRMS overview
               </Link>
-              <ModuleTabs label="HRMS sections" tabs={TABS} />
               <Routes>
                 <Route path="dashboard" element={<DashboardPage />} />
                 <Route path="employees" element={<EmployeesPage />} />
