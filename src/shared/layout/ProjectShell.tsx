@@ -8,6 +8,7 @@ import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
 import { hrmsItems, railItems } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
+import HrmsNav from './HrmsNav'
 import NavIcon3D from './NavIcon3D'
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
@@ -114,11 +115,13 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             )}
           </div>
 
-          {inCrm || inHrms ? (
+          {inHrms ? (
+            <HrmsNav items={rail} pathname={pathname} />
+          ) : inCrm ? (
             /* Its own row under the bar at every width, so no item ever hides behind the project
                switcher or the search button. Centred while it fits; scrolls sideways when it does not. */
             <nav
-              aria-label={inHrms ? 'HRMS navigation' : 'Main navigation'}
+              aria-label="Main navigation"
               className="no-scroll order-last col-span-3 -mx-4 min-w-0 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:order-none lg:col-span-1 lg:mx-0 lg:max-w-full lg:justify-self-center lg:px-0"
             >
               <div className="mx-auto flex w-max gap-1 rounded-full bg-white/75 p-1 shadow-[0_4px_16px_-8px_rgb(16_40_34/0.25)] ring-1 ring-line">

@@ -182,6 +182,48 @@ describe('HRMS shell', () => {
     expect(screen.queryByRole('navigation', { name: 'HRMS sections' })).toBeNull()
   })
 
+  it('scrolls the section bar with arrows when there are more sections than fit', async () => {
+    // jsdom has no layout: say the row is wider than the space it has.
+    let left = 0
+    const size = (name: string, value: number) =>
+      Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value })
+    size('scrollWidth', 1000)
+    size('clientWidth', 400)
+    Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
+      configurable: true,
+      get: () => left,
+      set: (v: number) => {
+        left = v
+      },
+    })
+    try {
+      mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
+      renderAt('/hrms/dashboard')
+      await screen.findByRole('heading', { name: 'HRMS dashboard' })
+      const earlier = await screen.findByRole('button', { name: 'Show earlier sections' })
+      const later = screen.getByRole('button', { name: 'Show later sections' })
+      expect(earlier).toBeDisabled() // at the start
+      expect(later).toBeEnabled()
+      fireEvent.click(later)
+      expect(left).toBeGreaterThan(0)
+      await waitFor(() => expect(earlier).toBeEnabled())
+      fireEvent.click(earlier)
+      expect(left).toBe(0)
+    } finally {
+      for (const name of ['scrollWidth', 'clientWidth', 'scrollLeft']) {
+        Reflect.deleteProperty(HTMLElement.prototype, name)
+      }
+    }
+  })
+
+  it('shows no arrows when every section fits', async () => {
+    mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
+    renderAt('/hrms/dashboard')
+    await screen.findByRole('heading', { name: 'HRMS dashboard' })
+    expect(screen.queryByRole('button', { name: 'Show later sections' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show earlier sections' })).toBeNull()
+  })
+
   it('moves between the sections from the top bar', async () => {
     mockApi(
       routes({
