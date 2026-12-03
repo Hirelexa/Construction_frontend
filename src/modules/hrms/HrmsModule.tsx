@@ -1,219 +1,58 @@
-import { Link } from 'react-router-dom'
-import {
-  ArrowLeft,
-  BadgeCheck,
-  Building2,
-  CalendarClock,
-  ClipboardCheck,
-  Clock,
-  Fingerprint,
-  HardHat,
-  QrCode,
-  ShieldCheck,
-  SlidersHorizontal,
-  UserPlus,
-  Users,
-  Wallet,
-} from 'lucide-react'
-import { Badge, Button, Card, IconTile, PageHeader, SectionHeading, Text } from '@shared/components'
-import type { IconTone } from '@shared/components'
+import { ArrowLeft } from 'lucide-react'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { ModuleTabs } from '@shared/components'
+import AttendancePage from './AttendancePage'
+import BiometricsPage from './BiometricsPage'
+import DashboardPage from './DashboardPage'
+import DepartmentsPage from './DepartmentsPage'
+import EmployeesPage from './EmployeesPage'
+import HrmsHome from './HrmsHome'
+import RecruitmentPage from './RecruitmentPage'
+import ScanPage from './ScanPage'
 
-type HrmsArea = {
-  title: string
-  summary: string
-  status: 'Planned' | 'Setup ready'
-  tone: IconTone
-  icon: typeof Users
-}
+const TABS = [
+  ['Dashboard', '/hrms/dashboard'],
+  ['Employees', '/hrms/employees'],
+  ['Departments', '/hrms/departments'],
+  ['Recruitment', '/hrms/recruitment'],
+  ['Attendance', '/hrms/attendance'],
+  ['Biometrics', '/hrms/biometrics'],
+] as const
 
-const HRMS_AREAS: HrmsArea[] = [
-  {
-    title: 'HRMS dashboard',
-    summary: 'Headcount, shift coverage, attendance sync, and open approvals at a glance.',
-    status: 'Setup ready',
-    tone: 'brand',
-    icon: BadgeCheck,
-  },
-  {
-    title: 'Employees',
-    summary: 'Employee directory, onboarding records, and add-employee workflows.',
-    status: 'Planned',
-    tone: 'slate',
-    icon: Users,
-  },
-  {
-    title: 'Departments',
-    summary: 'Department structure, reporting lines, and department-level staffing.',
-    status: 'Planned',
-    tone: 'slate',
-    icon: Building2,
-  },
-  {
-    title: 'Recruitment',
-    summary: 'Department and position openings, candidate pipeline, and hiring status.',
-    status: 'Planned',
-    tone: 'amber',
-    icon: UserPlus,
-  },
-  {
-    title: 'Attendance (QR & GPS)',
-    summary: 'Dual check-in and check-out via site QR codes and GPS location verification.',
-    status: 'Planned',
-    tone: 'brand',
-    icon: QrCode,
-  },
-  {
-    title: 'Biometrics',
-    summary: 'Site biometric device registration with automatic attendance sync.',
-    status: 'Planned',
-    tone: 'brand',
-    icon: Fingerprint,
-  },
-  {
-    title: 'Leave',
-    summary: 'Leave requests, balances, approval chains, and holiday calendars.',
-    status: 'Planned',
-    tone: 'slate',
-    icon: CalendarClock,
-  },
-  {
-    title: 'Shifts & rosters',
-    summary: 'Shift definitions, crew rosters, and site-wise duty schedules.',
-    status: 'Planned',
-    tone: 'amber',
-    icon: Clock,
-  },
-  {
-    title: 'Timesheets',
-    summary: 'Regular and overtime hours logged against project sites and cost heads.',
-    status: 'Planned',
-    tone: 'slate',
-    icon: ClipboardCheck,
-  },
-  {
-    title: 'Contract labour',
-    summary: 'Contractor workforces, muster rolls, and site deployment tracking.',
-    status: 'Planned',
-    tone: 'amber',
-    icon: HardHat,
-  },
-  {
-    title: 'Safety & compliance',
-    summary: 'Safety inductions, toolbox talks, permits, and statutory workforce checks.',
-    status: 'Planned',
-    tone: 'brand',
-    icon: ShieldCheck,
-  },
-  {
-    title: 'Payroll & performance',
-    summary: 'Salary runs from synced attendance, deductions, and performance reviews.',
-    status: 'Planned',
-    tone: 'brand',
-    icon: Wallet,
-  },
-]
-
-const READINESS_STEPS = [
-  {
-    title: '1. Organization & project sites',
-    detail:
-      'Ensure active companies and site locations exist before binding QR, GPS, or biometric devices.',
-    to: '/admin/projects',
-    action: 'Review projects',
-  },
-  {
-    title: '2. HRMS role path',
-    detail:
-      'Inspect the dedicated HRMS permission group inside Roles & permissions before backend scopes land.',
-    to: '/admin/site-configuration?group=hrms',
-    action: 'Open role config',
-  },
-  {
-    title: '3. Control center oversight',
-    detail: 'Manage cross-module configuration and launch paths from the platform Control center.',
-    to: '/overview',
-    action: 'Back to Control center',
-  },
-]
-
+/** HRMS routes, mounted at /hrms/* by the app. */
 export default function HrmsModule() {
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Workforce & site operations"
-        title="HRMS"
-        subtitle="Workforce workspace shell and configuration path aligned with the new UI. Complete organization, project site, and role readiness here while HRMS services are rolled out."
-        actions={
-          <>
-            <Link to="/overview">
-              <Button>
-                <ArrowLeft size={15} className="mr-1.5" />
-                Control center
-              </Button>
-            </Link>
-            <Link to="/admin/site-configuration?group=hrms">
-              <Button variant="primary">
-                <SlidersHorizontal size={15} className="mr-1.5" />
-                HRMS roles &amp; permissions
-              </Button>
-            </Link>
-          </>
-        }
-        kpis={[
-          { label: 'Module status', value: 'Setup', note: 'Configuration path active' },
-          { label: 'Planned areas', value: String(HRMS_AREAS.length), note: 'Core HRMS workflows' },
-          { label: 'Attendance modes', value: '3', note: 'QR · GPS · Biometrics' },
-        ]}
-      />
-
-      <section className="space-y-3">
-        <SectionHeading>Configuration readiness</SectionHeading>
-        <div className="grid grid-cols-1 gap-grid md:grid-cols-3">
-          {READINESS_STEPS.map((step) => (
-            <Card key={step.title} className="flex flex-col justify-between gap-4">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <Text variant="cardTitle">{step.title}</Text>
-                  <Badge tone="info">Ready</Badge>
-                </div>
-                <Text variant="body" tone="muted" className="mt-1.5">
-                  {step.detail}
-                </Text>
-              </div>
-              <div>
-                <Link to={step.to}>
-                  <Button size="sm">{step.action}</Button>
-                </Link>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <SectionHeading>Planned HRMS capabilities</SectionHeading>
-        <div className="grid grid-cols-1 gap-grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {HRMS_AREAS.map((area) => {
-            const Icon = area.icon
-            return (
-              <Card key={area.title} className="flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between gap-2">
-                  <IconTile icon={Icon} tone={area.tone} />
-                  <Badge tone={area.status === 'Setup ready' ? 'success' : 'neutral'}>
-                    {area.status}
-                  </Badge>
-                </div>
-                <div>
-                  <Text variant="cardTitle">{area.title}</Text>
-                  <Text variant="body" tone="muted" className="mt-1">
-                    {area.summary}
-                  </Text>
-                </div>
-              </Card>
-            )
-          })}
-        </div>
-      </section>
+    <div className="flex flex-col gap-4">
+      <Routes>
+        {/* The page a site's QR code opens: no tabs, one button. */}
+        <Route path="scan/:token" element={<ScanPage />} />
+        {/* The landing page: every area, with the built ones linked. */}
+        <Route index element={<HrmsHome />} />
+        <Route
+          path="*"
+          element={
+            <>
+              <Link
+                to="/hrms"
+                className="inline-flex w-fit items-center gap-1 text-caption font-medium text-brand"
+              >
+                <ArrowLeft size={14} />
+                HRMS overview
+              </Link>
+              <ModuleTabs label="HRMS sections" tabs={TABS} />
+              <Routes>
+                <Route path="dashboard" element={<DashboardPage />} />
+                <Route path="employees" element={<EmployeesPage />} />
+                <Route path="departments" element={<DepartmentsPage />} />
+                <Route path="recruitment" element={<RecruitmentPage />} />
+                <Route path="attendance" element={<AttendancePage />} />
+                <Route path="biometrics" element={<BiometricsPage />} />
+                <Route path="*" element={<Navigate to="/hrms" replace />} />
+              </Routes>
+            </>
+          }
+        />
+      </Routes>
     </div>
   )
 }
