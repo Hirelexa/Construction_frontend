@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import { UNIT_STATUS_LABEL, UNIT_STATUS_LETTER, UNIT_STATUSES } from '@shared/data/selectors'
+import { UNIT_STATUS_LABEL, UNIT_STATUS_LETTER } from '@shared/data/selectors'
 import { cn } from '@shared/utils/cn'
 import type { ApiTower, Unit } from './api'
-import { UNIT_CELL, UNIT_DOT } from './colors'
+import { UNIT_CELL } from './colors'
 import { towerLabel } from '@shared/utils/format'
 
 type Props = {
@@ -11,6 +11,8 @@ type Props = {
   matches: (u: Unit) => boolean
   selectedId: string
   onSelect: (u: Unit) => void
+  /** A double click: open the flat (its floor plan page, when it has one). */
+  onOpen?: (u: Unit) => void
   /** The flat under the pointer, or null once the pointer leaves the towers. */
   onHover?: (u: Unit | null) => void
 }
@@ -22,6 +24,7 @@ export default function ElevationGrid({
   matches,
   selectedId,
   onSelect,
+  onOpen,
   onHover,
 }: Props) {
   // One pass to group the flats by tower and floor, instead of filtering for every cell.
@@ -118,6 +121,7 @@ export default function ElevationGrid({
                             aria-label={`${u.number} ${UNIT_STATUS_LABEL[u.status]}`}
                             aria-pressed={u.id === selectedId}
                             onClick={() => onSelect(u)}
+                            onDoubleClick={() => onOpen?.(u)}
                             onMouseEnter={() => onHover?.(u)}
                             className={cn(
                               'flex h-[21px] w-[24px] cursor-pointer items-center justify-center rounded-[4px] text-[10px] font-semibold select-none',
@@ -150,14 +154,6 @@ export default function ElevationGrid({
             </div>
           )
         })}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-caption text-foreground-muted">
-        {UNIT_STATUSES.map((s) => (
-          <span key={s} className="flex items-center gap-[6px]">
-            <span className={cn('h-[10px] w-[10px] rounded-[3px]', UNIT_DOT[s])} />
-            {UNIT_STATUS_LETTER[s]} = {UNIT_STATUS_LABEL[s]}
-          </span>
-        ))}
       </div>
     </>
   )

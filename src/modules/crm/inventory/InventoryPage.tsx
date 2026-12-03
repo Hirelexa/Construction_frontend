@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Eye, FileText } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Button, Card, Checkbox, Chip, EmptyState, PageHeader, Segmented } from '@shared/components'
+import { Button, Card, Checkbox, EmptyState, PageHeader, Segmented } from '@shared/components'
 import { useCan } from '@shared/auth/useCan'
-import { UNIT_STATUSES, UNIT_STATUS_LABEL } from '@shared/data/selectors'
+import { UNIT_STATUSES, UNIT_STATUS_LABEL, UNIT_STATUS_LETTER } from '@shared/data/selectors'
 import type { UnitStatus } from '@shared/data/types'
 import { INVENTORY_LABEL } from '@shared/layout/navigation'
 import { useProject } from '@shared/project/project'
@@ -21,6 +21,17 @@ import { planOf, planPath } from './plans/plans'
 
 function toggle<T>(list: readonly T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item]
+}
+
+function FilterGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="flex items-start gap-3">
+      <span className="w-14 shrink-0 pt-[3px] text-eyebrow uppercase text-foreground-muted">
+        {label}
+      </span>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">{children}</div>
+    </div>
+  )
 }
 
 function Header({ project, actions }: { project: string; actions?: ReactNode }) {
@@ -92,7 +103,7 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
   const { units, slots, counts, structure, projectId } = data
   const [statuses, setStatuses] = useState<UnitStatus[]>([...UNIT_STATUSES])
   const [types, setTypes] = useState<string[]>(() => structure.unit_types.map((t) => t.id))
-  const [facings, setFacings] = useState<string[]>([])
+  const [facings, setFacings] = useState<string[]>(() => [...new Set(units.map((u) => u.facing))])
   const [view, setView] = useState<'elevation' | 'list'>('elevation')
   const [priceList, setPriceList] = useState(false)
   const [openUnits, setOpenUnits] = useState(false)
@@ -100,8 +111,8 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
   // The URL carries the flat's number (A-0904), which is what people recognise.
   const selected = units.find((u) => u.number === params.get('unit')) ?? units[0]
   const select = (u: Unit) => setParams({ unit: u.number }, { replace: true })
-  // A 2 BHK or 3 BHK cell opens the floor plan of its configuration. The flat is selected first,
-  // so Back returns to it; flats of other configurations are only selected, as before.
+  // A double click on a 2 BHK or 3 BHK cell opens the floor plan of its configuration (a single
+  // click selects). The flat is selected first, so Back returns to it.
   const navigate = useNavigate()
   const openFlat = (u: Unit) => {
     select(u)
@@ -138,9 +149,7 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
   const facingOptions = useMemo(() => [...new Set(units.map((u) => u.facing))].sort(), [units])
   const matches = useCallback(
     (u: Unit) =>
-      statuses.includes(u.status) &&
-      types.includes(u.typeId) &&
-      (facings.length === 0 || facings.includes(u.facing)),
+      statuses.includes(u.status) && types.includes(u.typeId) && facings.includes(u.facing),
     [statuses, types, facings],
   )
   const visible = useMemo(() => units.filter(matches), [units, matches])
@@ -173,59 +182,7 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
         }
       />
 
-      <div className="grid items-start gap-4 xl:grid-cols-[220px_minmax(0,1fr)_300px]">
-        <Card className="flex flex-col gap-4">
-          <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">Status</div>
-            <div className="mt-2 flex flex-col gap-2">
-              {UNIT_STATUSES.map((s) => (
-                <div key={s} className="flex items-center justify-between">
-                  <Checkbox
-                    checked={statuses.includes(s)}
-                    onChange={() => setStatuses((l) => toggle(l, s))}
-                    label={
-                      <span className="flex items-center gap-2">
-                        <span className={`h-[10px] w-[10px] rounded-[3px] ${UNIT_DOT[s]}`} />
-                        {UNIT_STATUS_LABEL[s]}
-                      </span>
-                    }
-                  />
-                  <span className="text-caption text-foreground-muted">{counts[s]}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <hr className="border-line" />
-          <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">Type</div>
-            <div className="mt-2 flex flex-col gap-2">
-              {structure.unit_types.map((t) => (
-                <Checkbox
-                  key={t.id}
-                  checked={types.includes(t.id)}
-                  onChange={() => setTypes((l) => toggle(l, t.id))}
-                  label={t.name}
-                />
-              ))}
-            </div>
-          </div>
-          <hr className="border-line" />
-          <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">Facing</div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {facingOptions.map((f) => (
-                <Chip
-                  key={f}
-                  active={facings.includes(f)}
-                  onClick={() => setFacings((l) => toggle(l, f))}
-                >
-                  {f}
-                </Chip>
-              ))}
-            </div>
-          </div>
-        </Card>
-
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-4">
           <Card>
             <div className="mb-3 flex items-start justify-between gap-3">
@@ -251,7 +208,8 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
                 units={units}
                 matches={matches}
                 selectedId={selected.id}
-                onSelect={openFlat}
+                onSelect={select}
+                onOpen={openFlat}
                 onHover={hover}
               />
             ) : (
@@ -263,6 +221,53 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
                 onSelect={select}
               />
             )}
+            {/* The filters, under the towers: status, then type, then facing, one per line. The
+                status boxes are also the key to the cell letters. */}
+            <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
+              <FilterGroup label="Status">
+                {UNIT_STATUSES.map((s) => (
+                  <Checkbox
+                    key={s}
+                    checked={statuses.includes(s)}
+                    onChange={() => setStatuses((l) => toggle(l, s))}
+                    label={
+                      <span className="flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-4 w-4 items-center justify-center rounded-[4px] text-[10px] font-semibold text-foreground-ink ${UNIT_DOT[s]}`}
+                        >
+                          {UNIT_STATUS_LETTER[s]}
+                        </span>
+                        {UNIT_STATUS_LABEL[s]}
+                        <span className="text-foreground-muted">({counts[s]})</span>
+                      </span>
+                    }
+                  />
+                ))}
+              </FilterGroup>
+              <FilterGroup label="Type">
+                {structure.unit_types.map((t) => (
+                  <Checkbox
+                    key={t.id}
+                    checked={types.includes(t.id)}
+                    onChange={() => setTypes((l) => toggle(l, t.id))}
+                    label={t.name}
+                  />
+                ))}
+              </FilterGroup>
+              {facingOptions.length > 0 && (
+                <FilterGroup label="Facing">
+                  {facingOptions.map((f) => (
+                    <Checkbox
+                      key={f}
+                      checked={facings.includes(f)}
+                      onChange={() => setFacings((l) => toggle(l, f))}
+                      label={f}
+                    />
+                  ))}
+                </FilterGroup>
+              )}
+            </div>
           </Card>
           <ParkingCard
             projectId={projectId}

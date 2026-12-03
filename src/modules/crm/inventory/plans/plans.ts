@@ -3,6 +3,10 @@ import plan2bhk from './2bhk.jpg'
 import plan2bhk3d from './2bhk-3d.jpg'
 import plan3bhk from './3bhk.jpg'
 import plan3bhk3d from './3bhk-3d.jpg'
+import parkingLot from './parking-lot.jpg'
+
+/** The covered parking photo shown in the customer brochure. */
+export const PARKING_LOT_IMAGE = parkingLot
 
 export type PlanId = '2bhk' | '3bhk'
 
@@ -29,7 +33,9 @@ export const PLANS: Record<
 export const isPlanId = (s: string | undefined): s is PlanId => s === '2bhk' || s === '3bhk'
 
 /** The plan for a unit type: from its bedroom count, or its name ("3 BHK") when that is unset. */
-export function planOf(type: ApiUnitType | undefined): PlanId | null {
+export function planOf(
+  type: (Pick<ApiUnitType, 'name'> & { bedrooms?: number | null }) | undefined,
+): PlanId | null {
   if (!type) return null
   const bedrooms = type.bedrooms ?? Number(/(\d+)\s*BHK/i.exec(type.name)?.[1])
   return bedrooms === 2 ? '2bhk' : bedrooms === 3 ? '3bhk' : null

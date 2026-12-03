@@ -228,11 +228,11 @@ describe('Inventory page', () => {
   it.each([
     ['A-0101', '2 BHK', '/inventory/plans/2bhk'],
     ['A-0201', '3 BHK', '/inventory/plans/3bhk'],
-  ])('opens the floor plan page of %s, a %s', async (number, label, path) => {
+  ])('opens the floor plan page of %s, a %s, on a double click', async (number, label, path) => {
     mockApi(routes())
     renderAt('/inventory')
     await screen.findByRole('heading', { name: 'Tower elevations' })
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${number} `) }))
+    fireEvent.doubleClick(screen.getByRole('button', { name: new RegExp(`^${number} `) }))
     await waitFor(() => expect(window.location.pathname).toBe(path))
     expect(window.location.search).toBe(`?unit=${number}`)
     expect(await screen.findByRole('heading', { name: `${label} floor plan` })).toBeInTheDocument()
@@ -263,11 +263,57 @@ describe('Inventory page', () => {
     expect(picture()).toHaveAttribute('src', expect.stringMatching(new RegExp(`${plan}\\.jpg`)))
   })
 
+  it('shows the 2D plan, the 3D plan and the parking lot in the customer brochure', async () => {
+    mockApi(routes())
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Customer view' }))
+    const brochure = await screen.findByRole('dialog')
+    expect(within(brochure).getByAltText('2 BHK floor plan, 2D')).toHaveAttribute(
+      'src',
+      expect.stringMatching(/2bhk\.jpg/),
+    )
+    expect(within(brochure).getByAltText('2 BHK floor plan, 3D')).toHaveAttribute(
+      'src',
+      expect.stringMatching(/2bhk-3d\.jpg/),
+    )
+    expect(within(brochure).getByAltText('Covered parking bay')).toBeInTheDocument()
+    expect(within(brochure).queryByText(/Parking Grid/)).not.toBeInTheDocument()
+  })
+
+  it('takes Book this flat to the floor plan page', async () => {
+    mockApi(routes())
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByText('₹67,50,000')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Book this flat' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/inventory/plans/2bhk'))
+    expect(window.location.search).toBe('?unit=A-0101')
+  })
+
+  it('takes Proceed to Booking in the customer brochure to the floor plan page', async () => {
+    mockApi(routes())
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByText('₹67,50,000')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Customer view' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Proceed to Booking' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/inventory/plans/2bhk'))
+    expect(window.location.search).toBe('?unit=A-0101')
+  })
+
+  it('only selects a 2 BHK flat on a single click', async () => {
+    mockApi(routes())
+    renderAt('/inventory?unit=A-0102')
+    expect(await screen.findByRole('heading', { name: 'A-0102' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^A-0101 / }))
+    expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/inventory')
+  })
+
   it('only selects a flat that has no floor plan page', async () => {
     mockApi(routes())
     renderAt('/inventory?unit=A-0101')
     expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^A-0102 / }))
+    fireEvent.doubleClick(screen.getByRole('button', { name: /^A-0102 / }))
     expect(await screen.findByRole('heading', { name: 'A-0102' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/inventory')
   })

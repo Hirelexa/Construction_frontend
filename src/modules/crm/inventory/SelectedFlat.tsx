@@ -28,6 +28,7 @@ import { useAsync } from '@shared/api/useAsync'
 import { listMedia, type Media } from './mediaApi'
 import UnitVisualsSection from './UnitVisualsSection'
 import { errorMessage } from './useInventory'
+import { planOf, planPath } from './plans/plans'
 
 const NO_MEDIA: Media[] = []
 
@@ -73,6 +74,16 @@ export default function SelectedFlat({
   settled = true,
 }: Props) {
   const navigate = useNavigate()
+  // Booking a 2 BHK or 3 BHK flat starts from its floor plan page; other flats go straight to
+  // the booking form, as before.
+  const book = () => {
+    const plan = planOf({ name: unit.type })
+    navigate(
+      plan
+        ? planPath(plan, unit.number)
+        : `/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`,
+    )
+  }
   const toast = useToast()
   const canOpen = useCan('inventory:open')
   const canHold = useCan('inventory:hold')
@@ -230,7 +241,7 @@ export default function SelectedFlat({
         drawings={drawings}
         parkingLayouts={parkingLayouts}
         otherMedia={otherMedia}
-        onBook={() => navigate(`/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`)}
+        onBook={book}
       />
 
       {/* Wraps, so a booked flat's three buttons stay inside the card. */}
@@ -239,7 +250,7 @@ export default function SelectedFlat({
           variant="primary"
           disabled={busy || unit.status !== 'open'}
           title={unit.status === 'open' ? 'Proceed to book this flat' : 'Only open flats can be booked'}
-          onClick={() => navigate(`/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`)}
+          onClick={book}
         >
           Book this flat
         </Button>
