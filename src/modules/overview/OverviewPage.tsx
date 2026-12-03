@@ -37,7 +37,7 @@ const PROJECT_STATUS_TONE: Record<ProjectStatus, { label: string; tone: BadgeTon
 
 export default function OverviewPage() {
   const navigate = useNavigate()
-  const { session, perms, canAdmin, canReadUsers, canViewAudit, crmEnabled, live } =
+  const { session, perms, canAdmin, canReadUsers, canViewAudit, crmEnabled, hrmsEnabled, live } =
     useOverviewLive()
   const [query, setQuery] = useState('')
 
@@ -158,7 +158,7 @@ export default function OverviewPage() {
       {filteredModules.length > 0 ? (
         <section className="grid grid-cols-1 gap-grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredModules.map((entry) => {
-            const tag = getModuleStatusTag(entry, crmEnabled)
+            const tag = getModuleStatusTag(entry, entry.name === 'HRMS' ? hrmsEnabled : crmEnabled)
             const note = getModuleStatusNote(entry, tag, live.projects)
             const isConfigurable = CONFIGURABLE_MODULES.has(entry.name as 'CRM' | 'HRMS')
             const roleTo = moduleRoleRoutes[entry.name]

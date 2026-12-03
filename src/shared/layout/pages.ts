@@ -41,7 +41,7 @@ export const PAGES: readonly (readonly [label: string, to: string])[] = [
   ['CRM · Configuration', '/overview/configure/crm'],
   ['Notifications', '/notifications'],
   ['HRMS', '/hrms'],
-  ['HRMS · Contract labour', '/hrms/labour'],
+  ['HRMS · Contract labour', '/hrms/contract-labour'],
   ['HRMS · Safety & compliance', '/hrms/safety'],
   ['HRMS · Shifts & rosters', '/hrms/shifts'],
   ['HRMS · Leave', '/hrms/leave'],

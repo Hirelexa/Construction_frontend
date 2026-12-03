@@ -1,10 +1,19 @@
 import {
   Building2,
+  CalendarDays,
+  ClipboardCheck,
+  Clock,
+  Fingerprint,
   Flag,
   Handshake,
+  HardHat,
   LayoutGrid,
   Megaphone,
+  ShieldCheck,
+  Timer,
   TrendingUp,
+  UserPlus,
+  Users,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -64,5 +73,110 @@ export const railItems: readonly RailItem[] = [
     to: '/crm/finance/invoices',
     match: '/crm/finance',
     icon: Wallet,
+  },
+]
+
+/**
+ * The HRMS sections, shown in the top bar while a person is inside HRMS (as the CRM sections are
+ * inside CRM). HRMS belongs to the organization, not to one project, so the bar has no project
+ * switcher there. Attendance has no permission: anyone linked to an employee can see their own.
+ */
+export const hrmsItems: readonly RailItem[] = [
+  {
+    id: 'hrms-dashboard',
+    label: 'Dashboard',
+    to: '/hrms/dashboard',
+    match: '/hrms/dashboard',
+    icon: LayoutGrid,
+    permission: 'hrms:view',
+  },
+  {
+    id: 'employees',
+    label: 'Employees',
+    to: '/hrms/employees',
+    match: '/hrms/employees',
+    icon: Users,
+    permission: 'hrms:view',
+  },
+  {
+    id: 'departments',
+    label: 'Departments',
+    to: '/hrms/departments',
+    match: '/hrms/departments',
+    icon: Building2,
+    permission: 'hrms:view',
+  },
+  {
+    id: 'recruitment',
+    label: 'Recruitment',
+    to: '/hrms/recruitment',
+    match: '/hrms/recruitment',
+    icon: UserPlus,
+    permission: 'hrms:view',
+  },
+  {
+    id: 'attendance',
+    label: 'Attendance',
+    to: '/hrms/attendance',
+    match: '/hrms/attendance',
+    icon: ClipboardCheck,
+  },
+  {
+    id: 'biometrics',
+    label: 'Biometrics',
+    to: '/hrms/biometrics',
+    match: '/hrms/biometrics',
+    icon: Fingerprint,
+    permission: 'hrms:view',
+  },
+  // The areas below are built by another developer and are integrated later: until then each
+  // opens a "being built" page at its own address, which that work replaces.
+  {
+    id: 'leave',
+    label: 'Leave',
+    to: '/hrms/leave',
+    match: '/hrms/leave',
+    icon: CalendarDays,
+    permission: 'hrms:view',
+  },
+  {
+    id: 'shifts',
+    label: 'Shifts & rosters',
+    to: '/hrms/shifts',
+    match: '/hrms/shifts',
+    icon: Clock,
+    permission: 'hrms:view',
+  },
+  {
+    id: 'timesheets',
+    label: 'Timesheets',
+    to: '/hrms/timesheets',
+    match: '/hrms/timesheets',
+    icon: Timer,
+    permission: 'hrms:view',
+  },
+  {
+    id: 'contract-labour',
+    label: 'Contract labour',
+    to: '/hrms/contract-labour',
+    match: '/hrms/contract-labour',
+    icon: HardHat,
+    permission: 'hrms:view',
+  },
+  {
+    id: 'safety',
+    label: 'Safety & compliance',
+    to: '/hrms/safety',
+    match: '/hrms/safety',
+    icon: ShieldCheck,
+    permission: 'hrms:view',
+  },
+  {
+    id: 'payroll',
+    label: 'Payroll & performance',
+    to: '/hrms/payroll',
+    match: '/hrms/payroll',
+    icon: Wallet,
+    permission: 'hrms:view',
   },
 ]

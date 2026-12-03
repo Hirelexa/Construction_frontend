@@ -356,10 +356,9 @@ export default function SiteConfigurationPage() {
                   <Badge tone="info">Configuration path active</Badge>
                 </div>
                 <Text variant="body">
-                  Role scopes for HRMS (employees, departments, recruitment, attendance QR &amp;
-                  GPS, biometrics, leave, shifts &amp; rosters, timesheets, contract labour, safety
-                  &amp; compliance, and payroll) will appear here once backend HRMS permissions are
-                  enabled.
+                  Role scopes for the HRMS areas still to come (leave, shifts &amp; rosters,
+                  timesheets, contract labour, safety &amp; compliance, and payroll) will appear
+                  here once their permissions are enabled.
                 </Text>
                 <div className="flex flex-wrap gap-2">
                   <Link to="/hrms">

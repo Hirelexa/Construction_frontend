@@ -175,14 +175,30 @@ export const MODULES: ModuleDef[] = [
   },
   {
     id: 'hrms',
-    label: 'HRMS operations',
-    summary: 'Contract labour, muster rolls, permits and safety compliance',
+    label: 'HRMS',
+    summary: 'Employees, attendance, biometrics, contract labour, safety, shifts, leave & payroll',
     group: 'hrms',
     permissions: [
       {
         id: 'view',
         label: 'View HRMS',
-        hint: 'Overview, contractors, muster rolls and safety logs',
+        hint: 'Directory, departments, attendance, workforce ops and the dashboard',
+      },
+      {
+        id: 'manage',
+        label: 'Manage people',
+        hint: 'Add and edit employees and departments, set up sites and QR codes',
+      },
+      { id: 'recruit', label: 'Run recruitment', hint: 'Positions, candidates and hiring' },
+      {
+        id: 'attendance',
+        label: 'Correct attendance',
+        hint: 'Add entries and fix check-in and check-out times',
+      },
+      {
+        id: 'biometrics',
+        label: 'Manage biometric devices',
+        hint: 'Register devices, replace keys, enrol people',
       },
       {
         id: 'labour',

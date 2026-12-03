@@ -477,7 +477,7 @@ describe('access to the portal', () => {
     expect(screen.queryByRole('link', { name: /Site configuration/ })).not.toBeInTheDocument()
   })
 
-  it('filters site configuration modules by group query param and shows HRMS readiness state', async () => {
+  it('filters site configuration modules by group query param and lists the HRMS permissions', async () => {
     signInWith(ALL)
     api()
     renderAdmin('/admin/site-configuration?group=crm')
@@ -487,8 +487,12 @@ describe('access to the portal', () => {
     expect(screen.queryByRole('heading', { name: 'Audit log' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'HRMS' }))
-    expect(screen.getByRole('heading', { name: 'HRMS operations' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'HRMS' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('heading', { name: 'HRMS' })).toBeInTheDocument()
+    expect(screen.getByText('Manage biometric devices')).toBeInTheDocument()
+    expect(screen.getByText('Run recruitment')).toBeInTheDocument()
     expect(screen.getByText('Manage contract labour')).toBeInTheDocument()
-    expect(screen.getByText('Manage safety & compliance')).toBeInTheDocument()
+    expect(screen.getByText('Manage payroll & performance')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Sales' })).not.toBeInTheDocument()
   })
 })
