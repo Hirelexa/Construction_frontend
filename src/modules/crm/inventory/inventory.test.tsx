@@ -1,5 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('./plans/generated/FloorPlan3D', () => ({
+  default: ({ title }: { title: string }) => <div role="img" aria-label={title} />,
+}))
 import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
@@ -128,6 +132,27 @@ const routes = (over: Routes = {}): Routes => ({
   },
   [`${P}/units/stats?group_by=status`]: () => ({ body: stats() }),
   [`${P}/units/u1`]: () => ({ body: detail('u1') }),
+  [`${P}/units/u1/floor-plan`]: {
+    body: {
+      unit_id: 'u1',
+      unit_number: 'A-0101',
+      unit_type_name: '2 BHK',
+      source: 'flat',
+      carpet_area: '800.00',
+      total_sqft: 700,
+      rooms: [
+        { name: 'Living Room', kind: 'living', sqft: 250 },
+        { name: 'Kitchen', kind: 'kitchen', sqft: 100 },
+        { name: 'Master Bedroom', kind: 'bedroom', sqft: 180 },
+        { name: 'Bathroom 1', kind: 'bathroom', sqft: 50 },
+        { name: 'Bedroom 2', kind: 'bedroom', sqft: 120 },
+      ],
+    },
+  },
+  [`${P}/units/u3/floor-plan`]: {
+    status: 404,
+    body: apiError('not_found', 'No floor plan parameters for A-0201 or its type.'),
+  },
   [`${P}/units/u2`]: () => ({ body: detail('u2') }),
   [`${P}/units/u3`]: () => ({ body: detail('u3') }),
   ...over,
@@ -236,14 +261,35 @@ describe('Inventory page', () => {
     await waitFor(() => expect(window.location.pathname).toBe(path))
     expect(window.location.search).toBe(`?unit=${number}`)
     expect(await screen.findByRole('heading', { name: `${label} floor plan` })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: new RegExp(`^${label} floor plan`) })).toHaveAttribute(
-      'src',
-      expect.stringContaining(path.endsWith('2bhk') ? '2bhk' : '3bhk'),
-    )
     expect(await screen.findByRole('heading', { name: number })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: /Back to units/ }))
     expect(await screen.findByRole('heading', { name: 'Tower elevations' })).toBeInTheDocument()
     expect(window.location.search).toBe(`?unit=${number}`)
+  })
+
+  it("draws a selected flat's plan from its room sizes", async () => {
+    mockApi(routes())
+    renderAt('/inventory/plans/2bhk?unit=A-0101')
+    const plan = await screen.findByRole('img', { name: 'A-0101 floor plan, generated' })
+    for (const room of ['Living Room', 'Kitchen', 'Master Bedroom', 'Bathroom 1', 'Bedroom 2']) {
+      expect(within(plan).getByText(room)).toBeInTheDocument()
+    }
+    expect(screen.getByText('700 sq ft')).toBeInTheDocument()
+    expect(
+      screen.getByText(/this flat's own entry in the floor plan parameter file/),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '3D' }))
+    expect(
+      await screen.findByRole('img', { name: 'A-0101 3D model, generated' }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the standard plan when the parameter file has no rooms for the flat', async () => {
+    mockApi(routes())
+    renderAt('/inventory/plans/3bhk?unit=A-0201')
+    const picture = await screen.findByRole('img', { name: /^3 BHK floor plan:/ })
+    expect(picture).toHaveAttribute('src', expect.stringMatching(/3bhk\.jpg/))
+    expect(screen.queryByRole('img', { name: /generated/ })).not.toBeInTheDocument()
   })
 
   it.each([

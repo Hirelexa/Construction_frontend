@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge, Card, EmptyState, PageHeader, Segmented, type BadgeTone } from '@shared/components'
 import { useAsync } from '@shared/api/useAsync'
@@ -11,6 +11,12 @@ import { inr, towerLabel } from '@shared/utils/format'
 import { loadUnitDetail, type Inventory, type Unit } from '../api'
 import { useInventory } from '../useInventory'
 import { isPlanId, PLANS, planOf, type PlanId } from './plans'
+import { loadFloorPlan, type FloorPlanData } from './generated/api'
+import FloorPlan2D from './generated/FloorPlan2D'
+import { buildScene } from './generated/scene'
+
+// three.js is large, so the 3D model's code is only fetched when the 3D view is opened.
+const FloorPlan3D = lazy(() => import('./generated/FloorPlan3D'))
 
 const TONE: Record<UnitStatus, BadgeTone> = {
   open: 'success',
@@ -50,6 +56,19 @@ function PlanLoader({ name, plan }: { name: string; plan: PlanId }) {
   const { label, image, image3d, rooms } = PLANS[plan]
   const [mode, setMode] = useState<'2d' | '3d'>('2d')
   const back = unit ? `/inventory?unit=${encodeURIComponent(unit.number)}` : '/inventory'
+  // A selected flat's plan is generated from its room sizes (the backend's parameter file). Until
+  // they arrive, or when the file has none for the flat, the standard plan of its type is shown.
+  const generated = useAsync(
+    `floor-plan:${data?.projectId}:${unit?.id}`,
+    () => loadFloorPlan(data!.projectId, unit!.id),
+    { enabled: Boolean(data && unit) },
+  )
+  const generatedPlan = generated.data ?? null
+  const scene = useMemo(
+    () => (generatedPlan ? buildScene(generatedPlan.rooms) : null),
+    [generatedPlan],
+  )
+  const waiting = Boolean(unit) && generated.data === undefined && !generated.error
 
   return (
     <div className="flex flex-col gap-5">
@@ -78,19 +97,40 @@ function PlanLoader({ name, plan }: { name: string; plan: PlanId }) {
               { id: '3d', label: '3D' },
             ]}
           />
-          <img
-            key={mode}
-            src={mode === '2d' ? image : image3d}
-            alt={`${label} ${mode === '2d' ? 'floor plan' : '3D view'}: ${rooms}`}
-            // 2D and 3D share one size, so switching between them keeps the picture in place.
-            className="mx-auto h-auto w-full max-w-[720px] rounded-card"
-          />
+          {scene && unit ? (
+            mode === '2d' ? (
+              <FloorPlan2D scene={scene} title={`${unit.number} floor plan, generated`} />
+            ) : (
+              <Suspense fallback={<PlanPlaceholder />}>
+                <FloorPlan3D scene={scene} title={`${unit.number} 3D model, generated`} />
+              </Suspense>
+            )
+          ) : waiting ? (
+            <PlanPlaceholder />
+          ) : (
+            <img
+              key={mode}
+              src={mode === '2d' ? image : image3d}
+              alt={`${label} ${mode === '2d' ? 'floor plan' : '3D view'}: ${rooms}`}
+              // 2D and 3D share one size, so switching between them keeps the picture in place.
+              className="mx-auto h-auto w-full max-w-[720px] rounded-card"
+            />
+          )}
+          {scene && mode === '3d' && (
+            <p className="text-center text-caption text-foreground-muted">
+              Drag to turn the model, scroll to zoom.
+            </p>
+          )}
         </Card>
         <div className="flex flex-col gap-4">
           {unit && data && <FlatCard unit={unit} data={data} label={label} />}
           <Card className="flex flex-col gap-3">
             <div className="text-eyebrow uppercase text-foreground-muted">{label} layout</div>
-            <p className="text-body text-foreground-body">{rooms}.</p>
+            {generatedPlan ? (
+              <RoomList plan={generatedPlan} />
+            ) : (
+              <p className="text-body text-foreground-body">{rooms}.</p>
+            )}
             {data && <TypeSummary data={data} plan={plan} />}
             {state.status === 'loading' && (
               <p role="status" className="text-caption text-foreground-muted">
@@ -158,6 +198,43 @@ function TypeSummary({ data, plan }: { data: Inventory; plan: PlanId }) {
         <div className="text-caption text-foreground-muted">Open for booking</div>
         <div className="text-subheading">{open}</div>
       </div>
+    </div>
+  )
+}
+
+/** Holds the plan's place while its room sizes load, so the page does not jump. */
+function PlanPlaceholder() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Generating the floor plan"
+      className="mx-auto aspect-[1.4] w-full max-w-[720px] animate-pulse rounded-card bg-canvas"
+    />
+  )
+}
+
+function RoomList({ plan }: { plan: FloorPlanData }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <ul className="flex flex-col divide-y divide-line text-body">
+        {plan.rooms.map((r) => (
+          <li key={r.name} className="flex justify-between py-1">
+            <span>{r.name}</span>
+            <span className="text-foreground-muted">{r.sqft} sq ft</span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex justify-between text-subheading">
+        <span>Rooms total</span>
+        <span>{plan.totalSqft.toLocaleString('en-IN')} sq ft</span>
+      </div>
+      <p className="text-caption text-foreground-muted">
+        {plan.source === 'flat'
+          ? "Sizes from this flat's own entry in the floor plan parameter file."
+          : 'Standard sizes for this flat type from the floor plan parameter file.'}{' '}
+        Carpet area {plan.carpet.toLocaleString('en-IN')} sq ft.
+      </p>
     </div>
   )
 }
