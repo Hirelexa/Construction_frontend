@@ -38,8 +38,8 @@ export default function ChannelPartnersBoard({ sourceCards }: { sourceCards: Rea
         </h2>
         {canView && (
           <div className="flex items-center gap-3 text-caption font-medium text-brand">
-            <Link to="/partners">View all partners</Link>
-            <Link to="/partners/commission-rules">Commission rules</Link>
+            <Link to="/crm/partners">View all partners</Link>
+            <Link to="/crm/partners/commission-rules">Commission rules</Link>
           </div>
         )}
       </div>

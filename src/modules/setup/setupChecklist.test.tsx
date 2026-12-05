@@ -119,13 +119,13 @@ describe('Setup checklist', () => {
     await screen.findByRole('heading', { name: '2 required steps left' })
     expect(within(step('Towers')).getByRole('link', { name: 'Open Inventory' })).toHaveAttribute(
       'href',
-      '/inventory',
+      '/crm/inventory',
     )
-    expect(within(step('Flats')).getByRole('link')).toHaveAttribute('href', '/inventory')
-    expect(within(step('Parking')).getByRole('link')).toHaveAttribute('href', '/inventory')
+    expect(within(step('Flats')).getByRole('link')).toHaveAttribute('href', '/crm/inventory')
+    expect(within(step('Parking')).getByRole('link')).toHaveAttribute('href', '/crm/inventory')
     expect(
       within(step('Bank account')).getByRole('link', { name: 'Add a bank account' }),
-    ).toHaveAttribute('href', '/finance/reconciliation')
+    ).toHaveAttribute('href', '/crm/finance/reconciliation')
     // The app has no payment-plan screen yet, so that step offers no link.
     expect(within(step('Payment plan')).queryByRole('link')).not.toBeInTheDocument()
   })

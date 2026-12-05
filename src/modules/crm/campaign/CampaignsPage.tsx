@@ -131,7 +131,7 @@ export default function CampaignsPage({ projectId, projectName }: Props) {
           onClose={() => setCreating(false)}
           onSaved={(campaign) => {
             toast(`Campaign "${campaign.name}" created`)
-            navigate(`/campaign/campaigns/${campaign.id}`)
+            navigate(`/crm/campaign/campaigns/${campaign.id}`)
           }}
         />
       )}
@@ -146,7 +146,7 @@ function CampaignCard({ campaign: c }: { campaign: Campaign }) {
         <h3 className="min-w-0 truncate text-subheading">
           {/* The whole card is the click target: the link's ::after covers it. */}
           <Link
-            to={`/campaign/campaigns/${c.id}`}
+            to={`/crm/campaign/campaigns/${c.id}`}
             className="outline-none after:absolute after:inset-0 after:rounded-card"
           >
             {c.name}

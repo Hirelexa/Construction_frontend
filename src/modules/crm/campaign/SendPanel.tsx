@@ -203,7 +203,7 @@ function SendForm({
       ) : templates.data && choices.length === 0 ? (
         <p className="text-caption text-foreground-muted">
           No {label} templates yet.{' '}
-          <Link to="/campaign/templates" className="text-brand hover:underline">
+          <Link to="/crm/campaign/templates" className="text-brand hover:underline">
             Write one
           </Link>
           .

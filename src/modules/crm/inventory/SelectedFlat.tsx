@@ -212,7 +212,7 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
         drawings={drawings}
         parkingLayouts={parkingLayouts}
         otherMedia={otherMedia}
-        onBook={() => navigate(`/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`)}
+        onBook={() => navigate(`/crm/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`)}
       />
 
       {/* Wraps, so a booked flat's three buttons stay inside the card. */}
@@ -220,8 +220,12 @@ export default function SelectedFlat({ unit, towerName, projectId, rev, reload }
         <Button
           variant="primary"
           disabled={busy || unit.status !== 'open'}
-          title={unit.status === 'open' ? 'Proceed to book this flat' : 'Only open flats can be booked'}
-          onClick={() => navigate(`/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`)}
+          title={
+            unit.status === 'open' ? 'Proceed to book this flat' : 'Only open flats can be booked'
+          }
+          onClick={() =>
+            navigate(`/crm/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`)
+          }
         >
           Book this flat
         </Button>

@@ -65,7 +65,7 @@ export default function AdminModule() {
       <ToastProvider>
         <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas font-sans">
           <h1 className="text-heading">You do not have access to administration</h1>
-          <Link to="/dashboard" className="text-body font-semibold text-brand">
+          <Link to="/crm/dashboard" className="text-body font-semibold text-brand">
             Back to app
           </Link>
         </div>
@@ -82,13 +82,21 @@ export default function AdminModule() {
             logo sits in exactly the same place on both. */}
         <header className="sticky top-0 z-30 border-b border-line bg-surface">
           <div className="mx-auto flex min-h-[68px] max-w-[1600px] lg:min-h-[74px] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-            <CompanyMark />
-            <Link
-              to="/dashboard"
-              className="ml-auto flex items-center gap-1 text-caption font-medium text-foreground-body"
-            >
-              <ArrowLeft size={14} /> Back to app
-            </Link>
+            <CompanyMark to="/overview" />
+            <div className="ml-auto flex items-center gap-4">
+              <Link
+                to="/overview"
+                className="text-caption font-medium text-foreground-body hover:text-foreground-ink"
+              >
+                Control center
+              </Link>
+              <Link
+                to="/crm/dashboard"
+                className="flex items-center gap-1 text-caption font-medium text-foreground-body hover:text-foreground-ink"
+              >
+                <ArrowLeft size={14} /> Back to app
+              </Link>
+            </div>
           </div>
         </header>
 

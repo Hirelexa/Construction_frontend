@@ -120,11 +120,11 @@ describe('Campaign lists', () => {
     const cards = await screen.findByRole('region', { name: 'Lists' })
     expect(within(cards).getByRole('link', { name: 'November Property Expo' })).toHaveAttribute(
       'href',
-      '/campaign/lists/l1',
+      '/crm/campaign/lists/l1',
     )
     expect(within(cards).getByText('Event')).toBeInTheDocument()
     expect(within(cards).getByText('500')).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/campaign/lists')
+    expect(window.location.pathname).toBe('/crm/campaign/lists')
   })
 
   it('shows only the empty-state action when there are no lists', async () => {
@@ -161,7 +161,7 @@ describe('Campaign lists', () => {
       category: 'vip',
       description: '',
     })
-    expect(window.location.pathname).toBe('/campaign/lists/l2')
+    expect(window.location.pathname).toBe('/crm/campaign/lists/l2')
     expect(await screen.findByText('No leads in this list yet.')).toBeInTheDocument()
   })
 
@@ -644,8 +644,10 @@ describe('Campaigns', () => {
       }),
     )
     renderAt('/campaign/campaigns')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Automations' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/campaign/automations')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Automations' }),
+    ).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/crm/campaign/automations')
     const tabs = screen.getByRole('navigation', { name: 'Campaign sections' })
     expect(within(tabs).queryByRole('link', { name: 'Campaigns' })).not.toBeInTheDocument()
     expect(within(tabs).getByRole('link', { name: 'Lists' })).toBeInTheDocument()
@@ -677,7 +679,7 @@ describe('Campaigns', () => {
     const sources = screen.getByRole('region', { name: 'Audience' })
     expect(within(sources).getByRole('link', { name: 'November Property Expo' })).toHaveAttribute(
       'href',
-      '/campaign/lists/l1',
+      '/crm/campaign/lists/l1',
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Start' }))

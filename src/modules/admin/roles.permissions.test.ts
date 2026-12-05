@@ -11,6 +11,16 @@ describe('the permissions a role can be given', () => {
       'sales.sources',
       'sales.manage_bookings',
       'inventory.manage',
+      'hrms.view',
+      'hrms.manage',
+      'hrms.recruit',
+      'hrms.attendance',
+      'hrms.biometrics',
+      'hrms.labour',
+      'hrms.safety',
+      'hrms.shifts',
+      'hrms.leave',
+      'hrms.payroll',
     ]) {
       expect(ALL_KEYS).toContain(key)
     }

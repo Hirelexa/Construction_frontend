@@ -379,7 +379,7 @@ describe('Channel page', () => {
     expect(within(channels).queryByText('All channels')).not.toBeInTheDocument()
     fireEvent.click(within(channels).getByRole('link', { name: 'Google Ads' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Google Ads' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/marketing/channels/g1')
+    expect(window.location.pathname).toBe('/crm/marketing/channels/g1')
   })
 
   it("shows the channel's numbers and spend, and no funnel, trend or campaign table", async () => {
@@ -423,7 +423,7 @@ describe('Channel page', () => {
     expect(within(leads).queryByText(/Ravi Kumar/)).not.toBeInTheDocument() // a Hoardings lead
     expect(within(leads).getByRole('link', { name: 'Asha Rao (2)' })).toHaveAttribute(
       'href',
-      `/sales/leads/${LEAD_A}`,
+      `/crm/sales/leads/${LEAD_A}`,
     )
     // The same toolbar Sales has.
     for (const name of ['Filters', 'Export', /Columns/]) {
@@ -526,7 +526,7 @@ describe('Channel page', () => {
     expect(calls.some((c) => c.url.endsWith(search('quarter', '&compare=previous')))).toBe(true)
     expect(screen.getByRole('link', { name: /All sources/ })).toHaveAttribute(
       'href',
-      '/marketing?range=quarter',
+      '/crm/marketing?range=quarter',
     )
     expect(screen.getByText('+3 vs last quarter')).toBeInTheDocument()
   })
@@ -592,7 +592,7 @@ describe('Channel page', () => {
     ).toBe(true)
     expect(screen.getByRole('link', { name: /All sources/ })).toHaveAttribute(
       'href',
-      `/marketing?${query}`,
+      `/crm/marketing?${query}`,
     )
     expect(screen.getByRole('button', { name: 'Choose date range' })).toHaveTextContent(
       '5 Nov – 15 Nov 2026',

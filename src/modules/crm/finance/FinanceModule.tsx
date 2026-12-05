@@ -6,9 +6,9 @@ import InvoicesPage from './InvoicesPage'
 import ReconciliationPage from './ReconciliationPage'
 
 const TABS = [
-  ['Invoices & payments', '/finance/invoices'],
-  ['Cash flow & P&L', '/finance/cash-flow'],
-  ['Reconciliation', '/finance/reconciliation'],
+  ['Invoices & payments', '/crm/finance/invoices'],
+  ['Cash flow & P&L', '/crm/finance/cash-flow'],
+  ['Reconciliation', '/crm/finance/reconciliation'],
 ] as const
 
 /** Finance routes, mounted at /finance/* by the app. */

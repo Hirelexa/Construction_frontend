@@ -244,13 +244,11 @@ describe('sales ui', () => {
       }),
     )
     expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/sales/leads')
+    expect(window.location.pathname).toBe('/crm/sales/leads')
     const salesNav = screen.getByRole('navigation', { name: 'Sales sections' })
     expect(within(salesNav).getByRole('link', { name: 'Leads' })).toBeInTheDocument()
     expect(within(salesNav).getByRole('link', { name: 'Qualified Leads' })).toBeInTheDocument()
-    expect(
-      within(salesNav).getByRole('link', { name: 'Schedule Site Visits' }),
-    ).toBeInTheDocument()
+    expect(within(salesNav).getByRole('link', { name: 'Schedule Site Visits' })).toBeInTheDocument()
     expect(within(salesNav).queryByRole('link', { name: 'Bookings' })).not.toBeInTheDocument()
     expect(within(salesNav).queryByRole('link', { name: 'Documents' })).not.toBeInTheDocument()
   })

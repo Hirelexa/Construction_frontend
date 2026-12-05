@@ -59,7 +59,7 @@ import { count } from './rules'
 
 const Back = () => (
   <Link
-    to="/campaign/campaigns"
+    to="/crm/campaign/campaigns"
     className="inline-flex w-fit items-center gap-1 text-caption text-foreground-muted hover:text-brand"
   >
     <ArrowLeft size={14} aria-hidden="true" /> All campaigns
@@ -149,7 +149,7 @@ function CampaignView({ projectId, campaign: c, rev, refresh }: ViewProps) {
     try {
       await deleteCampaign(projectId, c.id)
       toast(`Campaign "${c.name}" deleted`)
-      navigate('/campaign/campaigns')
+      navigate('/crm/campaign/campaigns')
     } catch (error) {
       toast(errorMessage(error))
       setBusy(false)
@@ -462,7 +462,7 @@ function SourceRow({
             <li key={`${s.kind}:${s.id}`}>
               <Badge tone="outline">
                 <Link
-                  to={`/campaign/${s.kind === 'list' ? 'lists' : 'segments'}/${s.id}`}
+                  to={`/crm/campaign/${s.kind === 'list' ? 'lists' : 'segments'}/${s.id}`}
                   className="hover:text-brand hover:underline"
                 >
                   {s.name}
@@ -688,7 +688,7 @@ function SeriesCard({
                 </span>
               ) : (
                 <Link
-                  to={`/campaign/campaigns/${s.id}`}
+                  to={`/crm/campaign/campaigns/${s.id}`}
                   className="text-body text-foreground-ink hover:text-brand hover:underline"
                 >
                   {s.name}

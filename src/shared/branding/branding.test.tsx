@@ -64,7 +64,7 @@ describe('company logo in the header', () => {
     renderHeader()
     expect(screen.getByRole('link', { name: 'Construction OS' })).toHaveAttribute(
       'href',
-      '/dashboard',
+      '/overview',
     )
     expect(screen.getByText('Construction')).toBeInTheDocument()
     await Promise.resolve()
@@ -88,10 +88,7 @@ describe('company logo in the header', () => {
     expect(images).toHaveLength(2)
     expect(images[0]).toHaveAttribute('src', 'blob:logo-1')
     expect(images[1]).toHaveAttribute('src', 'blob:logo-1')
-    expect(screen.getByRole('link', { name: 'Acme Builders' })).toHaveAttribute(
-      'href',
-      '/dashboard',
-    )
+    expect(screen.getByRole('link', { name: 'Acme Builders' })).toHaveAttribute('href', '/overview')
     expect(screen.queryByText('Construction')).not.toBeInTheDocument()
     expect(logoCalls(calls)).toHaveLength(1)
     expect(logoCalls(calls)[0].init.headers).toMatchObject({ Authorization: 'Bearer token' })

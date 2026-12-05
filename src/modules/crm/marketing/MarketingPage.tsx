@@ -52,7 +52,7 @@ function ChannelCard({
           {s.key ? (
             // The whole card is the click target: the link's ::after covers it.
             <Link
-              to={`/marketing/channels/${s.key}?${filterQuery}`}
+              to={`/crm/marketing/channels/${s.key}?${filterQuery}`}
               className="outline-none after:absolute after:inset-0 after:rounded-card"
             >
               {s.label}
@@ -251,7 +251,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
               )}
               {canManagePartners && (
                 // A partner is added on the Partners page, which points out its Add partner button.
-                <Button variant="primary" onClick={() => navigate('/partners?highlight=add')}>
+                <Button variant="primary" onClick={() => navigate('/crm/partners?highlight=add')}>
                   <UserPlus size={14} className="mr-2" /> Add channel partner
                 </Button>
               )}

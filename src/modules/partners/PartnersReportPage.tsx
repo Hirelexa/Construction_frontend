@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, Download, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/components'
@@ -47,7 +47,7 @@ export default function PartnersReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/partners" className="flex w-fit items-center gap-1 text-caption text-brand">
+      <Link to="/crm/partners" className="flex w-fit items-center gap-1 text-caption text-brand">
         <ArrowLeft size={14} /> Back
       </Link>
       <PageHeader
@@ -113,7 +113,7 @@ export default function PartnersReportPage() {
                 {data.items.map((r) => (
                   <tr key={r.id} className="border-b border-line">
                     <td className="px-3 py-3 font-semibold">
-                      <Link to={`/partners/${r.id}`} className="hover:text-brand">
+                      <Link to={`/crm/partners/${r.id}`} className="hover:text-brand">
                         {r.name}
                       </Link>
                     </td>
