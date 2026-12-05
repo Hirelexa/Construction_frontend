@@ -16,7 +16,7 @@ import {
   type PositionStatus,
   type WorkerKind,
 } from './api'
-import { IdSelect, Problem } from './ui'
+import { IdSelect, MultiIdSelect, Problem } from './ui'
 import { blank, todayIso, useDepartmentOptions, useProjectOptions } from './helpers'
 
 const PHONE = /^[0-9+\-\s()]{5,20}$/
@@ -39,7 +39,7 @@ export function PositionDrawer({
   const [departmentId, setDepartmentId] = useState(position?.department_id ?? '')
   const [openings, setOpenings] = useState(String(position?.openings ?? 1))
   const [type, setType] = useState<EmploymentType>(position?.employment_type ?? 'full_time')
-  const [projectId, setProjectId] = useState(position?.project_id ?? '')
+  const [projectIds, setProjectIds] = useState<string[]>(position?.projects.map((p) => p.id) ?? [])
   const [description, setDescription] = useState(position?.description ?? '')
   const [status, setStatus] = useState<PositionStatus>(position?.status ?? 'open')
   const [saving, setSaving] = useState(false)
@@ -61,7 +61,7 @@ export function PositionDrawer({
         title: title.trim(),
         openings: count,
         employment_type: type,
-        project_id: projectId || null,
+        project_ids: projectIds,
         description: blank(description),
       }
       if (position) await updatePosition(position.id, { ...body, status })
@@ -132,15 +132,13 @@ export function PositionDrawer({
             />
           </FormField>
         </div>
-        <FormField label="For project (site)">
-          <IdSelect
-            label="For project"
-            value={projectId}
-            onChange={setProjectId}
-            options={projects}
-            empty="Not for one project"
-          />
-        </FormField>
+        <MultiIdSelect
+          label="For projects (sites)"
+          value={projectIds}
+          onChange={setProjectIds}
+          options={projects}
+          empty="There are no projects yet"
+        />
         {position && (
           <FormField label="Status">
             <IdSelect

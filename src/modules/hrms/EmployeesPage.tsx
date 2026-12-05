@@ -24,6 +24,7 @@ import {
   type EmployeeFilter,
   type EmployeeRow,
   type EmployeeStatus,
+  type WorkerKind,
 } from './api'
 import EmployeeDrawer from './EmployeeDrawer'
 import { Gate, IdSelect, Problem } from './ui'
@@ -162,11 +163,11 @@ function Employees() {
             label="Kind of work"
             value={filter.worker_kind}
             onChange={(id) => change({ worker_kind: id as EmployeeFilter['worker_kind'] })}
-            options={[
-              { id: 'office', label: 'Office' },
-              { id: 'site', label: 'Site' },
-            ]}
-            empty="Office and site"
+            options={(Object.keys(KIND_LABEL) as WorkerKind[]).map((k) => ({
+              id: k,
+              label: KIND_LABEL[k],
+            }))}
+            empty="All kinds of work"
           />
         </div>
       </div>

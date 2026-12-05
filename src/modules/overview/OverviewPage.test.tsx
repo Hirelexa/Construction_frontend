@@ -314,6 +314,11 @@ describe('OverviewPage', () => {
     // Oak has no dates, so it shows no timeline rather than a made-up one.
     expect(screen.queryByRole('progressbar', { name: 'Oak timeline elapsed' })).toBeNull()
     expect(screen.getAllByText(/^Updated /).length).toBeGreaterThan(0)
+    // Projects scroll along like the modules: arrows at the sides and a count underneath.
+    expect(screen.getByRole('button', { name: 'Previous projects' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next projects' })).toBeInTheDocument()
+    expect(screen.getByText(/of 2 projects$/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Show all/ })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View all projects' })).toHaveAttribute(
       'href',
       '/admin/projects',
