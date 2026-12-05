@@ -348,3 +348,52 @@ describe('project members', () => {
     )
   })
 })
+
+describe('roles and pending invitations', () => {
+  it('shows the roles a module can give, with what each can do', async () => {
+    api({ '/admin/modules/crm/members?limit=100': { body: CRM_MEMBERS } })
+    renderAt('/admin/module-access')
+    const roles = await screen.findByRole('list', { name: 'Roles in CRM' })
+    expect(within(roles).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(roles).getAllByText('1 permission')).toHaveLength(2)
+  })
+
+  it('names what an invitation to one module or project is for', async () => {
+    api({
+      '/admin/users?limit=100': {
+        body: {
+          ...MEMBERS,
+          items: [
+            ...MEMBERS.items,
+            {
+              kind: 'invitation',
+              id: 'i7',
+              name: '',
+              email: 'hr@acme.test',
+              role_id: null,
+              role_name: 'hrms',
+              status: 'invited',
+              last_login_at: null,
+              expires_at: '2026-12-12T00:00:00Z',
+            },
+            {
+              kind: 'invitation',
+              id: 'i8',
+              name: '',
+              email: 'site@acme.test',
+              role_id: null,
+              role_name: 'project',
+              status: 'invited',
+              last_login_at: null,
+              expires_at: '2026-12-12T00:00:00Z',
+            },
+          ],
+        },
+      },
+    })
+    renderAt('/admin/users')
+    expect(await screen.findByText('HRMS access only')).toBeInTheDocument()
+    expect(screen.getByText('One project only')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Role for hr@acme.test' })).toBeNull()
+  })
+})

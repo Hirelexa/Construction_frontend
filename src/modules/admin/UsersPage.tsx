@@ -20,6 +20,11 @@ const STATUSES: readonly ('All' | UserStatus)[] = ['All', 'Active', 'Invited', '
 const TONE = { Active: 'success', Invited: 'info', Suspended: 'danger' } as const
 const UNASSIGNED = 'Unassigned'
 
+/** What an invitation without an organization role is for, from the name the server gives it. */
+const invitationTarget = (name: string): string =>
+  ({ crm: 'CRM access only', hrms: 'HRMS access only', project: 'One project only' })[name] ??
+  'Limited access'
+
 export default function UsersPage() {
   const toast = useToast()
   const users = adminUsers.use()
@@ -144,18 +149,23 @@ export default function UsersPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="w-[190px]">
-                        <Select
-                          aria-label={`Role for ${u.name}`}
-                          disabled={u.kind === 'invitation'}
-                          options={current === UNASSIGNED ? [UNASSIGNED, ...names] : names}
-                          value={current}
-                          onChange={(e) => {
-                            const next = roles.find((r) => r.name === e.target.value)
-                            if (next) void run(() => setUserRole(u, next.id), 'Role changed')
-                          }}
-                        />
-                      </div>
+                      {u.kind === 'invitation' && !u.roleId ? (
+                        // An invitation to one module or project has no organization role.
+                        <span className="text-body">{invitationTarget(u.roleName)}</span>
+                      ) : (
+                        <div className="w-[190px]">
+                          <Select
+                            aria-label={`Role for ${u.name}`}
+                            disabled={u.kind === 'invitation'}
+                            options={current === UNASSIGNED ? [UNASSIGNED, ...names] : names}
+                            value={current}
+                            onChange={(e) => {
+                              const next = roles.find((r) => r.name === e.target.value)
+                              if (next) void run(() => setUserRole(u, next.id), 'Role changed')
+                            }}
+                          />
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <Badge tone={TONE[u.status]}>{u.status}</Badge>

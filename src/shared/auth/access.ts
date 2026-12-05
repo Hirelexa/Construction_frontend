@@ -23,6 +23,20 @@ export const useModuleEnabled = (module: ModuleId): boolean => isModuleEnabled(u
 
 type ApiMe = ApiSession['user']
 
+const listeners = new Set<() => void>()
+
+/**
+ * Call `listener` each time the person's access was re-read from the server (after a refused
+ * request), so lists built on it, such as the projects they can open, can be loaded again.
+ * Returns the unsubscribe function.
+ */
+export function onAccessReloaded(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
 const MIN_GAP_MS = 5_000
 let lastReload = 0
 let reloading: Promise<void> | null = null
@@ -52,6 +66,7 @@ export function reloadAccess(options: { force?: boolean } = {}): Promise<void> {
         return
       }
       updateSessionUser({ ...toSessionUser(me), organizationId: current.organizationId })
+      listeners.forEach((l) => l())
     } catch {
       /* keep what we know; the next refused request tries again */
     } finally {
