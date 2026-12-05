@@ -276,7 +276,16 @@ function ApplicantFields({
           <Input type="date" value={a.dob} onChange={(e) => onChange({ dob: e.target.value })} />
         </FormField>
         <FormField label="Age">
-          <Input value={ageOf(a.dob)} readOnly tabIndex={-1} aria-readonly />
+          {/* Worked out from the date of birth, which is what is saved; it is not typed in. */}
+          <Input
+            value={ageOf(a.dob)}
+            readOnly
+            tabIndex={-1}
+            aria-readonly
+            placeholder="From date of birth"
+            title="Filled in from the date of birth"
+            className="cursor-default bg-canvas hover:border-line-input focus:border-line-input focus:ring-0"
+          />
         </FormField>
         <SelectField
           label="Relation"

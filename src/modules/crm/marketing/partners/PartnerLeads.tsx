@@ -7,7 +7,7 @@ import { useProject } from '@shared/project/project'
 import { Badge, Card } from '@shared/components'
 import { statusLabel } from '@shared/utils/leadStatus'
 import { fmtDayYear } from '@shared/utils/format'
-import { listLeadsOfPartner } from '../crm/sales/leadsApi'
+import { listLeadsOfPartner } from '../../sales/leadsApi'
 
 /**
  * The leads this partner brought to the selected project, each linking to the lead. Shown to

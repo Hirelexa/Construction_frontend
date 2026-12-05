@@ -125,7 +125,7 @@ describe('the channel partner of a lead', () => {
     expect(await screen.findByText('Nia Rao')).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /Channel Partner/ })).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'Ravi Kumar' })
-    expect(link).toHaveAttribute('href', `/crm/partners/${PARTNER}`)
+    expect(link).toHaveAttribute('href', `/crm/marketing/partners/${PARTNER}`)
 
     fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Channel Partner' }))
