@@ -31,7 +31,7 @@ import {
   type EmploymentType,
   type WorkerKind,
 } from './api'
-import { IdSelect, Problem } from './ui'
+import { IdSelect, MultiIdSelect, Problem } from './ui'
 import {
   blank,
   EMPLOYEE_TONE,
@@ -110,7 +110,7 @@ function EmployeeForm({
   const [designation, setDesignation] = useState(employee?.designation ?? '')
   const [departmentId, setDepartmentId] = useState(employee?.department_id ?? '')
   const [managerId, setManagerId] = useState(employee?.manager_id ?? '')
-  const [projectId, setProjectId] = useState(employee?.project_id ?? '')
+  const [projectIds, setProjectIds] = useState<string[]>(employee?.projects.map((p) => p.id) ?? [])
   const [userId, setUserId] = useState(employee?.user_id ?? '')
   const [portalRoleId, setPortalRoleId] = useState('')
   const [sendInvite, setSendInvite] = useState(false)
@@ -195,7 +195,7 @@ function EmployeeForm({
     designation: blank(designation),
     department_id: departmentId || null,
     manager_id: managerId || null,
-    project_id: projectId || null,
+    project_ids: projectIds,
     user_id: userId || null,
     employment_type: type,
     worker_kind: kind,
@@ -422,17 +422,15 @@ function EmployeeForm({
               onChange={(e) => setJoinedOn(e.target.value)}
             />
           </FormField>
-          <FormField label="Home site (project)">
-            <IdSelect
-              label="Home site"
-              value={projectId}
-              onChange={setProjectId}
-              options={projects}
-              empty="None"
-              disabled={readOnly}
-            />
-          </FormField>
         </div>
+        <MultiIdSelect
+          label="Projects (sites)"
+          value={projectIds}
+          onChange={setProjectIds}
+          options={projects}
+          empty="There are no projects yet"
+          disabled={readOnly}
+        />
         {canManage && (
           <FormField label="Login">
             <IdSelect
