@@ -258,8 +258,10 @@ function PositionPanel({
           </Text>
           <Text variant="caption" tone="muted">
             {position.department_name}
-            {position.project_name ? ` · ${position.project_name}` : ''} · opened{' '}
-            {fmtDayYear(position.opened_on)}
+            {position.projects.length > 0
+              ? ` · ${position.projects.map((p) => p.name).join(', ')}`
+              : ''}{' '}
+            · opened {fmtDayYear(position.opened_on)}
             {position.closed_on ? ` · closed ${fmtDayYear(position.closed_on)}` : ''}
           </Text>
           {position.description && (
