@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Building2, KeyRound, ListChecks, Plus, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { Button, Card, Text, useToast } from '@shared/components'
+import { isModuleEnabled } from '@shared/auth/access'
 import { hrmsItems, railItems } from '@shared/layout/navigation'
 import { setProject } from '@shared/project/project'
 import {
@@ -112,7 +113,11 @@ export default function OverviewPage() {
     // only offered a page it would see there. Attendance is open to anyone who is signed in.
     const pageSets = [
       { module: 'CRM', open: crmEnabled, items: railItems },
-      { module: 'HRMS', open: Boolean(session), items: hrmsItems },
+      {
+        module: 'HRMS',
+        open: Boolean(session) && isModuleEnabled(session, 'hrms'),
+        items: hrmsItems,
+      },
     ]
     for (const { module, open, items: navItems } of pageSets) {
       if (!open) continue

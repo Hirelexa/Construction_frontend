@@ -119,12 +119,12 @@ describe('First-time setup', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/crm/dashboard'))
   })
 
-  it('tells everyone else that the administrator has not set up a project yet', async () => {
+  it('tells everyone else that they are not a member of any project yet', async () => {
     signInWith(['inventory:view'])
     backend()
     renderAt('/dashboard')
     expect(
-      await screen.findByText(/Your administrator hasn.t set up a project yet/),
+      await screen.findByText(/You are not a member of any project in this organization yet/),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Create project' })).not.toBeInTheDocument()
   })
