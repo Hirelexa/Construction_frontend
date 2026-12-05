@@ -3,7 +3,15 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_USER, apiError, mockApi } from '../../test/mockApi'
 import UserMenu from '../layout/UserMenu'
-import { isModuleEnabled, onAccessReloaded, reloadAccess, resetAccessReload } from './access'
+import { hasPermission } from './useCan'
+import {
+  defaultLandingPath,
+  isModuleEnabled,
+  onAccessReloaded,
+  reloadAccess,
+  resetAccessReload,
+  resolveLandingPath,
+} from './access'
 import { authedFetch } from './authedFetch'
 import ModuleGate from './ModuleGate'
 import { myOrganizations } from './organizations'
@@ -23,6 +31,9 @@ const user = (over: Partial<SessionUser> = {}): SessionUser => ({
   organizationId: 'o1',
   projects: 'Projects you are a member of',
   permissions: ['dashboard:view'],
+  isSystemRole: true,
+  modules: ['crm', 'hrms'],
+  modulePermissions: { crm: ['dashboard:view'], hrms: ['hrms:view'] },
   ...over,
 })
 
@@ -33,12 +44,13 @@ beforeEach(() => {
 })
 
 describe('which modules a person can open', () => {
-  it('opens every module when the server does not say, and only the listed ones when it does', () => {
+  it('fails closed when module access is missing and opens only listed modules', () => {
     expect(isModuleEnabled(user(), 'hrms')).toBe(true)
     expect(isModuleEnabled(user({ modules: ['crm'] }), 'crm')).toBe(true)
     expect(isModuleEnabled(user({ modules: ['crm'] }), 'hrms')).toBe(false)
     expect(isModuleEnabled(user({ modules: [] }), 'crm')).toBe(false)
     expect(isModuleEnabled(null, 'crm')).toBe(false)
+    expect(isModuleEnabled(toSessionUser({ ...API_USER, modules: null }), 'crm')).toBe(false)
   })
 
   it('reads the organization and the enabled modules from the server user', () => {
@@ -48,7 +60,64 @@ describe('which modules a person can open', () => {
     })
     expect(mapped.organizationId).toBe('o1')
     expect(mapped.modules).toEqual(['crm', 'hrms']) // unknown ids are dropped
-    expect(toSessionUser(API_USER).modules).toBeNull()
+    expect(toSessionUser(API_USER).modules).toEqual(['crm', 'hrms'])
+    expect(toSessionUser({ ...API_USER, modules: null }).modules).toEqual([])
+  })
+
+  it('selects a landing page from active modules without trusting organization permissions', () => {
+    const hrmsOnly = user({
+      roleLabel: 'HRMS employee',
+      isSystemRole: false,
+      permissions: [],
+      modules: ['hrms'],
+      modulePermissions: { crm: [], hrms: ['hrms:view'] },
+    })
+    const crmOnly = user({
+      roleLabel: 'CRM user',
+      isSystemRole: false,
+      permissions: [],
+      modules: ['crm'],
+      modulePermissions: { crm: ['dashboard:view'], hrms: [] },
+    })
+    const both = user({ roleLabel: 'Employee', isSystemRole: false, permissions: [] })
+
+    expect(defaultLandingPath(hrmsOnly)).toBe('/hrms/dashboard')
+    expect(defaultLandingPath(crmOnly)).toBe('/crm/dashboard')
+    expect(defaultLandingPath(both)).toBe('/overview')
+    expect(defaultLandingPath(user({ modules: [], modulePermissions: { crm: [], hrms: [] } }))).toBe(
+      '/overview',
+    ) // system administrators retain the organization control center
+    expect(
+      defaultLandingPath({
+        ...user({ roleLabel: 'Viewer', isSystemRole: false, permissions: [], modules: [] }),
+        modulePermissions: { crm: [], hrms: [] },
+      }),
+    ).toBe('/access-denied')
+  })
+
+  it('does not preserve an intended URL into a module the user cannot open', () => {
+    const hrmsOnly = user({
+      roleLabel: 'HRMS employee',
+      isSystemRole: false,
+      permissions: [],
+      modules: ['hrms'],
+      modulePermissions: { crm: [], hrms: ['hrms:view'] },
+    })
+    expect(resolveLandingPath(hrmsOnly, '/crm/dashboard')).toBe('/hrms/dashboard')
+    expect(resolveLandingPath(hrmsOnly, '/overview')).toBe('/hrms/dashboard')
+    expect(resolveLandingPath(hrmsOnly, '/profile')).toBe('/profile')
+  })
+
+  it('uses module-role permissions independently of organization permissions', () => {
+    const hrmsOnly = user({
+      roleLabel: 'HRMS employee',
+      isSystemRole: false,
+      permissions: [],
+      modules: ['hrms'],
+      modulePermissions: { crm: [], hrms: ['hrms:view'] },
+    })
+    expect(hasPermission(hrmsOnly, 'hrms:view')).toBe(true)
+    expect(hasPermission(hrmsOnly, 'dashboard:view')).toBe(false)
   })
 })
 
@@ -150,6 +219,10 @@ describe('switching organization', () => {
           user: {
             ...API_USER,
             organization: { id: 'o2', name: 'Birch Homes', slug: 'birch', logo_version: 3 },
+            role: { name: 'HRMS employee', is_system: false },
+            permissions: [],
+            modules: ['hrms'],
+            module_permissions: { crm: [], hrms: ['hrms:view'] },
           },
         },
       },
@@ -161,6 +234,8 @@ describe('switching organization', () => {
 
     await waitFor(() => expect(getSessionUser()?.organization).toBe('Birch Homes'))
     expect(getSessionUser()?.organizationId).toBe('o2')
+    expect(getSessionUser()?.modules).toEqual(['hrms'])
+    expect(resolveLandingPath(getSessionUser(), '/overview')).toBe('/hrms/dashboard')
     expect(reloadApp).toHaveBeenCalledWith('/overview')
     const switched = calls.find((c) => c.url.includes('/auth/switch-organization'))
     expect(switched?.init.method).toBe('POST')

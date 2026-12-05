@@ -23,12 +23,12 @@ export type SessionUser = {
   projects: string
   /** `module:action` keys the role holds right now, for example `finance:payments`. */
   permissions: string[]
-  /**
-   * The business modules (`crm`, `hrms`) this person may open in this organization. `null` means
-   * the server did not say, which is read as "all of them" (older servers). It only decides what
-   * the screens offer: the server refuses a module the person has no access to.
-   */
+  /** The organization-wide Administrator role. */
+  isSystemRole?: boolean
+  /** Active module memberships reported by the backend, scoped to the current organization. */
   modules?: readonly ModuleId[] | null
+  /** Permissions held by each active module role, independently of the organization role. */
+  modulePermissions?: Record<ModuleId, readonly string[]>
 }
 
 /** The business modules a membership can grant. */
@@ -39,11 +39,12 @@ type ApiUser = {
   id: string
   name: string
   email: string
-  role: { name: string }
+  role: { name: string; is_system?: boolean }
   organization: { id?: string; name: string; logo_version?: number | null }
   permissions: string[]
-  /** Modules enabled for this organization and this person, when the server reports them. */
+  /** Active modules and their module-role permissions. Missing data fails closed. */
   modules?: string[] | null
+  module_permissions?: Record<string, string[]> | null
 }
 
 /** What `POST /auth/login` and `POST /auth/refresh` return. */
@@ -60,9 +61,14 @@ export function toSessionUser(user: ApiUser): SessionUser {
     logoVersion: user.organization.logo_version ?? null,
     projects: 'Projects you are a member of',
     permissions: user.permissions,
+    isSystemRole: user.role.is_system === true,
     modules: Array.isArray(user.modules)
       ? MODULE_IDS.filter((id) => user.modules?.includes(id))
-      : null,
+      : [],
+    modulePermissions: {
+      crm: Array.isArray(user.module_permissions?.crm) ? user.module_permissions.crm : [],
+      hrms: Array.isArray(user.module_permissions?.hrms) ? user.module_permissions.hrms : [],
+    },
   }
 }
 
