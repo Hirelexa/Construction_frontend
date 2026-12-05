@@ -23,7 +23,9 @@ const send = <T>(method: 'POST' | 'PATCH', path: string, body?: unknown) =>
 // --- shared vocabulary -------------------------------------------------------------------------
 
 export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'intern'
-export type WorkerKind = 'office' | 'site'
+export type WorkerKind = 'office' | 'site' | 'both'
+/** A project an employee works on, or a position is open for. */
+export type ProjectRef = { id: string; name: string }
 export type EmployeeStatus = 'active' | 'on_notice' | 'exited'
 export type PositionStatus = 'open' | 'on_hold' | 'closed'
 export type CandidateStage = 'applied' | 'screening' | 'interview' | 'offer' | 'hired' | 'rejected'
@@ -36,7 +38,11 @@ export const EMPLOYMENT_LABEL: Record<EmploymentType, string> = {
   contract: 'Contract',
   intern: 'Intern',
 }
-export const KIND_LABEL: Record<WorkerKind, string> = { office: 'Office', site: 'Site' }
+export const KIND_LABEL: Record<WorkerKind, string> = {
+  office: 'Office',
+  site: 'Site',
+  both: 'Both',
+}
 export const EMPLOYEE_STATUS_LABEL: Record<EmployeeStatus, string> = {
   active: 'Active',
   on_notice: 'On notice',
@@ -100,8 +106,7 @@ export type EmployeeRow = {
   department_name: string | null
   manager_id: string | null
   manager_name: string | null
-  project_id: string | null
-  project_name: string | null
+  projects: ProjectRef[]
   employment_type: EmploymentType
   worker_kind: WorkerKind
   status: EmployeeStatus
@@ -140,7 +145,7 @@ export type EmployeeInput = {
   designation?: string | null
   department_id?: string | null
   manager_id?: string | null
-  project_id?: string | null
+  project_ids?: string[]
   user_id?: string | null
   employment_type?: EmploymentType
   worker_kind?: WorkerKind
@@ -188,8 +193,7 @@ export type Position = {
   title: string
   department_id: string
   department_name: string
-  project_id: string | null
-  project_name: string | null
+  projects: ProjectRef[]
   openings: number
   employment_type: EmploymentType
   description: string | null
@@ -205,7 +209,7 @@ export type PositionInput = {
   title?: string
   openings?: number
   employment_type?: EmploymentType
-  project_id?: string | null
+  project_ids?: string[]
   description?: string | null
   status?: PositionStatus
 }

@@ -28,8 +28,7 @@ const person = (over: Record<string, unknown> = {}) => ({
   department_name: 'Engineering',
   manager_id: null,
   manager_name: null,
-  project_id: null,
-  project_name: null,
+  projects: [],
   employment_type: 'full_time',
   worker_kind: 'office',
   status: 'active',
@@ -596,6 +595,82 @@ describe('HRMS employees', () => {
     })
   })
 
+  it('offers office, site and both as the kind of work, and sends the one chosen', async () => {
+    const { calls } = mockApi(
+      list({
+        '/hrms/employees': { status: 201, body: detail({ id: 'e4', full_name: 'Meera Nair' }) },
+      }),
+    )
+    renderAt('/hrms/employees')
+    await screen.findByLabelText('Open Asha Rao')
+    fireEvent.click(screen.getByRole('button', { name: /Add employee/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add employee' })
+    const kind = within(dialog).getByLabelText('Kind of work')
+    expect(
+      within(kind)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Office', 'Site', 'Both'])
+    fireEvent.change(within(dialog).getByLabelText(/Full name/), {
+      target: { value: 'Meera Nair' },
+    })
+    fireEvent.change(kind, { target: { value: 'both' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(posts(calls, '/hrms/employees')).toHaveLength(1))
+    expect(bodyOf(posts(calls, '/hrms/employees')[0])).toMatchObject({ worker_kind: 'both' })
+  })
+
+  it('lets an employee be put on several projects, and sends them all', async () => {
+    const { calls } = mockApi(
+      list({
+        [PROJECTS]: {
+          body: {
+            items: [
+              { id: 'pid', name: 'Cedar' },
+              { id: 'p2', name: 'Maple' },
+            ],
+            total: 2,
+            limit: 100,
+            offset: 0,
+          },
+        },
+        '/hrms/employees': { status: 201, body: detail({ id: 'e5', full_name: 'Meera Nair' }) },
+      }),
+    )
+    renderAt('/hrms/employees')
+    await screen.findByLabelText('Open Asha Rao')
+    fireEvent.click(screen.getByRole('button', { name: /Add employee/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add employee' })
+    fireEvent.change(within(dialog).getByLabelText(/Full name/), {
+      target: { value: 'Meera Nair' },
+    })
+    const projects = await within(dialog).findByRole('group', { name: 'Projects (sites)' })
+    expect(within(projects).getByText('None selected')).toBeInTheDocument()
+    fireEvent.click(await within(projects).findByRole('checkbox', { name: 'Cedar' }))
+    fireEvent.click(within(projects).getByRole('checkbox', { name: 'Maple' }))
+    expect(within(projects).getByText('2 selected')).toBeInTheDocument()
+    fireEvent.click(within(projects).getByRole('checkbox', { name: 'Cedar' })) // and take one off
+    expect(within(projects).getByText('1 selected')).toBeInTheDocument()
+    fireEvent.click(within(projects).getByRole('checkbox', { name: 'Cedar' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(posts(calls, '/hrms/employees')).toHaveLength(1))
+    expect(bodyOf(posts(calls, '/hrms/employees')[0])).toMatchObject({
+      project_ids: ['p2', 'pid'],
+    })
+  })
+
+  it('filters the employee list by kind of work, including both', async () => {
+    mockApi(list({}))
+    renderAt('/hrms/employees')
+    await screen.findByLabelText('Open Asha Rao')
+    const filter = screen.getByLabelText('Kind of work')
+    expect(
+      within(filter)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['All kinds of work', 'Office', 'Site', 'Both'])
+  })
+
   it('sends a portal invite when creating an employee with users:invite', async () => {
     signInWith([...ALL, 'users:invite'])
     const { calls } = mockApi(
@@ -815,8 +890,7 @@ const POSITION = {
   title: 'Site Engineer',
   department_id: 'd1',
   department_name: 'Engineering',
-  project_id: null,
-  project_name: null,
+  projects: [],
   openings: 2,
   employment_type: 'full_time',
   description: null,
@@ -944,6 +1018,38 @@ describe('HRMS recruitment', () => {
       title: 'Mason',
       department_id: 'd1',
       openings: 4,
+    })
+  })
+
+  it('opens a position for several projects', async () => {
+    const { calls } = mockApi(
+      recruiting({
+        [PROJECTS]: {
+          body: {
+            items: [
+              { id: 'pid', name: 'Cedar' },
+              { id: 'p2', name: 'Maple' },
+            ],
+            total: 2,
+            limit: 100,
+            offset: 0,
+          },
+        },
+        '/hrms/positions': { status: 201, body: POSITION },
+      }),
+    )
+    renderAt('/hrms/recruitment')
+    fireEvent.click(await screen.findByRole('button', { name: /Open a position/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Open a position' })
+    fireEvent.change(within(dialog).getByLabelText(/Title/), { target: { value: 'Mason' } })
+    fireEvent.change(within(dialog).getByLabelText('Department'), { target: { value: 'd1' } })
+    const projects = await within(dialog).findByRole('group', { name: 'For projects (sites)' })
+    fireEvent.click(await within(projects).findByRole('checkbox', { name: 'Cedar' }))
+    fireEvent.click(within(projects).getByRole('checkbox', { name: 'Maple' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(posts(calls, '/hrms/positions')).toHaveLength(1))
+    expect(bodyOf(posts(calls, '/hrms/positions')[0])).toMatchObject({
+      project_ids: ['pid', 'p2'],
     })
   })
 

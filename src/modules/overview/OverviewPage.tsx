@@ -1,14 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  Building2,
-  ChevronDown,
-  KeyRound,
-  ListChecks,
-  Plus,
-  SlidersHorizontal,
-  UserPlus,
-} from 'lucide-react'
+import { Building2, KeyRound, ListChecks, Plus, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { Button, Card, Text, useToast } from '@shared/components'
 import { hrmsItems, railItems } from '@shared/layout/navigation'
 import { setProject } from '@shared/project/project'
@@ -28,7 +20,7 @@ import {
 } from './data'
 import StatCard from './components/StatCard'
 import ModuleCard from './components/ModuleCard'
-import ModuleCarousel from './components/ModuleCarousel'
+import Carousel from './components/Carousel'
 import OverviewSearch, { type SearchItem } from './components/OverviewSearch'
 import ProjectCard from './components/ProjectCard'
 import AdminGovernance from './components/AdminGovernance'
@@ -44,8 +36,6 @@ import { PAGE_INFO } from './pageIndex'
 import { toolIcon } from './toolIcons'
 import { useOverviewLive } from './useOverviewLive'
 
-/** How many projects show before "show all". */
-const PROJECTS_SHOWN = 8
 const PROJECT_ORDER = { active: 0, planning: 1, completed: 2, archived: 3 } as const
 
 export default function OverviewPage() {
@@ -53,8 +43,6 @@ export default function OverviewPage() {
   const toast = useToast()
   const { session, perms, canAdmin, canReadUsers, canViewAudit, crmEnabled, hrmsEnabled, live } =
     useOverviewLive()
-  const [allProjects, setAllProjects] = useState(false)
-
   const loading = Boolean(session) && !live.loaded
 
   // Every module with where it stands for this person.
@@ -90,7 +78,6 @@ export default function OverviewPage() {
         .sort((a, b) => PROJECT_ORDER[a.status] - PROJECT_ORDER[b.status]),
     [live.projects],
   )
-  const shownProjects = allProjects ? projects : projects.slice(0, PROJECTS_SHOWN)
 
   const openProject = (id: string) => {
     setProject(id)
@@ -289,7 +276,7 @@ export default function OverviewPage() {
           description="Move along with the arrows. Point at one that is still being built to see its status."
           className="min-w-0"
         >
-          <ModuleCarousel>
+          <Carousel noun="modules" itemClassName="basis-full md:basis-[calc((100%-16px)/2)]">
             {modules.map(({ entry, on, developing }) => {
               const roleTo = moduleRoleRoutes[entry.name]
               const configurable = CONFIGURABLE_MODULES.has(entry.name as 'CRM' | 'HRMS')
@@ -311,7 +298,7 @@ export default function OverviewPage() {
                 />
               )
             })}
-          </ModuleCarousel>
+          </Carousel>
         </Section>
 
         <Section
@@ -338,30 +325,23 @@ export default function OverviewPage() {
               ))}
             </div>
           ) : projects.length > 0 ? (
-            <>
-              <div className="grid grid-cols-1 gap-grid sm:grid-cols-2 xl:grid-cols-4">
-                {shownProjects.map((p) => (
-                  <ProjectCard
-                    key={p.id}
-                    project={p}
-                    onOpenCrm={crmEnabled ? () => openProject(p.id) : undefined}
-                    manageTo={
-                      canAdmin
-                        ? `/admin/projects?status=${p.status === 'active' ? 'active' : 'all'}`
-                        : undefined
-                    }
-                  />
-                ))}
-              </div>
-              {!allProjects && projects.length > PROJECTS_SHOWN && (
-                <div className="mt-3 flex justify-center">
-                  <Button onClick={() => setAllProjects(true)}>
-                    Show all {projects.length} projects
-                    <ChevronDown size={14} className="ml-1" aria-hidden="true" />
-                  </Button>
-                </div>
-              )}
-            </>
+            <Carousel
+              noun="projects"
+              itemClassName="basis-full sm:basis-[calc((100%-16px)/2)] xl:basis-[calc((100%-48px)/4)]"
+            >
+              {projects.map((p) => (
+                <ProjectCard
+                  key={p.id}
+                  project={p}
+                  onOpenCrm={crmEnabled ? () => openProject(p.id) : undefined}
+                  manageTo={
+                    canAdmin
+                      ? `/admin/projects?status=${p.status === 'active' ? 'active' : 'all'}`
+                      : undefined
+                  }
+                />
+              ))}
+            </Carousel>
           ) : (
             <Card>
               <Text variant="body" tone="muted">
