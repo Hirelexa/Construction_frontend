@@ -420,7 +420,7 @@ describe('project members', () => {
 
 describe('roles and pending invitations', () => {
   it('shows the roles a module can give, with what each can do', async () => {
-    api({ '/admin/modules/crm/members?limit=100': { body: CRM_MEMBERS } })
+    api({ '/admin/modules/crm/members?limit=20&offset=0': { body: CRM_MEMBERS } })
     renderAt('/admin/module-access')
     const roles = await screen.findByRole('list', { name: 'Roles in CRM' })
     expect(within(roles).getAllByRole('listitem')).toHaveLength(2)
