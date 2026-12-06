@@ -144,7 +144,9 @@ describe('HRMS shell', () => {
   it('opens on the dashboard, as CRM does', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms')
-    expect(await screen.findByRole('heading', { name: 'HRMS dashboard' })).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { name: 'HRMS dashboard' })
+    expect(heading).toHaveClass('sr-only')
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
     expect(window.location.pathname).toBe('/hrms/dashboard')
   })
 
@@ -303,7 +305,7 @@ describe('HRMS shell', () => {
   it('links the dashboard to the overview, and a card to its page', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms/dashboard')
-    fireEvent.click(await screen.findByRole('link', { name: 'HRMS setup & roadmap' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'All modules' }))
     fireEvent.click(await screen.findByRole('link', { name: 'Open HRMS dashboard' }))
     expect(await screen.findByRole('heading', { name: 'HRMS dashboard' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/hrms/dashboard')
@@ -1270,6 +1272,28 @@ describe('HRMS attendance', () => {
       await screen.findByText('Your login is not linked to an employee record'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Daily board' })).toBeNull()
+  })
+
+  it('opens the personal check-in guidance first for a Viewer', async () => {
+    signInWith(['hrms:view'])
+    mockApi(
+      attendance({
+        '/hrms/attendance/me': {
+          body: {
+            employee_id: 'e1',
+            employee_name: 'Suraz Employee',
+            open_record: null,
+            recent: [],
+          },
+        },
+      }),
+    )
+    renderAt('/hrms/attendance')
+    expect(await screen.findByText('Suraz Employee')).toBeInTheDocument()
+    expect(screen.getByText('Not checked in')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Scan the QR code at your site's gate with your phone camera to check in/),
+    ).toBeInTheDocument()
   })
 })
 

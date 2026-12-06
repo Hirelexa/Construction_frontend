@@ -71,7 +71,7 @@ const toMember = (m: ApiAccessMember): AccessMember => ({
   name: m.name || m.email,
   email: m.email,
   roleId: m.role_id ?? '',
-  roleName: m.role_name ?? '',
+  roleName: m.role_name ?? (m.role_id ? '' : 'Unassigned'),
   status: STATUSES.find((s) => s === m.status) ?? 'active',
 })
 
@@ -91,11 +91,21 @@ export async function loadAccessRoles(scope: AccessScope): Promise<AccessRole[]>
   return rowsOf(await authedFetch<ApiAccessRole[] | ApiPage<ApiAccessRole>>(path)).map(toRole)
 }
 
-export async function loadAccessMembers(scope: AccessScope): Promise<AccessMember[]> {
+export async function loadAccessMembers(
+  scope: AccessScope,
+  limit: number,
+  offset: number,
+): Promise<ApiPage<AccessMember>> {
   const body = await authedFetch<ApiAccessMember[] | ApiPage<ApiAccessMember>>(
-    `${membersPath(scope)}?limit=100`,
+    `${membersPath(scope)}?limit=${limit}&offset=${offset}`,
   )
-  return rowsOf(body).map(toMember)
+  const items = rowsOf(body).map(toMember)
+  return {
+    items,
+    total: Array.isArray(body) ? items.length : (body?.total ?? items.length),
+    limit: Array.isArray(body) ? limit : (body?.limit ?? limit),
+    offset: Array.isArray(body) ? offset : (body?.offset ?? offset),
+  }
 }
 
 /** Give a person access (or change the role they already have). */

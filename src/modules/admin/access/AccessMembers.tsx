@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Avatar, Badge, Button, Card, FormField, Select, useToast } from '@shared/components'
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  FormField,
+  Pagination,
+  Select,
+  useToast,
+} from '@shared/components'
 import { adminUsers, loadUsers } from '../users'
 import {
   isMissingEndpoint,
@@ -41,6 +50,9 @@ export default function AccessMembers({
   const people = adminUsers.use()
   const [roles, setRoles] = useState<AccessRole[]>([])
   const [members, setMembers] = useState<AccessMember[] | null>(null)
+  const [page, setPage] = useState(1)
+  const [rows, setRows] = useState(20)
+  const [total, setTotal] = useState(0)
   const [problem, setProblem] = useState<string | null>(null)
   const [personLabel, setPersonLabel] = useState('')
   const [roleName, setRoleName] = useState('')
@@ -51,14 +63,19 @@ export default function AccessMembers({
   /** Ask the server who has access now; answers are applied only while this scope is on screen. */
   const fetchAccess = useCallback(
     () =>
-      Promise.all([loadAccessRoles(scope), loadAccessMembers(scope)]).then(
+      Promise.all([loadAccessRoles(scope), loadAccessMembers(scope, rows, (page - 1) * rows)]).then(
         ([nextRoles, nextMembers]) => {
           setRoles(nextRoles)
-          setMembers(nextMembers)
+          setMembers(nextMembers.items)
+          setTotal(nextMembers.total)
+          if (page > 1 && (page - 1) * rows >= nextMembers.total) {
+            setPage(Math.max(1, Math.ceil(nextMembers.total / rows)))
+          }
           setProblem(null)
         },
         (error: unknown) => {
           setMembers([])
+          setTotal(0)
           setProblem(
             isMissingEndpoint(error)
               ? `The server does not list who has access to ${noun} yet.`
@@ -69,13 +86,16 @@ export default function AccessMembers({
         },
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scopeKey],
+    [scopeKey, page, rows],
   )
 
   useEffect(() => {
     fetchAccess().catch(() => undefined)
-    loadUsers().catch(() => undefined)
   }, [fetchAccess])
+
+  useEffect(() => {
+    loadUsers().catch(() => undefined)
+  }, [scopeKey])
 
   /** Run a change, then show what the server has now. */
   const run = async (action: () => Promise<void>, done: string) => {
@@ -217,6 +237,18 @@ export default function AccessMembers({
           </table>
         </div>
       </Card>
+      {total > 0 && (
+        <Pagination
+          page={page}
+          rows={rows}
+          total={total}
+          onPage={setPage}
+          onRows={(nextRows) => {
+            setRows(nextRows)
+            setPage(1)
+          }}
+        />
+      )}
 
       <Card>
         <h2 className="mb-1 text-subheading">Roles in {noun}</h2>

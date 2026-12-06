@@ -23,12 +23,12 @@ export type SessionUser = {
   projects: string
   /** `module:action` keys the role holds right now, for example `finance:payments`. */
   permissions: string[]
-  /**
-   * The business modules (`crm`, `hrms`) this person may open in this organization. `null` means
-   * the server did not say, which is read as "all of them" (older servers). It only decides what
-   * the screens offer: the server refuses a module the person has no access to.
-   */
+  /** The organization-wide Administrator role. */
+  isSystemRole?: boolean
+  /** Active module memberships reported by the backend, scoped to the current organization. */
   modules?: readonly ModuleId[] | null
+  /** Permissions held by each active module role, independently of the organization role. */
+  modulePermissions?: Record<ModuleId, readonly string[]>
 }
 
 /** The business modules a membership can grant. */
@@ -39,39 +39,16 @@ type ApiUser = {
   id: string
   name: string
   email: string
-  role: { name: string }
+  role: { name: string; is_system?: boolean }
   organization: { id?: string; name: string; logo_version?: number | null }
   permissions: string[]
-  /** Modules this person can open in this organization, when the server reports them. */
+  /** Active modules and their module-role permissions. Missing data fails closed. */
   modules?: string[] | null
-  /** What the person's role in each module lets them do there (`crm`, `hrms`), when reported. */
   module_permissions?: Record<string, string[]> | null
 }
 
 /** What `POST /auth/login` and `POST /auth/refresh` return. */
 export type ApiSession = { access_token: string; expires_in: number; user: ApiUser }
-
-/** The permissions that belong to the organization role, not to any module. */
-const ORGANIZATION_PERMISSIONS: readonly string[] = [
-  'users:invite',
-  'users:manage',
-  'roles:manage',
-  'audit:view',
-]
-
-/**
- * What the screens may offer. The server checks module pages (CRM, HRMS) against the person's role
- * in that module, not their organization role, so when it reports module permissions the screens
- * follow them: the organization-level permissions from the organization role, plus whatever the
- * module roles grant. A server that does not report them keeps the organization role's list.
- */
-function effectivePermissions(user: ApiUser): string[] {
-  const byModule = user.module_permissions
-  if (!byModule) return user.permissions
-  const own = user.permissions.filter((p) => ORGANIZATION_PERMISSIONS.includes(p))
-  const scoped = MODULE_IDS.flatMap((id) => byModule[id] ?? [])
-  return [...new Set([...own, ...scoped])]
-}
 
 export function toSessionUser(user: ApiUser): SessionUser {
   return {
@@ -83,10 +60,15 @@ export function toSessionUser(user: ApiUser): SessionUser {
     organizationId: user.organization.id,
     logoVersion: user.organization.logo_version ?? null,
     projects: 'Projects you are a member of',
-    permissions: effectivePermissions(user),
+    permissions: user.permissions,
+    isSystemRole: user.role.is_system === true,
     modules: Array.isArray(user.modules)
       ? MODULE_IDS.filter((id) => user.modules?.includes(id))
-      : null,
+      : [],
+    modulePermissions: {
+      crm: Array.isArray(user.module_permissions?.crm) ? user.module_permissions.crm : [],
+      hrms: Array.isArray(user.module_permissions?.hrms) ? user.module_permissions.hrms : [],
+    },
   }
 }
 

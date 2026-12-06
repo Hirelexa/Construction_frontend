@@ -214,7 +214,7 @@ describe('invitations to a module or a project', () => {
 })
 
 describe('module access', () => {
-  const MODULE_MEMBERS = '/admin/modules/crm/members?limit=100'
+  const MODULE_MEMBERS = '/admin/modules/crm/members?limit=20&offset=0'
 
   it('lists who can open the module and changes a role on the server', async () => {
     const { calls } = api({
@@ -277,7 +277,7 @@ describe('module access', () => {
   it('shows the other module’s people on its own tab', async () => {
     api({
       [MODULE_MEMBERS]: { body: CRM_MEMBERS },
-      '/admin/modules/hrms/members?limit=100': {
+      '/admin/modules/hrms/members?limit=20&offset=0': {
         body: {
           items: [{ ...CRM_MEMBERS[0], user_id: 'u3', name: 'Dee Dev', role_id: 'hr-viewer' }],
         },
@@ -301,6 +301,38 @@ describe('module access', () => {
     expect(screen.getByRole('combobox', { name: 'Role of Vic Viewer in CRM' })).toHaveValue(
       'Unassigned',
     )
+  })
+
+  it('pages module members using the server total and offset', async () => {
+    const firstPage = Array.from({ length: 20 }, (_, index) => ({
+      ...CRM_MEMBERS[0],
+      user_id: `member-${index + 1}`,
+      name: `Member ${index + 1}`,
+      email: `member-${index + 1}@acme.test`,
+    }))
+    const { calls } = api({
+      '/admin/modules/crm/members?limit=20&offset=0': {
+        body: { items: firstPage, total: 21, limit: 20, offset: 0 },
+      },
+      '/admin/modules/crm/members?limit=20&offset=20': {
+        body: {
+          items: [{ ...CRM_MEMBERS[0], user_id: 'member-21', name: 'Member 21' }],
+          total: 21,
+          limit: 20,
+          offset: 20,
+        },
+      },
+    })
+    renderAt('/admin/module-access')
+    expect(await screen.findByText('Member 1')).toBeInTheDocument()
+    expect(screen.getByText('Showing 1 to 20 of 21 results')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(await screen.findByText('Member 21')).toBeInTheDocument()
+    expect(screen.queryByText('Member 1')).not.toBeInTheDocument()
+    expect(
+      calls.some((call) => call.url.endsWith('/admin/modules/crm/members?limit=20&offset=20')),
+    ).toBe(true)
   })
 
   it('says the server cannot list members yet instead of failing quietly', async () => {
@@ -328,12 +360,49 @@ describe('module access', () => {
 })
 
 describe('project members', () => {
+  it('pages members for the selected project', async () => {
+    const firstPage = Array.from({ length: 20 }, (_, index) => ({
+      ...CRM_MEMBERS[0],
+      user_id: `project-member-${index + 1}`,
+      name: `Project member ${index + 1}`,
+      email: `project-member-${index + 1}@acme.test`,
+      role_id: 'pr-viewer',
+    }))
+    const { calls } = api({
+      '/admin/projects/p1/members?limit=20&offset=0': {
+        body: { items: firstPage, total: 21, limit: 20, offset: 0 },
+      },
+      '/admin/projects/p1/members?limit=20&offset=20': {
+        body: {
+          items: [
+            {
+              ...CRM_MEMBERS[0],
+              user_id: 'project-member-21',
+              name: 'Project member 21',
+              role_id: 'pr-viewer',
+            },
+          ],
+          total: 21,
+          limit: 20,
+          offset: 20,
+        },
+      },
+    })
+    renderAt('/admin/project-members')
+    expect(await screen.findByText('Project member 1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(await screen.findByText('Project member 21')).toBeInTheDocument()
+    expect(
+      calls.some((call) => call.url.endsWith('/admin/projects/p1/members?limit=20&offset=20')),
+    ).toBe(true)
+  })
+
   it('lists the members of the chosen project and moves between projects', async () => {
     const { calls } = api({
-      '/admin/projects/p1/members?limit=100': {
+      '/admin/projects/p1/members?limit=20&offset=0': {
         body: [{ ...CRM_MEMBERS[0], role_id: 'pr-viewer' }],
       },
-      '/admin/projects/p2/members?limit=100': {
+      '/admin/projects/p2/members?limit=20&offset=0': {
         body: [{ ...CRM_MEMBERS[0], user_id: 'u3', name: 'Dee Dev', role_id: 'pr-lead' }],
       },
       '/admin/projects/p2/members/u3': { body: {} },
@@ -353,7 +422,7 @@ describe('project members', () => {
   })
 
   it('opens the invitation already aimed at the chosen project', async () => {
-    api({ '/admin/projects/p1/members?limit=100': { body: [] } })
+    api({ '/admin/projects/p1/members?limit=20&offset=0': { body: [] } })
     renderAt('/admin/project-members')
     fireEvent.click(await screen.findByRole('button', { name: /Invite to Cedar/ }))
     expect(await screen.findByRole('combobox', { name: 'Project for the invitation' })).toHaveValue(
@@ -364,7 +433,7 @@ describe('project members', () => {
 
 describe('roles and pending invitations', () => {
   it('shows the roles a module can give, with what each can do', async () => {
-    api({ '/admin/modules/crm/members?limit=100': { body: CRM_MEMBERS } })
+    api({ '/admin/modules/crm/members?limit=20&offset=0': { body: CRM_MEMBERS } })
     renderAt('/admin/module-access')
     const roles = await screen.findByRole('list', { name: 'Roles in CRM' })
     expect(within(roles).getAllByRole('listitem')).toHaveLength(2)

@@ -10,16 +10,43 @@ import {
   type SessionUser,
 } from './session'
 
-/**
- * Whether a module is open to this person. Unknown (`modules` missing) counts as open, so a server
- * that does not report modules behaves as before; the server still refuses what is not allowed.
- */
 export function isModuleEnabled(user: SessionUser | null, module: ModuleId): boolean {
   if (!user) return false
-  return user.modules == null || user.modules.includes(module)
+  if (Array.isArray(user.modules)) return user.modules.includes(module)
+  return user.isSystemRole === true || user.roleLabel.toLowerCase() === 'administrator'
 }
 
 export const useModuleEnabled = (module: ModuleId): boolean => isModuleEnabled(useSession(), module)
+
+export function defaultLandingPath(user: SessionUser | null): string {
+  if (!user) return '/access-denied'
+  if (
+    user.isSystemRole ||
+    user.roleLabel.toLowerCase() === 'administrator'
+  ) {
+    return '/overview'
+  }
+
+  const crm = isModuleEnabled(user, 'crm')
+  const hrms = isModuleEnabled(user, 'hrms')
+  if (crm && hrms) return '/overview'
+  if (hrms) return '/hrms/dashboard'
+  if (crm) return '/crm/dashboard'
+  return '/access-denied'
+}
+
+/** Preserve a requested in-app destination only when it does not contradict module access. */
+export function resolveLandingPath(user: SessionUser | null, requested?: string): string {
+  const fallback = defaultLandingPath(user)
+  if (!requested || requested === '/' || requested === '/overview') return fallback
+  if (requested === '/crm' || requested.startsWith('/crm/')) {
+    return isModuleEnabled(user, 'crm') ? requested : fallback
+  }
+  if (requested === '/hrms' || requested.startsWith('/hrms/')) {
+    return isModuleEnabled(user, 'hrms') ? requested : fallback
+  }
+  return requested
+}
 
 type ApiMe = ApiSession['user']
 

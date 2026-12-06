@@ -74,6 +74,7 @@ function Recruitment() {
       <PageHeader
         eyebrow="Workforce & site operations"
         title="Recruitment"
+        hideTitle
         subtitle="Positions by department and the candidates moving through hiring."
         kpis={[
           { label: 'Open positions', value: String(open.length) },
