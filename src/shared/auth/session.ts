@@ -42,12 +42,36 @@ type ApiUser = {
   role: { name: string }
   organization: { id?: string; name: string; logo_version?: number | null }
   permissions: string[]
-  /** Modules enabled for this organization and this person, when the server reports them. */
+  /** Modules this person can open in this organization, when the server reports them. */
   modules?: string[] | null
+  /** What the person's role in each module lets them do there (`crm`, `hrms`), when reported. */
+  module_permissions?: Record<string, string[]> | null
 }
 
 /** What `POST /auth/login` and `POST /auth/refresh` return. */
 export type ApiSession = { access_token: string; expires_in: number; user: ApiUser }
+
+/** The permissions that belong to the organization role, not to any module. */
+const ORGANIZATION_PERMISSIONS: readonly string[] = [
+  'users:invite',
+  'users:manage',
+  'roles:manage',
+  'audit:view',
+]
+
+/**
+ * What the screens may offer. The server checks module pages (CRM, HRMS) against the person's role
+ * in that module, not their organization role, so when it reports module permissions the screens
+ * follow them: the organization-level permissions from the organization role, plus whatever the
+ * module roles grant. A server that does not report them keeps the organization role's list.
+ */
+function effectivePermissions(user: ApiUser): string[] {
+  const byModule = user.module_permissions
+  if (!byModule) return user.permissions
+  const own = user.permissions.filter((p) => ORGANIZATION_PERMISSIONS.includes(p))
+  const scoped = MODULE_IDS.flatMap((id) => byModule[id] ?? [])
+  return [...new Set([...own, ...scoped])]
+}
 
 export function toSessionUser(user: ApiUser): SessionUser {
   return {
@@ -59,7 +83,7 @@ export function toSessionUser(user: ApiUser): SessionUser {
     organizationId: user.organization.id,
     logoVersion: user.organization.logo_version ?? null,
     projects: 'Projects you are a member of',
-    permissions: user.permissions,
+    permissions: effectivePermissions(user),
     modules: Array.isArray(user.modules)
       ? MODULE_IDS.filter((id) => user.modules?.includes(id))
       : null,

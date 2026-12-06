@@ -21,8 +21,8 @@ const TONE = { Active: 'success', Invited: 'info', Suspended: 'danger' } as cons
 const UNASSIGNED = 'Unassigned'
 
 /** What an invitation without an organization role is for, from the name the server gives it. */
-const invitationTarget = (name: string): string =>
-  ({ crm: 'CRM access only', hrms: 'HRMS access only', project: 'One project only' })[name] ??
+const invitationTarget = (scope: string): string =>
+  ({ crm: 'CRM access only', hrms: 'HRMS access only', project: 'One project only' })[scope] ??
   'Limited access'
 
 export default function UsersPage() {
@@ -149,9 +149,9 @@ export default function UsersPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      {u.kind === 'invitation' && !u.roleId ? (
+                      {u.scopedTo ? (
                         // An invitation to one module or project has no organization role.
-                        <span className="text-body">{invitationTarget(u.roleName)}</span>
+                        <span className="text-body">{invitationTarget(u.scopedTo)}</span>
                       ) : (
                         <div className="w-[190px]">
                           <Select

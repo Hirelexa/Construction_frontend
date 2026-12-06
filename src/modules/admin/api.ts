@@ -19,6 +19,9 @@ export type ApiMember = {
   /** For such an invitation: the module id (`crm`, `hrms`) or `project`. */
   role_name: string | null
   status: 'active' | 'suspended' | 'invited'
+  /** For an invitation: what it grants. Absent from servers that only know organization invites. */
+  target_type?: 'organization' | 'module' | 'project' | null
+  target_module_id?: string | null
   last_login_at: string | null
   expires_at: string | null
 }
