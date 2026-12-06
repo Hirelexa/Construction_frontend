@@ -1,6 +1,7 @@
 import { ChevronRight, LogOut, Settings2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useSession } from '@shared/auth/session'
+import { canAdminister } from '@shared/auth/useCan'
 import { useSignOut } from '@shared/auth/useSignOut'
 import { Avatar, Card, PageHeader } from '@shared/components'
 import ThemePicker from '@shared/theme/ThemePicker'
@@ -52,9 +53,7 @@ export default function ProfilePage() {
             <p className="mb-3 text-caption text-foreground-muted">The colour theme of this app.</p>
             <ThemePicker />
           </Card>
-          {session.permissions.some((p) =>
-            ['roles:manage', 'users:manage', 'users:invite', 'audit:view'].includes(p),
-          ) && (
+          {canAdminister(session) && (
             <Link
               to="/admin"
               className="flex items-center gap-3 rounded-card border border-line bg-surface p-card hover:bg-hover"
@@ -63,7 +62,7 @@ export default function ProfilePage() {
               <span className="flex-1">
                 <span className="block text-subheading">Site configuration</span>
                 <span className="block text-caption text-foreground-muted">
-                  Roles, permissions, users and audit log
+                  Users, module access and audit log
                 </span>
               </span>
               <ChevronRight size={16} className="text-foreground-muted" />

@@ -59,27 +59,23 @@ describe('overview live helpers and catalogs', () => {
       { id: 'u1', status: 'active' },
       { id: 'u2', status: 'invited' },
     ]
-    const roles = [
-      { id: 'r1', name: 'Admin', permissions: ['sales:view', 'finance:view'], user_count: 2 },
-    ]
-
     const kpis = buildKpis({
       projects,
       users,
-      roles,
+      modules: ['CRM', 'HRMS'],
       unreadCount: 4,
     })
     expect(kpis.map((k) => [k.label, k.value])).toEqual([
       ['Projects', '2'],
       ['Live sites', '1'],
       ['Active users', '1'],
-      ['Roles', '1'],
+      ['Modules', '2'],
       ['Unread alerts', '4'],
     ])
     // Context lines come from the same data, never from a guess.
     expect(kpis.find((k) => k.key === 'projects')?.hint).toBe('1 in planning')
     expect(kpis.find((k) => k.key === 'users')?.hint).toBe('1 invited, not yet joined')
-    expect(kpis.find((k) => k.key === 'roles')?.hint).toBe('2 people assigned')
+    expect(kpis.find((k) => k.key === 'modules')?.hint).toBe('CRM, HRMS')
     expect(kpis.find((k) => k.key === 'alerts')?.tone).toBe('amber')
 
     const attention = buildAttentionItems({

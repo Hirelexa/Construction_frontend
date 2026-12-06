@@ -1,7 +1,6 @@
 import {
   Bell,
   Building2,
-  KeyRound,
   ListChecks,
   Palette,
   PlugZap,
@@ -13,7 +12,6 @@ import {
 /** One icon per administration tool, shared by the governance panel and the search results. */
 const ICONS: Record<string, LucideIcon> = {
   'Projects & sites': Building2,
-  'Roles & permissions': KeyRound,
   'Users & invitations': Users,
   'Lead sources & keys': PlugZap,
   'Organization branding': Palette,

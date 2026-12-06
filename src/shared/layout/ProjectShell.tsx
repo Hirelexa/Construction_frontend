@@ -1,6 +1,7 @@
 import { useEffect, useState, type PropsWithChildren } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
+import { canOpenModule } from '../auth/modules'
 import { useSession } from '../auth/session'
 import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
@@ -38,9 +39,12 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const pending = !useProjectsLoaded() && !project.id
   useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
-  const held = useSession()?.permissions
+  const session = useSession()
+  const held = session?.permissions
   const allowed = (i: { permission?: string }) => !i.permission || held?.includes(i.permission)
-  const rail = (inHrms ? hrmsItems : railItems).filter(allowed)
+  // A module the person cannot open (not paid for, or no role in it) shows no sections at all.
+  const moduleOpen = canOpenModule(session, inHrms ? 'hrms' : 'crm')
+  const rail = moduleOpen ? (inHrms ? hrmsItems : railItems).filter(allowed) : []
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -64,7 +68,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <CompanyMark to="/overview" compact />
             <ModuleSwitcher />
-            {inCrm && (
+            {inCrm && moduleOpen && (
               <Popover
                 trigger={({ toggle }) => (
                   <button
@@ -117,7 +121,9 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             )}
           </div>
 
-          {inHrms ? (
+          {rail.length === 0 ? (
+            <div aria-hidden="true" />
+          ) : inHrms ? (
             <HrmsNav items={rail} pathname={pathname} />
           ) : inCrm ? (
             /* Its own row under the bar at every width, so no item ever hides behind the project

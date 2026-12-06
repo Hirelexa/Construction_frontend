@@ -48,5 +48,5 @@ export const PAGES: readonly (readonly [label: string, to: string])[] = [
   ['HRMS · Leave', '/hrms/leave'],
   ['HRMS · Timesheets', '/hrms/timesheets'],
   ['HRMS · Payroll & performance', '/hrms/payroll'],
-  ['Admin · Roles & permissions', '/admin/site-configuration'],
+  ['Admin · Users & access', '/admin/users'],
 ]

@@ -128,7 +128,9 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     throw new ApiError(
       response.status,
       error?.code ?? 'http_error',
-      error?.message ?? 'Something went wrong. Try again.',
+      error?.code === 'module_not_subscribed'
+        ? MODULE_NOT_SUBSCRIBED
+        : (error?.message ?? 'Something went wrong. Try again.'),
       retryAfterSeconds(response),
       details.flatMap((d) => (typeof d.message === 'string' ? [d.message] : [])),
       details,
@@ -136,6 +138,10 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
   return data as T
 }
+
+/** Shown for a 403 `module_not_subscribed`: the company has not paid for that module. */
+export const MODULE_NOT_SUBSCRIBED =
+  "This module isn't in your company's plan. Ask your administrator about adding it."
 
 /** The server's message when it sent one, otherwise a plain fallback. */
 export const errorMessage = (error: unknown): string =>

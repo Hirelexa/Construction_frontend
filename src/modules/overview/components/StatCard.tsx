@@ -9,7 +9,7 @@ const ICONS: Record<Kpi['key'], LucideIcon> = {
   projects: Building2,
   sites: Activity,
   users: Users,
-  roles: ShieldCheck,
+  modules: ShieldCheck,
   alerts: Bell,
 }
 

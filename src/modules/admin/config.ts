@@ -1,42 +1,21 @@
-import { authedFetch } from '@shared/auth/authedFetch'
-import { createStore } from '@shared/data/createStore'
-import { toApiKey, toUiKey, type ApiRole } from './api'
-
-export type Permission = { id: string; label: string; hint: string }
-export type ModuleGroup = 'crm' | 'hrms' | 'platform'
-export type ModuleDef = {
-  id: string
-  label: string
-  summary: string
-  group: ModuleGroup
-  permissions: Permission[]
-}
-
-export const MODULE_GROUPS: readonly { id: 'all' | ModuleGroup; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'crm', label: 'CRM' },
-  { id: 'hrms', label: 'HRMS' },
-  { id: 'platform', label: 'Platform' },
-]
-
 /**
- * What can be switched on or off. Add a module or permission here and the UI picks it up. Keep it in
- * step with the backend's list (`ALL_PERMISSIONS` in app/modules/auth/permissions.py, also served by
- * GET /admin/permissions): a permission missing here can never be given to a custom role.
+ * Friendly names for permission keys (`module:action`), used to show what a pre-defined role can
+ * do. Roles themselves are fixed in the backend and served by GET /admin/access/catalogue; a key
+ * missing here is shown as it is.
  */
-export const MODULES: ModuleDef[] = [
+
+type Permission = { id: string; label: string; hint: string }
+type PermissionGroup = { id: string; label: string; permissions: Permission[] }
+
+const GROUPS: PermissionGroup[] = [
   {
     id: 'dashboard',
     label: 'Dashboard',
-    summary: 'Project overview and KPIs',
-    group: 'crm',
     permissions: [{ id: 'view', label: 'View dashboard', hint: 'Sales, collections and funnel' }],
   },
   {
     id: 'marketing',
     label: 'Marketing',
-    summary: 'Channels, lead sources and spend',
-    group: 'crm',
     permissions: [
       { id: 'view', label: 'View marketing', hint: 'Channels, cost per lead, value map' },
       { id: 'spend', label: 'Record spend', hint: 'Add channel spend entries' },
@@ -47,8 +26,6 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'sales',
     label: 'Sales',
-    summary: 'Leads, opportunities and bookings',
-    group: 'crm',
     permissions: [
       { id: 'view', label: 'View leads and bookings', hint: 'Read-only access' },
       { id: 'edit', label: 'Create and edit leads', hint: 'Add leads, log calls and notes' },
@@ -74,8 +51,6 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'inventory',
     label: 'Inventory',
-    summary: 'Flats and parking',
-    group: 'crm',
     permissions: [
       { id: 'view', label: 'View units', hint: 'Elevation, list and parking' },
       { id: 'open', label: 'Open for booking', hint: 'Release units for sale' },
@@ -91,8 +66,6 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'finance',
     label: 'Finance',
-    summary: 'Invoices, payments and reconciliation',
-    group: 'crm',
     permissions: [
       {
         id: 'view',
@@ -130,8 +103,6 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'owners',
     label: 'Owners',
-    summary: 'Bookings, owner directory, KYC and contracts',
-    group: 'crm',
     permissions: [
       { id: 'view', label: 'View bookings and owners', hint: 'Base columns, documents, contracts' },
       {
@@ -158,8 +129,6 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'partners',
     label: 'Partners',
-    summary: 'Channel partners, empanelment and commission rules',
-    group: 'crm',
     permissions: [
       { id: 'view', label: 'View partners', hint: 'Partner list, profiles and rules' },
       { id: 'manage', label: 'Manage partners', hint: 'Add, edit, empanel, commission rules' },
@@ -176,8 +145,6 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'hrms',
     label: 'HRMS',
-    summary: 'Employees, attendance, biometrics, contract labour, safety, shifts, leave & payroll',
-    group: 'hrms',
     permissions: [
       {
         id: 'view',
@@ -230,8 +197,6 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'users',
     label: 'Users',
-    summary: 'People and invitations',
-    group: 'platform',
     permissions: [
       { id: 'invite', label: 'Invite users', hint: 'Send, resend and revoke invitations' },
       { id: 'manage', label: 'Manage users', hint: 'Change roles, suspend and remove people' },
@@ -240,104 +205,31 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'roles',
     label: 'Roles',
-    summary: 'Roles and permissions',
-    group: 'platform',
     permissions: [{ id: 'manage', label: 'Manage roles', hint: 'Create and edit roles' }],
   },
   {
     id: 'audit',
     label: 'Audit log',
-    summary: 'Who changed what',
-    group: 'platform',
     permissions: [{ id: 'view', label: 'View audit log', hint: 'Read and export the log' }],
   },
 ]
 
-export const permissionKey = (moduleId: string, permissionId: string) =>
-  `${moduleId}.${permissionId}`
+type Label = { label: string; hint: string; group: string }
 
-export const ALL_KEYS = MODULES.flatMap((m) => m.permissions.map((p) => permissionKey(m.id, p.id)))
+const LABELS = new Map<string, Label>(
+  GROUPS.flatMap((g) =>
+    g.permissions.map((p): [string, Label] => [
+      `${g.id}:${p.id}`,
+      { label: p.label, hint: p.hint, group: g.label },
+    ]),
+  ),
+)
 
-export type Role = {
-  id: string
-  name: string
-  description: string
-  /** System roles are locked: they always have every permission. */
-  system?: boolean
-  grants: Record<string, boolean>
+/** A permission key's friendly label, for example `sales:view` -> "Sales: View leads and bookings". */
+export function permissionLabel(key: string): string {
+  const known = LABELS.get(key)
+  return known ? `${known.group}: ${known.label}` : key
 }
 
-export type SiteConfig = { roles: Role[] }
-
-export const grantsFrom = (on: (key: string) => boolean): Record<string, boolean> =>
-  Object.fromEntries(ALL_KEYS.map((k) => [k, on(k)]))
-
-const fromApiRole = (r: ApiRole): Role => {
-  const held = new Set(r.permissions.map(toUiKey))
-  return {
-    id: r.id,
-    name: r.name,
-    description: r.description,
-    system: r.is_system,
-    grants: grantsFrom((k) => held.has(k)),
-  }
-}
-
-const keysOf = (role: Role): string[] => ALL_KEYS.filter((k) => role.grants[k]).map(toApiKey)
-
-/** The organization's roles, as the server has them. Edit a draft, then `saveSiteConfig`. */
-export const siteConfig = createStore<SiteConfig>({ roles: [] })
-
-export async function loadSiteConfig(): Promise<void> {
-  const roles = await authedFetch<ApiRole[]>('/admin/roles')
-  siteConfig.set({ roles: roles.map(fromApiRole) })
-}
-
-/**
- * Save a draft by sending only what changed: new roles are created, changed ones updated, removed
- * ones deleted. The server enforces every rule and writes the audit log. Throws the first error,
- * after reloading what the server actually holds.
- */
-export async function saveSiteConfig(next: SiteConfig): Promise<void> {
-  const saved = siteConfig.get().roles
-  let failure: unknown
-  const attempt = async (call: () => Promise<unknown>) => {
-    try {
-      await call()
-    } catch (error) {
-      failure ??= error
-    }
-  }
-  for (const role of next.roles) {
-    const old = saved.find((r) => r.id === role.id)
-    if (!old) {
-      await attempt(() =>
-        authedFetch('/admin/roles', {
-          method: 'POST',
-          body: { name: role.name, description: role.description, permissions: keysOf(role) },
-        }),
-      )
-    } else if (
-      !old.system &&
-      (old.name !== role.name ||
-        old.description !== role.description ||
-        keysOf(old).join() !== keysOf(role).join())
-    ) {
-      await attempt(() =>
-        authedFetch(`/admin/roles/${role.id}`, {
-          method: 'PATCH',
-          body: { name: role.name, description: role.description, permissions: keysOf(role) },
-        }),
-      )
-    }
-  }
-  for (const old of saved) {
-    if (!next.roles.some((r) => r.id === old.id)) {
-      await attempt(() => authedFetch(`/admin/roles/${old.id}`, { method: 'DELETE' }))
-    }
-  }
-  await loadSiteConfig()
-  if (failure) throw failure
-}
-
-export const countGranted = (role: Role) => ALL_KEYS.filter((k) => role.grants[k]).length
+/** The longer explanation of a permission, when there is one. */
+export const permissionHint = (key: string): string | undefined => LABELS.get(key)?.hint

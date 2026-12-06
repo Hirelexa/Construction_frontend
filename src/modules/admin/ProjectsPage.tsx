@@ -3,7 +3,7 @@ import { FolderPlus } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
-import { useCan } from '@shared/auth/useCan'
+import { useCan, useIsOrgAdmin } from '@shared/auth/useCan'
 import {
   Badge,
   Button,
@@ -50,7 +50,8 @@ export default function ProjectsPage() {
     else params.set('status', next)
     setSearchParams(params, { replace: true })
   }
-  const canManage = useCan('roles:manage')
+  const orgAdmin = useIsOrgAdmin()
+  const canManage = useCan('roles:manage') || orgAdmin
   const [version, setVersion] = useState(0)
   const loaded = useAsync(`projects:${version}`, loadAllProjects)
   const [showArchived, setShowArchived] = useState(false)

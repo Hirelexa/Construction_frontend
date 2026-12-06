@@ -1,6 +1,6 @@
 import { ChevronDown, LayoutGrid, LogOut, Settings, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { hasAdminPermission } from '../auth/useCan'
+import { canAdminister as canAdministerFor } from '../auth/useCan'
 import { useSession } from '../auth/session'
 import { useSignOut } from '../auth/useSignOut'
 import { Avatar, MenuItem, Popover } from '../components'
@@ -29,7 +29,7 @@ export default function UserMenu({
   const navigate = useNavigate()
   const signOut = useSignOut()
   if (!session) return null
-  const canAdminister = hasAdminPermission(session.permissions)
+  const canAdminister = canAdministerFor(session)
   return (
     <Popover
       placement={variant === 'bar' ? 'below' : 'beside'}

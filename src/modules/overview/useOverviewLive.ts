@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { useSession } from '@shared/auth/session'
-import { hasAdminPermission } from '@shared/auth/useCan'
+import { MODULE_LABEL } from '@shared/auth/modules'
+import { ADMIN_PERMISSIONS, canAdminister } from '@shared/auth/useCan'
 import { getUnreadCount } from '@shared/notifications/notificationsApi'
 import { useProject } from '@shared/project/project'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
@@ -9,7 +10,6 @@ import {
   hasCrmPermissions,
   hasHrmsPermissions,
   type OverviewAuditEntry,
-  type OverviewRole,
   type OverviewUser,
 } from './data'
 
@@ -20,27 +20,27 @@ export type LiveOverviewState = {
   projects?: ProjectDetail[]
   users?: OverviewUser[]
   userTotal?: number
-  roles?: OverviewRole[]
   auditItems?: OverviewAuditEntry[]
   auditTotal?: number
   unreadCount?: number
 }
 
-function normalizeRolesResponse(value: OverviewRole[] | ApiPage<OverviewRole>): OverviewRole[] {
-  return Array.isArray(value) ? value : value.items
-}
-
 export function useOverviewLive() {
   const session = useSession()
   const project = useProject()
-  const perms = useMemo(() => session?.permissions ?? [], [session?.permissions])
-  const canAdmin = hasAdminPermission(perms)
+  // An org admin can use every administration tool, whatever their module roles hold.
+  const perms = useMemo(
+    () => [...(session?.permissions ?? []), ...(session?.isOrgAdmin ? ADMIN_PERMISSIONS : [])],
+    [session?.permissions, session?.isOrgAdmin],
+  )
+  const canAdmin = canAdminister(session)
   const canReadUsers = perms.includes('users:manage') || perms.includes('users:invite')
-  const canReadRoles =
-    perms.includes('roles:manage') ||
-    perms.includes('users:manage') ||
-    perms.includes('users:invite')
   const canViewAudit = perms.includes('audit:view')
+  /** Labels of the modules the company pays for (unknown on an older server). */
+  const subscribed = useMemo(
+    () => session?.subscribedModules?.map((m) => MODULE_LABEL[m]),
+    [session?.subscribedModules],
+  )
 
   const [live, setLive] = useState<LiveOverviewState>({ loaded: false })
 
@@ -48,13 +48,10 @@ export function useOverviewLive() {
     if (!session) return
     let cancelled = false
     async function load() {
-      const [projectsRes, usersRes, rolesRes, auditRes, unreadRes] = await Promise.allSettled([
+      const [projectsRes, usersRes, auditRes, unreadRes] = await Promise.allSettled([
         loadAllProjects(),
         canReadUsers
           ? authedFetch<ApiPage<OverviewUser>>('/admin/users?limit=100')
-          : Promise.resolve(null),
-        canReadRoles
-          ? authedFetch<OverviewRole[] | ApiPage<OverviewRole>>('/admin/roles')
           : Promise.resolve(null),
         canViewAudit
           ? authedFetch<ApiPage<OverviewAuditEntry>>('/admin/audit-log?limit=100')
@@ -69,9 +66,6 @@ export function useOverviewLive() {
         next.users = usersRes.value.items
         next.userTotal = usersRes.value.total
       }
-      if (rolesRes.status === 'fulfilled' && rolesRes.value) {
-        next.roles = normalizeRolesResponse(rolesRes.value)
-      }
       if (auditRes.status === 'fulfilled' && auditRes.value) {
         next.auditItems = auditRes.value.items
         next.auditTotal = auditRes.value.total
@@ -83,27 +77,24 @@ export function useOverviewLive() {
     return () => {
       cancelled = true
     }
-  }, [session, project.id, canReadUsers, canReadRoles, canViewAudit])
+  }, [session, project.id, canReadUsers, canViewAudit])
 
-  const crmEnabled = useMemo(() => {
-    if (!session) return false
-    if (hasCrmPermissions(perms)) return true
-    return Boolean(live.roles?.some((r) => hasCrmPermissions(r.permissions)))
-  }, [session, perms, live.roles])
-
-  const hrmsEnabled = useMemo(() => {
-    if (!session) return false
-    if (hasHrmsPermissions(perms)) return true
-    return Boolean(live.roles?.some((r) => hasHrmsPermissions(r.permissions)))
-  }, [session, perms, live.roles])
+  // A module is on for this person when the company pays for it and they hold a role in it. An older
+  // server sends no module list: then it is on when they hold any of its permissions.
+  const crmEnabled = session?.modules
+    ? session.modules.includes('crm')
+    : Boolean(session) && hasCrmPermissions(perms)
+  const hrmsEnabled = session?.modules
+    ? session.modules.includes('hrms')
+    : Boolean(session) && hasHrmsPermissions(perms)
 
   return {
     session,
     perms,
     canAdmin,
     canReadUsers,
-    canReadRoles,
     canViewAudit,
+    subscribed,
     crmEnabled,
     hrmsEnabled,
     live,

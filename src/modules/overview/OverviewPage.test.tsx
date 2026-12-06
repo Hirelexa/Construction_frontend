@@ -3,7 +3,7 @@ import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import AppProviders from '../../app/AppProviders'
 import { ToastProvider } from '@shared/components'
-import { endSession, startSession } from '../../shared/auth/session'
+import { endSession, startSession, type SessionUser } from '../../shared/auth/session'
 import { resetProject, setProjects } from '../../shared/project/project'
 import { mockApi } from '../../test/mockApi'
 import ModuleConfigPage from './ModuleConfigPage'
@@ -21,7 +21,6 @@ function renderOverview(initialPath = '/overview') {
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/admin/projects" element={<p>Projects admin</p>} />
           <Route path="/admin/users" element={<p>Users admin</p>} />
-          <Route path="/admin/site-configuration" element={<p>Site config</p>} />
         </Routes>
       </ToastProvider>
     </AppProviders>,
@@ -36,9 +35,14 @@ const ADMIN_PERMISSIONS = [
   'sales:view',
 ]
 
-function mockAdminOverviewApi(permissions: string[] = ADMIN_PERMISSIONS) {
+function mockAdminOverviewApi(
+  permissions: string[] = ADMIN_PERMISSIONS,
+  extra: Partial<SessionUser> = {},
+) {
   startSession(
     {
+      subscribedModules: ['crm', 'hrms'],
+      ...extra,
       id: 'u1',
       name: 'Ada Admin',
       email: 'ada@acme.test',
@@ -83,16 +87,6 @@ function mockAdminOverviewApi(permissions: string[] = ADMIN_PERMISSIONS) {
         limit: 100,
         offset: 0,
       },
-    },
-    '/admin/roles': {
-      body: [
-        {
-          id: 'r1',
-          name: 'Administrator',
-          permissions: ['sales:view', 'finance:view', 'dashboard:view'],
-          user_count: 2,
-        },
-      ],
     },
     '/admin/audit-log?limit=100': {
       body: {
@@ -169,10 +163,7 @@ describe('OverviewPage', () => {
       'href',
       '/admin/users',
     )
-    expect(screen.getByRole('link', { name: 'Roles: 1' })).toHaveAttribute(
-      'href',
-      '/admin/site-configuration',
-    )
+    expect(screen.getByRole('link', { name: 'Modules: 2' })).toHaveAttribute('href', '/admin/users')
     expect(screen.getByRole('link', { name: 'Unread alerts: 5' })).toHaveAttribute(
       'href',
       '/notifications',
@@ -184,9 +175,9 @@ describe('OverviewPage', () => {
     expect(window.location.pathname).toBe('/overview/configure/crm')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open CRM' })).toHaveAttribute('href', '/crm/dashboard')
-    expect(screen.getByRole('link', { name: 'Edit CRM roles' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Manage CRM access' })).toHaveAttribute(
       'href',
-      '/admin/site-configuration?group=crm',
+      '/admin/users',
     )
     expect(screen.getByRole('heading', { name: 'CRM workspaces' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Inventory' })).toHaveAttribute(
@@ -213,6 +204,18 @@ describe('OverviewPage', () => {
     expect(screen.queryByText('Module off')).not.toBeInTheDocument()
   })
 
+  it('follows the modules the person can open when the server sends them', async () => {
+    // Paid for both, but a role only in HRMS: HRMS is on and CRM is off, whatever the permissions.
+    mockAdminOverviewApi(ADMIN_PERMISSIONS, { modules: ['hrms'], isOrgAdmin: true })
+    renderOverview()
+
+    expect(await screen.findByText('Cedar')).toBeInTheDocument()
+    const card = (name: string) =>
+      screen.getByRole('heading', { name }).closest('div[class*="group"]') as HTMLElement
+    expect(within(card('HRMS')).getByText('Module on')).toBeVisible()
+    expect(within(card('CRM')).getByText('Module off')).toBeVisible()
+  })
+
   it('leaves HRMS off for a role without an HRMS permission', async () => {
     mockAdminOverviewApi()
     renderOverview()
@@ -229,9 +232,9 @@ describe('OverviewPage', () => {
     renderOverview('/overview/configure/hrms')
     expect(await screen.findByRole('heading', { name: 'HRMS configuration' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open HRMS' })).toHaveAttribute('href', '/hrms')
-    expect(screen.getByRole('link', { name: 'Open HRMS roles' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Manage HRMS access' })).toHaveAttribute(
       'href',
-      '/admin/site-configuration?group=hrms',
+      '/admin/users',
     )
   })
 
@@ -370,7 +373,8 @@ describe('OverviewPage', () => {
       'href',
       '/admin/users',
     )
-    expect(glance.getByRole('link', { name: /^Manage roles/ })).toBeVisible()
+    // Roles are pre-defined: there is no role editor to link to.
+    expect(glance.queryByRole('link', { name: /^Manage roles/ })).toBeNull()
     expect(glance.getByRole('link', { name: /^Configure modules/ })).toHaveAttribute(
       'href',
       '/overview/configure/crm',
@@ -632,8 +636,8 @@ describe('OverviewPage', () => {
     })
 
     it('offers only the pages this role can open', async () => {
-      // No HRMS permission: the pages that need one are not offered, Attendance still is.
-      mockAdminOverviewApi(['dashboard:view', 'sales:view'])
+      // An HRMS role without hrms:view: the pages that need it are not offered, Attendance is.
+      mockAdminOverviewApi(['dashboard:view', 'sales:view'], { modules: ['crm', 'hrms'] })
       renderOverview()
       await screen.findByText('Cedar')
       type('bio')
@@ -644,6 +648,16 @@ describe('OverviewPage', () => {
       // Partners needs partners:view, which this role does not hold.
       type('partners')
       expect(screen.queryByRole('option', { name: /Partners/ })).not.toBeInTheDocument()
+    })
+
+    it('offers no HRMS page to someone without an HRMS role', async () => {
+      mockAdminOverviewApi(['dashboard:view', 'sales:view', 'hrms:view'], { modules: ['crm'] })
+      renderOverview()
+      await screen.findByText('Cedar')
+      type('attendance')
+      // The HRMS module card still matches by its description; no HRMS page does.
+      const pages = screen.queryByRole('group', { name: 'Pages' })
+      expect(pages && within(pages).queryByRole('option', { name: /Attendance/ })).toBeFalsy()
     })
   })
 })

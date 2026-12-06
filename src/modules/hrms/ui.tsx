@@ -19,7 +19,7 @@ export function Gate({ permission, children }: { permission: string; children: R
   return (
     <EmptyState
       title="You do not have access to this page"
-      description="Ask an administrator to give your role the HRMS permission in Roles & permissions."
+      description="Your HRMS role does not include this page. Ask an org admin if you need it."
     />
   )
 }

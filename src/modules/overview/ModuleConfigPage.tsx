@@ -26,11 +26,11 @@ const CRM_LINKS: readonly ConfigLink[] = [
     action: 'Manage projects',
   },
   {
-    title: 'CRM roles & permissions',
+    title: 'CRM access',
     description:
-      'Control access across Dashboard, Marketing, Sales, Inventory, Finance, Owners, and Partners.',
-    to: '/admin/site-configuration?group=crm',
-    action: 'Edit CRM roles',
+      'Give each person a pre-defined CRM role, such as sales executive or accounts manager.',
+    to: '/admin/users',
+    action: 'Manage CRM access',
   },
   {
     title: 'Lead sources & intake',
@@ -40,7 +40,7 @@ const CRM_LINKS: readonly ConfigLink[] = [
   },
   {
     title: 'Users & invitations',
-    description: 'Invite team members, assign roles, and review active seats.',
+    description: 'Invite team members, pick their module roles, and review active seats.',
     to: '/admin/users',
     action: 'Manage users',
   },
@@ -148,11 +148,11 @@ const HRMS_LINKS: readonly ConfigLink[] = [
     action: 'Review projects',
   },
   {
-    title: 'HRMS role configuration path',
+    title: 'HRMS access',
     description:
-      'Choose which roles can view, manage, recruit, correct attendance and run biometric devices.',
-    to: '/admin/site-configuration?group=hrms',
-    action: 'Open HRMS roles',
+      'Give each person a pre-defined HRMS role, such as HR manager, payroll officer or employee.',
+    to: '/admin/users',
+    action: 'Manage HRMS access',
   },
   {
     title: 'Workspace administrators',
@@ -265,13 +265,9 @@ export default function ModuleConfigPage() {
   const isOn = isCrm ? crmEnabled : hrmsEnabled
   const links = isCrm ? CRM_LINKS : HRMS_LINKS
   const primaryTo = isCrm ? '/crm/dashboard' : '/hrms'
-  const rolesTo = isCrm
-    ? '/admin/site-configuration?group=crm'
-    : '/admin/site-configuration?group=hrms'
 
   const projectCount = live.projects?.length
   const activeProjectCount = live.projects?.filter((p) => p.status === 'active').length
-  const roleCount = live.roles?.length
   const activeUserCount = live.users?.filter((u) => u.status === 'active').length
 
   return (
@@ -294,8 +290,8 @@ export default function ModuleConfigPage() {
                 Back to Control center
               </Button>
             </Link>
-            <Link to={rolesTo}>
-              <Button>Role permissions</Button>
+            <Link to="/admin/users">
+              <Button>Module access</Button>
             </Link>
             <Link to={primaryTo}>
               <Button variant="primary">
@@ -321,7 +317,7 @@ export default function ModuleConfigPage() {
           {
             label: 'Active users',
             value: activeUserCount !== undefined ? String(activeUserCount) : '—',
-            note: roleCount !== undefined ? `${roleCount} configured roles` : 'Workspace users',
+            note: 'Workspace users',
           },
         ]}
       />
@@ -342,7 +338,7 @@ export default function ModuleConfigPage() {
                 ? 'Active CRM module connected to your projects, leads, bookings, and finance.'
                 : isOn
                   ? 'Active HRMS module: employees, departments, recruitment, attendance and biometric devices.'
-                  : 'HRMS is off for your role. Ask an administrator to give it an HRMS permission in Roles & permissions.'}
+                  : 'HRMS is off for you. It needs to be in your company’s plan and you need an HRMS role, given in Users & access.'}
             </Text>
           </div>
         </div>

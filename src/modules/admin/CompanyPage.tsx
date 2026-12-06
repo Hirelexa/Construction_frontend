@@ -13,7 +13,7 @@ import {
 import { errorMessage } from '@shared/api/client'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { setLogoVersion, setOrganizationName, useSession } from '@shared/auth/session'
-import { useCan } from '@shared/auth/useCan'
+import { useCan, useIsOrgAdmin } from '@shared/auth/useCan'
 import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
 import { PRODUCT_NAME } from '@shared/layout/BrandMark'
 
@@ -41,7 +41,8 @@ export default function CompanyPage() {
   const session = useSession()
   const organization = session?.organization ?? ''
   const hasLogo = (session?.logoVersion ?? null) !== null
-  const canManage = useCan('roles:manage')
+  const orgAdmin = useIsOrgAdmin()
+  const canManage = useCan('roles:manage') || orgAdmin
   const { url, loading } = useOrganizationLogo()
   const toast = useToast()
   const [file, setFile] = useState<File | null>(null)

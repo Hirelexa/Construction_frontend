@@ -447,7 +447,7 @@ describe('signed in', () => {
     mockApi({
       '/auth/logout': { status: 204 },
       '/admin/users?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
-      '/admin/roles': { body: [] },
+      '/admin/access/catalogue': { body: { modules: [] } },
     })
     startSession(
       {

@@ -1,32 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_KEYS } from './config'
+import { permissionLabel } from './config'
 
-describe('the permissions a role can be given', () => {
-  it('include the sales and inventory ones the backend checks', () => {
-    for (const key of [
-      'sales.view_all',
-      'sales.assign',
-      'sales.import',
-      'sales.export',
-      'sales.sources',
-      'sales.manage_bookings',
-      'inventory.manage',
-      'hrms.view',
-      'hrms.manage',
-      'hrms.recruit',
-      'hrms.attendance',
-      'hrms.biometrics',
-      'hrms.labour',
-      'hrms.safety',
-      'hrms.shifts',
-      'hrms.leave',
-      'hrms.payroll',
-    ]) {
-      expect(ALL_KEYS).toContain(key)
-    }
+describe('permission labels for the role summaries', () => {
+  it('names the permissions the app knows', () => {
+    expect(permissionLabel('sales:view')).toBe('Sales: View leads and bookings')
+    expect(permissionLabel('hrms:payroll')).toBe('HRMS: Manage payroll & performance')
   })
 
-  it('lists each permission once', () => {
-    expect(new Set(ALL_KEYS).size).toBe(ALL_KEYS.length)
+  it('shows an unknown key as it is', () => {
+    expect(permissionLabel('reports:export')).toBe('reports:export')
   })
 })

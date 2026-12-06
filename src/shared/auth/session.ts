@@ -16,9 +16,27 @@ export type SessionUser = {
   logoVersion?: number | null
   /** Project-level access is not modelled yet: everyone sees all projects of their organization. */
   projects: string
-  /** `module:action` keys the role holds right now, for example `finance:payments`. */
+  /**
+   * `module:action` keys the person holds right now, for example `finance:payments`. The server has
+   * already left out the modules the company does not pay for.
+   */
   permissions: string[]
+  /** Manages users, the audit log and branding. On its own it opens no module. */
+  isOrgAdmin?: boolean
+  /** The modules the company pays for. */
+  subscribedModules?: ModuleId[]
+  /**
+   * The modules this person can open: paid for and given a role in. Missing only for a session built
+   * without it (older server, tests), and then nothing is hidden by module.
+   */
+  modules?: ModuleId[]
+  /** The role key held in each module, for example `{ crm: 'sales_executive' }`. */
+  moduleRoles?: ModuleRoles
 }
+
+/** The business modules a company can pay for. */
+export type ModuleId = 'crm' | 'hrms'
+export type ModuleRoles = Partial<Record<ModuleId, string>>
 
 type ApiUser = {
   id: string
@@ -27,6 +45,10 @@ type ApiUser = {
   role: { name: string }
   organization: { name: string; logo_version?: number | null }
   permissions: string[]
+  is_org_admin?: boolean
+  subscribed_modules?: ModuleId[]
+  modules?: ModuleId[]
+  module_roles?: ModuleRoles
 }
 
 /** What `POST /auth/login` and `POST /auth/refresh` return. */
@@ -42,6 +64,10 @@ export function toSessionUser(user: ApiUser): SessionUser {
     logoVersion: user.organization.logo_version ?? null,
     projects: 'All projects',
     permissions: user.permissions,
+    isOrgAdmin: user.is_org_admin ?? false,
+    subscribedModules: user.subscribed_modules,
+    modules: user.modules,
+    moduleRoles: user.module_roles ?? {},
   }
 }
 

@@ -2,7 +2,7 @@ import type { ProjectDetail } from '@shared/projects/projectsApi'
 
 export type KpiTone = 'brand' | 'amber' | 'slate'
 export type Kpi = {
-  key: 'projects' | 'sites' | 'users' | 'roles' | 'alerts'
+  key: 'projects' | 'sites' | 'users' | 'modules' | 'alerts'
   label: string
   /** `—` while it is unknown (not loaded, or the role may not read it). */
   value: string
@@ -66,7 +66,6 @@ export type ActivityBar = {
 }
 
 export type OverviewUser = { id: string; status: string }
-export type OverviewRole = { id: string; name: string; permissions: string[]; user_count?: number }
 export type OverviewAuditEntry = {
   id: string
   created_at: string
@@ -85,7 +84,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
     implemented: true,
     configurable: true,
     to: '/crm/dashboard',
-    rolesTo: '/admin/site-configuration?group=crm',
+    rolesTo: '/admin/users',
   },
   {
     name: 'HRMS',
@@ -93,7 +92,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
     implemented: true,
     configurable: true,
     to: '/hrms',
-    rolesTo: '/admin/site-configuration?group=hrms',
+    rolesTo: '/admin/users',
   },
   {
     name: 'Project management',
@@ -158,10 +157,10 @@ export const moduleRoutes: Record<string, string | undefined> = {
   HRMS: '/hrms',
 }
 
-/** Module cards with a real roles & permissions configuration route. */
+/** Module cards whose "Roles" button opens the page where people are given a role in it. */
 export const moduleRoleRoutes: Record<string, string | undefined> = {
-  CRM: '/admin/site-configuration?group=crm',
-  HRMS: '/admin/site-configuration?group=hrms',
+  CRM: '/admin/users',
+  HRMS: '/admin/users',
 }
 
 export const CONFIGURABLE_MODULES = new Set(['CRM', 'HRMS'] as const)
@@ -176,15 +175,8 @@ export const PLATFORM_TOOLS: readonly ToolDefinition[] = [
     permissions: ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
   },
   {
-    name: 'Roles & permissions',
-    desc: 'Configure CRM scopes, custom roles, and the HRMS permission path',
-    to: '/admin/site-configuration',
-    group: 'access',
-    permissions: ['roles:manage'],
-  },
-  {
     name: 'Users & invitations',
-    desc: 'Invite team members, change roles, and review active seats',
+    desc: 'Invite team members, pick their role in each module, and review active seats',
     to: '/admin/users',
     group: 'access',
     permissions: ['users:manage', 'users:invite'],
@@ -261,15 +253,15 @@ export function getModuleStatusTag(
 export function buildKpis(params: {
   projects?: readonly ProjectDetail[]
   users?: readonly OverviewUser[]
-  roles?: readonly OverviewRole[]
+  /** Labels of the modules the company pays for. */
+  modules?: readonly string[]
   unreadCount?: number
 }): readonly Kpi[] {
-  const { projects, users, roles, unreadCount } = params
+  const { projects, users, modules, unreadCount } = params
   const liveSites = projects?.filter((p) => p.status === 'active').length
   const planning = projects?.filter((p) => p.status === 'planning').length
   const activeUsers = users?.filter((u) => u.status === 'active').length
   const invited = users?.filter((u) => u.status === 'invited').length
-  const assigned = roles?.reduce((sum, r) => sum + (r.user_count ?? 0), 0)
   const some = (n: number | undefined) => (n === undefined ? '—' : String(n))
 
   return [
@@ -295,10 +287,10 @@ export function buildKpis(params: {
       tone: 'slate',
     },
     {
-      key: 'roles',
-      label: 'Roles',
-      value: some(roles?.length),
-      hint: assigned ? `${assigned} people assigned` : undefined,
+      key: 'modules',
+      label: 'Modules',
+      value: some(modules?.length),
+      hint: modules?.length ? modules.join(', ') : undefined,
       tone: 'slate',
     },
     {

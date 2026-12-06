@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Search, UserPlus } from 'lucide-react'
+import { useCan, useIsOrgAdmin } from '@shared/auth/useCan'
 import {
   Avatar,
   Badge,
   Button,
   Card,
+  Checkbox,
   Chip,
   FormField,
   Input,
@@ -14,42 +16,139 @@ import {
   useToast,
 } from '@shared/components'
 import { fmtDayTime } from '@shared/utils/format'
-import { loadSiteConfig, siteConfig } from './config'
+import type { AccessCatalogue, ModuleId, ModuleRoles } from './api'
+import { permissionLabel } from './config'
 import {
+  accessCatalogue,
   adminUsers,
   inviteUser,
+  loadCatalogue,
   loadUsers,
   resendInvitation,
   revokeInvitation,
-  setUserRole,
-  setUserStatus,
+  updateUser,
   type AdminUser,
+  type UserChange,
   type UserStatus,
 } from './users'
 
 const STATUSES: readonly ('All' | UserStatus)[] = ['All', 'Active', 'Invited', 'Suspended']
 const TONE = { Active: 'success', Invited: 'info', Suspended: 'danger' } as const
-const UNASSIGNED = 'Unassigned'
+const NO_ACCESS = 'No access'
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+type CatalogueModule = AccessCatalogue['modules'][number]
+
+/** The role's label in a module, the key itself if the catalogue does not know it, or "No access". */
+const roleLabel = (module: CatalogueModule, key: string | undefined): string =>
+  key ? (module.roles.find((r) => r.key === key)?.label ?? key) : NO_ACCESS
+
+/**
+ * "Org admin" plus one role dropdown per module the company pays for. Under each dropdown, what the
+ * chosen role is for and the permissions it holds (read-only: roles are fixed in the backend).
+ */
+function AccessFields({
+  modules,
+  roles,
+  onRoles,
+  orgAdmin,
+  onOrgAdmin,
+}: {
+  modules: readonly CatalogueModule[]
+  roles: ModuleRoles
+  onRoles: (next: ModuleRoles) => void
+  orgAdmin: boolean
+  onOrgAdmin: (next: boolean) => void
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <Checkbox
+          label="Org admin"
+          checked={orgAdmin}
+          onChange={(e) => onOrgAdmin(e.target.checked)}
+        />
+        <p className="mt-1 text-caption text-foreground-muted">
+          Manages users, the audit log and branding. It does not open any module by itself.
+        </p>
+      </div>
+      {modules.length === 0 && (
+        <p className="text-caption text-foreground-muted">
+          Your company has no modules yet, so there are no module roles to give.
+        </p>
+      )}
+      {modules.map((m) => {
+        const chosen = m.roles.find((r) => r.key === roles[m.id])
+        return (
+          <div key={m.id} className="flex flex-col gap-2">
+            <FormField label={`${m.label} role`}>
+              <Select
+                aria-label={`${m.label} role`}
+                options={[NO_ACCESS, ...m.roles.map((r) => r.label)]}
+                value={chosen?.label ?? NO_ACCESS}
+                onChange={(e) => {
+                  const next = { ...roles }
+                  const role = m.roles.find((r) => r.label === e.target.value)
+                  if (role) next[m.id] = role.key
+                  else delete next[m.id]
+                  onRoles(next)
+                }}
+              />
+            </FormField>
+            {chosen && (
+              <div className="rounded-control border border-line bg-canvas p-3">
+                {chosen.description && (
+                  <p className="text-caption text-foreground-body">{chosen.description}</p>
+                )}
+                <p className="mt-2 text-label font-medium text-foreground-muted uppercase">
+                  What this role can do
+                </p>
+                <ul
+                  aria-label={`${chosen.label} permissions`}
+                  className="thin-scroll mt-1 flex max-h-[140px] flex-col gap-[2px] overflow-y-auto text-caption text-foreground-body"
+                >
+                  {chosen.permissions.map((p) => (
+                    <li key={p}>{permissionLabel(p)}</li>
+                  ))}
+                  {chosen.permissions.length === 0 && <li>No permissions</li>}
+                </ul>
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 function InviteModal({
   open,
-  roles,
+  modules,
   onClose,
   onInvite,
 }: {
   open: boolean
-  roles: { id: string; name: string }[]
+  modules: readonly CatalogueModule[]
   onClose: () => void
-  onInvite: (email: string, roleId: string, name: string) => void
+  onInvite: (email: string, name: string, orgAdmin: boolean, roles: ModuleRoles) => void
 }) {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
-  const [roleName, setRoleName] = useState('')
-  const role = roles.find((r) => r.name === roleName) ?? roles[roles.length - 1]
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && !!role
+  const [orgAdmin, setOrgAdmin] = useState(false)
+  const [roles, setRoles] = useState<ModuleRoles>({})
+  const valid = EMAIL.test(email.trim())
+  const reset = () => {
+    setEmail('')
+    setName('')
+    setOrgAdmin(false)
+    setRoles({})
+  }
   return (
     <Modal open={open} title="Invite a person" onClose={onClose}>
       <div className="flex flex-col gap-3">
+        <FormField label="Name (optional)">
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </FormField>
         <FormField label="Email">
           <Input
             type="email"
@@ -58,17 +157,13 @@ function InviteModal({
             onChange={(e) => setEmail(e.target.value)}
           />
         </FormField>
-        <FormField label="Name (optional)">
-          <Input value={name} onChange={(e) => setName(e.target.value)} />
-        </FormField>
-        <FormField label="Role">
-          <Select
-            aria-label="Role for the invitation"
-            options={roles.map((r) => r.name)}
-            value={role?.name ?? ''}
-            onChange={(e) => setRoleName(e.target.value)}
-          />
-        </FormField>
+        <AccessFields
+          modules={modules}
+          roles={roles}
+          onRoles={setRoles}
+          orgAdmin={orgAdmin}
+          onOrgAdmin={setOrgAdmin}
+        />
         <p className="text-caption text-foreground-muted">
           They get an email with a link to set a password. The link works once and expires in 7
           days.
@@ -79,9 +174,8 @@ function InviteModal({
             variant="primary"
             disabled={!valid}
             onClick={() => {
-              onInvite(email, role.id, name)
-              setEmail('')
-              setName('')
+              onInvite(email, name, orgAdmin, roles)
+              reset()
             }}
           >
             Send invitation
@@ -92,18 +186,81 @@ function InviteModal({
   )
 }
 
+/** Change a person's module roles and org admin, or suspend / reactivate them. */
+function EditModal({
+  user,
+  modules,
+  onClose,
+  onSave,
+}: {
+  user: AdminUser
+  modules: readonly CatalogueModule[]
+  onClose: () => void
+  onSave: (change: UserChange) => void
+}) {
+  const [orgAdmin, setOrgAdmin] = useState(user.isOrgAdmin)
+  const [roles, setRoles] = useState<ModuleRoles>(user.moduleRoles)
+
+  // Send only what changed: `null` takes a module away, a key left out stays as it is.
+  const change: UserChange = {}
+  if (orgAdmin !== user.isOrgAdmin) change.isOrgAdmin = orgAdmin
+  const moduleRoles: Partial<Record<ModuleId, string | null>> = {}
+  for (const m of modules) {
+    if ((roles[m.id] ?? null) !== (user.moduleRoles[m.id] ?? null)) {
+      moduleRoles[m.id] = roles[m.id] ?? null
+    }
+  }
+  if (Object.keys(moduleRoles).length > 0) change.moduleRoles = moduleRoles
+  const dirty = Object.keys(change).length > 0
+
+  return (
+    <Modal open title={`Edit ${user.name}`} subtitle={user.email} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <AccessFields
+          modules={modules}
+          roles={roles}
+          onRoles={setRoles}
+          orgAdmin={orgAdmin}
+          onOrgAdmin={setOrgAdmin}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {user.status === 'Suspended' ? (
+            <Button onClick={() => onSave({ status: 'active' })}>Reactivate</Button>
+          ) : (
+            <Button onClick={() => onSave({ status: 'suspended' })}>Suspend</Button>
+          )}
+          <div className="flex gap-2">
+            <Button onClick={onClose}>Cancel</Button>
+            <Button variant="primary" disabled={!dirty} onClick={() => onSave(change)}>
+              Save changes
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+/**
+ * Users & access: everyone in the organization and their pending invitations, with the role each
+ * holds in every module the company pays for. Roles are pre-defined; there is nothing to edit here
+ * but who holds which one.
+ */
 export default function UsersPage() {
   const toast = useToast()
   const users = adminUsers.use()
-  const { roles } = siteConfig.use()
+  const { modules } = accessCatalogue.use()
+  const orgAdmin = useIsOrgAdmin()
+  const canInvite = useCan('users:invite') || orgAdmin
+  const canManage = useCan('users:manage') || orgAdmin
   const [q, setQ] = useState('')
-  const [role, setRole] = useState('All roles')
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('All')
   const [inviting, setInviting] = useState(false)
+  const [editing, setEditing] = useState<AdminUser | null>(null)
 
   useEffect(() => {
     loadUsers().catch(() => toast('Could not load users'))
-    loadSiteConfig().catch(() => undefined)
+    loadCatalogue().catch(() => toast('Could not load the module roles'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -114,19 +271,17 @@ export default function UsersPage() {
       (error: unknown) => toast(error instanceof Error ? error.message : 'Something went wrong'),
     )
 
-  const roleName = (id: string) => roles.find((r) => r.id === id)?.name ?? UNASSIGNED
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return users.filter((u) => {
       if (needle && !`${u.name} ${u.email}`.toLowerCase().includes(needle)) return false
-      if (role !== 'All roles' && roleName(u.roleId) !== role) return false
       return status === 'All' || u.status === status
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [users, roles, q, role, status])
+  }, [users, q, status])
 
   const rowActions = (u: AdminUser) => {
     if (u.kind === 'invitation') {
+      if (!canInvite) return null
       return (
         <div className="flex justify-end gap-2">
           <Button onClick={() => run(() => resendInvitation(u.id), 'Invitation sent again')}>
@@ -138,25 +293,28 @@ export default function UsersPage() {
         </div>
       )
     }
-    if (u.status === 'Active') {
-      return <Button onClick={() => run(() => setUserStatus(u, 'Suspended'))}>Suspend</Button>
-    }
-    if (u.status === 'Suspended') {
-      return <Button onClick={() => run(() => setUserStatus(u, 'Active'))}>Reactivate</Button>
-    }
-    return null
+    if (!canManage) return null
+    return (
+      <Button aria-label={`Edit ${u.name}`} onClick={() => setEditing(u)}>
+        Edit
+      </Button>
+    )
   }
+
+  const headers = ['User', 'Status', ...modules.map((m) => m.label), 'Last active', '']
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="Admin"
-        title="Users"
-        subtitle={`${users.length} people across ${roles.length} roles. Changes here are recorded in the audit log.`}
+        title="Users & access"
+        subtitle={`${users.length} people. Each person gets one pre-defined role in every module your company has. Changes are recorded in the audit log.`}
         actions={
-          <Button variant="primary" onClick={() => setInviting(true)}>
-            <UserPlus size={14} className="mr-2" /> Invite person
-          </Button>
+          canInvite ? (
+            <Button variant="primary" onClick={() => setInviting(true)}>
+              <UserPlus size={14} className="mr-2" /> Invite person
+            </Button>
+          ) : undefined
         }
       />
 
@@ -171,14 +329,6 @@ export default function UsersPage() {
             className="h-[38px] w-[240px] rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
           />
         </label>
-        <div className="w-[160px]">
-          <Select
-            aria-label="Filter by role"
-            options={['All roles', ...roles.map((r) => r.name)]}
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-          />
-        </div>
         {STATUSES.map((s) => (
           <Chip key={s} active={status === s} onClick={() => setStatus(s)}>
             {s}
@@ -191,58 +341,62 @@ export default function UsersPage() {
           <table className="w-full min-w-[720px] text-left text-body">
             <thead>
               <tr className="text-label uppercase text-foreground-muted">
-                {['User', 'Role', 'Status', 'Projects', 'Last active', ''].map((h) => (
-                  <th key={h} className="border-b border-line px-4 py-2 font-medium">
+                {headers.map((h, i) => (
+                  <th key={`${h}-${i}`} className="border-b border-line px-4 py-2 font-medium">
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {filtered.map((u) => {
-                const current = roleName(u.roleId)
-                const names = roles.map((r) => r.name)
-                return (
-                  <tr key={`${u.kind}-${u.id}`} className="border-b border-line">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <Avatar name={u.name} size={34} className="bg-pale text-brand" />
-                        <div className="min-w-0">
-                          <div className="truncate text-subheading">{u.name}</div>
-                          <div className="truncate text-caption text-foreground-muted">
-                            {u.email}
-                          </div>
+              {filtered.map((u) => (
+                <tr key={`${u.kind}-${u.id}`} className="border-b border-line">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <Avatar name={u.name} size={34} className="bg-pale text-brand" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-subheading">{u.name}</span>
+                          {u.isOrgAdmin && <Badge tone="dark">Org admin</Badge>}
                         </div>
+                        <div className="truncate text-caption text-foreground-muted">{u.email}</div>
                       </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="w-[190px]">
-                        <Select
-                          aria-label={`Role for ${u.name}`}
-                          disabled={u.kind === 'invitation'}
-                          options={current === UNASSIGNED ? [UNASSIGNED, ...names] : names}
-                          value={current}
-                          onChange={(e) => {
-                            const next = roles.find((r) => r.name === e.target.value)
-                            if (next) void run(() => setUserRole(u, next.id), 'Role changed')
-                          }}
-                        />
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge tone={TONE[u.status]}>{u.status}</Badge>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">{u.projects}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-foreground-muted">
-                      {u.lastActive ? fmtDayTime(u.lastActive) : 'Never'}
-                    </td>
-                    <td className="px-4 py-3 text-right">{rowActions(u)}</td>
-                  </tr>
-                )
-              })}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge tone={TONE[u.status]}>{u.status}</Badge>
+                  </td>
+                  {modules.map((m) => {
+                    const label = roleLabel(m, u.moduleRoles[m.id])
+                    return (
+                      <td
+                        key={m.id}
+                        className={
+                          label === NO_ACCESS
+                            ? 'px-4 py-3 whitespace-nowrap text-foreground-muted'
+                            : 'px-4 py-3 whitespace-nowrap'
+                        }
+                      >
+                        {label}
+                      </td>
+                    )
+                  })}
+                  <td className="px-4 py-3 whitespace-nowrap text-foreground-muted">
+                    {u.kind === 'invitation'
+                      ? 'Invited'
+                      : u.lastActive
+                        ? fmtDayTime(u.lastActive)
+                        : 'Never'}
+                  </td>
+                  <td className="px-4 py-3 text-right">{rowActions(u)}</td>
+                </tr>
+              ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-foreground-muted">
+                  <td
+                    colSpan={headers.length}
+                    className="px-4 py-10 text-center text-foreground-muted"
+                  >
                     No users match
                   </td>
                 </tr>
@@ -257,13 +411,32 @@ export default function UsersPage() {
 
       <InviteModal
         open={inviting}
-        roles={roles}
+        modules={modules}
         onClose={() => setInviting(false)}
-        onInvite={(email, roleId, name) => {
+        onInvite={(email, name, isOrgAdmin, moduleRoles) => {
           setInviting(false)
-          void run(() => inviteUser(email, roleId, name), 'Invitation sent')
+          void run(() => inviteUser({ email, name, isOrgAdmin, moduleRoles }), 'Invitation sent')
         }}
       />
+      {editing && (
+        <EditModal
+          key={editing.id}
+          user={editing}
+          modules={modules}
+          onClose={() => setEditing(null)}
+          onSave={(change) => {
+            const user = editing
+            setEditing(null)
+            const done =
+              change.status === 'suspended'
+                ? `${user.name} suspended`
+                : change.status === 'active'
+                  ? `${user.name} reactivated`
+                  : 'Access updated'
+            void run(() => updateUser(user, change), done)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -43,7 +43,7 @@ export default function AcceptInvitePage() {
   }, [token])
 
   if (status === 'loading') return <AppLoading />
-  if (status === 'signed-in') return <Navigate to="/crm/dashboard" replace />
+  if (status === 'signed-in') return <Navigate to="/" replace />
 
   if (loadError !== null || !token) {
     return (

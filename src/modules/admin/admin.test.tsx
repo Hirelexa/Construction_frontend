@@ -2,9 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
-import { startSession } from '../../shared/auth/session'
-import { siteConfig } from './config'
-import { adminUsers } from './users'
+import { startSession, type SessionUser } from '../../shared/auth/session'
+import { accessCatalogue, adminUsers } from './users'
 import { auditLog } from './audit'
 import { bodyOf, mockApi, type Call } from '../../test/mockApi'
 
@@ -19,27 +18,52 @@ const ALL = [
   'audit:view',
 ]
 
-const ROLES = [
-  {
-    id: 'r-admin',
-    name: 'Administrator',
-    description: 'Full access.',
-    is_system: true,
-    permissions: ALL,
-    user_count: 1,
-  },
-  {
-    id: 'r-viewer',
-    name: 'Viewer',
-    description: 'Read only.',
-    is_system: false,
-    permissions: ['dashboard:view', 'finance:view', 'sales:view'],
-    user_count: 1,
-  },
-]
+/** Only the modules the company pays for; here CRM and HRMS. */
+const CATALOGUE = {
+  modules: [
+    {
+      id: 'crm',
+      label: 'CRM',
+      roles: [
+        {
+          key: 'sales_manager',
+          label: 'Sales manager',
+          description: 'Runs the sales team.',
+          permissions: ['sales:view', 'sales:assign'],
+        },
+        {
+          key: 'sales_executive',
+          label: 'Sales executive',
+          description: 'Works their own leads.',
+          permissions: ['sales:view', 'sales:edit', 'custom:thing'],
+        },
+      ],
+    },
+    {
+      id: 'hrms',
+      label: 'HRMS',
+      roles: [
+        {
+          key: 'hr_manager',
+          label: 'HR manager',
+          description: 'Runs HR.',
+          permissions: ['hrms:view', 'hrms:manage'],
+        },
+        {
+          key: 'employee',
+          label: 'Employee',
+          description: 'Own attendance and leave.',
+          permissions: [],
+        },
+      ],
+    },
+  ],
+}
 
 const member = (over: Record<string, unknown>) => ({
   kind: 'user',
+  is_org_admin: false,
+  module_roles: {},
   last_login_at: '2026-11-20T09:15:00Z',
   expires_at: null,
   ...over,
@@ -50,16 +74,15 @@ const MEMBERS = {
       id: 'u1',
       name: 'Ada Admin',
       email: 'ada@acme.test',
-      role_id: 'r-admin',
-      role_name: 'Administrator',
+      is_org_admin: true,
+      module_roles: { crm: 'sales_manager' },
       status: 'active',
     }),
     member({
       id: 'u2',
       name: 'Vic Viewer',
       email: 'vic@acme.test',
-      role_id: 'r-viewer',
-      role_name: 'Viewer',
+      module_roles: { crm: 'sales_executive', hrms: 'employee' },
       status: 'active',
     }),
     member({
@@ -67,8 +90,7 @@ const MEMBERS = {
       kind: 'invitation',
       name: '',
       email: 'new@acme.test',
-      role_id: 'r-viewer',
-      role_name: 'Viewer',
+      module_roles: { hrms: 'employee' },
       status: 'invited',
       last_login_at: null,
       expires_at: '2026-11-27T00:00:00Z',
@@ -137,12 +159,7 @@ const hits = (calls: Call[], verb: string, suffix: string) =>
 
 function api(extra: Record<string, unknown> = {}) {
   return mockApi({
-    '/admin/roles': (init) =>
-      method(init) === 'POST'
-        ? { status: 201, body: { ...ROLES[1], id: 'r-new' } }
-        : { body: ROLES },
-    '/admin/roles/r-viewer': (init) =>
-      method(init) === 'DELETE' ? { status: 204 } : { body: ROLES[1] },
+    '/admin/access/catalogue': { body: CATALOGUE },
     '/admin/users?limit=100': { body: MEMBERS },
     '/admin/users/u2': { body: {} },
     '/admin/invitations': { status: 201, body: {} },
@@ -153,7 +170,7 @@ function api(extra: Record<string, unknown> = {}) {
   })
 }
 
-function renderAdmin(path = '/admin/site-configuration') {
+function renderAdmin(path = '/admin/users') {
   window.history.pushState({}, '', path)
   return render(
     <AppProviders>
@@ -162,9 +179,10 @@ function renderAdmin(path = '/admin/site-configuration') {
   )
 }
 
-function signInWith(permissions: string[]) {
+function signInWith(permissions: string[], extra: Partial<SessionUser> = {}) {
   startSession(
     {
+      ...extra,
       id: 'u1',
       name: 'Ada Admin',
       email: 'ada@acme.test',
@@ -178,149 +196,40 @@ function signInWith(permissions: string[]) {
   )
 }
 
-const selectRole = (name: RegExp) =>
-  fireEvent.click(within(screen.getByRole('list', { name: 'Roles' })).getByText(name))
-
 beforeEach(() => {
   signInWith(ALL)
-  siteConfig.set({ roles: [] })
+  accessCatalogue.set({ modules: [] })
   adminUsers.set([])
   auditLog.set([])
 })
 
-describe('roles and permissions', () => {
-  it('loads roles from the server inside the admin portal, outside the project shell', async () => {
-    api()
-    renderAdmin()
-    expect(await screen.findByText('Viewer')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Roles & permissions' })).toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
-  })
-
-  it('locks the administrator role', async () => {
-    api()
-    renderAdmin()
-    await screen.findByText('Viewer')
-    expect(screen.getByRole('switch', { name: 'Finance: Record payments' })).toBeDisabled()
-  })
-
-  it('sends only the changed role to the server when saving', async () => {
-    const { calls } = api()
-    renderAdmin()
-    await screen.findByText('Viewer')
-    selectRole(/Viewer/)
-    const toggle = screen.getByRole('switch', { name: 'Finance: Record payments' })
-    expect(toggle).toHaveAttribute('aria-checked', 'false')
-    fireEvent.click(toggle)
-    expect(screen.getByRole('region', { name: 'Unsaved changes' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-
-    await waitFor(() => expect(hits(calls, 'PATCH', '/admin/roles/r-viewer')).toHaveLength(1))
-    const body = bodyOf(hits(calls, 'PATCH', '/admin/roles/r-viewer')[0]) as {
-      permissions: string[]
-    }
-    expect(body.permissions).toContain('finance:payments') // API keys use module:action
-    expect(body.permissions).toContain('dashboard:view')
-    expect(hits(calls, 'PATCH', '/admin/roles/r-admin')).toHaveLength(0) // locked role untouched
-    expect(await screen.findByText('Site configuration saved')).toBeInTheDocument()
-  })
-
-  it('discards unsaved changes', async () => {
-    api()
-    renderAdmin()
-    await screen.findByText('Viewer')
-    selectRole(/Viewer/)
-    fireEvent.click(screen.getByRole('switch', { name: 'Finance: Record payments' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
-    expect(screen.getByRole('switch', { name: 'Finance: Record payments' })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    )
-  })
-
-  it('creates a role through the server and rejects a duplicate name', async () => {
-    const { calls } = api()
-    renderAdmin()
-    await screen.findByText('Viewer')
-    fireEvent.click(screen.getByRole('button', { name: 'Add role' }))
-    const name = screen.getByPlaceholderText('e.g. Site engineer')
-    fireEvent.change(name, { target: { value: 'viewer' } })
-    expect(screen.getByText('A role with this name already exists')).toBeInTheDocument()
-    fireEvent.change(name, { target: { value: 'Site engineer' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create role' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(hits(calls, 'POST', '/admin/roles')).toHaveLength(1))
-    expect(bodyOf(hits(calls, 'POST', '/admin/roles')[0])).toMatchObject({
-      name: 'Site engineer',
-      permissions: [],
-    })
-  })
-
-  it('shows the reason when the server refuses a change', async () => {
-    api({
-      '/admin/roles/r-viewer': {
-        status: 403,
-        body: {
-          error: { code: 'forbidden', message: 'You cannot grant permissions you do not hold.' },
-        },
-      },
-    })
-    renderAdmin()
-    await screen.findByText('Viewer')
-    selectRole(/Viewer/)
-    fireEvent.click(screen.getByRole('switch', { name: 'Finance: Record payments' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    expect(
-      await screen.findByText('You cannot grant permissions you do not hold.'),
-    ).toBeInTheDocument()
-  })
-
-  it('lists the administration permissions so a role can be given them', async () => {
-    api()
-    renderAdmin()
-    await screen.findByText('Viewer')
-    selectRole(/Viewer/)
-    expect(screen.getByRole('switch', { name: 'Audit log: View audit log' })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    )
-    expect(screen.getByRole('switch', { name: 'Users: Invite users' })).toBeInTheDocument()
-  })
-
-  it('grants the Owners permissions under the keys the server knows', async () => {
-    const { calls } = api()
-    renderAdmin()
-    await screen.findByText('Viewer')
-    selectRole(/Viewer/)
-    expect(screen.getByRole('switch', { name: 'Owners: Generate contracts' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('switch', { name: 'Owners: See extended booking fields' }))
-    fireEvent.click(screen.getByRole('switch', { name: 'Owners: Verify KYC' }))
-    fireEvent.click(screen.getByRole('switch', { name: 'Owners: Manage contract templates' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(hits(calls, 'PATCH', '/admin/roles/r-viewer')).toHaveLength(1))
-    const body = bodyOf(hits(calls, 'PATCH', '/admin/roles/r-viewer')[0]) as {
-      permissions: string[]
-    }
-    expect(body.permissions).toEqual(
-      expect.arrayContaining([
-        'owners:view_extended',
-        'owners:verify_kyc',
-        'owners:manage_templates',
-      ]),
-    )
-    expect(body.permissions).not.toContain('owners:extended')
-  })
-})
-
-describe('users', () => {
-  it('lists people and pending invitations from the server', async () => {
+describe('users and module access', () => {
+  it('lists people and invitations with their role in each paid module, outside the project shell', async () => {
     api()
     renderAdmin('/admin/users')
     expect(await screen.findByText('Ada Admin')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Users & access' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
     expect(screen.getByText('3 of 3 users')).toBeInTheDocument()
-    expect(screen.getAllByText('new@acme.test')[0]).toBeInTheDocument()
+    expect(await screen.findByRole('columnheader', { name: 'CRM' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'HRMS' })).toBeInTheDocument()
+
+    const ada = screen.getByText('Ada Admin').closest('tr') as HTMLElement
+    expect(within(ada).getByText('Org admin')).toBeInTheDocument()
+    expect(within(ada).getByText('Sales manager')).toBeInTheDocument()
+    expect(within(ada).getByText('No access')).toBeInTheDocument()
+    const vic = screen.getByText('Vic Viewer').closest('tr') as HTMLElement
+    expect(within(vic).getByText('Sales executive')).toBeInTheDocument()
+    expect(within(vic).getByText('Employee')).toBeInTheDocument()
+    expect(within(vic).queryByText('Org admin')).not.toBeInTheDocument()
     expect(screen.getAllByText('Invited').length).toBeGreaterThan(0)
-    expect(screen.getByLabelText('Role for Vic Viewer')).toHaveValue('Viewer')
+  })
+
+  it('shows a column only for the modules the company pays for', async () => {
+    api({ '/admin/access/catalogue': { body: { modules: [CATALOGUE.modules[1]] } } })
+    renderAdmin('/admin/users')
+    expect(await screen.findByRole('columnheader', { name: 'HRMS' })).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'CRM' })).not.toBeInTheDocument()
   })
 
   it('filters by search and status', async () => {
@@ -334,20 +243,91 @@ describe('users', () => {
     expect(screen.getByText('1 of 3 users')).toBeInTheDocument()
   })
 
-  it('changes a role and suspends a person through the server', async () => {
+  it('invites with one dropdown per paid module and posts the chosen roles', async () => {
+    const { calls } = api()
+    renderAdmin('/admin/users')
+    await screen.findByRole('columnheader', { name: 'HRMS' })
+    fireEvent.click(screen.getByRole('button', { name: /Invite person/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Invite a person' })
+    const crm = within(dialog).getByLabelText('CRM role')
+    expect(
+      within(crm)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['No access', 'Sales manager', 'Sales executive'])
+    expect(within(dialog).getByLabelText('HRMS role')).toHaveValue('No access')
+
+    fireEvent.change(within(dialog).getByPlaceholderText('name@company.com'), {
+      target: { value: 'Sam@Acme.test' },
+    })
+    fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: 'Sam' } })
+    fireEvent.change(crm, { target: { value: 'Sales executive' } })
+    // What the chosen role is for, and what it can do (friendly names where the app has them).
+    expect(within(dialog).getByText('Works their own leads.')).toBeInTheDocument()
+    const perms = within(dialog).getByRole('list', { name: 'Sales executive permissions' })
+    expect(within(perms).getByText('Sales: View leads and bookings')).toBeInTheDocument()
+    expect(within(perms).getByText('custom:thing')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByLabelText('Org admin'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }))
+
+    await waitFor(() => expect(hits(calls, 'POST', '/admin/invitations')).toHaveLength(1))
+    expect(bodyOf(hits(calls, 'POST', '/admin/invitations')[0])).toEqual({
+      email: 'Sam@Acme.test',
+      name: 'Sam',
+      is_org_admin: true,
+      module_roles: { crm: 'sales_executive' },
+    })
+  })
+
+  it('offers no dropdown for a module the company does not pay for', async () => {
+    api({ '/admin/access/catalogue': { body: { modules: [CATALOGUE.modules[1]] } } })
+    renderAdmin('/admin/users')
+    await screen.findByRole('columnheader', { name: 'HRMS' })
+    fireEvent.click(screen.getByRole('button', { name: /Invite person/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Invite a person' })
+    expect(within(dialog).getByLabelText('HRMS role')).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('CRM role')).not.toBeInTheDocument()
+  })
+
+  it('will not send an invitation for an invalid email', async () => {
     const { calls } = api()
     renderAdmin('/admin/users')
     await screen.findByText('Ada Admin')
-    fireEvent.change(screen.getByLabelText('Role for Vic Viewer'), {
-      target: { value: 'Administrator' },
-    })
-    await waitFor(() => expect(hits(calls, 'PATCH', '/admin/users/u2')).toHaveLength(1))
-    expect(bodyOf(hits(calls, 'PATCH', '/admin/users/u2')[0])).toEqual({ role_id: 'r-admin' })
+    fireEvent.click(screen.getByRole('button', { name: /Invite person/ }))
+    fireEvent.change(screen.getByPlaceholderText('name@company.com'), { target: { value: 'nope' } })
+    expect(screen.getByRole('button', { name: 'Send invitation' })).toBeDisabled()
+    expect(hits(calls, 'POST', '/admin/invitations')).toHaveLength(0)
+  })
 
-    const row = screen.getByText('Vic Viewer').closest('tr') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: 'Suspend' }))
-    await waitFor(() => expect(hits(calls, 'PATCH', '/admin/users/u2')).toHaveLength(2))
-    expect(bodyOf(hits(calls, 'PATCH', '/admin/users/u2')[1])).toEqual({ status: 'suspended' })
+  it('edits a person: sends only what changed, null to take a module away', async () => {
+    const { calls } = api()
+    renderAdmin('/admin/users')
+    await screen.findByRole('columnheader', { name: 'HRMS' })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Vic Viewer' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit Vic Viewer' })
+    expect(within(dialog).getByLabelText('CRM role')).toHaveValue('Sales executive')
+    expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeDisabled()
+    fireEvent.change(within(dialog).getByLabelText('CRM role'), {
+      target: { value: 'Sales manager' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('HRMS role'), {
+      target: { value: 'No access' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(hits(calls, 'PATCH', '/admin/users/u2')).toHaveLength(1))
+    expect(bodyOf(hits(calls, 'PATCH', '/admin/users/u2')[0])).toEqual({
+      module_roles: { crm: 'sales_manager', hrms: null },
+    })
+  })
+
+  it('suspends a person from the edit dialog', async () => {
+    const { calls } = api()
+    renderAdmin('/admin/users')
+    await screen.findByRole('columnheader', { name: 'HRMS' })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Vic Viewer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend' }))
+    await waitFor(() => expect(hits(calls, 'PATCH', '/admin/users/u2')).toHaveLength(1))
+    expect(bodyOf(hits(calls, 'PATCH', '/admin/users/u2')[0])).toEqual({ status: 'suspended' })
   })
 
   it('shows the server reason when a change is refused', async () => {
@@ -361,42 +341,22 @@ describe('users', () => {
     })
     renderAdmin('/admin/users')
     await screen.findByText('Ada Admin')
-    const row = screen.getByText('Vic Viewer').closest('tr') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: 'Suspend' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Vic Viewer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend' }))
     expect(
       await screen.findByText('You cannot change your own role or status.'),
     ).toBeInTheDocument()
   })
 
-  it('invites a person, and resends or revokes a pending invitation', async () => {
+  it('resends or revokes a pending invitation', async () => {
     const { calls } = api()
     renderAdmin('/admin/users')
     await screen.findByText('Ada Admin')
-    fireEvent.click(screen.getByRole('button', { name: /Invite person/ }))
-    fireEvent.change(screen.getByPlaceholderText('name@company.com'), {
-      target: { value: 'Sam@Acme.test' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
-    await waitFor(() => expect(hits(calls, 'POST', '/admin/invitations')).toHaveLength(1))
-    expect(bodyOf(hits(calls, 'POST', '/admin/invitations')[0])).toMatchObject({
-      email: 'Sam@Acme.test',
-    })
-
     const pending = screen.getAllByText('new@acme.test')[0].closest('tr') as HTMLElement
     fireEvent.click(within(pending).getByRole('button', { name: 'Resend' }))
     await waitFor(() => expect(hits(calls, 'POST', '/admin/invitations/i1/resend')).toHaveLength(1))
     fireEvent.click(within(pending).getByRole('button', { name: 'Revoke' }))
     await waitFor(() => expect(hits(calls, 'DELETE', '/admin/invitations/i1')).toHaveLength(1))
-  })
-
-  it('will not send an invitation for an invalid email', async () => {
-    const { calls } = api()
-    renderAdmin('/admin/users')
-    await screen.findByText('Ada Admin')
-    fireEvent.click(screen.getByRole('button', { name: /Invite person/ }))
-    fireEvent.change(screen.getByPlaceholderText('name@company.com'), { target: { value: 'nope' } })
-    expect(screen.getByRole('button', { name: 'Send invitation' })).toBeDisabled()
-    expect(hits(calls, 'POST', '/admin/invitations')).toHaveLength(0)
   })
 })
 
@@ -462,6 +422,16 @@ describe('access to the portal', () => {
     const nav = screen.getByRole('navigation', { name: 'Admin sections' })
     expect(within(nav).getByRole('link', { name: /Audit log/ })).toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: /Users/ })).not.toBeInTheDocument()
+  })
+
+  it('opens every section to an org admin, with no role editor', async () => {
+    signInWith(['dashboard:view'], { isOrgAdmin: true })
+    api()
+    renderAdmin('/admin/users')
+    await screen.findByText('Ada Admin')
+    const nav = screen.getByRole('navigation', { name: 'Admin sections' })
+    expect(within(nav).getByRole('link', { name: /Users & access/ })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: /Audit log/ })).toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: /Site configuration/ })).not.toBeInTheDocument()
   })
 
@@ -475,24 +445,5 @@ describe('access to the portal', () => {
     signInWith(['dashboard:view'])
     renderAdmin('/profile')
     expect(screen.queryByRole('link', { name: /Site configuration/ })).not.toBeInTheDocument()
-  })
-
-  it('filters site configuration modules by group query param and lists the HRMS permissions', async () => {
-    signInWith(ALL)
-    api()
-    renderAdmin('/admin/site-configuration?group=crm')
-    await screen.findByRole('tab', { name: 'CRM' })
-    expect(screen.getByRole('tab', { name: 'CRM' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('heading', { name: 'Sales' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Audit log' })).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('tab', { name: 'HRMS' }))
-    expect(screen.getByRole('tab', { name: 'HRMS' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('heading', { name: 'HRMS' })).toBeInTheDocument()
-    expect(screen.getByText('Manage biometric devices')).toBeInTheDocument()
-    expect(screen.getByText('Run recruitment')).toBeInTheDocument()
-    expect(screen.getByText('Manage contract labour')).toBeInTheDocument()
-    expect(screen.getByText('Manage payroll & performance')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Sales' })).not.toBeInTheDocument()
   })
 })

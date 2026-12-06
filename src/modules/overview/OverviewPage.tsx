@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Building2, KeyRound, ListChecks, Plus, SlidersHorizontal, UserPlus } from 'lucide-react'
+import { Building2, ListChecks, Plus, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { Button, Card, Text, useToast } from '@shared/components'
 import { hrmsItems, railItems } from '@shared/layout/navigation'
 import { setProject } from '@shared/project/project'
@@ -41,8 +41,17 @@ const PROJECT_ORDER = { active: 0, planning: 1, completed: 2, archived: 3 } as c
 export default function OverviewPage() {
   const navigate = useNavigate()
   const toast = useToast()
-  const { session, perms, canAdmin, canReadUsers, canViewAudit, crmEnabled, hrmsEnabled, live } =
-    useOverviewLive()
+  const {
+    session,
+    perms,
+    canAdmin,
+    canReadUsers,
+    canViewAudit,
+    crmEnabled,
+    hrmsEnabled,
+    subscribed,
+    live,
+  } = useOverviewLive()
   const loading = Boolean(session) && !live.loaded
 
   // Every module with where it stands for this person.
@@ -104,7 +113,7 @@ export default function OverviewPage() {
         run: () => {
           if (developing) toast(`${label} is still developing`)
           else if (on && route) navigate(route)
-          else toast(`${label} is not switched on for your role`)
+          else toast(`${label} is not switched on for you`)
         },
       })
     }
@@ -112,7 +121,7 @@ export default function OverviewPage() {
     // only offered a page it would see there. Attendance is open to anyone who is signed in.
     const pageSets = [
       { module: 'CRM', open: crmEnabled, items: railItems },
-      { module: 'HRMS', open: Boolean(session), items: hrmsItems },
+      { module: 'HRMS', open: hrmsEnabled, items: hrmsItems },
     ]
     for (const { module, open, items: navItems } of pageSets) {
       if (!open) continue
@@ -165,17 +174,17 @@ export default function OverviewPage() {
       })
     }
     return items
-  }, [modules, projects, tools, crmEnabled, canAdmin, perms, session, navigate, toast])
+  }, [modules, projects, tools, crmEnabled, hrmsEnabled, canAdmin, perms, navigate, toast])
 
   const kpis = useMemo(
     () =>
       buildKpis({
         projects: live.projects,
         users: live.users,
-        roles: live.roles,
+        modules: subscribed,
         unreadCount: live.unreadCount,
       }),
-    [live],
+    [live, subscribed],
   )
 
   const attentionItems = useMemo(
@@ -197,7 +206,7 @@ export default function OverviewPage() {
     projects: canAdmin ? '/admin/projects' : crmEnabled ? '/crm/dashboard' : undefined,
     sites: canAdmin ? '/admin/projects?status=active' : crmEnabled ? '/crm/dashboard' : undefined,
     users: canReadUsers ? '/admin/users' : undefined,
-    roles: perms.includes('roles:manage') ? '/admin/site-configuration' : undefined,
+    modules: canReadUsers ? '/admin/users' : undefined,
     alerts: session ? '/notifications' : undefined,
   }
 
@@ -214,17 +223,9 @@ export default function OverviewPage() {
   if (canReadUsers) {
     quickActions.push({
       label: 'Invite team member',
-      hint: 'Send an invitation and pick a role',
+      hint: 'Send an invitation and pick their module roles',
       to: '/admin/users',
       icon: UserPlus,
-    })
-  }
-  if (perms.includes('roles:manage')) {
-    quickActions.push({
-      label: 'Manage roles',
-      hint: 'Change what each role can do',
-      to: '/admin/site-configuration',
-      icon: KeyRound,
     })
   }
   const firstConfigurable = modules.find(
@@ -294,7 +295,7 @@ export default function OverviewPage() {
                       ? () => navigate(`/overview/configure/${entry.name.toLowerCase()}`)
                       : undefined
                   }
-                  onRoles={on && roleTo ? () => navigate(roleTo) : undefined}
+                  onRoles={on && roleTo && canReadUsers ? () => navigate(roleTo) : undefined}
                 />
               )
             })}

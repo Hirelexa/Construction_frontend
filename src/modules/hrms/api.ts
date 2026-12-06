@@ -117,8 +117,6 @@ export type EmployeeRow = {
 export type EmployeeDetail = EmployeeRow & {
   user_id: string | null
   user_email: string | null
-  user_role_id?: string | null
-  user_role_name?: string | null
   address: string | null
   emergency_contact_name: string | null
   emergency_contact_phone: string | null
@@ -154,16 +152,18 @@ export type EmployeeInput = {
   emergency_contact_name?: string | null
   emergency_contact_phone?: string | null
   notes?: string | null
-  invite_role_id?: string | null
+  /** Send a portal invitation with these module role keys; left out or null sends none. */
+  invite_module_roles?: { crm?: string; hrms?: string } | null
 }
 export type LinkableUser = {
   id: string
   name: string
   email: string
-  role_id?: string | null
-  role_name?: string | null
 }
-export type InviteRole = { id: string; name: string; is_system?: boolean }
+/** A pre-defined module role, from the access catalogue. */
+export type ModuleRole = { key: string; label: string }
+/** The modules the company pays for, each with its pre-defined roles. */
+export type AccessModule = { id: 'crm' | 'hrms'; label: string; roles: ModuleRole[] }
 
 export const loadEmployees = (f: EmployeeFilter, limit: number, offset: number) =>
   get<EmployeePage>('/employees', { ...f, limit, offset })
@@ -179,11 +179,14 @@ export const changeEmployeeStatus = (id: string, status: EmployeeStatus, exitedO
   })
 export const loadLinkableUsers = (employeeId?: string) =>
   get<LinkableUser[]>('/linkable-users', { employee_id: employeeId })
-export const loadInviteRoles = () => authedFetch<InviteRole[]>('/admin/roles')
-export const updateUserRole = (userId: string, roleId: string) =>
+/** The modules the company pays for and the roles a person can be given in each. */
+export const loadAccessModules = () =>
+  authedFetch<{ modules: AccessModule[] }>('/admin/access/catalogue').then((c) => c.modules)
+/** Give a user an HRMS role; their roles in other modules stay as they are. */
+export const setUserHrmsRole = (userId: string, roleKey: string) =>
   authedFetch<void>(`/admin/users/${userId}`, {
     method: 'PATCH',
-    body: { role_id: roleId },
+    body: { module_roles: { hrms: roleKey } },
   })
 
 // --- recruitment -------------------------------------------------------------------------------

@@ -21,10 +21,10 @@ import {
   EMPLOYMENT_LABEL,
   KIND_LABEL,
   loadEmployee,
-  loadInviteRoles,
+  loadAccessModules,
   loadLinkableUsers,
   updateEmployee,
-  updateUserRole,
+  setUserHrmsRole,
   type EmployeeDetail,
   type EmployeeInput,
   type EmployeeStatus,
@@ -114,7 +114,8 @@ function EmployeeForm({
   const [userId, setUserId] = useState(employee?.user_id ?? '')
   const [portalRoleId, setPortalRoleId] = useState('')
   const [sendInvite, setSendInvite] = useState(false)
-  const [inviteRoleId, setInviteRoleId] = useState('')
+  // Module roles picked for the invitation; a module not picked uses its default.
+  const [inviteRoles, setInviteRoles] = useState<Partial<Record<'crm' | 'hrms', string>>>({})
   const [kind, setKind] = useState<WorkerKind>(employee?.worker_kind ?? 'office')
   const [type, setType] = useState<EmploymentType>(employee?.employment_type ?? 'full_time')
   const [joinedOn, setJoinedOn] = useState(employee?.joined_on ?? todayIso())
@@ -130,31 +131,27 @@ function EmployeeForm({
   const shouldLoadRoles =
     canManage &&
     ((canInvite && !userId && employee?.status !== 'exited') || (canManageUsers && Boolean(userId)))
-  const roles = useAsync(`hrms:invite-roles:${shouldLoadRoles ? '1' : '0'}`, () =>
-    shouldLoadRoles ? loadInviteRoles() : Promise.resolve([]),
+  const roles = useAsync(`hrms:access-modules:${shouldLoadRoles ? '1' : '0'}`, () =>
+    shouldLoadRoles ? loadAccessModules() : Promise.resolve([]),
   )
-  const roleList = roles.data ?? []
-  const pickedUser = (users.data ?? []).find((u) => u.id === userId)
-  const currentLinkedRoleId =
-    (userId === employee?.user_id ? employee.user_role_id : pickedUser?.role_id) ?? ''
-  const currentLinkedRoleName =
-    (userId === employee?.user_id ? employee.user_role_name : pickedUser?.role_name) ??
-    roleList.find((r) => r.id === currentLinkedRoleId)?.name ??
-    null
-  const effectivePortalRoleId = portalRoleId || currentLinkedRoleId
+  const accessModules = roles.data ?? []
+  const hrmsRoles = accessModules.find((m) => m.id === 'hrms')?.roles ?? []
+  const roleOptions = hrmsRoles.map((r) => ({ id: r.key, label: r.label }))
   const isSelfUser = Boolean(userId && session?.id && userId === session.id)
-  const resolvedInviteRoleId =
-    inviteRoleId ||
-    roleList.find((r) => !r.is_system && r.name.toLowerCase().includes('viewer'))?.id ||
-    roleList.find((r) => !r.is_system)?.id ||
-    roleList[0]?.id ||
-    ''
+  // An invited person gets the plain HRMS Employee role and no CRM access unless others are picked.
+  const inviteDefault = (id: 'crm' | 'hrms') =>
+    id === 'hrms' && hrmsRoles.some((r) => r.key === 'employee') ? 'employee' : ''
+  const inviteModuleRoles: { crm?: string; hrms?: string } = {}
+  for (const m of accessModules) {
+    const key = inviteRoles[m.id] ?? inviteDefault(m.id)
+    if (key) inviteModuleRoles[m.id] = key
+  }
 
   const phoneBad = phone.trim() !== '' && !PHONE.test(phone.trim())
   const emailBad = email.trim() !== '' && !EMAIL.test(email.trim())
   const inviteActive = sendInvite && !userId && canInvite && employee?.status !== 'exited'
   const inviteMissingEmail = inviteActive && (email.trim() === '' || emailBad)
-  const inviteMissingRole = inviteActive && resolvedInviteRoleId === ''
+  const inviteMissingRole = inviteActive && Object.keys(inviteModuleRoles).length === 0
   const valid =
     fullName.trim() !== '' &&
     joinedOn !== '' &&
@@ -204,7 +201,7 @@ function EmployeeForm({
     emergency_contact_name: blank(contactName),
     emergency_contact_phone: blank(contactPhone),
     notes: blank(notes),
-    ...(inviteActive && resolvedInviteRoleId ? { invite_role_id: resolvedInviteRoleId } : {}),
+    ...(inviteActive && !inviteMissingRole ? { invite_module_roles: inviteModuleRoles } : {}),
   })
 
   const save = () =>
@@ -215,14 +212,8 @@ function EmployeeForm({
         } else {
           await createEmployee(body())
         }
-        if (
-          userId &&
-          canManageUsers &&
-          !isSelfUser &&
-          portalRoleId &&
-          portalRoleId !== currentLinkedRoleId
-        ) {
-          await updateUserRole(userId, portalRoleId)
+        if (userId && canManageUsers && !isSelfUser && portalRoleId) {
+          await setUserHrmsRole(userId, portalRoleId)
         }
       },
       inviteActive
@@ -266,7 +257,6 @@ function EmployeeForm({
             <Badge tone={EMPLOYEE_TONE[employee.status]}>
               {EMPLOYEE_STATUS_LABEL[employee.status]}
             </Badge>
-            {employee.user_role_name && <Badge tone="neutral">{employee.user_role_name}</Badge>}
             {employee.exited_on && (
               <span className="text-caption text-foreground-muted">
                 Left on {fmtDayYear(employee.exited_on)}
@@ -447,25 +437,21 @@ function EmployeeForm({
             {userId ? (
               <div className="mt-2 flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
                 {canManageUsers && !isSelfUser ? (
-                  <FormField label="Portal role">
+                  <FormField label="HRMS role">
                     <IdSelect
-                      label="Portal role"
-                      value={effectivePortalRoleId}
+                      label="HRMS role"
+                      value={portalRoleId}
                       onChange={setPortalRoleId}
-                      options={roleList.map((r) => ({ id: r.id, label: r.name }))}
-                      empty={
-                        roles.loading
-                          ? 'Loading roles…'
-                          : (currentLinkedRoleName ?? 'No role assigned')
-                      }
+                      options={roleOptions}
+                      empty={roles.loading ? 'Loading roles…' : 'Keep their current HRMS role'}
                     />
                   </FormField>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-2 text-caption text-foreground-muted">
-                    <span>Portal role:</span>
-                    <Badge tone="neutral">{currentLinkedRoleName ?? 'Assigned'}</Badge>
-                    {isSelfUser && <span>You cannot change your own role.</span>}
-                  </div>
+                  isSelfUser && (
+                    <span className="text-caption text-foreground-muted">
+                      You cannot change your own role.
+                    </span>
+                  )
                 )}
                 <span className="text-caption text-foreground-muted">
                   A person with a login can check in by scanning a site&apos;s QR code.
@@ -478,16 +464,25 @@ function EmployeeForm({
                   checked={sendInvite}
                   onChange={(e) => setSendInvite(e.target.checked)}
                 />
-                {sendInvite && (
-                  <FormField label="Portal role" required>
-                    <IdSelect
-                      label="Portal role"
-                      value={resolvedInviteRoleId}
-                      onChange={setInviteRoleId}
-                      options={roleList.map((r) => ({ id: r.id, label: r.name }))}
-                      empty={roles.loading ? 'Loading roles…' : 'No roles available'}
-                    />
-                  </FormField>
+                {sendInvite && roles.loading && (
+                  <span className="text-caption text-foreground-muted">Loading roles…</span>
+                )}
+                {sendInvite &&
+                  accessModules.map((m) => (
+                    <FormField key={m.id} label={`${m.label} role`}>
+                      <IdSelect
+                        label={`Invite ${m.label} role`}
+                        value={inviteModuleRoles[m.id] ?? ''}
+                        onChange={(key) => setInviteRoles((r) => ({ ...r, [m.id]: key }))}
+                        options={m.roles.map((r) => ({ id: r.key, label: r.label }))}
+                        empty="No access"
+                      />
+                    </FormField>
+                  ))}
+                {inviteMissingRole && !roles.loading && (
+                  <span role="alert" className="text-caption text-danger">
+                    Pick a role in at least one module to send an invitation
+                  </span>
                 )}
                 <span className="text-caption text-foreground-muted">
                   {sendInvite

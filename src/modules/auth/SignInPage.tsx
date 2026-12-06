@@ -12,7 +12,7 @@ function safeRedirect(from: unknown): string {
     from.startsWith('/') &&
     !from.startsWith('//') &&
     !from.startsWith('/sign-in')
-  return ok ? from : '/crm/dashboard'
+  return ok ? from : '/'
 }
 
 /**

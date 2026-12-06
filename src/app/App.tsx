@@ -1,7 +1,9 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import RequireAuth from '@shared/auth/RequireAuth'
+import { useCanOpenModule } from '@shared/auth/modules'
 import { ToastProvider } from '@shared/components'
 import ProjectShell from '@shared/layout/ProjectShell'
+import { HomeRedirect, ModuleGate } from '@shared/layout/ModuleAccess'
 import { useNoProjects } from '@shared/project/project'
 import { AdminModule } from '@modules/admin'
 import { SetupPage } from '@modules/onboarding'
@@ -53,10 +55,11 @@ function RedirectPartnersToMarketing() {
   return <Navigate to={`/crm/marketing/partners${rest}${search}${hash}`} replace />
 }
 
-/** A company with no project yet is taken to first-time setup, wherever it landed. */
+/** A company with no project yet is taken to first-time setup, wherever it landed (CRM users only). */
 function NeedsProject() {
   const { pathname } = useLocation()
-  return useNoProjects() && pathname !== '/setup' ? <Navigate to="/setup" replace /> : null
+  const crm = useCanOpenModule('crm')
+  return useNoProjects() && crm && pathname !== '/setup' ? <Navigate to="/setup" replace /> : null
 }
 
 function ProjectApp() {
@@ -64,39 +67,42 @@ function ProjectApp() {
     <ProjectShell>
       <ToastProvider>
         <NeedsProject />
-        <Routes>
-          <Route path="/" element={<Navigate to="/crm/dashboard" replace />} />
-          <Route path="/setup" element={<SetupPage />} />
-          <Route path="/crm" element={<Navigate to="/crm/dashboard" replace />} />
-          <Route path="/crm/dashboard" element={<DashboardPage />} />
-          <Route path="/crm/marketing" element={<MarketingPage />} />
-          <Route path="/crm/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
-          <Route path="/crm/campaign/*" element={<CampaignModule />} />
-          <Route path="/crm/bookings/*" element={<BookingsModule />} />
-          <Route path="/crm/inventory/*" element={<InventoryModule />} />
-          <Route path="/crm/finance/*" element={<FinanceModule />} />
-          <Route path="/crm/owners/*" element={<OwnersModule />} />
-          {/* Channel partners sit in Marketing; they belong to the organization, not the project. */}
-          <Route path="/crm/marketing/partners/*" element={<PartnersModule />} />
-          <Route path="/crm/partners/*" element={<RedirectPartnersToMarketing />} />
-          <Route path="/crm/sales/*" element={<SalesModule />} />
-          <Route path="/dashboard" element={<RedirectToCrm />} />
-          <Route path="/marketing/*" element={<RedirectToCrm />} />
-          <Route path="/campaign/*" element={<RedirectToCrm />} />
-          <Route path="/bookings/*" element={<RedirectToCrm />} />
-          <Route path="/inventory/*" element={<RedirectToCrm />} />
-          <Route path="/finance/*" element={<RedirectToCrm />} />
-          <Route path="/owners/*" element={<RedirectToCrm />} />
-          <Route path="/partners/*" element={<RedirectToCrm />} />
-          <Route path="/sales/*" element={<RedirectToCrm />} />
-          {/* The platform-level control center is outside CRM navigation. */}
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/overview" element={<OverviewPage />} />
-          <Route path="/overview/configure/:moduleId" element={<ModuleConfigPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/hrms/*" element={<HrmsModule />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+        {/* A module's pages show only to someone who can open it (paid for, and a role in it). */}
+        <ModuleGate>
+          <Routes>
+            <Route path="/" element={<HomeRedirect />} />
+            <Route path="/setup" element={<SetupPage />} />
+            <Route path="/crm" element={<Navigate to="/crm/dashboard" replace />} />
+            <Route path="/crm/dashboard" element={<DashboardPage />} />
+            <Route path="/crm/marketing" element={<MarketingPage />} />
+            <Route path="/crm/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
+            <Route path="/crm/campaign/*" element={<CampaignModule />} />
+            <Route path="/crm/bookings/*" element={<BookingsModule />} />
+            <Route path="/crm/inventory/*" element={<InventoryModule />} />
+            <Route path="/crm/finance/*" element={<FinanceModule />} />
+            <Route path="/crm/owners/*" element={<OwnersModule />} />
+            {/* Channel partners sit in Marketing; they belong to the organization, not the project. */}
+            <Route path="/crm/marketing/partners/*" element={<PartnersModule />} />
+            <Route path="/crm/partners/*" element={<RedirectPartnersToMarketing />} />
+            <Route path="/crm/sales/*" element={<SalesModule />} />
+            <Route path="/dashboard" element={<RedirectToCrm />} />
+            <Route path="/marketing/*" element={<RedirectToCrm />} />
+            <Route path="/campaign/*" element={<RedirectToCrm />} />
+            <Route path="/bookings/*" element={<RedirectToCrm />} />
+            <Route path="/inventory/*" element={<RedirectToCrm />} />
+            <Route path="/finance/*" element={<RedirectToCrm />} />
+            <Route path="/owners/*" element={<RedirectToCrm />} />
+            <Route path="/partners/*" element={<RedirectToCrm />} />
+            <Route path="/sales/*" element={<RedirectToCrm />} />
+            {/* The platform-level control center is outside CRM navigation. */}
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/overview" element={<OverviewPage />} />
+            <Route path="/overview/configure/:moduleId" element={<ModuleConfigPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/hrms/*" element={<HrmsModule />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </ModuleGate>
       </ToastProvider>
     </ProjectShell>
   )

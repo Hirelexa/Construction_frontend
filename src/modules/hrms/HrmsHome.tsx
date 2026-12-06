@@ -136,11 +136,10 @@ const READINESS_STEPS = [
     action: 'Review projects',
   },
   {
-    title: '2. HRMS role path',
-    detail:
-      'Inspect the dedicated HRMS permission group inside Roles & permissions before backend scopes land.',
-    to: '/admin/site-configuration?group=hrms',
-    action: 'Open role config',
+    title: '2. HRMS access',
+    detail: 'Give each person a pre-defined HRMS role in Users & access.',
+    to: '/admin/users',
+    action: 'Open Users & access',
   },
   {
     title: '3. Control center oversight',
@@ -165,10 +164,10 @@ export default function HrmsHome() {
                 Control center
               </Button>
             </Link>
-            <Link to="/admin/site-configuration?group=hrms">
+            <Link to="/admin/users">
               <Button variant="primary">
                 <SlidersHorizontal size={15} className="mr-1.5" />
-                HRMS roles &amp; permissions
+                HRMS access
               </Button>
             </Link>
           </>

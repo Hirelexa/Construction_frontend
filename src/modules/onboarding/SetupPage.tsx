@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Card, PageHeader } from '@shared/components'
-import { useCan } from '@shared/auth/useCan'
+import { useCan, useIsOrgAdmin } from '@shared/auth/useCan'
 import { setProject, useProject } from '@shared/project/project'
 import { refreshProjects } from '@shared/project/refreshProjects'
 import ProjectForm from '@modules/admin/ProjectForm'
@@ -44,7 +44,8 @@ function Steps({ stage }: { stage: Stage }) {
 export default function SetupPage() {
   const navigate = useNavigate()
   const project = useProject()
-  const isAdmin = useCan('roles:manage')
+  const orgAdmin = useIsOrgAdmin()
+  const isAdmin = useCan('roles:manage') || orgAdmin
   const [stage, setStage] = useState<Stage>(project.id ? 'structure' : 'project')
   const [refresh, setRefresh] = useState(0)
 

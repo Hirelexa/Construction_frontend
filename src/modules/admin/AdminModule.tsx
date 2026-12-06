@@ -5,11 +5,11 @@ import {
   FolderKanban,
   KeyRound,
   Palette,
-  Settings2,
   Users,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { useSession } from '@shared/auth/session'
+import { ADMIN_PERMISSIONS } from '@shared/auth/useCan'
 import { ToastProvider } from '@shared/components'
 import CompanyMark from '@shared/branding/CompanyMark'
 import UserMenu from '@shared/layout/UserMenu'
@@ -18,13 +18,14 @@ import AppearancePage from './AppearancePage'
 import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
 import ProjectsPage from './ProjectsPage'
-import SiteConfigurationPage from './SiteConfigurationPage'
 import SourcesSettingsPage from './SourcesSettingsPage'
 import UsersPage from './UsersPage'
 
-/** Each section and the permission(s) that open it; the server enforces the same rules. */
+/**
+ * Each section and the permission(s) that open it; the server enforces the same rules. An org admin
+ * opens every section. Roles are pre-defined in the backend, so there is no role editor.
+ */
 const NAV = [
-  ['Site configuration', '/admin/site-configuration', Settings2, ['roles:manage']],
   // Anyone who administers the portal can see the projects; only `roles:manage` can change them.
   [
     'Projects',
@@ -38,7 +39,7 @@ const NAV = [
     KeyRound,
     ['roles:manage', 'sales:sources', 'marketing:connect'],
   ],
-  ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
+  ['Users & access', '/admin/users', Users, ['users:manage', 'users:invite']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
   // A personal preference for this device: anyone who can open Settings can choose a theme.
   [
@@ -58,14 +59,18 @@ const NAV = [
 
 /** Admin portal, mounted at /admin/*. It has its own frame, separate from the project app. */
 export default function AdminModule() {
-  const held = new Set(useSession()?.permissions ?? [])
+  const session = useSession()
+  const held = new Set([
+    ...(session?.permissions ?? []),
+    ...(session?.isOrgAdmin ? ADMIN_PERMISSIONS : []),
+  ])
   const sections = NAV.filter(([, , , needs]) => needs.some((p) => held.has(p)))
   if (sections.length === 0) {
     return (
       <ToastProvider>
         <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas font-sans">
           <h1 className="text-heading">You do not have access to administration</h1>
-          <Link to="/crm/dashboard" className="text-body font-semibold text-brand">
+          <Link to="/" className="text-body font-semibold text-brand">
             Back to app
           </Link>
         </div>
@@ -91,7 +96,7 @@ export default function AdminModule() {
                 Control center
               </Link>
               <Link
-                to="/crm/dashboard"
+                to="/"
                 className="flex items-center gap-1 text-caption font-medium text-foreground-body hover:text-foreground-ink"
               >
                 <ArrowLeft size={14} /> Back to app
@@ -128,9 +133,6 @@ export default function AdminModule() {
             <div className="mx-auto max-w-[1180px]">
               <Routes>
                 <Route index element={<Navigate to={first} replace />} />
-                {sections.some(([, to]) => to.endsWith('site-configuration')) && (
-                  <Route path="site-configuration" element={<SiteConfigurationPage />} />
-                )}
                 {sections.some(([, to]) => to.endsWith('projects')) && (
                   <Route path="projects" element={<ProjectsPage />} />
                 )}

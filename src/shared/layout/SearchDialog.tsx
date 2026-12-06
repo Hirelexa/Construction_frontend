@@ -1,5 +1,7 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { canOpenModule, moduleOfPath } from '../auth/modules'
+import { useSession } from '../auth/session'
 import { Input, Modal } from '../components'
 import { useProject } from '../project/project'
 import { cn } from '../utils/cn'
@@ -17,9 +19,9 @@ type Section = { key: string; label: string; rows: Row[]; start: number }
 type Settled = { key: string; groups: SearchGroup[] | null }
 
 /** Page shortcuts: the first few when nothing is typed, otherwise the ones whose name matches. */
-function pageRows(text: string): Row[] {
+function pageRows(text: string, canOpen: (to: string) => boolean): Row[] {
   const needle = text.toLowerCase()
-  const pages = PAGES.filter(([label]) => label.toLowerCase().includes(needle))
+  const pages = PAGES.filter(([label, to]) => label.toLowerCase().includes(needle) && canOpen(to))
   return (needle ? pages : pages.slice(0, EMPTY_PAGES)).map(([label, to]) => ({
     key: `page:${to}`,
     title: label,
@@ -56,6 +58,12 @@ const optionId = (i: number) => `search-option-${i}`
 /** Ctrl+K dialog: page shortcuts plus a search over the leads, buyers, units, ... the server holds. */
 export default function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState('')
+  const session = useSession()
+  // Only the pages of modules this person can open.
+  const canOpen = (to: string) => {
+    const module = moduleOfPath(to)
+    return !module || canOpenModule(session, module)
+  }
   const [active, setActive] = useState(0)
   const [settled, setSettled] = useState<Settled | null>(null)
   const navigate = useNavigate()
@@ -92,7 +100,7 @@ export default function SearchDialog({ open, onClose }: { open: boolean; onClose
 
   const sections: Section[] = []
   let count = 0
-  for (const s of [{ key: 'pages', label: 'Pages', rows: pageRows(text) }, ...found]) {
+  for (const s of [{ key: 'pages', label: 'Pages', rows: pageRows(text, canOpen) }, ...found]) {
     if (s.rows.length === 0) continue
     sections.push({ ...s, start: count })
     count += s.rows.length

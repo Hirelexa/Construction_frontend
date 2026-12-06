@@ -1,12 +1,20 @@
 /** Wire types for the backend's /admin endpoints, and small helpers shared by the admin stores. */
 
-export type ApiRole = {
-  id: string
-  name: string
+import type { ModuleId, ModuleRoles } from '@shared/auth/session'
+
+export type { ModuleId, ModuleRoles }
+
+/** A pre-defined role, fixed in the backend's code. */
+export type CatalogueRole = {
+  key: string
+  label: string
   description: string
-  is_system: boolean
   permissions: string[]
-  user_count: number
+}
+
+/** GET /admin/access/catalogue: only the modules the company pays for. */
+export type AccessCatalogue = {
+  modules: { id: ModuleId; label: string; roles: CatalogueRole[] }[]
 }
 
 export type ApiMember = {
@@ -14,9 +22,9 @@ export type ApiMember = {
   id: string
   name: string
   email: string
-  role_id: string
-  role_name: string
   status: 'active' | 'suspended' | 'invited'
+  is_org_admin: boolean
+  module_roles: ModuleRoles
   last_login_at: string | null
   expires_at: string | null
 }
@@ -34,7 +42,3 @@ export type ApiAuditEntry = {
 export type ApiPage<T> = { items: T[]; total: number; limit: number; offset: number }
 
 export { toLocalMinute } from '@shared/utils/format'
-
-/** The UI keys permissions `module.action`; the API uses `module:action`. */
-export const toApiKey = (uiKey: string) => uiKey.replace('.', ':')
-export const toUiKey = (apiKey: string) => apiKey.replace(':', '.')
