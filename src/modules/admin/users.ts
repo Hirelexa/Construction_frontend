@@ -58,7 +58,7 @@ const toUser = (m: ApiMember): AdminUser => ({
 
 export const adminUsers = createStore<AdminUser[]>([])
 
-/** The pre-defined roles of each module the company pays for. */
+/** The pre-defined roles of each module enabled for the company. */
 export const accessCatalogue = createStore<AccessCatalogue>({ modules: [] })
 
 export async function loadUsers(): Promise<void> {

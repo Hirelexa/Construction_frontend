@@ -42,13 +42,13 @@ describe('modules a person can open', () => {
       organization: { name: 'Acme' },
       permissions: ['hrms:view'],
       is_org_admin: true,
-      subscribed_modules: ['crm', 'hrms'],
+      enabled_modules: ['crm', 'hrms'],
       modules: ['hrms'],
       module_roles: { hrms: 'employee' },
     })
     expect(user).toMatchObject({
       isOrgAdmin: true,
-      subscribedModules: ['crm', 'hrms'],
+      enabledModules: ['crm', 'hrms'],
       modules: ['hrms'],
       moduleRoles: { hrms: 'employee' },
       permissions: ['hrms:view'],
@@ -65,7 +65,7 @@ describe('modules a person can open', () => {
   })
 
   it('hides CRM and explains when the person has no CRM role', () => {
-    signInWith({ subscribedModules: ['crm', 'hrms'], modules: ['hrms'] })
+    signInWith({ enabledModules: ['crm', 'hrms'], modules: ['hrms'] })
     renderApp('/crm/dashboard')
     expect(
       screen.getByRole('heading', { name: "You don't have access to CRM" }),
@@ -75,24 +75,24 @@ describe('modules a person can open', () => {
     expect(screen.getByRole('link', { name: 'Open HRMS' })).toHaveAttribute('href', '/hrms')
   })
 
-  it('says HRMS is not in the plan when the company does not pay for it', () => {
-    signInWith({ subscribedModules: ['crm'], modules: ['crm'] })
+  it('says HRMS is not enabled when the company does not have it', () => {
+    signInWith({ enabledModules: ['crm'], modules: ['crm'] })
     renderApp('/hrms/attendance')
     expect(
-      screen.getByRole('heading', { name: "HRMS isn't in your company's plan" }),
+      screen.getByRole('heading', { name: "HRMS isn't enabled for your company" }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'HRMS navigation' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open CRM' })).toHaveAttribute('href', '/crm/dashboard')
   })
 
   it('shows the CRM sections to someone with a CRM role', () => {
-    signInWith({ subscribedModules: ['crm', 'hrms'], modules: ['crm'] })
+    signInWith({ enabledModules: ['crm', 'hrms'], modules: ['crm'] })
     renderApp('/crm/dashboard')
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
   })
 
   it('greets someone with no module at all, and still offers the profile', () => {
-    signInWith({ subscribedModules: ['crm', 'hrms'], modules: [] })
+    signInWith({ enabledModules: ['crm', 'hrms'], modules: [] })
     renderApp('/')
     expect(screen.getByRole('heading', { name: 'No modules yet' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Your profile' })).toHaveAttribute('href', '/profile')

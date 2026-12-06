@@ -42,7 +42,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const session = useSession()
   const held = session?.permissions
   const allowed = (i: { permission?: string }) => !i.permission || held?.includes(i.permission)
-  // A module the person cannot open (not paid for, or no role in it) shows no sections at all.
+  // A module the person cannot open (not enabled, or no role in it) shows no sections at all.
   const moduleOpen = canOpenModule(session, inHrms ? 'hrms' : 'crm')
   const rail = moduleOpen ? (inHrms ? hrmsItems : railItems).filter(allowed) : []
 

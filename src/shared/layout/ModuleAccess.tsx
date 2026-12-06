@@ -4,7 +4,7 @@ import { Lock } from 'lucide-react'
 import {
   canOpenModule,
   firstOpenModule,
-  isSubscribed,
+  isEnabled,
   MODULE_HOME,
   MODULE_LABEL,
   moduleOfPath,
@@ -38,17 +38,19 @@ function WayOut() {
   )
 }
 
-/** Shown on a module's page when the company does not pay for it or the person has no role in it. */
+/** Shown on a module's page when the module is not enabled or the person has no role in it. */
 export function NoModuleAccess({ module }: { module: ModuleId }) {
   const session = useSession()
   const label = MODULE_LABEL[module]
-  const paid = isSubscribed(session, module)
+  const enabled = isEnabled(session, module)
   return (
     <EmptyState
       icon={<Lock size={22} />}
-      title={paid ? `You don't have access to ${label}` : `${label} isn't in your company's plan`}
+      title={
+        enabled ? `You don't have access to ${label}` : `${label} isn't enabled for your company`
+      }
       description={
-        paid
+        enabled
           ? `Ask an org admin to give you a ${label} role.`
           : `Your company has not added ${label}. Ask your administrator if you need it.`
       }

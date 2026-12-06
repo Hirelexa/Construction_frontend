@@ -18,7 +18,7 @@ const ALL = [
   'audit:view',
 ]
 
-/** Only the modules the company pays for; here CRM and HRMS. */
+/** Only the modules enabled for the company; here CRM and HRMS. */
 const CATALOGUE = {
   modules: [
     {
@@ -204,7 +204,7 @@ beforeEach(() => {
 })
 
 describe('users and module access', () => {
-  it('lists people and invitations with their role in each paid module, outside the project shell', async () => {
+  it('lists people and invitations with their role in each enabled module, outside the project shell', async () => {
     api()
     renderAdmin('/admin/users')
     expect(await screen.findByText('Ada Admin')).toBeInTheDocument()
@@ -225,7 +225,7 @@ describe('users and module access', () => {
     expect(screen.getAllByText('Invited').length).toBeGreaterThan(0)
   })
 
-  it('shows a column only for the modules the company pays for', async () => {
+  it('shows a column only for the modules enabled for the company', async () => {
     api({ '/admin/access/catalogue': { body: { modules: [CATALOGUE.modules[1]] } } })
     renderAdmin('/admin/users')
     expect(await screen.findByRole('columnheader', { name: 'HRMS' })).toBeInTheDocument()
@@ -243,7 +243,7 @@ describe('users and module access', () => {
     expect(screen.getByText('1 of 3 users')).toBeInTheDocument()
   })
 
-  it('invites with one dropdown per paid module and posts the chosen roles', async () => {
+  it('invites with one dropdown per enabled module and posts the chosen roles', async () => {
     const { calls } = api()
     renderAdmin('/admin/users')
     await screen.findByRole('columnheader', { name: 'HRMS' })
@@ -279,7 +279,7 @@ describe('users and module access', () => {
     })
   })
 
-  it('offers no dropdown for a module the company does not pay for', async () => {
+  it('offers no dropdown for a module the company does not have', async () => {
     api({ '/admin/access/catalogue': { body: { modules: [CATALOGUE.modules[1]] } } })
     renderAdmin('/admin/users')
     await screen.findByRole('columnheader', { name: 'HRMS' })

@@ -67,7 +67,7 @@ function ProjectApp() {
     <ProjectShell>
       <ToastProvider>
         <NeedsProject />
-        {/* A module's pages show only to someone who can open it (paid for, and a role in it). */}
+        {/* A module's pages show only to someone who can open it (enabled for the company, and a role in it). */}
         <ModuleGate>
           <Routes>
             <Route path="/" element={<HomeRedirect />} />

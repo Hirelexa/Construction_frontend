@@ -41,7 +41,7 @@ function mockAdminOverviewApi(
 ) {
   startSession(
     {
-      subscribedModules: ['crm', 'hrms'],
+      enabledModules: ['crm', 'hrms'],
       ...extra,
       id: 'u1',
       name: 'Ada Admin',
@@ -205,7 +205,7 @@ describe('OverviewPage', () => {
   })
 
   it('follows the modules the person can open when the server sends them', async () => {
-    // Paid for both, but a role only in HRMS: HRMS is on and CRM is off, whatever the permissions.
+    // Both enabled, but a role only in HRMS: HRMS is on and CRM is off, whatever the permissions.
     mockAdminOverviewApi(ADMIN_PERMISSIONS, { modules: ['hrms'], isOrgAdmin: true })
     renderOverview()
 

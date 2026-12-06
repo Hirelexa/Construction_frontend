@@ -162,7 +162,7 @@ export type LinkableUser = {
 }
 /** A pre-defined module role, from the access catalogue. */
 export type ModuleRole = { key: string; label: string }
-/** The modules the company pays for, each with its pre-defined roles. */
+/** The modules enabled for the company, each with its pre-defined roles. */
 export type AccessModule = { id: 'crm' | 'hrms'; label: string; roles: ModuleRole[] }
 
 export const loadEmployees = (f: EmployeeFilter, limit: number, offset: number) =>
@@ -179,7 +179,7 @@ export const changeEmployeeStatus = (id: string, status: EmployeeStatus, exitedO
   })
 export const loadLinkableUsers = (employeeId?: string) =>
   get<LinkableUser[]>('/linkable-users', { employee_id: employeeId })
-/** The modules the company pays for and the roles a person can be given in each. */
+/** The modules enabled for the company and the roles a person can be given in each. */
 export const loadAccessModules = () =>
   authedFetch<{ modules: AccessModule[] }>('/admin/access/catalogue').then((c) => c.modules)
 /** Give a user an HRMS role; their roles in other modules stay as they are. */

@@ -338,7 +338,7 @@ export default function ModuleConfigPage() {
                 ? 'Active CRM module connected to your projects, leads, bookings, and finance.'
                 : isOn
                   ? 'Active HRMS module: employees, departments, recruitment, attendance and biometric devices.'
-                  : 'HRMS is off for you. It needs to be in your company’s plan and you need an HRMS role, given in Users & access.'}
+                  : 'HRMS is off for you. It needs to be enabled for your company and you need an HRMS role, given in Users & access.'}
             </Text>
           </div>
         </div>

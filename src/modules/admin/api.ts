@@ -12,7 +12,7 @@ export type CatalogueRole = {
   permissions: string[]
 }
 
-/** GET /admin/access/catalogue: only the modules the company pays for. */
+/** GET /admin/access/catalogue: only the modules enabled for the company. */
 export type AccessCatalogue = {
   modules: { id: ModuleId; label: string; roles: CatalogueRole[] }[]
 }

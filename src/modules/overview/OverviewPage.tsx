@@ -49,7 +49,7 @@ export default function OverviewPage() {
     canViewAudit,
     crmEnabled,
     hrmsEnabled,
-    subscribed,
+    enabledLabels,
     live,
   } = useOverviewLive()
   const loading = Boolean(session) && !live.loaded
@@ -181,10 +181,10 @@ export default function OverviewPage() {
       buildKpis({
         projects: live.projects,
         users: live.users,
-        modules: subscribed,
+        modules: enabledLabels,
         unreadCount: live.unreadCount,
       }),
-    [live, subscribed],
+    [live, enabledLabels],
   )
 
   const attentionItems = useMemo(

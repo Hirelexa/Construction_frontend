@@ -36,10 +36,10 @@ export function useOverviewLive() {
   const canAdmin = canAdminister(session)
   const canReadUsers = perms.includes('users:manage') || perms.includes('users:invite')
   const canViewAudit = perms.includes('audit:view')
-  /** Labels of the modules the company pays for (unknown on an older server). */
-  const subscribed = useMemo(
-    () => session?.subscribedModules?.map((m) => MODULE_LABEL[m]),
-    [session?.subscribedModules],
+  /** Labels of the modules enabled for the company (unknown on an older server). */
+  const enabledLabels = useMemo(
+    () => session?.enabledModules?.map((m) => MODULE_LABEL[m]),
+    [session?.enabledModules],
   )
 
   const [live, setLive] = useState<LiveOverviewState>({ loaded: false })
@@ -79,7 +79,7 @@ export function useOverviewLive() {
     }
   }, [session, project.id, canReadUsers, canViewAudit])
 
-  // A module is on for this person when the company pays for it and they hold a role in it. An older
+  // A module is on for this person when it is enabled for the company and they hold a role in it. An older
   // server sends no module list: then it is on when they hold any of its permissions.
   const crmEnabled = session?.modules
     ? session.modules.includes('crm')
@@ -94,7 +94,7 @@ export function useOverviewLive() {
     canAdmin,
     canReadUsers,
     canViewAudit,
-    subscribed,
+    enabledLabels,
     crmEnabled,
     hrmsEnabled,
     live,

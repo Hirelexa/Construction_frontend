@@ -8,15 +8,15 @@ export const MODULE_LABEL: Record<ModuleId, string> = { crm: 'CRM', hrms: 'HRMS'
 export const MODULE_HOME: Record<ModuleId, string> = { crm: '/crm/dashboard', hrms: '/hrms' }
 
 /**
- * Whether this person can open a module: the company pays for it and they hold a role in it. A
+ * Whether this person can open a module: it is enabled for the company and they hold a role in it. A
  * session without the module list (older server) hides nothing. The server checks every request.
  */
 export const canOpenModule = (user: SessionUser | null | undefined, id: ModuleId): boolean =>
   Boolean(user) && (!user!.modules || user!.modules.includes(id))
 
-/** Whether the company pays for a module; unknown counts as yes. */
-export const isSubscribed = (user: SessionUser | null | undefined, id: ModuleId): boolean =>
-  !user?.subscribedModules || user.subscribedModules.includes(id)
+/** Whether a module is enabled for the company; unknown counts as yes. */
+export const isEnabled = (user: SessionUser | null | undefined, id: ModuleId): boolean =>
+  !user?.enabledModules || user.enabledModules.includes(id)
 
 export const useCanOpenModule = (id: ModuleId): boolean => canOpenModule(useSession(), id)
 

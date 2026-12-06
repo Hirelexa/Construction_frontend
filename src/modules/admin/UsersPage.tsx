@@ -44,7 +44,7 @@ const roleLabel = (module: CatalogueModule, key: string | undefined): string =>
   key ? (module.roles.find((r) => r.key === key)?.label ?? key) : NO_ACCESS
 
 /**
- * "Org admin" plus one role dropdown per module the company pays for. Under each dropdown, what the
+ * "Org admin" plus one role dropdown per module enabled for the company. Under each dropdown, what the
  * chosen role is for and the permissions it holds (read-only: roles are fixed in the backend).
  */
 function AccessFields({
@@ -243,7 +243,7 @@ function EditModal({
 
 /**
  * Users & access: everyone in the organization and their pending invitations, with the role each
- * holds in every module the company pays for. Roles are pre-defined; there is nothing to edit here
+ * holds in every module enabled for the company. Roles are pre-defined; there is nothing to edit here
  * but who holds which one.
  */
 export default function UsersPage() {

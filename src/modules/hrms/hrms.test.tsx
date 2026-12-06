@@ -714,7 +714,7 @@ describe('HRMS employees', () => {
     fireEvent.change(within(dialog).getByLabelText(/^Email/), {
       target: { value: 'suraz@acme.test' },
     })
-    // One dropdown per paid module: HRMS starts on Employee, CRM on No access.
+    // One dropdown per enabled module: HRMS starts on Employee, CRM on No access.
     const hrmsRole = await within(dialog).findByLabelText('Invite HRMS role')
     await waitFor(() => expect(hrmsRole).toHaveValue('employee'))
     const crmRole = within(dialog).getByLabelText('Invite CRM role')

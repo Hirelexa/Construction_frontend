@@ -253,7 +253,7 @@ export function getModuleStatusTag(
 export function buildKpis(params: {
   projects?: readonly ProjectDetail[]
   users?: readonly OverviewUser[]
-  /** Labels of the modules the company pays for. */
+  /** Labels of the modules enabled for the company. */
   modules?: readonly string[]
   unreadCount?: number
 }): readonly Kpi[] {
