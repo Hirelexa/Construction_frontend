@@ -1,4 +1,4 @@
-import { ChevronDown, LayoutGrid, LogOut, Settings, UserRound } from 'lucide-react'
+import { ChevronDown, LogOut, Settings, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { hasAdminPermission } from '../auth/useCan'
 import { useSession } from '../auth/session'
@@ -85,14 +85,9 @@ export default function UserMenu({
             <UserRound size={15} /> Profile
           </MenuItem>
           {canAdminister && (
-            <>
-              <MenuItem onClick={() => (close(), navigate('/overview'))}>
-                <LayoutGrid size={15} /> Control center
-              </MenuItem>
-              <MenuItem onClick={() => (close(), navigate('/admin'))}>
-                <Settings size={15} /> Settings
-              </MenuItem>
-            </>
+            <MenuItem onClick={() => (close(), navigate('/admin'))}>
+              <Settings size={15} /> Settings
+            </MenuItem>
           )}
           <OrganizationSwitcher onDone={close} />
           <MenuItem danger onClick={() => (close(), signOut())}>

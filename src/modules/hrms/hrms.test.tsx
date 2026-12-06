@@ -694,6 +694,7 @@ describe('HRMS employees', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add employee/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Add employee' })
     fireEvent.change(within(dialog).getByLabelText(/Full name/), { target: { value: 'Suraz' } })
+    expect(within(dialog).queryByLabelText('Login user')).toBeNull()
 
     const inviteToggle = within(dialog).getByLabelText('Send portal invitation to create a login')
     fireEvent.click(inviteToggle)
@@ -742,6 +743,7 @@ describe('HRMS employees', () => {
     renderAt('/hrms/employees')
     fireEvent.click(await screen.findByLabelText('Open Asha Rao'))
     const dialog = await screen.findByRole('dialog', { name: 'Asha Rao' })
+    expect(await within(dialog).findByLabelText('Linked portal account')).toBeInTheDocument()
     const roleSelect = await within(dialog).findByLabelText('Portal role')
     await waitFor(() => expect(roleSelect).toHaveValue('role-viewer'))
     fireEvent.change(roleSelect, { target: { value: 'role-pm' } })

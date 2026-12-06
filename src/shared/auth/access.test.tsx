@@ -195,6 +195,24 @@ describe('revoked access', () => {
   })
 })
 
+describe('account menu', () => {
+  it('does not show Control center for administrators', async () => {
+    startSession(user(), 'access-1', 900)
+    mockApi({ '/auth/organizations': { body: [] } })
+    render(
+      <MemoryRouter>
+        <UserMenu variant="bar" />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+
+    expect(await screen.findByRole('menu', { name: 'Account' })).toBeInTheDocument()
+    expect(screen.queryByText('Control center')).not.toBeInTheDocument()
+    expect(screen.getByText('Profile')).toBeInTheDocument()
+  })
+})
+
 describe('switching organization', () => {
   const ORGS = [
     { id: 'o1', name: 'Acme Builders', slug: 'acme', logo_version: null },
