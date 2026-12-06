@@ -409,7 +409,10 @@ describe('audit log', () => {
     })
     const file = await exportAuditLog({ category: 'Security', query: 'signin' })
 
-    expect(file).toBeInstanceOf(Blob)
+    // Not `toBeInstanceOf(Blob)`: the file is made by the fetch implementation, which is not the
+    // same class as the test environment's global `Blob` (the same reason fileSource.ts avoids it).
+    expect(Object.prototype.toString.call(file)).toBe('[object Blob]')
+    expect(file.size).toBeGreaterThan(0)
     expect(calls.map((call) => call.url)).toContain(
       `${API}/admin/audit-log/export?category=Security&q=signin`,
     )
