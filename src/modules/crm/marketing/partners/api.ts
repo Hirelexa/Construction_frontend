@@ -296,14 +296,21 @@ export async function listPartners(
   return { items: data.items.map(toRow), total: data.total }
 }
 
-export async function loadFacets(): Promise<Facets> {
-  const f = await authedFetch<ApiFacets>('/partners/facets')
-  return {
-    labels: f.labels,
-    managers: f.source_managers,
-    localities: f.localities,
-    pincodes: f.postal_codes,
-  }
+let facetsInFlight: Promise<Facets> | null = null
+
+/** The filter choices. Callers asking at the same time share one request; nothing is kept after. */
+export function loadFacets(): Promise<Facets> {
+  facetsInFlight ??= authedFetch<ApiFacets>('/partners/facets')
+    .then((f) => ({
+      labels: f.labels,
+      managers: f.source_managers,
+      localities: f.localities,
+      pincodes: f.postal_codes,
+    }))
+    .finally(() => {
+      facetsInFlight = null
+    })
+  return facetsInFlight
 }
 
 /** Download: the list's filters and columns as CSV. The server audits it. */

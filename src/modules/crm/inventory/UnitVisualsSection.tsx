@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Car, Eye, Image as ImageIcon, LayoutGrid, Maximize2 } from 'lucide-react'
 import { Badge, Button, Modal } from '@shared/components'
 import { inr } from '@shared/utils/format'
 import { fetchMedia, isImage, type Media } from './mediaApi'
 import type { Unit, UnitDetail } from './api'
+import { PARKING_LOT_IMAGE, PLANS, planOf } from './plans/plans'
 
 type VisualTab = 'layout' | 'parking_lot' | 'parking_grid'
 
@@ -45,8 +47,11 @@ export default function UnitVisualsSection({
   }
 
   const drawingItem = drawings[0]
+  const planId = planOf({ name: unit.type })
+  const plan = planId ? PLANS[planId] : null
   const parkingGridItem = parkingLayouts[0]
-  const parkingLotItem = otherMedia.find((m) => m.description?.toLowerCase().includes('parking')) ?? otherMedia[0]
+  const parkingLotItem =
+    otherMedia.find((m) => m.description?.toLowerCase().includes('parking')) ?? otherMedia[0]
 
   return (
     <div className="flex flex-col gap-2.5 rounded-card border border-line bg-canvas p-3">
@@ -98,7 +103,10 @@ export default function UnitVisualsSection({
                   <p className="text-caption font-medium">{drawingItem.fileName}</p>
                   <p className="text-[11px] text-foreground-muted">Architectural Flat Drawing</p>
                 </div>
-                <Button className="h-6 px-2 text-[11px]" onClick={() => void openMediaFile(drawingItem)}>
+                <Button
+                  className="h-6 px-2 text-[11px]"
+                  onClick={() => void openMediaFile(drawingItem)}
+                >
                   <Maximize2 size={11} className="mr-1" /> View drawing
                 </Button>
               </div>
@@ -151,7 +159,10 @@ export default function UnitVisualsSection({
                     {parkingLotItem.description || 'Parking facility photo'}
                   </p>
                 </div>
-                <Button className="h-6 px-2 text-[11px]" onClick={() => void openMediaFile(parkingLotItem)}>
+                <Button
+                  className="h-6 px-2 text-[11px]"
+                  onClick={() => void openMediaFile(parkingLotItem)}
+                >
                   <Maximize2 size={11} className="mr-1" /> View lot photo
                 </Button>
               </div>
@@ -191,7 +202,10 @@ export default function UnitVisualsSection({
                   <p className="text-caption font-medium">{parkingGridItem.fileName}</p>
                   <p className="text-[11px] text-foreground-muted">Basement Parking Grid Layout</p>
                 </div>
-                <Button className="h-6 px-2 text-[11px]" onClick={() => void openMediaFile(parkingGridItem)}>
+                <Button
+                  className="h-6 px-2 text-[11px]"
+                  onClick={() => void openMediaFile(parkingGridItem)}
+                >
                   <Maximize2 size={11} className="mr-1" /> View grid blueprint
                 </Button>
               </div>
@@ -202,22 +216,24 @@ export default function UnitVisualsSection({
                   <span className="whitespace-nowrap text-[11px] text-brand">Grid view active</span>
                 </div>
                 <div className="grid grid-cols-4 gap-1.5 py-2">
-                  {['P-01', 'P-02', 'P-03', 'P-04', 'P-05', 'P-06', 'P-07', 'P-08'].map((slot, i) => {
-                    const isAllocated =
-                      detail && detail.parking.some((p) => p.includes(slot) || slot.includes(p))
-                    return (
-                      <div
-                        key={slot}
-                        className={`rounded border p-1 text-center text-[10px] font-medium ${
-                          isAllocated || i === 2
-                            ? 'border-brand bg-pale text-brand font-bold'
-                            : 'border-line bg-canvas text-foreground-muted'
-                        }`}
-                      >
-                        {slot}
-                      </div>
-                    )
-                  })}
+                  {['P-01', 'P-02', 'P-03', 'P-04', 'P-05', 'P-06', 'P-07', 'P-08'].map(
+                    (slot, i) => {
+                      const isAllocated =
+                        detail && detail.parking.some((p) => p.includes(slot) || slot.includes(p))
+                      return (
+                        <div
+                          key={slot}
+                          className={`rounded border p-1 text-center text-[10px] font-medium ${
+                            isAllocated || i === 2
+                              ? 'border-brand bg-pale text-brand font-bold'
+                              : 'border-line bg-canvas text-foreground-muted'
+                          }`}
+                        >
+                          {slot}
+                        </div>
+                      )
+                    },
+                  )}
                 </div>
                 <p className="text-[11px] text-foreground-muted">
                   Slot location highlighted on master parking floor grid.
@@ -232,125 +248,130 @@ export default function UnitVisualsSection({
         </div>
       )}
 
-      {/* Customer View Modal */}
-      <Modal
-        open={customerModal}
-        title={`Customer Brochure: Unit ${unit.number} · Tower ${towerName}`}
-        subtitle="Customer presentation view of the unit layout and parking allotment."
-        onClose={() => setCustomerModal(false)}
-        className="max-w-[640px]"
-        footer={
-          <div className="flex w-full items-center justify-between">
-            <span className="text-caption text-foreground-muted">
-              Total price: <strong className="text-foreground-ink">{inr(detail?.breakup.total ?? unit.price)}</strong>
-            </span>
-            <div className="flex gap-2">
-              <Button onClick={() => setCustomerModal(false)}>Close</Button>
-              {onBook && unit.status === 'open' && (
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    setCustomerModal(false)
-                    onBook()
-                  }}
-                >
-                  Proceed to Booking
-                </Button>
-              )}
-            </div>
-          </div>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-2 rounded-card border border-line bg-canvas p-3 sm:grid-cols-4">
-            <div>
-              <div className="text-caption text-foreground-muted">Type</div>
-              <div className="text-subheading">{unit.type}</div>
-            </div>
-            <div>
-              <div className="text-caption text-foreground-muted">Floor</div>
-              <div className="text-subheading">{unit.floor}</div>
-            </div>
-            <div>
-              <div className="text-caption text-foreground-muted">Carpet Area</div>
-              <div className="text-subheading">{detail ? `${detail.carpet} sq ft` : '—'}</div>
-            </div>
-            <div>
-              <div className="text-caption text-foreground-muted">Saleable Area</div>
-              <div className="text-subheading">{unit.saleable} sq ft</div>
-            </div>
-          </div>
+      {/* On the page itself, not in the sticky side column, so the top bar never covers it. */}
+      {createPortal(
+        <>
+          {/* Customer View Modal */}
+          <Modal
+            open={customerModal}
+            title={`Customer Brochure: Unit ${unit.number} · Tower ${towerName}`}
+            subtitle="Customer presentation view of the unit layout and parking allotment."
+            onClose={() => setCustomerModal(false)}
+            className="max-w-[880px]"
+            footer={
+              <div className="flex w-full items-center justify-between">
+                <span className="text-caption text-foreground-muted">
+                  Total price:{' '}
+                  <strong className="text-foreground-ink">
+                    {inr(detail?.breakup.total ?? unit.price)}
+                  </strong>
+                </span>
+                <div className="flex gap-2">
+                  <Button onClick={() => setCustomerModal(false)}>Close</Button>
+                  {onBook && unit.status === 'open' && (
+                    <Button
+                      variant="primary"
+                      onClick={() => {
+                        setCustomerModal(false)
+                        onBook()
+                      }}
+                    >
+                      Proceed to Booking
+                    </Button>
+                  )}
+                </div>
+              </div>
+            }
+          >
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 gap-2 rounded-card border border-line bg-canvas p-3 sm:grid-cols-4">
+                <div>
+                  <div className="text-caption text-foreground-muted">Type</div>
+                  <div className="text-subheading">{unit.type}</div>
+                </div>
+                <div>
+                  <div className="text-caption text-foreground-muted">Floor</div>
+                  <div className="text-subheading">{unit.floor}</div>
+                </div>
+                <div>
+                  <div className="text-caption text-foreground-muted">Carpet Area</div>
+                  <div className="text-subheading">{detail ? `${detail.carpet} sq ft` : '—'}</div>
+                </div>
+                <div>
+                  <div className="text-caption text-foreground-muted">Saleable Area</div>
+                  <div className="text-subheading">{unit.saleable} sq ft</div>
+                </div>
+              </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="flex flex-col gap-1.5 rounded-card border border-line p-3">
-              <div className="flex items-center gap-1.5 text-caption font-semibold text-brand">
-                <ImageIcon size={14} /> 1. Unit Layout
+              <div className="grid gap-3 sm:grid-cols-3">
+                {(
+                  [
+                    ['2D view', plan?.image, `${unit.type} floor plan, 2D`],
+                    ['3D view', plan?.image3d, `${unit.type} floor plan, 3D`],
+                    ['Parking lot', PARKING_LOT_IMAGE, 'Covered parking bay'],
+                  ] as const
+                ).map(([label, src, alt], i) => (
+                  <figure
+                    key={label}
+                    className="flex flex-col gap-1.5 rounded-card border border-line p-3"
+                  >
+                    <figcaption className="flex items-center gap-1.5 text-caption font-semibold text-brand">
+                      {i === 2 ? <Car size={14} /> : <ImageIcon size={14} />} {label}
+                    </figcaption>
+                    {src ? (
+                      <button
+                        type="button"
+                        className="group overflow-hidden rounded bg-canvas focus-visible:outline-2 focus-visible:outline-brand"
+                        onClick={() => setPreviewImage(src)}
+                        aria-label={`Enlarge ${label}`}
+                      >
+                        <img
+                          src={src}
+                          alt={alt}
+                          className={`h-[clamp(8rem,24vh,13rem)] w-full transition group-hover:scale-[1.03] ${i === 2 ? 'object-cover' : 'object-contain'}`}
+                        />
+                      </button>
+                    ) : (
+                      <div className="flex h-[clamp(8rem,24vh,13rem)] items-center justify-center rounded bg-canvas px-2 text-center text-[11px] text-foreground-muted">
+                        No {label} for {unit.type} yet
+                      </div>
+                    )}
+                  </figure>
+                ))}
               </div>
-              <div className="flex h-24 items-center justify-center rounded bg-canvas text-center text-[11px] text-foreground-muted">
-                {drawingItem ? (
-                  <Button className="h-7 text-caption" onClick={() => void openMediaFile(drawingItem)}>
-                    Open Drawing
-                  </Button>
-                ) : (
-                  <span>Floor plan design for {unit.type}</span>
-                )}
+
+              <div className="rounded-card border border-line bg-canvas p-3">
+                <div className="text-caption font-medium text-foreground-muted">
+                  Parking Allotment
+                </div>
+                <p className="mt-1 text-body">
+                  {detail && detail.parking.length > 0
+                    ? `Allocated parking: ${detail.parking.join(', ')}`
+                    : 'Designated parking bay linked to this unit.'}
+                </p>
               </div>
             </div>
+          </Modal>
 
-            <div className="flex flex-col gap-1.5 rounded-card border border-line p-3">
-              <div className="flex items-center gap-1.5 text-caption font-semibold text-brand">
-                <Car size={14} /> 2. Parking Lot
+          {/* Image lightbox */}
+          {previewImage && (
+            <Modal
+              open={Boolean(previewImage)}
+              title="Image Preview"
+              onClose={() => setPreviewImage(null)}
+              footer={<Button onClick={() => setPreviewImage(null)}>Close</Button>}
+            >
+              <div className="flex justify-center p-2">
+                <img
+                  src={previewImage}
+                  alt="Layout preview"
+                  className="max-h-[70vh] rounded object-contain"
+                />
               </div>
-              <div className="flex h-24 items-center justify-center rounded bg-canvas text-center text-[11px] text-foreground-muted">
-                {parkingLotItem ? (
-                  <Button className="h-7 text-caption" onClick={() => void openMediaFile(parkingLotItem)}>
-                    View Lot Photo
-                  </Button>
-                ) : (
-                  <span>Covered Basement Lot</span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5 rounded-card border border-line p-3">
-              <div className="flex items-center gap-1.5 text-caption font-semibold text-brand">
-                <LayoutGrid size={14} /> 3. Parking Grid
-              </div>
-              <div className="flex h-24 items-center justify-center rounded bg-canvas text-center text-[11px] text-foreground-muted">
-                {parkingGridItem ? (
-                  <Button className="h-7 text-caption" onClick={() => void openMediaFile(parkingGridItem)}>
-                    View Grid Blueprint
-                  </Button>
-                ) : (
-                  <span>Slot {detail?.parking[0] ?? 'B1 Bay'}</span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-card border border-line bg-canvas p-3">
-            <div className="text-caption font-medium text-foreground-muted">Parking Allotment</div>
-            <p className="mt-1 text-body">
-              {detail && detail.parking.length > 0
-                ? `Allocated parking: ${detail.parking.join(', ')}`
-                : 'Designated parking bay linked to this unit.'}
-            </p>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Image lightbox */}
-      {previewImage && (
-        <Modal
-          open={Boolean(previewImage)}
-          title="Image Preview"
-          onClose={() => setPreviewImage(null)}
-          footer={<Button onClick={() => setPreviewImage(null)}>Close</Button>}
-        >
-          <div className="flex justify-center p-2">
-            <img src={previewImage} alt="Layout preview" className="max-h-[70vh] rounded object-contain" />
-          </div>
-        </Modal>
+            </Modal>
+          )}
+        </>,
+        document.body,
       )}
     </div>
   )

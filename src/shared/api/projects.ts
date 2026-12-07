@@ -20,18 +20,28 @@ export async function allPages<T>(path: string, limit: number): Promise<T[]> {
 }
 
 let projectsOnTheirWay: Promise<unknown[]> | null = null
+/** The last answer, reused for a few seconds: the shell asks first, the page's code arrives after. */
+let lastAnswer: { at: number; items: unknown[] } | null = null
+const REUSE_MS = 10_000
 
 /**
- * The organization's projects. Calls made while a request is already on its way share it (the
- * sidebar and the page both ask on every load); the next call after it answers asks again.
+ * The organization's projects. Calls made while a request is on its way share it, and an answer
+ * from the last few seconds is reused, so the sidebar and the page that loads just after it make
+ * one request between them. `refreshProjects` always asks the server again.
  */
 export function listProjects<T extends ApiProject>(): Promise<T[]> {
+  if (lastAnswer && Date.now() - lastAnswer.at < REUSE_MS) {
+    return Promise.resolve(lastAnswer.items as T[])
+  }
   if (!projectsOnTheirWay) {
     const request = allPages<T>('/projects', 100)
     projectsOnTheirWay = request
     void request.then(
-      () => {
-        if (projectsOnTheirWay === request) projectsOnTheirWay = null
+      (items) => {
+        if (projectsOnTheirWay === request) {
+          projectsOnTheirWay = null
+          lastAnswer = { at: Date.now(), items }
+        }
       },
       () => {
         if (projectsOnTheirWay === request) projectsOnTheirWay = null
@@ -41,9 +51,10 @@ export function listProjects<T extends ApiProject>(): Promise<T[]> {
   return projectsOnTheirWay as Promise<T[]>
 }
 
-/** Stop sharing a request that is still on its way (on sign-in, sign-out and between tests). */
+/** Forget the shared request and the last answer (after a change, on sign-in or sign-out). */
 export function forgetProjectsRequest(): void {
   projectsOnTheirWay = null
+  lastAnswer = null
 }
 
 let signedInAs = getSessionUser()?.id ?? ''

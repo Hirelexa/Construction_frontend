@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
-import { afterEach, beforeEach, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import { cleanup, configure } from '@testing-library/react'
+import { preloadAllPages } from '../app/pages'
 import { forgetProjectsRequest } from '../shared/api/projects'
 import { clearAsyncCache } from '../shared/api/useAsync'
 import { endSession, startSession } from '../shared/auth/session'
@@ -9,6 +10,10 @@ import { setProjects } from '../shared/project/project'
 // The coverage run and a busy machine are slower than the default one second to find something on
 // screen; a page that really never shows it still fails, only after four seconds.
 configure({ asyncUtilTimeout: 4000 })
+
+// The app fetches each page's code when it is first opened; tests have it all up front, so a page
+// renders at once instead of showing the loading fallback first.
+beforeAll(preloadAllPages)
 
 // Every test starts signed in as the demo admin; auth tests call endSession() themselves.
 // The project list comes from the server in the app; tests start with three projects.
