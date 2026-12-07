@@ -1,4 +1,4 @@
-import { listProjects } from '../api/projects'
+import { forgetProjectsRequest, listProjects } from '../api/projects'
 import { setProjects } from './project'
 
 type ApiProject = { id: string; name: string; city?: string | null; code?: string; status?: string }
@@ -9,6 +9,8 @@ type ApiProject = { id: string; name: string; city?: string | null; code?: strin
  * (the switcher then keeps what it had).
  */
 export async function refreshProjects(): Promise<void> {
+  // Always the server's current list: this runs on load and right after a project is created.
+  forgetProjectsRequest()
   const items = await listProjects<ApiProject>()
   setProjects(
     items

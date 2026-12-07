@@ -82,13 +82,14 @@ export type LiveSales = { opportunities: Opportunity[]; bookings: Booking[]; own
 
 /** Opportunities and bookings of a backend project. Also remembers the stage ids for moves. */
 export async function loadLiveSales(projectId: string): Promise<LiveSales> {
-  const board = await authedFetch<ApiBoard>(`/projects/${projectId}/opportunities?view=board`)
-  stageIds.clear()
-  for (const c of board.columns) stageIds.set(c.stage.name, { id: c.stage.id, kind: c.stage.kind })
-  const [opps, bookings] = await Promise.all([
+  // The board only supplies the stage ids, so all three requests go out together.
+  const [board, opps, bookings] = await Promise.all([
+    authedFetch<ApiBoard>(`/projects/${projectId}/opportunities?view=board`),
     pages<ApiOpportunity>(`/projects/${projectId}/opportunities`),
     pages<ApiBooking>(`/projects/${projectId}/bookings`),
   ])
+  stageIds.clear()
+  for (const c of board.columns) stageIds.set(c.stage.name, { id: c.stage.id, kind: c.stage.kind })
   const owners = new Map<string, User>()
   for (const o of opps) {
     if (
