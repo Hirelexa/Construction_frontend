@@ -50,7 +50,27 @@ type ApiUser = {
 /** What `POST /auth/login` and `POST /auth/refresh` return. */
 export type ApiSession = { access_token: string; expires_in: number; user: ApiUser }
 
+/**
+ * A backend from before scoped access sends neither `modules` nor `module_permissions`. Treating
+ * that as "no modules" would switch CRM and HRMS off for everyone, so derive them from the
+ * permissions the way the app always did. Any backend that sends the field, even as null or an
+ * empty list, is still trusted: that fails closed.
+ */
+function legacyModuleAccess(user: ApiUser): Pick<SessionUser, 'modules' | 'modulePermissions'> {
+  const hrms = user.permissions.filter((p) => p.startsWith('hrms:'))
+  const crm = user.permissions.filter((p) => !p.startsWith('hrms:'))
+  const system = user.role.is_system === true
+  return {
+    modules: MODULE_IDS.filter((id) => system || (id === 'hrms' ? hrms : crm).length > 0),
+    modulePermissions: { crm, hrms },
+  }
+}
+
 export function toSessionUser(user: ApiUser): SessionUser {
+  const scoped =
+    user.modules === undefined && user.module_permissions === undefined
+      ? legacyModuleAccess(user)
+      : null
   return {
     id: user.id,
     name: user.name,
@@ -62,10 +82,10 @@ export function toSessionUser(user: ApiUser): SessionUser {
     projects: 'Projects you are a member of',
     permissions: user.permissions,
     isSystemRole: user.role.is_system === true,
-    modules: Array.isArray(user.modules)
-      ? MODULE_IDS.filter((id) => user.modules?.includes(id))
-      : [],
-    modulePermissions: {
+    modules:
+      scoped?.modules ??
+      (Array.isArray(user.modules) ? MODULE_IDS.filter((id) => user.modules?.includes(id)) : []),
+    modulePermissions: scoped?.modulePermissions ?? {
       crm: Array.isArray(user.module_permissions?.crm) ? user.module_permissions.crm : [],
       hrms: Array.isArray(user.module_permissions?.hrms) ? user.module_permissions.hrms : [],
     },
