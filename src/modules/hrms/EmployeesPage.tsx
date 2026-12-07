@@ -187,12 +187,16 @@ function Employees() {
           title={
             filter.q || filter.status || filter.department_id
               ? 'No one matches'
-              : 'No employees yet'
+              : teamOnly
+                ? 'No one reports to you yet'
+                : 'No employees yet'
           }
           description={
             filter.q || filter.status || filter.department_id
               ? 'Change or clear the filters.'
-              : 'Add the first employee to start the directory.'
+              : teamOnly
+                ? 'HR sets who reports to whom on each employee record.'
+                : 'Add the first employee to start the directory.'
           }
         />
       ) : (
