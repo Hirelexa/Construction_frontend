@@ -43,6 +43,133 @@ const sent = (calls: Call[], path: string, method: string) =>
 
 const PROJECT_LIST = [{ id: 'p1', name: 'Cedar', subtitle: 'Hyderabad' }]
 
+const LEAVE_POLICIES = {
+  items: [
+    {
+      id: 'lp1',
+      name: 'Casual Leave',
+      code: 'CL',
+      annual_quota_days: '12.0',
+      is_paid: true,
+      status: 'active',
+      created_at: '2026-12-01T00:00:00Z',
+    },
+  ],
+  total: 1,
+  limit: 100,
+  offset: 0,
+}
+
+const TEAM_REQUEST = {
+  id: 'lr5',
+  policy_id: 'lp1',
+  employee_code: 'EMP-0005',
+  employee_name: 'Kiran Das',
+  start_date: '2026-12-10',
+  end_date: '2026-12-11',
+  days_count: '2.0',
+  reason: null,
+  status: 'pending',
+  review_note: null,
+  reviewed_at: null,
+  created_at: '2026-12-03T00:00:00Z',
+}
+
+type RunStatus = 'draft' | 'approved' | 'paid'
+
+/** Payroll and appraisal answers, with one pay run in the given status. */
+const payrollRoutes = (
+  runStatus: RunStatus = 'draft',
+): NonNullable<Parameters<typeof mockApi>[0]> => ({
+  '/projects?limit=100&offset=0': { body: PROJECTS },
+  '/hrms/summary': {
+    body: {
+      contractors: 0,
+      active_deployments: 0,
+      muster_headcount_today: 0,
+      active_permits: 0,
+      toolbox_talks: 0,
+      open_incidents: 0,
+      scheduled_rosters: 0,
+      pending_leave_requests: 0,
+      pending_timesheets: 0,
+      pay_runs: 1,
+      open_appraisals: 1,
+    },
+  },
+  '/hrms/payroll/structures?limit=100': {
+    body: { items: [], total: 0, limit: 100, offset: 0 },
+  },
+  '/hrms/payroll/runs?limit=100': {
+    body: {
+      items: [
+        {
+          id: 'pr1',
+          pay_month: '2026-12-01',
+          status: runStatus,
+          employee_count: 1,
+          total_gross: '35800.00',
+          total_deductions: '2750.00',
+          total_net: '33050.00',
+          approved_at: null,
+          paid_at: null,
+          created_at: '2026-12-03T00:00:00Z',
+        },
+      ],
+      total: 1,
+      limit: 100,
+      offset: 0,
+    },
+  },
+  '/hrms/payroll/runs/pr1/payslips?limit=100': {
+    body: {
+      items: [
+        {
+          id: 'ps1',
+          pay_run_id: 'pr1',
+          employee_code: 'EMP-301',
+          employee_name: 'Vikram Singh',
+          basic_pay: '30000.00',
+          allowances: '5000.00',
+          overtime_hours: '4.00',
+          overtime_pay: '800.00',
+          gross_pay: '35800.00',
+          unpaid_leave_days: '1.5',
+          lop_deduction: '1750.00',
+          other_deductions: '1000.00',
+          net_pay: '33050.00',
+        },
+      ],
+      total: 1,
+      limit: 100,
+      offset: 0,
+    },
+  },
+  '/hrms/performance/appraisals?limit=100': {
+    body: {
+      items: [
+        {
+          id: 'ap1',
+          project_id: 'p1',
+          cycle_name: 'Q4 2026 Review',
+          employee_code: 'EMP-301',
+          employee_name: 'Vikram Singh',
+          reviewer_name: 'Anand Verma',
+          goals_summary: 'Zero rework',
+          self_rating: 4,
+          manager_rating: null,
+          remarks: null,
+          status: 'self_review',
+          created_at: '2026-12-03T00:00:00Z',
+        },
+      ],
+      total: 1,
+      limit: 100,
+      offset: 0,
+    },
+  },
+})
+
 describe('HRMS operations UI', () => {
   beforeEach(() => {
     endSession()
@@ -83,9 +210,13 @@ describe('HRMS operations UI', () => {
       'href',
       '/hrms/timesheets',
     )
-    expect(screen.getByRole('link', { name: 'Open Payroll & performance' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open Payroll' })).toHaveAttribute(
       'href',
       '/hrms/payroll',
+    )
+    expect(screen.getByRole('link', { name: 'Open Performance' })).toHaveAttribute(
+      'href',
+      '/hrms/performance',
     )
   })
 
@@ -520,6 +651,7 @@ describe('HRMS operations UI', () => {
       '/hrms/leave/requests?limit=100': () => ({
         body: { items: requests, total: 1, limit: 100, offset: 0 },
       }),
+      '/hrms/leave/my-requests?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
       '/hrms/leave/requests/lr1': () => {
         requests = [{ ...requests[0], status: 'approved', reviewed_at: '2026-12-03T10:00:00Z' }]
         return { body: requests[0] }
@@ -543,111 +675,181 @@ describe('HRMS operations UI', () => {
     await waitFor(() => expect(sent(calls, '/hrms/timesheets/ts1', 'PATCH')).toHaveLength(1))
   })
 
-  it('displays payroll runs & payslips for Payroll role and hides pay tabs for Viewer', async () => {
+  it('lets a payroll officer prepare payroll but not approve it', async () => {
     signIn(['hrms:view', 'hrms:payroll'])
-    mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/summary': {
-        body: {
-          contractors: 0,
-          active_deployments: 0,
-          muster_headcount_today: 0,
-          active_permits: 0,
-          toolbox_talks: 0,
-          open_incidents: 0,
-          scheduled_rosters: 0,
-          pending_leave_requests: 0,
-          pending_timesheets: 0,
-          pay_runs: 1,
-          open_appraisals: 1,
-        },
-      },
-      '/hrms/payroll/structures?limit=100': {
-        body: { items: [], total: 0, limit: 100, offset: 0 },
-      },
-      '/hrms/payroll/runs?limit=100': {
-        body: {
-          items: [
-            {
-              id: 'pr1',
-              pay_month: '2026-12-01',
-              status: 'draft',
-              employee_count: 1,
-              total_gross: '35800.00',
-              total_deductions: '2750.00',
-              total_net: '33050.00',
-              approved_at: null,
-              paid_at: null,
-              created_at: '2026-12-03T00:00:00Z',
-            },
-          ],
-          total: 1,
-          limit: 100,
-          offset: 0,
-        },
-      },
-      '/hrms/payroll/runs/pr1/payslips?limit=100': {
-        body: {
-          items: [
-            {
-              id: 'ps1',
-              pay_run_id: 'pr1',
-              employee_code: 'EMP-301',
-              employee_name: 'Vikram Singh',
-              basic_pay: '30000.00',
-              allowances: '5000.00',
-              overtime_hours: '4.00',
-              overtime_pay: '800.00',
-              gross_pay: '35800.00',
-              unpaid_leave_days: '1.5',
-              lop_deduction: '1750.00',
-              other_deductions: '1000.00',
-              net_pay: '33050.00',
-            },
-          ],
-          total: 1,
-          limit: 100,
-          offset: 0,
-        },
-      },
-      '/hrms/performance/appraisals?limit=100': {
-        body: {
-          items: [
-            {
-              id: 'ap1',
-              project_id: 'p1',
-              cycle_name: 'Q4 2026 Review',
-              employee_code: 'EMP-301',
-              employee_name: 'Vikram Singh',
-              reviewer_name: 'Anand Verma',
-              goals_summary: 'Zero rework',
-              self_rating: 4,
-              manager_rating: null,
-              remarks: null,
-              status: 'self_review',
-              created_at: '2026-12-03T00:00:00Z',
-            },
-          ],
-          total: 1,
-          limit: 100,
-          offset: 0,
-        },
-      },
-    })
+    mockApi(payrollRoutes())
 
-    const view = renderHrms('/hrms/payroll')
+    renderHrms('/hrms/payroll')
     expect(await screen.findByText('2026-12')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Run payroll' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Set salary' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New appraisal' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'View payslips' }))
     const payslipDialog = await screen.findByRole('dialog', { name: 'Payslips · 2026-12' })
     expect(within(payslipDialog).getByText('Vikram Singh (EMP-301)')).toBeInTheDocument()
     expect(within(payslipDialog).getByText(/Net ₹33,050/)).toBeInTheDocument()
+  })
+
+  it('lets finance approve and mark pay runs paid, but not create them', async () => {
+    signIn(['hrms:view', 'hrms:payroll_approve'])
+    const { calls } = mockApi({
+      ...payrollRoutes('approved'),
+      '/hrms/payroll/runs/pr1': { body: {} },
+    })
+
+    renderHrms('/hrms/payroll')
+    expect(await screen.findByText('2026-12')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Run payroll' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Set salary' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mark paid' }))
+    await waitFor(() => expect(sent(calls, '/hrms/payroll/runs/pr1', 'PATCH')).toHaveLength(1))
+    expect(bodyOf(sent(calls, '/hrms/payroll/runs/pr1', 'PATCH')[0])).toEqual({
+      status: 'paid',
+    })
+  })
+
+  it('shows the Approve action to finance on a draft pay run', async () => {
+    signIn(['hrms:view', 'hrms:payroll_approve'])
+    mockApi(payrollRoutes())
+    renderHrms('/hrms/payroll')
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mark paid' })).not.toBeInTheDocument()
+  })
+
+  it('keeps payroll from a role without a payroll permission', async () => {
+    signIn(['hrms:view'])
+    const { calls } = mockApi(payrollRoutes())
+    renderHrms('/hrms/payroll')
+    expect(await screen.findByText('You do not have access to payroll')).toBeInTheDocument()
+    expect(calls.some((c) => c.url.includes('/hrms/payroll/'))).toBe(false)
+  })
+
+  it('offers appraisal actions only with hrms:performance', async () => {
+    signIn(['hrms:view'])
+    mockApi(payrollRoutes())
+    const view = renderHrms('/hrms/performance')
+    expect(await screen.findByText('Vikram Singh')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New appraisal' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Complete review' })).not.toBeInTheDocument()
     view.unmount()
 
-    // Viewer sees only Appraisals tab, without pay run or salary tabs
-    signIn(['hrms:view'])
-    renderHrms('/hrms/payroll')
+    signIn(['hrms:view', 'hrms:performance'])
+    const { calls } = mockApi({
+      ...payrollRoutes(),
+      '/hrms/performance/appraisals/ap1': { body: {} },
+    })
+    renderHrms('/hrms/performance')
     expect(await screen.findByText('Vikram Singh')).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: /Pay runs/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New appraisal' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Complete review' }))
+    await waitFor(() =>
+      expect(sent(calls, '/hrms/performance/appraisals/ap1', 'PATCH')).toHaveLength(1),
+    )
+  })
+
+  it('gives a team lead their team pages, without payroll or company-wide pages', async () => {
+    signIn(['hrms:team', 'hrms:leave', 'hrms:shifts', 'hrms:performance'])
+    const { calls } = mockApi({
+      ...payrollRoutes(),
+      '/hrms/employees?limit=20&offset=0': {
+        body: {
+          items: [],
+          total: 0,
+          limit: 20,
+          offset: 0,
+          counts: { active: 0, on_notice: 0, exited: 0 },
+        },
+      },
+      '/hrms/leave/requests?limit=100': {
+        body: { items: [TEAM_REQUEST], total: 1, limit: 100, offset: 0 },
+      },
+      '/hrms/leave/my-requests?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+      '/hrms/leave/policies?limit=100': { body: LEAVE_POLICIES },
+    })
+
+    // HRMS opens on the first page a team lead can use, not the company dashboard.
+    renderHrms('/hrms')
+    await waitFor(() => expect(window.location.pathname).toBe('/hrms/employees'))
+    const bar = await screen.findByRole('navigation', { name: 'HRMS navigation' })
+    expect(
+      within(bar)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Employees', 'Attendance', 'Leave', 'Timesheets', 'Performance'])
+    expect(
+      await screen.findByText(/Your team: you see only the people who report to you/),
+    ).toBeInTheDocument()
+    // Departments are company-wide: not asked for.
+    expect(calls.some((c) => c.url.includes('/hrms/departments'))).toBe(false)
+
+    fireEvent.click(within(bar).getByRole('link', { name: 'Performance' }))
+    expect(await screen.findByText('Vikram Singh')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New appraisal' })).toBeInTheDocument()
+
+    fireEvent.click(within(bar).getByRole('link', { name: 'Leave' }))
+    expect(await screen.findByRole('heading', { name: 'Leave management' })).toBeInTheDocument()
+    // The policies admin tab is company-wide; the policies still fill the request form.
+    expect(screen.queryByRole('tab', { name: /Leave policies/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Request leave' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  })
+
+  it('gives an employee (no HRMS permission) only their self-service pages', async () => {
+    signIn([])
+    let mine: unknown[] = []
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/attendance/me': {
+        body: { employee_id: 'e1', employee_name: 'Asha Rao', open_record: null, recent: [] },
+      },
+      '/hrms/leave/policies?limit=100': { body: LEAVE_POLICIES },
+      '/hrms/leave/my-requests?limit=100': () => ({
+        body: { items: mine, total: mine.length, limit: 100, offset: 0 },
+      }),
+      '/hrms/leave/my-requests': () => {
+        mine = [{ ...TEAM_REQUEST, id: 'lr9', employee_name: 'Asha Rao' }]
+        return { status: 201, body: mine[0] }
+      },
+    })
+
+    // Not the dashboard's "no access" page: their own attendance.
+    renderHrms('/hrms')
+    await waitFor(() => expect(window.location.pathname).toBe('/hrms/attendance'))
+    const bar = await screen.findByRole('navigation', { name: 'HRMS navigation' })
+    expect(
+      within(bar)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Attendance', 'Leave'])
+    expect(
+      await screen.findByRole('heading', { name: 'Attendance (QR & GPS)' }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(within(bar).getByRole('link', { name: 'Leave' }))
+    expect(await screen.findByText('You have no leave requests')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /My leave/ })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Leave requests/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Leave policies/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New policy' })).not.toBeInTheDocument()
+    expect(calls.some((c) => c.url.includes('/hrms/leave/requests'))).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Request leave' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Request leave' })
+    expect(within(dialog).queryByLabelText('Leave employee code')).not.toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText('Leave reason'), {
+      target: { value: 'Family function' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit request' }))
+    await waitFor(() => expect(sent(calls, '/hrms/leave/my-requests', 'POST')).toHaveLength(1))
+    expect(bodyOf(sent(calls, '/hrms/leave/my-requests', 'POST')[0])).toMatchObject({
+      policy_id: 'lp1',
+      reason: 'Family function',
+    })
+    expect(bodyOf(sent(calls, '/hrms/leave/my-requests', 'POST')[0])).not.toHaveProperty(
+      'employee_code',
+    )
+    expect(await screen.findByText('Asha Rao')).toBeInTheDocument()
   })
 
   it('records and reconciles biometric sync batches on Biometrics', async () => {

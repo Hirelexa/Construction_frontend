@@ -89,7 +89,11 @@ export const PAGE_INFO: Record<string, PageInfo> = {
     keywords: ['compliance', 'induction', 'toolbox', 'permit', 'permits', 'incident'],
   },
   payroll: {
-    summary: 'Salary runs from synced attendance, deductions and performance reviews',
-    keywords: ['salary', 'salaries', 'payslip', 'payslips', 'pay', 'performance', 'review'],
+    summary: 'Salary structures, monthly pay runs and payslips',
+    keywords: ['salary', 'salaries', 'payslip', 'payslips', 'pay', 'pay run'],
+  },
+  performance: {
+    summary: 'Appraisal cycles, self and manager ratings',
+    keywords: ['appraisal', 'appraisals', 'review', 'reviews', 'rating', 'goals'],
   },
 }

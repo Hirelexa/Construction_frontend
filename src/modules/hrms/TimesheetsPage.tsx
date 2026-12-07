@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Clock, Plus } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
-import { useCan } from '@shared/auth/useCan'
+import { useCan, useCanAny } from '@shared/auth/useCan'
 import {
   Badge,
   Button,
@@ -28,6 +28,7 @@ import {
   type TimesheetStatus,
 } from './hrmsApi'
 import OptionField from './OptionField'
+import { TeamScopeNote } from './ui'
 
 const TS_TONE: Record<TimesheetStatus, BadgeTone> = {
   draft: 'neutral',
@@ -47,7 +48,8 @@ export default function TimesheetsPage({
   projectId: string
   onProjectChange: (nextId: string) => void
 }) {
-  const canView = useCan('hrms:view')
+  // hrms:view sees every timesheet, hrms:team only their reports' (the server narrows them).
+  const canView = useCanAny('hrms:view', 'hrms:team')
   const canManage = useCan('hrms:shifts')
   const toast = useToast()
 
@@ -101,7 +103,7 @@ export default function TimesheetsPage({
       <EmptyState
         icon={<Clock size={28} />}
         title="You do not have access to timesheets"
-        description="Ask an administrator for the View HRMS permission."
+        description="Ask an org admin for an HRMS role that includes timesheets."
       />
     )
   }
@@ -212,6 +214,8 @@ export default function TimesheetsPage({
           />
         </div>
       </div>
+
+      <TeamScopeNote />
 
       {error && (
         <Card role="alert" className="border-danger/40 bg-danger-soft/40">

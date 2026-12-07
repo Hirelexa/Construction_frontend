@@ -189,8 +189,23 @@ const GROUPS: PermissionGroup[] = [
       },
       {
         id: 'payroll',
-        label: 'Manage payroll & performance',
-        hint: 'Set salary structures, run monthly payroll and complete appraisals',
+        label: 'Prepare payroll',
+        hint: 'Set salary structures and compute monthly pay runs',
+      },
+      {
+        id: 'payroll_approve',
+        label: 'Approve and release pay runs',
+        hint: 'Approve a computed pay run and mark it paid',
+      },
+      {
+        id: 'performance',
+        label: 'Write appraisals',
+        hint: 'Start appraisal cycles and complete reviews',
+      },
+      {
+        id: 'team',
+        label: 'Own team only',
+        hint: 'Employees, leave, timesheets and appraisals of their direct reports',
       },
     ],
   },

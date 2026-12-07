@@ -27,12 +27,12 @@ import {
   type WorkerKind,
 } from './api'
 import EmployeeDrawer from './EmployeeDrawer'
-import { Gate, IdSelect, Problem } from './ui'
-import { EMPLOYEE_TONE, useDepartmentOptions, useRevision } from './helpers'
+import { Gate, IdSelect, Problem, TeamScopeNote } from './ui'
+import { EMPLOYEE_TONE, useDepartmentOptions, useRevision, useTeamOnly } from './helpers'
 
 export default function EmployeesPage() {
   return (
-    <Gate permission="hrms:view">
+    <Gate permission={['hrms:view', 'hrms:team']}>
       <Employees />
     </Gate>
   )
@@ -42,6 +42,7 @@ const EMPTY: EmployeeFilter = { q: '', status: '', department_id: '', worker_kin
 
 function Employees() {
   const canManage = useCan('hrms:manage')
+  const teamOnly = useTeamOnly()
   const [revision, bump] = useRevision()
   const [filter, setFilter] = useState<EmployeeFilter>(EMPTY)
   const [page, setPage] = useState(1)
@@ -118,7 +119,11 @@ function Employees() {
       <PageHeader
         eyebrow="Workforce & site operations"
         title="Employees"
-        subtitle="Everyone in the company: office staff and site workers, with who they report to."
+        subtitle={
+          teamOnly
+            ? 'The people who report to you.'
+            : 'Everyone in the company: office staff and site workers, with who they report to.'
+        }
         kpis={[
           { label: 'Active', value: String(counts?.active ?? 0) },
           { label: 'On notice', value: String(counts?.on_notice ?? 0) },
@@ -149,15 +154,17 @@ function Employees() {
           value={filter.status}
           onChange={(status) => change({ status })}
         />
-        <div className="w-[200px]">
-          <IdSelect
-            label="Department"
-            value={filter.department_id}
-            onChange={(id) => change({ department_id: id })}
-            options={departments}
-            empty="All departments"
-          />
-        </div>
+        {!teamOnly && (
+          <div className="w-[200px]">
+            <IdSelect
+              label="Department"
+              value={filter.department_id}
+              onChange={(id) => change({ department_id: id })}
+              options={departments}
+              empty="All departments"
+            />
+          </div>
+        )}
         <div className="w-[160px]">
           <IdSelect
             label="Kind of work"
@@ -172,6 +179,7 @@ function Employees() {
         </div>
       </div>
 
+      <TeamScopeNote />
       {list.error !== undefined && <Problem>{errorMessage(list.error)}</Problem>}
       {data && data.total === 0 && list.error === undefined ? (
         <EmptyState

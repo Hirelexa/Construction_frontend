@@ -50,6 +50,18 @@ const CATALOGUE = {
           permissions: ['hrms:view', 'hrms:manage'],
         },
         {
+          key: 'team_lead',
+          label: 'Team Lead / Manager',
+          description: 'Their own team only.',
+          permissions: ['hrms:team', 'hrms:leave', 'hrms:shifts', 'hrms:performance'],
+        },
+        {
+          key: 'finance',
+          label: 'Finance',
+          description: 'Approves pay runs.',
+          permissions: ['hrms:view', 'hrms:payroll_approve'],
+        },
+        {
           key: 'employee',
           label: 'Employee',
           description: 'Own attendance and leave.',
@@ -277,6 +289,24 @@ describe('users and module access', () => {
       is_org_admin: true,
       module_roles: { crm: 'sales_executive' },
     })
+  })
+
+  it('names the team lead and finance HRMS permissions under the role dropdown', async () => {
+    api()
+    renderAdmin('/admin/users')
+    await screen.findByRole('columnheader', { name: 'HRMS' })
+    fireEvent.click(screen.getByRole('button', { name: /Invite person/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Invite a person' })
+    const hrms = within(dialog).getByLabelText('HRMS role')
+
+    fireEvent.change(hrms, { target: { value: 'Team Lead / Manager' } })
+    const lead = within(dialog).getByRole('list', { name: 'Team Lead / Manager permissions' })
+    expect(within(lead).getByText('HRMS: Own team only')).toBeInTheDocument()
+    expect(within(lead).getByText('HRMS: Write appraisals')).toBeInTheDocument()
+
+    fireEvent.change(hrms, { target: { value: 'Finance' } })
+    const finance = within(dialog).getByRole('list', { name: 'Finance permissions' })
+    expect(within(finance).getByText('HRMS: Approve and release pay runs')).toBeInTheDocument()
   })
 
   it('offers no dropdown for a module the company does not have', async () => {

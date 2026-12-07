@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Checkbox, EmptyState, Input } from '@shared/components'
-import { useCan } from '@shared/auth/useCan'
-import { SELECT, type Option } from './helpers'
+import { useCanAny } from '@shared/auth/useCan'
+import { SELECT, useTeamOnly, type Option } from './helpers'
 
 /** An inline problem from the server, shown inside a form. */
 export function Problem({ children }: { children: ReactNode }) {
@@ -13,14 +13,31 @@ export function Problem({ children }: { children: ReactNode }) {
 }
 
 /** What the screen offers follows the role; the server checks every request again. */
-export function Gate({ permission, children }: { permission: string; children: ReactNode }) {
-  const allowed = useCan(permission)
+export function Gate({
+  permission,
+  children,
+}: {
+  /** One permission, or a list of which any one opens the page. */
+  permission: string | readonly string[]
+  children: ReactNode
+}) {
+  const allowed = useCanAny(...(typeof permission === 'string' ? [permission] : permission))
   if (allowed) return <>{children}</>
   return (
     <EmptyState
       title="You do not have access to this page"
       description="Your HRMS role does not include this page. Ask an org admin if you need it."
     />
+  )
+}
+
+/** The "Your team" note for team leads; nothing for everyone else. */
+export function TeamScopeNote() {
+  if (!useTeamOnly()) return null
+  return (
+    <p className="rounded-control bg-info-soft px-3 py-2 text-caption text-info">
+      Your team: you see only the people who report to you.
+    </p>
   )
 }
 

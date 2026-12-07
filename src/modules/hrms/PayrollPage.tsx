@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, BadgeIndianRupee, Plus } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
-import { useCan } from '@shared/auth/useCan'
+import { useCan, useCanAny } from '@shared/auth/useCan'
 import {
   Badge,
   Button,
@@ -14,32 +14,24 @@ import {
   PageHeader,
   Tabs,
   Text,
-  Textarea,
   useToast,
   type BadgeTone,
 } from '@shared/components'
-import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { fmtDayYear, inr } from '@shared/utils/format'
 import {
-  createAppraisal,
   createPayRun,
-  listAppraisals,
   listPayRuns,
   listPayslips,
   listSalaryStructures,
-  updateAppraisal,
   updatePayRunStatus,
   upsertSalaryStructure,
-  type Appraisal,
-  type AppraisalStatus,
   type PayRun,
   type PayRunStatus,
   type Payslip,
   type SalaryStructure,
 } from './hrmsApi'
-import OptionField from './OptionField'
 
-type PayrollTab = 'runs' | 'structures' | 'appraisals'
+type PayrollTab = 'runs' | 'structures'
 
 const PAYRUN_TONE: Record<PayRunStatus, BadgeTone> = {
   draft: 'warning',
@@ -47,32 +39,25 @@ const PAYRUN_TONE: Record<PayRunStatus, BadgeTone> = {
   paid: 'success',
 }
 
-const APPRAISAL_TONE: Record<AppraisalStatus, BadgeTone> = {
-  self_review: 'neutral',
-  manager_review: 'warning',
-  completed: 'success',
-}
-
 const currentMonth = () => new Date().toISOString().slice(0, 7)
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
-export default function PayrollPage({
-  projects,
-  projectId,
-}: {
-  projects: readonly ProjectDetail[]
-  projectId: string
-}) {
-  const canView = useCan('hrms:view')
-  const canManagePayroll = useCan('hrms:payroll')
+/**
+ * Salary structures, pay runs and payslips. Preparing payroll (hrms:payroll) and approving it
+ * (hrms:payroll_approve) are separate roles; either one reads it. Appraisals are on the
+ * Performance page.
+ */
+export default function PayrollPage() {
+  const canView = useCanAny('hrms:payroll', 'hrms:payroll_approve')
+  const canPrepare = useCan('hrms:payroll')
+  const canApprove = useCan('hrms:payroll_approve')
   const toast = useToast()
 
   const [tab, setTab] = useState<PayrollTab>('runs')
   const [structures, setStructures] = useState<SalaryStructure[]>([])
   const [payRuns, setPayRuns] = useState<PayRun[]>([])
-  const [appraisals, setAppraisals] = useState<Appraisal[]>([])
   const [rev, setRev] = useState(0)
-  const loadKey = `${canManagePayroll ? 'full' : 'view'}:${rev}`
+  const loadKey = String(rev)
   const [settledKey, setSettledKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -93,35 +78,14 @@ export default function PayrollPage({
   const [eOtRate, setEOtRate] = useState('200.00')
   const [eFrom, setEFrom] = useState(todayIso)
 
-  const [apprModal, setApprModal] = useState(false)
-  const [aProject, setAProject] = useState('')
-  const [aCycle, setACycle] = useState('Q4 2026 Review')
-  const [aCode, setACode] = useState('')
-  const [aEmp, setAEmp] = useState('')
-  const [aReviewer, setAReviewer] = useState('')
-  const [aGoals, setAGoals] = useState('')
-  const [aSelf, setASelf] = useState('4')
-
   useEffect(() => {
     if (!canView) return
     let cancelled = false
-    const jobs = canManagePayroll
-      ? Promise.all([listSalaryStructures(), listPayRuns(), listAppraisals()]).then(
-          ([sRes, rRes, aRes]) => {
-            if (cancelled) return
-            setStructures(sRes.items)
-            setPayRuns(rRes.items)
-            setAppraisals(aRes.items)
-          },
-        )
-      : listAppraisals().then((aRes) => {
-          if (cancelled) return
-          setAppraisals(aRes.items)
-        })
-
-    jobs
-      .then(() => {
+    Promise.all([listSalaryStructures(), listPayRuns()])
+      .then(([sRes, rRes]) => {
         if (cancelled) return
+        setStructures(sRes.items)
+        setPayRuns(rRes.items)
         setError(null)
         setSettledKey(loadKey)
       })
@@ -133,7 +97,7 @@ export default function PayrollPage({
     return () => {
       cancelled = true
     }
-  }, [canView, canManagePayroll, loadKey])
+  }, [canView, loadKey])
 
   const loading = canView && settledKey !== loadKey
   const reload = () => setRev((n) => n + 1)
@@ -142,16 +106,13 @@ export default function PayrollPage({
     return (
       <EmptyState
         icon={<BadgeIndianRupee size={28} />}
-        title="You do not have access to payroll & performance"
-        description="Ask an administrator for the View HRMS permission."
+        title="You do not have access to payroll"
+        description="Ask an org admin for an HRMS role that prepares or approves payroll."
       />
     )
   }
 
-  const activeTab: PayrollTab = canManagePayroll ? tab : 'appraisals'
-  const projectNames = new Map(projects.map((p) => [p.id, p.name]))
   const activeStructures = structures.filter((s) => s.status === 'active')
-  const openAppraisals = appraisals.filter((a) => a.status !== 'completed')
 
   const openPayslips = async (run: PayRun) => {
     setSelectedRun(run)
@@ -214,47 +175,12 @@ export default function PayrollPage({
     }
   }
 
-  const submitAppraisal = async () => {
-    setBusy(true)
-    try {
-      await createAppraisal({
-        project_id: aProject || null,
-        cycle_name: aCycle,
-        employee_code: aCode,
-        employee_name: aEmp,
-        reviewer_name: aReviewer,
-        goals_summary: aGoals || null,
-        self_rating: aSelf ? Number(aSelf) : null,
-      })
-      toast('Appraisal cycle created')
-      setApprModal(false)
-      setACode('')
-      setAEmp('')
-      setAGoals('')
-      reload()
-    } catch (err) {
-      toast(errorMessage(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const completeAppraisal = async (id: string) => {
-    try {
-      await updateAppraisal(id, { manager_rating: 5, status: 'completed' })
-      toast('Appraisal completed')
-      reload()
-    } catch (err) {
-      toast(errorMessage(err))
-    }
-  }
-
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="HRMS · Payroll & performance"
-        title="Payroll & performance"
-        subtitle="Manage salary structures, compute payslips with approved overtime and unpaid leave LOP, and run employee appraisals."
+        eyebrow="HRMS · Payroll"
+        title="Payroll"
+        subtitle="Manage salary structures, compute payslips with approved overtime and unpaid leave LOP, then approve and release pay runs."
         actions={
           <>
             <Link to="/hrms">
@@ -263,20 +189,11 @@ export default function PayrollPage({
                 HRMS overview
               </Button>
             </Link>
-            {canManagePayroll && (
+            {canPrepare && (
               <>
                 <Button onClick={() => setSalModal(true)}>
                   <Plus size={15} className="mr-1.5" />
                   Set salary
-                </Button>
-                <Button
-                  onClick={() => {
-                    setAProject(projectId || projects[0]?.id || '')
-                    setApprModal(true)
-                  }}
-                >
-                  <Plus size={15} className="mr-1.5" />
-                  New appraisal
                 </Button>
                 <Button
                   variant="primary"
@@ -291,35 +208,26 @@ export default function PayrollPage({
           </>
         }
         kpis={[
-          {
-            label: 'Pay runs',
-            value: canManagePayroll ? String(payRuns.length) : 'Restricted',
-            note: 'Monthly payroll batches',
-          },
+          { label: 'Pay runs', value: String(payRuns.length), note: 'Monthly payroll batches' },
           {
             label: 'Salary structures',
-            value: canManagePayroll ? String(activeStructures.length) : 'Restricted',
+            value: String(activeStructures.length),
             note: 'Active pay cards',
           },
           {
-            label: 'Open appraisals',
-            value: String(openAppraisals.length),
-            note: 'Reviews in progress',
+            label: 'Awaiting approval',
+            value: String(payRuns.filter((r) => r.status === 'draft').length),
+            note: 'Draft pay runs',
           },
         ]}
       />
 
       <Tabs
-        items={
-          canManagePayroll
-            ? [
-                { id: 'runs', label: 'Pay runs & payslips', count: payRuns.length },
-                { id: 'structures', label: 'Salary structures', count: structures.length },
-                { id: 'appraisals', label: 'Appraisals', count: appraisals.length },
-              ]
-            : [{ id: 'appraisals', label: 'Appraisals', count: appraisals.length }]
-        }
-        active={activeTab}
+        items={[
+          { id: 'runs', label: 'Pay runs & payslips', count: payRuns.length },
+          { id: 'structures', label: 'Salary structures', count: structures.length },
+        ]}
+        active={tab}
         onChange={(id) => setTab(id as PayrollTab)}
       />
 
@@ -334,15 +242,19 @@ export default function PayrollPage({
       {loading ? (
         <Card>
           <Text variant="body" tone="muted">
-            Loading payroll and performance…
+            Loading payroll…
           </Text>
         </Card>
-      ) : activeTab === 'runs' ? (
+      ) : tab === 'runs' ? (
         payRuns.length === 0 ? (
           <EmptyState
             icon={<BadgeIndianRupee size={28} />}
             title="No pay runs computed yet"
-            description="Set at least one employee salary structure, then compute a monthly pay run."
+            description={
+              canPrepare
+                ? 'Set at least one employee salary structure, then compute a monthly pay run.'
+                : 'Pay runs show here once payroll has computed them.'
+            }
           />
         ) : (
           <Card padded={false}>
@@ -367,12 +279,12 @@ export default function PayrollPage({
                     <Button size="sm" onClick={() => void openPayslips(run)}>
                       View payslips
                     </Button>
-                    {run.status === 'draft' && (
+                    {canApprove && run.status === 'draft' && (
                       <Button size="sm" onClick={() => void setRunStatus(run.id, 'approved')}>
                         Approve
                       </Button>
                     )}
-                    {run.status === 'approved' && (
+                    {canApprove && run.status === 'approved' && (
                       <Button
                         size="sm"
                         variant="primary"
@@ -387,70 +299,32 @@ export default function PayrollPage({
             </ul>
           </Card>
         )
-      ) : activeTab === 'structures' ? (
-        structures.length === 0 ? (
-          <EmptyState
-            icon={<BadgeIndianRupee size={28} />}
-            title="No salary structures yet"
-            description="Assign monthly basic, allowances, deductions, and overtime rates by employee code."
-          />
-        ) : (
-          <Card padded={false}>
-            <ul className="divide-y divide-line">
-              {structures.map((s) => (
-                <li
-                  key={s.id}
-                  className="flex flex-col justify-between gap-2 p-card sm:flex-row sm:items-center"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Text variant="cardTitle">{s.employee_name}</Text>
-                      <Badge tone="neutral">{s.employee_code}</Badge>
-                      <Badge tone={s.status === 'active' ? 'success' : 'neutral'}>{s.status}</Badge>
-                    </div>
-                    <Text variant="caption" tone="muted">
-                      Basic {inr(Number(s.basic_pay))} + Allowances {inr(Number(s.allowances))} ·
-                      Deductions {inr(Number(s.deductions))} · OT{' '}
-                      {inr(Number(s.overtime_hourly_rate))}/hr · Eff. {fmtDayYear(s.effective_from)}
-                    </Text>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )
-      ) : appraisals.length === 0 ? (
+      ) : structures.length === 0 ? (
         <EmptyState
           icon={<BadgeIndianRupee size={28} />}
-          title="No performance appraisals yet"
-          description="Start a quarterly or milestone appraisal cycle for site engineers and supervisors."
+          title="No salary structures yet"
+          description="Assign monthly basic, allowances, deductions, and overtime rates by employee code."
         />
       ) : (
         <Card padded={false}>
           <ul className="divide-y divide-line">
-            {appraisals.map((a) => (
+            {structures.map((s) => (
               <li
-                key={a.id}
-                className="flex flex-col justify-between gap-3 p-card sm:flex-row sm:items-center"
+                key={s.id}
+                className="flex flex-col justify-between gap-2 p-card sm:flex-row sm:items-center"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Text variant="cardTitle">{a.employee_name}</Text>
-                    <Badge tone="neutral">{a.employee_code}</Badge>
-                    <Badge tone="info">{a.cycle_name}</Badge>
-                    <Badge tone={APPRAISAL_TONE[a.status]}>{a.status.replace('_', ' ')}</Badge>
+                    <Text variant="cardTitle">{s.employee_name}</Text>
+                    <Badge tone="neutral">{s.employee_code}</Badge>
+                    <Badge tone={s.status === 'active' ? 'success' : 'neutral'}>{s.status}</Badge>
                   </div>
                   <Text variant="caption" tone="muted">
-                    Reviewer: {a.reviewer_name}
-                    {a.project_id ? ` · ${projectNames.get(a.project_id) ?? 'Site'}` : ''} · Self:{' '}
-                    {a.self_rating ?? '—'}/5 · Manager: {a.manager_rating ?? '—'}/5
+                    Basic {inr(Number(s.basic_pay))} + Allowances {inr(Number(s.allowances))} ·
+                    Deductions {inr(Number(s.deductions))} · OT{' '}
+                    {inr(Number(s.overtime_hourly_rate))}/hr · Eff. {fmtDayYear(s.effective_from)}
                   </Text>
                 </div>
-                {canManagePayroll && a.status !== 'completed' && (
-                  <Button size="sm" onClick={() => void completeAppraisal(a.id)}>
-                    Complete review
-                  </Button>
-                )}
               </li>
             ))}
           </ul>
@@ -601,89 +475,6 @@ export default function PayrollPage({
               />
             </FormField>
           </div>
-        </div>
-      </Modal>
-
-      <Modal
-        open={apprModal}
-        onClose={() => setApprModal(false)}
-        title="New appraisal cycle"
-        footer={
-          <>
-            <Button onClick={() => setApprModal(false)}>Cancel</Button>
-            <Button
-              variant="primary"
-              disabled={
-                busy || !aCycle.trim() || !aCode.trim() || !aEmp.trim() || !aReviewer.trim()
-              }
-              onClick={() => void submitAppraisal()}
-            >
-              Create appraisal
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Review cycle" required>
-              <Input
-                aria-label="Review cycle"
-                value={aCycle}
-                onChange={(e) => setACycle(e.target.value)}
-              />
-            </FormField>
-            <FormField label="Project site (optional)">
-              <OptionField
-                aria-label="Appraisal project"
-                value={aProject}
-                placeholder="Organization-wide"
-                onChange={(e) => setAProject(e.target.value)}
-                options={projects.map((p) => ({ value: p.id, label: p.name }))}
-              />
-            </FormField>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Employee code" required>
-              <Input
-                aria-label="Appraisal employee code"
-                value={aCode}
-                onChange={(e) => setACode(e.target.value)}
-              />
-            </FormField>
-            <FormField label="Employee name" required>
-              <Input
-                aria-label="Appraisal employee name"
-                value={aEmp}
-                onChange={(e) => setAEmp(e.target.value)}
-              />
-            </FormField>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Reviewer name" required>
-              <Input
-                aria-label="Reviewer name"
-                value={aReviewer}
-                onChange={(e) => setAReviewer(e.target.value)}
-              />
-            </FormField>
-            <FormField label="Self rating (1-5)">
-              <Input
-                aria-label="Self rating"
-                type="number"
-                min={1}
-                max={5}
-                value={aSelf}
-                onChange={(e) => setASelf(e.target.value)}
-              />
-            </FormField>
-          </div>
-          <FormField label="Goals summary">
-            <Textarea
-              aria-label="Goals summary"
-              value={aGoals}
-              onChange={(e) => setAGoals(e.target.value)}
-            />
-          </FormField>
         </div>
       </Modal>
     </div>

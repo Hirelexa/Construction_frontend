@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useSession } from '@shared/auth/session'
+import { canSeeItem, hrmsItems } from '@shared/layout/navigation'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
 import AttendancePage from './AttendancePage'
 import BiometricsPage from './BiometricsPage'
@@ -11,11 +12,23 @@ import HrmsHome from './HrmsHome'
 import LabourPage from './LabourPage'
 import LeavePage from './LeavePage'
 import PayrollPage from './PayrollPage'
+import PerformancePage from './PerformancePage'
 import RecruitmentPage from './RecruitmentPage'
 import SafetyPage from './SafetyPage'
 import ScanPage from './ScanPage'
 import ShiftsPage from './ShiftsPage'
 import TimesheetsPage from './TimesheetsPage'
+
+/**
+ * Where HRMS opens: the first section the role is offered, so the dashboard for company-wide roles
+ * and Employees for a team lead. A role with no HRMS permission (an employee) opens on their own
+ * attendance, the self-service page.
+ */
+function HrmsLanding() {
+  const held = useSession()?.permissions
+  const first = hrmsItems.find((item) => item.permission && canSeeItem(item, held))
+  return <Navigate to={first?.to ?? '/hrms/attendance'} replace />
+}
 
 /** HRMS routes, mounted at /hrms/* by the app. */
 export default function HrmsModule() {
@@ -41,8 +54,8 @@ export default function HrmsModule() {
       <Routes>
         {/* The page a site's QR code opens: no tabs, one button. */}
         <Route path="scan/:token" element={<ScanPage />} />
-        {/* HRMS opens on its dashboard, as CRM does. */}
-        <Route index element={<Navigate to="dashboard" replace />} />
+        {/* HRMS opens on its dashboard, as CRM does, or the first page the role can open. */}
+        <Route index element={<HrmsLanding />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="overview" element={<HrmsHome />} />
         <Route path="employees" element={<EmployeesPage />} />
@@ -80,8 +93,12 @@ export default function HrmsModule() {
             />
           }
         />
-        <Route path="payroll" element={<PayrollPage projects={projects} projectId={projectId} />} />
-        <Route path="*" element={<Navigate to="/hrms/dashboard" replace />} />
+        <Route path="payroll" element={<PayrollPage />} />
+        <Route
+          path="performance"
+          element={<PerformancePage projects={projects} projectId={projectId} />}
+        />
+        <Route path="*" element={<HrmsLanding />} />
       </Routes>
     </div>
   )

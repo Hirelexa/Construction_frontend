@@ -366,6 +366,7 @@ const ICONS: Record<string, () => JSX.Element> = {
   'contract-labour': ContractLabour,
   safety: Safety,
   payroll: Payroll,
+  performance: Recruitment,
   marketing: Marketing,
   campaign: Campaign,
   sales: Sales,

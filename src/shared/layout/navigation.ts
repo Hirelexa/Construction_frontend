@@ -1,4 +1,5 @@
 import {
+  Award,
   Building2,
   CalendarDays,
   ClipboardCheck,
@@ -29,9 +30,28 @@ export type RailItem = {
   to: string
   match: string
   icon: LucideIcon
-  /** Shown only to roles holding this permission (`module:action`). The server checks again. */
-  permission?: string
+  /**
+   * Shown only to roles holding this permission (`module:action`), or any one of a list of them.
+   * The server checks again.
+   */
+  permission?: string | readonly string[]
 }
+
+/** Whether a role holding `held` is offered a navigation item. */
+export const canSeeItem = (
+  item: Pick<RailItem, 'permission'>,
+  held: readonly string[] | undefined,
+): boolean => {
+  if (!item.permission) return true
+  const needed = typeof item.permission === 'string' ? [item.permission] : item.permission
+  return needed.some((p) => held?.includes(p) ?? false)
+}
+
+/**
+ * HRMS pages a team lead opens too: `hrms:view` sees the whole company, `hrms:team` only the
+ * person's direct reports (the server narrows the data).
+ */
+const HRMS_PEOPLE = ['hrms:view', 'hrms:team'] as const
 
 /** Main navigation order follows the project overview. */
 export const railItems: readonly RailItem[] = [
@@ -70,7 +90,8 @@ export const railItems: readonly RailItem[] = [
 /**
  * The HRMS sections, shown in the top bar while a person is inside HRMS (as the CRM sections are
  * inside CRM). HRMS belongs to the organization, not to one project, so the bar has no project
- * switcher there. Attendance has no permission: anyone linked to an employee can see their own.
+ * switcher there. Attendance and Leave have no permission: they are self-service, so everyone with
+ * an HRMS role sees their own attendance and leave there (and more with the right permissions).
  */
 export const hrmsItems: readonly RailItem[] = [
   {
@@ -87,7 +108,7 @@ export const hrmsItems: readonly RailItem[] = [
     to: '/hrms/employees',
     match: '/hrms/employees',
     icon: Users,
-    permission: 'hrms:view',
+    permission: HRMS_PEOPLE,
   },
   {
     id: 'departments',
@@ -128,7 +149,6 @@ export const hrmsItems: readonly RailItem[] = [
     to: '/hrms/leave',
     match: '/hrms/leave',
     icon: CalendarDays,
-    permission: 'hrms:view',
   },
   {
     id: 'shifts',
@@ -144,7 +164,7 @@ export const hrmsItems: readonly RailItem[] = [
     to: '/hrms/timesheets',
     match: '/hrms/timesheets',
     icon: Timer,
-    permission: 'hrms:view',
+    permission: HRMS_PEOPLE,
   },
   {
     id: 'contract-labour',
@@ -164,10 +184,19 @@ export const hrmsItems: readonly RailItem[] = [
   },
   {
     id: 'payroll',
-    label: 'Payroll & performance',
+    label: 'Payroll',
     to: '/hrms/payroll',
     match: '/hrms/payroll',
     icon: Wallet,
-    permission: 'hrms:view',
+    // Preparing payroll and approving it are separate roles; both read pay runs.
+    permission: ['hrms:payroll', 'hrms:payroll_approve'],
+  },
+  {
+    id: 'performance',
+    label: 'Performance',
+    to: '/hrms/performance',
+    match: '/hrms/performance',
+    icon: Award,
+    permission: HRMS_PEOPLE,
   },
 ]

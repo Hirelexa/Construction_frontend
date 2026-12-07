@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, CalendarCheck2, Plus } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
-import { useCan } from '@shared/auth/useCan'
+import { useCan, useCanAny } from '@shared/auth/useCan'
 import {
   Badge,
   Button,
@@ -23,16 +23,19 @@ import { fmtDayYear } from '@shared/utils/format'
 import {
   createLeavePolicy,
   createLeaveRequest,
+  createMyLeaveRequest,
   listLeavePolicies,
   listLeaveRequests,
+  listMyLeaveRequests,
   reviewLeaveRequest,
   type LeavePolicy,
   type LeaveRequest,
   type LeaveStatus,
 } from './hrmsApi'
 import OptionField from './OptionField'
+import { TeamScopeNote } from './ui'
 
-type LeaveTab = 'requests' | 'policies'
+type LeaveTab = 'requests' | 'mine' | 'policies'
 
 const LEAVE_TONE: Record<LeaveStatus, BadgeTone> = {
   pending: 'warning',
@@ -43,15 +46,24 @@ const LEAVE_TONE: Record<LeaveStatus, BadgeTone> = {
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
+/**
+ * Leave. Everyone with an HRMS role sees and asks for their own leave (self-service). hrms:view
+ * also sees every request and hrms:team their reports' (the server narrows them); hrms:leave
+ * decides requests and edits policies.
+ */
 export default function LeavePage() {
-  const canView = useCan('hrms:view')
+  const canSeeOthers = useCanAny('hrms:view', 'hrms:team')
+  // The policies tab is a company-wide settings view; the policies themselves (for the request
+  // form) are readable by everyone with an HRMS role.
+  const canSeePolicyTab = useCan('hrms:view')
   const canManage = useCan('hrms:leave')
   const toast = useToast()
 
-  const [tab, setTab] = useState<LeaveTab>('requests')
+  const [tab, setTab] = useState<LeaveTab>(canSeeOthers ? 'requests' : 'mine')
   const [statusFilter, setStatusFilter] = useState('')
   const [policies, setPolicies] = useState<LeavePolicy[]>([])
   const [requests, setRequests] = useState<LeaveRequest[]>([])
+  const [mine, setMine] = useState<LeaveRequest[]>([])
   const [rev, setRev] = useState(0)
   const loadKey = `${statusFilter}:${rev}`
   const [settledKey, setSettledKey] = useState<string | null>(null)
@@ -65,6 +77,8 @@ export default function LeavePage() {
   const [pPaid, setPPaid] = useState(true)
 
   const [reqModal, setReqModal] = useState(false)
+  // Asking for oneself, or (with hrms:leave) recording leave for someone else.
+  const [forSelf, setForSelf] = useState(true)
   const [rPolicy, setRPolicy] = useState('')
   const [rEmpCode, setREmpCode] = useState('')
   const [rEmpName, setREmpName] = useState('')
@@ -74,14 +88,19 @@ export default function LeavePage() {
   const [rReason, setRReason] = useState('')
 
   useEffect(() => {
-    if (!canView) return
     let cancelled = false
     const filter = (statusFilter || undefined) as LeaveStatus | undefined
-    Promise.all([listLeavePolicies(), listLeaveRequests(filter)])
-      .then(([pRes, rRes]) => {
+    const noRequests = Promise.resolve({ items: [] as LeaveRequest[] })
+    Promise.all([
+      listLeavePolicies(),
+      canSeeOthers ? listLeaveRequests(filter) : noRequests,
+      listMyLeaveRequests(filter),
+    ])
+      .then(([pRes, rRes, mRes]) => {
         if (cancelled) return
         setPolicies(pRes.items)
         setRequests(rRes.items)
+        setMine(mRes.items)
         setError(null)
         setSettledKey(loadKey)
       })
@@ -93,27 +112,21 @@ export default function LeavePage() {
     return () => {
       cancelled = true
     }
-  }, [canView, statusFilter, loadKey])
+  }, [canSeeOthers, statusFilter, loadKey])
 
-  const loading = canView && settledKey !== loadKey
+  const loading = settledKey !== loadKey
   const reload = () => setRev((n) => n + 1)
 
-  if (!canView) {
-    return (
-      <EmptyState
-        icon={<CalendarCheck2 size={28} />}
-        title="You do not have access to leave management"
-        description="Ask an administrator for the View HRMS permission."
-      />
-    )
-  }
-
+  const activeTab: LeaveTab =
+    (tab === 'requests' && !canSeeOthers) || (tab === 'policies' && !canSeePolicyTab) ? 'mine' : tab
+  const shown = activeTab === 'mine' ? mine : requests
   const policyById = new Map(policies.map((p) => [p.id, p]))
   const activePolicies = policies.filter((p) => p.status === 'active')
-  const pendingCount = requests.filter((r) => r.status === 'pending').length
-  const approvedCount = requests.filter((r) => r.status === 'approved').length
+  const pendingCount = shown.filter((r) => r.status === 'pending').length
+  const approvedCount = shown.filter((r) => r.status === 'approved').length
 
-  const openRequestModal = () => {
+  const openRequestModal = (self: boolean) => {
+    setForSelf(self)
     setRPolicy(activePolicies[0]?.id ?? '')
     setReqModal(true)
   }
@@ -142,15 +155,17 @@ export default function LeavePage() {
   const submitRequest = async () => {
     setBusy(true)
     try {
-      await createLeaveRequest({
+      const request = {
         policy_id: rPolicy,
-        employee_code: rEmpCode,
-        employee_name: rEmpName,
         start_date: rFrom,
         end_date: rTo,
         days_count: rDays.trim() || undefined,
         reason: rReason || null,
-      })
+      }
+      if (forSelf) await createMyLeaveRequest(request)
+      else
+        await createLeaveRequest({ ...request, employee_code: rEmpCode, employee_name: rEmpName })
+      if (forSelf) setTab('mine')
       toast('Leave request submitted')
       setReqModal(false)
       setREmpCode('')
@@ -196,15 +211,22 @@ export default function LeavePage() {
                   New policy
                 </Button>
                 <Button
-                  variant="primary"
                   disabled={activePolicies.length === 0}
-                  onClick={openRequestModal}
+                  onClick={() => openRequestModal(false)}
                 >
                   <Plus size={15} className="mr-1.5" />
-                  Request leave
+                  Record leave
                 </Button>
               </>
             )}
+            <Button
+              variant="primary"
+              disabled={activePolicies.length === 0}
+              onClick={() => openRequestModal(true)}
+            >
+              <Plus size={15} className="mr-1.5" />
+              Request leave
+            </Button>
           </>
         }
         kpis={[
@@ -225,13 +247,18 @@ export default function LeavePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
           items={[
-            { id: 'requests', label: 'Leave requests', count: requests.length },
-            { id: 'policies', label: 'Leave policies', count: policies.length },
+            ...(canSeeOthers
+              ? [{ id: 'requests', label: 'Leave requests', count: requests.length }]
+              : []),
+            { id: 'mine', label: 'My leave', count: mine.length },
+            ...(canSeePolicyTab
+              ? [{ id: 'policies', label: 'Leave policies', count: policies.length }]
+              : []),
           ]}
-          active={tab}
+          active={activeTab}
           onChange={(id) => setTab(id as LeaveTab)}
         />
-        {tab === 'requests' && (
+        {activeTab !== 'policies' && (
           <div className="w-[200px]">
             <OptionField
               aria-label="Filter leave status"
@@ -249,6 +276,8 @@ export default function LeavePage() {
         )}
       </div>
 
+      {activeTab === 'requests' && <TeamScopeNote />}
+
       {error && (
         <Card role="alert" className="border-danger/40 bg-danger-soft/40">
           <Text variant="body" tone="danger">
@@ -263,17 +292,21 @@ export default function LeavePage() {
             Loading leave records…
           </Text>
         </Card>
-      ) : tab === 'requests' ? (
-        requests.length === 0 ? (
+      ) : activeTab !== 'policies' ? (
+        shown.length === 0 ? (
           <EmptyState
             icon={<CalendarCheck2 size={28} />}
-            title="No leave requests yet"
-            description="Create a leave policy first, then submit employee leave requests for approval."
+            title={activeTab === 'mine' ? 'You have no leave requests' : 'No leave requests yet'}
+            description={
+              activeTab === 'mine'
+                ? 'Use Request leave to ask for time off.'
+                : 'Create a leave policy first, then submit employee leave requests for approval.'
+            }
           />
         ) : (
           <Card padded={false}>
             <ul className="divide-y divide-line">
-              {requests.map((r) => {
+              {shown.map((r) => {
                 const policy = policyById.get(r.policy_id)
                 return (
                   <li
@@ -296,27 +329,29 @@ export default function LeavePage() {
                         {r.reason ? ` · ${r.reason}` : ''}
                       </Text>
                     </div>
-                    {canManage && (r.status === 'pending' || r.status === 'approved') && (
-                      <div className="flex shrink-0 gap-2">
-                        {r.status === 'pending' && (
-                          <>
-                            <Button size="sm" onClick={() => void handleReview(r.id, 'approved')}>
-                              Approve
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              onClick={() => void handleReview(r.id, 'rejected')}
-                            >
-                              Reject
-                            </Button>
-                          </>
-                        )}
-                        <Button size="sm" onClick={() => void handleReview(r.id, 'cancelled')}>
-                          Cancel
-                        </Button>
-                      </div>
-                    )}
+                    {canManage &&
+                      activeTab === 'requests' &&
+                      (r.status === 'pending' || r.status === 'approved') && (
+                        <div className="flex shrink-0 gap-2">
+                          {r.status === 'pending' && (
+                            <>
+                              <Button size="sm" onClick={() => void handleReview(r.id, 'approved')}>
+                                Approve
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                onClick={() => void handleReview(r.id, 'rejected')}
+                              >
+                                Reject
+                              </Button>
+                            </>
+                          )}
+                          <Button size="sm" onClick={() => void handleReview(r.id, 'cancelled')}>
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
                   </li>
                 )
               })}
@@ -409,13 +444,13 @@ export default function LeavePage() {
       <Modal
         open={reqModal}
         onClose={() => setReqModal(false)}
-        title="Request leave"
+        title={forSelf ? 'Request leave' : 'Record leave for an employee'}
         footer={
           <>
             <Button onClick={() => setReqModal(false)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={busy || !rPolicy || !rEmpCode.trim() || !rEmpName.trim()}
+              disabled={busy || !rPolicy || (!forSelf && (!rEmpCode.trim() || !rEmpName.trim()))}
               onClick={() => void submitRequest()}
             >
               Submit request
@@ -435,24 +470,26 @@ export default function LeavePage() {
               }))}
             />
           </FormField>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Employee code" required>
-              <Input
-                aria-label="Leave employee code"
-                placeholder="e.g. EMP-202"
-                value={rEmpCode}
-                onChange={(e) => setREmpCode(e.target.value)}
-              />
-            </FormField>
-            <FormField label="Employee name" required>
-              <Input
-                aria-label="Leave employee name"
-                placeholder="Full name"
-                value={rEmpName}
-                onChange={(e) => setREmpName(e.target.value)}
-              />
-            </FormField>
-          </div>
+          {!forSelf && (
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Employee code" required>
+                <Input
+                  aria-label="Leave employee code"
+                  placeholder="e.g. EMP-202"
+                  value={rEmpCode}
+                  onChange={(e) => setREmpCode(e.target.value)}
+                />
+              </FormField>
+              <FormField label="Employee name" required>
+                <Input
+                  aria-label="Leave employee name"
+                  placeholder="Full name"
+                  value={rEmpName}
+                  onChange={(e) => setREmpName(e.target.value)}
+                />
+              </FormField>
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-3">
             <FormField label="Start date" required>
               <Input

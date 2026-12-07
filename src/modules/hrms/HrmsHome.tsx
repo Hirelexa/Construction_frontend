@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
+  Award,
   BadgeCheck,
   Building2,
   CalendarClock,
@@ -118,12 +119,20 @@ const HRMS_AREAS: HrmsArea[] = [
     icon: ShieldCheck,
   },
   {
-    title: 'Payroll & performance',
-    summary: 'Salary runs from synced attendance, deductions, and performance reviews.',
+    title: 'Payroll',
+    summary: 'Salary runs from synced attendance and deductions, approved and released.',
     status: 'Live',
     to: '/hrms/payroll',
     tone: 'brand',
     icon: Wallet,
+  },
+  {
+    title: 'Performance',
+    summary: 'Appraisal cycles with self and manager ratings.',
+    status: 'Live',
+    to: '/hrms/performance',
+    tone: 'slate',
+    icon: Award,
   },
 ]
 

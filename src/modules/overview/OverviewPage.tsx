@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Building2, ListChecks, Plus, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { Button, Card, Text, useToast } from '@shared/components'
-import { hrmsItems, railItems } from '@shared/layout/navigation'
+import { canSeeItem, hrmsItems, railItems } from '@shared/layout/navigation'
 import { setProject } from '@shared/project/project'
 import {
   buildActivityBars,
@@ -126,7 +126,7 @@ export default function OverviewPage() {
     for (const { module, open, items: navItems } of pageSets) {
       if (!open) continue
       for (const nav of navItems) {
-        if (nav.permission && !perms.includes(nav.permission)) continue
+        if (!canSeeItem(nav, perms)) continue
         const info = PAGE_INFO[nav.id]
         items.push({
           id: `page:${nav.id}`,

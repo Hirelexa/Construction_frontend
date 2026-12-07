@@ -23,3 +23,9 @@ export const useIsOrgAdmin = (): boolean => useSession()?.isOrgAdmin ?? false
  */
 export const useCan = (permission: string): boolean =>
   useSession()?.permissions.includes(permission) ?? false
+
+/** Whether the signed-in role holds at least one of the permissions. */
+export const useCanAny = (...permissions: readonly string[]): boolean => {
+  const held = useSession()?.permissions
+  return permissions.some((p) => held?.includes(p) ?? false)
+}

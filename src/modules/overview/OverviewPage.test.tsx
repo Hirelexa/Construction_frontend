@@ -612,7 +612,7 @@ describe('OverviewPage', () => {
       for (const [word, page] of [
         ['biometric attendance', /Biometrics/],
         ['fingerprint', /Biometrics/],
-        ['payslip', /Payroll & performance/],
+        ['appraisal', /Performance/],
         ['roster', /Shifts & rosters/],
         ['demand letter', /Bookings/],
         ['gps', /Attendance/],

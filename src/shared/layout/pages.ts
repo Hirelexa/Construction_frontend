@@ -47,6 +47,7 @@ export const PAGES: readonly (readonly [label: string, to: string])[] = [
   ['HRMS · Shifts & rosters', '/hrms/shifts'],
   ['HRMS · Leave', '/hrms/leave'],
   ['HRMS · Timesheets', '/hrms/timesheets'],
-  ['HRMS · Payroll & performance', '/hrms/payroll'],
+  ['HRMS · Payroll', '/hrms/payroll'],
+  ['HRMS · Performance', '/hrms/performance'],
   ['Admin · Users & access', '/admin/users'],
 ]

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { type BadgeTone } from '@shared/components'
 import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
 import { listProjects } from '@shared/api/projects'
 import {
   loadDepartments,
@@ -87,9 +88,23 @@ export function useEmployeeOptions(revision = 0): Option[] {
     .map((e) => ({ id: e.id, label: `${e.full_name} · ${e.employee_code}` }))
 }
 
+/**
+ * A team lead (`hrms:team` without `hrms:view`) sees only their direct reports: the server narrows
+ * the data, the screen says so.
+ */
+export const useTeamOnly = (): boolean => {
+  const companyWide = useCan('hrms:view')
+  const team = useCan('hrms:team')
+  return team && !companyWide
+}
+
 /** The departments in use, by name. */
 export function useDepartmentOptions(revision = 0): Option[] {
-  const departments = useAsync(`hrms:departments:pick:${revision}`, () => loadDepartments(false))
+  // Departments are company-wide: a team lead (hrms:team only) cannot read them, so do not ask.
+  const companyWide = useCan('hrms:view')
+  const departments = useAsync(`hrms:departments:pick:${companyWide}:${revision}`, () =>
+    companyWide ? loadDepartments(false) : Promise.resolve([]),
+  )
   return (departments.data ?? []).map((d) => ({ id: d.id, label: d.name }))
 }
 

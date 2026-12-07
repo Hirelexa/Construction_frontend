@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  Award,
   Briefcase,
   Building2,
   CalendarClock,
@@ -93,11 +94,18 @@ const WORKFORCE_OPS: readonly OpsArea[] = [
     icon: ShieldCheck,
   },
   {
-    title: 'Payroll & performance',
+    title: 'Payroll',
     to: '/hrms/payroll',
-    fallback: 'Salary runs, payslips and reviews.',
-    metric: (s) => `${s.pay_runs} pay runs · ${s.open_appraisals} reviews`,
+    fallback: 'Salary runs and payslips.',
+    metric: (s) => `${s.pay_runs} pay runs`,
     icon: Wallet,
+  },
+  {
+    title: 'Performance',
+    to: '/hrms/performance',
+    fallback: 'Appraisal cycles and reviews.',
+    metric: (s) => `${s.open_appraisals} open reviews`,
+    icon: Award,
   },
 ]
 

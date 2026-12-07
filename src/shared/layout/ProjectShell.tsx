@@ -7,7 +7,7 @@ import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
-import { hrmsItems, railItems } from './navigation'
+import { canSeeItem, hrmsItems, railItems, type RailItem } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
 import HrmsNav from './HrmsNav'
 import ModuleSwitcher from './ModuleSwitcher'
@@ -41,7 +41,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const [searchOpen, setSearchOpen] = useState(false)
   const session = useSession()
   const held = session?.permissions
-  const allowed = (i: { permission?: string }) => !i.permission || held?.includes(i.permission)
+  const allowed = (i: RailItem) => canSeeItem(i, held)
   // A module the person cannot open (not enabled, or no role in it) shows no sections at all.
   const moduleOpen = canOpenModule(session, inHrms ? 'hrms' : 'crm')
   const rail = moduleOpen ? (inHrms ? hrmsItems : railItems).filter(allowed) : []

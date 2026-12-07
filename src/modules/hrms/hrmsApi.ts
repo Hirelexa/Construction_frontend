@@ -347,6 +347,8 @@ export type LeaveRequestCreateInput = {
   reason?: string | null
 }
 
+export type MyLeaveRequestInput = Omit<LeaveRequestCreateInput, 'employee_code' | 'employee_name'>
+
 export type Timesheet = {
   id: string
   project_id: string
@@ -484,6 +486,16 @@ export const listLeaveRequests = (status?: LeaveStatus) =>
 
 export const createLeaveRequest = (body: LeaveRequestCreateInput) =>
   authedFetch<LeaveRequest>('/hrms/leave/requests', { method: 'POST', body })
+
+/** The signed-in person's own leave requests (none when they are not linked to an employee). */
+export const listMyLeaveRequests = (status?: LeaveStatus) =>
+  authedFetch<PageResponse<LeaveRequest>>(
+    `/hrms/leave/my-requests${queryString({ limit: 100, status })}`,
+  )
+
+/** Ask for leave for oneself: the server knows who the employee is. */
+export const createMyLeaveRequest = (body: MyLeaveRequestInput) =>
+  authedFetch<LeaveRequest>('/hrms/leave/my-requests', { method: 'POST', body })
 
 export const reviewLeaveRequest = (
   id: string,

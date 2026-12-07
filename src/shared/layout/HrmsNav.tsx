@@ -9,7 +9,7 @@ import type { RailItem } from './navigation'
 const STEP = 160
 
 /**
- * The HRMS sections as a row of pills in the top bar. There are twelve, so the row shows about six
+ * The HRMS sections as a row of pills in the top bar. There are about a dozen, so the row shows about six
  * at a time and scrolls sideways: with the arrows, by swiping or with the wheel. The open section
  * is brought into view when the page changes.
  */

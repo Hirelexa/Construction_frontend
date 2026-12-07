@@ -185,7 +185,7 @@ describe('HRMS shell', () => {
       'Timesheets',
       'Contract labour',
       'Safety & compliance',
-      'Payroll & performance',
+      'Performance',
     ])
     expect(within(bar).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
       'aria-current',
@@ -273,7 +273,7 @@ describe('HRMS shell', () => {
       within(bar)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Attendance'])
+    ).toEqual(['Attendance', 'Leave'])
   })
 
   it('keeps the overview page at /hrms/overview, with all twelve areas live and linked', async () => {
@@ -292,12 +292,13 @@ describe('HRMS shell', () => {
       ['Timesheets', '/hrms/timesheets'],
       ['Contract labour', '/hrms/contract-labour'],
       ['Safety & compliance', '/hrms/safety'],
-      ['Payroll & performance', '/hrms/payroll'],
+      ['Payroll', '/hrms/payroll'],
+      ['Performance', '/hrms/performance'],
     ]
     for (const [title, to] of built) {
       expect(screen.getByRole('link', { name: `Open ${title}` })).toHaveAttribute('href', to)
     }
-    expect(screen.getAllByText('Live')).toHaveLength(12)
+    expect(screen.getAllByText('Live')).toHaveLength(13)
   })
 
   it('links the dashboard to the overview, and a card to its page', async () => {
@@ -309,7 +310,7 @@ describe('HRMS shell', () => {
     expect(window.location.pathname).toBe('/hrms/dashboard')
   })
 
-  it('opens Payroll & performance at its own address, with the bar in place', async () => {
+  it('opens Performance at its own address, with the bar in place', async () => {
     mockApi(
       routes({
         '/hrms/performance/appraisals?limit=100': {
@@ -317,12 +318,10 @@ describe('HRMS shell', () => {
         },
       }),
     )
-    renderAt('/hrms/payroll')
-    expect(
-      await screen.findByRole('heading', { name: 'Payroll & performance' }),
-    ).toBeInTheDocument()
+    renderAt('/hrms/performance')
+    expect(await screen.findByRole('heading', { name: 'Performance' })).toBeInTheDocument()
     const bar = screen.getByRole('navigation', { name: 'HRMS navigation' })
-    expect(within(bar).getByRole('link', { name: 'Payroll & performance' })).toHaveAttribute(
+    expect(within(bar).getByRole('link', { name: 'Performance' })).toHaveAttribute(
       'aria-current',
       'page',
     )
@@ -333,6 +332,9 @@ describe('HRMS shell', () => {
       routes({
         '/hrms/leave/policies?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
         '/hrms/leave/requests?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/hrms/leave/my-requests?limit=100': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
         '/hrms/shifts?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
         '/hrms/rosters?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
         '/hrms/timesheets?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
@@ -463,9 +465,14 @@ describe('HRMS dashboard', () => {
     ).toBeInTheDocument()
     expect(
       within(screen.getByLabelText('Workforce operations')).getByRole('link', {
-        name: /Payroll & performance/,
+        name: /Payroll/,
       }),
     ).toHaveAttribute('href', '/hrms/payroll')
+    expect(
+      within(screen.getByLabelText('Workforce operations')).getByRole('link', {
+        name: /Performance/,
+      }),
+    ).toHaveAttribute('href', '/hrms/performance')
   })
 
   it('says so when nothing needs attention or no employees have joined yet', async () => {
