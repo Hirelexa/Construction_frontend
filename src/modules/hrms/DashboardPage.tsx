@@ -14,7 +14,6 @@ import {
 } from 'lucide-react'
 import {
   Badge,
-  Button,
   Card,
   ChartTooltip,
   PageHeader,
@@ -145,12 +144,8 @@ function Dashboard() {
       <PageHeader
         eyebrow="Workforce & site operations"
         title="HRMS dashboard"
+        hideTitle
         subtitle="Headcount, today's attendance, hiring and devices at a glance."
-        actions={
-          <Link to="/hrms/overview">
-            <Button>HRMS setup &amp; roadmap</Button>
-          </Link>
-        }
         kpis={[
           { label: 'Headcount', value: String(d.headcount), note: `${d.on_notice} on notice` },
           {

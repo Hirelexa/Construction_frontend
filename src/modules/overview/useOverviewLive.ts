@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { isModuleEnabled } from '@shared/auth/access'
 import { useSession } from '@shared/auth/session'
 import { hasAdminPermission } from '@shared/auth/useCan'
 import { getUnreadCount } from '@shared/notifications/notificationsApi'
 import { useProject } from '@shared/project/project'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
-import {
-  hasCrmPermissions,
-  hasHrmsPermissions,
-  type OverviewAuditEntry,
-  type OverviewRole,
-  type OverviewUser,
-} from './data'
+import { type OverviewAuditEntry, type OverviewRole, type OverviewUser } from './data'
 
 type ApiPage<T> = { items: T[]; total: number }
 
@@ -86,16 +81,12 @@ export function useOverviewLive() {
   }, [session, project.id, canReadUsers, canReadRoles, canViewAudit])
 
   const crmEnabled = useMemo(() => {
-    if (!session) return false
-    if (hasCrmPermissions(perms)) return true
-    return Boolean(live.roles?.some((r) => hasCrmPermissions(r.permissions)))
-  }, [session, perms, live.roles])
+    return isModuleEnabled(session, 'crm')
+  }, [session])
 
   const hrmsEnabled = useMemo(() => {
-    if (!session) return false
-    if (hasHrmsPermissions(perms)) return true
-    return Boolean(live.roles?.some((r) => hasHrmsPermissions(r.permissions)))
-  }, [session, perms, live.roles])
+    return isModuleEnabled(session, 'hrms')
+  }, [session])
 
   return {
     session,

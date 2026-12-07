@@ -1,7 +1,9 @@
 import { useEffect, useState, type PropsWithChildren } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
+import { onAccessReloaded } from '../auth/access'
 import { useSession } from '../auth/session'
+import { hasPermission } from '../auth/useCan'
 import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
@@ -19,7 +21,10 @@ import { BAR_BUTTON } from './barStyles'
 /** Loads the organization's projects once, so the switcher lists what exists on the server. */
 function useLoadProjects(): void {
   useEffect(() => {
-    refreshProjects().catch(() => undefined)
+    const load = () => void refreshProjects().catch(() => undefined)
+    load()
+    // A refused request may mean a project (or module) was taken away: list what is still open.
+    return onAccessReloaded(load)
   }, [])
 }
 
@@ -38,8 +43,9 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const pending = !useProjectsLoaded() && !project.id
   useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
-  const held = useSession()?.permissions
-  const allowed = (i: { permission?: string }) => !i.permission || held?.includes(i.permission)
+  const session = useSession()
+  const allowed = (i: { permission?: string }) =>
+    !i.permission || hasPermission(session, i.permission)
   const rail = (inHrms ? hrmsItems : railItems).filter(allowed)
 
   useEffect(() => {

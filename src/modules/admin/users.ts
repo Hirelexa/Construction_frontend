@@ -11,6 +11,10 @@ export type AdminUser = {
   name: string
   email: string
   roleId: string
+  /** What the invitation or role is called by the server; shown for an invitation without a role. */
+  roleName: string
+  /** What an invitation grants when it is for one module or project, not the organization. */
+  scopedTo?: 'crm' | 'hrms' | 'project'
   status: UserStatus
   /** `YYYY-MM-DDTHH:mm`, or null when the user has never signed in. */
   lastActive: string | null
@@ -23,12 +27,22 @@ const STATUS: Record<ApiMember['status'], UserStatus> = {
   invited: 'Invited',
 }
 
+function scopeOf(m: ApiMember): AdminUser['scopedTo'] {
+  if (m.kind !== 'invitation') return undefined
+  if (m.target_type === 'project') return 'project'
+  if (m.target_type === 'module') return m.target_module_id === 'hrms' ? 'hrms' : 'crm'
+  // An older shape: the role name carries the module (or `project`) when there is no role.
+  return m.role_id ? undefined : (m.role_name as 'crm' | 'hrms' | 'project' | null) || undefined
+}
+
 const toUser = (m: ApiMember): AdminUser => ({
   id: m.id,
   kind: m.kind,
   name: m.name || m.email,
   email: m.email,
-  roleId: m.role_id,
+  roleId: m.role_id ?? '',
+  roleName: m.role_name ?? '',
+  scopedTo: scopeOf(m),
   status: STATUS[m.status],
   lastActive: m.last_login_at ? toLocalMinute(m.last_login_at) : null,
   projects: 'All projects',
@@ -55,10 +69,35 @@ export async function setUserStatus(user: AdminUser, status: UserStatus): Promis
   await loadUsers()
 }
 
-export async function inviteUser(email: string, roleId: string, name: string): Promise<void> {
+/** What an invitation grants: an organization role, or access to one module or one project. */
+export type InviteGrant =
+  | { type: 'organization'; roleId: string }
+  | { type: 'module'; module: string; roleId: string }
+  | { type: 'project'; projectId: string; roleId: string }
+
+function invitationBody(email: string, name: string, grant: InviteGrant) {
+  const base = { email: email.trim(), name: name.trim() || undefined }
+  if (grant.type === 'organization') return { ...base, role_id: grant.roleId }
+  if (grant.type === 'module') {
+    return {
+      ...base,
+      target_type: 'module',
+      target_module_id: grant.module,
+      module_role_id: grant.roleId,
+    }
+  }
+  return {
+    ...base,
+    target_type: 'project',
+    target_project_id: grant.projectId,
+    project_role_id: grant.roleId,
+  }
+}
+
+export async function inviteUser(email: string, name: string, grant: InviteGrant): Promise<void> {
   await authedFetch('/admin/invitations', {
     method: 'POST',
-    body: { email: email.trim(), role_id: roleId, name: name.trim() || undefined },
+    body: invitationBody(email, name, grant),
   })
   await loadUsers()
 }

@@ -337,15 +337,20 @@ export type LeaveRequest = {
   created_at: string
 }
 
-export type LeaveRequestCreateInput = {
+type LeaveRequestDatesInput = {
   policy_id: string
-  employee_code: string
-  employee_name: string
   start_date: string
   end_date: string
   days_count?: string
   reason?: string | null
 }
+
+export type LeaveRequestCreateInput = LeaveRequestDatesInput & {
+  employee_code: string
+  employee_name: string
+}
+
+export type MyLeaveRequestCreateInput = LeaveRequestDatesInput
 
 export type Timesheet = {
   id: string
@@ -484,6 +489,9 @@ export const listLeaveRequests = (status?: LeaveStatus) =>
 
 export const createLeaveRequest = (body: LeaveRequestCreateInput) =>
   authedFetch<LeaveRequest>('/hrms/leave/requests', { method: 'POST', body })
+
+export const createMyLeaveRequest = (body: MyLeaveRequestCreateInput) =>
+  authedFetch<LeaveRequest>('/hrms/leave/my-requests', { method: 'POST', body })
 
 export const reviewLeaveRequest = (
   id: string,

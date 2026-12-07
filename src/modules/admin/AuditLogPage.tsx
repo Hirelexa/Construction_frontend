@@ -1,9 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Download, Search } from 'lucide-react'
-import { Avatar, Badge, Button, Card, Chip, PageHeader } from '@shared/components'
-import { downloadCsv } from '@shared/utils/download'
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Chip,
+  PageHeader,
+  Pagination,
+  useToast,
+} from '@shared/components'
+import { errorMessage } from '@shared/api/client'
+import { downloadBlob } from '@shared/utils/download'
 import { fmtDayTime } from '@shared/utils/format'
-import { auditLog, loadAuditLog, type AuditCategory } from './audit'
+import { auditLog, exportAuditLog, loadAuditLog, type AuditCategory } from './audit'
 
 const CATEGORIES: readonly ('All' | AuditCategory)[] = [
   'All',
@@ -26,21 +36,66 @@ const isAlert = (action: string) => action.startsWith('Failed') || action.starts
 
 export default function AuditLogPage() {
   const entries = auditLog.use()
-  const [loadError, setLoadError] = useState(false)
-  useEffect(() => {
-    loadAuditLog().catch(() => setLoadError(true))
-  }, [])
+  const toast = useToast()
   const [q, setQ] = useState('')
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('All')
+  const [page, setPage] = useState(1)
+  const [rows, setRows] = useState(20)
+  const [total, setTotal] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const [settledKey, setSettledKey] = useState<string | null>(null)
+  const [errorKey, setErrorKey] = useState<string | null>(null)
+  const queryKey = JSON.stringify([page, rows, category, q])
+  const loading = settledKey !== queryKey
+  const loadError = errorKey === queryKey
 
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    return entries.filter(
-      (e) =>
-        (category === 'All' || e.category === category) &&
-        (!needle || `${e.actor} ${e.action} ${e.detail}`.toLowerCase().includes(needle)),
-    )
-  }, [entries, q, category])
+  useEffect(() => {
+    let cancelled = false
+    loadAuditLog({
+      limit: rows,
+      offset: (page - 1) * rows,
+      category: category === 'All' ? undefined : category,
+      query: q.trim() || undefined,
+    })
+      .then(({ total: nextTotal, entries: nextEntries }) => {
+        if (!cancelled) {
+          auditLog.set(nextEntries)
+          setTotal(nextTotal)
+          setErrorKey(null)
+          setSettledKey(queryKey)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setErrorKey(queryKey)
+          setTotal(0)
+          setSettledKey(queryKey)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [page, rows, category, q, queryKey])
+
+  const changeCategory = (next: (typeof CATEGORIES)[number]) => {
+    setCategory(next)
+    setPage(1)
+  }
+
+  const exportLog = async () => {
+    setExporting(true)
+    try {
+      const file = await exportAuditLog({
+        category: category === 'All' ? undefined : category,
+        query: q.trim() || undefined,
+      })
+      downloadBlob('audit-log.csv', file)
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -54,23 +109,8 @@ export default function AuditLogPage() {
         title="Audit log"
         subtitle="Who changed what, and when. Role and user changes made in this portal appear here."
         actions={
-          <Button
-            onClick={() =>
-              downloadCsv(
-                'audit-log.csv',
-                ['When', 'Actor', 'Category', 'Action', 'Details', 'IP address'],
-                filtered.map((e) => [
-                  e.at.replace('T', ' '),
-                  e.actor,
-                  e.category,
-                  e.action,
-                  e.detail,
-                  e.ip,
-                ]),
-              )
-            }
-          >
-            <Download size={13} className="mr-2" /> Export
+          <Button disabled={exporting} onClick={() => void exportLog()}>
+            <Download size={13} className="mr-2" /> {exporting ? 'Exporting…' : 'Export'}
           </Button>
         }
       />
@@ -82,12 +122,15 @@ export default function AuditLogPage() {
             aria-label="Search audit log"
             placeholder="Actor, action or detail"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setPage(1)
+            }}
             className="h-[38px] w-[260px] rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
           />
         </label>
         {CATEGORIES.map((c) => (
-          <Chip key={c} active={category === c} onClick={() => setCategory(c)}>
+          <Chip key={c} active={category === c} onClick={() => changeCategory(c)}>
             {c}
           </Chip>
         ))}
@@ -106,30 +149,46 @@ export default function AuditLogPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.slice(0, 50).map((e) => (
-                <tr key={e.id} className="border-b border-line">
-                  <td className="px-4 py-3 whitespace-nowrap text-foreground-muted">
-                    {fmtDayTime(e.at)}
+              {!loading &&
+                !loadError &&
+                entries.map((e) => (
+                  <tr key={e.id} className="border-b border-line">
+                    <td className="px-4 py-3 whitespace-nowrap text-foreground-muted">
+                      {fmtDayTime(e.at)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <Avatar name={e.actor} size={26} className="bg-pale text-brand" />
+                        <span className="whitespace-nowrap">{e.actor}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="whitespace-nowrap font-medium">{e.action}</span>
+                        <Badge tone={isAlert(e.action) ? 'danger' : TONE[e.category]}>
+                          {e.category}
+                        </Badge>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">{e.detail}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-foreground-muted">{e.ip}</td>
+                  </tr>
+                ))}
+              {loading && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-foreground-muted">
+                    Loading audit log…
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <Avatar name={e.actor} size={26} className="bg-pale text-brand" />
-                      <span className="whitespace-nowrap">{e.actor}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <span className="whitespace-nowrap font-medium">{e.action}</span>
-                      <Badge tone={isAlert(e.action) ? 'danger' : TONE[e.category]}>
-                        {e.category}
-                      </Badge>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">{e.detail}</td>
-                  <td className="px-4 py-3 whitespace-nowrap text-foreground-muted">{e.ip}</td>
                 </tr>
-              ))}
-              {filtered.length === 0 && (
+              )}
+              {!loading && loadError && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-foreground-muted">
+                    Could not load the audit log.
+                  </td>
+                </tr>
+              )}
+              {!loading && !loadError && entries.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-4 py-10 text-center text-foreground-muted">
                     No events match
@@ -140,9 +199,18 @@ export default function AuditLogPage() {
           </table>
         </div>
       </Card>
-      <p className="text-caption text-foreground-muted">
-        {Math.min(filtered.length, 50)} of {filtered.length} events
-      </p>
+      {total > 0 && (
+        <Pagination
+          page={page}
+          rows={rows}
+          total={total}
+          onPage={setPage}
+          onRows={(nextRows) => {
+            setRows(nextRows)
+            setPage(1)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -431,10 +431,10 @@ function EmployeeForm({
           empty="There are no projects yet"
           disabled={readOnly}
         />
-        {canManage && (
-          <FormField label="Login">
+        {canManage && employee && (
+          <FormField label="Linked portal account">
             <IdSelect
-              label="Login user"
+              label="Linked portal account"
               value={userId}
               onChange={(v) => {
                 setUserId(v)
@@ -442,9 +442,9 @@ function EmployeeForm({
                 if (v) setSendInvite(false)
               }}
               options={linkable}
-              empty="No login"
+              empty="No linked account"
             />
-            {userId ? (
+            {userId && (
               <div className="mt-2 flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
                 {canManageUsers && !isSelfUser ? (
                   <FormField label="Portal role">
@@ -471,35 +471,34 @@ function EmployeeForm({
                   A person with a login can check in by scanning a site&apos;s QR code.
                 </span>
               </div>
-            ) : canInvite && employee?.status !== 'exited' ? (
-              <div className="mt-2 flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
-                <Checkbox
-                  label="Send portal invitation to create a login"
-                  checked={sendInvite}
-                  onChange={(e) => setSendInvite(e.target.checked)}
-                />
-                {sendInvite && (
-                  <FormField label="Portal role" required>
-                    <IdSelect
-                      label="Portal role"
-                      value={resolvedInviteRoleId}
-                      onChange={setInviteRoleId}
-                      options={roleList.map((r) => ({ id: r.id, label: r.name }))}
-                      empty={roles.loading ? 'Loading roles…' : 'No roles available'}
-                    />
-                  </FormField>
-                )}
-                <span className="text-caption text-foreground-muted">
-                  {sendInvite
-                    ? 'Sends a 7-day setup link to their email. Once accepted, their login links automatically for QR check-in.'
-                    : 'A person with a login can check in by scanning a site\u2019s QR code.'}
-                </span>
-              </div>
-            ) : (
-              <span className="text-caption text-foreground-muted">
-                A person with a login can check in by scanning a site&apos;s QR code.
-              </span>
             )}
+          </FormField>
+        )}
+        {canManage && !userId && canInvite && employee?.status !== 'exited' && (
+          <FormField label="Portal access">
+            <div className="flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
+              <Checkbox
+                label="Send portal invitation to create a login"
+                checked={sendInvite}
+                onChange={(e) => setSendInvite(e.target.checked)}
+              />
+              {sendInvite && (
+                <FormField label="Portal role" required>
+                  <IdSelect
+                    label="Portal role"
+                    value={resolvedInviteRoleId}
+                    onChange={setInviteRoleId}
+                    options={roleList.map((r) => ({ id: r.id, label: r.name }))}
+                    empty={roles.loading ? 'Loading roles…' : 'No roles available'}
+                  />
+                </FormField>
+              )}
+              <span className="text-caption text-foreground-muted">
+                {sendInvite
+                  ? 'Sends a 7-day setup link to their email. Once accepted, their account links automatically for QR check-in.'
+                  : 'An account is optional. Invite the employee if they need portal access and QR check-in.'}
+              </span>
+            </div>
           </FormField>
         )}
         <FormField label="Address">

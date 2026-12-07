@@ -1,5 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { startSession } from '@shared/auth/session'
+import { setProjects } from '@shared/project/project'
 import { mockApi } from '../test/mockApi'
 import App from './App'
 import AppProviders from './AppProviders'
@@ -14,9 +16,33 @@ function renderApp(path = '/') {
 }
 
 describe('app routes', () => {
-  it('opens the dashboard at the root route', () => {
+  it('opens the organization control center at the root for a system administrator', () => {
     renderApp('/')
-    expect(screen.getByText('Loading the dashboard…')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Control center' })).toBeInTheDocument()
+  })
+
+  it('keeps the control center available to dual-module users without CRM projects', async () => {
+    setProjects([])
+    startSession(
+      {
+        id: 'u2',
+        name: 'Alex Employee',
+        email: 'alex@example.com',
+        roleLabel: 'Employee',
+        organization: 'Acme',
+        projects: 'Projects you are a member of',
+        permissions: ['dashboard:view'],
+        modules: ['crm', 'hrms'],
+        modulePermissions: { crm: ['dashboard:view'], hrms: ['hrms:view'] },
+      },
+      'employee-token',
+      900,
+    )
+
+    renderApp('/')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Control center' })).toBeVisible()
+    expect(window.location.pathname).toBe('/overview')
   })
 
   it('renders a not-found page for unknown routes', () => {

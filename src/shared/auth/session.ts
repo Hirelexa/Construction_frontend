@@ -9,24 +9,42 @@ export type SessionUser = {
   /** Display label, for example "Administrator". */
   roleLabel: string
   organization: string
+  /** The organization this session is signed in to; switching organization starts a new session. */
+  organizationId?: string
   /**
    * Version of the organization's logo; `null` or missing means it has none. It changes every time
    * the logo changes, so it doubles as a cache key for the image.
    */
   logoVersion?: number | null
-  /** Project-level access is not modelled yet: everyone sees all projects of their organization. */
+  /**
+   * Display text for the projects the person can open. The project switcher lists the real ones:
+   * the server only returns projects this person is a member of.
+   */
   projects: string
   /** `module:action` keys the role holds right now, for example `finance:payments`. */
   permissions: string[]
+  /** The organization-wide Administrator role. */
+  isSystemRole?: boolean
+  /** Active module memberships reported by the backend, scoped to the current organization. */
+  modules?: readonly ModuleId[] | null
+  /** Permissions held by each active module role, independently of the organization role. */
+  modulePermissions?: Record<ModuleId, readonly string[]>
 }
+
+/** The business modules a membership can grant. */
+export type ModuleId = 'crm' | 'hrms'
+export const MODULE_IDS: readonly ModuleId[] = ['crm', 'hrms']
 
 type ApiUser = {
   id: string
   name: string
   email: string
-  role: { name: string }
-  organization: { name: string; logo_version?: number | null }
+  role: { name: string; is_system?: boolean }
+  organization: { id?: string; name: string; logo_version?: number | null }
   permissions: string[]
+  /** Active modules and their module-role permissions. Missing data fails closed. */
+  modules?: string[] | null
+  module_permissions?: Record<string, string[]> | null
 }
 
 /** What `POST /auth/login` and `POST /auth/refresh` return. */
@@ -39,10 +57,24 @@ export function toSessionUser(user: ApiUser): SessionUser {
     email: user.email,
     roleLabel: user.role.name,
     organization: user.organization.name,
+    organizationId: user.organization.id,
     logoVersion: user.organization.logo_version ?? null,
-    projects: 'All projects',
+    projects: 'Projects you are a member of',
     permissions: user.permissions,
+    isSystemRole: user.role.is_system === true,
+    modules: Array.isArray(user.modules)
+      ? MODULE_IDS.filter((id) => user.modules?.includes(id))
+      : [],
+    modulePermissions: {
+      crm: Array.isArray(user.module_permissions?.crm) ? user.module_permissions.crm : [],
+      hrms: Array.isArray(user.module_permissions?.hrms) ? user.module_permissions.hrms : [],
+    },
   }
+}
+
+/** Replace the signed-in person's details (for example after their access changed on the server). */
+export function updateSessionUser(user: SessionUser): void {
+  store.update((s) => (s.user ? { ...s, user } : s))
 }
 
 /**

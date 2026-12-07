@@ -6,16 +6,23 @@ export const API_USER = {
   id: 'u1',
   name: 'Praveena K',
   email: 'praveena@example.com',
-  role: { name: 'Administrator' },
+  role: { name: 'Administrator', is_system: true },
   organization: { id: 'o1', name: 'Demo Constructions', slug: 'demo', logo_version: null },
   permissions: ['dashboard:view', 'finance:record'],
+  modules: ['crm', 'hrms'],
+  module_permissions: { crm: ['dashboard:view'], hrms: ['hrms:view'] },
 }
 
-export const apiSession = (accessToken = 'access-1') => ({
+export const apiSession = (accessToken = 'access-1', user: Partial<typeof API_USER> = {}) => ({
   access_token: accessToken,
   token_type: 'bearer',
   expires_in: 900,
-  user: API_USER,
+  user: {
+    ...API_USER,
+    ...user,
+    role: { ...API_USER.role, ...user.role },
+    organization: { ...API_USER.organization, ...user.organization },
+  },
 })
 
 export const apiError = (code: string, message: string) => ({

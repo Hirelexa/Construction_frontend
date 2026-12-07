@@ -36,7 +36,19 @@ const ADMIN_PERMISSIONS = [
   'sales:view',
 ]
 
-function mockAdminOverviewApi(permissions: string[] = ADMIN_PERMISSIONS) {
+function mockAdminOverviewApi(
+  permissions: string[] = ADMIN_PERMISSIONS,
+  modules?: readonly ('crm' | 'hrms')[],
+) {
+  const organizationPermissions = new Set(['roles:manage', 'users:manage', 'audit:view'])
+  const crmPermissions = permissions.filter(
+    (permission) => !permission.startsWith('hrms:') && !organizationPermissions.has(permission),
+  )
+  const hrmsPermissions = permissions.filter((permission) => permission.startsWith('hrms:'))
+  const enabledModules = modules ?? [
+    ...(crmPermissions.length > 0 ? (['crm'] as const) : []),
+    ...(hrmsPermissions.length > 0 ? (['hrms'] as const) : []),
+  ]
   startSession(
     {
       id: 'u1',
@@ -46,6 +58,8 @@ function mockAdminOverviewApi(permissions: string[] = ADMIN_PERMISSIONS) {
       roleLabel: 'Administrator',
       projects: 'All projects',
       permissions,
+      modules: enabledModules,
+      modulePermissions: { crm: crmPermissions, hrms: hrmsPermissions },
     },
     'tok',
     600,
@@ -633,7 +647,7 @@ describe('OverviewPage', () => {
 
     it('offers only the pages this role can open', async () => {
       // No HRMS permission: the pages that need one are not offered, Attendance still is.
-      mockAdminOverviewApi(['dashboard:view', 'sales:view'])
+      mockAdminOverviewApi(['dashboard:view', 'sales:view'], ['crm', 'hrms'])
       renderOverview()
       await screen.findByText('Cedar')
       type('bio')
