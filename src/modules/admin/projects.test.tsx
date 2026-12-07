@@ -177,7 +177,7 @@ describe('Projects page', () => {
     await screen.findByText('MAPLE')
     fireEvent.click(screen.getByRole('button', { name: 'Open project' }))
     expect(getProjectId()).toBe('p-new')
-    expect(window.location.pathname).toBe('/dashboard')
+    expect(window.location.pathname).toBe('/crm/dashboard')
   })
 
   it('shows the reason inside the form when adding is refused', async () => {
@@ -317,6 +317,23 @@ describe('Projects page', () => {
     expect(await screen.findByText('No active projects')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Show archived' }))
     expect(screen.getByText('Old Heights')).toBeInTheDocument()
+  })
+
+  it('filters between All, Active, and Inactive projects including ?status=active links', async () => {
+    signInWith(['roles:manage'])
+    backend([LAKE, GREEN, OLD])
+    renderAt('/admin/projects?status=active')
+    expect(await screen.findByText('Lake View')).toBeInTheDocument()
+    expect(screen.queryByText('Green Park')).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Active (1)' })).toHaveAttribute('aria-selected', 'true')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Inactive (1)' }))
+    expect(screen.getByText('Green Park')).toBeInTheDocument()
+    expect(screen.queryByText('Lake View')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'All (2)' }))
+    expect(screen.getByText('Lake View')).toBeInTheDocument()
+    expect(screen.getByText('Green Park')).toBeInTheDocument()
   })
 
   it('says so when the projects cannot be loaded', async () => {

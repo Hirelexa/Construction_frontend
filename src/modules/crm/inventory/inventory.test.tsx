@@ -251,8 +251,8 @@ describe('Inventory page', () => {
   })
 
   it.each([
-    ['A-0101', '2 BHK', '/inventory/plans/2bhk'],
-    ['A-0201', '3 BHK', '/inventory/plans/3bhk'],
+    ['A-0101', '2 BHK', '/crm/inventory/plans/2bhk'],
+    ['A-0201', '3 BHK', '/crm/inventory/plans/3bhk'],
   ])('opens the floor plan page of %s, a %s, on a double click', async (number, label, path) => {
     mockApi(routes())
     renderAt('/inventory')
@@ -328,21 +328,23 @@ describe('Inventory page', () => {
   })
 
   it('takes Book this flat to the floor plan page', async () => {
+    signInWith(['inventory:view', 'inventory:book'])
     mockApi(routes())
     renderAt('/inventory?unit=A-0101')
     expect(await screen.findByText('₹67,50,000')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Book this flat' }))
-    await waitFor(() => expect(window.location.pathname).toBe('/inventory/plans/2bhk'))
+    await waitFor(() => expect(window.location.pathname).toBe('/crm/inventory/plans/2bhk'))
     expect(window.location.search).toBe('?unit=A-0101')
   })
 
   it('takes Proceed to Booking in the customer brochure to the floor plan page', async () => {
+    signInWith(['inventory:view', 'inventory:book'])
     mockApi(routes())
     renderAt('/inventory?unit=A-0101')
     expect(await screen.findByText('₹67,50,000')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Customer view' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Proceed to Booking' }))
-    await waitFor(() => expect(window.location.pathname).toBe('/inventory/plans/2bhk'))
+    await waitFor(() => expect(window.location.pathname).toBe('/crm/inventory/plans/2bhk'))
     expect(window.location.search).toBe('?unit=A-0101')
   })
 
@@ -352,7 +354,7 @@ describe('Inventory page', () => {
     expect(await screen.findByRole('heading', { name: 'A-0102' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^A-0101 / }))
     expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/inventory')
+    expect(window.location.pathname).toBe('/crm/inventory')
   })
 
   it('only selects a flat that has no floor plan page', async () => {
@@ -361,7 +363,7 @@ describe('Inventory page', () => {
     expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
     fireEvent.doubleClick(screen.getByRole('button', { name: /^A-0102 / }))
     expect(await screen.findByRole('heading', { name: 'A-0102' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/inventory')
+    expect(window.location.pathname).toBe('/crm/inventory')
   })
 
   it('never shows a flat on the plan page of another configuration', async () => {
@@ -404,6 +406,47 @@ describe('Inventory page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Release hold' }))
     expect(await screen.findByRole('button', { name: 'Hold this flat' })).toBeInTheDocument()
     expect(bodyOf(transitions(calls)[0])).toEqual({ action: 'release', unit_ids: ['u3'] })
+  })
+
+  it('opens the booking form here for a flat with no floor plan page', async () => {
+    signInWith(['inventory:view', 'inventory:book'])
+    STATUS.u2 = 'open'
+    const bookable = {
+      id: 'u2',
+      number: 'A-0102',
+      tower_name: 'A',
+      unit_type_name: '1 BHK',
+      floor: 1,
+      saleable_area: '1100.00',
+      carpet_area: '850.00',
+      price: '6750000.00',
+    }
+    const { calls } = mockApi(
+      routes({
+        [`${P}/booking-drafts/mine`]: { body: null },
+        [`${P}/units?status=open&q=A-0102&limit=20`]: { body: { items: [bookable] } },
+        [`${P}/units?status=open&limit=100`]: { body: { items: [] } },
+        [`${P}/leads?limit=50`]: { body: { items: [], next_cursor: null } },
+        [`${P}/bookings/terms`]: {
+          body: { terms: [], custom: false, aos_days: 15, aos_share_percent: 20 },
+        },
+      }),
+    )
+    renderAt('/inventory?unit=A-0102')
+    fireEvent.click(await screen.findByRole('button', { name: 'Book this flat' }))
+    // The form replaces the "checking for a draft" dialog once the server has answered.
+    await screen.findByRole('navigation', { name: 'Booking steps' })
+    const modal = screen.getByRole('dialog', { name: 'New booking' })
+    const picker = within(modal).getByRole('combobox', { name: 'Unit (available only)' })
+    await waitFor(() => expect(picker).toHaveValue('u2'))
+    expect(window.location.pathname).toBe('/crm/inventory')
+    expect(calls.some((c) => c.url.includes('/sales/bookings'))).toBe(false)
+  })
+
+  it('does not offer booking to a role that cannot book', async () => {
+    mockApi(routes())
+    renderAt('/inventory?unit=A-0101')
+    expect(await screen.findByRole('button', { name: 'Book this flat' })).toBeDisabled()
   })
 
   it('tells the person when the server refuses, and changes nothing', async () => {

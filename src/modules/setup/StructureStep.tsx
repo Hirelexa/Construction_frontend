@@ -125,7 +125,7 @@ function ExistingTowers({ towers }: { towers: readonly SetupTower[] }) {
       <p className="mt-2 text-desc text-foreground-muted">
         You can add more towers below. Their names must be different from the ones above. To change
         a flat that already exists, open it in{' '}
-        <Link to="/inventory" className="text-brand underline">
+        <Link to="/crm/inventory" className="text-brand underline">
           Inventory
         </Link>
         .

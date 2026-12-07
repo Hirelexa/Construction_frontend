@@ -143,7 +143,9 @@ export default function OwnerDocuments({ owner, docs, onChanged, readOnly = fals
   }
 
   return (
-    <section aria-label="Documents">
+    // Uploads start as soon as a file is chosen, and the type only says what the next one is saved
+    // as, so nothing here is an unsaved edit of the drawer around it.
+    <section aria-label="Documents" data-saves-itself>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h3 className="text-subheading">Documents</h3>
         {canEdit && (

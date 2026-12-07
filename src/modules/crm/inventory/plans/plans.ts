@@ -42,4 +42,4 @@ export function planOf(
 }
 
 export const planPath = (plan: PlanId, unitNumber: string) =>
-  `/inventory/plans/${plan}?unit=${encodeURIComponent(unitNumber)}`
+  `/crm/inventory/plans/${plan}?unit=${encodeURIComponent(unitNumber)}`

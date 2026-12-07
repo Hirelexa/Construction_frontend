@@ -63,8 +63,8 @@ export default function SetupPage() {
             </>
           ) : (
             <p className="text-body text-foreground-muted">
-              Your administrator hasn&apos;t set up a project yet. Ask the head of your organization
-              to add one, then come back.
+              You are not a member of any project in this organization yet. Ask the head of your
+              organization to add you to a project (or to create one), then come back.
             </p>
           )}
         </Card>
@@ -109,7 +109,7 @@ export default function SetupPage() {
             <SetupChecklist projectId={project.id} refreshToken={refresh} />
             <div className="flex flex-wrap justify-between gap-2">
               <Button onClick={() => setStage('structure')}>Back to towers and flats</Button>
-              <Button variant="primary" onClick={() => navigate('/dashboard')}>
+              <Button variant="primary" onClick={() => navigate('/crm/dashboard')}>
                 Go to the dashboard
               </Button>
             </div>

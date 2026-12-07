@@ -4,7 +4,9 @@ import {
   ClipboardList,
   FolderKanban,
   KeyRound,
+  Layers,
   Palette,
+  UsersRound,
   Settings2,
   Users,
 } from 'lucide-react'
@@ -14,6 +16,8 @@ import { ToastProvider } from '@shared/components'
 import CompanyMark from '@shared/branding/CompanyMark'
 import UserMenu from '@shared/layout/UserMenu'
 import { cn } from '@shared/utils/cn'
+import ModuleAccessPage from './access/ModuleAccessPage'
+import ProjectMembersPage from './access/ProjectMembersPage'
 import AppearancePage from './AppearancePage'
 import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
@@ -39,6 +43,8 @@ const NAV = [
     ['roles:manage', 'sales:sources', 'marketing:connect'],
   ],
   ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
+  ['Module access', '/admin/module-access', Layers, ['users:manage', 'users:invite']],
+  ['Project members', '/admin/project-members', UsersRound, ['users:manage', 'users:invite']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
   // A personal preference for this device: anyone who can open Settings can choose a theme.
   [
@@ -65,7 +71,7 @@ export default function AdminModule() {
       <ToastProvider>
         <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas font-sans">
           <h1 className="text-heading">You do not have access to administration</h1>
-          <Link to="/dashboard" className="text-body font-semibold text-brand">
+          <Link to="/crm/dashboard" className="text-body font-semibold text-brand">
             Back to app
           </Link>
         </div>
@@ -82,13 +88,21 @@ export default function AdminModule() {
             logo sits in exactly the same place on both. */}
         <header className="sticky top-0 z-30 border-b border-line bg-surface">
           <div className="mx-auto flex min-h-[68px] max-w-[1600px] lg:min-h-[74px] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-            <CompanyMark />
-            <Link
-              to="/dashboard"
-              className="ml-auto flex items-center gap-1 text-caption font-medium text-foreground-body"
-            >
-              <ArrowLeft size={14} /> Back to app
-            </Link>
+            <CompanyMark to="/overview" />
+            <div className="ml-auto flex items-center gap-4">
+              <Link
+                to="/overview"
+                className="text-caption font-medium text-foreground-body hover:text-foreground-ink"
+              >
+                Control center
+              </Link>
+              <Link
+                to="/crm/dashboard"
+                className="flex items-center gap-1 text-caption font-medium text-foreground-body hover:text-foreground-ink"
+              >
+                <ArrowLeft size={14} /> Back to app
+              </Link>
+            </div>
           </div>
         </header>
 
@@ -131,6 +145,12 @@ export default function AdminModule() {
                 )}
                 {sections.some(([, to]) => to.endsWith('users')) && (
                   <Route path="users" element={<UsersPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('module-access')) && (
+                  <Route path="module-access" element={<ModuleAccessPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('project-members')) && (
+                  <Route path="project-members" element={<ProjectMembersPage />} />
                 )}
                 {sections.some(([, to]) => to.endsWith('audit-log')) && (
                   <Route path="audit-log" element={<AuditLogPage />} />

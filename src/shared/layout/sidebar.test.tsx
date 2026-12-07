@@ -35,15 +35,7 @@ describe('main navigation in the top bar', () => {
   it('shows each item as one link with its icon first and its name beside it', () => {
     signInWith(['dashboard:view', 'partners:view'])
     renderApp('/dashboard')
-    const labels = [
-      'Dashboard',
-      'Marketing',
-      'Partners',
-      'Campaign',
-      'Sales',
-      'Bookings',
-      'Finance',
-    ]
+    const labels = ['Dashboard', 'Marketing', 'Campaign', 'Sales', 'Bookings', 'Finance']
     const links = within(nav()).getAllByRole('link')
     expect(links.map((a) => a.textContent)).toEqual(labels)
     labels.forEach((label, i) => {
@@ -61,12 +53,13 @@ describe('main navigation in the top bar', () => {
 
   it('marks only the current page as active', () => {
     signInWith(['dashboard:view', 'partners:view'])
+    // Channel partners live inside Marketing, so Marketing is the current item there.
     renderApp('/partners')
     const current = within(nav())
       .getAllByRole('link')
       .filter((a) => a.getAttribute('aria-current') === 'page')
     expect(current).toHaveLength(1)
-    expect(current[0]).toHaveAccessibleName('Partners')
+    expect(current[0]).toHaveAccessibleName('Marketing')
     expect(within(nav()).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute(
       'aria-current',
     )
@@ -112,5 +105,19 @@ describe('main navigation in the top bar', () => {
     // Visually tucked away between laptop widths, still read out and still in the link's text.
     expect(other.querySelector('span')?.className).toContain('sr-only')
     expect(other).toHaveTextContent('Finance')
+  })
+
+  it('shows the active module as plain text in the header across CRM, HRMS, and Control center', () => {
+    signInWith(['dashboard:view', 'hrms:view'])
+    const crmView = renderApp('/crm/dashboard')
+    expect(screen.getByLabelText('Active module')).toHaveTextContent('/CRM')
+    crmView.unmount()
+
+    const hrmsView = renderApp('/hrms')
+    expect(screen.getByLabelText('Active module')).toHaveTextContent('/HRMS')
+    hrmsView.unmount()
+
+    renderApp('/overview')
+    expect(screen.getByLabelText('Active module')).toHaveTextContent('/Control center')
   })
 })

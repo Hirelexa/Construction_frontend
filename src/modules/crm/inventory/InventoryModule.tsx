@@ -1,4 +1,4 @@
-﻿import { NavLink, Route, Routes } from 'react-router-dom'
+import { NavLink, Route, Routes } from 'react-router-dom'
 import { EmptyState } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
@@ -12,10 +12,10 @@ import MilestonesPage from './MilestonesPage'
 import FloorPlanPage from './plans/FloorPlanPage'
 
 const TABS = [
-  ['Units for sale', '/inventory', true],
-  ['Inventory list', '/inventory/list', false],
-  ['Car parking', '/inventory/parking', false],
-  ['Milestones', '/inventory/milestones', false],
+  ['Units for sale', '/crm/inventory', true],
+  ['Inventory list', '/crm/inventory/list', false],
+  ['Car parking', '/crm/inventory/parking', false],
+  ['Milestones', '/crm/inventory/milestones', false],
 ] as const
 
 /** Inventory routes, mounted at /inventory/* by the app: the overview and the three added pages. */

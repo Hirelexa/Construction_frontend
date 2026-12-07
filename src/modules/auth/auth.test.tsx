@@ -108,15 +108,12 @@ describe('signed out', () => {
   })
 
   describe('talking to the backend', () => {
-    it('signs in, sends the right request and opens the dashboard', async () => {
+    it('signs in, sends the right request and opens the organization control center', async () => {
       const { calls } = mockApi({ '/auth/login': { body: apiSession() } })
       renderApp('/sign-in')
       submit('  praveena@example.com ', 'a good long password')
-      expect(
-        // The dashboard is the heaviest page; give it longer than the default 1 s under load.
-        await screen.findByText('Loading the dashboard…', undefined, { timeout: 10_000 }),
-      ).toBeInTheDocument()
-      expect(window.location.pathname).toBe('/dashboard')
+      expect(await screen.findByRole('heading', { name: 'Control center' })).toBeInTheDocument()
+      expect(window.location.pathname).toBe('/overview')
 
       // The shell also asks for the project list and the bell's counts; only the login is checked here.
       expect(calls.filter((c) => c.url.endsWith('/auth/login'))).toHaveLength(1)
@@ -132,12 +129,33 @@ describe('signed out', () => {
       })
     })
 
+    it('routes an HRMS-only employee to the HRMS dashboard from the overview URL', async () => {
+      const { calls } = mockApi({
+        '/auth/login': {
+          body: apiSession('hrms-access-token', {
+            role: { name: 'HRMS employee', is_system: false },
+            permissions: [],
+            modules: ['hrms'],
+            module_permissions: { crm: [], hrms: ['hrms:view'] },
+          }),
+        },
+        '/projects?limit=100&offset=0': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
+      })
+      renderApp('/overview')
+      submit('employee@example.com', 'a good long password')
+
+      await waitFor(() => expect(window.location.pathname).toBe('/hrms/dashboard'))
+      expect(calls.filter((c) => c.url.endsWith('/auth/login'))).toHaveLength(1)
+    })
+
     it('tells the server when "keep me signed in" is ticked', async () => {
       const { calls } = mockApi({ '/auth/login': { body: apiSession() } })
       renderApp('/profile')
       fireEvent.click(screen.getByLabelText('Keep me signed in on this device'))
       submit('praveena@example.com', 'a good long password')
-      await screen.findByRole('navigation', { name: 'Main navigation' })
+      await screen.findByRole('heading', { name: 'Profile' })
       expect(bodyOf(calls[0])).toMatchObject({ remember_me: true })
     })
 
@@ -145,7 +163,7 @@ describe('signed out', () => {
       mockApi({ '/auth/login': { body: apiSession('secret-access-token') } })
       renderApp('/profile')
       submit('praveena@example.com', 'a good long password')
-      await screen.findByRole('navigation', { name: 'Main navigation' })
+      await screen.findByRole('heading', { name: 'Profile' })
       expect(getAccessToken()).toBe('secret-access-token')
       const stored = JSON.stringify({ ...window.localStorage, ...window.sessionStorage })
       expect(stored).not.toContain('secret-access-token')
@@ -167,7 +185,7 @@ describe('signed out', () => {
         </AppProviders>,
       )
       submit('praveena@example.com', 'a good long password')
-      await screen.findByRole('navigation', { name: 'Main navigation' })
+      await screen.findByRole('heading', { name: 'Profile' })
       expect(seen).toMatchObject({
         id: 'u1',
         roleLabel: 'Administrator',
@@ -181,7 +199,7 @@ describe('signed out', () => {
       renderApp('/overview')
       expect(window.location.pathname).toBe('/sign-in')
       submit('praveena@example.com', 'a good long password')
-      await screen.findByRole('navigation', { name: 'Main navigation' })
+      await screen.findByRole('heading', { name: 'Control center' })
       expect(window.location.pathname).toBe('/overview')
     })
 
@@ -254,7 +272,7 @@ describe('signed out', () => {
       fireEvent.click(button)
       expect(logins()).toHaveLength(1)
       gate.resolve({ body: apiSession() })
-      await screen.findByRole('navigation', { name: 'Main navigation' })
+      await screen.findByRole('heading', { name: 'Profile' })
       expect(logins()).toHaveLength(1)
     })
   })
@@ -377,9 +395,9 @@ describe('restoring a session on page load', () => {
 })
 
 describe('signed in', () => {
-  it('skips the sign-in page', () => {
+  it('skips the sign-in page and opens the organization control center', () => {
     renderApp('/sign-in')
-    expect(window.location.pathname).toBe('/dashboard')
+    expect(window.location.pathname).toBe('/overview')
   })
 
   it('shows the signed-in user and organization on the profile page', () => {
@@ -602,7 +620,16 @@ describe('apiFetch', () => {
 
   it('keeps the user shape in step with what the backend sends', () => {
     expect(Object.keys(API_USER).sort()).toEqual(
-      ['email', 'id', 'name', 'organization', 'permissions', 'role'].sort(),
+      [
+        'email',
+        'id',
+        'module_permissions',
+        'modules',
+        'name',
+        'organization',
+        'permissions',
+        'role',
+      ].sort(),
     )
   })
 })

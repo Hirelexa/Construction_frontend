@@ -40,7 +40,10 @@ export const ResetPasswordPage = page(() => import('@modules/auth/ResetPasswordP
 export const RequestAccessPage = page(() => import('@modules/auth/RequestAccessPage'), 'default')
 export const ProfilePage = page(() => import('@modules/profile'), 'ProfilePage')
 export const OverviewPage = page(() => import('@modules/overview'), 'OverviewPage')
-export const PartnersModule = page(() => import('@modules/partners'), 'PartnersModule')
+export const ModuleConfigPage = page(() => import('@modules/overview'), 'ModuleConfigPage')
+export const NotificationsPage = page(() => import('@modules/overview'), 'NotificationsPage')
+export const PartnersModule = page(() => import('@modules/crm/marketing'), 'PartnersModule')
+export const HrmsModule = page(() => import('@modules/hrms'), 'HrmsModule')
 export const LinkRedirectPage = page(() => import('@modules/links'), 'LinkRedirectPage')
 export const UnsubscribePage = page(() => import('@modules/unsubscribe'), 'UnsubscribePage')
 export const CaptureFormPage = page(() => import('@modules/capture'), 'CaptureFormPage')
@@ -64,7 +67,10 @@ const ALL: readonly Page[] = [
   RequestAccessPage,
   ProfilePage,
   OverviewPage,
+  ModuleConfigPage,
+  NotificationsPage,
   PartnersModule,
+  HrmsModule,
   LinkRedirectPage,
   UnsubscribePage,
   CaptureFormPage,
@@ -92,7 +98,9 @@ const BY_SECTION: Record<string, Page> = {
   'request-access': RequestAccessPage,
   profile: ProfilePage,
   overview: OverviewPage,
+  notifications: NotificationsPage,
   partners: PartnersModule,
+  hrms: HrmsModule,
   l: LinkRedirectPage,
   unsubscribe: UnsubscribePage,
   capture: CaptureFormPage,
@@ -100,13 +108,18 @@ const BY_SECTION: Record<string, Page> = {
 
 /**
  * Start fetching the code of the page at `pathname` straight away, alongside the sign-in check,
- * instead of after it. "/" opens the dashboard; a channel's page is part of Marketing.
+ * instead of after it. CRM pages sit under `/crm/...`; "/" and "/crm" open the dashboard; a
+ * channel's page and the channel partners are part of Marketing.
  */
 export function preloadPageFor(pathname: string): void {
-  const section = pathname.split('/')[1] || 'dashboard'
+  const parts = pathname.split('/').slice(1)
+  if (parts[0] === 'crm') parts.shift()
+  const section = parts[0] || 'dashboard'
   const target =
-    section === 'marketing' && pathname.includes('/channels/')
+    section === 'marketing' && parts[1] === 'channels'
       ? ChannelDetailPage
-      : BY_SECTION[section]
+      : section === 'marketing' && parts[1] === 'partners'
+        ? PartnersModule
+        : BY_SECTION[section]
   target?.preload().catch(() => undefined) // a failed preload is retried when the page renders
 }

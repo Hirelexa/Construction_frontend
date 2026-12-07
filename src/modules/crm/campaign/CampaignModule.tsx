@@ -17,11 +17,12 @@ import SegmentsPage from './SegmentsPage'
 import TemplatesPage from './TemplatesPage'
 
 const TABS = [
-  ['Lists', '/campaign/lists'],
-  ['Segments', '/campaign/segments'],
-  ['Automations', '/campaign/automations'],
-  ['Templates', '/campaign/templates'],
-  ['Analytics', '/campaign/analytics'],
+  ['Lists', '/crm/campaign/lists'],
+  ['Segments', '/crm/campaign/segments'],
+  ['Automations', '/crm/campaign/automations'],
+  ['Templates', '/crm/campaign/templates'],
+  ['Scoring', '/crm/campaign/scoring'],
+  ['Analytics', '/crm/campaign/analytics'],
 ] as const
 
 /**
@@ -72,7 +73,7 @@ function ProjectRoutes({ name }: { name: string }) {
           element={<SegmentsPage projectId={projectId} projectName={name} />}
         />
         <Route path="segments/:segmentId" element={<SegmentDetailPage projectId={projectId} />} />
-        <Route path="campaigns" element={<Navigate to="/campaign/automations" replace />} />
+        <Route path="campaigns" element={<Navigate to="/crm/campaign/automations" replace />} />
         <Route
           path="campaigns/:campaignId"
           element={<CampaignDetailPage projectId={projectId} />}

@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Card,
+  ChartTooltip,
   Drawer,
   EmptyState,
   FormField,
@@ -12,6 +13,7 @@ import {
   PageHeader,
   Segmented,
   StackedBar,
+  useChartHover,
   useToast,
 } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
@@ -78,6 +80,8 @@ const periodLabel = (period: string): string =>
     ? period.slice(period.indexOf('Q'))
     : (MONTHS[Number(period.slice(5, 7)) - 1] ?? period)
 
+const cr = (n: number): string => `₹${toCr(n)} Cr`
+
 type Group = { label: string; investment: number; moneyIn: number; moneyOut: number; net: number }
 
 function CashChart({ groups }: { groups: readonly Group[] }) {
@@ -90,93 +94,112 @@ function CashChart({ groups }: { groups: readonly Group[] }) {
   const down = (v: number) => (v / maxDown) * (H - mid - 60)
   const slot = (W - 20) / Math.max(1, groups.length)
   const bw = Math.min(26, slot / 4)
+  const { ref, hover, bind, clear } = useChartHover<number>(96)
+  const tip = hover ? groups[hover.item] : undefined
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Monthly cash flow" className="w-full">
-      <line x1="10" x2={W - 10} y1={mid} y2={mid} stroke="var(--color-line-input)" />
-      {groups.map((g, i) => {
-        const cx = 10 + slot * i + slot / 2
-        return (
-          <g key={g.label + i}>
-            {g.investment > 0 && (
-              <>
-                <rect
-                  x={cx - bw - 2}
-                  y={mid - up(g.investment)}
-                  width={bw}
-                  height={up(g.investment)}
-                  fill="var(--color-brand)"
-                  rx="2"
-                />
-                <text
-                  x={cx - bw / 2 - 2}
-                  y={mid - up(g.investment) - 5}
-                  fontSize="10"
-                  textAnchor="middle"
-                  fill="var(--color-foreground-body)"
-                >
-                  {toCr(g.investment, 1)}
-                </text>
-              </>
-            )}
-            <rect
-              x={cx + 2}
-              y={mid - up(g.moneyIn)}
-              width={bw}
-              height={up(g.moneyIn)}
-              fill="var(--color-mint)"
-              rx="2"
-            />
-            <text
-              x={cx + 2 + bw / 2}
-              y={mid - up(g.moneyIn) - 5}
-              fontSize="10"
-              textAnchor="middle"
-              fill="var(--color-foreground-body)"
-            >
-              {toCr(g.moneyIn, 1)}
-            </text>
-            <rect
-              x={cx - bw / 2}
-              y={mid}
-              width={bw}
-              height={down(g.moneyOut)}
-              fill="var(--color-peach)"
-              rx="2"
-            />
-            <text
-              x={cx}
-              y={mid + down(g.moneyOut) + 13}
-              fontSize="10"
-              textAnchor="middle"
-              fill="var(--color-foreground-body)"
-            >
-              {toCr(g.moneyOut, 1)}
-            </text>
-            <text
-              x={cx}
-              y={H - 22}
-              fontSize="11"
-              fontWeight="600"
-              textAnchor="middle"
-              fill="var(--color-foreground-ink)"
-            >
-              {g.label}
-            </text>
-            <text
-              x={cx}
-              y={H - 6}
-              fontSize="11"
-              fontWeight="600"
-              textAnchor="middle"
-              fill={g.net >= 0 ? 'var(--color-success)' : 'var(--color-danger)'}
-            >
-              {g.net >= 0 ? '+' : '−'}
-              {toCr(Math.abs(g.net))}
-            </text>
-          </g>
-        )
-      })}
-    </svg>
+    <div ref={ref} className="relative" onMouseLeave={clear}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Monthly cash flow" className="w-full">
+        <line x1="10" x2={W - 10} y1={mid} y2={mid} stroke="var(--color-line-input)" />
+        {groups.map((g, i) => {
+          const cx = 10 + slot * i + slot / 2
+          return (
+            <g key={g.label + i} {...bind(i)}>
+              {/* the whole column answers to the pointer, not just the bars */}
+              <rect x={10 + slot * i} y={0} width={slot} height={H} fill="transparent" />
+              {g.investment > 0 && (
+                <>
+                  <rect
+                    x={cx - bw - 2}
+                    y={mid - up(g.investment)}
+                    width={bw}
+                    height={up(g.investment)}
+                    fill="var(--color-brand)"
+                    rx="2"
+                  />
+                  <text
+                    x={cx - bw / 2 - 2}
+                    y={mid - up(g.investment) - 5}
+                    fontSize="10"
+                    textAnchor="middle"
+                    fill="var(--color-foreground-body)"
+                  >
+                    {toCr(g.investment, 1)}
+                  </text>
+                </>
+              )}
+              <rect
+                x={cx + 2}
+                y={mid - up(g.moneyIn)}
+                width={bw}
+                height={up(g.moneyIn)}
+                fill="var(--color-mint)"
+                rx="2"
+              />
+              <text
+                x={cx + 2 + bw / 2}
+                y={mid - up(g.moneyIn) - 5}
+                fontSize="10"
+                textAnchor="middle"
+                fill="var(--color-foreground-body)"
+              >
+                {toCr(g.moneyIn, 1)}
+              </text>
+              <rect
+                x={cx - bw / 2}
+                y={mid}
+                width={bw}
+                height={down(g.moneyOut)}
+                fill="var(--color-peach)"
+                rx="2"
+              />
+              <text
+                x={cx}
+                y={mid + down(g.moneyOut) + 13}
+                fontSize="10"
+                textAnchor="middle"
+                fill="var(--color-foreground-body)"
+              >
+                {toCr(g.moneyOut, 1)}
+              </text>
+              <text
+                x={cx}
+                y={H - 22}
+                fontSize="11"
+                fontWeight="600"
+                textAnchor="middle"
+                fill="var(--color-foreground-ink)"
+              >
+                {g.label}
+              </text>
+              <text
+                x={cx}
+                y={H - 6}
+                fontSize="11"
+                fontWeight="600"
+                textAnchor="middle"
+                fill={g.net >= 0 ? 'var(--color-success)' : 'var(--color-danger)'}
+              >
+                {g.net >= 0 ? '+' : '−'}
+                {toCr(Math.abs(g.net))}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+      {hover && tip && (
+        <ChartTooltip
+          x={hover.x}
+          y={hover.y}
+          title={tip.label}
+          rows={[
+            ...(tip.investment > 0 ? ([['Investment', cr(tip.investment)]] as const) : []),
+            ['Money in', cr(tip.moneyIn)],
+            ['Money out', cr(tip.moneyOut)],
+            ['Net', `${tip.net < 0 ? '−' : ''}${cr(Math.abs(tip.net))}`],
+          ]}
+        />
+      )}
+    </div>
   )
 }
 
@@ -194,45 +217,64 @@ function Waterfall({ rows }: { rows: Step[] }) {
     subtotal: 'var(--color-navy)',
     profit: 'var(--color-mint)',
   }
+  const { ref, hover, bind, clear } = useChartHover<number>(96)
+  const tip = hover ? rows[hover.item] : undefined
   return (
-    <svg
-      viewBox={`0 0 ${W} ${H + base}`}
-      role="img"
-      aria-label="Profit and loss waterfall"
-      className="w-full"
-    >
-      <line x1="10" x2={W - 10} y1={H} y2={H} stroke="var(--color-line-input)" />
-      {rows.map((r, i) => {
-        const h = Math.max(3, (Math.abs(r.value) / max) * (H - 50))
-        const x = 10 + slot * i + slot * 0.18
-        const w = slot * 0.64
-        const y = H - h
-        return (
-          <g key={r.label + i}>
-            <rect x={x} y={y} width={w} height={h} rx="2" fill={color[r.kind]} />
-            <text
-              x={x + w / 2}
-              y={y - 6}
-              fontSize="10"
-              fontWeight="600"
-              textAnchor="middle"
-              fill="var(--color-foreground-ink)"
-            >
-              {r.value < 0 ? '−' : ''}₹{toCr(Math.abs(r.value))} Cr
-            </text>
-            <text
-              x={x + w / 2}
-              y={H + 18}
-              fontSize="11"
-              textAnchor="middle"
-              fill="var(--color-foreground-body)"
-            >
-              {r.label}
-            </text>
-          </g>
-        )
-      })}
-    </svg>
+    <div ref={ref} className="relative" onMouseLeave={clear}>
+      <svg
+        viewBox={`0 0 ${W} ${H + base}`}
+        role="img"
+        aria-label="Profit and loss waterfall"
+        className="w-full"
+      >
+        <line x1="10" x2={W - 10} y1={H} y2={H} stroke="var(--color-line-input)" />
+        {rows.map((r, i) => {
+          const h = Math.max(3, (Math.abs(r.value) / max) * (H - 50))
+          const x = 10 + slot * i + slot * 0.18
+          const w = slot * 0.64
+          const y = H - h
+          return (
+            <g key={r.label + i} {...bind(i)}>
+              <rect x={10 + slot * i} y={0} width={slot} height={H} fill="transparent" />
+              <rect x={x} y={y} width={w} height={h} rx="2" fill={color[r.kind]} />
+              <text
+                x={x + w / 2}
+                y={y - 6}
+                fontSize="10"
+                fontWeight="600"
+                textAnchor="middle"
+                fill="var(--color-foreground-ink)"
+              >
+                {r.value < 0 ? '−' : ''}₹{toCr(Math.abs(r.value))} Cr
+              </text>
+              <text
+                x={x + w / 2}
+                y={H + 18}
+                fontSize="11"
+                textAnchor="middle"
+                fill="var(--color-foreground-body)"
+              >
+                {r.label}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+      {hover && tip && (
+        <ChartTooltip
+          x={hover.x}
+          y={hover.y}
+          title={tip.label}
+          color={color[tip.kind]}
+          rows={[
+            [
+              tip.value < 0 ? 'Money out' : 'Amount',
+              `${tip.value < 0 ? '−' : ''}${cr(Math.abs(tip.value))}`,
+            ],
+          ]}
+        />
+      )}
+    </div>
   )
 }
 

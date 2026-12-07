@@ -55,7 +55,7 @@ function PlanLoader({ name, plan }: { name: string; plan: PlanId }) {
   )
   const { label, image, image3d, rooms } = PLANS[plan]
   const [mode, setMode] = useState<'2d' | '3d'>('2d')
-  const back = unit ? `/inventory?unit=${encodeURIComponent(unit.number)}` : '/inventory'
+  const back = unit ? `/crm/inventory?unit=${encodeURIComponent(unit.number)}` : '/crm/inventory'
   // A selected flat's plan is generated from its room sizes (the backend's parameter file). Until
   // they arrive, or when the file has none for the flat, the standard plan of its type is shown.
   const generated = useAsync(

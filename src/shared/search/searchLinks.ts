@@ -16,19 +16,19 @@ const e = encodeURIComponent
 export function linkFor(kind: string, hit: Pick<SearchHit, 'id' | 'title'>): string | null {
   switch (kind) {
     case 'leads':
-      return `/sales/leads/${e(hit.id)}`
+      return `/crm/sales/leads/${e(hit.id)}`
     case 'opportunities':
-      return `/sales/opportunities/${e(hit.id)}`
+      return `/crm/sales/opportunities/${e(hit.id)}`
     case 'bookings':
-      return `/sales/bookings/${e(hit.id)}`
+      return `/crm/sales/bookings/${e(hit.id)}`
     case 'buyers':
-      return `/owners/directory?q=${e(hit.title)}&owner=${e(hit.id)}`
+      return `/crm/owners/directory?q=${e(hit.title)}&owner=${e(hit.id)}`
     case 'units':
-      return `/inventory?unit=${e(hit.title)}`
+      return `/crm/inventory?unit=${e(hit.title)}`
     case 'partners':
-      return `/partners/${e(hit.id)}`
+      return `/crm/marketing/partners/${e(hit.id)}`
     case 'invoices':
-      return `/finance/invoices?q=${e(hit.title)}`
+      return `/crm/finance/invoices?q=${e(hit.title)}`
     default:
       return null
   }

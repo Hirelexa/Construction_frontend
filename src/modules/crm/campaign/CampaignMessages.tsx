@@ -46,7 +46,7 @@ const COLUMNS: readonly Column<OutreachMessage>[] = [
     render: (m) => (
       <span className="flex flex-col">
         {m.leadName ? (
-          <Link to={`/sales/leads/${m.leadId}`} className="hover:text-brand hover:underline">
+          <Link to={`/crm/sales/leads/${m.leadId}`} className="hover:text-brand hover:underline">
             {m.leadName}
           </Link>
         ) : (

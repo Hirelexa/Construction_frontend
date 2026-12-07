@@ -19,10 +19,24 @@ export type AuditEntry = {
 /** The organization's audit log, newest first. Entries are written by the server, never here. */
 export const auditLog = createStore<AuditEntry[]>([])
 
-export async function loadAuditLog(): Promise<void> {
-  const page = await authedFetch<ApiPage<ApiAuditEntry>>('/admin/audit-log?limit=100')
-  auditLog.set(
-    page.items.map((e) => ({
+export async function loadAuditLog({
+  limit,
+  offset,
+  category,
+  query,
+}: {
+  limit: number
+  offset: number
+  category?: AuditCategory
+  query?: string
+}): Promise<{ total: number; entries: AuditEntry[] }> {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+  if (category) params.set('category', category)
+  if (query) params.set('q', query)
+  const page = await authedFetch<ApiPage<ApiAuditEntry>>(`/admin/audit-log?${params}`)
+  return {
+    total: page.total,
+    entries: page.items.map((e) => ({
       id: e.id,
       at: toLocalMinute(e.created_at),
       actor: e.actor_label,
@@ -31,5 +45,21 @@ export async function loadAuditLog(): Promise<void> {
       detail: e.detail,
       ip: e.ip ?? '',
     })),
-  )
+  }
+}
+
+export async function exportAuditLog({
+  category,
+  query,
+}: {
+  category?: AuditCategory
+  query?: string
+}): Promise<Blob> {
+  const params = new URLSearchParams()
+  if (category) params.set('category', category)
+  if (query) params.set('q', query)
+  const suffix = params.toString()
+  return authedFetch<Blob>(`/admin/audit-log/export${suffix ? `?${suffix}` : ''}`, {
+    responseAs: 'blob',
+  })
 }

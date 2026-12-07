@@ -47,9 +47,7 @@ export default function AudienceFilterBar({
         value={SOURCE_OPTIONS.find((o) => o.id === sourceKind)?.label ?? 'All channels'}
         options={SOURCE_OPTIONS.map((o) => o.label)}
         onChange={(e) =>
-          onSourceKindChange(
-            SOURCE_OPTIONS.find((o) => o.label === e.target.value)?.id ?? '',
-          )
+          onSourceKindChange(SOURCE_OPTIONS.find((o) => o.label === e.target.value)?.id ?? '')
         }
         className="w-[175px]"
       />

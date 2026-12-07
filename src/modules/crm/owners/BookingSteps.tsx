@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { Search } from 'lucide-react'
-import { Badge, Button, FormField, Input, Textarea } from '@shared/components'
+import { Image as ImageIcon, Search } from 'lucide-react'
+import { Badge, Button, FileDrop, FormField, Input, Textarea } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import { inr, towerLabel } from '@shared/utils/format'
 import type { BookableUnit, BookingTerms, LeadPick, PossibleMatch, ProjectPick } from './api'
@@ -225,11 +225,20 @@ type ApplicantFieldsProps = {
   applicant: Applicant
   /** Prefix of this applicant's keys in the errors, for example `a0.`. */
   prefix: string
+  /** The first applicant must give a mobile; the second needs only a mobile or an email. */
+  primary: boolean
   errors: Errors
   onChange: (change: Partial<Applicant>) => void
 }
 
-function ApplicantFields({ title, applicant: a, prefix, errors, onChange }: ApplicantFieldsProps) {
+function ApplicantFields({
+  title,
+  applicant: a,
+  prefix,
+  primary,
+  errors,
+  onChange,
+}: ApplicantFieldsProps) {
   const err = (key: string) => errors[`${prefix}${key}`]
   return (
     <section aria-label={title} className="flex flex-col gap-4">
@@ -254,7 +263,7 @@ function ApplicantFields({ title, applicant: a, prefix, errors, onChange }: Appl
           options={opts(SALUTATIONS, '—')}
           onChange={(salutation) => onChange({ salutation })}
         />
-        <FormField label="Full name" error={err('fullName')}>
+        <FormField label="Full name" required error={err('fullName')}>
           <Input
             value={a.fullName}
             maxLength={100}
@@ -267,7 +276,16 @@ function ApplicantFields({ title, applicant: a, prefix, errors, onChange }: Appl
           <Input type="date" value={a.dob} onChange={(e) => onChange({ dob: e.target.value })} />
         </FormField>
         <FormField label="Age">
-          <Input value={ageOf(a.dob)} readOnly tabIndex={-1} aria-readonly />
+          {/* Worked out from the date of birth, which is what is saved; it is not typed in. */}
+          <Input
+            value={ageOf(a.dob)}
+            readOnly
+            tabIndex={-1}
+            aria-readonly
+            placeholder="From date of birth"
+            title="Filled in from the date of birth"
+            className="cursor-default bg-canvas hover:border-line-input focus:border-line-input focus:ring-0"
+          />
         </FormField>
         <SelectField
           label="Relation"
@@ -308,7 +326,7 @@ function ApplicantFields({ title, applicant: a, prefix, errors, onChange }: Appl
             onChange={(e) => onChange({ aadhaar: e.target.value.replace(/\D/g, '') })}
           />
         </FormField>
-        <FormField label="Mobile" error={err('mobile')}>
+        <FormField label="Mobile" required={primary} error={err('mobile')}>
           <Input
             inputMode="tel"
             value={a.mobile}
@@ -384,21 +402,25 @@ function PhotoField({
   const tooBig = photo !== null && photo.size > PHOTO_MAX
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-label text-foreground-ink">Photo</span>
+      <span className="text-label text-foreground-ink">KYC photo</span>
       {photo ? (
-        <div className="flex flex-wrap items-center gap-3 text-body text-foreground-ink">
-          <span className="truncate">{photo.name}</span>
+        <div className="flex items-center gap-3 rounded-card border border-line-input bg-surface px-3 py-2 text-body text-foreground-ink">
+          <ImageIcon size={18} className="shrink-0 text-brand" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate" title={photo.name}>
+            {photo.name}
+          </span>
           <Button className="h-[28px] px-3" onClick={() => onChange(null)}>
             Remove
           </Button>
         </div>
       ) : (
-        <input
-          type="file"
-          aria-label="Applicant photo"
+        <FileDrop
           accept={PHOTO_TYPES}
-          className="text-body text-foreground-body"
-          onChange={(e) => onChange(e.target.files?.[0] ?? null)}
+          multiple={false}
+          label="Upload the applicant's photo"
+          hint="Click to choose a file, or drag it here"
+          className="py-4"
+          onFiles={([file]) => onChange(file ?? null)}
         />
       )}
       <span className={cn('text-caption', tooBig ? 'text-danger' : 'text-foreground-muted')}>
@@ -503,6 +525,7 @@ export function ApplicantsStep({
         title="Applicant 01"
         applicant={form.applicants[0]}
         prefix="a0."
+        primary
         errors={errors}
         onChange={(c) => onApplicant(0, c)}
       />
@@ -514,6 +537,7 @@ export function ApplicantsStep({
           title="Applicant 02"
           applicant={form.applicants[1]}
           prefix="a1."
+          primary={false}
           errors={errors}
           onChange={(c) => onApplicant(1, c)}
         />
@@ -868,10 +892,14 @@ export function ReviewStep({
         <input
           type="checkbox"
           className="h-4 w-4 accent-brand"
+          aria-required="true"
           checked={form.accepted}
           onChange={(e) => patch({ accepted: e.target.checked })}
         />
-        The customer has read and accepted the terms &amp; conditions.
+        <span>
+          The customer has read and accepted the terms &amp; conditions.
+          <span className="text-danger"> *</span>
+        </span>
       </label>
       {errors.accepted && <p className="-mt-2 text-caption text-danger">{errors.accepted}</p>}
       <fieldset className="flex flex-col gap-2">

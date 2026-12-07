@@ -1,18 +1,19 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { useAuthStatus } from '@shared/auth/session'
+import { resolveLandingPath } from '@shared/auth/access'
+import { useAuthStatus, useSession } from '@shared/auth/session'
 import AppLoading from '@shared/layout/AppLoading'
 import BrandMark, { PRODUCT_NAME } from '@shared/layout/BrandMark'
 import SignInForm from './SignInForm'
 import WelcomePanel from './WelcomePanel'
 
 /** Only follow in-app paths, never another site. */
-function safeRedirect(from: unknown): string {
+function safeRedirect(from: unknown): string | undefined {
   const ok =
     typeof from === 'string' &&
     from.startsWith('/') &&
     !from.startsWith('//') &&
     !from.startsWith('/sign-in')
-  return ok ? from : '/dashboard'
+  return ok ? from : undefined
 }
 
 /**
@@ -22,6 +23,7 @@ function safeRedirect(from: unknown): string {
 export default function SignInPage() {
   const status = useAuthStatus()
   const location = useLocation()
+  const user = useSession()
 
   // Still finding out whether a refresh cookie is good: do not flash the form at a signed-in user.
   if (status === 'loading') return <AppLoading />
@@ -29,7 +31,13 @@ export default function SignInPage() {
   // Signed in (including right after a successful submit): go where the visitor was heading.
   if (status === 'signed-in') {
     return (
-      <Navigate to={safeRedirect((location.state as { from?: unknown } | null)?.from)} replace />
+      <Navigate
+        to={resolveLandingPath(
+          user,
+          safeRedirect((location.state as { from?: unknown } | null)?.from),
+        )}
+        replace
+      />
     )
   }
 

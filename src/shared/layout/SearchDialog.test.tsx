@@ -290,7 +290,7 @@ describe('SearchDialog: keyboard and mouse', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(where()).toBe('/sales/leads/l1')
+    expect(where()).toBe('/crm/sales/leads/l1')
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(input.value).toBe('')
   })
@@ -298,7 +298,7 @@ describe('SearchDialog: keyboard and mouse', () => {
   it('opens the first row on Enter when the arrows were not used', async () => {
     const { input } = await withResults()
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(where()).toBe('/sales/leads')
+    expect(where()).toBe('/crm/sales/leads')
   })
 
   it('opens the first page on Enter even before the server has answered', () => {
@@ -306,7 +306,7 @@ describe('SearchDialog: keyboard and mouse', () => {
     const { type, input } = setup()
     type('owners')
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(where()).toBe('/bookings/owners')
+    expect(where()).toBe('/crm/bookings/owners')
   })
 
   it('does nothing on Enter when there is nothing to open', async () => {
@@ -336,7 +336,7 @@ describe('SearchDialog: keyboard and mouse', () => {
     fireEvent.mouseMove(buyer)
     expect(selected()).toEqual([buyer])
     fireEvent.click(buyer)
-    expect(where()).toBe('/owners/directory?q=Asha%20Rao&owner=c1')
+    expect(where()).toBe('/crm/owners/directory?q=Asha%20Rao&owner=c1')
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(input.value).toBe('')
   })
@@ -347,14 +347,26 @@ describe('SearchDialog: keyboard and mouse', () => {
     type('a-09')
     await wait(250)
     fireEvent.click(opt('A-0904'))
-    expect(where()).toBe('/inventory?unit=A-0904')
+    expect(where()).toBe('/crm/inventory?unit=A-0904')
   })
 
   it('opens a page shortcut on click', () => {
     stubFetch(() => answer([]))
     setup()
-    fireEvent.click(opt('Partners · Commission rules'))
-    expect(where()).toBe('/partners/commission-rules')
+    fireEvent.click(opt('Marketing · Partner commission rules'))
+    expect(where()).toBe('/crm/marketing/partners/commission-rules')
+  })
+
+  it('finds all CRM sub-module shortcuts by query', () => {
+    stubFetch(() => answer([]))
+    const { type } = setup()
+    type('Communication')
+    expect(options().map((o) => o.textContent)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Bookings · Communication'),
+        expect.stringContaining('Owners · Communication'),
+      ]),
+    )
   })
 })
 
@@ -498,7 +510,7 @@ describe('SearchDialog in the app', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search or jump to' }))
     expect(screen.getByLabelText('Search')).toBeInTheDocument()
     fireEvent.click(opt('Marketing'))
-    expect(window.location.pathname).toBe('/marketing')
+    expect(window.location.pathname).toBe('/crm/marketing')
     expect(screen.queryByRole('dialog', { name: 'Search or jump to' })).not.toBeInTheDocument()
   })
 })

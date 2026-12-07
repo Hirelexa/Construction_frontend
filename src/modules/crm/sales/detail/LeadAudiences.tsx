@@ -40,7 +40,7 @@ export function AudiencesPanel({ projectId, leadId }: { projectId: string; leadI
           <Group label="Lists" empty="In no list.">
             {a.lists.map((l) => (
               <li key={l.id}>
-                <Link to={`/campaign/lists/${l.id}`} className={linkClass}>
+                <Link to={`/crm/campaign/lists/${l.id}`} className={linkClass}>
                   {l.name}
                 </Link>
               </li>
@@ -53,7 +53,7 @@ export function AudiencesPanel({ projectId, leadId }: { projectId: string; leadI
           >
             {a.segments.map((s) => (
               <li key={s.id}>
-                <Link to={`/campaign/segments/${s.id}`} className={linkClass}>
+                <Link to={`/crm/campaign/segments/${s.id}`} className={linkClass}>
                   {s.name}
                 </Link>
               </li>
@@ -62,7 +62,7 @@ export function AudiencesPanel({ projectId, leadId }: { projectId: string; leadI
           <Group label="Campaigns" empty="In no campaign.">
             {a.campaigns.map((c) => (
               <li key={c.id} className="flex items-center gap-2">
-                <Link to={`/campaign/campaigns/${c.id}`} className={linkClass}>
+                <Link to={`/crm/campaign/campaigns/${c.id}`} className={linkClass}>
                   {c.name}
                 </Link>
                 <Badge tone="neutral">{statusLabel(c.status)}</Badge>

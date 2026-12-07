@@ -9,16 +9,16 @@ import { linkFor, tagFor } from './searchLinks'
 const hit = { id: 'a1b2', title: 'Asha Rao' }
 
 const CASES: [kind: string, hit: { id: string; title: string }, path: string, search: string][] = [
-  ['leads', hit, '/sales/leads/a1b2', ''],
-  ['opportunities', hit, '/sales/opportunities/a1b2', ''],
-  ['bookings', hit, '/sales/bookings/a1b2', ''],
-  ['buyers', hit, '/owners/directory', '?q=Asha%20Rao&owner=a1b2'],
-  ['units', { id: 'u-uuid', title: 'A-0904' }, '/inventory', '?unit=A-0904'],
-  ['partners', hit, '/partners/a1b2', ''],
+  ['leads', hit, '/crm/sales/leads/a1b2', ''],
+  ['opportunities', hit, '/crm/sales/opportunities/a1b2', ''],
+  ['bookings', hit, '/crm/sales/bookings/a1b2', ''],
+  ['buyers', hit, '/crm/owners/directory', '?q=Asha%20Rao&owner=a1b2'],
+  ['units', { id: 'u-uuid', title: 'A-0904' }, '/crm/inventory', '?unit=A-0904'],
+  ['partners', hit, '/crm/marketing/partners/a1b2', ''],
   [
     'invoices',
     { id: 'i1', title: 'INV/2026-27/0001' },
-    '/finance/invoices',
+    '/crm/finance/invoices',
     '?q=INV%2F2026-27%2F0001',
   ],
 ]
@@ -30,9 +30,9 @@ describe('linkFor', () => {
 
   it('encodes ids and titles, so odd characters cannot change the route', () => {
     expect(linkFor('buyers', { id: 'x&y', title: 'A&B #1' })).toBe(
-      '/owners/directory?q=A%26B%20%231&owner=x%26y',
+      '/crm/owners/directory?q=A%26B%20%231&owner=x%26y',
     )
-    expect(linkFor('leads', { id: 'a/b', title: 't' })).toBe('/sales/leads/a%2Fb')
+    expect(linkFor('leads', { id: 'a/b', title: 't' })).toBe('/crm/sales/leads/a%2Fb')
   })
 
   it('has no link for a kind it does not know', () => {

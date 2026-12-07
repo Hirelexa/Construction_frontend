@@ -405,7 +405,7 @@ describe('Messages', () => {
     expect(within(table).getByText('WhatsApp')).toBeInTheDocument()
     expect(within(section).getByRole('link', { name: 'Asha Rao' })).toHaveAttribute(
       'href',
-      '/sales/leads/lead-m1',
+      '/crm/sales/leads/lead-m1',
     )
     expect(within(section).getByText('Not your lead')).toBeInTheDocument()
     expect(within(section).getByText('no consent')).toBeInTheDocument()

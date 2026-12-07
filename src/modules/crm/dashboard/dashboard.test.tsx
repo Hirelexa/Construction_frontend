@@ -500,7 +500,7 @@ describe('Dashboard lead analytics', () => {
     expect(analytics.getByRole('img', { name: /2 weeks, 100 leads in all/ })).toBeInTheDocument()
     expect(analytics.getByRole('link', { name: 'Full analytics' })).toHaveAttribute(
       'href',
-      '/campaign/analytics',
+      '/crm/campaign/analytics',
     )
   })
 
@@ -628,15 +628,15 @@ describe('Dashboard on live data: cash, agenda and collections', () => {
     const also = within(screen.getByText('Also needs attention').parentElement as HTMLElement)
     expect(also.getByRole('link', { name: /1 invoices past due/ })).toHaveAttribute(
       'href',
-      '/finance/invoices',
+      '/crm/finance/invoices',
     )
     expect(also.getByRole('link', { name: /3 bank entries to reconcile/ })).toHaveAttribute(
       'href',
-      '/finance/reconciliation',
+      '/crm/finance/reconciliation',
     )
     expect(also.getByRole('link', { name: /5 units on hold/ })).toHaveAttribute(
       'href',
-      '/inventory',
+      '/crm/inventory',
     )
   })
 })
@@ -675,7 +675,7 @@ describe('Dashboard on live data: lead conversion', () => {
           .map((a) => a.textContent),
       ).toEqual(names)
       // Still on the dashboard: nothing was navigated to, and the rest of the page is there.
-      expect(window.location.pathname).toBe('/dashboard')
+      expect(window.location.pathname).toBe('/crm/dashboard')
       expect(screen.queryByRole('region', { name: 'Inventory position' })).not.toBeInTheDocument()
     },
   )
@@ -687,9 +687,9 @@ describe('Dashboard on live data: lead conversion', () => {
     const top = within(screen.getByText(/^Top sources ·/).parentElement as HTMLElement)
     const links = top.getAllByRole('link')
     expect(links.map((a) => a.textContent)).toEqual(['Google Ads', 'Hoardings', 'Channel partners'])
-    expect(links[0]).toHaveAttribute('href', '/marketing/channels/g1')
-    expect(links[1]).toHaveAttribute('href', '/marketing/channels/h1')
-    expect(links[2]).toHaveAttribute('href', '/marketing/channels/p1')
+    expect(links[0]).toHaveAttribute('href', '/crm/marketing/channels/g1')
+    expect(links[1]).toHaveAttribute('href', '/crm/marketing/channels/h1')
+    expect(links[2]).toHaveAttribute('href', '/crm/marketing/channels/p1')
     expect(top.getByText('40 enquiries · 10 site visits')).toBeInTheDocument()
   })
 
@@ -715,7 +715,7 @@ describe('Dashboard on live data: reminders and permissions', () => {
       invoice_ids: ['i1'],
     })
     expect(await screen.findByText('Reminder logged for Asha Rao')).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/dashboard')
+    expect(window.location.pathname).toBe('/crm/dashboard')
   })
 
   it('shows the server message when a reminder is refused', async () => {
@@ -812,51 +812,51 @@ describe('Dashboard on live data: reminders and permissions', () => {
 
 // Every page a dashboard link can open. Each is a route that really exists (checked below).
 const KNOWN_ROUTES = [
-  '/marketing',
-  '/inventory',
-  '/finance/invoices',
-  '/finance/cash-flow',
-  '/finance/reconciliation',
-  '/sales/leads',
-  '/campaign/analytics',
+  '/crm/marketing',
+  '/crm/inventory',
+  '/crm/finance/invoices',
+  '/crm/finance/cash-flow',
+  '/crm/finance/reconciliation',
+  '/crm/sales/leads',
+  '/crm/campaign/analytics',
 ]
 
 describe('Dashboard links open real pages', () => {
   it('has a link to each page from its card', async () => {
     mockApi(routes())
-    renderAt('/dashboard')
+    renderAt('/crm/dashboard')
     await loaded()
     const hrefs = (name: string) =>
       screen.getAllByRole('link', { name }).map((link) => link.getAttribute('href'))
-    expect(hrefs('Open inventory')).toEqual(['/inventory'])
-    expect(hrefs('Open cash flow')).toEqual(['/finance/cash-flow'])
-    expect(hrefs('All invoices')).toEqual(['/finance/invoices'])
-    expect(hrefs('Full analytics')).toEqual(['/campaign/analytics'])
+    expect(hrefs('Open inventory')).toEqual(['/crm/inventory'])
+    expect(hrefs('Open cash flow')).toEqual(['/crm/finance/cash-flow'])
+    expect(hrefs('All invoices')).toEqual(['/crm/finance/invoices'])
+    expect(hrefs('Full analytics')).toEqual(['/crm/campaign/analytics'])
   })
 
   it('links each agenda row to the page it is about', async () => {
     mockApi(routes())
-    renderAt('/dashboard')
+    renderAt('/crm/dashboard')
     const coming = within(await screen.findByLabelText('Coming up'))
     expect(coming.getAllByRole('link', { name: 'Site visit' })[0]).toHaveAttribute(
       'href',
-      '/sales/leads',
+      '/crm/sales/leads',
     )
     expect(coming.getByRole('link', { name: 'Payment follow-up' })).toHaveAttribute(
       'href',
-      '/finance/invoices',
+      '/crm/finance/invoices',
     )
     fireEvent.click(coming.getByRole('link', { name: 'Reconcile escrow' }))
-    await waitFor(() => expect(window.location.pathname).toBe('/finance/reconciliation'))
+    await waitFor(() => expect(window.location.pathname).toBe('/crm/finance/reconciliation'))
   })
 
   it.each([
-    ['Open inventory', '/inventory'],
-    ['Open cash flow', '/finance/cash-flow'],
-    ['All invoices', '/finance/invoices'],
+    ['Open inventory', '/crm/inventory'],
+    ['Open cash flow', '/crm/finance/cash-flow'],
+    ['All invoices', '/crm/finance/invoices'],
   ])('clicking %s goes to %s without a reload', async (name, href) => {
     mockApi(routes())
-    renderAt('/dashboard')
+    renderAt('/crm/dashboard')
     await loaded()
     fireEvent.click(screen.getAllByRole('link', { name })[0])
     await waitFor(() => expect(window.location.pathname).toBe(href))
@@ -865,7 +865,7 @@ describe('Dashboard links open real pages', () => {
 
   it('only links to pages that exist in the app', async () => {
     mockApi(routes())
-    renderAt('/dashboard')
+    renderAt('/crm/dashboard')
     await loaded()
     const main = document.querySelector('main') as HTMLElement
     const paths = [...main.querySelectorAll('a[href]')]
@@ -873,7 +873,7 @@ describe('Dashboard links open real pages', () => {
       .filter((href) => href.startsWith('/'))
     expect(paths.length).toBeGreaterThan(5)
     for (const path of paths) {
-      const ok = KNOWN_ROUTES.includes(path) || /^\/marketing\/channels\/[\w-]+$/.test(path)
+      const ok = KNOWN_ROUTES.includes(path) || /^\/crm\/marketing\/channels\/[\w-]+$/.test(path)
       expect(ok, `${path} is not a known page`).toBe(true)
     }
   })

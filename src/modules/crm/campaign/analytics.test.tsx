@@ -173,7 +173,7 @@ describe('Campaign analytics', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Analytics' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Analytics' })).toHaveAttribute(
       'href',
-      '/campaign/analytics',
+      '/crm/campaign/analytics',
     )
     const tiles = await screen.findByRole('region', { name: 'Key figures' })
     const tile = (label: string) => within(tiles).getByText(label).parentElement as HTMLElement
@@ -260,11 +260,11 @@ describe('Campaign analytics', () => {
     const table = await screen.findByRole('region', { name: 'Campaigns' })
     expect(await within(table).findByRole('link', { name: 'Diwali ads' })).toHaveAttribute(
       'href',
-      '/campaign/campaigns/c1',
+      '/crm/campaign/campaigns/c1',
     )
     expect(within(table).getByRole('link', { name: 'Weekend visit' })).toHaveAttribute(
       'href',
-      '/campaign/campaigns/c2',
+      '/crm/campaign/campaigns/c2',
     )
     expect(within(table).getByText('Not started')).toBeInTheDocument()
     expect(within(table).getByText('₹60,000')).toBeInTheDocument()

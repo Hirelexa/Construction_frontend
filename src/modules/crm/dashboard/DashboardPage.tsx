@@ -64,12 +64,12 @@ const NO_FUNNEL: FunnelCounts = { leads: 0, visits: 0, bookings: 0 }
 
 /** Where each "go to" link opens. Every path is a route registered in src/app/App.tsx. */
 const GO = {
-  marketing: '/marketing',
-  inventory: '/inventory',
-  invoices: '/finance/invoices',
-  cashFlow: '/finance/cash-flow',
-  sales: '/sales/leads',
-  reconciliation: '/finance/reconciliation',
+  marketing: '/crm/marketing',
+  inventory: '/crm/inventory',
+  invoices: '/crm/finance/invoices',
+  cashFlow: '/crm/finance/cash-flow',
+  sales: '/crm/sales/leads',
+  reconciliation: '/crm/finance/reconciliation',
 }
 
 const greeting = () => {
@@ -220,7 +220,7 @@ function LeadAnalytics({ projectId }: { projectId: string }) {
         title="Lead performance"
         description="Quality, response speed and bookings · last 90 days vs previous 90 days"
         icon={TrendingUp}
-        action={<PageLink to="/campaign/analytics">Full analytics</PageLink>}
+        action={<PageLink to="/crm/campaign/analytics">Full analytics</PageLink>}
       />
       {overview.error ? (
         <p role="alert" className="mt-4 text-body text-danger">
@@ -491,7 +491,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
               title="Lead performance"
               description="Quality, response speed and bookings · last 90 days vs previous 90 days"
               icon={TrendingUp}
-              action={<PageLink to="/campaign/analytics">Full analytics</PageLink>}
+              action={<PageLink to="/crm/campaign/analytics">Full analytics</PageLink>}
             />
             <NotAvailable>Marketing analytics are not available to your role.</NotAvailable>
           </Card>

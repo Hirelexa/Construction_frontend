@@ -192,7 +192,8 @@ function FormSection({
         )}
       </dl>
 
-      <fieldset className="flex flex-col gap-2">
+      {/* Each tick is saved at once, so it is not an unsaved edit of the drawer. */}
+      <fieldset data-saves-itself className="flex flex-col gap-2">
         <legend className="mb-1 text-label text-foreground-ink">Signatures</legend>
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {boxes.map((s) => {

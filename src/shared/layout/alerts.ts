@@ -32,21 +32,21 @@ export function useAlerts(projectId: string): Alert[] {
         items.push({
           title: `${due.value} ${due.value === 1 ? 'lead needs' : 'leads need'} a follow-up`,
           hint: 'Open Leads',
-          to: '/sales/leads',
+          to: '/crm/sales/leads',
         })
       }
       if (unassigned.status === 'fulfilled' && unassigned.value > 0) {
         items.push({
           title: `${unassigned.value} ${unassigned.value === 1 ? 'lead has' : 'leads have'} no owner`,
           hint: 'Open Leads',
-          to: '/sales/leads',
+          to: '/crm/sales/leads',
         })
       }
       if (open.status === 'fulfilled' && open.value > 0) {
         items.push({
           title: `${open.value} open ${open.value === 1 ? 'opportunity' : 'opportunities'}`,
           hint: 'Open Opportunities',
-          to: '/sales/opportunities',
+          to: '/crm/sales/opportunities',
         })
       }
       setAlerts({ projectId, items })

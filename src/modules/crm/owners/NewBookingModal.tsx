@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCan } from '@shared/auth/useCan'
 import { Button, Modal, useToast } from '@shared/components'
@@ -49,6 +49,8 @@ type Props = {
   projectId: string
   /** Called with the new booking's id once it is saved. */
   onCreated: (bookingId: string) => void
+  /** Start on this unit, as when "Book this flat" is pressed on the inventory page. */
+  startUnit?: { id: string; number: string }
 }
 
 /**
@@ -56,9 +58,9 @@ type Props = {
  * deposits and its receipt together, and the server works out every total: the cost sheet here is
  * only a preview. An unfinished form is the person's draft on the server, which holds the unit.
  */
-export default function NewBookingModal({ open, onClose, projectId, onCreated }: Props) {
+export default function NewBookingModal({ open, ...rest }: Props) {
   if (!open) return null
-  return <Draft projectId={projectId} onClose={onClose} onCreated={onCreated} />
+  return <Draft {...rest} />
 }
 
 const newKey = () => crypto.randomUUID().replace(/-/g, '')
@@ -98,7 +100,7 @@ async function uploadPhotos(form: BookingForm, bookingId: string): Promise<numbe
 const bookingLabel = (n: string | number) => (/^\d+$/.test(String(n)) ? `#${n}` : String(n))
 
 /** Looks for the person's saved draft before the form opens, so a draft is never typed over. */
-function Draft({ projectId, onClose, onCreated }: Omit<Props, 'open'>) {
+function Draft({ projectId, onClose, onCreated, startUnit }: Omit<Props, 'open'>) {
   const draft = useLoad(useCallback(() => getBookingDraft(projectId), [projectId]))
   if (draft.state.status !== 'ready') {
     const failed = draft.state.status === 'error' ? draft.state.message : null
@@ -123,6 +125,7 @@ function Draft({ projectId, onClose, onCreated }: Omit<Props, 'open'>) {
       projectId={projectId}
       onClose={onClose}
       onCreated={onCreated}
+      startUnit={startUnit}
     />
   )
 }
@@ -134,6 +137,7 @@ function Wizard({
   projectId,
   onClose,
   onCreated,
+  startUnit,
 }: Omit<Props, 'open'> & { saved: BookingDraft | null }) {
   const toast = useToast()
   const canEditOwners = useCan(PERM.edit)
@@ -229,8 +233,8 @@ function Wizard({
       ],
     }))
   }
-  const pickUnit = (id: string) => {
-    const u = unitRows.find((r) => r.id === id) ?? null
+  const pickUnit = (id: string) => takeUnit(id, unitRows.find((r) => r.id === id) ?? null)
+  const takeUnit = (id: string, u: BookableUnit | null) => {
     setUnit(u)
     update((f) => ({
       ...f,
@@ -242,6 +246,34 @@ function Wizard({
       builtUp: '',
     }))
   }
+  // The flat chosen on the inventory page. A saved draft for another unit is not typed over: the
+  // person finishes or discards it first, and the flat is filled in once it is discarded.
+  const otherDraft = startUnit !== undefined && saved !== null && saved.unit_id !== startUnit.id
+  const [pendingStart, setPendingStart] = useState(startUnit !== undefined && saved === null)
+  useEffect(() => {
+    if (!pendingStart || !startUnit) return
+    let live = true
+    // Asked by number, so a project with many open flats still finds it.
+    findBookableUnits(form.projectId, startUnit.number, 20)
+      .then((rows) => {
+        if (!live) return
+        setPendingStart(false)
+        const u = rows.find((r) => r.id === startUnit.id)
+        if (u) takeUnit(u.id, u)
+        else setError(`${startUnit.number} is no longer open for booking. Choose another unit.`)
+      })
+      .catch((e: unknown) => {
+        if (!live) return
+        setPendingStart(false)
+        setError(errorText(e))
+      })
+    return () => {
+      live = false
+    }
+    // takeUnit is recreated each render; the start unit is filled in once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingStart, startUnit, form.projectId])
+
   const editApplicant = (index: 0 | 1, change: Partial<Applicant>) =>
     update((f) => {
       const applicants: BookingForm['applicants'] = [f.applicants[0], f.applicants[1]]
@@ -276,6 +308,7 @@ function Wizard({
     setVisited(new Set([0]))
     setStep(0)
     setTried(false)
+    if (startUnit) setPendingStart(true)
     toast('Draft discarded')
   }
 
@@ -338,6 +371,7 @@ function Wizard({
   }
 
   const canNext = !bad('lead')
+  const last = step === STEPS.length - 1
   return (
     <Modal
       open
@@ -355,22 +389,28 @@ function Wizard({
             <ChevronLeft size={14} className="mr-2" /> Back
           </Button>
           <div className="flex flex-wrap items-center gap-2">
-            {step < STEPS.length - 1 && (step > 0 || canNext) && (
-              <Button disabled={busy !== null} onClick={() => go(step + 1)}>
-                Next <ChevronRight size={14} className="ml-2" />
-              </Button>
-            )}
             <Button disabled={busy !== null || !form.unitId} onClick={() => void saveAsDraft()}>
               {busy === 'save' ? 'Saving…' : 'Save draft'}
             </Button>
-            <Button
-              variant="primary"
-              disabled={busy !== null || bad('lead')}
-              onClick={() => void submit()}
-            >
-              <Check size={14} className="mr-2" />
-              {busy === 'submit' ? 'Submitting…' : 'Submit booking'}
-            </Button>
+            {/* Each step moves on with Continue; the booking is submitted only from the last one. */}
+            {last ? (
+              <Button
+                variant="primary"
+                disabled={busy !== null || bad('lead')}
+                onClick={() => void submit()}
+              >
+                <Check size={14} className="mr-2" />
+                {busy === 'submit' ? 'Submitting…' : 'Submit booking'}
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                disabled={busy !== null || (step === 0 && !canNext)}
+                onClick={() => go(step + 1)}
+              >
+                Continue <ChevronRight size={14} className="ml-2" />
+              </Button>
+            )}
           </div>
         </div>
       }
@@ -406,7 +446,11 @@ function Wizard({
               role="status"
               className="flex items-center justify-between gap-3 rounded-control bg-pale px-3 py-2 text-body text-foreground-ink"
             >
-              <span>Continuing your saved draft. PAN and Aadhaar are not kept in drafts.</span>
+              <span>
+                {otherDraft && form.unitId !== startUnit?.id
+                  ? `You have a saved draft for ${unit?.number ?? 'another unit'}. Discard it to book ${startUnit?.number}, or finish it first.`
+                  : 'Continuing your saved draft. PAN and Aadhaar are not kept in drafts.'}
+              </span>
               <Button
                 className="h-[28px] px-3"
                 disabled={busy !== null}

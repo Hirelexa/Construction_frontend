@@ -27,6 +27,8 @@ import {
 import { useAsync } from '@shared/api/useAsync'
 import { listMedia, type Media } from './mediaApi'
 import UnitVisualsSection from './UnitVisualsSection'
+import NewBookingModal from '../owners/NewBookingModal'
+import { PERM } from '../owners/api'
 import { errorMessage } from './useInventory'
 import { planOf, planPath } from './plans/plans'
 
@@ -74,20 +76,22 @@ export default function SelectedFlat({
   settled = true,
 }: Props) {
   const navigate = useNavigate()
-  // Booking a 2 BHK or 3 BHK flat starts from its floor plan page; other flats go straight to
-  // the booking form, as before.
-  const book = () => {
-    const plan = planOf({ name: unit.type })
-    navigate(
-      plan
-        ? planPath(plan, unit.number)
-        : `/sales/bookings?unitId=${unit.id}&unitNumber=${unit.number}`,
-    )
-  }
   const toast = useToast()
   const canOpen = useCan('inventory:open')
   const canHold = useCan('inventory:hold')
   const canCancelBooking = useCan('sales:manage_bookings')
+  const mayBook = useCan(PERM.book)
+  const mayBookAlt = useCan(PERM.bookAlt)
+  const canBook = mayBook || mayBookAlt
+  // The booking form opens here, on this flat; the new booking then opens on the Bookings page.
+  const [booking, setBooking] = useState(false)
+  // Booking a 2 BHK or 3 BHK flat starts from its floor plan page; other flats open the booking
+  // form here.
+  const book = () => {
+    const plan = planOf({ name: unit.type })
+    if (plan) navigate(planPath(plan, unit.number))
+    else setBooking(true)
+  }
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const [cancelProblem, setCancelProblem] = useState<string | null>(null)
@@ -241,15 +245,21 @@ export default function SelectedFlat({
         drawings={drawings}
         parkingLayouts={parkingLayouts}
         otherMedia={otherMedia}
-        onBook={book}
+        onBook={canBook ? book : undefined}
       />
 
       {/* Wraps, so a booked flat's three buttons stay inside the card. */}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
-          disabled={busy || unit.status !== 'open'}
-          title={unit.status === 'open' ? 'Proceed to book this flat' : 'Only open flats can be booked'}
+          disabled={busy || unit.status !== 'open' || !canBook}
+          title={
+            !canBook
+              ? 'You need permission to book units'
+              : unit.status === 'open'
+                ? 'Proceed to book this flat'
+                : 'Only open flats can be booked'
+          }
           onClick={book}
         >
           Book this flat
@@ -282,6 +292,20 @@ export default function SelectedFlat({
           </Button>
         )}
       </div>
+
+      {canBook && (
+        <NewBookingModal
+          open={booking}
+          onClose={() => {
+            setBooking(false)
+            // Closing may have saved a draft, which holds the flat.
+            void reload()
+          }}
+          projectId={projectId}
+          startUnit={{ id: unit.id, number: unit.number }}
+          onCreated={(id) => navigate(`/crm/bookings?booking=${encodeURIComponent(id)}`)}
+        />
+      )}
 
       <Modal
         closeOnBackdrop={false}

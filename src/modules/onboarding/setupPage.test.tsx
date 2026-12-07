@@ -36,10 +36,12 @@ const signInWith = (permissions: string[]) =>
       id: 'u1',
       name: 'Ada Admin',
       email: 'ada@acme.test',
-      roleLabel: 'Administrator',
+      roleLabel: 'Employee',
       organization: 'Acme',
       projects: 'All projects',
       permissions,
+      modules: ['crm'],
+      modulePermissions: { crm: permissions, hrms: [] },
     },
     'admin-token',
     900,
@@ -116,15 +118,15 @@ describe('First-time setup', () => {
 
     expect(await screen.findByText('No towers yet')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Go to the dashboard' }))
-    await waitFor(() => expect(window.location.pathname).toBe('/dashboard'))
+    await waitFor(() => expect(window.location.pathname).toBe('/crm/dashboard'))
   })
 
-  it('tells everyone else that the administrator has not set up a project yet', async () => {
+  it('tells everyone else that they are not a member of any project yet', async () => {
     signInWith(['inventory:view'])
     backend()
     renderAt('/dashboard')
     expect(
-      await screen.findByText(/Your administrator hasn.t set up a project yet/),
+      await screen.findByText(/You are not a member of any project in this organization yet/),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Create project' })).not.toBeInTheDocument()
   })

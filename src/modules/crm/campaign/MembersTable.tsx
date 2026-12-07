@@ -34,7 +34,7 @@ const COLUMNS: readonly Column<MemberRow>[] = [
     width: 200,
     render: (r) => (
       <span className="flex flex-col">
-        <Link to={`/sales/leads/${r.id}`} className="hover:text-brand hover:underline">
+        <Link to={`/crm/sales/leads/${r.id}`} className="hover:text-brand hover:underline">
           {r.name}
         </Link>
         <span className="text-caption font-normal text-foreground-muted">{r.number}</span>
@@ -194,7 +194,7 @@ export default function MembersTable({
               toast(errorMessage(e))
             }
             setSavingList(false)
-            navigate(`/campaign/lists/${created.id}`)
+            navigate(`/crm/campaign/lists/${created.id}`)
           }}
         />
       )}
