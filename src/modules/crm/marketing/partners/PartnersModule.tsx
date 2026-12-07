@@ -3,18 +3,22 @@ import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { useCan } from '@shared/auth/useCan'
 import { EmptyState } from '@shared/components'
 import { cn } from '@shared/utils/cn'
+import MarketingTabs from '../MarketingTabs'
 import CommissionRulesPage from './CommissionRulesPage'
 import PartnerDetailPage from './PartnerDetailPage'
 import PartnerListPage from './PartnerListPage'
 import PartnersReportPage from './PartnersReportPage'
 
 const SECTIONS = [
-  ['Partner list', '/crm/partners', true],
-  ['Commission rules', '/crm/partners/commission-rules', false],
-  ['Reports', '/crm/partners/reports', false],
+  ['Partner list', '/crm/marketing/partners', true],
+  ['Commission rules', '/crm/marketing/partners/commission-rules', false],
+  ['Reports', '/crm/marketing/partners/reports', false],
 ] as const
 
-/** Partners routes, mounted at /partners/* by the app. Partners belong to the organization. */
+/**
+ * Channel partners, the third group of Marketing: mounted at /crm/marketing/partners/* by the app.
+ * Partners belong to the organization, not to the selected project.
+ */
 export default function PartnersModule() {
   if (!useCan('partners:view')) {
     return (
@@ -27,6 +31,7 @@ export default function PartnersModule() {
   }
   return (
     <div className="flex flex-col gap-4">
+      <MarketingTabs />
       <nav
         aria-label="Partners sections"
         className="inline-flex w-fit gap-1 rounded-full border border-line bg-surface p-[3px]"
@@ -52,7 +57,7 @@ export default function PartnersModule() {
         <Route path="commission-rules" element={<CommissionRulesPage />} />
         <Route path="reports" element={<PartnersReportPage />} />
         <Route path=":partnerId" element={<PartnerDetailPage />} />
-        <Route path="*" element={<Navigate to="/crm/partners" replace />} />
+        <Route path="*" element={<Navigate to="/crm/marketing/partners" replace />} />
       </Routes>
     </div>
   )

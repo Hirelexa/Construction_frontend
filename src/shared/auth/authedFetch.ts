@@ -1,4 +1,5 @@
 import { ApiError, apiFetch, type RequestOptions } from '../api/client'
+import { reloadAccess } from './access'
 import { getAccessToken, refreshSession } from './session'
 
 type Options = Omit<RequestOptions, 'token'>
@@ -16,6 +17,11 @@ export async function authedFetch<T>(path: string, options: Options = {}): Promi
       error instanceof ApiError && error.status === 401 && error.code === 'invalid_token'
     if (expired && (await refreshSession())) {
       return apiFetch<T>(path, { ...options, token: getAccessToken() })
+    }
+    // A 403 can mean the person's access to a module or project was just taken away. Check what
+    // they can still open, so the screens follow; the caller still gets the error to show.
+    if (error instanceof ApiError && error.status === 403 && path !== '/auth/me') {
+      void reloadAccess()
     }
     throw error
   }

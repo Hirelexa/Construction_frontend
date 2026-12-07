@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Building2, KeyRound, ListChecks, Plus, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { Button, Card, Text, useToast } from '@shared/components'
+import { isModuleEnabled } from '@shared/auth/access'
+import { hasPermission } from '@shared/auth/useCan'
 import { hrmsItems, railItems } from '@shared/layout/navigation'
 import { setProject } from '@shared/project/project'
 import {
@@ -112,12 +114,16 @@ export default function OverviewPage() {
     // only offered a page it would see there. Attendance is open to anyone who is signed in.
     const pageSets = [
       { module: 'CRM', open: crmEnabled, items: railItems },
-      { module: 'HRMS', open: Boolean(session), items: hrmsItems },
+      {
+        module: 'HRMS',
+        open: Boolean(session) && isModuleEnabled(session, 'hrms'),
+        items: hrmsItems,
+      },
     ]
     for (const { module, open, items: navItems } of pageSets) {
       if (!open) continue
       for (const nav of navItems) {
-        if (nav.permission && !perms.includes(nav.permission)) continue
+        if (nav.permission && !hasPermission(session, nav.permission)) continue
         const info = PAGE_INFO[nav.id]
         items.push({
           id: `page:${nav.id}`,
@@ -165,7 +171,7 @@ export default function OverviewPage() {
       })
     }
     return items
-  }, [modules, projects, tools, crmEnabled, canAdmin, perms, session, navigate, toast])
+  }, [modules, projects, tools, crmEnabled, canAdmin, session, navigate, toast])
 
   const kpis = useMemo(
     () =>
@@ -313,6 +319,7 @@ export default function OverviewPage() {
       {(loading || live.projects) && (
         <Section
           title="Workspace projects"
+          className="mt-4"
           description={
             live.projects ? `${projects.length} active, planning or completed` : undefined
           }
@@ -352,7 +359,7 @@ export default function OverviewPage() {
         </Section>
       )}
       {live.loaded && !live.projects && (
-        <Section title="Workspace projects">
+        <Section title="Workspace projects" className="mt-4">
           <Card>
             <Text variant="body" tone="danger">
               Projects could not be loaded. Refresh the page to try again.

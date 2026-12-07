@@ -4,7 +4,9 @@ import {
   ClipboardList,
   FolderKanban,
   KeyRound,
+  Layers,
   Palette,
+  UsersRound,
   Settings2,
   Users,
 } from 'lucide-react'
@@ -14,6 +16,8 @@ import { ToastProvider } from '@shared/components'
 import CompanyMark from '@shared/branding/CompanyMark'
 import UserMenu from '@shared/layout/UserMenu'
 import { cn } from '@shared/utils/cn'
+import ModuleAccessPage from './access/ModuleAccessPage'
+import ProjectMembersPage from './access/ProjectMembersPage'
 import AppearancePage from './AppearancePage'
 import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
@@ -39,6 +43,8 @@ const NAV = [
     ['roles:manage', 'sales:sources', 'marketing:connect'],
   ],
   ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
+  ['Module access', '/admin/module-access', Layers, ['users:manage', 'users:invite']],
+  ['Project members', '/admin/project-members', UsersRound, ['users:manage', 'users:invite']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
   // A personal preference for this device: anyone who can open Settings can choose a theme.
   [
@@ -139,6 +145,12 @@ export default function AdminModule() {
                 )}
                 {sections.some(([, to]) => to.endsWith('users')) && (
                   <Route path="users" element={<UsersPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('module-access')) && (
+                  <Route path="module-access" element={<ModuleAccessPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('project-members')) && (
+                  <Route path="project-members" element={<ProjectMembersPage />} />
                 )}
                 {sections.some(([, to]) => to.endsWith('audit-log')) && (
                   <Route path="audit-log" element={<AuditLogPage />} />

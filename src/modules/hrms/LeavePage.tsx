@@ -22,6 +22,7 @@ import {
 import { fmtDayYear } from '@shared/utils/format'
 import {
   createLeavePolicy,
+  createMyLeaveRequest,
   createLeaveRequest,
   listLeavePolicies,
   listLeaveRequests,
@@ -142,15 +143,22 @@ export default function LeavePage() {
   const submitRequest = async () => {
     setBusy(true)
     try {
-      await createLeaveRequest({
+      const request = {
         policy_id: rPolicy,
-        employee_code: rEmpCode,
-        employee_name: rEmpName,
         start_date: rFrom,
         end_date: rTo,
         days_count: rDays.trim() || undefined,
         reason: rReason || null,
-      })
+      }
+      if (canManage) {
+        await createLeaveRequest({
+          ...request,
+          employee_code: rEmpCode,
+          employee_name: rEmpName,
+        })
+      } else {
+        await createMyLeaveRequest(request)
+      }
       toast('Leave request submitted')
       setReqModal(false)
       setREmpCode('')
@@ -180,7 +188,12 @@ export default function LeavePage() {
       <PageHeader
         eyebrow="HRMS · Leave"
         title="Leave management"
-        subtitle="Configure paid and unpaid leave policies, enforce annual quotas, and approve team leave requests."
+        hideTitle
+        subtitle={
+          canManage
+            ? 'Configure paid and unpaid leave policies, enforce annual quotas, and approve team leave requests.'
+            : 'View your leave requests and apply for leave using your employee record.'
+        }
         actions={
           <>
             <Link to="/hrms">
@@ -195,15 +208,17 @@ export default function LeavePage() {
                   <Plus size={15} className="mr-1.5" />
                   New policy
                 </Button>
-                <Button
-                  variant="primary"
-                  disabled={activePolicies.length === 0}
-                  onClick={openRequestModal}
-                >
-                  <Plus size={15} className="mr-1.5" />
-                  Request leave
-                </Button>
               </>
+            )}
+            {canView && (
+              <Button
+                variant="primary"
+                disabled={activePolicies.length === 0}
+                onClick={openRequestModal}
+              >
+                <Plus size={15} className="mr-1.5" />
+                Request leave
+              </Button>
             )}
           </>
         }
@@ -268,7 +283,11 @@ export default function LeavePage() {
           <EmptyState
             icon={<CalendarCheck2 size={28} />}
             title="No leave requests yet"
-            description="Create a leave policy first, then submit employee leave requests for approval."
+            description={
+              canManage
+                ? 'Create a leave policy first, then submit employee leave requests for approval.'
+                : 'Choose Request leave to apply using your linked employee record.'
+            }
           />
         ) : (
           <Card padded={false}>
@@ -415,7 +434,7 @@ export default function LeavePage() {
             <Button onClick={() => setReqModal(false)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={busy || !rPolicy || !rEmpCode.trim() || !rEmpName.trim()}
+              disabled={busy || !rPolicy || (canManage && (!rEmpCode.trim() || !rEmpName.trim()))}
               onClick={() => void submitRequest()}
             >
               Submit request
@@ -435,24 +454,30 @@ export default function LeavePage() {
               }))}
             />
           </FormField>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Employee code" required>
-              <Input
-                aria-label="Leave employee code"
-                placeholder="e.g. EMP-202"
-                value={rEmpCode}
-                onChange={(e) => setREmpCode(e.target.value)}
-              />
-            </FormField>
-            <FormField label="Employee name" required>
-              <Input
-                aria-label="Leave employee name"
-                placeholder="Full name"
-                value={rEmpName}
-                onChange={(e) => setREmpName(e.target.value)}
-              />
-            </FormField>
-          </div>
+          {canManage ? (
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Employee code" required>
+                <Input
+                  aria-label="Leave employee code"
+                  placeholder="e.g. EMP-202"
+                  value={rEmpCode}
+                  onChange={(e) => setREmpCode(e.target.value)}
+                />
+              </FormField>
+              <FormField label="Employee name" required>
+                <Input
+                  aria-label="Leave employee name"
+                  placeholder="Full name"
+                  value={rEmpName}
+                  onChange={(e) => setREmpName(e.target.value)}
+                />
+              </FormField>
+            </div>
+          ) : (
+            <p className="text-caption text-foreground-muted">
+              This request will be linked to your employee record.
+            </p>
+          )}
           <div className="grid grid-cols-3 gap-3">
             <FormField label="Start date" required>
               <Input

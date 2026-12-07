@@ -1,5 +1,7 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { isModuleEnabled } from '../auth/access'
+import { useSession } from '../auth/session'
 import { Input, Modal } from '../components'
 import { useProject } from '../project/project'
 import { cn } from '../utils/cn'
@@ -17,9 +19,9 @@ type Section = { key: string; label: string; rows: Row[]; start: number }
 type Settled = { key: string; groups: SearchGroup[] | null }
 
 /** Page shortcuts: the first few when nothing is typed, otherwise the ones whose name matches. */
-function pageRows(text: string): Row[] {
+function pageRows(text: string, open: (to: string) => boolean): Row[] {
   const needle = text.toLowerCase()
-  const pages = PAGES.filter(([label]) => label.toLowerCase().includes(needle))
+  const pages = PAGES.filter(([label, to]) => open(to) && label.toLowerCase().includes(needle))
   return (needle ? pages : pages.slice(0, EMPTY_PAGES)).map(([label, to]) => ({
     key: `page:${to}`,
     title: label,
@@ -60,6 +62,13 @@ export default function SearchDialog({ open, onClose }: { open: boolean; onClose
   const [settled, setSettled] = useState<Settled | null>(null)
   const navigate = useNavigate()
   const projectId = useProject().id
+  const session = useSession()
+  // A page of a module this person cannot open is not offered.
+  const pageOpen = (to: string) =>
+    !session ||
+    (to.startsWith('/hrms')
+      ? isModuleEnabled(session, 'hrms')
+      : !to.startsWith('/crm') || isModuleEnabled(session, 'crm'))
 
   const text = q.trim()
   const asking = isSearchable(text)
@@ -92,7 +101,7 @@ export default function SearchDialog({ open, onClose }: { open: boolean; onClose
 
   const sections: Section[] = []
   let count = 0
-  for (const s of [{ key: 'pages', label: 'Pages', rows: pageRows(text) }, ...found]) {
+  for (const s of [{ key: 'pages', label: 'Pages', rows: pageRows(text, pageOpen) }, ...found]) {
     if (s.rows.length === 0) continue
     sections.push({ ...s, start: count })
     count += s.rows.length

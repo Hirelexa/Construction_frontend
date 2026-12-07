@@ -271,6 +271,7 @@ export default function SafetyPage({
       <PageHeader
         eyebrow="HRMS · Safety & compliance"
         title="Safety & compliance"
+        hideTitle
         subtitle="Manage site work permits, daily toolbox briefings, inspections, and incident resolution."
         actions={
           <>

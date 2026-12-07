@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Download, Link2, Plus, Sparkles, UserPlus } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Download, Link2, Plus, Sparkles } from 'lucide-react'
 import { Badge, Button, Card, Chip, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
@@ -25,8 +25,8 @@ import ManageSourcesDrawer from './ManageSourcesDrawer'
 import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import { GROUPS, kindOfRow } from './groups'
 import ChannelChart from './ChannelChart'
-import ChannelPartnersBoard from './ChannelPartnersBoard'
 import ConnectChannelModal from './ConnectChannelModal'
+import MarketingTabs from './MarketingTabs'
 import SpendEntries from './SpendEntries'
 import { STATE_TONE } from './ui'
 
@@ -109,7 +109,12 @@ function Header({ project, actions }: { project: string; actions?: ReactNode }) 
 export default function MarketingPage() {
   const project = useProject()
   // Keyed by project so switching projects starts a fresh load.
-  return <Loader key={project.id} name={project.name} />
+  return (
+    <div className="flex flex-col gap-4">
+      <MarketingTabs />
+      <Loader key={project.id} name={project.name} />
+    </div>
+  )
 }
 
 function Loader({ name }: { name: string }) {
@@ -142,7 +147,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
   const canConnectMarketing = useCan('marketing:connect')
   const canManageLeadSources = useCan('sales:sources')
   const canConnect = canConnectMarketing || canManageLeadSources
-  const canManagePartners = useCan('partners:manage')
   const [params] = useSearchParams()
   // The page shows this month. A link that carries another period (the channel pages' Back link
   // does) is still honoured, but there is no date control on this page.
@@ -151,7 +155,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
   const [spendFilter, setSpendFilter] = useState<string>('all')
   const [addSpend, setAddSpend] = useState(false)
   const [connecting, setConnecting] = useState<Row | null>(null)
-  const navigate = useNavigate()
   const [addSource, setAddSource] = useState(false)
   const [manageSources, setManageSources] = useState(false)
   // What to do with a source that was just added, once its card has loaded.
@@ -244,18 +247,9 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
       <Header
         project={name}
         actions={
-          canManagePartners || canManageLeadSources ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {canManageLeadSources && (
-                <Button onClick={() => setManageSources(true)}>Manage sources</Button>
-              )}
-              {canManagePartners && (
-                // A partner is added on the Partners page, which points out its Add partner button.
-                <Button variant="primary" onClick={() => navigate('/crm/partners?highlight=add')}>
-                  <UserPlus size={14} className="mr-2" /> Add channel partner
-                </Button>
-              )}
-            </div>
+          // Partners are added on the Channel partners tab, not here.
+          canManageLeadSources ? (
+            <Button onClick={() => setManageSources(true)}>Manage sources</Button>
           ) : undefined
         }
       />
@@ -305,7 +299,8 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
           </div>
 
           <section className="flex flex-col gap-5" aria-label="Channels">
-            {GROUPS.map((g) => {
+            {/* Channel partners have their own tab, so this one shows physical and digital only. */}
+            {GROUPS.filter((g) => g.kind !== 'partners').map((g) => {
               const inGroup = cardRows.filter((r) => r.key && kindOfRow(r) === g.kind)
               const cards = inGroup.map((s) => (
                 <ChannelCard
@@ -319,10 +314,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                   }
                 />
               ))
-              // Channel partners are a board of their own: the source's card and the partners.
-              if (g.kind === 'partners') {
-                return <ChannelPartnersBoard key={g.kind} sourceCards={cards} />
-              }
               if (inGroup.length === 0) return null
               return (
                 <section key={g.kind} aria-label={g.label} className="flex flex-col gap-3">

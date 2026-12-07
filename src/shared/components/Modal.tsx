@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { cn } from '../utils/cn'
 import Button from './Button'
@@ -129,12 +130,18 @@ function Panel({
   )
 }
 
+/**
+ * Overlays are drawn at the end of <body>: inside a sticky or scrolling panel (the inventory's
+ * flat panel, for one) their z-index would otherwise be trapped under the top bar.
+ */
+const onTop = (overlay: ReactNode) => createPortal(overlay, document.body)
+
 /** Centered dialog. A click outside it closes it, unless `closeOnBackdrop` is off. */
 export function Modal({ closeOnBackdrop = true, ...props }: OverlayProps) {
   useEscape(props.open, props.onClose)
   const outside = useBackdrop(props.onClose, closeOnBackdrop, false)
   if (!props.open) return null
-  return (
+  return onTop(
     <div
       {...outside.backdrop}
       className="anim-fade fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 backdrop-blur-[1px]"
@@ -143,7 +150,7 @@ export function Modal({ closeOnBackdrop = true, ...props }: OverlayProps) {
         {...props}
         className={cn('anim-pop max-h-[90vh] w-full max-w-[560px] rounded-[14px]', props.className)}
       />
-    </div>
+    </div>,
   )
 }
 
@@ -155,7 +162,7 @@ export function Drawer({ closeOnBackdrop = true, ...props }: OverlayProps) {
   useEscape(props.open, props.onClose)
   const outside = useBackdrop(props.onClose, closeOnBackdrop, true)
   if (!props.open) return null
-  return (
+  return onTop(
     <div
       {...outside.backdrop}
       className="anim-fade fixed inset-0 z-50 flex justify-end bg-overlay backdrop-blur-[1px]"
@@ -169,6 +176,6 @@ export function Drawer({ closeOnBackdrop = true, ...props }: OverlayProps) {
         )}
       />
       {outside.asking && <DiscardPrompt onKeep={outside.keep} onDiscard={outside.discard} />}
-    </div>
+    </div>,
   )
 }

@@ -353,8 +353,8 @@ describe('SearchDialog: keyboard and mouse', () => {
   it('opens a page shortcut on click', () => {
     stubFetch(() => answer([]))
     setup()
-    fireEvent.click(opt('Partners · Commission rules'))
-    expect(where()).toBe('/crm/partners/commission-rules')
+    fireEvent.click(opt('Marketing · Partner commission rules'))
+    expect(where()).toBe('/crm/marketing/partners/commission-rules')
   })
 
   it('finds all CRM sub-module shortcuts by query', () => {
