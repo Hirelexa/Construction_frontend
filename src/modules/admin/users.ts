@@ -83,6 +83,12 @@ export async function updateUser(user: AdminUser, change: UserChange): Promise<v
   await loadUsers()
 }
 
+/** Remove the person from the organization for good. Their audit log entries are kept. */
+export async function deleteUser(id: string): Promise<void> {
+  await authedFetch(`/admin/users/${id}`, { method: 'DELETE' })
+  await loadUsers()
+}
+
 export async function inviteUser(invitation: Invitation): Promise<void> {
   await authedFetch('/admin/invitations', {
     method: 'POST',

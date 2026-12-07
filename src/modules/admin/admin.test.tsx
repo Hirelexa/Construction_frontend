@@ -330,6 +330,20 @@ describe('users and module access', () => {
     expect(bodyOf(hits(calls, 'PATCH', '/admin/users/u2')[0])).toEqual({ status: 'suspended' })
   })
 
+  it('deletes a person only after confirming', async () => {
+    const { calls } = api()
+    renderAdmin('/admin/users')
+    await screen.findByRole('columnheader', { name: 'HRMS' })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Vic Viewer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(screen.getByText(/This cannot be undone/)).toBeInTheDocument()
+    expect(hits(calls, 'DELETE', '/admin/users/u2')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete user' }))
+    await waitFor(() => expect(hits(calls, 'DELETE', '/admin/users/u2')).toHaveLength(1))
+  })
+
   it('shows the server reason when a change is refused', async () => {
     api({
       '/admin/users/u2': {

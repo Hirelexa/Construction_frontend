@@ -22,6 +22,7 @@ import {
   accessCatalogue,
   adminUsers,
   inviteUser,
+  deleteUser,
   loadCatalogue,
   loadUsers,
   resendInvitation,
@@ -186,18 +187,21 @@ function InviteModal({
   )
 }
 
-/** Change a person's module roles and org admin, or suspend / reactivate them. */
+/** Change a person's module roles and org admin, suspend / reactivate them, or delete them. */
 function EditModal({
   user,
   modules,
   onClose,
   onSave,
+  onDelete,
 }: {
   user: AdminUser
   modules: readonly CatalogueModule[]
   onClose: () => void
   onSave: (change: UserChange) => void
+  onDelete: () => void
 }) {
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [orgAdmin, setOrgAdmin] = useState(user.isOrgAdmin)
   const [roles, setRoles] = useState<ModuleRoles>(user.moduleRoles)
 
@@ -213,6 +217,26 @@ function EditModal({
   if (Object.keys(moduleRoles).length > 0) change.moduleRoles = moduleRoles
   const dirty = Object.keys(change).length > 0
 
+  if (confirmDelete) {
+    return (
+      <Modal open title={`Delete ${user.name}?`} subtitle={user.email} onClose={onClose}>
+        <div className="flex flex-col gap-4">
+          <p className="text-body text-foreground-ink">
+            They lose access at once and can no longer sign in to this organization. What they did
+            stays in the audit log. This cannot be undone; to keep their account but stop access,
+            suspend them instead.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => setConfirmDelete(false)}>Back</Button>
+            <Button variant="danger" onClick={onDelete}>
+              Delete user
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    )
+  }
+
   return (
     <Modal open title={`Edit ${user.name}`} subtitle={user.email} onClose={onClose}>
       <div className="flex flex-col gap-3">
@@ -224,11 +248,16 @@ function EditModal({
           onOrgAdmin={setOrgAdmin}
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {user.status === 'Suspended' ? (
-            <Button onClick={() => onSave({ status: 'active' })}>Reactivate</Button>
-          ) : (
-            <Button onClick={() => onSave({ status: 'suspended' })}>Suspend</Button>
-          )}
+          <div className="flex gap-2">
+            {user.status === 'Suspended' ? (
+              <Button onClick={() => onSave({ status: 'active' })}>Reactivate</Button>
+            ) : (
+              <Button onClick={() => onSave({ status: 'suspended' })}>Suspend</Button>
+            )}
+            <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+              Delete
+            </Button>
+          </div>
           <div className="flex gap-2">
             <Button onClick={onClose}>Cancel</Button>
             <Button variant="primary" disabled={!dirty} onClick={() => onSave(change)}>
@@ -434,6 +463,11 @@ export default function UsersPage() {
                   ? `${user.name} reactivated`
                   : 'Access updated'
             void run(() => updateUser(user, change), done)
+          }}
+          onDelete={() => {
+            const user = editing
+            setEditing(null)
+            void run(() => deleteUser(user.id), `${user.name} deleted`)
           }}
         />
       )}
