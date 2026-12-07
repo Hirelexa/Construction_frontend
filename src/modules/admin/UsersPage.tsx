@@ -16,7 +16,7 @@ import {
   useToast,
 } from '@shared/components'
 import { fmtDayTime } from '@shared/utils/format'
-import type { AccessCatalogue, ModuleId, ModuleRoles } from './api'
+import { roleOptionLabel, type AccessCatalogue, type ModuleId, type ModuleRoles } from './api'
 import { permissionLabel } from './config'
 import {
   accessCatalogue,
@@ -40,13 +40,20 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 type CatalogueModule = AccessCatalogue['modules'][number]
 
+/** Pre-defined roles first, then custom ones, each in the catalogue's order. */
+const orderedRoles = (module: CatalogueModule) => [
+  ...module.roles.filter((r) => !r.custom),
+  ...module.roles.filter((r) => r.custom),
+]
+
 /** The role's label in a module, the key itself if the catalogue does not know it, or "No access". */
 const roleLabel = (module: CatalogueModule, key: string | undefined): string =>
   key ? (module.roles.find((r) => r.key === key)?.label ?? key) : NO_ACCESS
 
 /**
- * "Org admin" plus one role dropdown per module enabled for the company. Under each dropdown, what the
- * chosen role is for and the permissions it holds (read-only: roles are fixed in the backend).
+ * "Org admin" plus one role dropdown per module enabled for the company: the pre-defined roles, then
+ * the custom ones (marked "(custom)"). Under each dropdown, what the chosen role is for and the
+ * permissions it holds (read-only here; custom roles are edited on the Roles page).
  */
 function AccessFields({
   modules,
@@ -85,11 +92,11 @@ function AccessFields({
             <FormField label={`${m.label} role`}>
               <Select
                 aria-label={`${m.label} role`}
-                options={[NO_ACCESS, ...m.roles.map((r) => r.label)]}
-                value={chosen?.label ?? NO_ACCESS}
+                options={[NO_ACCESS, ...orderedRoles(m).map(roleOptionLabel)]}
+                value={chosen ? roleOptionLabel(chosen) : NO_ACCESS}
                 onChange={(e) => {
                   const next = { ...roles }
-                  const role = m.roles.find((r) => r.label === e.target.value)
+                  const role = m.roles.find((r) => roleOptionLabel(r) === e.target.value)
                   if (role) next[m.id] = role.key
                   else delete next[m.id]
                   onRoles(next)
@@ -272,8 +279,7 @@ function EditModal({
 
 /**
  * Users & access: everyone in the organization and their pending invitations, with the role each
- * holds in every module enabled for the company. Roles are pre-defined; there is nothing to edit here
- * but who holds which one.
+ * holds in every module enabled for the company. Roles themselves are made on the Roles page.
  */
 export default function UsersPage() {
   const toast = useToast()

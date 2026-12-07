@@ -3,6 +3,7 @@ import { createStore } from '@shared/data/createStore'
 import {
   toLocalMinute,
   type AccessCatalogue,
+  type ApiCustomRole,
   type ApiMember,
   type ApiPage,
   type ModuleId,
@@ -58,7 +59,7 @@ const toUser = (m: ApiMember): AdminUser => ({
 
 export const adminUsers = createStore<AdminUser[]>([])
 
-/** The pre-defined roles of each module enabled for the company. */
+/** The roles (pre-defined and custom) of each module enabled for the company. */
 export const accessCatalogue = createStore<AccessCatalogue>({ modules: [] })
 
 export async function loadUsers(): Promise<void> {
@@ -110,4 +111,43 @@ export async function resendInvitation(id: string): Promise<void> {
 export async function revokeInvitation(id: string): Promise<void> {
   await authedFetch(`/admin/invitations/${id}`, { method: 'DELETE' })
   await loadUsers()
+}
+
+/** A custom role to make or change; on a change, a field left out stays as it is. */
+export type CustomRoleInput = { label: string; description: string; permissions: string[] }
+
+/** Make a custom role in a module. 409 on a name already in use, 422 on unknown permissions. */
+export async function createCustomRole(
+  moduleId: ModuleId,
+  input: CustomRoleInput,
+): Promise<ApiCustomRole> {
+  const role = await authedFetch<ApiCustomRole>('/admin/custom-roles', {
+    method: 'POST',
+    body: {
+      module_id: moduleId,
+      label: input.label.trim(),
+      ...(input.description.trim() ? { description: input.description.trim() } : {}),
+      permissions: input.permissions,
+    },
+  })
+  await loadCatalogue()
+  return role
+}
+
+export async function updateCustomRole(
+  id: string,
+  change: Partial<CustomRoleInput>,
+): Promise<ApiCustomRole> {
+  const role = await authedFetch<ApiCustomRole>(`/admin/custom-roles/${id}`, {
+    method: 'PATCH',
+    body: change,
+  })
+  await loadCatalogue()
+  return role
+}
+
+/** Delete a custom role. 409 `role_in_use` while people or invitations still hold it. */
+export async function deleteCustomRole(id: string): Promise<void> {
+  await authedFetch(`/admin/custom-roles/${id}`, { method: 'DELETE' })
+  await loadCatalogue()
 }

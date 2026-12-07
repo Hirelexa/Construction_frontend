@@ -21,7 +21,9 @@ import {
   EMPLOYMENT_LABEL,
   KIND_LABEL,
   loadEmployee,
+  byKind,
   loadAccessModules,
+  roleOptionLabel,
   loadLinkableUsers,
   updateEmployee,
   setUserHrmsRole,
@@ -136,7 +138,7 @@ function EmployeeForm({
   )
   const accessModules = roles.data ?? []
   const hrmsRoles = accessModules.find((m) => m.id === 'hrms')?.roles ?? []
-  const roleOptions = hrmsRoles.map((r) => ({ id: r.key, label: r.label }))
+  const roleOptions = byKind(hrmsRoles).map((r) => ({ id: r.key, label: roleOptionLabel(r) }))
   const isSelfUser = Boolean(userId && session?.id && userId === session.id)
   // An invited person gets the plain HRMS Employee role and no CRM access unless others are picked.
   const inviteDefault = (id: 'crm' | 'hrms') =>
@@ -474,7 +476,10 @@ function EmployeeForm({
                         label={`Invite ${m.label} role`}
                         value={inviteModuleRoles[m.id] ?? ''}
                         onChange={(key) => setInviteRoles((r) => ({ ...r, [m.id]: key }))}
-                        options={m.roles.map((r) => ({ id: r.key, label: r.label }))}
+                        options={byKind(m.roles).map((r) => ({
+                          id: r.key,
+                          label: roleOptionLabel(r),
+                        }))}
                         empty="No access"
                       />
                     </FormField>

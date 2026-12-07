@@ -5,6 +5,7 @@ import {
   FolderKanban,
   KeyRound,
   Palette,
+  ShieldCheck,
   Users,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
@@ -18,12 +19,13 @@ import AppearancePage from './AppearancePage'
 import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
 import ProjectsPage from './ProjectsPage'
+import RolesPage from './RolesPage'
 import SourcesSettingsPage from './SourcesSettingsPage'
 import UsersPage from './UsersPage'
 
 /**
  * Each section and the permission(s) that open it; the server enforces the same rules. An org admin
- * opens every section. Roles are pre-defined in the backend, so there is no role editor.
+ * opens every section.
  */
 const NAV = [
   // Anyone who administers the portal can see the projects; only `roles:manage` can change them.
@@ -40,6 +42,8 @@ const NAV = [
     ['roles:manage', 'sales:sources', 'marketing:connect'],
   ],
   ['Users & access', '/admin/users', Users, ['users:manage', 'users:invite']],
+  // Whoever gives roles can read them; only `roles:manage` (org admins) makes custom ones.
+  ['Roles', '/admin/roles', ShieldCheck, ['roles:manage', 'users:manage', 'users:invite']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
   // A personal preference for this device: anyone who can open Settings can choose a theme.
   [
@@ -141,6 +145,9 @@ export default function AdminModule() {
                 )}
                 {sections.some(([, to]) => to.endsWith('users')) && (
                   <Route path="users" element={<UsersPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('roles')) && (
+                  <Route path="roles" element={<RolesPage />} />
                 )}
                 {sections.some(([, to]) => to.endsWith('audit-log')) && (
                   <Route path="audit-log" element={<AuditLogPage />} />

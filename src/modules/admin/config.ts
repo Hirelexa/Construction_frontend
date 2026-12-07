@@ -248,3 +248,37 @@ export function permissionLabel(key: string): string {
 
 /** The longer explanation of a permission, when there is one. */
 export const permissionHint = (key: string): string | undefined => LABELS.get(key)?.hint
+
+/** Admin rights come with the Org admin checkbox, so a role never offers them. */
+const ADMIN_AREAS = new Set(['users', 'roles', 'audit'])
+
+export type PermissionChoice = { key: string; label: string; hint?: string }
+export type PermissionArea = { id: string; label: string; permissions: PermissionChoice[] }
+
+/**
+ * A module's permission keys grouped by area (Sales, Inventory…) in the order this file lists
+ * them, with friendly names. Keys this file does not know are kept, under their own area.
+ */
+export function permissionAreas(keys: readonly string[]): PermissionArea[] {
+  const offered = keys.filter((k) => !ADMIN_AREAS.has(k.split(':')[0] ?? ''))
+  const areas = new Map<string, PermissionArea>()
+  for (const g of GROUPS) {
+    if (ADMIN_AREAS.has(g.id)) continue
+    const choices = g.permissions
+      .map((p) => `${g.id}:${p.id}`)
+      .filter((key) => offered.includes(key))
+      .flatMap((key) => {
+        const known = LABELS.get(key)
+        return known ? [{ key, label: known.label, hint: known.hint }] : []
+      })
+    if (choices.length > 0) areas.set(g.id, { id: g.id, label: g.label, permissions: choices })
+  }
+  for (const key of offered) {
+    if (LABELS.has(key)) continue
+    const area = key.split(':')[0] ?? key
+    const group = areas.get(area) ?? { id: area, label: area, permissions: [] }
+    group.permissions.push({ key, label: key })
+    areas.set(area, group)
+  }
+  return [...areas.values()]
+}

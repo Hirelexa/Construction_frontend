@@ -1,7 +1,7 @@
 import { ChevronDown, LayoutGrid, LogOut, Settings, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { canAdminister as canAdministerFor } from '../auth/useCan'
-import { useSession } from '../auth/session'
+import { roleSummary, useSession } from '../auth/session'
 import { useSignOut } from '../auth/useSignOut'
 import { Avatar, MenuItem, Popover } from '../components'
 
@@ -54,7 +54,7 @@ export default function UserMenu({
             <span className="hidden leading-tight xl:block">
               <span className="block text-subheading">{session.name}</span>
               <span className="block text-tag font-normal text-foreground-muted">
-                {session.roleLabel}
+                {roleSummary(session)}
               </span>
             </span>
             <ChevronDown size={14} className="hidden text-foreground-muted xl:block" />

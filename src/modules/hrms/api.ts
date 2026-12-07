@@ -161,9 +161,20 @@ export type LinkableUser = {
   email: string
 }
 /** A pre-defined module role, from the access catalogue. */
-export type ModuleRole = { key: string; label: string }
-/** The modules enabled for the company, each with its pre-defined roles. */
+/** A role in a module: pre-defined, or custom (made by an org admin, key `custom:<uuid>`). */
+export type ModuleRole = { key: string; label: string; custom?: boolean }
+/** The modules enabled for the company, each with its pre-defined and custom roles. */
 export type AccessModule = { id: 'crm' | 'hrms'; label: string; roles: ModuleRole[] }
+
+/** Pre-defined roles first, then custom ones, each in the catalogue's order. */
+export const byKind = (roles: readonly ModuleRole[]): ModuleRole[] => [
+  ...roles.filter((r) => !r.custom),
+  ...roles.filter((r) => r.custom),
+]
+
+/** A role as a dropdown offers it: custom ones say so. */
+export const roleOptionLabel = (role: ModuleRole): string =>
+  role.custom ? `${role.label} (custom)` : role.label
 
 export const loadEmployees = (f: EmployeeFilter, limit: number, offset: number) =>
   get<EmployeePage>('/employees', { ...f, limit, offset })

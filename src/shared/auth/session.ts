@@ -32,6 +32,11 @@ export type SessionUser = {
   modules?: ModuleId[]
   /** The role key held in each module, for example `{ crm: 'sales_executive' }`. */
   moduleRoles?: ModuleRoles
+  /**
+   * The name of the role held in each module, for example `{ hrms: 'Site supervisor' }`. Custom
+   * role keys (`custom:<uuid>`) mean nothing to a person, so show these instead.
+   */
+  moduleRoleLabels?: Partial<Record<ModuleId, string>>
 }
 
 /** The business modules a company can have. */
@@ -49,6 +54,7 @@ type ApiUser = {
   enabled_modules?: ModuleId[]
   modules?: ModuleId[]
   module_roles?: ModuleRoles
+  module_role_labels?: Partial<Record<ModuleId, string>>
 }
 
 /** What `POST /auth/login` and `POST /auth/refresh` return. */
@@ -68,7 +74,24 @@ export function toSessionUser(user: ApiUser): SessionUser {
     enabledModules: user.enabled_modules,
     modules: user.modules,
     moduleRoles: user.module_roles ?? {},
+    moduleRoleLabels: user.module_role_labels ?? {},
   }
+}
+
+const MODULE_NAMES: Record<ModuleId, string> = { crm: 'CRM', hrms: 'HRMS' }
+
+/**
+ * The person's role as shown to them: the role named in each module ("CRM: Sales manager · HRMS:
+ * Team Lead / Manager"), or the account's role name when the server sent no module roles.
+ */
+export function roleSummary(user: Pick<SessionUser, 'roleLabel' | 'moduleRoleLabels'>): string {
+  const labels = (Object.keys(MODULE_NAMES) as ModuleId[]).flatMap((id) => {
+    const label = user.moduleRoleLabels?.[id]
+    return label ? [{ id, label }] : []
+  })
+  if (labels.length === 0) return user.roleLabel
+  if (labels.length === 1) return labels[0]?.label ?? user.roleLabel
+  return labels.map(({ id, label }) => `${MODULE_NAMES[id]}: ${label}`).join(' · ')
 }
 
 /**

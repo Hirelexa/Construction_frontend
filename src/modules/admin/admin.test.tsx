@@ -2,10 +2,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
-import { startSession, type SessionUser } from '../../shared/auth/session'
+import { startSession, toSessionUser, type SessionUser } from '../../shared/auth/session'
 import { accessCatalogue, adminUsers } from './users'
 import { auditLog } from './audit'
-import { bodyOf, mockApi, type Call } from '../../test/mockApi'
+import { apiError, bodyOf, mockApi, type Call } from '../../test/mockApi'
 
 const ALL = [
   'dashboard:view',
@@ -468,7 +468,7 @@ describe('access to the portal', () => {
     expect(within(nav).queryByRole('link', { name: /Users/ })).not.toBeInTheDocument()
   })
 
-  it('opens every section to an org admin, with no role editor', async () => {
+  it('opens every section to an org admin, Roles included', async () => {
     signInWith(['dashboard:view'], { isOrgAdmin: true })
     api()
     renderAdmin('/admin/users')
@@ -476,6 +476,7 @@ describe('access to the portal', () => {
     const nav = screen.getByRole('navigation', { name: 'Admin sections' })
     expect(within(nav).getByRole('link', { name: /Users & access/ })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: /Audit log/ })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: /Roles/ })).toHaveAttribute('href', '/admin/roles')
     expect(within(nav).queryByRole('link', { name: /Site configuration/ })).not.toBeInTheDocument()
   })
 
@@ -489,5 +490,258 @@ describe('access to the portal', () => {
     signInWith(['dashboard:view'])
     renderAdmin('/profile')
     expect(screen.queryByRole('link', { name: /Site configuration/ })).not.toBeInTheDocument()
+  })
+})
+
+/** The catalogue as the server sends it now: every key per module, and a custom HRMS role. */
+const SITE_LEAD = {
+  key: 'custom:abc',
+  label: 'Site lead',
+  description: 'Leads one site.',
+  permissions: ['hrms:team', 'hrms:leave'],
+  custom: true,
+  id: 'abc',
+  user_count: 1,
+}
+const WITH_CUSTOM = {
+  modules: [
+    {
+      ...CATALOGUE.modules[0],
+      permissions: ['dashboard:view', 'sales:view', 'sales:edit', 'sales:assign', 'users:invite'],
+      roles: CATALOGUE.modules[0].roles.map((r) => ({
+        ...r,
+        custom: false,
+        id: null,
+        user_count: 2,
+      })),
+    },
+    {
+      ...CATALOGUE.modules[1],
+      permissions: [
+        'hrms:view',
+        'hrms:manage',
+        'hrms:team',
+        'hrms:leave',
+        'hrms:performance',
+        'hrms:payroll_approve',
+      ],
+      roles: [
+        ...CATALOGUE.modules[1].roles.map((r) => ({
+          ...r,
+          custom: false,
+          id: null,
+          user_count: 2,
+        })),
+        SITE_LEAD,
+      ],
+    },
+  ],
+}
+
+const rolesApi = (extra: Record<string, unknown> = {}) =>
+  api({ '/admin/access/catalogue': { body: WITH_CUSTOM }, ...extra })
+
+const hrmsSection = async () => screen.findByRole('region', { name: 'HRMS roles' })
+
+describe('custom roles', () => {
+  it('lists the locked pre-defined roles and the custom ones of each module', async () => {
+    rolesApi()
+    renderAdmin('/admin/roles')
+    const hrms = await hrmsSection()
+    expect(screen.getByRole('region', { name: 'CRM roles' })).toBeInTheDocument()
+
+    const manager = within(hrms).getByRole('listitem', { name: 'HR manager' })
+    expect(within(manager).getByLabelText('Pre-defined')).toBeInTheDocument()
+    expect(within(manager).getByText('2 people')).toBeInTheDocument()
+    expect(within(manager).getByRole('button', { name: 'Copy HR manager' })).toBeInTheDocument()
+    expect(within(manager).queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument()
+    expect(within(manager).queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
+
+    const lead = within(hrms).getByRole('listitem', { name: 'Site lead' })
+    expect(within(lead).getByText('Custom')).toBeInTheDocument()
+    expect(within(lead).getByText('1 person')).toBeInTheDocument()
+    expect(within(lead).getByText('Leads one site.')).toBeInTheDocument()
+    expect(within(lead).getByRole('button', { name: 'Edit Site lead' })).toBeInTheDocument()
+    expect(within(lead).getByRole('button', { name: 'Delete Site lead' })).toBeInTheDocument()
+    const can = within(lead).getByRole('list', { name: 'Site lead permissions' })
+    expect(within(can).getByText('HRMS: Own team only')).toBeInTheDocument()
+    expect(within(can).getByText('HRMS: Manage leave')).toBeInTheDocument()
+  })
+
+  it('shows the roles read-only to someone who gives roles but does not manage them', async () => {
+    signInWith(['users:invite'])
+    rolesApi()
+    renderAdmin('/admin/roles')
+    const hrms = await hrmsSection()
+    expect(within(hrms).getByText('Site lead')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /New .* role/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Copy|Edit|Delete/ })).not.toBeInTheDocument()
+  })
+
+  it('creates a custom role with the ticked permissions, warning about own team only', async () => {
+    const { calls } = rolesApi({
+      '/admin/custom-roles': {
+        status: 201,
+        body: { ...SITE_LEAD, id: 'n1', key: 'custom:n1', label: 'Night shift' },
+      },
+    })
+    renderAdmin('/admin/roles')
+    await hrmsSection()
+    fireEvent.click(screen.getByRole('button', { name: 'New HRMS role' }))
+    const dialog = screen.getByRole('dialog', { name: 'New custom role' })
+    expect(within(dialog).getByLabelText('Module')).toHaveValue('HRMS')
+    fireEvent.change(within(dialog).getByLabelText('Role name'), {
+      target: { value: 'Night shift' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Role description'), {
+      target: { value: 'Covers the night crew.' },
+    })
+    // Friendly names and hints, grouped by area.
+    expect(within(dialog).getByText('Approve and release pay runs')).toBeInTheDocument()
+    expect(
+      within(dialog).getByText('Approve a computed pay run and mark it paid'),
+    ).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByLabelText('HRMS: Manage leave'))
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument()
+    fireEvent.click(within(dialog).getByLabelText('HRMS: Own team only'))
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      'Own team only: this role sees only the people who report to the holder.',
+    )
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create role' }))
+
+    await waitFor(() => expect(hits(calls, 'POST', '/admin/custom-roles')).toHaveLength(1))
+    expect(bodyOf(hits(calls, 'POST', '/admin/custom-roles')[0])).toEqual({
+      module_id: 'hrms',
+      label: 'Night shift',
+      description: 'Covers the night crew.',
+      permissions: ['hrms:team', 'hrms:leave'],
+    })
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'New custom role' })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('never offers admin rights in a role', async () => {
+    rolesApi()
+    renderAdmin('/admin/roles')
+    await hrmsSection()
+    fireEvent.click(screen.getByRole('button', { name: 'New CRM role' }))
+    const dialog = screen.getByRole('dialog', { name: 'New custom role' })
+    expect(within(dialog).getByLabelText('Sales: Assign owners')).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Users: Invite users')).not.toBeInTheDocument()
+  })
+
+  it('copies a pre-defined role into a new one, with its permissions', async () => {
+    rolesApi()
+    renderAdmin('/admin/roles')
+    const hrms = await hrmsSection()
+    fireEvent.click(within(hrms).getByRole('button', { name: 'Copy HR manager' }))
+    const dialog = screen.getByRole('dialog', { name: 'New custom role' })
+    expect(within(dialog).getByLabelText('Role name')).toHaveValue('HR manager (copy)')
+    expect(within(dialog).getByLabelText('Role description')).toHaveValue('Runs HR.')
+    expect(within(dialog).getByLabelText('HRMS: View HRMS')).toBeChecked()
+    expect(within(dialog).getByLabelText('HRMS: Manage people')).toBeChecked()
+    expect(within(dialog).getByLabelText('HRMS: Manage leave')).not.toBeChecked()
+  })
+
+  it('sends only what changed when editing a custom role', async () => {
+    const { calls } = rolesApi({ '/admin/custom-roles/abc': { body: SITE_LEAD } })
+    renderAdmin('/admin/roles')
+    const hrms = await hrmsSection()
+    fireEvent.click(within(hrms).getByRole('button', { name: 'Edit Site lead' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit Site lead' })
+    expect(within(dialog).queryByLabelText('Module')).not.toBeInTheDocument()
+    expect(within(dialog).getByText('Module: HRMS')).toBeInTheDocument()
+    const save = within(dialog).getByRole('button', { name: 'Save changes' })
+    expect(save).toBeDisabled()
+    fireEvent.click(within(dialog).getByLabelText('HRMS: Write appraisals'))
+    fireEvent.click(save)
+
+    await waitFor(() => expect(hits(calls, 'PATCH', '/admin/custom-roles/abc')).toHaveLength(1))
+    expect(bodyOf(hits(calls, 'PATCH', '/admin/custom-roles/abc')[0])).toEqual({
+      permissions: ['hrms:team', 'hrms:leave', 'hrms:performance'],
+    })
+  })
+
+  it('asks before deleting, and shows why the server refused', async () => {
+    const { calls } = rolesApi({
+      '/admin/custom-roles/abc': {
+        status: 409,
+        body: apiError(
+          'role_in_use',
+          'Used by 1 people and 0 pending invitations. Give them another role first.',
+        ),
+      },
+    })
+    renderAdmin('/admin/roles')
+    const hrms = await hrmsSection()
+    fireEvent.click(within(hrms).getByRole('button', { name: 'Delete Site lead' }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete Site lead?' })
+    expect(hits(calls, 'DELETE', '/admin/custom-roles/abc')).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete role' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Used by 1 people and 0 pending invitations. Give them another role first.',
+    )
+    expect(hits(calls, 'DELETE', '/admin/custom-roles/abc')).toHaveLength(1)
+  })
+
+  it('offers custom roles after the pre-defined ones and names them in the users table', async () => {
+    rolesApi({
+      '/admin/users?limit=100': {
+        body: {
+          ...MEMBERS,
+          items: [
+            MEMBERS.items[0],
+            { ...MEMBERS.items[1], module_roles: { crm: 'sales_executive', hrms: 'custom:abc' } },
+          ],
+          total: 2,
+        },
+      },
+    })
+    renderAdmin('/admin/users')
+    await screen.findByRole('columnheader', { name: 'HRMS' })
+    const vic = (await screen.findByText('Vic Viewer')).closest('tr') as HTMLElement
+    expect(within(vic).getByText('Site lead')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Invite person/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Invite a person' })
+    const hrms = within(dialog).getByLabelText('HRMS role')
+    expect(
+      within(hrms)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([
+      'No access',
+      'HR manager',
+      'Team Lead / Manager',
+      'Finance',
+      'Employee',
+      'Site lead (custom)',
+    ])
+    fireEvent.change(hrms, { target: { value: 'Site lead (custom)' } })
+    expect(within(dialog).getByRole('list', { name: 'Site lead permissions' })).toHaveTextContent(
+      'HRMS: Own team only',
+    )
+  })
+})
+
+describe("the signed-in person's own role", () => {
+  it('keeps the module role names from the server and shows them on the profile', async () => {
+    const user = toSessionUser({
+      id: 'u1',
+      name: 'Ada Admin',
+      email: 'ada@acme.test',
+      role: { name: 'custom:abc' },
+      organization: { name: 'Acme' },
+      permissions: ['hrms:team'],
+      module_roles: { hrms: 'custom:abc' },
+      module_role_labels: { hrms: 'Site lead' },
+    })
+    expect(user.moduleRoleLabels).toEqual({ hrms: 'Site lead' })
+    startSession(user, 'token', 900)
+    mockApi({ '/auth/sessions': { body: [] } })
+    renderAdmin('/profile')
+    expect((await screen.findAllByText('Site lead')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('custom:abc')).not.toBeInTheDocument()
   })
 })

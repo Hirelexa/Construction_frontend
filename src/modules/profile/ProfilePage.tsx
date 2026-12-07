@@ -1,6 +1,6 @@
 import { ChevronRight, LogOut, Settings2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useSession } from '@shared/auth/session'
+import { roleSummary, useSession } from '@shared/auth/session'
 import { canAdminister } from '@shared/auth/useCan'
 import { useSignOut } from '@shared/auth/useSignOut'
 import { Avatar, Card, PageHeader } from '@shared/components'
@@ -16,7 +16,7 @@ export default function ProfilePage() {
   const details = [
     ['Name', session.name],
     ['Email', session.email],
-    ['Role', session.roleLabel],
+    ['Role', roleSummary(session)],
     ['Organization', session.organization],
     ['Projects', session.projects],
   ] as const
@@ -32,7 +32,7 @@ export default function ProfilePage() {
               <Avatar name={session.name} size={56} className="bg-info-soft text-info" />
               <div>
                 <div className="text-subheading">{session.name}</div>
-                <div className="text-caption text-foreground-muted">{session.roleLabel}</div>
+                <div className="text-caption text-foreground-muted">{roleSummary(session)}</div>
               </div>
             </div>
             <dl className="mt-4 grid grid-cols-[120px_1fr] gap-y-3 text-body">
