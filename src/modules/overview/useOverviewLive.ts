@@ -6,11 +6,7 @@ import { hasAdminPermission } from '@shared/auth/useCan'
 import { getUnreadCount } from '@shared/notifications/notificationsApi'
 import { useProject } from '@shared/project/project'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
-import {
-  type OverviewAuditEntry,
-  type OverviewRole,
-  type OverviewUser,
-} from './data'
+import { type OverviewAuditEntry, type OverviewRole, type OverviewUser } from './data'
 
 type ApiPage<T> = { items: T[]; total: number }
 

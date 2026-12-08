@@ -49,13 +49,6 @@ function RedirectToCrm() {
   return <Navigate to={`/crm${pathname}${search}${hash}`} replace />
 }
 
-/** Partners moved into Marketing: old `/crm/partners/...` links open the same page there. */
-function RedirectPartnersToMarketing() {
-  const { pathname, search, hash } = useLocation()
-  const rest = pathname.replace(/^\/crm\/partners/, '')
-  return <Navigate to={`/crm/marketing/partners${rest}${search}${hash}`} replace />
-}
-
 /** Keep project-scoped CRM pages in setup without blocking the organization control center. */
 function NeedsProject() {
   const { pathname } = useLocation()
@@ -109,9 +102,8 @@ function ProjectApp() {
             <Route path="/crm/inventory/*" element={<InventoryModule />} />
             <Route path="/crm/finance/*" element={<FinanceModule />} />
             <Route path="/crm/owners/*" element={<OwnersModule />} />
-            {/* Channel partners sit in Marketing; they belong to the organization, not the project. */}
-            <Route path="/crm/marketing/partners/*" element={<PartnersModule />} />
-            <Route path="/crm/partners/*" element={<RedirectPartnersToMarketing />} />
+            {/* Partners belong to the organization, not to the selected project. */}
+            <Route path="/crm/partners/*" element={<PartnersModule />} />
             <Route path="/crm/sales/*" element={<SalesModule />} />
           </Route>
           <Route path="/dashboard" element={<RedirectToCrm />} />

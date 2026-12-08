@@ -13,10 +13,7 @@ export const API_USER = {
   module_permissions: { crm: ['dashboard:view'], hrms: ['hrms:view'] },
 }
 
-export const apiSession = (
-  accessToken = 'access-1',
-  user: Partial<typeof API_USER> = {},
-) => ({
+export const apiSession = (accessToken = 'access-1', user: Partial<typeof API_USER> = {}) => ({
   access_token: accessToken,
   token_type: 'bearer',
   expires_in: 900,

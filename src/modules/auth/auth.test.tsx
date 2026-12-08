@@ -190,7 +190,7 @@ describe('signed out', () => {
         id: 'u1',
         roleLabel: 'Administrator',
         organization: 'Demo Constructions',
-        permissions: ['dashboard:view', 'finance:record'],
+        permissions: ['dashboard:view', 'hrms:view'],
       })
     })
 
