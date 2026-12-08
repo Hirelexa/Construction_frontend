@@ -108,6 +108,14 @@ export type SiteAttendanceCreate = {
   remarks: string | null
 }
 
+export type SiteAttendanceBulkResult = {
+  index: number
+  client_ref: string
+  result: 'created' | 'duplicate' | 'rejected'
+  attendance_code: string | null
+  message: string | null
+}
+
 export const loadSiteScope = () => authedFetch<SiteScope>('/hrms/site/me/scope')
 
 export const loadSiteHomeSummary = (workDate: string) =>
@@ -134,3 +142,9 @@ export const loadSiteAttendance = (workDate: string, projectId?: string, workSit
 
 export const createSiteAttendance = (body: SiteAttendanceCreate) =>
   authedFetch<SiteAttendance>('/hrms/site-attendance', { method: 'POST', body })
+
+export const createSiteAttendanceBulk = (records: SiteAttendanceCreate[]) =>
+  authedFetch<{ results: SiteAttendanceBulkResult[] }>('/hrms/site-attendance/bulk', {
+    method: 'POST',
+    body: { records },
+  })
