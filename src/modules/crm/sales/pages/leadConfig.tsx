@@ -335,7 +335,7 @@ export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<Le
       visible: true,
       render: (r) =>
         r.partnerId ? (
-          <Link to={`/crm/partners/${r.partnerId}`} className="text-info">
+          <Link to={`/crm/marketing/partners/${r.partnerId}`} className="text-info">
             {r.partnerName || 'View partner'}
           </Link>
         ) : (

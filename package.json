@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prepare": "node scripts/install-hooks.mjs",
     "build": "npm run typecheck && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -13,9 +12,6 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "graph:setup": "node scripts/graph-tool.mjs setup",
-    "graph:update": "graphify update .",
-    "graph:check": "node scripts/graph-tool.mjs check",
     "check": "npm run format:check && npm run lint && npm run test:coverage && npm run build",
     "format": "prettier --write .",
     "format:check": "prettier --check .github/workflows/ci.yml README.md eslint.config.js index.html package.json src/app src/modules/README.md src/modules/overview src/shared/components src/shared/layout src/shared/styles/theme.css src/shared/utils src/test tsconfig.json vite.config.ts"
@@ -24,12 +20,14 @@
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@types/qrcode": "^1.5.6",
+    "d3-hierarchy": "^3.1.3",
     "lucide-react": "^1.69.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.0.0",
     "read-excel-file": "^9.3.14",
+    "three": "^0.187.0",
     "write-excel-file": "^4.1.1"
   },
   "devDependencies": {
@@ -37,8 +35,10 @@
     "@tailwindcss/vite": "^4.3.4",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
+    "@types/d3-hierarchy": "^3.1.7",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.1.2",
     "@vitest/coverage-v8": "^5.1.0",
     "eslint": "^10.13.0",

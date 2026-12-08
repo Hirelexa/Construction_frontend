@@ -531,7 +531,7 @@ describe('Channel page', () => {
     expect(screen.getByText('+3 vs last quarter')).toBeInTheDocument()
   })
 
-  it('lists channel partners as their own group, not under physical marketing', async () => {
+  it('leaves the channel partners source out of physical marketing: partners have their own tab', async () => {
     const { from, to } = rangeDates('month')
     mockApi({
       ...routes(),
@@ -550,8 +550,7 @@ describe('Channel page', () => {
     const physical = await screen.findByRole('region', { name: 'Physical marketing' })
     expect(within(physical).getByText('Hoardings')).toBeInTheDocument()
     expect(within(physical).queryByText('Channel partners')).not.toBeInTheDocument()
-    const partners = screen.getByRole('region', { name: 'Channel partners' })
-    expect(within(partners).getByRole('link', { name: 'Channel partners' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Channel partners' })).not.toBeInTheDocument()
     expect(
       within(screen.getByRole('region', { name: 'Digital marketing' })).getByText('Google Ads'),
     ).toBeInTheDocument()

@@ -1,9 +1,0 @@
-#!/bin/sh
-# Runs no checks: formatting, lint, types, tests and the build are checked in CI (`npm run check`
-# runs the same locally). Install: `npm ci` (the prepare script points git at .githooks/).
-
-# Keeps graphify-out/graph.json in step with the code, in the same commit. It never blocks a commit:
-# without Graphify installed it only says so. See the README, section "Code graph".
-if [ -d node_modules ]; then
-  node scripts/graph-tool.mjs update
-fi

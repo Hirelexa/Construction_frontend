@@ -372,6 +372,19 @@ const stage = (label: string) =>
     .closest('li') as HTMLElement
 
 describe('Dashboard on live data: the header', () => {
+  it('shows the header at once, while the numbers are still on their way', async () => {
+    // One figure never answers, so the dashboard stays loading.
+    const { calls } = mockApi(
+      routes({ [`${P}/units/stats?group_by=status`]: () => new Promise(() => {}) }),
+    )
+    renderAt('/dashboard')
+    // Once the numbers are being asked for, the project is found and the header is in place.
+    await waitFor(() => expect(calls.some((c) => c.url.includes('/units/stats'))).toBe(true))
+    expect(screen.getByRole('heading', { level: 1, name: 'Cedar' })).toBeInTheDocument()
+    expect(screen.getByText(/Here is where Cedar stands today/)).toBeInTheDocument()
+    expect(screen.getByRole('status', { busy: true })).toHaveTextContent('Loading the dashboard…')
+  })
+
   it('shows the headline and the three header figures from the server', async () => {
     mockApi(routes())
     renderAt('/dashboard')

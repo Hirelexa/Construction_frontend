@@ -694,6 +694,7 @@ describe('HRMS employees', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add employee/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Add employee' })
     fireEvent.change(within(dialog).getByLabelText(/Full name/), { target: { value: 'Suraz' } })
+    expect(within(dialog).queryByLabelText('Login user')).toBeNull()
 
     const inviteToggle = within(dialog).getByLabelText('Send portal invitation to create a login')
     fireEvent.click(inviteToggle)
@@ -742,6 +743,7 @@ describe('HRMS employees', () => {
     renderAt('/hrms/employees')
     fireEvent.click(await screen.findByLabelText('Open Asha Rao'))
     const dialog = await screen.findByRole('dialog', { name: 'Asha Rao' })
+    expect(await within(dialog).findByLabelText('Linked portal account')).toBeInTheDocument()
     const roleSelect = await within(dialog).findByLabelText('Portal role')
     await waitFor(() => expect(roleSelect).toHaveValue('role-viewer'))
     fireEvent.change(roleSelect, { target: { value: 'role-pm' } })
@@ -767,6 +769,39 @@ describe('HRMS employees', () => {
     fireEvent.change(within(dialog).getByLabelText(/^Email/), { target: { value: 'nope' } })
     expect(within(dialog).getByText('Not a valid email')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('has an Edit button on every row that opens the employee to change', async () => {
+    const { calls } = mockApi(
+      list({
+        '/hrms/employees/e1': (init) =>
+          init.method === 'PATCH'
+            ? { body: detail({ designation: 'Lead engineer' }) }
+            : { body: detail() },
+      }),
+    )
+    renderAt('/hrms/employees')
+    await screen.findByLabelText('Open Asha Rao')
+    expect(screen.getByRole('button', { name: 'Edit Ravi Kumar' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Asha Rao' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Asha Rao' })
+    fireEvent.change(await within(dialog).findByLabelText(/Designation/), {
+      target: { value: 'Lead engineer' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(posts(calls, '/hrms/employees/e1', 'PATCH')).toHaveLength(1))
+    expect(bodyOf(posts(calls, '/hrms/employees/e1', 'PATCH')[0])).toMatchObject({
+      designation: 'Lead engineer',
+    })
+  })
+
+  it('offers no Edit button to a role that cannot manage employees', async () => {
+    signInWith(['hrms:view'])
+    mockApi(list())
+    renderAt('/hrms/employees')
+    await screen.findByLabelText('Open Asha Rao')
+    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull()
   })
 
   it('shows the server message when saving fails', async () => {

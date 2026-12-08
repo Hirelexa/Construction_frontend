@@ -26,7 +26,7 @@ export function linkFor(kind: string, hit: Pick<SearchHit, 'id' | 'title'>): str
     case 'units':
       return `/crm/inventory?unit=${e(hit.title)}`
     case 'partners':
-      return `/crm/partners/${e(hit.id)}`
+      return `/crm/marketing/partners/${e(hit.id)}`
     case 'invoices':
       return `/crm/finance/invoices?q=${e(hit.title)}`
     default:

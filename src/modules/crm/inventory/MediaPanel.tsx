@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Button, Card, Tabs } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
-import { useAsync } from '@shared/api/useAsync'
+import { forgetAsync, useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import MediaFiles from './MediaFiles'
 import { AddMediaDrawer } from './MediaParts'
@@ -18,25 +18,48 @@ type Tab = 'drawing' | 'site_layout' | 'media_other'
 export default function MediaPanel({
   projectId,
   unit,
+  settled = true,
 }: {
   projectId: string
   unit: { id: string; number: string }
+  /** False while the flat is only swept over: show what is cached, request nothing yet. */
+  settled?: boolean
 }) {
   const canEdit = useCan('inventory:open')
   const [tab, setTab] = useState<Tab>('drawing')
   const [rev, setRev] = useState(0)
   const [adding, setAdding] = useState(false)
-  const drawings = useAsync(`flat-drawings:${projectId}:${unit.id}:${rev}`, () =>
-    listMedia(projectId, 'drawing', unit.id),
+  // After an add or a delete: ask again here, and drop what the flat panel keeps of these lists.
+  const changed = () => {
+    for (const list of ['flat-drawings', 'site-layouts', 'other-media']) {
+      forgetAsync(`${list}:${projectId}:`)
+    }
+    setRev((n) => n + 1)
+  }
+  // The keys change after every edit (rev), so an answer from the last minute is still right.
+  const enabled = { enabled: settled, freshFor: 60_000 }
+  const fetched = useAsync(
+    `flat-drawings:${projectId}:${unit.id}:${rev}`,
+    () => listMedia(projectId, 'drawing', unit.id),
+    enabled,
   )
-  const sites = useAsync(`site-layouts:${projectId}:${rev}`, () =>
-    listMedia(projectId, 'site_layout'),
+  const sites = useAsync(
+    `site-layouts:${projectId}:${rev}`,
+    () => listMedia(projectId, 'site_layout'),
+    enabled,
   )
-  const others = useAsync(`other-media:${projectId}:${rev}`, () =>
-    listMedia(projectId, 'media_other'),
+  const others = useAsync(
+    `other-media:${projectId}:${rev}`,
+    () => listMedia(projectId, 'media_other'),
+    enabled,
   )
-  const current = tab === 'drawing' ? drawings : tab === 'site_layout' ? sites : others
-  // The list of another flat stays until the new one arrives; it is not shown as this flat's.
+  // A list this flat (or the project) answered before shows at once while it is asked again. The
+  // panel is mounted afresh for every flat, so another flat's list never shows here.
+  const shown = <T,>(a: { data?: T; loading: boolean; error?: unknown }) =>
+    a.data !== undefined ? { ...a, loading: false } : a
+  const drawings = shown(fetched)
+  const current =
+    tab === 'drawing' ? drawings : tab === 'site_layout' ? shown(sites) : shown(others)
   const items = current.loading ? [] : (current.data ?? [])
 
   return (
@@ -68,12 +91,12 @@ export default function MediaPanel({
           {
             id: 'site_layout',
             label: 'Site layouts',
-            count: sites.loading ? undefined : (sites.data?.length ?? 0),
+            count: shown(sites).loading ? undefined : (sites.data?.length ?? 0),
           },
           {
             id: 'media_other',
             label: 'Other',
-            count: others.loading ? undefined : (others.data?.length ?? 0),
+            count: shown(others).loading ? undefined : (others.data?.length ?? 0),
           },
         ]}
       />
@@ -91,12 +114,7 @@ export default function MediaPanel({
           No data available
         </p>
       ) : (
-        <MediaFiles
-          projectId={projectId}
-          items={items}
-          canEdit={canEdit}
-          onChanged={() => setRev((n) => n + 1)}
-        />
+        <MediaFiles projectId={projectId} items={items} canEdit={canEdit} onChanged={changed} />
       )}
 
       <AddMediaDrawer
@@ -108,7 +126,7 @@ export default function MediaPanel({
         onClose={() => setAdding(false)}
         onSaved={(kind) => {
           setTab(kind as Tab)
-          setRev((n) => n + 1)
+          changed()
         }}
       />
     </Card>

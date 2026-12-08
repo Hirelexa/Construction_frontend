@@ -84,9 +84,9 @@ describe('which modules a person can open', () => {
     expect(defaultLandingPath(hrmsOnly)).toBe('/hrms/dashboard')
     expect(defaultLandingPath(crmOnly)).toBe('/crm/dashboard')
     expect(defaultLandingPath(both)).toBe('/overview')
-    expect(defaultLandingPath(user({ modules: [], modulePermissions: { crm: [], hrms: [] } }))).toBe(
-      '/overview',
-    ) // system administrators retain the organization control center
+    expect(
+      defaultLandingPath(user({ modules: [], modulePermissions: { crm: [], hrms: [] } })),
+    ).toBe('/overview') // system administrators retain the organization control center
     expect(
       defaultLandingPath({
         ...user({ roleLabel: 'Viewer', isSystemRole: false, permissions: [], modules: [] }),
@@ -218,6 +218,24 @@ describe('revoked access', () => {
     await reloadAccess()
     await reloadAccess()
     expect(calls).toHaveLength(1)
+  })
+})
+
+describe('account menu', () => {
+  it('does not show Control center for administrators', async () => {
+    startSession(user(), 'access-1', 900)
+    mockApi({ '/auth/organizations': { body: [] } })
+    render(
+      <MemoryRouter>
+        <UserMenu variant="bar" />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+
+    expect(await screen.findByRole('menu', { name: 'Account' })).toBeInTheDocument()
+    expect(screen.queryByText('Control center')).not.toBeInTheDocument()
+    expect(screen.getByText('Profile')).toBeInTheDocument()
   })
 })
 

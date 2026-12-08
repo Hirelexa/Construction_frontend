@@ -59,7 +59,7 @@ const CRM_LINKS: readonly ConfigLink[] = [
   {
     title: 'Commission rules',
     description: 'Configure channel partner commission rates, tranches, and defaults.',
-    to: '/crm/partners/commission-rules',
+    to: '/crm/marketing/partners/commission-rules',
     action: 'Configure rules',
   },
   {
@@ -92,7 +92,7 @@ const CRM_WORKSPACES: readonly ConfigLink[] = [
   {
     title: 'Partners',
     description: 'Partner list, approvals, commission rules, and analytics reports.',
-    to: '/crm/partners',
+    to: '/crm/marketing/partners',
     action: 'Open Partners',
   },
   {

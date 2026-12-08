@@ -290,6 +290,19 @@ describe('module access', () => {
     expect(screen.queryByText('Vic Viewer')).not.toBeInTheDocument()
   })
 
+  it('shows a member with no role yet as unassigned', async () => {
+    api({
+      [MODULE_MEMBERS]: {
+        body: { items: [{ ...CRM_MEMBERS[0], role_id: null, role_name: 'Unassigned' }], total: 1 },
+      },
+    })
+    renderAt('/admin/module-access')
+    await screen.findByText('Vic Viewer')
+    expect(screen.getByRole('combobox', { name: 'Role of Vic Viewer in CRM' })).toHaveValue(
+      'Unassigned',
+    )
+  })
+
   it('pages module members using the server total and offset', async () => {
     const firstPage = Array.from({ length: 20 }, (_, index) => ({
       ...CRM_MEMBERS[0],
@@ -322,18 +335,6 @@ describe('module access', () => {
     ).toBe(true)
   })
 
-  it('shows a member with no role yet as unassigned', async () => {
-    api({
-      [MODULE_MEMBERS]: {
-        body: { items: [{ ...CRM_MEMBERS[0], role_id: null, role_name: 'Unassigned' }], total: 1 },
-      },
-    })
-    renderAt('/admin/module-access')
-    await screen.findByText('Vic Viewer')
-    expect(screen.getByRole('combobox', { name: 'Role of Vic Viewer in CRM' })).toHaveValue(
-      'Unassigned',
-    )
-  })
 
   it('says the server cannot list members yet instead of failing quietly', async () => {
     api({
