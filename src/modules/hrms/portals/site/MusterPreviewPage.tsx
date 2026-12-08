@@ -3,9 +3,12 @@ import { useAsync } from '@shared/api/useAsync'
 import { errorMessage } from '@shared/api/client'
 import { Button, Card, EmptyState, FormField, Input, PageHeader, Text } from '@shared/components'
 import {
+  generateSiteMusterRolls,
   loadSiteAttendanceOptions,
-  loadSiteMusterPreview,
+  loadSiteMusterRolls,
   loadSiteScope,
+  submitSiteMusterRoll,
+  type SiteMusterRoll,
 } from './api'
 
 const localDate = () => {
@@ -17,8 +20,9 @@ export default function MusterPreviewPage() {
   const [projectId, setProjectId] = useState('')
   const [workSiteId, setWorkSiteId] = useState('')
   const [workDate, setWorkDate] = useState(localDate)
-  const [requested, setRequested] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [pendingRollId, setPendingRollId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<unknown>()
 
   const scope = useAsync('hrms:site:scope', loadSiteScope)
   const assignments = scope.data?.assignments ?? []
@@ -32,34 +36,57 @@ export default function MusterPreviewPage() {
   const selectedSiteId = workSiteId || projectSite?.site_id || ''
   const options = useAsync(
     `hrms:site:muster:options:${selectedProjectId}:${workDate}:${selectedSiteId}`,
-    () =>
-      loadSiteAttendanceOptions(
-        selectedProjectId,
-        workDate,
-        selectedSiteId || undefined,
-      ),
+    () => loadSiteAttendanceOptions(selectedProjectId, workDate, selectedSiteId || undefined),
     { enabled: Boolean(selectedProjectId) },
   )
-  const preview = useAsync(
-    `hrms:site:muster:preview:${revision}:${selectedProjectId}:${selectedSiteId}:${workDate}`,
-    () => loadSiteMusterPreview(selectedProjectId, selectedSiteId, workDate),
-    { enabled: requested && Boolean(selectedProjectId && selectedSiteId) },
+  const rolls = useAsync(
+    `hrms:site:muster:rolls:${revision}:${workDate}`,
+    () => loadSiteMusterRolls(workDate),
+    { enabled: Boolean(workDate) },
   )
-  const previewData = preview.data
 
   if (scope.error !== undefined) return <ErrorState error={scope.error} />
   if (!scope.data) return <p className="text-body text-foreground-muted">Loading site access…</p>
   if (assignments.length === 0) {
-    return <EmptyState title="No active site assignments" description="Ask HR to assign your site." />
+    return (
+      <EmptyState title="No active site assignments" description="Ask HR to assign your site." />
+    )
   }
   if (options.error !== undefined) return <ErrorState error={options.error} />
+
+  const generate = async () => {
+    setActionError(undefined)
+    try {
+      await generateSiteMusterRolls({
+        project_id: selectedProjectId,
+        work_site_id: selectedSiteId,
+        work_date: workDate,
+      })
+      setRevision((value) => value + 1)
+    } catch (error) {
+      setActionError(error)
+    }
+  }
+
+  const submit = async (roll: SiteMusterRoll) => {
+    setPendingRollId(roll.id)
+    setActionError(undefined)
+    try {
+      await submitSiteMusterRoll(roll.id)
+      setRevision((value) => value + 1)
+    } catch (error) {
+      setActionError(error)
+    } finally {
+      setPendingRollId(null)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         eyebrow="Site operations"
-        title="Muster roll preview"
-        subtitle="Calculated from recorded attendance. This preview is not saved or submitted; HR review and locking are not available yet."
+        title="Muster rolls"
+        subtitle="Generate saved contractor, work-order, and shift rolls from recorded attendance, then submit them to HR."
       />
       <Card>
         <div className="grid gap-3 md:grid-cols-3">
@@ -70,7 +97,6 @@ export default function MusterPreviewPage() {
               onChange={(event) => {
                 setProjectId(event.target.value)
                 setWorkSiteId('')
-                setRequested(false)
               }}
             >
               {projects.map((project) => (
@@ -86,14 +112,15 @@ export default function MusterPreviewPage() {
               value={selectedSiteId}
               onChange={(event) => {
                 setWorkSiteId(event.target.value)
-                setRequested(false)
               }}
               disabled={options.loading || !options.data}
               required
             >
               <option value="">Select a site</option>
               {options.data?.sites.map((site) => (
-                <option key={site.id} value={site.id}>{site.name}</option>
+                <option key={site.id} value={site.id}>
+                  {site.name}
+                </option>
               ))}
             </select>
           </FormField>
@@ -103,7 +130,6 @@ export default function MusterPreviewPage() {
               value={workDate}
               onChange={(event) => {
                 setWorkDate(event.target.value)
-                setRequested(false)
               }}
               required
             />
@@ -112,56 +138,87 @@ export default function MusterPreviewPage() {
         <div className="mt-4">
           <Button
             type="button"
-            disabled={!selectedProjectId || !selectedSiteId || preview.loading}
-            onClick={() => {
-              setRevision((value) => value + 1)
-              setRequested(true)
-            }}
+            disabled={!selectedProjectId || !selectedSiteId || options.loading}
+            onClick={() => void generate()}
           >
-            {preview.loading ? 'Calculating…' : 'Generate preview'}
+            Generate and save rolls
           </Button>
         </div>
       </Card>
-      {preview.error !== undefined ? (
-        <ErrorState error={preview.error} />
-      ) : previewData ? (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Summary label="Attendance records" value={previewData.total_attendance} />
-            <Summary label="Present / absent" value={`${previewData.present} / ${previewData.absent}`} />
-            <Summary label="Payable days" value={previewData.total_payable_days} />
-            <Summary
-              label="Regular / overtime hours"
-              value={`${previewData.total_regular_hours} / ${previewData.total_overtime_hours}`}
-            />
-          </div>
-          <Card>
-            <Text as="h2" variant="subheading">Attendance lines</Text>
+      {actionError !== undefined && <ErrorState error={actionError} />}
+      {rolls.error !== undefined ? (
+        <ErrorState error={rolls.error} />
+      ) : rolls.loading && !rolls.data ? (
+        <p className="text-caption text-foreground-muted">Loading saved muster rolls…</p>
+      ) : rolls.data?.length ? (
+        rolls.data.map((roll) => (
+          <Card key={roll.id}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <Text as="h2" variant="subheading">
+                  {roll.contractor_name} · {roll.work_order_no} · {roll.shift_name}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {roll.work_date} · {roll.attendance_count} workers ·{' '}
+                  {roll.status.replaceAll('_', ' ')}
+                </Text>
+              </div>
+              {roll.status === 'draft' && (
+                <Button
+                  type="button"
+                  disabled={pendingRollId !== null}
+                  onClick={() => void submit(roll)}
+                >
+                  {pendingRollId === roll.id ? 'Submitting…' : 'Submit to HR'}
+                </Button>
+              )}
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <Summary
+                label="Present / absent"
+                value={`${roll.present_count} / ${roll.absent_count}`}
+              />
+              <Summary label="Payable days" value={roll.total_payable_days} />
+              <Summary
+                label="Regular / overtime hours"
+                value={`${roll.total_regular_hours} / ${roll.total_overtime_hours}`}
+              />
+              {roll.total_wage !== undefined && (
+                <Summary label="Total wages" value={roll.total_wage} />
+              )}
+            </div>
+            {roll.return_reason && (
+              <p role="alert" className="mt-3 text-caption text-danger">
+                Returned by HR: {roll.return_reason}
+              </p>
+            )}
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[900px] text-left text-caption">
                 <thead>
                   <tr className="border-b border-line text-foreground-muted">
                     <th className="p-2">Worker</th>
-                    <th className="p-2">Contractor / work order</th>
-                    <th className="p-2">Shift</th>
+                    <th className="p-2">Trade</th>
                     <th className="p-2">Status</th>
                     <th className="p-2">Days</th>
                     <th className="p-2">Regular hours</th>
                     <th className="p-2">Overtime</th>
-                    {previewData.total_wage !== undefined && <th className="p-2">Wage</th>}
+                    {roll.total_wage !== undefined && <th className="p-2">Wage</th>}
                   </tr>
                 </thead>
                 <tbody>
-                  {previewData.lines.map((line) => (
-                    <tr key={line.attendance_id} className="border-b border-line">
-                      <td className="p-2">{line.worker_code} · {line.worker_name}</td>
-                      <td className="p-2">{line.contractor_name} · {line.work_order_no}</td>
-                      <td className="p-2">{line.shift_name}</td>
+                  {roll.lines.map((line) => (
+                    <tr key={line.id} className="border-b border-line">
+                      <td className="p-2">
+                        {line.worker_code} · {line.worker_name}
+                      </td>
+                      <td className="p-2">{line.trade_name}</td>
                       <td className="p-2">{line.status.replaceAll('_', ' ')}</td>
                       <td className="p-2">{line.payable_days}</td>
                       <td className="p-2">{line.regular_hours}</td>
-                      <td className="p-2">{line.overtime_hours} ({line.overtime_status.replaceAll('_', ' ')})</td>
-                      {previewData.total_wage !== undefined && (
+                      <td className="p-2">
+                        {line.overtime_hours} ({line.overtime_status.replaceAll('_', ' ')})
+                      </td>
+                      {roll.total_wage !== undefined && (
                         <td className="p-2">{line.total_wage ?? '—'}</td>
                       )}
                     </tr>
@@ -170,10 +227,13 @@ export default function MusterPreviewPage() {
               </table>
             </div>
           </Card>
-        </>
-      ) : requested && preview.loading ? (
-        <p className="text-caption text-foreground-muted">Calculating muster preview…</p>
-      ) : null}
+        ))
+      ) : (
+        <EmptyState
+          title="No muster rolls for this date"
+          description="Generate rolls after recording attendance and resolving all exceptions."
+        />
+      )}
     </div>
   )
 }
@@ -181,8 +241,12 @@ export default function MusterPreviewPage() {
 function Summary({ label, value }: { label: string; value: string | number }) {
   return (
     <Card>
-      <Text variant="caption" tone="muted">{label}</Text>
-      <Text as="p" variant="heading">{value}</Text>
+      <Text variant="caption" tone="muted">
+        {label}
+      </Text>
+      <Text as="p" variant="heading">
+        {value}
+      </Text>
     </Card>
   )
 }

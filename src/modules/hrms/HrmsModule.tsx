@@ -16,6 +16,7 @@ import RecruitmentPage from './RecruitmentPage'
 import SafetyPage from './SafetyPage'
 import ScanPage from './ScanPage'
 import ShiftsPage from './ShiftsPage'
+import SiteAssignmentsDemoPage from './SiteAssignmentsDemoPage'
 import TimesheetsPage from './TimesheetsPage'
 import SitePortal from './portals/site/SitePortal'
 import EmployeePortal from './portals/employee/EmployeePortal'
@@ -66,6 +67,7 @@ export default function HrmsModule() {
         <Route path="departments" element={<DepartmentsPage />} />
         <Route path="recruitment" element={<RecruitmentPage />} />
         <Route path="attendance" element={<AttendancePage />} />
+        <Route path="site-assignments" element={<SiteAssignmentsDemoPage />} />
         <Route path="biometrics" element={<BiometricsPage />} />
         <Route
           path="contract-labour"

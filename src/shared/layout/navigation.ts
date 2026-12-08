@@ -113,6 +113,14 @@ export const hrmsItems: readonly RailItem[] = [
     icon: ClipboardCheck,
   },
   {
+    id: 'site-assignments',
+    label: 'Site assignments demo',
+    to: '/hrms/site-assignments',
+    match: '/hrms/site-assignments',
+    icon: HardHat,
+    permission: 'hrms:manage',
+  },
+  {
     id: 'biometrics',
     label: 'Biometrics',
     to: '/hrms/biometrics',
@@ -210,7 +218,7 @@ export const sitePortalItems: readonly RailItem[] = [
   },
   {
     id: 'site-muster-preview',
-    label: 'Muster preview',
+    label: 'Muster rolls',
     to: '/hrms/site/muster-preview',
     match: '/hrms/site/muster-preview',
     icon: HardHat,

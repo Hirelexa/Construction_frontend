@@ -166,7 +166,7 @@ describe('HRMS shell', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
-  it('shows all twelve sections in the top bar, with the open one marked and no project switcher', async () => {
+  it('shows all sections in the top bar, with the open one marked and no project switcher', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms/dashboard')
     await screen.findByRole('heading', { name: 'HRMS dashboard' })
@@ -181,6 +181,7 @@ describe('HRMS shell', () => {
       'Departments',
       'Recruitment',
       'Attendance',
+      'Site assignments demo',
       'Biometrics',
       'Leave',
       'Shifts & rosters',

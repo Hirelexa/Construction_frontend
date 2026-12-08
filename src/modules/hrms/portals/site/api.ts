@@ -184,6 +184,46 @@ export type SiteMusterPreview = {
   }[]
 }
 
+export type SiteMusterRoll = {
+  id: string
+  project_id: string
+  work_site_id: string
+  contractor_id: string
+  contractor_name: string
+  work_order_id: string
+  work_order_no: string
+  shift_id: string
+  shift_name: string
+  work_date: string
+  attendance_count: number
+  present_count: number
+  absent_count: number
+  half_day_count: number
+  total_payable_days: string
+  total_regular_hours: string
+  total_overtime_hours: string
+  total_wage?: string
+  status: 'draft' | 'submitted' | 'hr_verified' | 'returned' | 'locked'
+  return_reason?: string
+  created_at: string
+  lines: {
+    id: string
+    attendance_id: string
+    attendance_code: string
+    worker_id: string
+    worker_code: string
+    worker_name: string
+    trade_name: string
+    status: string
+    payable_days: string
+    regular_hours: string
+    overtime_hours: string
+    overtime_status: string
+    daily_rate?: string
+    total_wage?: string
+  }[]
+}
+
 export type SiteAttendanceException = {
   id: string
   attendance_code: string
@@ -250,10 +290,10 @@ export const requestSiteAttendanceCorrection = (
   id: string,
   body: { proposed_changes: SiteAttendanceCorrectionChanges; reason: string },
 ) =>
-  authedFetch<{ id: string; status: string }>(
-    `/hrms/site-attendance/${id}/correction-requests`,
-    { method: 'POST', body },
-  )
+  authedFetch<{ id: string; status: string }>(`/hrms/site-attendance/${id}/correction-requests`, {
+    method: 'POST',
+    body,
+  })
 
 export const loadSiteMusterPreview = (projectId: string, workSiteId: string, workDate: string) =>
   authedFetch<SiteMusterPreview>(
@@ -263,6 +303,24 @@ export const loadSiteMusterPreview = (projectId: string, workSiteId: string, wor
       work_date: workDate,
     })}`,
   )
+
+export const loadSiteMusterRolls = (workDate: string) =>
+  authedFetch<SiteMusterRoll[]>(
+    `/hrms/site/muster-rolls?${new URLSearchParams({ work_date: workDate })}`,
+  )
+
+export const generateSiteMusterRolls = (body: {
+  project_id: string
+  work_site_id: string
+  work_date: string
+}) =>
+  authedFetch<SiteMusterRoll[]>('/hrms/site/muster-rolls/generate', {
+    method: 'POST',
+    body,
+  })
+
+export const submitSiteMusterRoll = (id: string) =>
+  authedFetch<SiteMusterRoll>(`/hrms/site/muster-rolls/${id}/submit`, { method: 'POST' })
 
 export const loadSiteAttendanceExceptions = (start: string, end: string) =>
   authedFetch<{ items: SiteAttendanceException[]; total: number; limit: number; offset: number }>(
