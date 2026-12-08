@@ -8,9 +8,11 @@ import {
   HardHat,
   LayoutGrid,
   Megaphone,
+  Receipt,
   ShieldCheck,
   Timer,
   TrendingUp,
+  UserCog,
   UserPlus,
   Users,
   Wallet,
@@ -31,6 +33,8 @@ export type RailItem = {
   icon: LucideIcon
   /** Shown only to roles holding this permission (`module:action`). The server checks again. */
   permission?: string
+  /** Shown to roles holding at least one of these. Use when several permissions open the page. */
+  anyPermission?: readonly string[]
 }
 
 /** Main navigation order follows the project overview. */
@@ -113,6 +117,14 @@ export const hrmsItems: readonly RailItem[] = [
     icon: ClipboardCheck,
   },
   {
+    id: 'site-assignments',
+    label: 'Site assignments demo',
+    to: '/hrms/site-assignments',
+    match: '/hrms/site-assignments',
+    icon: UserCog,
+    permission: 'hrms:view',
+  },
+  {
     id: 'biometrics',
     label: 'Biometrics',
     to: '/hrms/biometrics',
@@ -128,7 +140,7 @@ export const hrmsItems: readonly RailItem[] = [
     to: '/hrms/leave',
     match: '/hrms/leave',
     icon: CalendarDays,
-    permission: 'hrms:view',
+    anyPermission: ['hrms:view', 'hrms:leave_own'],
   },
   {
     id: 'shifts',
@@ -147,12 +159,68 @@ export const hrmsItems: readonly RailItem[] = [
     permission: 'hrms:view',
   },
   {
-    id: 'contract-labour',
+    id: 'workforce',
     label: 'Contract labour',
     to: '/hrms/contract-labour',
     match: '/hrms/contract-labour',
     icon: HardHat,
     permission: 'hrms:view',
+  },
+  {
+    id: 'site-attendance',
+    label: 'Site attendance',
+    to: '/hrms/site-attendance',
+    match: '/hrms/site-attendance',
+    icon: ClipboardCheck,
+    anyPermission: [
+      'hrms:attendance_record',
+      'hrms:attendance_audit',
+      'hrms:muster_generate',
+      'hrms:muster_view',
+      'hrms:muster_verify',
+      'hrms:muster_lock',
+    ],
+  },
+  {
+    id: 'employee-portal',
+    label: 'Employee portal',
+    to: '/hrms/me/home',
+    match: '/hrms/me',
+    icon: Users,
+    anyPermission: ['hrms:attendance_view_own', 'hrms:leave_own'],
+  },
+  {
+    id: 'site-portal',
+    label: 'Site portal',
+    to: '/hrms/site/home',
+    match: '/hrms/site/',
+    icon: ClipboardCheck,
+    anyPermission: ['hrms:attendance_record', 'hrms:muster_generate'],
+  },
+  {
+    id: 'contractor-portal',
+    label: 'Contractor portal',
+    to: '/hrms/contractor/home',
+    match: '/hrms/contractor',
+    icon: HardHat,
+    anyPermission: ['hrms:worker_submit', 'hrms:invoice_submit'],
+  },
+  {
+    id: 'contractor-billing',
+    label: 'Contractor billing',
+    to: '/hrms/billing',
+    match: '/hrms/billing',
+    icon: Receipt,
+    anyPermission: [
+      'hrms:invoice_submit',
+      'hrms:invoice_verify_manpower',
+      'hrms:invoice_verify_records',
+      'hrms:payment_track',
+      'hrms:payment_coordinate',
+      'hrms:wage_manage',
+      'hrms:wage_view',
+      'hrms:wage_rate_view',
+    ],
   },
   {
     id: 'safety',
@@ -163,11 +231,19 @@ export const hrmsItems: readonly RailItem[] = [
     permission: 'hrms:view',
   },
   {
+    id: 'team-access',
+    label: 'Team access',
+    to: '/hrms/access',
+    match: '/hrms/access',
+    icon: UserCog,
+    permission: 'hrms:access_manage',
+  },
+  {
     id: 'payroll',
     label: 'Payroll & performance',
     to: '/hrms/payroll',
     match: '/hrms/payroll',
     icon: Wallet,
-    permission: 'hrms:view',
+    anyPermission: ['hrms:manage', 'hrms:payroll'],
   },
 ]

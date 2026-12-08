@@ -29,6 +29,8 @@ export type SessionUser = {
   modules?: readonly ModuleId[] | null
   /** Permissions held by each active module role, independently of the organization role. */
   modulePermissions?: Record<ModuleId, readonly string[]>
+  /** The name of the person's role in each module, for example `hrms: "HR Manager"`. */
+  moduleRoles?: Partial<Record<ModuleId, string>>
 }
 
 /** The business modules a membership can grant. */
@@ -46,6 +48,8 @@ type ApiUser = {
   modules?: string[] | null
   /** What the person's role in each module lets them do there (`crm`, `hrms`), when reported. */
   module_permissions?: Record<string, string[]> | null
+  /** The person's role name in each module, when reported. */
+  module_roles?: Record<string, string> | null
 }
 
 /** What `POST /auth/login` and `POST /auth/refresh` return. */
@@ -108,11 +112,32 @@ export function toSessionUser(user: ApiUser): SessionUser {
     modules:
       scoped?.modules ??
       (Array.isArray(user.modules) ? MODULE_IDS.filter((id) => user.modules?.includes(id)) : []),
+    moduleRoles: Object.fromEntries(
+      MODULE_IDS.flatMap((id) => {
+        const name = user.module_roles?.[id]
+        return name ? [[id, name]] : []
+      }),
+    ),
     modulePermissions: scoped?.modulePermissions ?? {
       crm: Array.isArray(user.module_permissions?.crm) ? user.module_permissions.crm : [],
       hrms: Array.isArray(user.module_permissions?.hrms) ? user.module_permissions.hrms : [],
     },
   }
+}
+
+/**
+ * The role to show beside the person's name. Inside a module (for example `/hrms`) it is their role
+ * in that module; a person with one module only shows that role too. Otherwise it is their
+ * organization role, and the Administrator always shows as Administrator.
+ */
+export function displayRole(user: SessionUser, pathname = ''): string {
+  if (user.isSystemRole) return user.roleLabel
+  const roles = user.moduleRoles ?? {}
+  const inModule = MODULE_IDS.find((id) => pathname === `/${id}` || pathname.startsWith(`/${id}/`))
+  if (inModule && roles[inModule]) return roles[inModule]
+  const held = MODULE_IDS.filter((id) => roles[id])
+  const only = held.length === 1 ? roles[held[0]!] : undefined
+  return only ?? user.roleLabel
 }
 
 /** Replace the signed-in person's details (for example after their access changed on the server). */

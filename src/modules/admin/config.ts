@@ -225,6 +225,141 @@ export const MODULES: ModuleDef[] = [
         label: 'Manage payroll & performance',
         hint: 'Set salary structures, run monthly payroll and complete appraisals',
       },
+      {
+        id: 'worker_initiate',
+        label: 'Start worker registration',
+        hint: 'Site Manager starts a the registration of a contract worker',
+      },
+      {
+        id: 'worker_submit',
+        label: 'Submit worker details',
+        hint: 'Contractor submits the details and documents of their own workers',
+      },
+      {
+        id: 'worker_verify',
+        label: 'Verify workers',
+        hint: 'HR approves or rejects a registered contract worker',
+      },
+      {
+        id: 'allocation_manage',
+        label: 'Manage worker allocation',
+        hint: 'Allocate workers to work orders, sites and shifts',
+      },
+      {
+        id: 'attendance_record',
+        label: 'Record daily labour attendance',
+        hint: 'Mark contract workers present, absent or half day',
+      },
+      {
+        id: 'attendance_bulk',
+        label: 'Bulk attendance',
+        hint: 'Mark many contract workers at once',
+      },
+      {
+        id: 'attendance_audit',
+        label: 'Audit labour attendance',
+        hint: 'Read every attendance record and its history',
+      },
+      {
+        id: 'attendance_view_own',
+        label: 'View own attendance',
+        hint: 'See only your own attendance',
+      },
+      {
+        id: 'overtime_approve',
+        label: 'Approve overtime within limit',
+        hint: 'Approve overtime up to the work order limit',
+      },
+      {
+        id: 'overtime_verify',
+        label: 'Verify overtime above limit',
+        hint: 'HR verifies overtime above the limit',
+      },
+      {
+        id: 'correction_initiate',
+        label: 'Request attendance corrections',
+        hint: 'Ask HR to change a submitted record',
+      },
+      {
+        id: 'correction_dispute',
+        label: 'Dispute attendance',
+        hint: 'Contractor disputes a record of their workers',
+      },
+      {
+        id: 'correction_approve',
+        label: 'Approve attendance corrections',
+        hint: 'Approve or reject correction requests',
+      },
+      {
+        id: 'muster_generate',
+        label: 'Generate and submit muster rolls',
+        hint: 'Build a muster roll from attendance and submit it',
+      },
+      {
+        id: 'muster_view',
+        label: 'View muster rolls',
+        hint: 'Read submitted muster rolls',
+      },
+      {
+        id: 'muster_verify',
+        label: 'Verify muster rolls',
+        hint: 'HR verifies or returns a submitted muster roll',
+      },
+      {
+        id: 'muster_lock',
+        label: 'Lock muster rolls',
+        hint: 'Lock a verified muster roll so it cannot be edited',
+      },
+      {
+        id: 'wage_view',
+        label: 'View wages',
+        hint: 'See wage totals, not rates',
+      },
+      {
+        id: 'wage_rate_view',
+        label: 'View wage rates',
+        hint: 'See daily and overtime rates',
+      },
+      {
+        id: 'wage_manage',
+        label: 'Manage wage registers',
+        hint: 'Build and approve contractor wage registers',
+      },
+      {
+        id: 'invoice_submit',
+        label: 'Submit contractor invoices',
+        hint: 'Contractor bills approved muster rolls',
+      },
+      {
+        id: 'invoice_verify_manpower',
+        label: 'Verify invoice manpower',
+        hint: 'Site Manager confirms the manpower on an invoice',
+      },
+      {
+        id: 'invoice_verify_records',
+        label: 'Verify invoice records',
+        hint: 'HR checks an invoice against locked muster rolls',
+      },
+      {
+        id: 'payment_track',
+        label: 'Track payments',
+        hint: 'See payment status of invoices',
+      },
+      {
+        id: 'payment_coordinate',
+        label: 'Record contractor payments',
+        hint: 'Record payments against approved invoices',
+      },
+      {
+        id: 'sensitive_view',
+        label: 'View masked sensitive data',
+        hint: 'See masked PAN, ID and bank details',
+      },
+      {
+        id: 'sensitive_reveal',
+        label: 'Reveal sensitive data',
+        hint: 'Full values, audited each time',
+      },
     ],
   },
   {

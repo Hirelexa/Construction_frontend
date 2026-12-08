@@ -1,6 +1,6 @@
 import { ChevronRight, LogOut, Settings2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { useSession } from '@shared/auth/session'
+import { Link, useLocation } from 'react-router-dom'
+import { displayRole, useSession } from '@shared/auth/session'
 import { useSignOut } from '@shared/auth/useSignOut'
 import { Avatar, Card, PageHeader } from '@shared/components'
 import ThemePicker from '@shared/theme/ThemePicker'
@@ -11,12 +11,14 @@ import { ChangePasswordCard, SessionsCard } from './SecuritySection'
 export default function ProfilePage() {
   const session = useSession()
   const signOut = useSignOut()
+  const { pathname } = useLocation()
   if (!session) return null
+  const role = displayRole(session, pathname)
 
   const details = [
     ['Name', session.name],
     ['Email', session.email],
-    ['Role', session.roleLabel],
+    ['Role', role],
     ['Organization', session.organization],
     ['Projects', session.projects],
   ] as const
@@ -32,7 +34,7 @@ export default function ProfilePage() {
               <Avatar name={session.name} size={56} className="bg-info-soft text-info" />
               <div>
                 <div className="text-subheading">{session.name}</div>
-                <div className="text-caption text-foreground-muted">{session.roleLabel}</div>
+                <div className="text-caption text-foreground-muted">{role}</div>
               </div>
             </div>
             <dl className="mt-4 grid grid-cols-[120px_1fr] gap-y-3 text-body">

@@ -45,7 +45,10 @@ const LEAVE_TONE: Record<LeaveStatus, BadgeTone> = {
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
 export default function LeavePage() {
-  const canView = useCan('hrms:view')
+  // HR sees everyone's leave; an Employee, who holds only `hrms:leave_own`, sees and asks for their own.
+  const holdsView = useCan('hrms:view')
+  const holdsOwn = useCan('hrms:leave_own')
+  const canView = holdsView || holdsOwn
   const canManage = useCan('hrms:leave')
   const toast = useToast()
 

@@ -616,7 +616,7 @@ describe('OverviewPage', () => {
     })
 
     it('finds a page by another name for it, or by what it does', async () => {
-      mockAdminOverviewApi([...ADMIN_PERMISSIONS, 'hrms:view'])
+      mockAdminOverviewApi([...ADMIN_PERMISSIONS, 'hrms:view', 'hrms:payroll'])
       renderOverview()
       await screen.findByText('Cedar')
       for (const [word, page] of [
