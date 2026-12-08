@@ -125,9 +125,39 @@ describe('First-time setup', () => {
     signInWith(['inventory:view'])
     backend()
     renderAt('/dashboard')
-    expect(
-      await screen.findByText(/You are not a member of any project in this organization yet/),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No project access yet' })).toBeVisible()
+    expect(screen.getByText('Organization role')).toBeInTheDocument()
+    expect(screen.getByText('HRMS access')).toBeInTheDocument()
+    expect(screen.getAllByText('Not assigned')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Create project' })).not.toBeInTheDocument()
+  })
+
+  it('explains active HRMS access and links to the HRMS workspace without project membership', async () => {
+    startSession(
+      {
+        id: 'u2',
+        name: 'Mahesh Rao',
+        email: 'mahesh@acme.test',
+        roleLabel: 'Viewer',
+        organization: 'Acme',
+        projects: 'Projects you are a member of',
+        permissions: ['hrms:view'],
+        modules: ['hrms'],
+        modulePermissions: { crm: [], hrms: ['hrms:view'] },
+        moduleRoleLabels: { hrms: 'HR Manager' },
+      },
+      'hr-token',
+      900,
+    )
+    backend()
+    renderAt('/setup')
+
+    expect(await screen.findByRole('heading', { name: 'No project access yet' })).toBeVisible()
+    expect(screen.getByText(/You have HRMS access as HR Manager/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open HRMS workspace' })).toHaveAttribute(
+      'href',
+      '/hrms/dashboard',
+    )
+    expect(screen.getAllByText('HR Manager')).toHaveLength(2)
   })
 })

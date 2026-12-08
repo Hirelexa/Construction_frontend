@@ -36,7 +36,11 @@ export default function UserMenu({
     ? session.moduleRoleLabels?.hrms
     : pathname.startsWith('/crm')
       ? session.moduleRoleLabels?.crm
-      : undefined
+      : pathname === '/setup' &&
+          !session.isSystemRole &&
+          session.roleLabel.toLowerCase() !== 'administrator'
+        ? (session.moduleRoleLabels?.hrms ?? session.moduleRoleLabels?.crm)
+        : undefined
   return (
     <Popover
       placement={variant === 'bar' ? 'below' : 'beside'}

@@ -69,6 +69,27 @@ describe('accepting an invitation', () => {
     await waitFor(() => expect(window.location.pathname).not.toBe('/accept-invite'))
   })
 
+  it('sends an invited HRMS member to HRMS rather than the CRM project setup', async () => {
+    mockApi({
+      '/auth/invite-info': { body: { ...INFO, role: 'HR Manager' } },
+      '/auth/accept-invite': {
+        body: apiSession('hr-token', {
+          role: { name: 'Viewer', is_system: false },
+          permissions: [],
+          modules: ['hrms'],
+          module_permissions: { crm: [], hrms: ['hrms:view'] },
+          module_role_names: { hrms: 'HR Manager' },
+        }),
+      },
+    })
+    renderAt(`/accept-invite#token=${TOKEN}`)
+    await screen.findByRole('heading', { name: 'Join Acme Builders' })
+    fireEvent.change(password(), { target: { value: 'a good long passphrase' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create account and sign in' }))
+
+    await waitFor(() => expect(window.location.pathname).toBe('/hrms/dashboard'))
+  })
+
   it('shows the password policy message and stays on the page', async () => {
     mockApi({
       '/auth/invite-info': { body: INFO },

@@ -11,6 +11,7 @@ export const API_USER = {
   permissions: ['dashboard:view', 'finance:record'],
   modules: ['crm', 'hrms'],
   module_permissions: { crm: ['dashboard:view'], hrms: ['hrms:view'] },
+  module_role_names: {},
 }
 
 export const apiSession = (accessToken = 'access-1', user: Partial<typeof API_USER> = {}) => ({

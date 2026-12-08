@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
-import { useAuthStatus } from '@shared/auth/session'
+import { resolveLandingPath } from '@shared/auth/access'
+import { useAuthStatus, useSession } from '@shared/auth/session'
 import { Button, FormField, Input } from '@shared/components'
 import AppLoading from '@shared/layout/AppLoading'
 import AuthCard from './AuthCard'
@@ -20,6 +21,7 @@ const HINT = 'At least 12 characters. A few random words work well.'
 export default function AcceptInvitePage() {
   const token = useFragmentToken()
   const status = useAuthStatus()
+  const session = useSession()
   const [info, setInfo] = useState<InviteInfo | null>(null)
   const [loadError, setLoadError] = useState<string | null>(token ? null : 'missing')
   const [name, setName] = useState('')
@@ -43,7 +45,7 @@ export default function AcceptInvitePage() {
   }, [token])
 
   if (status === 'loading') return <AppLoading />
-  if (status === 'signed-in') return <Navigate to="/crm/dashboard" replace />
+  if (status === 'signed-in') return <Navigate to={resolveLandingPath(session)} replace />
 
   if (loadError !== null || !token) {
     return (
