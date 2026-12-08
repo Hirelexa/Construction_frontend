@@ -13,6 +13,8 @@ export type AdminUser = {
   roleId: string
   /** What the invitation or role is called by the server; shown for an invitation without a role. */
   roleName: string
+  /** What an invitation grants when it is for one module or project, not the organization. */
+  scopedTo?: 'crm' | 'hrms' | 'project'
   status: UserStatus
   /** `YYYY-MM-DDTHH:mm`, or null when the user has never signed in. */
   lastActive: string | null
@@ -25,6 +27,14 @@ const STATUS: Record<ApiMember['status'], UserStatus> = {
   invited: 'Invited',
 }
 
+function scopeOf(m: ApiMember): AdminUser['scopedTo'] {
+  if (m.kind !== 'invitation') return undefined
+  if (m.target_type === 'project') return 'project'
+  if (m.target_type === 'module') return m.target_module_id === 'hrms' ? 'hrms' : 'crm'
+  // An older shape: the role name carries the module (or `project`) when there is no role.
+  return m.role_id ? undefined : (m.role_name as 'crm' | 'hrms' | 'project' | null) || undefined
+}
+
 const toUser = (m: ApiMember): AdminUser => ({
   id: m.id,
   kind: m.kind,
@@ -32,6 +42,7 @@ const toUser = (m: ApiMember): AdminUser => ({
   email: m.email,
   roleId: m.role_id ?? '',
   roleName: m.role_name ?? '',
+  scopedTo: scopeOf(m),
   status: STATUS[m.status],
   lastActive: m.last_login_at ? toLocalMinute(m.last_login_at) : null,
   projects: 'All projects',

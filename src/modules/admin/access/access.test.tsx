@@ -322,6 +322,19 @@ describe('module access', () => {
     ).toBe(true)
   })
 
+  it('shows a member with no role yet as unassigned', async () => {
+    api({
+      [MODULE_MEMBERS]: {
+        body: { items: [{ ...CRM_MEMBERS[0], role_id: null, role_name: 'Unassigned' }], total: 1 },
+      },
+    })
+    renderAt('/admin/module-access')
+    await screen.findByText('Vic Viewer')
+    expect(screen.getByRole('combobox', { name: 'Role of Vic Viewer in CRM' })).toHaveValue(
+      'Unassigned',
+    )
+  })
+
   it('says the server cannot list members yet instead of failing quietly', async () => {
     api({
       [MODULE_MEMBERS]: {
@@ -464,5 +477,32 @@ describe('roles and pending invitations', () => {
     expect(await screen.findByText('HRMS access only')).toBeInTheDocument()
     expect(screen.getByText('One project only')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Role for hr@acme.test' })).toBeNull()
+  })
+
+  it('reads the target of an invitation when the server sends it', async () => {
+    api({
+      '/admin/users?limit=100': {
+        body: {
+          ...MEMBERS,
+          items: [
+            {
+              kind: 'invitation',
+              id: 'i9',
+              name: '',
+              email: 'crm@acme.test',
+              role_id: 'r-viewer',
+              role_name: 'Viewer',
+              target_type: 'module',
+              target_module_id: 'crm',
+              status: 'invited',
+              last_login_at: null,
+              expires_at: '2026-12-12T00:00:00Z',
+            },
+          ],
+        },
+      },
+    })
+    renderAt('/admin/users')
+    expect(await screen.findByText('CRM access only')).toBeInTheDocument()
   })
 })

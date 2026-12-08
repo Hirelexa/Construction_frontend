@@ -2,11 +2,11 @@
  * Module and project access: who may open a business module, who belongs to a project, and the
  * roles each of those grants.
  *
- * Contract status: the invitation fields (`target_type`, `target_module_id`, `target_project_id`,
- * `module_role_id`, `project_role_id`) exist on the backend branch `feature/scoped-access-backend`.
- * The member and role listing endpoints below are the agreed shape the screens are written against;
- * until the backend serves them, the screens say so instead of failing silently. Everything the
- * server decides (who may change what, last administrator, ...) stays on the server.
+ * These are the endpoints of the backend branch `feature/scoped-access-backend` (admin_router.py).
+ * Invitations carry `target_type`, `target_module_id`, `target_project_id`, `module_role_id` and
+ * `project_role_id`. A PATCH changes exactly one of `role_id` or `status`. Everything the server
+ * decides (who may change what, last administrator, ...) stays on the server; if an endpoint is
+ * missing (an older server) the screens say so instead of failing silently.
  *
  *   GET    /admin/module-roles?module_id=crm|hrms            -> roles a module membership can hold
  *   GET    /admin/projects/{project_id}/roles                -> roles a project membership can hold
