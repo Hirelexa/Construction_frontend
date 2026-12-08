@@ -26,6 +26,24 @@ export type SiteHomeSummary = {
   attendance_exceptions: number
 }
 
+export type SiteException = {
+  kind: 'not_marked' | 'missing_check_out' | 'missing_check_in'
+  work_date: string
+  project_id: string
+  project_name: string
+  worker_id: string
+  worker_code: string
+  worker_name: string
+  contractor_name: string
+  work_order_no: string
+  attendance_id: string | null
+}
+
+export const loadSiteExceptions = (workDate: string) =>
+  authedFetch<SiteException[]>(
+    `/hrms/site/exceptions?${new URLSearchParams({ work_date: workDate })}`,
+  )
+
 export type SiteAttendanceOptions = {
   sites: { id: string; name: string }[]
   workers: {
@@ -338,6 +356,7 @@ export type OvertimeRow = {
   attendance_code: string
   work_date: string
   worker_id: string
+  worker_code: string
   worker_name: string
   contractor_name: string
   work_order_no: string
@@ -345,13 +364,18 @@ export type OvertimeRow = {
   regular_hours: string
   overtime_hours: string
   overtime_state: 'none' | 'approved' | 'pending_hr' | 'verified'
+  state: 'recorded' | 'submitted' | 'hr_verified' | 'locked'
   max_overtime_hours_per_day: string
+  max_per_day: string
 }
 
 export type OvertimeRegister = {
   items: OvertimeRow[]
   total_overtime_hours: string
   pending_count: number
+  hr_threshold_hours: string
+  total_hours: string
+  pending_hr: number
 }
 
 export const loadOvertime = (from: string, to: string, overtimeState?: string) => {
@@ -385,8 +409,11 @@ export type MonthlyWorker = {
   trade_name: string
   contractor_name: string
   days: Record<string, string>
-  present_days: number
+  present: number
   half_days: number
+  absent: number
+  payable_days: string
+  present_days: number
   absent_days: number
   overtime_hours: string
 }
@@ -395,12 +422,15 @@ export type MonthlyMuster = {
   month: string
   work_site_id: string | null
   work_site_name: string | null
+  days_in_month: number
   recorded_days: number
   locked_days: number
   all_locked: boolean
   contractors: {
     contractor_id: string
     contractor_name: string
+    payable_days: string
+    overtime_hours: string
     workers: MonthlyWorker[]
   }[]
 }

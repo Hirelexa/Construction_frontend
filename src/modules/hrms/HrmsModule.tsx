@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { portalFor } from '@shared/auth/access'
+import { hrmsLandingFor } from './portals/portalFor'
 import { useSession } from '@shared/auth/session'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
 import AttendancePage from './AttendancePage'
@@ -25,7 +25,7 @@ import ContractorPortal from './portals/contractor/ContractorPortal'
 /** HRMS routes, mounted at /hrms/* by the app. */
 export default function HrmsModule() {
   const session = useSession()
-  const landingPath = portalFor(session)
+  const landingPath = hrmsLandingFor(session)
   const [projects, setProjects] = useState<ProjectDetail[]>([])
   const [projectId, setProjectId] = useState('')
 

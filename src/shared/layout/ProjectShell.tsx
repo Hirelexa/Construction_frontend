@@ -1,13 +1,14 @@
 import { useEffect, useState, type PropsWithChildren } from 'react'
 import { ChevronDown, LayoutGrid, Search } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { onAccessReloaded, portalFor } from '../auth/access'
+import { onAccessReloaded } from '../auth/access'
 import { useSession } from '../auth/session'
 import { hasPermission } from '../auth/useCan'
 import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
+import { portalFor } from '@modules/hrms/portals/portalFor'
 import {
   employeePortalItems,
   hrmsItems,

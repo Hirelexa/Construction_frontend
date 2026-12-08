@@ -18,6 +18,7 @@ const MARK: Record<string, string> = {
 export default function SiteMonthlyMuster() {
   const [month, setMonth] = useState(localDate().slice(0, 7))
   const muster = useAsync(`hrms:site:monthly:${month}`, () => loadMonthlyMuster(month))
+  const data = muster.data
 
   return (
     <div className="flex flex-col gap-4">
@@ -49,12 +50,12 @@ export default function SiteMonthlyMuster() {
         <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-caption text-danger">
           {errorMessage(muster.error)}
         </p>
-      ) : !muster.data ? (
+      ) : !data ? (
         <p className="text-body text-foreground-muted">Loading the month…</p>
-      ) : muster.data.contractors.length === 0 ? (
+      ) : data.contractors.length === 0 ? (
         <EmptyState title="No attendance this month" description="Nothing was recorded on your sites in this month." />
       ) : (
-        muster.data.contractors.map((contractor) => (
+        data.contractors.map((contractor) => (
           <Card key={contractor.contractor_id} padded={false}>
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
               <Text as="h2" variant="subheading">{contractor.contractor_name}</Text>
@@ -67,7 +68,7 @@ export default function SiteMonthlyMuster() {
                 <thead>
                   <tr className="border-y border-line text-left text-foreground-muted">
                     <th className="sticky left-0 bg-surface px-3 py-2">Worker</th>
-                    {Array.from({ length: muster.data.days_in_month }, (_, i) => (
+                    {Array.from({ length: data.days_in_month }, (_, i) => (
                       <th key={i} className="px-1 py-2 text-center">{i + 1}</th>
                     ))}
                     <th className="px-2 py-2 text-right">P</th>
@@ -84,7 +85,7 @@ export default function SiteMonthlyMuster() {
                         {worker.worker_name}
                         <span className="text-foreground-muted"> · {worker.trade_name ?? worker.worker_code}</span>
                       </td>
-                      {Array.from({ length: muster.data.days_in_month }, (_, i) => {
+                      {Array.from({ length: data.days_in_month }, (_, i) => {
                         const mark = worker.days[String(i + 1)]
                         return (
                           <td key={i} className={`px-1 py-2 text-center ${mark ? MARK[mark] : 'text-foreground-muted'}`}>
