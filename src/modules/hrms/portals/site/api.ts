@@ -108,6 +108,27 @@ export type SiteAttendanceCreate = {
   remarks: string | null
 }
 
+export type SiteAttendanceUpdate = {
+  status?: SiteAttendance['status']
+  check_in_at?: string | null
+  check_out_at?: string | null
+  break_minutes?: number
+  overtime_hours?: string
+  remarks?: string | null
+  reason: string
+}
+
+export type SiteAttendanceChange = {
+  id: string
+  field: string
+  previous_value: string | null
+  new_value: string | null
+  reason: string
+  changed_by: string
+  changed_at: string
+  correction_request_id: string | null
+}
+
 export type SiteAttendanceBulkResult = {
   index: number
   client_ref: string
@@ -142,6 +163,12 @@ export const loadSiteAttendance = (workDate: string, projectId?: string, workSit
 
 export const createSiteAttendance = (body: SiteAttendanceCreate) =>
   authedFetch<SiteAttendance>('/hrms/site-attendance', { method: 'POST', body })
+
+export const updateSiteAttendance = (id: string, body: SiteAttendanceUpdate) =>
+  authedFetch<SiteAttendance>(`/hrms/site-attendance/${id}`, { method: 'PATCH', body })
+
+export const loadSiteAttendanceChanges = (id: string) =>
+  authedFetch<SiteAttendanceChange[]>(`/hrms/site-attendance/${id}/changes`)
 
 export const createSiteAttendanceBulk = (records: SiteAttendanceCreate[]) =>
   authedFetch<{ results: SiteAttendanceBulkResult[] }>('/hrms/site-attendance/bulk', {

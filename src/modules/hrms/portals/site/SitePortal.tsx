@@ -1,5 +1,6 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import BulkAttendancePage from './BulkAttendancePage'
+import CorrectionHistoryPage from './CorrectionHistoryPage'
 import DailyAttendancePage from './DailyAttendancePage'
 import SiteHome from './SiteHome'
 
@@ -7,6 +8,7 @@ const links = [
   { to: '/hrms/site/home', label: 'Home' },
   { to: '/hrms/site/attendance', label: 'Daily attendance' },
   { to: '/hrms/site/bulk-attendance', label: 'Bulk attendance' },
+  { to: '/hrms/site/corrections', label: 'Corrections & history' },
 ]
 
 export default function SitePortal() {
@@ -30,6 +32,7 @@ export default function SitePortal() {
         <Route path="home" element={<SiteHome />} />
         <Route path="attendance" element={<DailyAttendancePage />} />
         <Route path="bulk-attendance" element={<BulkAttendancePage />} />
+        <Route path="corrections" element={<CorrectionHistoryPage />} />
         <Route path="*" element={<Navigate to="home" replace />} />
       </Routes>
     </div>
