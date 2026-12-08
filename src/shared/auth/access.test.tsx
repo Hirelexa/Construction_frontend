@@ -64,6 +64,32 @@ describe('which modules a person can open', () => {
     expect(toSessionUser({ ...API_USER, modules: null }).modules).toEqual([])
   })
 
+  it('keeps modules on for a backend that predates scoped access', () => {
+    // No `modules` or `module_permissions` at all: derive them from the permissions, as before.
+    const { modules, module_permissions: perms, ...legacy } = API_USER
+    void [modules, perms]
+    const pm = toSessionUser({
+      ...legacy,
+      role: { name: 'Project manager', is_system: false },
+      permissions: ['dashboard:view', 'sales:view', 'hrms:view'],
+    })
+    expect(pm.modules).toEqual(['crm', 'hrms'])
+    expect(pm.modulePermissions).toEqual({
+      crm: ['dashboard:view', 'sales:view'],
+      hrms: ['hrms:view'],
+    })
+    const sales = toSessionUser({
+      ...legacy,
+      role: { name: 'Sales executive', is_system: false },
+      permissions: ['sales:view'],
+    })
+    expect(sales.modules).toEqual(['crm'])
+    const admin = toSessionUser({ ...legacy, role: { name: 'Administrator', is_system: true } })
+    expect(admin.modules).toEqual(['crm', 'hrms'])
+    // A backend that does send the field still decides: null or empty means none.
+    expect(toSessionUser({ ...legacy, modules: [], module_permissions: {} }).modules).toEqual([])
+  })
+
   it('selects a landing page from active modules without trusting organization permissions', () => {
     const hrmsOnly = user({
       roleLabel: 'HRMS employee',
