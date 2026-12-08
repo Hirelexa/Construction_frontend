@@ -22,6 +22,9 @@ export default function HrmsNav({
 }) {
   const scroller = useRef<HTMLDivElement>(null)
   const [edge, setEdge] = useState({ overflowing: false, start: true, end: true })
+  const squareChips = items.some(
+    (item) => item.id.startsWith('site-') || item.id.startsWith('employee-'),
+  )
 
   const measure = useCallback(() => {
     const el = scroller.current
@@ -60,14 +63,16 @@ export default function HrmsNav({
   }
 
   const arrow =
-    'flex h-[34px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground-muted transition-colors hover:bg-white hover:text-foreground-ink disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent'
+    `flex h-[34px] w-[26px] shrink-0 cursor-pointer items-center justify-center ${squareChips ? 'rounded-control' : 'rounded-full'} text-foreground-muted transition-colors hover:bg-white hover:text-foreground-ink disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent`
 
   return (
     <nav
       aria-label="HRMS navigation"
       className="order-last col-span-3 min-w-0 lg:order-none lg:col-span-1 lg:justify-self-center"
     >
-      <div className="mx-auto flex w-fit max-w-full items-center gap-1 rounded-full bg-white/75 p-1 shadow-[0_4px_16px_-8px_rgb(16_40_34/0.25)] ring-1 ring-line">
+      <div
+        className={`mx-auto flex w-fit max-w-full items-center gap-1 ${squareChips ? 'rounded-control' : 'rounded-full'} bg-white/75 p-1 shadow-[0_4px_16px_-8px_rgb(16_40_34/0.25)] ring-1 ring-line`}
+      >
         {edge.overflowing && (
           <button
             type="button"
@@ -92,7 +97,7 @@ export default function HrmsNav({
                 aria-current={on ? 'page' : undefined}
                 title={item.label}
                 className={cn(
-                  'nav-link flex shrink-0 items-center gap-2 rounded-full py-[6px] pl-[10px] text-body whitespace-nowrap transition-colors duration-150',
+                  `nav-link flex shrink-0 items-center gap-2 ${squareChips ? 'rounded-control' : 'rounded-full'} py-[6px] pl-[10px] text-body whitespace-nowrap transition-colors duration-150`,
                   on
                     ? 'bg-surface pr-4 font-semibold text-foreground-ink shadow-[0_6px_16px_-8px_rgb(0_0_0/0.4)] ring-1 ring-brand/25'
                     : 'pr-[10px] font-medium text-foreground-body hover:bg-white hover:text-foreground-ink max-lg:pr-4',

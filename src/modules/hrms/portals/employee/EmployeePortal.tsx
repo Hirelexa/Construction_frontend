@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import {
   Badge,
@@ -27,31 +27,9 @@ import {
   type EmployeeAttendanceRecord,
 } from './api'
 
-const links = [
-  { to: 'home', label: 'My space' },
-  { to: 'profile', label: 'Profile' },
-  { to: 'attendance', label: 'Attendance' },
-  { to: 'leave', label: 'Leave' },
-  { to: 'payslips', label: 'Payslips' },
-  { to: 'regularisation', label: 'Regularisation' },
-]
-
 export default function EmployeePortal() {
   return (
     <div className="flex flex-col gap-4">
-      <nav aria-label="Employee portal" className="flex flex-wrap gap-2">
-        {links.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            className={({ isActive }) =>
-              `rounded-control px-3 py-2 text-caption ${isActive ? 'bg-brand text-white' : 'bg-surface text-foreground-body'}`
-            }
-          >
-            {item.label}
-          </NavLink>
-        ))}
-      </nav>
       <Routes>
         <Route index element={<EmployeeHome />} />
         <Route path="home" element={<EmployeeHome />} />

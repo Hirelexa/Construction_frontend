@@ -8,7 +8,12 @@ import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
-import { hrmsItems, railItems } from './navigation'
+import {
+  employeePortalItems,
+  hrmsItems,
+  railItems,
+  sitePortalItems,
+} from './navigation'
 import CompanyMark from '../branding/CompanyMark'
 import HrmsNav from './HrmsNav'
 import ModuleSwitcher from './ModuleSwitcher'
@@ -50,15 +55,19 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const rail = inHrms
     ? hasPermission(session, 'hrms:view')
       ? hrmsItems.filter(allowed)
-      : [
-          {
-            id: 'portal-home',
-            label: 'Home',
-            to: portalHome,
-            match: portalHome,
-            icon: LayoutGrid,
-          },
-        ]
+      : pathname.startsWith('/hrms/site/')
+        ? sitePortalItems
+        : pathname.startsWith('/hrms/me/')
+          ? employeePortalItems
+          : [
+              {
+                id: 'portal-home',
+                label: 'Home',
+                to: portalHome,
+                match: portalHome,
+                icon: LayoutGrid,
+              },
+            ]
     : railItems.filter(allowed)
 
   useEffect(() => {
