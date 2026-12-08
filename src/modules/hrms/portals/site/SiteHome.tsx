@@ -35,7 +35,7 @@ export default function SiteHome() {
           {errorMessage(summary.error)}
         </p>
       ) : summary.data ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <Card>
             <Text variant="caption" tone="muted">Attendance recorded today</Text>
             <Text as="p" variant="heading">{summary.data.attendance_recorded}</Text>
@@ -57,6 +57,10 @@ export default function SiteHome() {
             <Text as="p" variant="heading">
               {summary.data.overtime_pending_hr}
             </Text>
+          </Card>
+          <Card>
+            <Text variant="caption" tone="muted">Attendance exceptions</Text>
+            <Text as="p" variant="heading">{summary.data.attendance_exceptions}</Text>
           </Card>
         </div>
       ) : (

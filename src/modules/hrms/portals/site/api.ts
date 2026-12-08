@@ -23,6 +23,7 @@ export type SiteHomeSummary = {
   absent: number
   half_day: number
   overtime_pending_hr: number
+  attendance_exceptions: number
 }
 
 export type SiteAttendanceOptions = {
@@ -129,6 +130,59 @@ export type SiteAttendanceChange = {
   correction_request_id: string | null
 }
 
+export type SiteAttendanceCorrectionChanges = Partial<
+  Pick<SiteAttendanceUpdate, 'status' | 'check_in_at' | 'check_out_at' | 'remarks'>
+>
+
+export type SiteMusterPreview = {
+  work_date: string
+  project_id: string
+  work_site_id: string
+  total_attendance: number
+  present: number
+  absent: number
+  half_day: number
+  total_payable_days: string
+  total_regular_hours: string
+  total_overtime_hours: string
+  total_wage?: string
+  lines: {
+    attendance_id: string
+    attendance_code: string
+    worker_id: string
+    worker_code: string
+    worker_name: string
+    contractor_id: string
+    contractor_name: string
+    work_order_id: string
+    work_order_no: string
+    shift_id: string
+    shift_name: string
+    status: string
+    payable_days: string
+    regular_hours: string
+    overtime_hours: string
+    overtime_status: string
+    daily_rate?: string
+    total_wage?: string
+  }[]
+}
+
+export type SiteAttendanceException = {
+  id: string
+  attendance_code: string
+  work_date: string
+  worker_id: string
+  worker_code: string
+  worker_name: string
+  contractor_id: string
+  contractor_name: string
+  status: string
+  state: string
+  overtime_status: string
+  issues: string[]
+}
+
 export type SiteAttendanceBulkResult = {
   index: number
   client_ref: string
@@ -169,6 +223,29 @@ export const updateSiteAttendance = (id: string, body: SiteAttendanceUpdate) =>
 
 export const loadSiteAttendanceChanges = (id: string) =>
   authedFetch<SiteAttendanceChange[]>(`/hrms/site-attendance/${id}/changes`)
+
+export const requestSiteAttendanceCorrection = (
+  id: string,
+  body: { proposed_changes: SiteAttendanceCorrectionChanges; reason: string },
+) =>
+  authedFetch<{ id: string; status: string }>(
+    `/hrms/site-attendance/${id}/correction-requests`,
+    { method: 'POST', body },
+  )
+
+export const loadSiteMusterPreview = (projectId: string, workSiteId: string, workDate: string) =>
+  authedFetch<SiteMusterPreview>(
+    `/hrms/site/muster-rolls/preview?${new URLSearchParams({
+      project_id: projectId,
+      work_site_id: workSiteId,
+      work_date: workDate,
+    })}`,
+  )
+
+export const loadSiteAttendanceExceptions = (start: string, end: string) =>
+  authedFetch<{ items: SiteAttendanceException[]; total: number; limit: number; offset: number }>(
+    `/hrms/site-attendance/exceptions?${new URLSearchParams({ from: start, to: end, limit: '100' })}`,
+  )
 
 export const createSiteAttendanceBulk = (records: SiteAttendanceCreate[]) =>
   authedFetch<{ results: SiteAttendanceBulkResult[] }>('/hrms/site-attendance/bulk', {

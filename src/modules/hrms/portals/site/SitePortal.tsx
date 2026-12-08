@@ -2,6 +2,8 @@ import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import BulkAttendancePage from './BulkAttendancePage'
 import CorrectionHistoryPage from './CorrectionHistoryPage'
 import DailyAttendancePage from './DailyAttendancePage'
+import ExceptionsPage from './ExceptionsPage'
+import MusterPreviewPage from './MusterPreviewPage'
 import SiteHome from './SiteHome'
 
 const links = [
@@ -9,6 +11,8 @@ const links = [
   { to: '/hrms/site/attendance', label: 'Daily attendance' },
   { to: '/hrms/site/bulk-attendance', label: 'Bulk attendance' },
   { to: '/hrms/site/corrections', label: 'Corrections & history' },
+  { to: '/hrms/site/exceptions', label: 'Exceptions' },
+  { to: '/hrms/site/muster-preview', label: 'Muster preview' },
 ]
 
 export default function SitePortal() {
@@ -33,6 +37,8 @@ export default function SitePortal() {
         <Route path="attendance" element={<DailyAttendancePage />} />
         <Route path="bulk-attendance" element={<BulkAttendancePage />} />
         <Route path="corrections" element={<CorrectionHistoryPage />} />
+        <Route path="exceptions" element={<ExceptionsPage />} />
+        <Route path="muster-preview" element={<MusterPreviewPage />} />
         <Route path="*" element={<Navigate to="home" replace />} />
       </Routes>
     </div>

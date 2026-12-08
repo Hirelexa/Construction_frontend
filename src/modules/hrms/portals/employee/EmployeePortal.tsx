@@ -21,6 +21,7 @@ import {
   loadMyPayslips,
   loadMyProfile,
   loadMyRegularisations,
+  punchMyAttendance,
   requestMyLeave,
   requestRegularisation,
   type EmployeeAttendanceRecord,
@@ -140,10 +141,48 @@ function ProfileField({ label, value }: { label: string; value: string | null })
 }
 
 function EmployeeAttendance() {
-  const result = useAsync('hrms:me:attendance', loadMyAttendance)
+  const toast = useToast()
+  const [revision, setRevision] = useState(0)
+  const [qrToken, setQrToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  const result = useAsync(`hrms:me:attendance:${revision}`, loadMyAttendance)
   if (result.error !== undefined) return <ErrorState error={result.error} />
   if (!result.data) return <p className="text-body text-foreground-muted">Loading attendance…</p>
   const { open_record: open, recent } = result.data
+
+  const submitPunch = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!navigator.geolocation) {
+      toast('Location access is required to record attendance.')
+      return
+    }
+    setBusy(true)
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0,
+        })
+      })
+      const response = await punchMyAttendance({
+        qr_token: qrToken.trim(),
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy_m: position.coords.accuracy,
+      })
+      setQrToken('')
+      setRevision((value) => value + 1)
+      toast(
+        `${response.action === 'check_in' ? 'Checked in' : 'Checked out'} at ${response.site_name}.`,
+      )
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader eyebrow="My space" title="My attendance" />
@@ -153,6 +192,26 @@ function EmployeeAttendance() {
           {open ? `Checked in at ${new Date(open.check_in_at).toLocaleTimeString()}` : 'Not checked in'}
         </Text>
         {open && <Text variant="caption" tone="muted">{open.work_site_name ?? 'Site'}</Text>}
+        <form className="mt-4 grid gap-3 md:grid-cols-[1fr_auto]" onSubmit={submitPunch}>
+          <FormField label="Scan or enter the site QR token">
+            <Input
+              value={qrToken}
+              onChange={(event) => setQrToken(event.target.value)}
+              autoComplete="off"
+              minLength={10}
+              maxLength={100}
+              required
+            />
+          </FormField>
+          <div className="self-end">
+            <Button type="submit" disabled={busy || !qrToken.trim()}>
+              {busy ? 'Checking location…' : open ? 'Check out' : 'Check in'}
+            </Button>
+          </div>
+        </form>
+        <Text variant="caption" tone="muted">
+          Location permission is required. The site QR scan determines whether you check in or out.
+        </Text>
       </Card>
       {recent.length === 0 ? (
         <EmptyState title="No attendance in the last two weeks" />
