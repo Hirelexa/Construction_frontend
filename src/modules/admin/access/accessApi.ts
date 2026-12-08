@@ -24,7 +24,14 @@ import { authedFetch } from '@shared/auth/authedFetch'
 import type { ModuleId } from '@shared/auth/session'
 import type { ApiPage } from '../api'
 
-export type AccessRole = { id: string; name: string; description: string; permissions: string[] }
+export type AccessRole = {
+  id: string
+  name: string
+  description: string
+  permissions: string[]
+  /** One of the product's built-in roles (cannot be removed). */
+  isDefault: boolean
+}
 
 export type AccessStatus = 'active' | 'suspended' | 'revoked'
 
@@ -42,6 +49,7 @@ type ApiAccessRole = {
   name: string
   description?: string | null
   permissions?: string[]
+  is_default?: boolean
 }
 
 type ApiAccessMember = {
@@ -62,6 +70,7 @@ const toRole = (r: ApiAccessRole): AccessRole => ({
   name: r.name,
   description: r.description ?? '',
   permissions: r.permissions ?? [],
+  isDefault: r.is_default === true,
 })
 
 const STATUSES: readonly AccessStatus[] = ['active', 'suspended', 'revoked']
@@ -132,3 +141,34 @@ export async function removeAccess(scope: AccessScope, userId: string): Promise<
 /** True when the server does not have the endpoint yet (so the screen can say so). */
 export const isMissingEndpoint = (error: unknown): boolean =>
   error instanceof ApiError && (error.status === 404 || error.status === 405)
+
+export type ModuleRoleInput = { name: string; description: string; permissions: string[] }
+
+/** Make a custom role for a module (HRMS only for now). */
+export async function createModuleRole(
+  module: ModuleId,
+  body: ModuleRoleInput,
+): Promise<AccessRole> {
+  return toRole(
+    await authedFetch<ApiAccessRole>('/admin/module-roles', {
+      method: 'POST',
+      body: { module_id: module, ...body },
+    }),
+  )
+}
+
+export async function updateModuleRole(
+  roleId: string,
+  body: Partial<ModuleRoleInput>,
+): Promise<AccessRole> {
+  return toRole(
+    await authedFetch<ApiAccessRole>(`/admin/module-roles/${roleId}`, {
+      method: 'PATCH',
+      body,
+    }),
+  )
+}
+
+export async function deleteModuleRole(roleId: string): Promise<void> {
+  await authedFetch(`/admin/module-roles/${roleId}`, { method: 'DELETE' })
+}

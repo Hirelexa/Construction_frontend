@@ -57,9 +57,11 @@ describe('which modules a person can open', () => {
     const mapped = toSessionUser({
       ...API_USER,
       modules: ['hrms', 'finance', 'crm'],
+      module_roles: { hrms: 'HR Manager' },
     })
     expect(mapped.organizationId).toBe('o1')
     expect(mapped.modules).toEqual(['crm', 'hrms']) // unknown ids are dropped
+    expect(mapped.moduleRoles?.hrms).toBe('HR Manager')
     expect(toSessionUser(API_USER).modules).toEqual(['crm', 'hrms'])
     expect(toSessionUser({ ...API_USER, modules: null }).modules).toEqual([])
   })
@@ -98,6 +100,7 @@ describe('which modules a person can open', () => {
       modules: ['hrms'],
       modulePermissions: { crm: [], hrms: ['hrms:view'] },
     })
+
     const crmOnly = user({
       roleLabel: 'CRM user',
       isSystemRole: false,
@@ -107,7 +110,7 @@ describe('which modules a person can open', () => {
     })
     const both = user({ roleLabel: 'Employee', isSystemRole: false, permissions: [] })
 
-    expect(defaultLandingPath(hrmsOnly)).toBe('/hrms/dashboard')
+    expect(defaultLandingPath(hrmsOnly)).toBe('/hrms')
     expect(defaultLandingPath(crmOnly)).toBe('/crm/dashboard')
     expect(defaultLandingPath(both)).toBe('/overview')
     expect(
@@ -129,8 +132,8 @@ describe('which modules a person can open', () => {
       modules: ['hrms'],
       modulePermissions: { crm: [], hrms: ['hrms:view'] },
     })
-    expect(resolveLandingPath(hrmsOnly, '/crm/dashboard')).toBe('/hrms/dashboard')
-    expect(resolveLandingPath(hrmsOnly, '/overview')).toBe('/hrms/dashboard')
+    expect(resolveLandingPath(hrmsOnly, '/crm/dashboard')).toBe('/hrms')
+    expect(resolveLandingPath(hrmsOnly, '/overview')).toBe('/hrms')
     expect(resolveLandingPath(hrmsOnly, '/profile')).toBe('/profile')
   })
 
@@ -248,6 +251,26 @@ describe('revoked access', () => {
 })
 
 describe('account menu', () => {
+  it('shows the active HRMS role instead of the organization role on HRMS screens', () => {
+    startSession(
+      user({
+        roleLabel: 'Viewer',
+        isSystemRole: false,
+        moduleRoles: { hrms: 'HR Manager' },
+      }),
+      'access-1',
+      900,
+    )
+    render(
+      <MemoryRouter initialEntries={['/hrms/dashboard']}>
+        <UserMenu variant="bar" />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('HR Manager')).toBeInTheDocument()
+    expect(screen.queryByText('Viewer')).not.toBeInTheDocument()
+  })
+
   it('does not show Control center for administrators', async () => {
     startSession(user(), 'access-1', 900)
     mockApi({ '/auth/organizations': { body: [] } })
@@ -305,7 +328,7 @@ describe('switching organization', () => {
     await waitFor(() => expect(getSessionUser()?.organization).toBe('Birch Homes'))
     expect(getSessionUser()?.organizationId).toBe('o2')
     expect(getSessionUser()?.modules).toEqual(['hrms'])
-    expect(resolveLandingPath(getSessionUser(), '/overview')).toBe('/hrms/dashboard')
+    expect(resolveLandingPath(getSessionUser(), '/overview')).toBe('/hrms')
     expect(reloadApp).toHaveBeenCalledWith('/overview')
     const switched = calls.find((c) => c.url.includes('/auth/switch-organization'))
     expect(switched?.init.method).toBe('POST')

@@ -20,17 +20,16 @@ export const useModuleEnabled = (module: ModuleId): boolean => isModuleEnabled(u
 
 export function defaultLandingPath(user: SessionUser | null): string {
   if (!user) return '/access-denied'
-  if (
-    user.isSystemRole ||
-    user.roleLabel.toLowerCase() === 'administrator'
-  ) {
+  if (user.isSystemRole || user.roleLabel.toLowerCase() === 'administrator') {
     return '/overview'
   }
 
   const crm = isModuleEnabled(user, 'crm')
   const hrms = isModuleEnabled(user, 'hrms')
   if (crm && hrms) return '/overview'
-  if (hrms) return '/hrms/dashboard'
+  // `/hrms` sends each person to their own portal page (HR to the dashboard, an employee to their
+  // attendance), so a role without the HRMS view permission never lands on a page it cannot open.
+  if (hrms) return '/hrms'
   if (crm) return '/crm/dashboard'
   return '/access-denied'
 }

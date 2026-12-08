@@ -21,10 +21,10 @@ import {
   EMPLOYMENT_LABEL,
   KIND_LABEL,
   loadEmployee,
-  loadInviteRoles,
+  loadHrmsRoles,
   loadLinkableUsers,
+  setHrmsRole,
   updateEmployee,
-  updateUserRole,
   type EmployeeDetail,
   type EmployeeInput,
   type EmployeeStatus,
@@ -95,8 +95,10 @@ function EmployeeForm({
   const toast = useToast()
   const session = useSession()
   const canManage = useCan('hrms:manage')
-  const canInvite = useCan('users:invite')
-  const canManageUsers = useCan('users:manage')
+  // The head of HRMS (the HR Manager) staffs HRMS without needing the organization permissions.
+  const isHead = useCan('hrms:access_manage')
+  const canInvite = useCan('users:invite') || isHead
+  const canManageUsers = useCan('users:manage') || isHead
   const departments = useDepartmentOptions()
   const people = useEmployeeOptions().filter((p) => p.id !== employee?.id)
   const projects = useProjectOptions()
@@ -113,7 +115,8 @@ function EmployeeForm({
   const [projectIds, setProjectIds] = useState<string[]>(employee?.projects.map((p) => p.id) ?? [])
   const [userId, setUserId] = useState(employee?.user_id ?? '')
   const [portalRoleId, setPortalRoleId] = useState('')
-  const [sendInvite, setSendInvite] = useState(false)
+  // null = decide by the email: typing one turns the invitation on, until the person chooses.
+  const [inviteChoice, setInviteChoice] = useState<boolean | null>(null)
   const [inviteRoleId, setInviteRoleId] = useState('')
   const [kind, setKind] = useState<WorkerKind>(employee?.worker_kind ?? 'office')
   const [type, setType] = useState<EmploymentType>(employee?.employment_type ?? 'full_time')
@@ -130,30 +133,31 @@ function EmployeeForm({
   const shouldLoadRoles =
     canManage &&
     ((canInvite && !userId && employee?.status !== 'exited') || (canManageUsers && Boolean(userId)))
-  const roles = useAsync(`hrms:invite-roles:${shouldLoadRoles ? '1' : '0'}`, () =>
-    shouldLoadRoles ? loadInviteRoles() : Promise.resolve([]),
+  const roles = useAsync(`hrms:roles:${shouldLoadRoles ? '1' : '0'}`, () =>
+    shouldLoadRoles ? loadHrmsRoles() : Promise.resolve([]),
   )
   const roleList = roles.data ?? []
-  const pickedUser = (users.data ?? []).find((u) => u.id === userId)
-  const currentLinkedRoleId =
-    (userId === employee?.user_id ? employee.user_role_id : pickedUser?.role_id) ?? ''
+  // The Administrator role is not the HR Manager's to give, and a contractor's staff are invited
+  // from the Contractors page (which also says which company they act for).
+  const grantable = roleList.filter((r) => r.name !== 'Administrator' && r.name !== 'Contractor')
+  const ownRole = userId === employee?.user_id
+  const currentLinkedRoleId = (ownRole ? employee?.user_role_id : null) ?? ''
   const currentLinkedRoleName =
-    (userId === employee?.user_id ? employee.user_role_name : pickedUser?.role_name) ??
+    (ownRole ? employee?.user_role_name : null) ??
     roleList.find((r) => r.id === currentLinkedRoleId)?.name ??
     null
   const effectivePortalRoleId = portalRoleId || currentLinkedRoleId
   const isSelfUser = Boolean(userId && session?.id && userId === session.id)
   const resolvedInviteRoleId =
-    inviteRoleId ||
-    roleList.find((r) => !r.is_system && r.name.toLowerCase().includes('viewer'))?.id ||
-    roleList.find((r) => !r.is_system)?.id ||
-    roleList[0]?.id ||
-    ''
+    inviteRoleId || grantable.find((r) => r.name === 'Employee')?.id || grantable[0]?.id || ''
 
   const phoneBad = phone.trim() !== '' && !PHONE.test(phone.trim())
   const emailBad = email.trim() !== '' && !EMAIL.test(email.trim())
-  const inviteActive = sendInvite && !userId && canInvite && employee?.status !== 'exited'
-  const inviteMissingEmail = inviteActive && (email.trim() === '' || emailBad)
+  const canOfferInvite = !userId && canInvite && employee?.status !== 'exited'
+  const emailGiven = email.trim() !== '' && !emailBad
+  const sendInvite = inviteChoice ?? emailGiven
+  const inviteActive = sendInvite && canOfferInvite
+  const inviteMissingEmail = inviteActive && !emailGiven
   const inviteMissingRole = inviteActive && resolvedInviteRoleId === ''
   const valid =
     fullName.trim() !== '' &&
@@ -204,7 +208,9 @@ function EmployeeForm({
     emergency_contact_name: blank(contactName),
     emergency_contact_phone: blank(contactPhone),
     notes: blank(notes),
-    ...(inviteActive && resolvedInviteRoleId ? { invite_role_id: resolvedInviteRoleId } : {}),
+    ...(inviteActive && resolvedInviteRoleId
+      ? { invite_module_role_id: resolvedInviteRoleId }
+      : {}),
   })
 
   const save = () =>
@@ -222,13 +228,13 @@ function EmployeeForm({
           portalRoleId &&
           portalRoleId !== currentLinkedRoleId
         ) {
-          await updateUserRole(userId, portalRoleId)
+          await setHrmsRole(userId, portalRoleId)
         }
       },
       inviteActive
         ? employee
-          ? 'Employee saved & portal invite sent'
-          : 'Employee added & portal invite sent'
+          ? 'Employee saved & invitation sent'
+          : 'Employee added & invitation sent'
         : employee
           ? 'Employee saved'
           : 'Employee added',
@@ -369,6 +375,29 @@ function EmployeeForm({
             onChange={(e) => setDesignation(e.target.value)}
           />
         </FormField>
+        {canManage && canOfferInvite && (
+          <div className="flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
+            <FormField label="Role in HRMS" required={inviteActive}>
+              <IdSelect
+                label="Role in HRMS"
+                value={resolvedInviteRoleId}
+                onChange={setInviteRoleId}
+                options={grantable.map((r) => ({ id: r.id, label: r.name }))}
+                empty={roles.loading ? 'Loading roles…' : 'No roles available'}
+              />
+            </FormField>
+            <Checkbox
+              label="Send a sign-in invitation by email"
+              checked={sendInvite}
+              onChange={(e) => setInviteChoice(e.target.checked)}
+            />
+            <span className="text-caption text-foreground-muted">
+              {sendInvite
+                ? 'They get an email with a link to set a password, then sign in to HRMS with this role only. Their login links to this employee automatically.'
+                : 'No login yet. Add an email and tick the box when this person needs to sign in.'}
+            </span>
+          </div>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField label="Department">
             <IdSelect
@@ -439,7 +468,7 @@ function EmployeeForm({
               onChange={(v) => {
                 setUserId(v)
                 setPortalRoleId('')
-                if (v) setSendInvite(false)
+                if (v) setInviteChoice(false)
               }}
               options={linkable}
               empty="No linked account"
@@ -447,12 +476,14 @@ function EmployeeForm({
             {userId && (
               <div className="mt-2 flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
                 {canManageUsers && !isSelfUser ? (
-                  <FormField label="Portal role">
+                  <FormField label="Role in HRMS">
                     <IdSelect
-                      label="Portal role"
+                      label="Role in HRMS"
                       value={effectivePortalRoleId}
                       onChange={setPortalRoleId}
-                      options={roleList.map((r) => ({ id: r.id, label: r.name }))}
+                      options={roleList
+                        .filter((r) => grantable.includes(r) || r.id === currentLinkedRoleId)
+                        .map((r) => ({ id: r.id, label: r.name }))}
                       empty={
                         roles.loading
                           ? 'Loading roles…'
@@ -462,7 +493,7 @@ function EmployeeForm({
                   </FormField>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2 text-caption text-foreground-muted">
-                    <span>Portal role:</span>
+                    <span>Role in HRMS:</span>
                     <Badge tone="neutral">{currentLinkedRoleName ?? 'Assigned'}</Badge>
                     {isSelfUser && <span>You cannot change your own role.</span>}
                   </div>
@@ -472,33 +503,6 @@ function EmployeeForm({
                 </span>
               </div>
             )}
-          </FormField>
-        )}
-        {canManage && !userId && canInvite && employee?.status !== 'exited' && (
-          <FormField label="Portal access">
-            <div className="flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
-              <Checkbox
-                label="Send portal invitation to create a login"
-                checked={sendInvite}
-                onChange={(e) => setSendInvite(e.target.checked)}
-              />
-              {sendInvite && (
-                <FormField label="Portal role" required>
-                  <IdSelect
-                    label="Portal role"
-                    value={resolvedInviteRoleId}
-                    onChange={setInviteRoleId}
-                    options={roleList.map((r) => ({ id: r.id, label: r.name }))}
-                    empty={roles.loading ? 'Loading roles…' : 'No roles available'}
-                  />
-                </FormField>
-              )}
-              <span className="text-caption text-foreground-muted">
-                {sendInvite
-                  ? 'Sends a 7-day setup link to their email. Once accepted, their account links automatically for QR check-in.'
-                  : 'An account is optional. Invite the employee if they need portal access and QR check-in.'}
-              </span>
-            </div>
           </FormField>
         )}
         <FormField label="Address">

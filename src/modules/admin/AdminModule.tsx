@@ -21,6 +21,7 @@ import ProjectMembersPage from './access/ProjectMembersPage'
 import AppearancePage from './AppearancePage'
 import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
+import PlanPage from './PlanPage'
 import ProjectsPage from './ProjectsPage'
 import SiteConfigurationPage from './SiteConfigurationPage'
 import SourcesSettingsPage from './SourcesSettingsPage'
@@ -45,6 +46,7 @@ const NAV = [
   ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
   ['Module access', '/admin/module-access', Layers, ['users:manage', 'users:invite']],
   ['Project members', '/admin/project-members', UsersRound, ['users:manage', 'users:invite']],
+  ['Your plan', '/admin/plan', Layers, ['users:manage', 'users:invite', 'roles:manage']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
   // A personal preference for this device: anyone who can open Settings can choose a theme.
   [
@@ -148,6 +150,9 @@ export default function AdminModule() {
                 )}
                 {sections.some(([, to]) => to.endsWith('module-access')) && (
                   <Route path="module-access" element={<ModuleAccessPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('plan')) && (
+                  <Route path="plan" element={<PlanPage />} />
                 )}
                 {sections.some(([, to]) => to.endsWith('project-members')) && (
                   <Route path="project-members" element={<ProjectMembersPage />} />

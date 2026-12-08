@@ -8,6 +8,7 @@ import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
+import { PORTAL_ONLY, PORTAL_SECTIONS, portalFor } from '@modules/hrms/portals/portalFor'
 import { hrmsItems, railItems } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
 import HrmsNav from './HrmsNav'
@@ -44,9 +45,15 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
   const session = useSession()
-  const allowed = (i: { permission?: string }) =>
-    !i.permission || hasPermission(session, i.permission)
-  const rail = (inHrms ? hrmsItems : railItems).filter(allowed)
+  const allowed = (i: { permission?: string; anyPermission?: readonly string[] }) =>
+    (!i.permission || hasPermission(session, i.permission)) &&
+    (!i.anyPermission || i.anyPermission.some((p) => hasPermission(session, p)))
+  const portal = portalFor(session)
+  const portalSections = inHrms ? PORTAL_SECTIONS[portal] : null
+  const rail = (inHrms ? hrmsItems : railItems)
+    .filter(allowed)
+    .filter((i) => !portalSections || portalSections.includes(i.id))
+    .filter((i) => !inHrms || PORTAL_ONLY[i.id] === undefined || PORTAL_ONLY[i.id] === portal)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

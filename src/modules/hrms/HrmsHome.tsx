@@ -103,7 +103,7 @@ const HRMS_AREAS: HrmsArea[] = [
   },
   {
     title: 'Contract labour',
-    summary: 'Contractor workforces, muster rolls, and site deployment tracking.',
+    summary: 'Contractor workers, work orders, allocations and replacement requests.',
     status: 'Live',
     to: '/hrms/contract-labour',
     tone: 'amber',
