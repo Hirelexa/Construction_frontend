@@ -66,9 +66,9 @@ describe('HRMS operations UI', () => {
     })
 
     renderHrms('/hrms/overview')
-    expect(await screen.findByRole('link', { name: 'Open Contract workforce' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Open Contract labour' })).toHaveAttribute(
       'href',
-      '/hrms/workforce',
+      '/hrms/contract-labour',
     )
     expect(screen.getByRole('link', { name: 'Open Safety & compliance' })).toHaveAttribute(
       'href',

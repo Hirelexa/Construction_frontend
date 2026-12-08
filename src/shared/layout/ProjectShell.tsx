@@ -1,5 +1,5 @@
 import { useEffect, useState, type PropsWithChildren } from 'react'
-import { ChevronDown, LayoutGrid, Search } from 'lucide-react'
+import { ChevronDown, Search } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { onAccessReloaded } from '../auth/access'
 import { useSession } from '../auth/session'
@@ -8,13 +8,8 @@ import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
-import { portalFor } from '@modules/hrms/portals/portalFor'
-import {
-  employeePortalItems,
-  hrmsItems,
-  railItems,
-  sitePortalItems,
-} from './navigation'
+import { PORTAL_ONLY, PORTAL_SECTIONS, portalFor } from '@modules/hrms/portals/portalFor'
+import { hrmsItems, railItems } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
 import HrmsNav from './HrmsNav'
 import ModuleSwitcher from './ModuleSwitcher'
@@ -50,26 +45,15 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
   const session = useSession()
-  const allowed = (i: { permission?: string }) =>
-    !i.permission || hasPermission(session, i.permission)
-  const portalHome = portalFor(session)
-  const rail = inHrms
-    ? hasPermission(session, 'hrms:view')
-      ? hrmsItems.filter(allowed)
-      : pathname.startsWith('/hrms/site/')
-        ? sitePortalItems.filter(allowed)
-        : pathname.startsWith('/hrms/me/')
-          ? employeePortalItems
-          : [
-              {
-                id: 'portal-home',
-                label: 'Home',
-                to: portalHome,
-                match: portalHome,
-                icon: LayoutGrid,
-              },
-            ]
-    : railItems.filter(allowed)
+  const allowed = (i: { permission?: string; anyPermission?: readonly string[] }) =>
+    (!i.permission || hasPermission(session, i.permission)) &&
+    (!i.anyPermission || i.anyPermission.some((p) => hasPermission(session, p)))
+  const portal = portalFor(session)
+  const portalSections = inHrms ? PORTAL_SECTIONS[portal] : null
+  const rail = (inHrms ? hrmsItems : railItems)
+    .filter(allowed)
+    .filter((i) => !portalSections || portalSections.includes(i.id))
+    .filter((i) => !inHrms || PORTAL_ONLY[i.id] === undefined || PORTAL_ONLY[i.id] === portal)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

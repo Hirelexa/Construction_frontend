@@ -38,7 +38,9 @@ const monthStart = () => `${localDate().slice(0, 8)}01`
  */
 export default function SiteOvertime() {
   const toast = useToast()
-  const canRecord = useCan('hrms:overtime_approve') || useCan('hrms:attendance_record')
+  const canApproveOvertime = useCan('hrms:overtime_approve')
+  const canRecordAttendance = useCan('hrms:attendance_record')
+  const canRecord = canApproveOvertime || canRecordAttendance
   const [from, setFrom] = useState(monthStart)
   const [to, setTo] = useState(localDate)
   const [revision, setRevision] = useState(0)
@@ -92,7 +94,10 @@ export default function SiteOvertime() {
         )}
       </div>
       {register.error !== undefined ? (
-        <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-caption text-danger">
+        <p
+          role="alert"
+          className="rounded-control bg-danger-soft px-3 py-2 text-caption text-danger"
+        >
           {errorMessage(register.error)}
         </p>
       ) : !register.data ? (

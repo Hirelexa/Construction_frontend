@@ -1,31 +1,36 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { hrmsLandingFor } from './portals/portalFor'
 import { useSession } from '@shared/auth/session'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
 import AttendancePage from './AttendancePage'
+import BillingPage from './BillingPage'
 import BiometricsPage from './BiometricsPage'
+import ContractorsPage from './ContractorsPage'
 import DashboardPage from './DashboardPage'
 import DepartmentsPage from './DepartmentsPage'
 import EmployeesPage from './EmployeesPage'
 import HrmsHome from './HrmsHome'
-import LabourPage from './LabourPage'
 import LeavePage from './LeavePage'
+import LabourPage from './LabourPage'
+import ContractorPortal from './portals/contractor/ContractorPortal'
+import EmployeePortal from './portals/employee/EmployeePortal'
 import PayrollPage from './PayrollPage'
 import RecruitmentPage from './RecruitmentPage'
 import SafetyPage from './SafetyPage'
 import ScanPage from './ScanPage'
 import ShiftsPage from './ShiftsPage'
 import SiteAssignmentsDemoPage from './SiteAssignmentsDemoPage'
+import SiteAttendancePage from './SiteAttendancePage'
+import TeamAccessPage from './TeamAccessPage'
 import TimesheetsPage from './TimesheetsPage'
 import SitePortal from './portals/site/SitePortal'
-import EmployeePortal from './portals/employee/EmployeePortal'
-import ContractorPortal from './portals/contractor/ContractorPortal'
+import TradesPage from './TradesPage'
+import { hrmsLandingFor } from './portals/portalFor'
+import WorkforcePage from './WorkforcePage'
 
 /** HRMS routes, mounted at /hrms/* by the app. */
 export default function HrmsModule() {
   const session = useSession()
-  const landingPath = hrmsLandingFor(session)
   const [projects, setProjects] = useState<ProjectDetail[]>([])
   const [projectId, setProjectId] = useState('')
 
@@ -47,18 +52,9 @@ export default function HrmsModule() {
       <Routes>
         {/* The page a site's QR code opens: no tabs, one button. */}
         <Route path="scan/:token" element={<ScanPage />} />
-        <Route
-          index
-          element={
-            <Navigate
-              to={
-                landingPath.startsWith('/hrms/') ? landingPath.slice('/hrms/'.length) : landingPath
-              }
-              replace
-            />
-          }
-        />
-        <Route path="site/*" element={<SitePortal />} />
+        {/* HRMS opens on its dashboard, as CRM does. */}
+        <Route index element={<Navigate to={hrmsLandingFor(session)} replace />} />
+        <Route path="site/*" element={<SitePortal projects={projects} />} />
         <Route path="contractor/*" element={<ContractorPortal />} />
         <Route path="me/*" element={<EmployeePortal />} />
         <Route path="dashboard" element={<DashboardPage />} />
@@ -75,7 +71,13 @@ export default function HrmsModule() {
             <LabourPage projects={projects} projectId={projectId} onProjectChange={setProjectId} />
           }
         />
-        <Route path="labour" element={<Navigate to="/hrms/contract-labour" replace />} />
+        <Route path="workforce" element={<WorkforcePage projects={projects} />} />
+        <Route path="site-attendance" element={<SiteAttendancePage />} />
+        <Route path="billing" element={<BillingPage projects={projects} />} />
+        <Route path="contractors" element={<ContractorsPage />} />
+        <Route path="trades" element={<TradesPage />} />
+        <Route path="access" element={<TeamAccessPage />} />
+        <Route path="labour" element={<Navigate to="/hrms/workforce" replace />} />
         <Route
           path="safety"
           element={
@@ -89,6 +91,9 @@ export default function HrmsModule() {
           }
         />
         <Route path="leave" element={<LeavePage />} />
+        {/* The portal screens built by the Site, Contractor and Employee lanes. */}
+        <Route path="contractor/*" element={<ContractorPortal />} />
+        <Route path="me/*" element={<EmployeePortal />} />
         <Route
           path="timesheets"
           element={
@@ -100,7 +105,7 @@ export default function HrmsModule() {
           }
         />
         <Route path="payroll" element={<PayrollPage projects={projects} projectId={projectId} />} />
-        <Route path="*" element={<Navigate to="/hrms/dashboard" replace />} />
+        <Route path="*" element={<Navigate to={hrmsLandingFor(session)} replace />} />
       </Routes>
     </div>
   )

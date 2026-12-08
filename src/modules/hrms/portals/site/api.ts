@@ -18,12 +18,18 @@ export type SiteScope = {
 
 export type SiteHomeSummary = {
   work_date: string
+  deployed_workers: number
   attendance_recorded: number
   present: number
   absent: number
   half_day: number
+  not_yet_marked: number
   overtime_pending_hr: number
   attendance_exceptions: number
+  musters_to_submit: number
+  musters_returned: number
+  replacements_open: number
+  invoices_to_verify: number
 }
 
 export type SiteException = {

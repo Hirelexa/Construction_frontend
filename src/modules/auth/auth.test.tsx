@@ -129,7 +129,7 @@ describe('signed out', () => {
       })
     })
 
-    it('routes an HRMS-only employee to their own attendance page from the overview URL', async () => {
+    it('routes an HRMS-only employee to their self-service portal from the overview URL', async () => {
       const { calls } = mockApi({
         '/auth/login': {
           body: apiSession('hrms-access-token', {
@@ -146,8 +146,8 @@ describe('signed out', () => {
       renderApp('/overview')
       submit('employee@example.com', 'a good long password')
 
-      // Not the dashboard: an employee has no HRMS view permission, so that page would refuse them.
-      await waitFor(() => expect(window.location.pathname).toBe('/hrms/attendance'))
+      // Not the dashboard: an employee has no HRMS view permission, so use their own portal.
+      await waitFor(() => expect(window.location.pathname).toBe('/hrms/me/home'))
       expect(calls.filter((c) => c.url.endsWith('/auth/login'))).toHaveLength(1)
     })
 

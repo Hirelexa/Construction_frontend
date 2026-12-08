@@ -20,7 +20,7 @@ const ROLES: Record<string, { permissions: string[]; portal: Portal; sections: s
   payrollClerk: {
     permissions: p('view', 'payroll', 'labour', 'wage_view', 'wage_manage', 'muster_view'),
     portal: 'payroll',
-    sections: ['Employees', 'Contract workforce', 'Contractor billing', 'Payroll & performance'],
+    sections: ['Employees', 'Contract labour', 'Contractor billing', 'Payroll & performance'],
   },
   siteManager: {
     permissions: p('attendance_record', 'worker_initiate', 'muster_generate', 'muster_view'),
