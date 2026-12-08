@@ -86,7 +86,7 @@ export default function HrmsNav({
         )}
         <div
           ref={scroller}
-          className="no-scroll relative flex min-w-0 max-w-full gap-1 overflow-x-auto scroll-smooth lg:max-w-[440px]"
+          className={`no-scroll relative flex min-w-0 max-w-full gap-1 overflow-x-auto scroll-smooth ${squareChips ? 'lg:max-w-[720px]' : 'lg:max-w-[440px]'}`}
         >
           {items.map((item) => {
             const on = pathname.startsWith(item.match)
@@ -106,7 +106,9 @@ export default function HrmsNav({
                 <NavIcon3D id={item.id} />
                 {/* Only the open section shows its name on a laptop; the rest keep theirs for
                     screen readers and as a tooltip. */}
-                <span className={on ? undefined : 'sr-only max-lg:not-sr-only'}>{item.label}</span>
+                <span className={on || squareChips ? undefined : 'sr-only max-lg:not-sr-only'}>
+                  {item.label}
+                </span>
                 {on && (
                   <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full bg-brand" />
                 )}
