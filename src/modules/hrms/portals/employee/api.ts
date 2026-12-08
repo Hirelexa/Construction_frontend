@@ -36,6 +36,13 @@ export type EmployeeAttendance = {
   recent: EmployeeAttendanceRecord[]
 }
 
+export type AttendancePunchResult = {
+  action: 'check_in' | 'check_out'
+  distance_m: number
+  site_name: string
+  record: EmployeeAttendanceRecord
+}
+
 export type LeavePolicy = {
   id: string
   name: string
@@ -92,6 +99,12 @@ export type Regularisation = {
 
 export const loadMyProfile = () => authedFetch<EmployeeProfile>('/hrms/me/profile')
 export const loadMyAttendance = () => authedFetch<EmployeeAttendance>('/hrms/me/attendance')
+export const punchMyAttendance = (body: {
+  qr_token: string
+  latitude: number
+  longitude: number
+  accuracy_m?: number
+}) => authedFetch<AttendancePunchResult>('/hrms/attendance/punch', { method: 'POST', body })
 export const loadMyLeave = () => authedFetch<EmployeeLeave>('/hrms/me/leave')
 export const requestMyLeave = (body: {
   policy_id: string

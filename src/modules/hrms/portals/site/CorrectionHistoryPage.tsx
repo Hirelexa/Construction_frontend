@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAsync } from '@shared/api/useAsync'
 import { errorMessage } from '@shared/api/client'
 import {
@@ -18,6 +19,7 @@ import {
   loadSiteAttendance,
   loadSiteAttendanceChanges,
   loadSiteScope,
+  requestSiteAttendanceCorrection,
   updateSiteAttendance,
   type SiteAttendance,
 } from './api'
@@ -35,9 +37,10 @@ const toLocalInput = (value: string | null) => {
 }
 
 export default function CorrectionHistoryPage() {
+  const [searchParams] = useSearchParams()
   const [revision, setRevision] = useState(0)
-  const [workDate, setWorkDate] = useState(localDate)
-  const [attendanceId, setAttendanceId] = useState('')
+  const [workDate, setWorkDate] = useState(() => searchParams.get('date') || localDate())
+  const [attendanceId, setAttendanceId] = useState(() => searchParams.get('attendance') || '')
 
   const scope = useAsync('hrms:site:scope', loadSiteScope)
   const attendance = useAsync(
@@ -125,6 +128,13 @@ export default function CorrectionHistoryPage() {
               selected={selected}
               onSaved={() => setRevision((value) => value + 1)}
             />
+            {(selected.state === 'submitted' || selected.state === 'hr_verified') && (
+              <CorrectionRequestEditor
+                key={`${selected.id}:request:${revision}`}
+                selected={selected}
+                onSubmitted={() => setRevision((value) => value + 1)}
+              />
+            )}
           </Card>
           <Card>
             <Text as="h2" variant="subheading">Change history</Text>
@@ -152,6 +162,118 @@ export default function CorrectionHistoryPage() {
           </Card>
         </>
       )}
+    </div>
+  )
+}
+
+type CorrectionRequestField = 'status' | 'check_in_at' | 'check_out_at' | 'remarks'
+
+function CorrectionRequestEditor({
+  selected,
+  onSubmitted,
+}: {
+  selected: SiteAttendance
+  onSubmitted: () => void
+}) {
+  const toast = useToast()
+  const [field, setField] = useState<CorrectionRequestField>('check_in_at')
+  const [value, setValue] = useState(toLocalInput(selected.check_in_at))
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!reason.trim() || !value) return
+    const proposed_changes =
+      field === 'status'
+        ? { status: value as SiteAttendance['status'] }
+        : field === 'remarks'
+          ? { remarks: value }
+          : { [field]: new Date(value).toISOString() }
+    setBusy(true)
+    try {
+      await requestSiteAttendanceCorrection(selected.id, {
+        proposed_changes,
+        reason: reason.trim(),
+      })
+      setReason('')
+      onSubmitted()
+      toast('Correction request submitted to HR.')
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <Text as="h3" variant="subheading">Request an HR correction</Text>
+      <form className="mt-3 grid gap-3 md:grid-cols-2" onSubmit={submit}>
+        <FormField label="Field to correct">
+          <select
+            className="input"
+            value={field}
+            onChange={(event) => {
+              const next = event.target.value as CorrectionRequestField
+              setField(next)
+              setValue(
+                next === 'status'
+                  ? selected.status
+                  : next === 'check_in_at'
+                    ? toLocalInput(selected.check_in_at)
+                    : next === 'check_out_at'
+                      ? toLocalInput(selected.check_out_at)
+                      : selected.remarks ?? '',
+              )
+            }}
+            disabled={busy}
+          >
+            <option value="check_in_at">Check in</option>
+            <option value="check_out_at">Check out</option>
+            <option value="status">Attendance status</option>
+            <option value="remarks">Remarks</option>
+          </select>
+        </FormField>
+        <FormField label="Proposed value">
+          {field === 'status' ? (
+            <select
+              className="input"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              disabled={busy}
+            >
+              <option value="present">Present</option>
+              <option value="half_day">Half day</option>
+              <option value="absent">Absent</option>
+            </select>
+          ) : field === 'remarks' ? (
+            <Textarea value={value} onChange={(event) => setValue(event.target.value)} disabled={busy} />
+          ) : (
+            <Input
+              type="datetime-local"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              required
+              disabled={busy}
+            />
+          )}
+        </FormField>
+        <FormField label="Reason for correction">
+          <Textarea
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={500}
+            required
+            disabled={busy}
+          />
+        </FormField>
+        <div className="self-end">
+          <Button type="submit" disabled={busy || !value.trim()}>
+            {busy ? 'Submitting…' : 'Send to HR'}
+          </Button>
+        </div>
+      </form>
     </div>
   )
 }

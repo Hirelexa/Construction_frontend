@@ -119,6 +119,14 @@ export const hrmsItems: readonly RailItem[] = [
     anyPermission: ['hrms:view', 'hrms:attendance', 'hrms:attendance_view_own'],
   },
   {
+    id: 'site-assignments',
+    label: 'Site assignments demo',
+    to: '/hrms/site-assignments',
+    match: '/hrms/site-assignments',
+    icon: HardHat,
+    permission: 'hrms:manage',
+  },
+  {
     id: 'biometrics',
     label: 'Biometrics',
     to: '/hrms/biometrics',
@@ -255,5 +263,103 @@ export const hrmsItems: readonly RailItem[] = [
     match: '/hrms/payroll',
     icon: Wallet,
     permission: 'hrms:payroll',
+  },
+]
+
+export const sitePortalItems: readonly RailItem[] = [
+  {
+    id: 'site-home',
+    label: 'Home',
+    to: '/hrms/site/home',
+    match: '/hrms/site/home',
+    icon: LayoutGrid,
+  },
+  {
+    id: 'site-attendance',
+    label: 'Daily attendance',
+    to: '/hrms/site/attendance',
+    match: '/hrms/site/attendance',
+    icon: ClipboardCheck,
+  },
+  {
+    id: 'site-bulk-attendance',
+    label: 'Bulk attendance',
+    to: '/hrms/site/bulk-attendance',
+    match: '/hrms/site/bulk-attendance',
+    icon: Users,
+  },
+  {
+    id: 'site-corrections',
+    label: 'Corrections',
+    to: '/hrms/site/corrections',
+    match: '/hrms/site/corrections',
+    icon: ClipboardCheck,
+  },
+  {
+    id: 'site-exceptions',
+    label: 'Exceptions',
+    to: '/hrms/site/exceptions',
+    match: '/hrms/site/exceptions',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'site-muster-preview',
+    label: 'Muster rolls',
+    to: '/hrms/site/muster-preview',
+    match: '/hrms/site/muster-preview',
+    icon: HardHat,
+  },
+  {
+    id: 'site-setup',
+    label: 'Site setup',
+    to: '/hrms/site/setup',
+    match: '/hrms/site/setup',
+    icon: Building2,
+    permission: 'hrms:allocation_manage',
+  },
+]
+
+export const employeePortalItems: readonly RailItem[] = [
+  {
+    id: 'employee-home',
+    label: 'My space',
+    to: '/hrms/me/home',
+    match: '/hrms/me/home',
+    icon: LayoutGrid,
+  },
+  {
+    id: 'employee-profile',
+    label: 'Profile',
+    to: '/hrms/me/profile',
+    match: '/hrms/me/profile',
+    icon: Users,
+  },
+  {
+    id: 'employee-attendance',
+    label: 'Attendance',
+    to: '/hrms/me/attendance',
+    match: '/hrms/me/attendance',
+    icon: ClipboardCheck,
+  },
+  {
+    id: 'employee-leave',
+    label: 'Leave',
+    to: '/hrms/me/leave',
+    match: '/hrms/me/leave',
+    icon: CalendarDays,
+  },
+  {
+    id: 'employee-payslips',
+    label: 'Payslips',
+    to: '/hrms/me/payslips',
+    match: '/hrms/me/payslips',
+    icon: Wallet,
+  },
+  {
+    id: 'employee-regularisation',
+    label: 'Regularisation',
+    to: '/hrms/me/regularisation',
+    match: '/hrms/me/regularisation',
+    icon: ClipboardCheck,
   },
 ]

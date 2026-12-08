@@ -1,11 +1,13 @@
-import { Link } from 'react-router-dom'
 import { Badge, Card, EmptyState, PageHeader, Text } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { fmtDay } from '@shared/utils/format'
 import { loadSiteHomeSummary, loadSiteScope } from './api'
-import { localDate } from './today'
 
+const localDate = () => {
+  const date = new Date()
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
 
 export default function SiteHome() {
   const scope = useAsync('hrms:site:scope', loadSiteScope)
@@ -33,28 +35,33 @@ export default function SiteHome() {
           {errorMessage(summary.error)}
         </p>
       ) : summary.data ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            { label: 'Deployed workers', value: summary.data.deployed_workers, to: '/hrms/site/workforce' },
-            { label: 'Present today', value: summary.data.present, to: '/hrms/site/corrections' },
-            {
-              label: 'Absent / half-day',
-              value: `${summary.data.absent} / ${summary.data.half_day}`,
-              to: '/hrms/site/corrections',
-            },
-            { label: 'Not yet marked', value: summary.data.not_yet_marked, to: '/hrms/site/exceptions' },
-            { label: 'Attendance exceptions', value: summary.data.attendance_exceptions, to: '/hrms/site/exceptions' },
-            { label: 'Overtime pending HR', value: summary.data.overtime_pending_hr, to: '/hrms/site/overtime' },
-            { label: 'Muster rolls to submit', value: summary.data.musters_to_submit, to: '/hrms/site/muster' },
-            { label: 'Muster rolls returned', value: summary.data.musters_returned, to: '/hrms/site/muster' },
-          ].map((tile) => (
-            <Link key={tile.label} to={tile.to} className="block">
-              <Card>
-                <Text variant="caption" tone="muted">{tile.label}</Text>
-                <Text as="p" variant="heading">{tile.value}</Text>
-              </Card>
-            </Link>
-          ))}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <Card>
+            <Text variant="caption" tone="muted">Attendance recorded today</Text>
+            <Text as="p" variant="heading">{summary.data.attendance_recorded}</Text>
+          </Card>
+          <Card>
+            <Text variant="caption" tone="muted">Present</Text>
+            <Text as="p" variant="heading">
+              {summary.data.present}
+            </Text>
+          </Card>
+          <Card>
+            <Text variant="caption" tone="muted">Absent / half-day</Text>
+            <Text as="p" variant="heading">
+              {summary.data.absent} / {summary.data.half_day}
+            </Text>
+          </Card>
+          <Card>
+            <Text variant="caption" tone="muted">Overtime pending HR</Text>
+            <Text as="p" variant="heading">
+              {summary.data.overtime_pending_hr}
+            </Text>
+          </Card>
+          <Card>
+            <Text variant="caption" tone="muted">Attendance exceptions</Text>
+            <Text as="p" variant="heading">{summary.data.attendance_exceptions}</Text>
+          </Card>
         </div>
       ) : (
         <p className="text-caption text-foreground-muted">Loading today’s attendance…</p>

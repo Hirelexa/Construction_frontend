@@ -99,8 +99,6 @@ export default function HrmsNav({
                 )}
               >
                 <NavIcon3D id={item.id} />
-                {/* Only the open section shows its name on a laptop; the rest keep theirs for
-                    screen readers and as a tooltip. */}
                 <span className={on ? undefined : 'sr-only max-lg:not-sr-only'}>{item.label}</span>
                 {on && (
                   <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full bg-brand" />
