@@ -10,6 +10,9 @@ import {
   Select,
   useToast,
 } from '@shared/components'
+import ConfirmRoleChange, {
+  type PendingRoleChange,
+} from '@modules/admin/access/ConfirmRoleChange'
 import ModuleRolesPanel from '@modules/admin/access/ModuleRolesPanel'
 import SiteAssignmentsPanel from './SiteAssignmentsPanel'
 import { authedFetch } from '@shared/auth/authedFetch'
@@ -50,6 +53,7 @@ export default function TeamAccessPage() {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [roleName, setRoleName] = useState('')
+  const [pending, setPending] = useState<PendingRoleChange | null>(null)
 
   const refresh = useCallback(
     () =>
@@ -139,12 +143,20 @@ export default function TeamAccessPage() {
                           options={locked ? [m.roleName] : giveable.map((r) => r.name)}
                           value={m.roleName}
                           onChange={(e) => {
+                            // Nothing changes until it is confirmed in the dialog.
                             const next = giveable.find((r) => r.name === e.target.value)
-                            if (next)
-                              void run(
-                                () => setAccessRole(SCOPE, m.userId, next.id),
-                                `${m.name} is now ${next.name}`,
-                              )
+                            if (next && next.name !== m.roleName)
+                              setPending({
+                                person: m.name,
+                                from: m.roleName,
+                                to: next.name,
+                                where: 'HRMS',
+                                apply: () =>
+                                  void run(
+                                    () => setAccessRole(SCOPE, m.userId, next.id),
+                                    `${m.name} is now ${next.name}`,
+                                  ),
+                              })
                           }}
                         />
                       </div>
@@ -264,6 +276,8 @@ export default function TeamAccessPage() {
           </p>
         </Card>
       )}
+
+      <ConfirmRoleChange pending={pending} busy={busy} onClose={() => setPending(null)} />
 
       {canManage && <SiteAssignmentsPanel />}
 

@@ -5,12 +5,12 @@ import {
   Button,
   Card,
   FormField,
-  Modal,
   Pagination,
   Select,
   useToast,
 } from '@shared/components'
 import { adminUsers, loadUsers } from '../users'
+import ConfirmRoleChange, { type PendingRoleChange } from './ConfirmRoleChange'
 import {
   isMissingEndpoint,
   loadAccessMembers,
@@ -62,7 +62,7 @@ export default function AccessMembers({
   const [roleName, setRoleName] = useState('')
   const [busy, setBusy] = useState(false)
   // A role picked in a row's list waits here until the admin confirms it.
-  const [pending, setPending] = useState<{ member: AccessMember; role: AccessRole } | null>(null)
+  const [pending, setPending] = useState<PendingRoleChange | null>(null)
 
   const scopeKey = scope.kind === 'module' ? `module:${scope.module}` : `project:${scope.projectId}`
 
@@ -172,7 +172,18 @@ export default function AccessMembers({
                         onChange={(e) => {
                           // Nothing changes until the admin confirms it in the dialog below.
                           const next = roles.find((r) => r.name === e.target.value)
-                          if (next && next.id !== m.roleId) setPending({ member: m, role: next })
+                          if (next && next.id !== m.roleId)
+                            setPending({
+                              person: m.name,
+                              from: m.roleName,
+                              to: next.name,
+                              where: noun,
+                              apply: () =>
+                                void run(
+                                  () => setAccessRole(scope, m.userId, next.id),
+                                  `${m.name} is now ${next.name}`,
+                                ),
+                            })
                         }}
                       />
                     </div>
@@ -240,40 +251,7 @@ export default function AccessMembers({
           </table>
         </div>
       </Card>
-      <Modal
-        open={pending !== null}
-        title="Change role?"
-        onClose={() => setPending(null)}
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button onClick={() => setPending(null)}>Cancel</Button>
-            <Button
-              variant="primary"
-              disabled={busy}
-              onClick={() => {
-                if (!pending) return
-                const { member, role: next } = pending
-                setPending(null)
-                void run(
-                  () => setAccessRole(scope, member.userId, next.id),
-                  `${member.name} is now ${next.name}`,
-                )
-              }}
-            >
-              Change role
-            </Button>
-          </div>
-        }
-      >
-        {pending && (
-          <p className="text-body">
-            Change <strong>{pending.member.name}</strong>&apos;s role in {noun} from{' '}
-            <strong>{pending.member.roleName || 'Unassigned'}</strong> to{' '}
-            <strong>{pending.role.name}</strong>? What they can do in {noun} changes on their next
-            request.
-          </p>
-        )}
-      </Modal>
+      <ConfirmRoleChange pending={pending} busy={busy} onClose={() => setPending(null)} />
 
       {total > 0 && (
         <Pagination

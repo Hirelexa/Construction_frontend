@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
@@ -117,6 +117,10 @@ describe('HRMS team access (the module head)', () => {
     fireEvent.change(screen.getByLabelText('Role of Sanjay Menon in HRMS'), {
       target: { value: 'HR Manager' },
     })
+    // Picking a role only asks; nothing is sent until it is confirmed.
+    const dialog = await screen.findByRole('dialog', { name: 'Change role?' })
+    expect(sent(calls, '/admin/modules/hrms/members/u-site', 'PUT')).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change role' }))
     await waitFor(() =>
       expect(sent(calls, '/admin/modules/hrms/members/u-site', 'PUT')).toHaveLength(1),
     )

@@ -336,13 +336,17 @@ describe('users', () => {
     expect(screen.getByText('1 of 3 users')).toBeInTheDocument()
   })
 
-  it('changes a role and suspends a person through the server', async () => {
+  it('changes a role (after confirming) and suspends a person through the server', async () => {
     const { calls } = api()
     renderAdmin('/admin/users')
     await screen.findByText('Ada Admin')
     fireEvent.change(screen.getByLabelText('Role for Vic Viewer'), {
       target: { value: 'Administrator' },
     })
+    // Picking a role only asks; nothing is sent until it is confirmed.
+    const dialog = await screen.findByRole('dialog', { name: 'Change role?' })
+    expect(hits(calls, 'PATCH', '/admin/users/u2')).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change role' }))
     await waitFor(() => expect(hits(calls, 'PATCH', '/admin/users/u2')).toHaveLength(1))
     expect(bodyOf(hits(calls, 'PATCH', '/admin/users/u2')[0])).toEqual({ role_id: 'r-admin' })
 
