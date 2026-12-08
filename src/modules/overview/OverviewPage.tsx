@@ -314,6 +314,7 @@ export default function OverviewPage() {
       {(loading || live.projects) && (
         <Section
           title="Workspace projects"
+          className="mt-4"
           description={
             live.projects ? `${projects.length} active, planning or completed` : undefined
           }
@@ -353,7 +354,7 @@ export default function OverviewPage() {
         </Section>
       )}
       {live.loaded && !live.projects && (
-        <Section title="Workspace projects">
+        <Section title="Workspace projects" className="mt-4">
           <Card>
             <Text variant="body" tone="danger">
               Projects could not be loaded. Refresh the page to try again.

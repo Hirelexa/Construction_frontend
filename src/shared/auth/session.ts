@@ -9,12 +9,17 @@ export type SessionUser = {
   /** Display label, for example "Administrator". */
   roleLabel: string
   organization: string
+  /** The organization this session is signed in to; switching organization starts a new session. */
+  organizationId?: string
   /**
    * Version of the organization's logo; `null` or missing means it has none. It changes every time
    * the logo changes, so it doubles as a cache key for the image.
    */
   logoVersion?: number | null
-  /** Project-level access is not modelled yet: everyone sees all projects of their organization. */
+  /**
+   * Display text for the projects the person can open. The project switcher lists the real ones:
+   * the server only returns projects this person is a member of.
+   */
   projects: string
   /**
    * `module:action` keys the person holds right now, for example `finance:payments`. The server has
@@ -37,6 +42,13 @@ export type SessionUser = {
    * role keys (`custom:<uuid>`) mean nothing to a person, so show these instead.
    */
   moduleRoleLabels?: Partial<Record<ModuleId, string>>
+  /** The organization-wide Administrator role (the server's system role). */
+  isSystemRole?: boolean
+  /**
+   * Permissions per module. Not sent by this server: `permissions` already holds what each module
+   * role grants, so `hasPermission` falls back to it when this is missing.
+   */
+  modulePermissions?: Partial<Record<ModuleId, readonly string[]>>
 }
 
 /** The business modules a company can have. */
@@ -47,14 +59,39 @@ type ApiUser = {
   id: string
   name: string
   email: string
-  role: { name: string }
-  organization: { name: string; logo_version?: number | null }
+  role: { name: string; is_system?: boolean }
+  organization: { id?: string; name: string; logo_version?: number | null }
   permissions: string[]
   is_org_admin?: boolean
   enabled_modules?: ModuleId[]
-  modules?: ModuleId[]
+  /** The modules this person can open. Null (sent by some servers) means none. */
+  modules?: readonly string[] | null
   module_roles?: ModuleRoles
   module_role_labels?: Partial<Record<ModuleId, string>>
+  /** Permissions per module role, from servers that send them. */
+  module_permissions?: Record<string, string[]> | null
+}
+
+const KNOWN_MODULES: readonly ModuleId[] = ['crm', 'hrms']
+
+/**
+ * The modules in the server's list, unknown ids dropped. A list that is not there at all stays
+ * missing (nothing is hidden by module); null means no module (missing data fails closed).
+ */
+function modulesFrom(modules: readonly string[] | null | undefined): ModuleId[] | undefined {
+  if (modules === undefined) return undefined
+  if (!Array.isArray(modules)) return []
+  return KNOWN_MODULES.filter((id) => modules.includes(id))
+}
+
+function modulePermissionsFrom(
+  permissions: Record<string, string[]> | null | undefined,
+): SessionUser['modulePermissions'] {
+  if (!permissions) return undefined
+  return {
+    crm: Array.isArray(permissions.crm) ? permissions.crm : [],
+    hrms: Array.isArray(permissions.hrms) ? permissions.hrms : [],
+  }
 }
 
 /** What `POST /auth/login` and `POST /auth/refresh` return. */
@@ -67,14 +104,17 @@ export function toSessionUser(user: ApiUser): SessionUser {
     email: user.email,
     roleLabel: user.role.name,
     organization: user.organization.name,
+    organizationId: user.organization.id,
     logoVersion: user.organization.logo_version ?? null,
-    projects: 'All projects',
+    projects: 'Projects you are a member of',
     permissions: user.permissions,
     isOrgAdmin: user.is_org_admin ?? false,
     enabledModules: user.enabled_modules,
-    modules: user.modules,
+    modules: modulesFrom(user.modules),
     moduleRoles: user.module_roles ?? {},
     moduleRoleLabels: user.module_role_labels ?? {},
+    isSystemRole: user.role.is_system === true,
+    modulePermissions: modulePermissionsFrom(user.module_permissions),
   }
 }
 
@@ -92,6 +132,11 @@ export function roleSummary(user: Pick<SessionUser, 'roleLabel' | 'moduleRoleLab
   if (labels.length === 0) return user.roleLabel
   if (labels.length === 1) return labels[0]?.label ?? user.roleLabel
   return labels.map(({ id, label }) => `${MODULE_NAMES[id]}: ${label}`).join(' · ')
+}
+
+/** Replace the signed-in person's details (for example after their access changed on the server). */
+export function updateSessionUser(user: SessionUser): void {
+  store.update((s) => (s.user ? { ...s, user } : s))
 }
 
 /**

@@ -161,6 +161,7 @@ export default function TimesheetsPage({
       <PageHeader
         eyebrow="HRMS · Timesheets"
         title="Timesheets"
+        hideTitle
         subtitle="Track daily site hours by task category and feed approved overtime into monthly payroll."
         actions={
           <>

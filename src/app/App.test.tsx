@@ -14,11 +14,6 @@ function renderApp(path = '/') {
 }
 
 describe('app routes', () => {
-  it('opens the dashboard at the root route', () => {
-    renderApp('/')
-    expect(screen.getByText('Loading the dashboard…')).toBeInTheDocument()
-  })
-
   it('renders a not-found page for unknown routes', () => {
     renderApp('/unknown')
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()

@@ -5,6 +5,7 @@ import { canAdminister } from '@shared/auth/useCan'
 import { useSignOut } from '@shared/auth/useSignOut'
 import { Avatar, Card, PageHeader } from '@shared/components'
 import ThemePicker from '@shared/theme/ThemePicker'
+import OrganizationsCard from './OrganizationsCard'
 import { ChangePasswordCard, SessionsCard } from './SecuritySection'
 
 /** Signed-in user's profile, with the way to sign out. */
@@ -44,6 +45,7 @@ export default function ProfilePage() {
               ))}
             </dl>
           </Card>
+          <OrganizationsCard />
           <ChangePasswordCard />
         </div>
         <div className="flex flex-col gap-4">

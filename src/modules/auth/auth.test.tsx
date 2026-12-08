@@ -108,7 +108,7 @@ describe('signed out', () => {
   })
 
   describe('talking to the backend', () => {
-    it('signs in, sends the right request and opens the dashboard', async () => {
+    it('signs in, sends the right request and opens the first module', async () => {
       const { calls } = mockApi({ '/auth/login': { body: apiSession() } })
       renderApp('/sign-in')
       submit('  praveena@example.com ', 'a good long password')
@@ -602,7 +602,16 @@ describe('apiFetch', () => {
 
   it('keeps the user shape in step with what the backend sends', () => {
     expect(Object.keys(API_USER).sort()).toEqual(
-      ['email', 'id', 'name', 'organization', 'permissions', 'role'].sort(),
+      [
+        'email',
+        'id',
+        'module_permissions',
+        'modules',
+        'name',
+        'organization',
+        'permissions',
+        'role',
+      ].sort(),
     )
   })
 })

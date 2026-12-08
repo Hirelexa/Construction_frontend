@@ -11,7 +11,12 @@ export default function PlannedPage({ title, summary }: { title: string; summary
   return (
     <Gate permission="hrms:view">
       <div className="flex flex-col gap-4">
-        <PageHeader eyebrow="Workforce & site operations" title={title} subtitle={summary} />
+        <PageHeader
+          eyebrow="Workforce & site operations"
+          title={title}
+          hideTitle
+          subtitle={summary}
+        />
         <EmptyState
           icon={<HardHat size={28} />}
           title={`${title} is being built`}

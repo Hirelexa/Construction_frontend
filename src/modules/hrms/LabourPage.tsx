@@ -229,6 +229,7 @@ export default function LabourPage({
       <PageHeader
         eyebrow="HRMS · Contract labour"
         title="Contract labour"
+        hideTitle
         subtitle="Manage labour contractors, project rate-card deployments, and daily muster rolls."
         actions={
           <>

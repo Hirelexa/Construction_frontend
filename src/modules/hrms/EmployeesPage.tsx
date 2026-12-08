@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Users } from 'lucide-react'
+import { Pencil, Plus, Users } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -105,6 +105,23 @@ function Employees() {
         <Badge tone={EMPLOYEE_TONE[e.status]}>{EMPLOYEE_STATUS_LABEL[e.status]}</Badge>
       ),
     },
+    // Opens the same form as the name, but says what it is for. Only people who may change
+    // employees get it; the server checks the permission again when it saves.
+    ...(canManage
+      ? [
+          {
+            id: 'edit',
+            header: 'Actions',
+            width: 90,
+            render: (e: EmployeeRow) => (
+              <Button size="sm" aria-label={`Edit ${e.full_name}`} onClick={() => setOpen(e.id)}>
+                <Pencil size={13} className="mr-1.5" />
+                Edit
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ]
 
   const chips: { id: EmployeeStatus | ''; label: string }[] = [
@@ -119,6 +136,7 @@ function Employees() {
       <PageHeader
         eyebrow="Workforce & site operations"
         title="Employees"
+        hideTitle
         subtitle={
           teamOnly
             ? 'The people who report to you.'

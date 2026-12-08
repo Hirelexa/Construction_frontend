@@ -4,8 +4,8 @@ import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
 import { startSession, toSessionUser, type SessionUser } from '../../shared/auth/session'
 import { accessCatalogue, adminUsers } from './users'
-import { auditLog } from './audit'
-import { apiError, bodyOf, mockApi, type Call } from '../../test/mockApi'
+import { auditLog, exportAuditLog } from './audit'
+import { API, apiError, bodyOf, mockApi, type Call } from '../../test/mockApi'
 
 const ALL = [
   'dashboard:view',
@@ -169,6 +169,8 @@ const method = (init: RequestInit) => init.method ?? 'GET'
 const hits = (calls: Call[], verb: string, suffix: string) =>
   calls.filter((c) => method(c.init) === verb && c.url.endsWith(suffix))
 
+const AUDIT_FIRST_PAGE = '/admin/audit-log?limit=20&offset=0'
+
 function api(extra: Record<string, unknown> = {}) {
   return mockApi({
     '/admin/access/catalogue': { body: CATALOGUE },
@@ -177,7 +179,7 @@ function api(extra: Record<string, unknown> = {}) {
     '/admin/invitations': { status: 201, body: {} },
     '/admin/invitations/i1/resend': { body: {} },
     '/admin/invitations/i1': { status: 204 },
-    '/admin/audit-log?limit=100': { body: AUDIT },
+    [AUDIT_FIRST_PAGE]: { body: { ...AUDIT, limit: 20, offset: 0 } },
     ...extra,
   })
 }
@@ -405,53 +407,113 @@ describe('users and module access', () => {
 })
 
 describe('audit log', () => {
+  it('exports all matching server events independently of the visible page', async () => {
+    const { calls } = mockApi({
+      '/admin/audit-log/export?category=Security&q=signin': { body: 'csv content' },
+    })
+    const file = await exportAuditLog({ category: 'Security', query: 'signin' })
+
+    // Not `toBeInstanceOf(Blob)`: the file is made by the fetch implementation, which is not the
+    // same class as the test environment's global `Blob` (the same reason fileSource.ts avoids it).
+    expect(Object.prototype.toString.call(file)).toBe('[object Blob]')
+    expect(file.size).toBeGreaterThan(0)
+    expect(calls.map((call) => call.url)).toContain(
+      `${API}/admin/audit-log/export?category=Security&q=signin`,
+    )
+  })
+
   it('shows what the server recorded, newest first', async () => {
     api()
     renderAdmin('/admin/audit-log')
     expect(await screen.findByText('Updated role')).toBeInTheDocument()
+    expect(screen.getByText('Showing 1 to 5 of 5 results')).toBeInTheDocument()
     const rows = screen.getAllByRole('row')
     expect(within(rows[1]).getByText('Viewer: +finance:record')).toBeInTheDocument()
   })
 
   it('filters by category and search', async () => {
-    api()
+    api({
+      '/admin/audit-log?limit=20&offset=0&category=Security': {
+        body: { ...AUDIT, items: [AUDIT.items[1]], total: 1, limit: 20, offset: 0 },
+      },
+      '/admin/audit-log?limit=20&offset=0&category=Security&q=zzz': {
+        body: { ...AUDIT, items: [], total: 0, limit: 20, offset: 0 },
+      },
+    })
     renderAdmin('/admin/audit-log')
     await screen.findByText('Updated role')
     fireEvent.click(screen.getByRole('button', { name: 'Security' }))
     expect(screen.queryByText('Updated role')).not.toBeInTheDocument()
-    expect(screen.getByText('Failed sign-in')).toBeInTheDocument()
+    expect(await screen.findByText('Failed sign-in')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Search audit log'), { target: { value: 'zzz' } })
-    expect(screen.getByText('No events match')).toBeInTheDocument()
+    expect(await screen.findByText('No events match')).toBeInTheDocument()
   })
 
   it('can filter the Inventory and Marketing events', async () => {
-    api()
+    api({
+      '/admin/audit-log?limit=20&offset=0&category=Inventory': {
+        body: { ...AUDIT, items: [AUDIT.items[2]], total: 1, limit: 20, offset: 0 },
+      },
+      '/admin/audit-log?limit=20&offset=0&category=Marketing': {
+        body: { ...AUDIT, items: [AUDIT.items[3]], total: 1, limit: 20, offset: 0 },
+      },
+    })
     renderAdmin('/admin/audit-log')
     await screen.findByText('Updated role')
     fireEvent.click(screen.getByRole('button', { name: 'Inventory' }))
-    expect(screen.getByText('Opened units for booking')).toBeInTheDocument()
+    expect(await screen.findByText('Opened units for booking')).toBeInTheDocument()
     expect(screen.queryByText('Voided spend')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Marketing' }))
-    expect(screen.getByText('Voided spend')).toBeInTheDocument()
+    expect(await screen.findByText('Voided spend')).toBeInTheDocument()
     expect(screen.queryByText('Opened units for booking')).not.toBeInTheDocument()
   })
 
   it('can filter the Organization events', async () => {
-    api()
+    api({
+      '/admin/audit-log?limit=20&offset=0&category=Organization': {
+        body: { ...AUDIT, items: [AUDIT.items[4]], total: 1, limit: 20, offset: 0 },
+      },
+    })
     renderAdmin('/admin/audit-log')
     expect(await screen.findByText('Changed company logo')).toBeInTheDocument()
-    expect(screen.getByText('5 of 5 events')).toBeInTheDocument()
+    expect(screen.getByText('Showing 1 to 5 of 5 results')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Organization' }))
-    expect(screen.getByText('Changed company logo')).toBeInTheDocument()
+    expect(await screen.findByText('Changed company logo')).toBeInTheDocument()
     expect(screen.queryByText('Updated role')).not.toBeInTheDocument()
-    expect(screen.getByText('1 of 1 events')).toBeInTheDocument()
+    expect(screen.getByText('Showing 1 to 1 of 1 results')).toBeInTheDocument()
     // The category shows as a badge on the event itself.
     const row = screen.getByText('Changed company logo').closest('tr') as HTMLElement
     expect(within(row).getByText('Organization')).toBeInTheDocument()
   })
 
+  it('loads the selected audit page from the server', async () => {
+    const first = Array.from({ length: 20 }, (_, index) => ({
+      ...AUDIT.items[0],
+      id: `page-one-${index}`,
+      action: `Page one ${index}`,
+    }))
+    const { calls } = api({
+      [AUDIT_FIRST_PAGE]: {
+        body: { items: first, total: 21, limit: 20, offset: 0 },
+      },
+      '/admin/audit-log?limit=20&offset=20': {
+        body: { items: [AUDIT.items[1]], total: 21, limit: 20, offset: 20 },
+      },
+    })
+    renderAdmin('/admin/audit-log')
+    expect(await screen.findByText('Page one 0')).toBeInTheDocument()
+    expect(screen.getByText('Showing 1 to 20 of 21 results')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(await screen.findByText('Failed sign-in')).toBeInTheDocument()
+    expect(screen.queryByText('Page one 0')).not.toBeInTheDocument()
+    expect(calls.some((call) => call.url.endsWith('/admin/audit-log?limit=20&offset=20'))).toBe(
+      true,
+    )
+  })
+
   it('says so when the log cannot be loaded', async () => {
-    api({ '/admin/audit-log?limit=100': { status: 500, body: {} } })
+    api({ [AUDIT_FIRST_PAGE]: { status: 500, body: {} } })
     renderAdmin('/admin/audit-log')
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the audit log')
   })

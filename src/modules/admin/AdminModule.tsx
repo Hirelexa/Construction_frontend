@@ -6,6 +6,8 @@ import {
   KeyRound,
   Palette,
   ShieldCheck,
+  Layers,
+  UsersRound,
   Users,
 } from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
@@ -15,6 +17,8 @@ import { ToastProvider } from '@shared/components'
 import CompanyMark from '@shared/branding/CompanyMark'
 import UserMenu from '@shared/layout/UserMenu'
 import { cn } from '@shared/utils/cn'
+import ModuleAccessPage from './access/ModuleAccessPage'
+import ProjectMembersPage from './access/ProjectMembersPage'
 import AppearancePage from './AppearancePage'
 import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
@@ -44,6 +48,8 @@ const NAV = [
   ['Users & access', '/admin/users', Users, ['users:manage', 'users:invite']],
   // Whoever gives roles can read them; only `roles:manage` (org admins) makes custom ones.
   ['Roles', '/admin/roles', ShieldCheck, ['roles:manage', 'users:manage', 'users:invite']],
+  ['Module access', '/admin/module-access', Layers, ['users:manage', 'users:invite']],
+  ['Project members', '/admin/project-members', UsersRound, ['users:manage', 'users:invite']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
   // A personal preference for this device: anyone who can open Settings can choose a theme.
   [
@@ -148,6 +154,12 @@ export default function AdminModule() {
                 )}
                 {sections.some(([, to]) => to.endsWith('roles')) && (
                   <Route path="roles" element={<RolesPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('module-access')) && (
+                  <Route path="module-access" element={<ModuleAccessPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('project-members')) && (
+                  <Route path="project-members" element={<ProjectMembersPage />} />
                 )}
                 {sections.some(([, to]) => to.endsWith('audit-log')) && (
                   <Route path="audit-log" element={<AuditLogPage />} />

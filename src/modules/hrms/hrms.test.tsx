@@ -144,7 +144,9 @@ describe('HRMS shell', () => {
   it('opens on the dashboard, as CRM does', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms')
-    expect(await screen.findByRole('heading', { name: 'HRMS dashboard' })).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { name: 'HRMS dashboard' })
+    expect(heading).toHaveClass('sr-only')
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
     expect(window.location.pathname).toBe('/hrms/dashboard')
   })
 
@@ -304,7 +306,7 @@ describe('HRMS shell', () => {
   it('links the dashboard to the overview, and a card to its page', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms/dashboard')
-    fireEvent.click(await screen.findByRole('link', { name: 'HRMS setup & roadmap' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'All modules' }))
     fireEvent.click(await screen.findByRole('link', { name: 'Open HRMS dashboard' }))
     expect(await screen.findByRole('heading', { name: 'HRMS dashboard' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/hrms/dashboard')
@@ -712,6 +714,7 @@ describe('HRMS employees', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add employee/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Add employee' })
     fireEvent.change(within(dialog).getByLabelText(/Full name/), { target: { value: 'Suraz' } })
+    expect(within(dialog).queryByLabelText('Login user')).toBeNull()
 
     const inviteToggle = within(dialog).getByLabelText('Send portal invitation to create a login')
     fireEvent.click(inviteToggle)
@@ -773,6 +776,7 @@ describe('HRMS employees', () => {
     renderAt('/hrms/employees')
     fireEvent.click(await screen.findByLabelText('Open Asha Rao'))
     const dialog = await screen.findByRole('dialog', { name: 'Asha Rao' })
+    expect(await within(dialog).findByLabelText('Linked portal account')).toBeInTheDocument()
     const roleSelect = await within(dialog).findByLabelText('HRMS role')
     await within(roleSelect).findByRole('option', { name: 'HR manager' })
     fireEvent.change(roleSelect, { target: { value: 'hr_manager' } })
@@ -800,6 +804,39 @@ describe('HRMS employees', () => {
     fireEvent.change(within(dialog).getByLabelText(/^Email/), { target: { value: 'nope' } })
     expect(within(dialog).getByText('Not a valid email')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('has an Edit button on every row that opens the employee to change', async () => {
+    const { calls } = mockApi(
+      list({
+        '/hrms/employees/e1': (init) =>
+          init.method === 'PATCH'
+            ? { body: detail({ designation: 'Lead engineer' }) }
+            : { body: detail() },
+      }),
+    )
+    renderAt('/hrms/employees')
+    await screen.findByLabelText('Open Asha Rao')
+    expect(screen.getByRole('button', { name: 'Edit Ravi Kumar' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Asha Rao' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Asha Rao' })
+    fireEvent.change(await within(dialog).findByLabelText(/Designation/), {
+      target: { value: 'Lead engineer' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(posts(calls, '/hrms/employees/e1', 'PATCH')).toHaveLength(1))
+    expect(bodyOf(posts(calls, '/hrms/employees/e1', 'PATCH')[0])).toMatchObject({
+      designation: 'Lead engineer',
+    })
+  })
+
+  it('offers no Edit button to a role that cannot manage employees', async () => {
+    signInWith(['hrms:view'])
+    mockApi(list())
+    renderAt('/hrms/employees')
+    await screen.findByLabelText('Open Asha Rao')
+    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull()
   })
 
   it('shows the server message when saving fails', async () => {
@@ -1305,6 +1342,28 @@ describe('HRMS attendance', () => {
       await screen.findByText('Your login is not linked to an employee record'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Daily board' })).toBeNull()
+  })
+
+  it('opens the personal check-in guidance first for a Viewer', async () => {
+    signInWith(['hrms:view'])
+    mockApi(
+      attendance({
+        '/hrms/attendance/me': {
+          body: {
+            employee_id: 'e1',
+            employee_name: 'Suraz Employee',
+            open_record: null,
+            recent: [],
+          },
+        },
+      }),
+    )
+    renderAt('/hrms/attendance')
+    expect(await screen.findByText('Suraz Employee')).toBeInTheDocument()
+    expect(screen.getByText('Not checked in')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Scan the QR code at your site's gate with your phone camera to check in/),
+    ).toBeInTheDocument()
   })
 })
 

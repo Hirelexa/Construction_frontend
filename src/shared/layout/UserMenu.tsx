@@ -1,9 +1,10 @@
-import { ChevronDown, LayoutGrid, LogOut, Settings, UserRound } from 'lucide-react'
+import { ChevronDown, LogOut, Settings, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { canAdminister as canAdministerFor } from '../auth/useCan'
 import { roleSummary, useSession } from '../auth/session'
 import { useSignOut } from '../auth/useSignOut'
 import { Avatar, MenuItem, Popover } from '../components'
+import OrganizationSwitcher from './OrganizationSwitcher'
 
 /** The first letters of the first two words of a name: "Praveena K" -> "PK". */
 const initialsOf = (name: string): string =>
@@ -84,15 +85,11 @@ export default function UserMenu({
             <UserRound size={15} /> Profile
           </MenuItem>
           {canAdminister && (
-            <>
-              <MenuItem onClick={() => (close(), navigate('/overview'))}>
-                <LayoutGrid size={15} /> Control center
-              </MenuItem>
-              <MenuItem onClick={() => (close(), navigate('/admin'))}>
-                <Settings size={15} /> Settings
-              </MenuItem>
-            </>
+            <MenuItem onClick={() => (close(), navigate('/admin'))}>
+              <Settings size={15} /> Settings
+            </MenuItem>
           )}
+          <OrganizationSwitcher onDone={close} />
           <MenuItem danger onClick={() => (close(), signOut())}>
             <LogOut size={15} /> Sign out
           </MenuItem>

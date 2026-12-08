@@ -24,6 +24,8 @@ export type AdminUser = {
   moduleRoles: ModuleRoles
   /** `YYYY-MM-DDTHH:mm`, or null when the user has never signed in. */
   lastActive: string | null
+  /** What an invitation grants when it is for one module or project, not the organization. */
+  scopedTo?: 'crm' | 'hrms' | 'project'
 }
 
 /** A change to a user. In `moduleRoles`, `null` takes the module away and a missing key keeps it. */
@@ -46,6 +48,17 @@ const STATUS: Record<ApiMember['status'], UserStatus> = {
   invited: 'Invited',
 }
 
+function scopeOf(m: ApiMember): AdminUser['scopedTo'] {
+  if (m.kind !== 'invitation') return undefined
+  if (m.target_type === 'project') return 'project'
+  if (m.target_type === 'module') return m.target_module_id === 'hrms' ? 'hrms' : 'crm'
+  // An older shape: the role name carries the module (or `project`) when there is no role.
+  if (m.role_id || !m.role_name) return undefined
+  return m.role_name === 'crm' || m.role_name === 'hrms' || m.role_name === 'project'
+    ? m.role_name
+    : undefined
+}
+
 const toUser = (m: ApiMember): AdminUser => ({
   id: m.id,
   kind: m.kind,
@@ -55,6 +68,7 @@ const toUser = (m: ApiMember): AdminUser => ({
   isOrgAdmin: m.is_org_admin,
   moduleRoles: m.module_roles ?? {},
   lastActive: m.last_login_at ? toLocalMinute(m.last_login_at) : null,
+  scopedTo: scopeOf(m),
 })
 
 export const adminUsers = createStore<AdminUser[]>([])
@@ -90,16 +104,57 @@ export async function deleteUser(id: string): Promise<void> {
   await loadUsers()
 }
 
-export async function inviteUser(invitation: Invitation): Promise<void> {
-  await authedFetch('/admin/invitations', {
-    method: 'POST',
-    body: {
-      email: invitation.email.trim(),
-      name: invitation.name.trim() || undefined,
-      is_org_admin: invitation.isOrgAdmin,
-      module_roles: invitation.moduleRoles,
-    },
-  })
+/**
+ * What a scoped invitation grants (the module access and project members screens): the
+ * organization (as an organization admin), one module with a role key there, or one project.
+ */
+export type InviteGrant =
+  | { type: 'organization'; roleId: string }
+  | { type: 'module'; module: string; roleId: string }
+  | { type: 'project'; projectId: string; roleId: string }
+
+/** The organization roles a scoped invitation can give: organization admin. */
+export const ORG_ADMIN_ROLE_ID = 'administrator'
+
+function invitationBody(email: string, name: string, grant: InviteGrant) {
+  const base = { email: email.trim(), name: name.trim() || undefined }
+  if (grant.type === 'organization') {
+    return { ...base, is_org_admin: grant.roleId === ORG_ADMIN_ROLE_ID }
+  }
+  if (grant.type === 'module') {
+    return {
+      ...base,
+      target_type: 'module',
+      target_module_id: grant.module,
+      module_role_id: grant.roleId,
+    }
+  }
+  return {
+    ...base,
+    target_type: 'project',
+    target_project_id: grant.projectId,
+    project_role_id: grant.roleId,
+  }
+}
+
+/** Invite with module roles (the users page), or with one scoped grant (module or project). */
+export async function inviteUser(invitation: Invitation): Promise<void>
+export async function inviteUser(email: string, name: string, grant: InviteGrant): Promise<void>
+export async function inviteUser(
+  first: Invitation | string,
+  name = '',
+  grant?: InviteGrant,
+): Promise<void> {
+  const body =
+    typeof first === 'string'
+      ? invitationBody(first, name, grant ?? { type: 'organization', roleId: '' })
+      : {
+          email: first.email.trim(),
+          name: first.name.trim() || undefined,
+          is_org_admin: first.isOrgAdmin,
+          module_roles: first.moduleRoles,
+        }
+  await authedFetch('/admin/invitations', { method: 'POST', body })
   await loadUsers()
 }
 

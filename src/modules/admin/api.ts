@@ -57,6 +57,12 @@ export type ApiMember = {
   module_roles: ModuleRoles
   last_login_at: string | null
   expires_at: string | null
+  /** For an invitation to one module or one project: what it is for. Absent otherwise. */
+  target_type?: 'organization' | 'module' | 'project' | null
+  target_module_id?: string | null
+  /** Older servers name such an invitation's target in its role fields instead. */
+  role_id?: string | null
+  role_name?: string | null
 }
 
 export type ApiAuditEntry = {

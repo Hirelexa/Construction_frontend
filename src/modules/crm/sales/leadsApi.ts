@@ -108,25 +108,30 @@ export const serverUser = (id: string | null | undefined): string | undefined =>
 
 /** The signed-in person and the organization's people (the people list needs a manager's rights). */
 export async function loadPeople(): Promise<{ me: User | null; users: User[] }> {
+  // Both requests go out together; the list is filtered once "me" is known.
+  const [self, page] = await Promise.allSettled([
+    authedFetch<{ id: string; name: string }>('/auth/me'),
+    authedFetch<{ items: { id: string; name: string }[] }>('/admin/users?limit=100'),
+  ])
   let me: User | null = null
-  try {
-    const self = await authedFetch<{ id: string; name: string }>('/auth/me')
-    setMe(self.id)
-    me = { id: CURRENT_USER_ID, name: self.name, initials: initialsOf(self.name), role: 'Sales' }
-  } catch {
+  if (self.status === 'fulfilled') {
+    setMe(self.value.id)
+    me = {
+      id: CURRENT_USER_ID,
+      name: self.value.name,
+      initials: initialsOf(self.value.name),
+      role: 'Sales',
+    }
+  } else {
     setMe(null)
   }
-  let users: User[] = []
-  try {
-    const page = await authedFetch<{ items: { id: string; name: string }[] }>(
-      '/admin/users?limit=100',
-    )
-    users = page.items
-      .filter((u) => u.id !== meServerId)
-      .map((u) => ({ id: u.id, name: u.name, initials: initialsOf(u.name), role: 'Sales' }))
-  } catch {
-    /* without the right to list people, the owners seen on the leads are used */
-  }
+  // Without the right to list people, the owners seen on the leads are used.
+  const users: User[] =
+    page.status === 'fulfilled'
+      ? page.value.items
+          .filter((u) => u.id !== meServerId)
+          .map((u) => ({ id: u.id, name: u.name, initials: initialsOf(u.name), role: 'Sales' }))
+      : []
   return { me, users }
 }
 

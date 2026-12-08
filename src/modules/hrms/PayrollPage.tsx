@@ -180,6 +180,7 @@ export default function PayrollPage() {
       <PageHeader
         eyebrow="HRMS · Payroll"
         title="Payroll"
+        hideTitle
         subtitle="Manage salary structures, compute payslips with approved overtime and unpaid leave LOP, then approve and release pay runs."
         actions={
           <>

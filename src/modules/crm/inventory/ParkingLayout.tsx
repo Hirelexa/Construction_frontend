@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
-import { useAsync } from '@shared/api/useAsync'
+import { forgetAsync, useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import MediaFiles from './MediaFiles'
 import { AddMediaDrawer } from './MediaParts'
@@ -12,6 +12,11 @@ import { listMedia } from './mediaApi'
 export default function ParkingLayout({ projectId }: { projectId: string }) {
   const canEdit = useCan('inventory:open')
   const [rev, setRev] = useState(0)
+  // After an add or a delete: ask again here, and drop what the flat panel keeps of the layouts.
+  const changed = () => {
+    forgetAsync(`parking-layout:${projectId}:`)
+    setRev((n) => n + 1)
+  }
   const [adding, setAdding] = useState(false)
   const layouts = useAsync(`parking-layout:${projectId}:${rev}`, () =>
     listMedia(projectId, 'parking_layout'),
@@ -38,19 +43,14 @@ export default function ParkingLayout({ projectId }: { projectId: string }) {
           No data available
         </p>
       ) : (
-        <MediaFiles
-          projectId={projectId}
-          items={items}
-          canEdit={canEdit}
-          onChanged={() => setRev((n) => n + 1)}
-        />
+        <MediaFiles projectId={projectId} items={items} canEdit={canEdit} onChanged={changed} />
       )}
       <AddMediaDrawer
         open={adding}
         projectId={projectId}
         kinds={['parking_layout']}
         onClose={() => setAdding(false)}
-        onSaved={() => setRev((n) => n + 1)}
+        onSaved={changed}
       />
     </section>
   )

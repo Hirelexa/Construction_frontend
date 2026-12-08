@@ -229,6 +229,7 @@ export default function ShiftsPage({
       <PageHeader
         eyebrow="HRMS · Shifts & rosters"
         title="Shifts & rosters"
+        hideTitle
         subtitle="Define site shift timings, break rules, and overlap-checked employee roster schedules."
         actions={
           <>

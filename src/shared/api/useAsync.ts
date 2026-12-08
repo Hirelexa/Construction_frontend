@@ -20,7 +20,7 @@ export type Async<T> = {
  * - Bounded (oldest entries go first) and emptied when the session changes, so nothing grows
  *   without limit and one person's data never shows for the next.
  */
-type Entry = { data?: unknown; hasData: boolean; pending?: Promise<unknown> }
+type Entry = { data?: unknown; hasData: boolean; pending?: Promise<unknown>; at?: number }
 
 const MAX_ENTRIES = 200
 const cache = new Map<string, Entry>()
@@ -42,20 +42,30 @@ function fetchShared(key: string, load: () => Promise<unknown>): Promise<unknown
   const started = epoch
   const pending = load().then(
     (data) => {
-      if (epoch === started) remember(key, { data, hasData: true })
+      if (epoch === started) remember(key, { data, hasData: true, at: Date.now() })
       return data
     },
     (error: unknown) => {
       const current = cache.get(key)
       if (epoch === started && current?.pending === pending) {
-        if (current.hasData) remember(key, { data: current.data, hasData: true })
+        if (current.hasData) remember(key, { data: current.data, hasData: true, at: current.at })
         else cache.delete(key)
       }
       throw error
     },
   )
-  remember(key, { data: existing?.data, hasData: existing?.hasData ?? false, pending })
+  remember(key, {
+    data: existing?.data,
+    hasData: existing?.hasData ?? false,
+    pending,
+    at: existing?.at,
+  })
   return pending
+}
+
+/** Forget the shared results whose key starts with `prefix`, so the next mount asks again. */
+export function forgetAsync(prefix: string): void {
+  for (const key of [...cache.keys()]) if (key.startsWith(prefix)) cache.delete(key)
 }
 
 /** Forget every shared result (on sign-in, sign-out and between tests). */
@@ -81,11 +91,30 @@ subscribeSession(() => {
 /**
  * Run `load` whenever `key` changes. The caller puts everything `load` depends on into `key`, and
  * bumps a counter in it to ask for a refresh. A slow answer to an old key is ignored.
+ *
+ * With `enabled: false` nothing is requested: what the key answered before (if anything) is shown,
+ * and the request goes out once `enabled` turns true.
+ *
+ * With `freshFor` (milliseconds), an answer younger than that is used as it is, without asking
+ * again. Only for keys that already change whenever the data may have (a reload counter in them).
  */
-export function useAsync<T>(key: string, load: () => Promise<T>): Async<T> {
+export function useAsync<T>(
+  key: string,
+  load: () => Promise<T>,
+  { enabled = true, freshFor = 0 }: { enabled?: boolean; freshFor?: number } = {},
+): Async<T> {
   const [done, setDone] = useState<{ key: string; data?: T; error?: unknown } | null>(null)
+  // Judged against the moment the component mounted (panels mount afresh for what they show).
+  const [mountedAt] = useState(() => Date.now())
+  const cachedNow = cache.get(key)
+  const fresh =
+    freshFor > 0 &&
+    cachedNow?.hasData === true &&
+    cachedNow.at !== undefined &&
+    mountedAt - cachedNow.at < freshFor
 
   useEffect(() => {
+    if (!enabled || fresh) return
     let live = true
     fetchShared(key, load).then(
       (data) => {
@@ -100,9 +129,10 @@ export function useAsync<T>(key: string, load: () => Promise<T>): Async<T> {
     }
     // `key` stands for everything `load` closes over.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, enabled, fresh])
 
   if (done?.key === key) return { data: done.data, error: done.error, loading: false }
+  if (fresh) return { data: cachedNow?.data as T, error: undefined, loading: false }
   // Still loading: show what this key answered last time, else what the previous key answered.
   const cached = cache.get(key)
   return {

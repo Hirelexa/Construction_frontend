@@ -64,8 +64,8 @@ export default function SetupPage() {
             </>
           ) : (
             <p className="text-body text-foreground-muted">
-              Your administrator hasn&apos;t set up a project yet. Ask the head of your organization
-              to add one, then come back.
+              You are not a member of any project in this organization yet. Ask the head of your
+              organization to add you to a project (or to create one), then come back.
             </p>
           )}
         </Card>

@@ -463,6 +463,72 @@ describe('HRMS operations UI', () => {
     expect(screen.queryByRole('button', { name: /Add contractor/ })).not.toBeInTheDocument()
   })
 
+  it('lets a Viewer apply for leave using their linked employee record', async () => {
+    signIn(['hrms:view'])
+    const policy = {
+      id: 'lp1',
+      name: 'Casual Leave',
+      code: 'CL',
+      annual_quota_days: '12.0',
+      is_paid: true,
+      status: 'active',
+      created_at: '2026-12-01T00:00:00Z',
+    }
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/leave/policies?limit=100': {
+        body: { items: [policy], total: 1, limit: 100, offset: 0 },
+      },
+      '/hrms/leave/requests?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+      '/hrms/leave/my-requests?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+      '/hrms/leave/my-requests': {
+        status: 201,
+        body: {
+          id: 'lr1',
+          policy_id: 'lp1',
+          employee_code: 'EMP-202',
+          employee_name: 'Suraz Employee',
+          start_date: '2026-12-10',
+          end_date: '2026-12-10',
+          days_count: '1.0',
+          reason: 'Personal leave',
+          status: 'pending',
+          review_note: null,
+          reviewed_at: null,
+          created_at: '2026-12-05T00:00:00Z',
+        },
+      },
+    })
+
+    renderHrms('/hrms/leave')
+    fireEvent.click(await screen.findByRole('button', { name: 'Request leave' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Request leave' })
+    expect(within(dialog).queryByLabelText('Leave employee code')).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Leave employee name')).not.toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText('Leave start date'), {
+      target: { value: '2026-12-10' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Leave end date'), {
+      target: { value: '2026-12-10' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Leave reason'), {
+      target: { value: 'Personal leave' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit request' }))
+    await waitFor(() => expect(sent(calls, '/hrms/leave/my-requests', 'POST')).toHaveLength(1))
+    expect(bodyOf(sent(calls, '/hrms/leave/my-requests', 'POST')[0])).toEqual({
+      policy_id: 'lp1',
+      start_date: '2026-12-10',
+      end_date: '2026-12-10',
+      reason: 'Personal leave',
+    })
+    expect(screen.queryByRole('button', { name: 'New policy' })).not.toBeInTheDocument()
+  })
+
   it('creates shifts and manages rosters in Shifts & rosters', async () => {
     signIn(['hrms:view', 'hrms:shifts'])
     const shifts = [

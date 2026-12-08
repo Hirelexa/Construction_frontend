@@ -168,6 +168,7 @@ function Biometrics() {
       <PageHeader
         eyebrow="Workforce & site operations"
         title="Biometrics"
+        hideTitle
         subtitle="Fingerprint and face devices at your sites. Their punches land in the same attendance as QR check-ins."
         kpis={[
           { label: 'Devices', value: String(list.length), note: `${online} online (24h)` },

@@ -424,9 +424,9 @@ function EmployeeForm({
           disabled={readOnly}
         />
         {canManage && (
-          <FormField label="Login">
+          <FormField label="Linked portal account">
             <IdSelect
-              label="Login user"
+              label="Linked portal account"
               value={userId}
               onChange={(v) => {
                 setUserId(v)
@@ -434,7 +434,7 @@ function EmployeeForm({
                 if (v) setSendInvite(false)
               }}
               options={linkable}
-              empty="No login"
+              empty="No linked account"
             />
             {userId ? (
               <div className="mt-2 flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
@@ -459,47 +459,52 @@ function EmployeeForm({
                   A person with a login can check in by scanning a site&apos;s QR code.
                 </span>
               </div>
-            ) : canInvite && employee?.status !== 'exited' ? (
-              <div className="mt-2 flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
-                <Checkbox
-                  label="Send portal invitation to create a login"
-                  checked={sendInvite}
-                  onChange={(e) => setSendInvite(e.target.checked)}
-                />
-                {sendInvite && roles.loading && (
-                  <span className="text-caption text-foreground-muted">Loading roles…</span>
-                )}
-                {sendInvite &&
-                  accessModules.map((m) => (
-                    <FormField key={m.id} label={`${m.label} role`}>
-                      <IdSelect
-                        label={`Invite ${m.label} role`}
-                        value={inviteModuleRoles[m.id] ?? ''}
-                        onChange={(key) => setInviteRoles((r) => ({ ...r, [m.id]: key }))}
-                        options={byKind(m.roles).map((r) => ({
-                          id: r.key,
-                          label: roleOptionLabel(r),
-                        }))}
-                        empty="No access"
-                      />
-                    </FormField>
-                  ))}
-                {inviteMissingRole && !roles.loading && (
-                  <span role="alert" className="text-caption text-danger">
-                    Pick a role in at least one module to send an invitation
-                  </span>
-                )}
-                <span className="text-caption text-foreground-muted">
-                  {sendInvite
-                    ? 'Sends a 7-day setup link to their email. Once accepted, their login links automatically for QR check-in.'
-                    : 'A person with a login can check in by scanning a site\u2019s QR code.'}
-                </span>
-              </div>
             ) : (
-              <span className="text-caption text-foreground-muted">
-                A person with a login can check in by scanning a site&apos;s QR code.
-              </span>
+              !(canInvite && employee?.status !== 'exited') && (
+                <span className="text-caption text-foreground-muted">
+                  A person with a login can check in by scanning a site&apos;s QR code.
+                </span>
+              )
             )}
+          </FormField>
+        )}
+        {canManage && !userId && canInvite && employee?.status !== 'exited' && (
+          <FormField label="Portal access">
+            <div className="flex flex-col gap-2 rounded-control border border-line bg-canvas p-3">
+              <Checkbox
+                label="Send portal invitation to create a login"
+                checked={sendInvite}
+                onChange={(e) => setSendInvite(e.target.checked)}
+              />
+              {sendInvite && roles.loading && (
+                <span className="text-caption text-foreground-muted">Loading roles…</span>
+              )}
+              {sendInvite &&
+                accessModules.map((m) => (
+                  <FormField key={m.id} label={`${m.label} role`}>
+                    <IdSelect
+                      label={`Invite ${m.label} role`}
+                      value={inviteModuleRoles[m.id] ?? ''}
+                      onChange={(key) => setInviteRoles((r) => ({ ...r, [m.id]: key }))}
+                      options={byKind(m.roles).map((r) => ({
+                        id: r.key,
+                        label: roleOptionLabel(r),
+                      }))}
+                      empty="No access"
+                    />
+                  </FormField>
+                ))}
+              {inviteMissingRole && !roles.loading && (
+                <span role="alert" className="text-caption text-danger">
+                  Pick a role in at least one module to send an invitation
+                </span>
+              )}
+              <span className="text-caption text-foreground-muted">
+                {sendInvite
+                  ? 'Sends a 7-day setup link to their email. Once accepted, their account links automatically for QR check-in.'
+                  : 'An account is optional. Invite the employee if they need portal access and QR check-in.'}
+              </span>
+            </div>
           </FormField>
         )}
         <FormField label="Address">

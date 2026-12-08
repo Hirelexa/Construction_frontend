@@ -18,8 +18,22 @@ export const canAdminister = (user: SessionUser | null | undefined): boolean =>
 export const useIsOrgAdmin = (): boolean => useSession()?.isOrgAdmin ?? false
 
 /**
- * Whether the signed-in role holds a permission (`module:action`, for example `inventory:hold`).
- * This only decides what the screen offers: the server checks every request again.
+ * Whether `user` holds `permission`. Uses the per-module permissions when a server sends them;
+ * otherwise the session's permission list, which already reflects each module role.
+ */
+export function hasPermission(user: ReturnType<typeof useSession>, permission: string): boolean {
+  if (!user) return false
+  if ((ADMIN_PERMISSIONS as readonly string[]).includes(permission)) {
+    return user.permissions.includes(permission)
+  }
+  if (!user.modulePermissions) return user.permissions.includes(permission)
+  const module = permission.startsWith('hrms:') ? 'hrms' : 'crm'
+  return user.modulePermissions[module]?.includes(permission) ?? false
+}
+
+/**
+ * Whether the current organization or module role holds a permission. This only decides what the
+ * screen offers: the server checks every request again.
  */
 export const useCan = (permission: string): boolean =>
   useSession()?.permissions.includes(permission) ?? false

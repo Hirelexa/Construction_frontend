@@ -195,7 +195,12 @@ export default function LeavePage() {
       <PageHeader
         eyebrow="HRMS · Leave"
         title="Leave management"
-        subtitle="Configure paid and unpaid leave policies, enforce annual quotas, and approve team leave requests."
+        hideTitle
+        subtitle={
+          canManage
+            ? 'Configure paid and unpaid leave policies, enforce annual quotas, and approve team leave requests.'
+            : 'View your leave requests and apply for leave using your employee record.'
+        }
         actions={
           <>
             <Link to="/hrms">

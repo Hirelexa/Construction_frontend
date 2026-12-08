@@ -2,6 +2,7 @@ import { useEffect, useState, type PropsWithChildren } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { canOpenModule } from '../auth/modules'
+import { onAccessReloaded } from '../auth/access'
 import { useSession } from '../auth/session'
 import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
@@ -20,7 +21,10 @@ import { BAR_BUTTON } from './barStyles'
 /** Loads the organization's projects once, so the switcher lists what exists on the server. */
 function useLoadProjects(): void {
   useEffect(() => {
-    refreshProjects().catch(() => undefined)
+    const load = () => void refreshProjects().catch(() => undefined)
+    load()
+    // A refused request may mean a project (or module) was taken away: list what is still open.
+    return onAccessReloaded(load)
   }, [])
 }
 

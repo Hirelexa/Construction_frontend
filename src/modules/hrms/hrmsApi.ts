@@ -337,15 +337,20 @@ export type LeaveRequest = {
   created_at: string
 }
 
-export type LeaveRequestCreateInput = {
+type LeaveRequestDatesInput = {
   policy_id: string
-  employee_code: string
-  employee_name: string
   start_date: string
   end_date: string
   days_count?: string
   reason?: string | null
 }
+
+export type LeaveRequestCreateInput = LeaveRequestDatesInput & {
+  employee_code: string
+  employee_name: string
+}
+
+export type MyLeaveRequestCreateInput = LeaveRequestDatesInput
 
 export type MyLeaveRequestInput = Omit<LeaveRequestCreateInput, 'employee_code' | 'employee_name'>
 

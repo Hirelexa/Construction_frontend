@@ -129,6 +129,11 @@ function AccessFields({
   )
 }
 
+/** What an invitation to one module or project is for. */
+const invitationTarget = (scope: string): string =>
+  ({ crm: 'CRM access only', hrms: 'HRMS access only', project: 'One project only' })[scope] ??
+  'Limited access'
+
 function InviteModal({
   open,
   modules,
@@ -395,6 +400,12 @@ export default function UsersPage() {
                           {u.isOrgAdmin && <Badge tone="dark">Org admin</Badge>}
                         </div>
                         <div className="truncate text-caption text-foreground-muted">{u.email}</div>
+                        {u.scopedTo && (
+                          // An invitation to one module or project (from those screens).
+                          <div className="text-caption text-foreground-muted">
+                            {invitationTarget(u.scopedTo)}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </td>

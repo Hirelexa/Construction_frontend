@@ -13,7 +13,8 @@ type Tab = 'board' | 'sites' | 'mine'
  */
 export default function AttendancePage() {
   const canView = useCan('hrms:view')
-  const [tab, setTab] = useState<Tab>(canView ? 'board' : 'mine')
+  const canEdit = useCan('hrms:attendance')
+  const [tab, setTab] = useState<Tab>(canEdit ? 'board' : 'mine')
   const tabs: { id: Tab; label: string }[] = [
     ...(canView
       ? [
@@ -29,6 +30,7 @@ export default function AttendancePage() {
       <PageHeader
         eyebrow="Workforce & site operations"
         title="Attendance (QR & GPS)"
+        hideTitle
         subtitle="Check in and out by scanning a site's QR code; the server confirms the person is on site."
       />
       <Segmented label="Attendance view" options={tabs} value={tab} onChange={setTab} />
