@@ -99,6 +99,21 @@ export function setProject(id: string): void {
   publish(build(state.projects, id, state.loaded))
 }
 
+/**
+ * Forget the selected project and every remembered one. Used when the person switches
+ * organization: another organization's project ids and names mean nothing here.
+ */
+export function forgetProjectChoice(): void {
+  try {
+    window.localStorage.removeItem(KEY)
+    window.localStorage.removeItem(LAST_KEY)
+  } catch {
+    /* storage unavailable */
+  }
+  state = build([], '', false)
+  listeners.forEach((l) => l())
+}
+
 /** Back to the first project (used by tests). */
 export function resetProject(): void {
   publish(build(state.projects, '', state.loaded))

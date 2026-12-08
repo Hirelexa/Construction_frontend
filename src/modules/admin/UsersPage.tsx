@@ -1,19 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Search, UserPlus } from 'lucide-react'
-import {
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  Chip,
-  FormField,
-  Input,
-  Modal,
-  PageHeader,
-  Select,
-  useToast,
-} from '@shared/components'
+import { Avatar, Badge, Button, Card, Chip, PageHeader, Select, useToast } from '@shared/components'
 import { fmtDayTime } from '@shared/utils/format'
+import InviteModal from './access/InviteModal'
 import { loadSiteConfig, siteConfig } from './config'
 import {
   adminUsers,
@@ -30,67 +19,6 @@ import {
 const STATUSES: readonly ('All' | UserStatus)[] = ['All', 'Active', 'Invited', 'Suspended']
 const TONE = { Active: 'success', Invited: 'info', Suspended: 'danger' } as const
 const UNASSIGNED = 'Unassigned'
-
-function InviteModal({
-  open,
-  roles,
-  onClose,
-  onInvite,
-}: {
-  open: boolean
-  roles: { id: string; name: string }[]
-  onClose: () => void
-  onInvite: (email: string, roleId: string, name: string) => void
-}) {
-  const [email, setEmail] = useState('')
-  const [name, setName] = useState('')
-  const [roleName, setRoleName] = useState('')
-  const role = roles.find((r) => r.name === roleName) ?? roles[roles.length - 1]
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && !!role
-  return (
-    <Modal open={open} title="Invite a person" onClose={onClose}>
-      <div className="flex flex-col gap-3">
-        <FormField label="Email">
-          <Input
-            type="email"
-            placeholder="name@company.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </FormField>
-        <FormField label="Name (optional)">
-          <Input value={name} onChange={(e) => setName(e.target.value)} />
-        </FormField>
-        <FormField label="Role">
-          <Select
-            aria-label="Role for the invitation"
-            options={roles.map((r) => r.name)}
-            value={role?.name ?? ''}
-            onChange={(e) => setRoleName(e.target.value)}
-          />
-        </FormField>
-        <p className="text-caption text-foreground-muted">
-          They get an email with a link to set a password. The link works once and expires in 7
-          days.
-        </p>
-        <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="primary"
-            disabled={!valid}
-            onClick={() => {
-              onInvite(email, role.id, name)
-              setEmail('')
-              setName('')
-            }}
-          >
-            Send invitation
-          </Button>
-        </div>
-      </div>
-    </Modal>
-  )
-}
 
 export default function UsersPage() {
   const toast = useToast()
@@ -257,11 +185,10 @@ export default function UsersPage() {
 
       <InviteModal
         open={inviting}
-        roles={roles}
         onClose={() => setInviting(false)}
-        onInvite={(email, roleId, name) => {
+        onInvite={(email, name, grant) => {
           setInviting(false)
-          void run(() => inviteUser(email, roleId, name), 'Invitation sent')
+          void run(() => inviteUser(email, name, grant), 'Invitation sent')
         }}
       />
     </div>

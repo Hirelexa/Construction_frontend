@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { isModuleEnabled } from '@shared/auth/access'
 import { useSession } from '@shared/auth/session'
 import { hasAdminPermission } from '@shared/auth/useCan'
 import { getUnreadCount } from '@shared/notifications/notificationsApi'
@@ -86,13 +87,13 @@ export function useOverviewLive() {
   }, [session, project.id, canReadUsers, canReadRoles, canViewAudit])
 
   const crmEnabled = useMemo(() => {
-    if (!session) return false
+    if (!session || !isModuleEnabled(session, 'crm')) return false
     if (hasCrmPermissions(perms)) return true
     return Boolean(live.roles?.some((r) => hasCrmPermissions(r.permissions)))
   }, [session, perms, live.roles])
 
   const hrmsEnabled = useMemo(() => {
-    if (!session) return false
+    if (!session || !isModuleEnabled(session, 'hrms')) return false
     if (hasHrmsPermissions(perms)) return true
     return Boolean(live.roles?.some((r) => hasHrmsPermissions(r.permissions)))
   }, [session, perms, live.roles])

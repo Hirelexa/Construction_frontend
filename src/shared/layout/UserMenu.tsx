@@ -4,6 +4,7 @@ import { hasAdminPermission } from '../auth/useCan'
 import { useSession } from '../auth/session'
 import { useSignOut } from '../auth/useSignOut'
 import { Avatar, MenuItem, Popover } from '../components'
+import OrganizationSwitcher from './OrganizationSwitcher'
 
 /** The first letters of the first two words of a name: "Praveena K" -> "PK". */
 const initialsOf = (name: string): string =>
@@ -93,6 +94,7 @@ export default function UserMenu({
               </MenuItem>
             </>
           )}
+          <OrganizationSwitcher onDone={close} />
           <MenuItem danger onClick={() => (close(), signOut())}>
             <LogOut size={15} /> Sign out
           </MenuItem>

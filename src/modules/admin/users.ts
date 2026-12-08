@@ -55,10 +55,35 @@ export async function setUserStatus(user: AdminUser, status: UserStatus): Promis
   await loadUsers()
 }
 
-export async function inviteUser(email: string, roleId: string, name: string): Promise<void> {
+/** What an invitation grants: an organization role, or access to one module or one project. */
+export type InviteGrant =
+  | { type: 'organization'; roleId: string }
+  | { type: 'module'; module: string; roleId: string }
+  | { type: 'project'; projectId: string; roleId: string }
+
+function invitationBody(email: string, name: string, grant: InviteGrant) {
+  const base = { email: email.trim(), name: name.trim() || undefined }
+  if (grant.type === 'organization') return { ...base, role_id: grant.roleId }
+  if (grant.type === 'module') {
+    return {
+      ...base,
+      target_type: 'module',
+      target_module_id: grant.module,
+      module_role_id: grant.roleId,
+    }
+  }
+  return {
+    ...base,
+    target_type: 'project',
+    target_project_id: grant.projectId,
+    project_role_id: grant.roleId,
+  }
+}
+
+export async function inviteUser(email: string, name: string, grant: InviteGrant): Promise<void> {
   await authedFetch('/admin/invitations', {
     method: 'POST',
-    body: { email: email.trim(), role_id: roleId, name: name.trim() || undefined },
+    body: invitationBody(email, name, grant),
   })
   await loadUsers()
 }
