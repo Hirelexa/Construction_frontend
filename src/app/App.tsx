@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import ModuleGate from '@shared/auth/ModuleGate'
 import RequireAuth from '@shared/auth/RequireAuth'
+import { isModuleEnabled, resolveLandingPath } from '@shared/auth/access'
+import { useSession } from '@shared/auth/session'
 import { ToastProvider } from '@shared/components'
 import ProjectShell from '@shared/layout/ProjectShell'
 import { useNoProjects } from '@shared/project/project'
@@ -54,10 +56,37 @@ function RedirectPartnersToMarketing() {
   return <Navigate to={`/crm/marketing/partners${rest}${search}${hash}`} replace />
 }
 
-/** A company with no project yet is taken to first-time setup, wherever it landed. */
+/** Keep project-scoped CRM pages in setup without blocking the organization control center. */
 function NeedsProject() {
   const { pathname } = useLocation()
-  return useNoProjects() && pathname !== '/setup' ? <Navigate to="/setup" replace /> : null
+  const user = useSession()
+  const isCrmRoute = pathname === '/crm' || pathname.startsWith('/crm/')
+  return useNoProjects() && isCrmRoute && isModuleEnabled(user, 'crm') ? (
+    <Navigate to="/setup" replace />
+  ) : null
+}
+
+function LandingRedirect() {
+  const user = useSession()
+  return <Navigate to={resolveLandingPath(user)} replace />
+}
+
+function OverviewRoute() {
+  const user = useSession()
+  const destination = resolveLandingPath(user, '/overview')
+  return destination === '/overview' ? <OverviewPage /> : <Navigate to={destination} replace />
+}
+
+function AccessDeniedPage() {
+  return (
+    <section className="rounded-card border border-line bg-surface p-card">
+      <h1 className="text-heading">No module access</h1>
+      <p className="mt-2 text-body text-foreground-muted">
+        Your account does not have access to CRM or HRMS in this organization. Contact your
+        organization administrator to request access.
+      </p>
+    </section>
+  )
 }
 
 function ProjectApp() {
@@ -66,7 +95,8 @@ function ProjectApp() {
       <ToastProvider>
         <NeedsProject />
         <Routes>
-          <Route path="/" element={<Navigate to="/crm/dashboard" replace />} />
+          <Route path="/" element={<LandingRedirect />} />
+          <Route path="/access-denied" element={<AccessDeniedPage />} />
           <Route path="/setup" element={<SetupPage />} />
           {/* Every CRM page sits behind the gate: no CRM access means a "no access" page. */}
           <Route element={<ModuleGate module="crm" />}>
@@ -95,7 +125,7 @@ function ProjectApp() {
           <Route path="/sales/*" element={<RedirectToCrm />} />
           {/* The platform-level control center is outside CRM navigation. */}
           <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/overview" element={<OverviewPage />} />
+          <Route path="/overview" element={<OverviewRoute />} />
           <Route path="/overview/configure/:moduleId" element={<ModuleConfigPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route element={<ModuleGate module="hrms" />}>

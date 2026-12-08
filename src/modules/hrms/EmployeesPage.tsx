@@ -118,6 +118,7 @@ function Employees() {
       <PageHeader
         eyebrow="Workforce & site operations"
         title="Employees"
+        hideTitle
         subtitle="Everyone in the company: office staff and site workers, with who they report to."
         kpis={[
           { label: 'Active', value: String(counts?.active ?? 0) },

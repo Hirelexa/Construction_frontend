@@ -3,6 +3,7 @@ import { ChevronDown, Search } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { onAccessReloaded } from '../auth/access'
 import { useSession } from '../auth/session'
+import { hasPermission } from '../auth/useCan'
 import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
@@ -42,8 +43,9 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const pending = !useProjectsLoaded() && !project.id
   useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
-  const held = useSession()?.permissions
-  const allowed = (i: { permission?: string }) => !i.permission || held?.includes(i.permission)
+  const session = useSession()
+  const allowed = (i: { permission?: string }) =>
+    !i.permission || hasPermission(session, i.permission)
   const rail = (inHrms ? hrmsItems : railItems).filter(allowed)
 
   useEffect(() => {

@@ -7,8 +7,6 @@ import { getUnreadCount } from '@shared/notifications/notificationsApi'
 import { useProject } from '@shared/project/project'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
 import {
-  hasCrmPermissions,
-  hasHrmsPermissions,
   type OverviewAuditEntry,
   type OverviewRole,
   type OverviewUser,
@@ -87,16 +85,12 @@ export function useOverviewLive() {
   }, [session, project.id, canReadUsers, canReadRoles, canViewAudit])
 
   const crmEnabled = useMemo(() => {
-    if (!session || !isModuleEnabled(session, 'crm')) return false
-    if (hasCrmPermissions(perms)) return true
-    return Boolean(live.roles?.some((r) => hasCrmPermissions(r.permissions)))
-  }, [session, perms, live.roles])
+    return isModuleEnabled(session, 'crm')
+  }, [session])
 
   const hrmsEnabled = useMemo(() => {
-    if (!session || !isModuleEnabled(session, 'hrms')) return false
-    if (hasHrmsPermissions(perms)) return true
-    return Boolean(live.roles?.some((r) => hasHrmsPermissions(r.permissions)))
-  }, [session, perms, live.roles])
+    return isModuleEnabled(session, 'hrms')
+  }, [session])
 
   return {
     session,

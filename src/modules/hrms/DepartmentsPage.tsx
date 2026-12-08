@@ -94,6 +94,7 @@ function Departments() {
       <PageHeader
         eyebrow="Workforce & site operations"
         title="Departments"
+        hideTitle
         subtitle="Structure, reporting lines and who heads each department."
         kpis={[
           { label: 'Departments', value: String(rows.filter((d) => d.is_active).length) },
