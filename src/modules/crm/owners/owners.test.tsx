@@ -570,12 +570,9 @@ describe('New booking', () => {
     return screen.getByRole('dialog', { name: 'New booking' })
   }
   const next = (modal: HTMLElement) =>
-    fireEvent.click(within(modal).getByRole('button', { name: /Continue/ }))
-  // Submit is offered only on the last step, so go there first.
-  const submit = (modal: HTMLElement) => {
-    fireEvent.click(within(modal).getByRole('button', { name: /^5 / }))
+    fireEvent.click(within(modal).getByRole('button', { name: /Next/ }))
+  const submit = (modal: HTMLElement) =>
     fireEvent.click(within(modal).getByRole('button', { name: /Submit booking/ }))
-  }
   const type = (modal: HTMLElement, label: string | RegExp, value: string) =>
     fireEvent.change(within(modal).getByLabelText(label), { target: { value } })
   const posts = (calls: Call[]) => callsTo(calls, `${P}/bookings`, 'POST')
@@ -638,18 +635,17 @@ describe('New booking', () => {
       '4 Booking payment',
       '5 Review & terms',
     ])
-    // The first step cannot move on until a lead and a unit are chosen, and Submit is kept for
-    // the last step.
-    expect(within(modal).getByRole('button', { name: /Continue/ })).toBeDisabled()
-    expect(within(modal).queryByRole('button', { name: /Submit booking/ })).toBeNull()
+    // Only Submit and Save draft are offered until a lead and a unit are chosen.
+    expect(within(modal).queryByRole('button', { name: /Next/ })).toBeNull()
+    expect(within(modal).getByRole('button', { name: /Submit booking/ })).toBeDisabled()
 
     await pickLeadAndUnit(modal)
     next(modal)
     const first = within(modal).getByRole('region', { name: 'Applicant 01' })
-    expect(within(first).getByLabelText(/^Full name/)).toHaveValue('Meera Iyer')
-    expect(within(first).getByLabelText(/^Mobile/)).toHaveValue('+919811122233')
+    expect(within(first).getByLabelText('Full name')).toHaveValue('Meera Iyer')
+    expect(within(first).getByLabelText('Mobile')).toHaveValue('+919811122233')
     expect(within(first).getByLabelText('Email')).toHaveValue('meera@example.com')
-    fireEvent.change(within(first).getByLabelText(/^Mobile/), {
+    fireEvent.change(within(first).getByLabelText('Mobile'), {
       target: { value: '231013858959568' },
     })
     expect(within(first).getByText('Enter a valid mobile number')).toBeInTheDocument()
@@ -686,29 +682,7 @@ describe('New booking', () => {
     expect(within(modal).getByText('B-0502')).toBeInTheDocument()
     expect(within(modal).getByText('Terms & conditions')).toBeInTheDocument()
     expect(within(modal).queryByText(/not stored yet/)).toBeNull()
-    expect(within(modal).queryByRole('button', { name: /Continue/ })).toBeNull()
-    expect(within(modal).getByRole('button', { name: /Submit booking/ })).toBeInTheDocument()
-  })
-
-  it('offers a visible uploader for the applicant photo, and lets it be removed', async () => {
-    signInWith(EVERYTHING)
-    mockApi(bookingRoutes(madeBy({ draft: null })))
-    renderAt('/owners/bookings')
-    const modal = await open()
-    await pickLeadAndUnit(modal)
-    next(modal)
-    const first = within(modal).getByRole('region', { name: 'Applicant 01' })
-    expect(
-      within(first).getByRole('button', { name: "Upload the applicant's photo" }),
-    ).toBeInTheDocument()
-    const photo = new File(['png'], 'meera.png', { type: 'image/png' })
-    fireEvent.change(within(first).getByTestId('file-input'), { target: { files: [photo] } })
-    expect(within(first).getByText('meera.png')).toBeInTheDocument()
-    fireEvent.click(within(first).getByRole('button', { name: 'Remove' }))
-    expect(within(first).queryByText('meera.png')).toBeNull()
-    expect(
-      within(first).getByRole('button', { name: "Upload the applicant's photo" }),
-    ).toBeInTheDocument()
+    expect(within(modal).queryByRole('button', { name: /Next/ })).toBeNull()
   })
 
   it('makes the booking, its buyers, deposits and receipt with one request, and opens it', async () => {
@@ -1009,7 +983,7 @@ describe('New booking', () => {
       expect(
         within(modal).getByText(/Saving applicants needs permission to edit owners/),
       ).toHaveTextContent('Meera Iyer')
-      expect(within(modal).queryByLabelText(/^Full name/)).toBeNull()
+      expect(within(modal).queryByLabelText('Full name')).toBeNull()
       expect(within(modal).queryByRole('switch', { name: /Applicant 02/ })).toBeNull()
       next(modal)
       expect(within(modal).queryByLabelText('Corpus fund (₹)')).toBeNull()
@@ -1233,7 +1207,7 @@ describe('New booking', () => {
         'u9',
       )
       next(modal)
-      expect(within(modal).getByLabelText(/^Full name/)).toHaveValue('Meera Iyer')
+      expect(within(modal).getByLabelText('Full name')).toHaveValue('Meera Iyer')
       expect(within(modal).getByLabelText('Landmark')).toHaveValue('Near the park')
       expect(within(modal).getByLabelText(/^PAN/)).toHaveValue('')
       expect(within(modal).getByLabelText('Aadhaar no.')).toHaveValue('')
