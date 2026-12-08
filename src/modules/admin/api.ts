@@ -14,8 +14,10 @@ export type ApiMember = {
   id: string
   name: string
   email: string
-  role_id: string
-  role_name: string
+  /** Null for an invitation to one module or project, which carries no organization role. */
+  role_id: string | null
+  /** For such an invitation: the module id (`crm`, `hrms`) or `project`. */
+  role_name: string | null
   status: 'active' | 'suspended' | 'invited'
   last_login_at: string | null
   expires_at: string | null

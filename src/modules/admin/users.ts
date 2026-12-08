@@ -11,6 +11,8 @@ export type AdminUser = {
   name: string
   email: string
   roleId: string
+  /** What the invitation or role is called by the server; shown for an invitation without a role. */
+  roleName: string
   status: UserStatus
   /** `YYYY-MM-DDTHH:mm`, or null when the user has never signed in. */
   lastActive: string | null
@@ -28,7 +30,8 @@ const toUser = (m: ApiMember): AdminUser => ({
   kind: m.kind,
   name: m.name || m.email,
   email: m.email,
-  roleId: m.role_id,
+  roleId: m.role_id ?? '',
+  roleName: m.role_name ?? '',
   status: STATUS[m.status],
   lastActive: m.last_login_at ? toLocalMinute(m.last_login_at) : null,
   projects: 'All projects',

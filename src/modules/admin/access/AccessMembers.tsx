@@ -218,6 +218,33 @@ export default function AccessMembers({
         </div>
       </Card>
 
+      <Card>
+        <h2 className="mb-1 text-subheading">Roles in {noun}</h2>
+        <p className="mb-3 text-caption text-foreground-muted">
+          What each role can do here. These are the roles you can give people above.
+        </p>
+        {roles.length === 0 ? (
+          <p className="text-body text-foreground-muted">No roles to show.</p>
+        ) : (
+          <ul aria-label={`Roles in ${noun}`} className="flex flex-col gap-2">
+            {roles.map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-line px-3 py-2"
+              >
+                <span className="text-subheading">{r.name}</span>
+                <span className="min-w-0 flex-1 text-caption text-foreground-muted">
+                  {r.description || 'No description'}
+                </span>
+                <Badge tone="neutral">
+                  {r.permissions.length} {r.permissions.length === 1 ? 'permission' : 'permissions'}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
       {canManage && (
         <Card>
           <h2 className="mb-3 text-subheading">Give someone access to {noun}</h2>

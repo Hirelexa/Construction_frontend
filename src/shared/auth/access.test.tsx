@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_USER, apiError, mockApi } from '../../test/mockApi'
 import UserMenu from '../layout/UserMenu'
-import { isModuleEnabled, reloadAccess, resetAccessReload } from './access'
+import { isModuleEnabled, onAccessReloaded, reloadAccess, resetAccessReload } from './access'
 import { authedFetch } from './authedFetch'
 import ModuleGate from './ModuleGate'
 import { myOrganizations } from './organizations'
@@ -104,6 +104,17 @@ describe('revoked access', () => {
     expect(getSessionUser()?.modules).toEqual(['crm', 'hrms'])
   })
 
+  it('tells listeners (the project list) once the access was re-read', async () => {
+    startSession(user(), 't', 900)
+    mockApi({ '/auth/me': { body: { ...API_USER, modules: ['crm'] } } })
+    let heard = 0
+    const stop = onAccessReloaded(() => (heard += 1))
+    await reloadAccess({ force: true })
+    stop()
+    await reloadAccess({ force: true })
+    expect(heard).toBe(1)
+  })
+
   it('does not ask again within a few seconds of the last check', async () => {
     startSession(user(), 't', 900)
     const { calls } = mockApi({
@@ -156,14 +167,35 @@ describe('switching organization', () => {
     expect(window.localStorage.getItem('project:selected')).toBeNull()
   })
 
-  it('offers no switcher to someone who belongs to one organization', async () => {
+  it('shows only the current organization to someone who belongs to one', async () => {
     startSession(user(), 'access-1', 900)
     mockApi({ '/auth/organizations': { body: [ORGS[0]] } })
     renderMenu()
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
-    await screen.findByRole('menu', { name: 'Account' })
+    const group = await screen.findByRole('group', { name: 'Switch organization' })
     await waitFor(() => expect(myOrganizations.get()).toHaveLength(1))
-    expect(screen.queryByRole('group', { name: 'Switch organization' })).not.toBeInTheDocument()
+    expect(within(group).getByText('Acme Builders')).toBeInTheDocument()
+    expect(within(group).getByText('Organization')).toBeInTheDocument()
+    expect(within(group).getAllByRole('button')).toHaveLength(1)
+  })
+
+  it('names the session organization while the list is still on its way', () => {
+    startSession(user({ organization: 'Acme' }), 'access-1', 900)
+    mockApi({ '/auth/organizations': { status: 500, body: apiError('server_error', 'Oops') } })
+    renderMenu()
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+    expect(
+      within(screen.getByRole('group', { name: 'Switch organization' })).getByText('Acme'),
+    ).toBeInTheDocument()
+  })
+
+  it('does not switch when the current organization is picked again', async () => {
+    startSession(user(), 'access-1', 900)
+    const { calls } = mockApi({ '/auth/organizations': { body: ORGS } })
+    renderMenu()
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Acme Builders/ }))
+    expect(calls.some((c) => c.url.includes('switch-organization'))).toBe(false)
   })
 
   it('says so and stays put when the server refuses the switch', async () => {
