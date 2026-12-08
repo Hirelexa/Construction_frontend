@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { Navigate, NavLink, Route, Routes, useSearchParams } from 'react-router-dom'
 import { useAsync } from '@shared/api/useAsync'
 import { errorMessage } from '@shared/api/client'
 import {
@@ -10,7 +10,6 @@ import {
   FormField,
   Input,
   PageHeader,
-  Text,
   Textarea,
   useToast,
 } from '@shared/components'
@@ -18,7 +17,6 @@ import { fmtDay, fmtDayYear } from '@shared/utils/format'
 import {
   createContractorDispute,
   loadContractorAttendance,
-  loadContractorDashboard,
   loadContractorDisputes,
   loadContractorProfiles,
   loadContractorTrades,
@@ -26,12 +24,27 @@ import {
   registerContractorWorker,
   updateContractorProfile,
 } from './api'
+import ContractorDocumentsPage from './ContractorDocumentsPage'
+import ContractorInvoicesPage from './ContractorInvoicesPage'
+import ContractorMustersPage from './ContractorMustersPage'
+import ContractorOverview from './ContractorOverview'
+import ContractorReplacementsPage from './ContractorReplacementsPage'
+import ContractorSafetyPage from './ContractorSafetyPage'
+import ContractorWagePage from './ContractorWagePage'
+import ContractorWorkPage from './ContractorWorkPage'
 
 const links = [
   { to: 'home', label: 'Dashboard' },
   { to: 'workers', label: 'My workers' },
-  { to: 'attendance', label: 'Attendance & musters' },
+  { to: 'documents', label: 'Documents' },
+  { to: 'work', label: 'Work orders' },
+  { to: 'replacements', label: 'Replacements' },
+  { to: 'attendance', label: 'Attendance' },
+  { to: 'musters', label: 'Muster rolls' },
   { to: 'disputes', label: 'Disputes' },
+  { to: 'wages', label: 'Wage register' },
+  { to: 'invoices', label: 'Invoices' },
+  { to: 'safety', label: 'Safety & contacts' },
   { to: 'profile', label: 'Profile' },
 ]
 
@@ -52,59 +65,21 @@ export default function ContractorPortal() {
         ))}
       </nav>
       <Routes>
-        <Route index element={<ContractorHome />} />
-        <Route path="home" element={<ContractorHome />} />
+        <Route index element={<ContractorOverview />} />
+        <Route path="home" element={<ContractorOverview />} />
         <Route path="workers" element={<ContractorWorkers />} />
+        <Route path="documents" element={<ContractorDocumentsPage />} />
+        <Route path="work" element={<ContractorWorkPage />} />
+        <Route path="replacements" element={<ContractorReplacementsPage />} />
         <Route path="attendance" element={<ContractorAttendancePage />} />
+        <Route path="musters" element={<ContractorMustersPage />} />
         <Route path="disputes" element={<ContractorDisputes />} />
+        <Route path="wages" element={<ContractorWagePage />} />
+        <Route path="invoices" element={<ContractorInvoicesPage />} />
+        <Route path="safety" element={<ContractorSafetyPage />} />
         <Route path="profile" element={<ContractorProfilePage />} />
         <Route path="*" element={<Navigate to="home" replace />} />
       </Routes>
-    </div>
-  )
-}
-
-function ContractorHome() {
-  const dashboard = useAsync('hrms:contractor:dashboard', loadContractorDashboard)
-  const profiles = useAsync('hrms:contractor:profiles', loadContractorProfiles)
-  if (dashboard.error !== undefined) return <ErrorState error={dashboard.error} />
-  if (profiles.error !== undefined) return <ErrorState error={profiles.error} />
-  if (!dashboard.data || !profiles.data) {
-    return <p className="text-body text-foreground-muted">Loading contractor workspace…</p>
-  }
-  const stats = [
-    ['Workers', dashboard.data.workers],
-    ['Active workers', dashboard.data.active_workers],
-    ['Deployed workers', dashboard.data.deployed_workers],
-    ['Active projects', dashboard.data.projects],
-    ['Submitted attendance', dashboard.data.submitted_attendance],
-  ]
-  return (
-    <div className="flex flex-col gap-4">
-      <PageHeader
-        eyebrow="Labour contractor"
-        title={profiles.data.length === 1 ? profiles.data[0].name : 'Contractor workspace'}
-        subtitle="Your linked contractor records and workforce activity."
-      />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {stats.map(([label, value]) => (
-          <Card key={label}>
-            <Text variant="caption" tone="muted">{label}</Text>
-            <Text as="p" variant="heading">{value}</Text>
-          </Card>
-        ))}
-      </div>
-      <Card>
-        <Text as="h2" variant="subheading">Linked contractor accounts</Text>
-        <ul className="mt-3 divide-y divide-line">
-          {profiles.data.map((profile) => (
-            <li key={profile.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <span>{profile.name} · {profile.trade}</span>
-              <Badge tone={profile.status === 'active' ? 'success' : 'neutral'}>{profile.status}</Badge>
-            </li>
-          ))}
-        </ul>
-      </Card>
     </div>
   )
 }
@@ -225,7 +200,9 @@ function ContractorAttendancePage() {
 function ContractorDisputes() {
   const toast = useToast()
   const [revision, setRevision] = useState(0)
-  const [attendanceId, setAttendanceId] = useState('')
+  const [params] = useSearchParams()
+  // A muster line's Dispute link opens this page with the day already chosen.
+  const [attendanceId, setAttendanceId] = useState(params.get('attendance') ?? '')
   const [timestamp, setTimestamp] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -262,6 +239,9 @@ function ContractorDisputes() {
           <FormField label="Attendance record">
             <select className="input" value={attendanceId} onChange={(event) => setAttendanceId(event.target.value)} required>
               <option value="">Select a submitted record</option>
+              {attendanceId && !attendance.data.items.some((r) => r.id === attendanceId) && (
+                <option value={attendanceId}>Day chosen from the muster roll</option>
+              )}
               {attendance.data.items.map((record) => <option key={record.id} value={record.id}>{fmtDay(record.work_date)} · {record.attendance_code}</option>)}
             </select>
           </FormField>

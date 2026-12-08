@@ -53,6 +53,40 @@ describe('the permissions a role can be given', () => {
     }
   })
 
+  it('include the contract labour, attendance and billing verbs the backend checks', () => {
+    for (const id of [
+      'worker_initiate',
+      'worker_submit',
+      'worker_verify',
+      'allocation_manage',
+      'attendance_record',
+      'attendance_bulk',
+      'attendance_audit',
+      'attendance_view_own',
+      'overtime_approve',
+      'overtime_verify',
+      'correction_initiate',
+      'correction_dispute',
+      'correction_approve',
+      'muster_generate',
+      'muster_view',
+      'muster_verify',
+      'muster_lock',
+      'wage_view',
+      'wage_rate_view',
+      'wage_manage',
+      'invoice_submit',
+      'invoice_verify_manpower',
+      'invoice_verify_records',
+      'payment_track',
+      'payment_coordinate',
+      'sensitive_view',
+      'sensitive_reveal',
+    ]) {
+      expect(ALL_KEYS).toContain(`hrms.${id}`)
+    }
+  })
+
   it('lists each permission once', () => {
     expect(new Set(ALL_KEYS).size).toBe(ALL_KEYS.length)
   })

@@ -1,7 +1,7 @@
 import { ChevronDown, LogOut, Settings, UserRound } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { hasAdminPermission } from '../auth/useCan'
-import { useSession } from '../auth/session'
+import { displayRole, useSession } from '../auth/session'
 import { useSignOut } from '../auth/useSignOut'
 import { Avatar, MenuItem, Popover } from '../components'
 import OrganizationSwitcher from './OrganizationSwitcher'
@@ -32,11 +32,6 @@ export default function UserMenu({
   const signOut = useSignOut()
   if (!session) return null
   const canAdminister = hasAdminPermission(session.permissions)
-  const roleLabel = pathname.startsWith('/hrms')
-    ? session.moduleRoleLabels?.hrms
-    : pathname.startsWith('/crm')
-      ? session.moduleRoleLabels?.crm
-      : undefined
   return (
     <Popover
       placement={variant === 'bar' ? 'below' : 'beside'}
@@ -61,7 +56,7 @@ export default function UserMenu({
             <span className="hidden leading-tight xl:block">
               <span className="block text-subheading">{session.name}</span>
               <span className="block text-tag font-normal text-foreground-muted">
-                {roleLabel ?? session.roleLabel}
+                {displayRole(session, pathname)}
               </span>
             </span>
             <ChevronDown size={14} className="hidden text-foreground-muted xl:block" />

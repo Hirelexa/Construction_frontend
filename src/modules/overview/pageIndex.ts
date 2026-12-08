@@ -80,9 +80,9 @@ export const PAGE_INFO: Record<string, PageInfo> = {
     summary: 'Regular and overtime hours against project sites and cost heads',
     keywords: ['hours', 'overtime', 'ot'],
   },
-  'contract-labour': {
-    summary: 'Contractor workforces, muster rolls and site deployment',
-    keywords: ['labour', 'labor', 'contractor', 'contractors', 'muster'],
+  workforce: {
+    summary: 'Contractor workers, work orders, allocations and replacements',
+    keywords: ['labour', 'labor', 'contractor', 'contractors', 'muster', 'daily wage'],
   },
   safety: {
     summary: 'Inductions, toolbox talks, permits and statutory workforce checks',

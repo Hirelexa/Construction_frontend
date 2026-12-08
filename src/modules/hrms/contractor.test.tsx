@@ -1,0 +1,254 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import App from '../../app/App'
+import AppProviders from '../../app/AppProviders'
+import { endSession, startSession } from '../../shared/auth/session'
+import { resetProject, setProjects } from '../../shared/project/project'
+import { mockApi, type Call } from '../../test/mockApi'
+
+function renderAt(path: string) {
+  window.history.pushState({}, '', path)
+  return render(
+    <AppProviders>
+      <App />
+    </AppProviders>,
+  )
+}
+
+function signInAs(roleLabel: string, permissions: string[]) {
+  startSession(
+    {
+      id: 'u1',
+      name: 'Test User',
+      email: 'test@acme.test',
+      organization: 'Acme Builders',
+      roleLabel,
+      projects: 'All projects',
+      permissions: [],
+      modules: ['hrms'],
+      modulePermissions: { crm: [], hrms: permissions },
+    },
+    'tok',
+    600,
+  )
+}
+
+const CONTRACTOR = [
+  'hrms:worker_submit',
+  'hrms:invoice_submit',
+  'hrms:payment_track',
+  'hrms:wage_view',
+  'hrms:muster_view',
+]
+
+const page = <T,>(items: T[]) => ({ items, total: items.length, limit: 100, offset: 0 })
+const PROJECTS = page([{ id: 'p1', code: 'CED', name: 'Cedar', city: 'Pune', status: 'active' }])
+const sent = (calls: Call[], suffix: string, method: string) =>
+  calls.filter((c) => c.url.endsWith(suffix) && (c.init.method ?? 'GET') === method)
+
+const SUMMARY = {
+  contractors: 1,
+  active_workers: 4,
+  pending_workers: 1,
+  deployed_workers: 3,
+  active_work_orders: 1,
+  documents_to_renew: 2,
+  musters_in_review: 1,
+  billable_musters: 2,
+  billable_amount: '1840.00',
+  open_invoices: 0,
+  outstanding_amount: '0.00',
+  open_replacements: 0,
+  open_disputes: 0,
+}
+const PROFILE = [
+  { id: 'c1', name: 'Apex Masonry', trade: 'Masonry', contact_person: null, phone: null, status: 'active' },
+]
+
+const billable = (id: string, date: string, wage: string, order = 'o1', orderNo = 'WO-001') => ({
+  id,
+  work_order_id: order,
+  work_order_no: orderNo,
+  project_name: 'Cedar',
+  work_date: date,
+  worker_count: 1,
+  total_wage: wage,
+})
+
+describe('Contractor workspace', () => {
+  beforeEach(() => {
+    endSession()
+    setProjects([{ id: 'p1', name: 'Cedar', subtitle: 'Pune' }])
+    resetProject()
+    window.localStorage.clear()
+  })
+  afterEach(() => {
+    endSession()
+    setProjects([])
+    resetProject()
+    window.localStorage.clear()
+  })
+
+  it('opens a contractor on their dashboard and says what needs doing', async () => {
+    signInAs('Member', CONTRACTOR)
+    mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/contractor/summary': { body: SUMMARY },
+      '/hrms/contractor/profile': { body: PROFILE },
+    })
+    renderAt('/hrms')
+
+    expect(await screen.findByText('Apex Masonry')).toBeInTheDocument()
+    expect(screen.getByText(/2 locked muster rolls ready to invoice/)).toBeInTheDocument()
+    expect(screen.getByText(/2 worker documents are expired or expiring/)).toBeInTheDocument()
+    expect(screen.getByText(/1 worker is waiting for HR verification/)).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/hrms/contractor/home')
+  })
+
+  it('totals the chosen muster rolls, blocks a negative net, and sends the declared amount', async () => {
+    signInAs('Member', CONTRACTOR)
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/contractor/billable-musters': {
+        body: [
+          billable('m1', '2026-12-06', '1040.00'),
+          billable('m2', '2026-12-07', '800.00'),
+          billable('m3', '2026-12-07', '500.00', 'o2', 'WO-002'),
+        ],
+      },
+      '/hrms/invoices?limit=100': { body: page([]) },
+      '/hrms/payments?limit=100': { body: page([]) },
+      '/hrms/invoices': { status: 201, body: { id: 'i1' } },
+    })
+    renderAt('/hrms/contractor/invoices')
+
+    await screen.findByLabelText(/Muster roll 6 Dec/)
+    fireEvent.click(screen.getAllByRole('checkbox')[0])
+    fireEvent.click(screen.getAllByRole('checkbox')[1])
+    // Rolls of another work order are locked once one is chosen.
+    expect(screen.getAllByRole('checkbox')[2]).toBeDisabled()
+    expect(screen.getAllByText('₹1,840.00').length).toBeGreaterThan(0)
+
+    fireEvent.change(screen.getByLabelText(/Invoice number/), { target: { value: 'INV-9' } })
+    fireEvent.change(screen.getByLabelText('Retention'), { target: { value: '5000' } })
+    expect(
+      screen.getByText('Retention and deductions are more than the invoice amount.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit invoice' })).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Retention'), { target: { value: '184' } })
+    fireEvent.change(screen.getByLabelText(/Tax/), { target: { value: '100' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit invoice' }))
+    await waitFor(() => expect(sent(calls, '/hrms/invoices', 'POST')).toHaveLength(1))
+    const body = JSON.parse(String(sent(calls, '/hrms/invoices', 'POST')[0].init.body))
+    expect(body).toMatchObject({
+      invoice_no: 'INV-9',
+      work_order_id: 'o1',
+      muster_roll_ids: ['m1', 'm2'],
+      declared_amount: '1840.00',
+      retention: '184',
+      tax: '100',
+    })
+  })
+})
+
+const REQUEST = {
+  id: 'r1',
+  contractor_name: 'Apex Masonry',
+  project_name: 'Cedar',
+  work_order_no: 'WO-001',
+  allocation_id: 'a1',
+  worker_id: 'w1',
+  worker_code: 'W-0001',
+  worker_name: 'Ravi Kumar',
+  substitute_worker_id: 'w2',
+  substitute_worker_code: 'W-0002',
+  substitute_worker_name: 'Mohan Lal',
+  reason_code: 'absconded',
+  reason: 'Left site without notice',
+  needed_from: '2026-12-09',
+  status: 'requested',
+  created_at: '2026-12-08T10:00:00Z',
+  decided_at: null,
+  decision_note: null,
+}
+
+describe('Replacement requests in the HR workforce page', () => {
+  beforeEach(() => {
+    endSession()
+    setProjects([{ id: 'p1', name: 'Cedar', subtitle: 'Pune' }])
+    resetProject()
+    window.localStorage.clear()
+  })
+  afterEach(() => {
+    endSession()
+    setProjects([])
+    resetProject()
+    window.localStorage.clear()
+  })
+
+  const routes = (decide: Record<string, unknown> = {}) => ({
+    '/projects?limit=100&offset=0': { body: PROJECTS },
+    '/hrms/workforce/workers?limit=100': { body: page([]) },
+    '/hrms/workforce/work-orders?limit=100': { body: page([]) },
+    '/hrms/workforce/allocations?limit=100': { body: page([]) },
+    '/hrms/workforce/inbox-counts': {
+      body: { workers_to_verify: 0, documents_expiring: 0, muster_rolls_to_verify: 0 },
+    },
+    '/hrms/workforce/trades?limit=100': { body: page([]) },
+    '/hrms/labour/contractors?limit=100': { body: page([]) },
+    '/hrms/work-sites': { body: [] },
+    '/hrms/workforce/replacements?limit=100': { body: page([REQUEST]) },
+    ...decide,
+  })
+
+  it('lets HR approve a request', async () => {
+    signInAs('HR Manager', ['hrms:view', 'hrms:manage', 'hrms:worker_verify', 'hrms:allocation_manage'])
+    const { calls } = mockApi(
+      routes({
+        '/hrms/workforce/replacements/r1/decision': { body: { ...REQUEST, status: 'approved' } },
+      }),
+    )
+    renderAt('/hrms/workforce')
+    fireEvent.click(await screen.findByRole('tab', { name: /Replacements/ }))
+    expect(await screen.findByText(/Left site without notice/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    await waitFor(() =>
+      expect(sent(calls, '/hrms/workforce/replacements/r1/decision', 'POST')).toHaveLength(1),
+    )
+    const body = JSON.parse(
+      String(sent(calls, '/hrms/workforce/replacements/r1/decision', 'POST')[0].init.body),
+    )
+    expect(body).toEqual({ approve: true, note: null })
+  })
+
+  it('asks HR for a reason before rejecting, and shows a site manager the list read-only', async () => {
+    signInAs('HR Manager', ['hrms:view', 'hrms:manage', 'hrms:worker_verify', 'hrms:allocation_manage'])
+    const { calls } = mockApi(
+      routes({
+        '/hrms/workforce/replacements/r1/decision': { body: { ...REQUEST, status: 'rejected' } },
+      }),
+    )
+    renderAt('/hrms/workforce')
+    fireEvent.click(await screen.findByRole('tab', { name: /Replacements/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Reject' }))
+    const reason = screen.getByLabelText('Reason for rejecting')
+    fireEvent.change(reason, { target: { value: 'Replacement is not ready' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm rejection' }))
+    await waitFor(() =>
+      expect(sent(calls, '/hrms/workforce/replacements/r1/decision', 'POST')).toHaveLength(1),
+    )
+    expect(
+      JSON.parse(String(sent(calls, '/hrms/workforce/replacements/r1/decision', 'POST')[0].init.body)),
+    ).toEqual({ approve: false, note: 'Replacement is not ready' })
+  })
+
+  it('shows a site manager the requests without the decision buttons', async () => {
+    signInAs('Member', ['hrms:view', 'hrms:allocation_manage', 'hrms:attendance_record'])
+    mockApi(routes())
+    renderAt('/hrms/workforce')
+    fireEvent.click(await screen.findByRole('tab', { name: /Replacements/ }))
+    const row = (await screen.findByText(/Left site without notice/)).closest('li') as HTMLElement
+    expect(within(row).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+  })
+})

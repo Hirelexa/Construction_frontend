@@ -78,9 +78,9 @@ const WORKFORCE_OPS: readonly OpsArea[] = [
     icon: Briefcase,
   },
   {
-    title: 'Contract labour',
-    to: '/hrms/contract-labour',
-    fallback: 'Contractors, deployments and musters.',
+    title: 'Contract workforce',
+    to: '/hrms/workforce',
+    fallback: 'Workers, work orders and allocations.',
     metric: (s) => `${s.contractors} firms · ${s.active_deployments} deployments`,
     icon: HardHat,
   },

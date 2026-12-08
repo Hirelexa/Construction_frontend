@@ -154,7 +154,8 @@ export type EmployeeInput = {
   emergency_contact_name?: string | null
   emergency_contact_phone?: string | null
   notes?: string | null
-  invite_role_id?: string | null
+  /** An HRMS role: send a sign-in invitation that opens HRMS only, with this role. */
+  invite_module_role_id?: string | null
 }
 export type LinkableUser = {
   id: string
@@ -163,7 +164,7 @@ export type LinkableUser = {
   role_id?: string | null
   role_name?: string | null
 }
-export type InviteRole = { id: string; name: string; is_system?: boolean }
+export type HrmsRole = { id: string; name: string; is_default?: boolean }
 
 export const loadEmployees = (f: EmployeeFilter, limit: number, offset: number) =>
   get<EmployeePage>('/employees', { ...f, limit, offset })
@@ -179,10 +180,12 @@ export const changeEmployeeStatus = (id: string, status: EmployeeStatus, exitedO
   })
 export const loadLinkableUsers = (employeeId?: string) =>
   get<LinkableUser[]>('/linkable-users', { employee_id: employeeId })
-export const loadInviteRoles = () => authedFetch<InviteRole[]>('/admin/roles')
-export const updateUserRole = (userId: string, roleId: string) =>
-  authedFetch<void>(`/admin/users/${userId}`, {
-    method: 'PATCH',
+/** The HRMS roles a person can be given (the HRMS head and Administrator may read them). */
+export const loadHrmsRoles = () => authedFetch<HrmsRole[]>('/admin/module-roles?module_id=hrms')
+/** Change the HRMS role of a person who already has a login. */
+export const setHrmsRole = (userId: string, roleId: string) =>
+  authedFetch<void>(`/admin/modules/hrms/members/${userId}`, {
+    method: 'PUT',
     body: { role_id: roleId },
   })
 

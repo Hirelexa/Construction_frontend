@@ -40,11 +40,14 @@ export default function AccessMembers({
   scope,
   noun,
   canManage,
+  showRoles = true,
 }: {
   scope: AccessScope
   /** What the access is to, for the page text: "CRM", "Cedar". */
   noun: string
   canManage: boolean
+  /** Hide the read-only list of roles when the page shows them itself (and lets you edit them). */
+  showRoles?: boolean
 }) {
   const toast = useToast()
   const people = adminUsers.use()
@@ -250,32 +253,36 @@ export default function AccessMembers({
         />
       )}
 
-      <Card>
-        <h2 className="mb-1 text-subheading">Roles in {noun}</h2>
-        <p className="mb-3 text-caption text-foreground-muted">
-          What each role can do here. These are the roles you can give people above.
-        </p>
-        {roles.length === 0 ? (
-          <p className="text-body text-foreground-muted">No roles to show.</p>
-        ) : (
-          <ul aria-label={`Roles in ${noun}`} className="flex flex-col gap-2">
-            {roles.map((r) => (
-              <li
-                key={r.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-line px-3 py-2"
-              >
-                <span className="text-subheading">{r.name}</span>
-                <span className="min-w-0 flex-1 text-caption text-foreground-muted">
-                  {r.description || 'No description'}
-                </span>
-                <Badge tone="neutral">
-                  {r.permissions.length} {r.permissions.length === 1 ? 'permission' : 'permissions'}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      {showRoles && (
+        <Card>
+          <h2 className="mb-1 text-subheading">Roles in {noun}</h2>
+          <p className="mb-3 text-caption text-foreground-muted">
+            What each role can do here. These are the roles you can give people above.
+          </p>
+          {roles.length === 0 ? (
+            <p className="text-body text-foreground-muted">No roles to show.</p>
+          ) : (
+            <ul aria-label={`Roles in ${noun}`} className="flex flex-col gap-2">
+              {roles.map((r) => (
+                <li
+                  key={r.id}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-line px-3 py-2"
+                >
+                  <span className="text-subheading">{r.name}</span>
+                  {r.isDefault && <Badge tone="info">Built in</Badge>}
+                  <span className="min-w-0 flex-1 text-caption text-foreground-muted">
+                    {r.description || 'No description'}
+                  </span>
+                  <Badge tone="neutral">
+                    {r.permissions.length}{' '}
+                    {r.permissions.length === 1 ? 'permission' : 'permissions'}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
 
       {canManage && (
         <Card>

@@ -129,14 +129,14 @@ describe('signed out', () => {
       })
     })
 
-    it('routes an HRMS-only employee to the HRMS dashboard from the overview URL', async () => {
+    it('routes an HRMS-only employee to their own attendance page from the overview URL', async () => {
       const { calls } = mockApi({
         '/auth/login': {
           body: apiSession('hrms-access-token', {
             role: { name: 'HRMS employee', is_system: false },
             permissions: [],
             modules: ['hrms'],
-            module_permissions: { crm: [], hrms: ['hrms:view'] },
+            module_permissions: { crm: [], hrms: ['hrms:attendance_view_own'] },
           }),
         },
         '/projects?limit=100&offset=0': {
@@ -146,7 +146,8 @@ describe('signed out', () => {
       renderApp('/overview')
       submit('employee@example.com', 'a good long password')
 
-      await waitFor(() => expect(window.location.pathname).toBe('/hrms/dashboard'))
+      // Not the dashboard: an employee has no HRMS view permission, so that page would refuse them.
+      await waitFor(() => expect(window.location.pathname).toBe('/hrms/attendance'))
       expect(calls.filter((c) => c.url.endsWith('/auth/login'))).toHaveLength(1)
     })
 

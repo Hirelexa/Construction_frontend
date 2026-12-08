@@ -12,7 +12,16 @@ vi.mock('qrcode', () => ({
 }))
 
 const PROJECTS = '/projects?limit=100&offset=0'
-const ALL = ['hrms:view', 'hrms:manage', 'hrms:recruit', 'hrms:attendance', 'hrms:biometrics']
+const ALL = [
+  'hrms:view',
+  'hrms:manage',
+  'hrms:recruit',
+  'hrms:attendance',
+  'hrms:biometrics',
+  'hrms:muster_view',
+  'hrms:invoice_submit',
+  'hrms:payroll',
+]
 const TODAY = todayIso()
 
 type Routes = NonNullable<Parameters<typeof mockApi>[0]>
@@ -166,7 +175,7 @@ describe('HRMS shell', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
-  it('shows all twelve sections in the top bar, with the open one marked and no project switcher', async () => {
+  it('shows all sixteen sections in the top bar, with the open one marked and no project switcher', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms/dashboard')
     await screen.findByRole('heading', { name: 'HRMS dashboard' })
@@ -185,7 +194,11 @@ describe('HRMS shell', () => {
       'Leave',
       'Shifts & rosters',
       'Timesheets',
-      'Contract labour',
+      'Contract workforce',
+      'Site attendance',
+      'Trades',
+      'Contractors',
+      'Contractor billing',
       'Safety & compliance',
       'Payroll & performance',
     ])
@@ -261,7 +274,7 @@ describe('HRMS shell', () => {
   })
 
   it('offers only the sections the role may open', async () => {
-    signInWith([])
+    signInWith(['hrms:attendance_view_own'])
     mockApi(
       routes({
         '/hrms/attendance/me': {
@@ -292,7 +305,7 @@ describe('HRMS shell', () => {
       ['Leave', '/hrms/leave'],
       ['Shifts & rosters', '/hrms/shifts'],
       ['Timesheets', '/hrms/timesheets'],
-      ['Contract labour', '/hrms/contract-labour'],
+      ['Contract workforce', '/hrms/workforce'],
       ['Safety & compliance', '/hrms/safety'],
       ['Payroll & performance', '/hrms/payroll'],
     ]
@@ -360,7 +373,6 @@ describe('HRMS shell', () => {
       ['leave', 'Leave management'],
       ['shifts', 'Shifts & rosters'],
       ['timesheets', 'Timesheets'],
-      ['contract-labour', 'Contract labour'],
       ['safety', 'Safety & compliance'],
     ]) {
       const view = renderAt(`/hrms/${path}`)
@@ -673,16 +685,17 @@ describe('HRMS employees', () => {
     ).toEqual(['All kinds of work', 'Office', 'Site', 'Both'])
   })
 
-  it('sends a portal invite when creating an employee with users:invite', async () => {
+  const HRMS_ROLES = [
+    { id: 'role-admin', name: 'Administrator' },
+    { id: 'role-site', name: 'Site Manager' },
+    { id: 'role-emp', name: 'Employee' },
+  ]
+
+  it('invites a new employee into HRMS with the chosen HRMS role', async () => {
     signInWith([...ALL, 'users:invite'])
     const { calls } = mockApi(
       list({
-        '/admin/roles': {
-          body: [
-            { id: 'role-admin', name: 'Administrator', is_system: true },
-            { id: 'role-viewer', name: 'Viewer', is_system: false },
-          ],
-        },
+        '/admin/module-roles?module_id=hrms': { body: HRMS_ROLES },
         '/hrms/employees': {
           status: 201,
           body: detail({ id: 'e4', full_name: 'Suraz', email: 'suraz@acme.test', user_id: null }),
@@ -696,61 +709,72 @@ describe('HRMS employees', () => {
     fireEvent.change(within(dialog).getByLabelText(/Full name/), { target: { value: 'Suraz' } })
     expect(within(dialog).queryByLabelText('Login user')).toBeNull()
 
-    const inviteToggle = within(dialog).getByLabelText('Send portal invitation to create a login')
-    fireEvent.click(inviteToggle)
-    expect(within(dialog).getByText('Email is needed to send an invitation')).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
-
+    // Giving an email turns the invitation on; the role defaults to Employee, never Administrator.
     fireEvent.change(within(dialog).getByLabelText(/^Email/), {
       target: { value: 'suraz@acme.test' },
     })
+    const role = await within(dialog).findByLabelText('Role in HRMS')
+    await waitFor(() => expect(role).toHaveValue('role-emp'))
+    expect(
+      within(role)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).not.toContain('Administrator')
+    fireEvent.change(role, { target: { value: 'role-site' } })
     const save = within(dialog).getByRole('button', { name: 'Save' })
     expect(save).toBeEnabled()
     fireEvent.click(save)
 
     await waitFor(() => expect(posts(calls, '/hrms/employees')).toHaveLength(1))
-    expect(bodyOf(posts(calls, '/hrms/employees')[0])).toMatchObject({
+    const sent = bodyOf(posts(calls, '/hrms/employees')[0])
+    expect(sent).toMatchObject({
       full_name: 'Suraz',
       email: 'suraz@acme.test',
       user_id: null,
-      invite_role_id: 'role-viewer',
+      invite_module_role_id: 'role-site',
     })
+    expect(sent).not.toHaveProperty('invite_role_id')
   })
 
-  it('shows and updates a linked employee portal role with users:manage', async () => {
+  it('needs an email before it will send an invitation', async () => {
+    signInWith([...ALL, 'users:invite'])
+    mockApi(list({ '/admin/module-roles?module_id=hrms': { body: HRMS_ROLES } }))
+    renderAt('/hrms/employees')
+    await screen.findByLabelText('Open Asha Rao')
+    fireEvent.click(screen.getByRole('button', { name: /Add employee/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add employee' })
+    fireEvent.change(within(dialog).getByLabelText(/Full name/), { target: { value: 'Suraz' } })
+    fireEvent.click(within(dialog).getByLabelText('Send a sign-in invitation by email'))
+    expect(within(dialog).getByText('Email is needed to send an invitation')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('shows and changes the HRMS role of a linked employee with users:manage', async () => {
     signInWith([...ALL, 'users:manage'])
     const { calls } = mockApi(
       list({
-        '/admin/roles': {
-          body: [
-            { id: 'role-viewer', name: 'Viewer', is_system: false },
-            { id: 'role-pm', name: 'Project manager', is_system: false },
-          ],
-        },
-        '/hrms/employees/e1': (init) => {
-          if (init.method === 'PATCH') {
-            return {
-              body: detail({ user_role_id: 'role-viewer', user_role_name: 'Viewer' }),
-            }
-          }
-          return {
-            body: detail({ user_role_id: 'role-viewer', user_role_name: 'Viewer' }),
-          }
-        },
-        '/admin/users/u9': { status: 200, body: { id: 'u9', role_id: 'role-pm' } },
+        '/admin/module-roles?module_id=hrms': { body: HRMS_ROLES },
+        '/hrms/employees/e1': () => ({
+          body: detail({ user_role_id: 'role-emp', user_role_name: 'Employee' }),
+        }),
+        '/admin/modules/hrms/members/u9': { status: 200, body: {} },
       }),
     )
     renderAt('/hrms/employees')
     fireEvent.click(await screen.findByLabelText('Open Asha Rao'))
     const dialog = await screen.findByRole('dialog', { name: 'Asha Rao' })
     expect(await within(dialog).findByLabelText('Linked portal account')).toBeInTheDocument()
-    const roleSelect = await within(dialog).findByLabelText('Portal role')
-    await waitFor(() => expect(roleSelect).toHaveValue('role-viewer'))
-    fireEvent.change(roleSelect, { target: { value: 'role-pm' } })
+    const roleSelect = await within(dialog).findByLabelText('Role in HRMS')
+    await waitFor(() => expect(roleSelect).toHaveValue('role-emp'))
+    fireEvent.change(roleSelect, { target: { value: 'role-site' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(posts(calls, '/admin/users/u9', 'PATCH')).toHaveLength(1))
-    expect(bodyOf(posts(calls, '/admin/users/u9', 'PATCH')[0])).toEqual({ role_id: 'role-pm' })
+    await waitFor(() =>
+      expect(posts(calls, '/admin/modules/hrms/members/u9', 'PUT')).toHaveLength(1),
+    )
+    expect(bodyOf(posts(calls, '/admin/modules/hrms/members/u9', 'PUT')[0])).toEqual({
+      role_id: 'role-site',
+    })
   })
 
   it('will not save a phone number or an email that is not one', async () => {

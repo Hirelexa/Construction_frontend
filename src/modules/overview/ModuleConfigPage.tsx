@@ -161,10 +161,10 @@ const HRMS_LINKS: readonly ConfigLink[] = [
     action: 'Manage users',
   },
   {
-    title: 'Contract labour',
-    description: 'Manage contractor firms, project rate cards, and daily muster roll headcounts.',
-    to: '/hrms/contract-labour',
-    action: 'Open Contract labour',
+    title: 'Contract workforce',
+    description: 'Manage contractor workers, work orders, rates, allocations and replacements.',
+    to: '/hrms/workforce',
+    action: 'Open Contract workforce',
   },
   {
     title: 'Safety & compliance',

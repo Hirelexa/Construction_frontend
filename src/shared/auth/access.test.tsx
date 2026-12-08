@@ -8,7 +8,6 @@ import {
   defaultLandingPath,
   isModuleEnabled,
   onAccessReloaded,
-  portalFor,
   reloadAccess,
   resetAccessReload,
   resolveLandingPath,
@@ -58,11 +57,11 @@ describe('which modules a person can open', () => {
     const mapped = toSessionUser({
       ...API_USER,
       modules: ['hrms', 'finance', 'crm'],
-      module_role_names: { hrms: 'HR Manager' },
+      module_roles: { hrms: 'HR Manager' },
     })
     expect(mapped.organizationId).toBe('o1')
     expect(mapped.modules).toEqual(['crm', 'hrms']) // unknown ids are dropped
-    expect(mapped.moduleRoleLabels?.hrms).toBe('HR Manager')
+    expect(mapped.moduleRoles?.hrms).toBe('HR Manager')
     expect(toSessionUser(API_USER).modules).toEqual(['crm', 'hrms'])
     expect(toSessionUser({ ...API_USER, modules: null }).modules).toEqual([])
   })
@@ -111,7 +110,7 @@ describe('which modules a person can open', () => {
     })
     const both = user({ roleLabel: 'Employee', isSystemRole: false, permissions: [] })
 
-    expect(defaultLandingPath(hrmsOnly)).toBe('/hrms/dashboard')
+    expect(defaultLandingPath(hrmsOnly)).toBe('/hrms')
     expect(defaultLandingPath(crmOnly)).toBe('/crm/dashboard')
     expect(defaultLandingPath(both)).toBe('/overview')
     expect(
@@ -125,23 +124,6 @@ describe('which modules a person can open', () => {
     ).toBe('/access-denied')
   })
 
-  it('opens the role-specific HRMS portal from module permissions', () => {
-    const makeHrmsUser = (permissions: string[]) =>
-      user({
-        roleLabel: 'HRMS user',
-        isSystemRole: false,
-        permissions: [],
-        modules: ['hrms'],
-        modulePermissions: { crm: [], hrms: permissions },
-      })
-
-    expect(portalFor(makeHrmsUser(['hrms:manage']))).toBe('/hrms/dashboard')
-    expect(portalFor(makeHrmsUser(['hrms:invoice_submit']))).toBe('/hrms/contractor/home')
-    expect(portalFor(makeHrmsUser(['hrms:attendance_record']))).toBe('/hrms/site/home')
-    expect(portalFor(makeHrmsUser(['hrms:attendance_view_own']))).toBe('/hrms/me/home')
-    expect(portalFor(user())).toBe('/overview')
-  })
-
   it('does not preserve an intended URL into a module the user cannot open', () => {
     const hrmsOnly = user({
       roleLabel: 'HRMS employee',
@@ -150,8 +132,8 @@ describe('which modules a person can open', () => {
       modules: ['hrms'],
       modulePermissions: { crm: [], hrms: ['hrms:view'] },
     })
-    expect(resolveLandingPath(hrmsOnly, '/crm/dashboard')).toBe('/hrms/dashboard')
-    expect(resolveLandingPath(hrmsOnly, '/overview')).toBe('/hrms/dashboard')
+    expect(resolveLandingPath(hrmsOnly, '/crm/dashboard')).toBe('/hrms')
+    expect(resolveLandingPath(hrmsOnly, '/overview')).toBe('/hrms')
     expect(resolveLandingPath(hrmsOnly, '/profile')).toBe('/profile')
   })
 
@@ -274,7 +256,7 @@ describe('account menu', () => {
       user({
         roleLabel: 'Viewer',
         isSystemRole: false,
-        moduleRoleLabels: { hrms: 'HR Manager' },
+        moduleRoles: { hrms: 'HR Manager' },
       }),
       'access-1',
       900,
@@ -346,7 +328,7 @@ describe('switching organization', () => {
     await waitFor(() => expect(getSessionUser()?.organization).toBe('Birch Homes'))
     expect(getSessionUser()?.organizationId).toBe('o2')
     expect(getSessionUser()?.modules).toEqual(['hrms'])
-    expect(resolveLandingPath(getSessionUser(), '/overview')).toBe('/hrms/dashboard')
+    expect(resolveLandingPath(getSessionUser(), '/overview')).toBe('/hrms')
     expect(reloadApp).toHaveBeenCalledWith('/overview')
     const switched = calls.find((c) => c.url.includes('/auth/switch-organization'))
     expect(switched?.init.method).toBe('POST')

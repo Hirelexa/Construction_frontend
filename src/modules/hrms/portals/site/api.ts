@@ -18,11 +18,31 @@ export type SiteScope = {
 
 export type SiteHomeSummary = {
   work_date: string
+  deployed_workers: number
   attendance_recorded: number
   present: number
   absent: number
   half_day: number
+  not_yet_marked: number
   overtime_pending_hr: number
+  attendance_exceptions: number
+  musters_to_submit: number
+  musters_returned: number
+  replacements_open: number
+  invoices_to_verify: number
+}
+
+export type SiteException = {
+  kind: 'not_marked' | 'missing_check_out' | 'missing_check_in'
+  work_date: string
+  project_id: string
+  project_name: string
+  worker_id: string
+  worker_code: string
+  worker_name: string
+  contractor_name: string
+  work_order_no: string
+  attendance_id: string | null
 }
 
 export type SiteAttendanceOptions = {
@@ -175,3 +195,76 @@ export const createSiteAttendanceBulk = (records: SiteAttendanceCreate[]) =>
     method: 'POST',
     body: { records },
   })
+
+export const loadSiteExceptions = (workDate: string) =>
+  authedFetch<SiteException[]>(`/hrms/site/exceptions?${new URLSearchParams({ work_date: workDate })}`)
+
+export type OvertimeRow = {
+  id: string
+  attendance_code: string
+  work_date: string
+  project_id: string
+  project_name: string
+  worker_id: string
+  worker_code: string
+  worker_name: string
+  contractor_name: string
+  work_order_no: string
+  overtime_hours: string
+  overtime_state: 'none' | 'approved' | 'pending_hr' | 'verified'
+  state: 'recorded' | 'submitted' | 'hr_verified' | 'locked'
+  max_per_day: string | null
+}
+
+export type OvertimeRegister = {
+  hr_threshold_hours: string
+  total_hours: string
+  pending_hr: number
+  items: OvertimeRow[]
+}
+
+export const loadOvertime = (from: string, to: string, overtimeState?: string) => {
+  const query = new URLSearchParams({ from, to, limit: '100' })
+  if (overtimeState) query.set('overtime_state', overtimeState)
+  return authedFetch<OvertimeRegister>(`/hrms/site/overtime?${query}`)
+}
+
+export const setOvertime = (attendanceId: string, body: { overtime_hours: string; reason: string }) =>
+  authedFetch<SiteAttendance>(`/hrms/site/overtime/${attendanceId}`, { method: 'PUT', body })
+
+export const decideOvertime = (attendanceId: string, body: { approve: boolean; note: string | null }) =>
+  authedFetch<SiteAttendance>(`/hrms/site/overtime/${attendanceId}/decision`, {
+    method: 'POST',
+    body,
+  })
+
+export type MonthlyWorker = {
+  worker_id: string
+  worker_code: string
+  worker_name: string
+  trade_name: string | null
+  days: Record<string, 'P' | 'A' | 'H'>
+  present: number
+  half_days: number
+  absent: number
+  payable_days: string
+  overtime_hours: string
+}
+
+export type MonthlyMuster = {
+  month: string
+  days_in_month: number
+  recorded_days: number
+  locked_days: number
+  all_locked: boolean
+  contractors: {
+    contractor_id: string
+    contractor_name: string
+    workers: MonthlyWorker[]
+    payable_days: string
+    overtime_hours: string
+  }[]
+}
+
+export const loadMonthlyMuster = (month: string) =>
+  authedFetch<MonthlyMuster>(`/hrms/site/monthly-muster?${new URLSearchParams({ month })}`)
