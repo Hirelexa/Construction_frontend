@@ -17,7 +17,7 @@ import SafetyPage from './SafetyPage'
 import ScanPage from './ScanPage'
 import ShiftsPage from './ShiftsPage'
 import TimesheetsPage from './TimesheetsPage'
-import SiteHome from './portals/site/SiteHome'
+import SitePortal from './portals/site/SitePortal'
 import EmployeePortal from './portals/employee/EmployeePortal'
 import ContractorPortal from './portals/contractor/ContractorPortal'
 
@@ -57,7 +57,7 @@ export default function HrmsModule() {
             />
           }
         />
-        <Route path="site/home" element={<SiteHome />} />
+        <Route path="site/*" element={<SitePortal />} />
         <Route path="contractor/*" element={<ContractorPortal />} />
         <Route path="me/*" element={<EmployeePortal />} />
         <Route path="dashboard" element={<DashboardPage />} />

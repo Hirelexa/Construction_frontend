@@ -16,4 +16,121 @@ export type SiteScope = {
   assignments: SiteScopeAssignment[]
 }
 
+export type SiteHomeSummary = {
+  work_date: string
+  attendance_recorded: number
+  present: number
+  absent: number
+  half_day: number
+  overtime_pending_hr: number
+}
+
+export type SiteAttendanceOptions = {
+  sites: { id: string; name: string }[]
+  workers: {
+    worker_id: string
+    worker_code: string
+    full_name: string
+    trade_id: string
+    trade_name: string
+    skill_level: string
+    contractor_id: string
+    contractor_name: string
+    work_order_id: string
+    work_order_no: string
+    shift_id: string | null
+    shift_name: string | null
+  }[]
+  shifts: {
+    id: string
+    name: string
+    start_time: string
+    end_time: string
+    break_minutes: number
+  }[]
+  locations: { id: string; label: string }[]
+  activities: { id: string; code: string; name: string; uom: string }[]
+}
+
+export type SiteAttendance = {
+  id: string
+  attendance_code: string
+  work_date: string
+  project_id: string
+  work_site_id: string
+  location_id: string | null
+  contractor_id: string
+  work_order_id: string | null
+  worker_id: string
+  trade_id: string
+  activity_id: string | null
+  shift_id: string
+  status: 'present' | 'absent' | 'half_day'
+  check_in_at: string | null
+  check_out_at: string | null
+  break_minutes: number | null
+  regular_hours: string
+  overtime_hours: string
+  payable_days: string
+  daily_rate?: string
+  overtime_rate?: string
+  total_wage?: string
+  overtime_status: string
+  source: string
+  remarks: string | null
+  state: string
+  recorded_at: string
+}
+
+export type SiteAttendancePage = {
+  items: SiteAttendance[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export type SiteAttendanceCreate = {
+  client_ref: string
+  work_date: string
+  project_id: string
+  work_site_id: string
+  location_id: string | null
+  activity_id: string | null
+  contractor_id: string
+  work_order_id: string
+  worker_id: string
+  shift_id: string
+  status: 'present' | 'absent' | 'half_day'
+  check_in_at: string | null
+  check_out_at: string | null
+  break_minutes: number
+  overtime_hours: string
+  remarks: string | null
+}
+
 export const loadSiteScope = () => authedFetch<SiteScope>('/hrms/site/me/scope')
+
+export const loadSiteHomeSummary = (workDate: string) =>
+  authedFetch<SiteHomeSummary>(
+    `/hrms/site/home/summary?${new URLSearchParams({ work_date: workDate })}`,
+  )
+
+export const loadSiteAttendanceOptions = (
+  projectId: string,
+  workDate: string,
+  workSiteId?: string,
+) => {
+  const query = new URLSearchParams({ project_id: projectId, work_date: workDate })
+  if (workSiteId) query.set('work_site_id', workSiteId)
+  return authedFetch<SiteAttendanceOptions>(`/hrms/site/attendance-options?${query}`)
+}
+
+export const loadSiteAttendance = (workDate: string, projectId?: string, workSiteId?: string) => {
+  const query = new URLSearchParams({ from: workDate, to: workDate, limit: '100' })
+  if (projectId) query.set('project_id', projectId)
+  if (workSiteId) query.set('work_site_id', workSiteId)
+  return authedFetch<SiteAttendancePage>(`/hrms/site-attendance?${query}`)
+}
+
+export const createSiteAttendance = (body: SiteAttendanceCreate) =>
+  authedFetch<SiteAttendance>('/hrms/site-attendance', { method: 'POST', body })

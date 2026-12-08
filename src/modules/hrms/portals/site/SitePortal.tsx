@@ -1,0 +1,34 @@
+import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import DailyAttendancePage from './DailyAttendancePage'
+import SiteHome from './SiteHome'
+
+const links = [
+  { to: '/hrms/site/home', label: 'Home' },
+  { to: '/hrms/site/attendance', label: 'Daily attendance' },
+]
+
+export default function SitePortal() {
+  return (
+    <div className="flex flex-col gap-4">
+      <nav aria-label="Site manager portal" className="flex flex-wrap gap-2">
+        {links.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            className={({ isActive }) =>
+              `rounded-control px-3 py-2 text-caption ${isActive ? 'bg-brand text-white' : 'bg-surface text-foreground-body'}`
+            }
+          >
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
+      <Routes>
+        <Route index element={<Navigate to="home" replace />} />
+        <Route path="home" element={<SiteHome />} />
+        <Route path="attendance" element={<DailyAttendancePage />} />
+        <Route path="*" element={<Navigate to="home" replace />} />
+      </Routes>
+    </div>
+  )
+}

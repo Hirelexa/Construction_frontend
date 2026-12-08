@@ -1,11 +1,18 @@
-import { Card, EmptyState, PageHeader } from '@shared/components'
+import { Badge, Card, EmptyState, PageHeader, Text } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { fmtDay } from '@shared/utils/format'
-import { loadSiteScope } from './api'
+import { loadSiteHomeSummary, loadSiteScope } from './api'
+
+const localDate = () => {
+  const date = new Date()
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
 
 export default function SiteHome() {
   const scope = useAsync('hrms:site:scope', loadSiteScope)
+  const date = localDate()
+  const summary = useAsync(`hrms:site:home:summary:${date}`, () => loadSiteHomeSummary(date))
 
   if (scope.error !== undefined) {
     return (
@@ -23,6 +30,38 @@ export default function SiteHome() {
         title="Site Manager home"
         subtitle={`Your active site assignments as of ${fmtDay(scope.data.as_of)}.`}
       />
+      {summary.error !== undefined ? (
+        <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-caption text-danger">
+          {errorMessage(summary.error)}
+        </p>
+      ) : summary.data ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Card>
+            <Text variant="caption" tone="muted">Attendance recorded today</Text>
+            <Text as="p" variant="heading">{summary.data.attendance_recorded}</Text>
+          </Card>
+          <Card>
+            <Text variant="caption" tone="muted">Present</Text>
+            <Text as="p" variant="heading">
+              {summary.data.present}
+            </Text>
+          </Card>
+          <Card>
+            <Text variant="caption" tone="muted">Absent / half-day</Text>
+            <Text as="p" variant="heading">
+              {summary.data.absent} / {summary.data.half_day}
+            </Text>
+          </Card>
+          <Card>
+            <Text variant="caption" tone="muted">Overtime pending HR</Text>
+            <Text as="p" variant="heading">
+              {summary.data.overtime_pending_hr}
+            </Text>
+          </Card>
+        </div>
+      ) : (
+        <p className="text-caption text-foreground-muted">Loading today’s attendance…</p>
+      )}
       {scope.data.assignments.length === 0 ? (
         <EmptyState
           title="No active site assignments"
@@ -44,6 +83,7 @@ export default function SiteHome() {
                   ? `Assignment ends ${fmtDay(assignment.valid_to)}`
                   : 'No scheduled end date'}
               </p>
+              <Badge tone="info">Assigned</Badge>
             </Card>
           ))}
         </div>
