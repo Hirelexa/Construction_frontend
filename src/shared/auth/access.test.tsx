@@ -8,6 +8,7 @@ import {
   defaultLandingPath,
   isModuleEnabled,
   onAccessReloaded,
+  portalFor,
   reloadAccess,
   resetAccessReload,
   resolveLandingPath,
@@ -98,6 +99,7 @@ describe('which modules a person can open', () => {
       modules: ['hrms'],
       modulePermissions: { crm: [], hrms: ['hrms:view'] },
     })
+
     const crmOnly = user({
       roleLabel: 'CRM user',
       isSystemRole: false,
@@ -119,6 +121,23 @@ describe('which modules a person can open', () => {
         modulePermissions: { crm: [], hrms: [] },
       }),
     ).toBe('/access-denied')
+  })
+
+  it('opens the role-specific HRMS portal from module permissions', () => {
+    const makeHrmsUser = (permissions: string[]) =>
+      user({
+        roleLabel: 'HRMS user',
+        isSystemRole: false,
+        permissions: [],
+        modules: ['hrms'],
+        modulePermissions: { crm: [], hrms: permissions },
+      })
+
+    expect(portalFor(makeHrmsUser(['hrms:manage']))).toBe('/hrms/dashboard')
+    expect(portalFor(makeHrmsUser(['hrms:invoice_submit']))).toBe('/hrms/contractor/home')
+    expect(portalFor(makeHrmsUser(['hrms:attendance_record']))).toBe('/hrms/site/home')
+    expect(portalFor(makeHrmsUser(['hrms:attendance_view_own']))).toBe('/hrms/me/home')
+    expect(portalFor(user())).toBe('/overview')
   })
 
   it('does not preserve an intended URL into a module the user cannot open', () => {

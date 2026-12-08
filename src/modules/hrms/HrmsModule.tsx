@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { portalFor } from '@shared/auth/access'
 import { useSession } from '@shared/auth/session'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
 import AttendancePage from './AttendancePage'
@@ -16,10 +17,14 @@ import SafetyPage from './SafetyPage'
 import ScanPage from './ScanPage'
 import ShiftsPage from './ShiftsPage'
 import TimesheetsPage from './TimesheetsPage'
+import SiteHome from './portals/site/SiteHome'
+import EmployeePortal from './portals/employee/EmployeePortal'
+import ContractorPortal from './portals/contractor/ContractorPortal'
 
 /** HRMS routes, mounted at /hrms/* by the app. */
 export default function HrmsModule() {
   const session = useSession()
+  const landingPath = portalFor(session)
   const [projects, setProjects] = useState<ProjectDetail[]>([])
   const [projectId, setProjectId] = useState('')
 
@@ -41,8 +46,20 @@ export default function HrmsModule() {
       <Routes>
         {/* The page a site's QR code opens: no tabs, one button. */}
         <Route path="scan/:token" element={<ScanPage />} />
-        {/* HRMS opens on its dashboard, as CRM does. */}
-        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route
+          index
+          element={
+            <Navigate
+              to={
+                landingPath.startsWith('/hrms/') ? landingPath.slice('/hrms/'.length) : landingPath
+              }
+              replace
+            />
+          }
+        />
+        <Route path="site/home" element={<SiteHome />} />
+        <Route path="contractor/*" element={<ContractorPortal />} />
+        <Route path="me/*" element={<EmployeePortal />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="overview" element={<HrmsHome />} />
         <Route path="employees" element={<EmployeesPage />} />

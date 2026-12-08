@@ -1,7 +1,7 @@
 import { useEffect, useState, type PropsWithChildren } from 'react'
-import { ChevronDown, Search } from 'lucide-react'
+import { ChevronDown, LayoutGrid, Search } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { onAccessReloaded } from '../auth/access'
+import { onAccessReloaded, portalFor } from '../auth/access'
 import { useSession } from '../auth/session'
 import { hasPermission } from '../auth/useCan'
 import { MenuItem, Popover } from '../components'
@@ -46,7 +46,20 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const session = useSession()
   const allowed = (i: { permission?: string }) =>
     !i.permission || hasPermission(session, i.permission)
-  const rail = (inHrms ? hrmsItems : railItems).filter(allowed)
+  const portalHome = portalFor(session)
+  const rail = inHrms
+    ? hasPermission(session, 'hrms:view')
+      ? hrmsItems.filter(allowed)
+      : [
+          {
+            id: 'portal-home',
+            label: 'Home',
+            to: portalHome,
+            match: portalHome,
+            icon: LayoutGrid,
+          },
+        ]
+    : railItems.filter(allowed)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

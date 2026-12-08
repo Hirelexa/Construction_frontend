@@ -18,19 +18,43 @@ export function isModuleEnabled(user: SessionUser | null, module: ModuleId): boo
 
 export const useModuleEnabled = (module: ModuleId): boolean => isModuleEnabled(useSession(), module)
 
+export function portalFor(user: SessionUser | null): string {
+  if (!user) return '/access-denied'
+  if (user.isSystemRole || user.roleLabel.toLowerCase() === 'administrator') return '/overview'
+
+  const permissions = new Set(
+    user.modulePermissions?.hrms ??
+      user.permissions.filter((permission) => permission.startsWith('hrms:')),
+  )
+  if (
+    ['hrms:manage', 'hrms:worker_verify', 'hrms:muster_verify', 'hrms:wage_manage'].some((key) =>
+      permissions.has(key),
+    )
+  ) {
+    return '/hrms/dashboard'
+  }
+  if (permissions.has('hrms:invoice_submit') || permissions.has('hrms:worker_submit')) {
+    return '/hrms/contractor/home'
+  }
+  if (permissions.has('hrms:attendance_record')) return '/hrms/site/home'
+  if (permissions.has('hrms:view')) return '/hrms/dashboard'
+  return '/hrms/me/home'
+}
+
 export function defaultLandingPath(user: SessionUser | null): string {
   if (!user) return '/access-denied'
-  if (
-    user.isSystemRole ||
-    user.roleLabel.toLowerCase() === 'administrator'
-  ) {
+  if (user.isSystemRole || user.roleLabel.toLowerCase() === 'administrator') {
     return '/overview'
   }
 
   const crm = isModuleEnabled(user, 'crm')
   const hrms = isModuleEnabled(user, 'hrms')
-  if (crm && hrms) return '/overview'
-  if (hrms) return '/hrms/dashboard'
+  const hrmsPermissions =
+    user.modulePermissions?.hrms ??
+    user.permissions.filter((permission) => permission.startsWith('hrms:'))
+  if (crm && hrms && hrmsPermissions.every((permission) => permission === 'hrms:view'))
+    return '/overview'
+  if (hrms) return portalFor(user)
   if (crm) return '/crm/dashboard'
   return '/access-denied'
 }

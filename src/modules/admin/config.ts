@@ -225,6 +225,141 @@ export const MODULES: ModuleDef[] = [
         label: 'Manage payroll & performance',
         hint: 'Set salary structures, run monthly payroll and complete appraisals',
       },
+      {
+        id: 'worker_initiate',
+        label: 'Initiate worker registration',
+        hint: 'Start onboarding for a contractor worker',
+      },
+      {
+        id: 'worker_submit',
+        label: 'Submit worker details',
+        hint: 'Register workers and submit their documents',
+      },
+      {
+        id: 'worker_verify',
+        label: 'Verify worker records',
+        hint: 'Approve or return worker onboarding',
+      },
+      {
+        id: 'allocation_manage',
+        label: 'Manage worker allocations',
+        hint: 'Assign workers to work orders and sites',
+      },
+      {
+        id: 'attendance_record',
+        label: 'Record site attendance',
+        hint: 'Record worker shifts within assigned site scope',
+      },
+      {
+        id: 'attendance_bulk',
+        label: 'Bulk-record attendance',
+        hint: 'Record attendance for multiple workers',
+      },
+      {
+        id: 'attendance_audit',
+        label: 'Audit attendance',
+        hint: 'Review attendance records and changes',
+      },
+      {
+        id: 'attendance_view_own',
+        label: 'View own attendance',
+        hint: 'Read personal attendance records only',
+      },
+      {
+        id: 'overtime_approve',
+        label: 'Approve overtime',
+        hint: 'Approve overtime within the assigned limit',
+      },
+      {
+        id: 'overtime_verify',
+        label: 'Verify overtime',
+        hint: 'Review overtime requiring HR approval',
+      },
+      {
+        id: 'correction_initiate',
+        label: 'Initiate attendance corrections',
+        hint: 'Raise correction requests for assigned sites',
+      },
+      {
+        id: 'correction_dispute',
+        label: 'Raise attendance disputes',
+        hint: 'Dispute submitted attendance records',
+      },
+      {
+        id: 'correction_approve',
+        label: 'Approve attendance corrections',
+        hint: 'Approve or reject correction requests',
+      },
+      {
+        id: 'muster_generate',
+        label: 'Generate muster rolls',
+        hint: 'Preview and submit system-calculated muster rolls',
+      },
+      {
+        id: 'muster_view',
+        label: 'View muster rolls',
+        hint: 'Read muster rolls available to your role',
+      },
+      {
+        id: 'muster_verify',
+        label: 'Verify muster rolls',
+        hint: 'Review submitted muster rolls',
+      },
+      {
+        id: 'muster_lock',
+        label: 'Lock muster rolls',
+        hint: 'Lock HR-verified muster rolls',
+      },
+      {
+        id: 'wage_view',
+        label: 'View wages',
+        hint: 'View approved wage amounts',
+      },
+      {
+        id: 'wage_rate_view',
+        label: 'View wage rates',
+        hint: 'View configured wage rates',
+      },
+      {
+        id: 'wage_manage',
+        label: 'Manage wage calculations',
+        hint: 'Configure and review calculated wages',
+      },
+      {
+        id: 'invoice_submit',
+        label: 'Submit contractor invoices',
+        hint: 'Submit invoices for locked, unbilled muster rolls',
+      },
+      {
+        id: 'invoice_verify_manpower',
+        label: 'Verify invoice manpower',
+        hint: 'Verify headcount and days without viewing rates',
+      },
+      {
+        id: 'invoice_verify_records',
+        label: 'Verify invoice records',
+        hint: 'Review invoice records before approval',
+      },
+      {
+        id: 'payment_track',
+        label: 'Track payments',
+        hint: 'View contractor payment progress',
+      },
+      {
+        id: 'payment_coordinate',
+        label: 'Coordinate payments',
+        hint: 'Coordinate approved payments with Finance',
+      },
+      {
+        id: 'sensitive_view',
+        label: 'View sensitive HRMS data',
+        hint: 'View sensitive employee and contractor fields',
+      },
+      {
+        id: 'sensitive_reveal',
+        label: 'Reveal sensitive HRMS data',
+        hint: 'Reveal protected fields with access logging',
+      },
     ],
   },
   {
