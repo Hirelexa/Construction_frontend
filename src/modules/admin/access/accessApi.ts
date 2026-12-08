@@ -172,3 +172,14 @@ export async function updateModuleRole(
 export async function deleteModuleRole(roleId: string): Promise<void> {
   await authedFetch(`/admin/module-roles/${roleId}`, { method: 'DELETE' })
 }
+
+/** The HRMS role whose invitation must name the labour contractor the person acts for. */
+export const CONTRACTOR_ROLE = 'Contractor'
+
+/** The organization's active labour contractors, for a Contractor-role invitation. */
+export async function loadInviteContractors(): Promise<{ id: string; name: string }[]> {
+  const page = await authedFetch<ApiPage<{ id: string; name: string }>>(
+    '/hrms/labour/contractors?limit=100&status=active',
+  )
+  return page.items.map((c) => ({ id: c.id, name: c.name }))
+}

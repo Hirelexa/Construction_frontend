@@ -72,7 +72,8 @@ export async function setUserStatus(user: AdminUser, status: UserStatus): Promis
 /** What an invitation grants: an organization role, or access to one module or one project. */
 export type InviteGrant =
   | { type: 'organization'; roleId: string }
-  | { type: 'module'; module: string; roleId: string }
+  /** `contractorId`: the labour contractor an HRMS Contractor-role invitee acts for. */
+  | { type: 'module'; module: string; roleId: string; contractorId?: string }
   | { type: 'project'; projectId: string; roleId: string }
 
 function invitationBody(email: string, name: string, grant: InviteGrant) {
@@ -84,6 +85,7 @@ function invitationBody(email: string, name: string, grant: InviteGrant) {
       target_type: 'module',
       target_module_id: grant.module,
       module_role_id: grant.roleId,
+      ...(grant.contractorId ? { contractor_id: grant.contractorId } : {}),
     }
   }
   return {

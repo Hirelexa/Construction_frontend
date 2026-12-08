@@ -181,7 +181,7 @@ describe('HRMS shell', () => {
       'Departments',
       'Recruitment',
       'Attendance',
-      'Site assignments demo',
+      'Site assignments',
       'Biometrics',
       'Leave',
       'Shifts & rosters',
@@ -198,6 +198,37 @@ describe('HRMS shell', () => {
     expect(screen.queryByRole('button', { name: 'Project switcher' })).toBeNull()
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull()
     expect(screen.queryByRole('navigation', { name: 'HRMS sections' })).toBeNull()
+  })
+
+  it('lists site assignments from the server, not sample data', async () => {
+    mockApi(
+      routes({
+        '/hrms/site/assignment-options': {
+          body: {
+            people: [{ account_id: 'a1', name: 'Kiran', email: 'kiran@acme.test' }],
+            projects: [{ id: 'pid', name: 'Cedar' }],
+            sites: [],
+          },
+        },
+        '/hrms/site/assignments': {
+          body: [
+            {
+              id: 'sa1',
+              account_id: 'a1',
+              person_name: 'Kiran',
+              person_email: 'kiran@acme.test',
+              project_id: 'pid',
+              project_name: 'Cedar',
+              work_site_id: null,
+              work_site_name: null,
+            },
+          ],
+        },
+      }),
+    )
+    renderAt('/hrms/site-assignments')
+    expect(await screen.findByRole('button', { name: 'Remove Kiran from Cedar' })).toBeVisible()
+    expect(screen.queryByText(/Demo data only/)).toBeNull()
   })
 
   it('scrolls the section bar with arrows when there are more sections than fit', async () => {
@@ -716,6 +747,60 @@ describe('HRMS employees', () => {
       user_id: null,
       invite_module_role_id: 'role-viewer',
     })
+  })
+
+  it('offers every HRMS role when adding an employee, and Administrator only to the admin', async () => {
+    const roles = [
+      { id: 'role-admin', name: 'Administrator' },
+      { id: 'role-contractor', name: 'Contractor' },
+      { id: 'role-employee', name: 'Employee' },
+      { id: 'role-hr', name: 'HR Manager' },
+      { id: 'role-safety', name: 'Safety Officer' }, // a custom role
+      { id: 'role-site', name: 'Site Manager' },
+    ]
+    const offered = async () => {
+      mockApi(list({ '/admin/module-roles?module_id=hrms': { body: roles } }))
+      const view = renderAt('/hrms/employees')
+      await screen.findByLabelText('Open Asha Rao')
+      fireEvent.click(screen.getByRole('button', { name: /Add employee/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Add employee' })
+      const select = await within(dialog).findByLabelText('Role in HRMS')
+      await waitFor(() => expect(within(select).getAllByRole('option').length).toBeGreaterThan(1))
+      const names = within(select)
+        .getAllByRole<HTMLOptionElement>('option')
+        .filter((o) => o.value !== '') // the empty placeholder
+        .map((o) => o.textContent)
+      view.unmount()
+      return names
+    }
+
+    // The HR head: every role but Administrator (the server refuses it to them) and Contractor
+    // (invited from the Contractors page, which names their company).
+    signInWith([...ALL, 'users:invite'])
+    expect(await offered()).toEqual(['Employee', 'HR Manager', 'Safety Officer', 'Site Manager'])
+
+    // The organization's Administrator may give the Administrator role too.
+    startSession(
+      {
+        id: 'u1',
+        name: 'Praveena K',
+        email: 'praveena@example.com',
+        roleLabel: 'Administrator',
+        isSystemRole: true,
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: [...ALL, 'users:invite'],
+      },
+      'test-access-token',
+      900,
+    )
+    expect(await offered()).toEqual([
+      'Administrator',
+      'Employee',
+      'HR Manager',
+      'Safety Officer',
+      'Site Manager',
+    ])
   })
 
   it('shows and updates a linked employee portal role with users:manage', async () => {

@@ -151,7 +151,7 @@ const HRMS_LINKS: readonly ConfigLink[] = [
     title: 'HRMS role configuration path',
     description:
       'Choose which roles can view, manage, recruit, correct attendance and run biometric devices.',
-    to: '/admin/site-configuration?group=hrms',
+    to: '/admin/module-access?module=hrms',
     action: 'Open HRMS roles',
   },
   {
@@ -267,7 +267,7 @@ export default function ModuleConfigPage() {
   const primaryTo = isCrm ? '/crm/dashboard' : '/hrms'
   const rolesTo = isCrm
     ? '/admin/site-configuration?group=crm'
-    : '/admin/site-configuration?group=hrms'
+    : '/admin/module-access?module=hrms'
 
   const projectCount = live.projects?.length
   const activeProjectCount = live.projects?.filter((p) => p.status === 'active').length
