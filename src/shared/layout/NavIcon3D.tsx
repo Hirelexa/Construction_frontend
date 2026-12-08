@@ -367,6 +367,7 @@ const ICONS: Record<string, () => JSX.Element> = {
   'site-corrections': Attendance,
   'site-exceptions': Safety,
   'site-muster-preview': ContractLabour,
+  'site-setup': ContractLabour,
   employees: Employees,
   departments: Departments,
   recruitment: Recruitment,

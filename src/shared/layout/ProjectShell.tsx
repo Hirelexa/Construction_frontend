@@ -56,7 +56,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
     ? hasPermission(session, 'hrms:view')
       ? hrmsItems.filter(allowed)
       : pathname.startsWith('/hrms/site/')
-        ? sitePortalItems
+        ? sitePortalItems.filter(allowed)
         : pathname.startsWith('/hrms/me/')
           ? employeePortalItems
           : [

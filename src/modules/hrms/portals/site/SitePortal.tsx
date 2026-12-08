@@ -5,6 +5,7 @@ import DailyAttendancePage from './DailyAttendancePage'
 import ExceptionsPage from './ExceptionsPage'
 import MusterPreviewPage from './MusterPreviewPage'
 import SiteHome from './SiteHome'
+import SiteSetupPage from './SiteSetupPage'
 
 export default function SitePortal() {
   return (
@@ -17,6 +18,7 @@ export default function SitePortal() {
         <Route path="corrections" element={<CorrectionHistoryPage />} />
         <Route path="exceptions" element={<ExceptionsPage />} />
         <Route path="muster-preview" element={<MusterPreviewPage />} />
+        <Route path="setup" element={<SiteSetupPage />} />
         <Route path="*" element={<Navigate to="home" replace />} />
       </Routes>
     </div>

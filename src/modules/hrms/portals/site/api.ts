@@ -53,6 +53,22 @@ export type SiteAttendanceOptions = {
   activities: { id: string; code: string; name: string; uom: string }[]
 }
 
+export type SiteLocationCreate = {
+  work_site_id: string
+  tower: string | null
+  floor: string | null
+  zone: string | null
+}
+
+export type SiteActivityCreate = {
+  project_id: string
+  code: string
+  name: string
+  wbs_ref: string | null
+  uom: string
+  parent_id: string | null
+}
+
 export type SiteAttendance = {
   id: string
   attendance_code: string
@@ -207,6 +223,12 @@ export const loadSiteAttendanceOptions = (
   if (workSiteId) query.set('work_site_id', workSiteId)
   return authedFetch<SiteAttendanceOptions>(`/hrms/site/attendance-options?${query}`)
 }
+
+export const createSiteLocation = (body: SiteLocationCreate) =>
+  authedFetch<{ id: string }>('/hrms/site/locations', { method: 'POST', body })
+
+export const createSiteActivity = (body: SiteActivityCreate) =>
+  authedFetch<{ id: string }>('/hrms/site/activities', { method: 'POST', body })
 
 export const loadSiteAttendance = (workDate: string, projectId?: string, workSiteId?: string) => {
   const query = new URLSearchParams({ from: workDate, to: workDate, limit: '100' })

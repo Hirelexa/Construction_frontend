@@ -215,6 +215,14 @@ export const sitePortalItems: readonly RailItem[] = [
     match: '/hrms/site/muster-preview',
     icon: HardHat,
   },
+  {
+    id: 'site-setup',
+    label: 'Site setup',
+    to: '/hrms/site/setup',
+    match: '/hrms/site/setup',
+    icon: Building2,
+    permission: 'hrms:allocation_manage',
+  },
 ]
 
 export const employeePortalItems: readonly RailItem[] = [
