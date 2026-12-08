@@ -58,9 +58,11 @@ describe('which modules a person can open', () => {
     const mapped = toSessionUser({
       ...API_USER,
       modules: ['hrms', 'finance', 'crm'],
+      module_role_names: { hrms: 'HR Manager' },
     })
     expect(mapped.organizationId).toBe('o1')
     expect(mapped.modules).toEqual(['crm', 'hrms']) // unknown ids are dropped
+    expect(mapped.moduleRoleLabels?.hrms).toBe('HR Manager')
     expect(toSessionUser(API_USER).modules).toEqual(['crm', 'hrms'])
     expect(toSessionUser({ ...API_USER, modules: null }).modules).toEqual([])
   })
@@ -267,6 +269,26 @@ describe('revoked access', () => {
 })
 
 describe('account menu', () => {
+  it('shows the active HRMS role instead of the organization role on HRMS screens', () => {
+    startSession(
+      user({
+        roleLabel: 'Viewer',
+        isSystemRole: false,
+        moduleRoleLabels: { hrms: 'HR Manager' },
+      }),
+      'access-1',
+      900,
+    )
+    render(
+      <MemoryRouter initialEntries={['/hrms/dashboard']}>
+        <UserMenu variant="bar" />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('HR Manager')).toBeInTheDocument()
+    expect(screen.queryByText('Viewer')).not.toBeInTheDocument()
+  })
+
   it('does not show Control center for administrators', async () => {
     startSession(user(), 'access-1', 900)
     mockApi({ '/auth/organizations': { body: [] } })

@@ -29,6 +29,8 @@ export type SessionUser = {
   modules?: readonly ModuleId[] | null
   /** Permissions held by each active module role, independently of the organization role. */
   modulePermissions?: Record<ModuleId, readonly string[]>
+  /** Display names of the active module roles, independently of the organization role. */
+  moduleRoleLabels?: Partial<Record<ModuleId, string>>
 }
 
 /** The business modules a membership can grant. */
@@ -46,6 +48,8 @@ type ApiUser = {
   modules?: string[] | null
   /** What the person's role in each module lets them do there (`crm`, `hrms`), when reported. */
   module_permissions?: Record<string, string[]> | null
+  /** The person's display role in each active module, when reported. */
+  module_role_names?: Partial<Record<ModuleId, string>> | null
 }
 
 /** What `POST /auth/login` and `POST /auth/refresh` return. */
@@ -111,6 +115,10 @@ export function toSessionUser(user: ApiUser): SessionUser {
     modulePermissions: scoped?.modulePermissions ?? {
       crm: Array.isArray(user.module_permissions?.crm) ? user.module_permissions.crm : [],
       hrms: Array.isArray(user.module_permissions?.hrms) ? user.module_permissions.hrms : [],
+    },
+    moduleRoleLabels: {
+      ...(user.module_role_names?.crm ? { crm: user.module_role_names.crm } : {}),
+      ...(user.module_role_names?.hrms ? { hrms: user.module_role_names.hrms } : {}),
     },
   }
 }
