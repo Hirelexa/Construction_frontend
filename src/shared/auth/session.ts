@@ -42,8 +42,9 @@ type ApiUser = {
   role: { name: string; is_system?: boolean }
   organization: { id?: string; name: string; logo_version?: number | null }
   permissions: string[]
-  /** Active modules and their module-role permissions. Missing data fails closed. */
+  /** Modules this person can open in this organization, when the server reports them. */
   modules?: string[] | null
+  /** What the person's role in each module lets them do there (`crm`, `hrms`), when reported. */
   module_permissions?: Record<string, string[]> | null
 }
 
@@ -66,6 +67,28 @@ function legacyModuleAccess(user: ApiUser): Pick<SessionUser, 'modules' | 'modul
   }
 }
 
+/** The permissions that belong to the organization role, not to any module. */
+const ORGANIZATION_PERMISSIONS: readonly string[] = [
+  'users:invite',
+  'users:manage',
+  'roles:manage',
+  'audit:view',
+]
+
+/**
+ * What the screens may offer. The server checks module pages (CRM, HRMS) against the person's role
+ * in that module, not their organization role, so when it reports module permissions the screens
+ * follow them: the organization-level permissions from the organization role, plus whatever the
+ * module roles grant. A server that does not report them keeps the organization role's list.
+ */
+function effectivePermissions(user: ApiUser): string[] {
+  const byModule = user.module_permissions
+  if (!byModule) return user.permissions
+  const own = user.permissions.filter((p) => ORGANIZATION_PERMISSIONS.includes(p))
+  const scoped = MODULE_IDS.flatMap((id) => byModule[id] ?? [])
+  return [...new Set([...own, ...scoped])]
+}
+
 export function toSessionUser(user: ApiUser): SessionUser {
   const scoped =
     user.modules === undefined && user.module_permissions === undefined
@@ -80,7 +103,7 @@ export function toSessionUser(user: ApiUser): SessionUser {
     organizationId: user.organization.id,
     logoVersion: user.organization.logo_version ?? null,
     projects: 'Projects you are a member of',
-    permissions: user.permissions,
+    permissions: effectivePermissions(user),
     isSystemRole: user.role.is_system === true,
     modules:
       scoped?.modules ??

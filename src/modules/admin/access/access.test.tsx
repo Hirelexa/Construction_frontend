@@ -335,6 +335,7 @@ describe('module access', () => {
     ).toBe(true)
   })
 
+
   it('says the server cannot list members yet instead of failing quietly', async () => {
     api({
       [MODULE_MEMBERS]: {

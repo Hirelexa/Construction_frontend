@@ -147,6 +147,32 @@ describe('which modules a person can open', () => {
   })
 })
 
+describe('permissions follow the module roles', () => {
+  const server = {
+    ...API_USER,
+    permissions: ['users:manage', 'dashboard:view', 'sales:edit', 'hrms:view'],
+    modules: ['crm'],
+    module_permissions: { crm: ['dashboard:view', 'sales:view'] },
+  }
+
+  it('offers what the module roles grant, plus the organization-level permissions', () => {
+    const mapped = toSessionUser(server)
+    expect([...mapped.permissions].sort()).toEqual(['dashboard:view', 'sales:view', 'users:manage'])
+  })
+
+  it('keeps the organization role’s list when the server reports no module permissions', () => {
+    expect(toSessionUser({ ...server, module_permissions: undefined }).permissions).toEqual(
+      server.permissions,
+    )
+  })
+
+  it('has no module permissions at all for a person with no module access', () => {
+    const mapped = toSessionUser({ ...server, modules: [], module_permissions: {} })
+    expect(mapped.permissions).toEqual(['users:manage'])
+    expect(mapped.modules).toEqual([])
+  })
+})
+
 describe('module gate', () => {
   const renderGate = (modules: SessionUser['modules']) => {
     startSession(user({ modules }), 't', 900)
