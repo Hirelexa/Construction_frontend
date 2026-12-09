@@ -22,9 +22,11 @@ function signIn(permissions: string[]) {
       name: 'Ada Admin',
       email: 'ada@acme.test',
       organization: 'Acme Builders',
-      roleLabel: 'Administrator',
+      roleLabel: 'HR Manager',
       projects: 'All projects',
       permissions,
+      modules: ['hrms'],
+      modulePermissions: { crm: [], hrms: permissions },
     },
     'tok',
     600,
@@ -51,7 +53,7 @@ describe('Contract workforce and site attendance', () => {
   })
 
   it('lets HR verify a pending worker', async () => {
-    signIn(['hrms:view', 'hrms:worker_verify'])
+    signIn(['hrms:worker_verify'])
     const { calls } = mockApi({
       '/projects?limit=100&offset=0': { body: PROJECTS },
       '/hrms/workforce/workers?limit=100': {
@@ -81,6 +83,10 @@ describe('Contract workforce and site attendance', () => {
     })
 
     renderAt('/hrms/workforce')
+    expect(await screen.findByRole('link', { name: 'Workers & deployments' })).toHaveAttribute(
+      'href',
+      '/hrms/workforce',
+    )
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument()
     expect(screen.getByText('Pending verification')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add worker' })).not.toBeInTheDocument()

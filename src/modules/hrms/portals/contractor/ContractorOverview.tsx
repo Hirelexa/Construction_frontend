@@ -25,7 +25,7 @@ function attention(s: WorkspaceSummary): Attention[] {
   }
   if (s.pending_workers > 0) {
     items.push({
-      to: 'workers',
+      to: '/hrms/contractor/workers',
       text: `${s.pending_workers} worker${s.pending_workers === 1 ? ' is' : 's are'} waiting for HR verification`,
     })
   }
