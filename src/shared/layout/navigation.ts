@@ -118,11 +118,11 @@ export const hrmsItems: readonly RailItem[] = [
   },
   {
     id: 'site-assignments',
-    label: 'Site assignments demo',
+    label: 'Site assignments',
     to: '/hrms/site-assignments',
     match: '/hrms/site-assignments',
     icon: UserCog,
-    permission: 'hrms:view',
+    permission: 'hrms:manage',
   },
   {
     id: 'biometrics',

@@ -207,8 +207,14 @@ export default function SiteConfigurationPage() {
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved])
   const role = draft.roles.find((r) => r.id === roleId) ?? draft.roles[0]
 
+  // HRMS access comes only from HRMS roles (Module access → HRMS): HRMS switches on an
+  // organization role would grant nothing and the role would never appear in HRMS, so they are
+  // not offered here. Whatever a role already holds is kept as it is.
   const visibleModules = useMemo(
-    () => (group === 'all' ? MODULES : MODULES.filter((m) => m.group === group)),
+    () =>
+      (group === 'all' ? MODULES : MODULES.filter((m) => m.group === group)).filter(
+        (m) => m.group !== 'hrms',
+      ),
     [group],
   )
 
@@ -352,18 +358,20 @@ export default function SiteConfigurationPage() {
             {visibleModules.length === 0 ? (
               <Card className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Text variant="cardTitle">HRMS permissions path is ready</Text>
-                  <Badge tone="info">Configuration path active</Badge>
+                  <Text variant="cardTitle">HRMS roles are set in Module access</Text>
+                  <Badge tone="info">HRMS</Badge>
                 </div>
                 <Text variant="body">
-                  Role scopes for the HRMS areas still to come (leave, shifts &amp; rosters,
-                  timesheets, contract labour, safety &amp; compliance, and payroll) will appear
-                  here once their permissions are enabled.
+                  HRMS has its own roles: the built-in HR Manager, Site Manager, Contractor and
+                  Employee, plus any custom HRMS roles you create. Make and edit them in Module
+                  access → HRMS. Those are the roles HRMS offers when you add an employee or invite
+                  someone. The roles on this page are organization roles and do not give HRMS
+                  access.
                 </Text>
                 <div className="flex flex-wrap gap-2">
-                  <Link to="/hrms">
+                  <Link to="/admin/module-access?module=hrms">
                     <Button size="sm" variant="primary">
-                      Open HRMS workspace
+                      Open HRMS roles
                     </Button>
                   </Link>
                   <Button size="sm" onClick={() => setGroup('crm')}>

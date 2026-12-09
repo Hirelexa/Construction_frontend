@@ -245,7 +245,7 @@ describe('OverviewPage', () => {
     expect(screen.getByRole('link', { name: 'Open HRMS' })).toHaveAttribute('href', '/hrms')
     expect(screen.getByRole('link', { name: 'Open HRMS roles' })).toHaveAttribute(
       'href',
-      '/admin/site-configuration?group=hrms',
+      '/admin/module-access?module=hrms',
     )
   })
 

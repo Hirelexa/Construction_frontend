@@ -93,7 +93,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
     implemented: true,
     configurable: true,
     to: '/hrms',
-    rolesTo: '/admin/site-configuration?group=hrms',
+    rolesTo: '/admin/module-access?module=hrms',
   },
   {
     name: 'Project management',
@@ -161,7 +161,7 @@ export const moduleRoutes: Record<string, string | undefined> = {
 /** Module cards with a real roles & permissions configuration route. */
 export const moduleRoleRoutes: Record<string, string | undefined> = {
   CRM: '/admin/site-configuration?group=crm',
-  HRMS: '/admin/site-configuration?group=hrms',
+  HRMS: '/admin/module-access?module=hrms',
 }
 
 export const CONFIGURABLE_MODULES = new Set(['CRM', 'HRMS'] as const)

@@ -3,11 +3,17 @@ import { Button, FormField, Input, Modal, Segmented, Select } from '@shared/comp
 import type { ModuleId } from '@shared/auth/session'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
 import { siteConfig } from '../config'
-import { loadAccessRoles, type AccessRole, type AccessScope } from './accessApi'
+import {
+  CONTRACTOR_ROLE,
+  loadAccessRoles,
+  loadInviteContractors,
+  type AccessRole,
+  type AccessScope,
+} from './accessApi'
 
 export type InviteTarget =
   | { type: 'organization'; roleId: string }
-  | { type: 'module'; module: ModuleId; roleId: string }
+  | { type: 'module'; module: ModuleId; roleId: string; contractorId?: string }
   | { type: 'project'; projectId: string; roleId: string }
 
 type Kind = InviteTarget['type']
@@ -109,7 +115,29 @@ function InviteForm({
   // Without a pick, the least powerful role the list ends with, as the organization form always did.
   const role = roles.find((r) => r.name === roleName) ?? roles[roles.length - 1]
   const needsProject = kind === 'project' && !chosenProject
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && !!role && !needsProject
+
+  // The HRMS Contractor role acts for one labour contractor: the server refuses the invitation
+  // (and sends no email) unless it names which one.
+  const isContractorRole = kind === 'module' && module === 'hrms' && role?.name === CONTRACTOR_ROLE
+  // undefined while loading, null when the list could not be read.
+  const [contractors, setContractors] = useState<{ id: string; name: string }[] | null>()
+  const [contractorId, setContractorId] = useState('')
+  useEffect(() => {
+    if (!isContractorRole) return
+    let current = true
+    loadInviteContractors().then(
+      (rows) => current && setContractors(rows),
+      () => current && setContractors(null),
+    )
+    return () => {
+      current = false
+    }
+  }, [isContractorRole])
+  const contractor = contractors?.find((c) => c.id === contractorId) ?? contractors?.[0]
+  const needsContractor = isContractorRole && !contractor
+
+  const valid =
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && !!role && !needsProject && !needsContractor
 
   const submit = () => {
     if (!role) return
@@ -117,7 +145,12 @@ function InviteForm({
       kind === 'organization'
         ? { type: 'organization', roleId: role.id }
         : kind === 'module'
-          ? { type: 'module', module, roleId: role.id }
+          ? {
+              type: 'module',
+              module,
+              roleId: role.id,
+              ...(isContractorRole && contractor ? { contractorId: contractor.id } : {}),
+            }
           : { type: 'project', projectId: chosenProject, roleId: role.id }
     onInvite(email, name, target)
     setEmail('')
@@ -184,6 +217,25 @@ function InviteForm({
           onChange={(e) => setRoleName(e.target.value)}
         />
       </FormField>
+      {isContractorRole && contractors && contractors.length > 0 && (
+        <FormField label="Contractor">
+          <Select
+            aria-label="Contractor the person acts for"
+            options={contractors.map((c) => c.name)}
+            value={contractor?.name ?? ''}
+            onChange={(e) =>
+              setContractorId(contractors.find((c) => c.name === e.target.value)?.id ?? '')
+            }
+          />
+        </FormField>
+      )}
+      {isContractorRole && contractors !== undefined && !contractor && (
+        <p role="alert" className="text-caption text-danger">
+          {contractors === null
+            ? 'Could not load the contractors. You need HRMS access to pick one.'
+            : 'Add the contractor in HRMS → Contractors first, then invite their staff.'}
+        </p>
+      )}
       {problem && (
         <p role="alert" className="text-caption text-danger">
           {problem}

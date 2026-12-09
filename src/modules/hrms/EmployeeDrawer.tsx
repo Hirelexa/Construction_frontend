@@ -137,9 +137,13 @@ function EmployeeForm({
     shouldLoadRoles ? loadHrmsRoles() : Promise.resolve([]),
   )
   const roleList = roles.data ?? []
-  // The Administrator role is not the HR Manager's to give, and a contractor's staff are invited
-  // from the Contractors page (which also says which company they act for).
-  const grantable = roleList.filter((r) => r.name !== 'Administrator' && r.name !== 'Contractor')
+  // Every HRMS role, built in or custom, except: the Administrator role, which only the
+  // organization's Administrator may give (the server refuses it to the HR Manager), and the
+  // Contractor role, invited from the Contractors page, which also says which company they act for.
+  const orgAdmin = session?.isSystemRole === true
+  const grantable = roleList.filter(
+    (r) => (orgAdmin || r.name !== 'Administrator') && r.name !== 'Contractor',
+  )
   const ownRole = userId === employee?.user_id
   const currentLinkedRoleId = (ownRole ? employee?.user_role_id : null) ?? ''
   const currentLinkedRoleName =

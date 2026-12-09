@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { UserPlus } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { Button, PageHeader, Tabs, useToast } from '@shared/components'
 import { useCan } from '@shared/auth/useCan'
 import type { ModuleId } from '@shared/auth/session'
@@ -20,7 +21,11 @@ export default function ModuleAccessPage() {
   const canManage = useCan('users:manage')
   const canInvite = useCan('users:invite')
   const canManageRoles = useCan('roles:manage')
-  const [module, setModule] = useState<ModuleId>('crm')
+  // Links such as "HRMS roles" open the page on that module (`?module=hrms`).
+  const [searchParams] = useSearchParams()
+  const [module, setModule] = useState<ModuleId>(
+    MODULES.find((m) => m.id === searchParams.get('module'))?.id ?? 'crm',
+  )
   const [inviting, setInviting] = useState(false)
   const [roles, setRoles] = useState<AccessRole[]>([])
   const [revision, setRevision] = useState(0)
