@@ -109,7 +109,11 @@ describe('Contractor workspace', () => {
     expect(await screen.findByText('Apex Masonry')).toBeInTheDocument()
     expect(screen.getByText(/2 locked muster rolls ready to invoice/)).toBeInTheDocument()
     expect(screen.getByText(/2 worker documents are expired or expiring/)).toBeInTheDocument()
-    expect(screen.getByText(/1 worker is waiting for HR verification/)).toBeInTheDocument()
+    const pendingWorkers = screen.getByText(/1 worker is waiting for HR verification/).closest('li')
+    expect(pendingWorkers).not.toBeNull()
+    expect(
+      within(pendingWorkers as HTMLElement).getByRole('link', { name: 'Open' }),
+    ).toHaveAttribute('href', '/hrms/contractor/workers')
     expect(window.location.pathname).toBe('/hrms/contractor/home')
   })
 
@@ -163,9 +167,7 @@ describe('Contractor workspace', () => {
     expect(within(table).getByText('Tile setter')).toBeInTheDocument()
     expect(within(table).getByText('Semi-skilled')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Register worker' }))
-    await waitFor(() =>
-      expect(sent(calls, '/hrms/contractor/workers', 'POST')).toHaveLength(1),
-    )
+    await waitFor(() => expect(sent(calls, '/hrms/contractor/workers', 'POST')).toHaveLength(1))
     expect(bodyOf(sent(calls, '/hrms/contractor/workers', 'POST')[0])).toMatchObject({
       contractor_id: 'c1',
       full_name: 'Mina Thomas',

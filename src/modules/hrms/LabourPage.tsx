@@ -239,6 +239,12 @@ export default function LabourPage({
                 HRMS overview
               </Button>
             </Link>
+            <Link to="/hrms/workforce">
+              <Button>
+                <HardHat size={15} className="mr-1.5" />
+                Manage workers
+              </Button>
+            </Link>
             {canManage && (
               <>
                 <Button onClick={() => setContractorModal(true)}>
