@@ -1130,17 +1130,32 @@ button.unit-card.unit-card-below::after {
 }
 
 @media print {
-  body:has(.invoice-print-page) * {
-    visibility: hidden !important;
+  /* Remove (not just hide) everything that is not the invoice or one of its ancestors: hidden
+     content still takes up room and printed as extra blank pages. */
+  body:has(.invoice-print-page)
+    *:not(:has(.invoice-print-page)):not(.invoice-print-page):not(.invoice-print-page *) {
+    display: none !important;
   }
-  body:has(.invoice-print-page) .invoice-print-page,
-  body:has(.invoice-print-page) .invoice-print-page * {
-    visibility: visible !important;
+  /* The invoice's ancestors (layout shells, scroll panes, drawers) must not offset, clip or
+     size it: let it flow from the top of the first page. */
+  body:has(.invoice-print-page),
+  body:has(.invoice-print-page) :has(.invoice-print-page) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    background: #ffffff !important;
   }
   body:has(.invoice-print-page) .invoice-print-page {
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
+    position: static !important;
     width: 100% !important;
     max-width: none !important;
     padding: 12mm !important;
