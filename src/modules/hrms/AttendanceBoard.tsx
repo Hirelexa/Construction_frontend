@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   DataTable,
   Drawer,
   EmptyState,
@@ -21,6 +22,7 @@ import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import {
   addManualAttendance,
+  addManualAttendanceBulk,
   correctAttendance,
   loadDaily,
   loadRecords,
@@ -43,6 +45,8 @@ import {
   useRevision,
 } from './helpers'
 
+const MAX_BULK_ATTENDANCE = 200
+
 /** Everyone employed on the day, marked present, working or absent; supervisors can enter or fix. */
 export default function AttendanceBoard() {
   const canEdit = useCan('hrms:attendance')
@@ -51,7 +55,9 @@ export default function AttendanceBoard() {
   const [status, setStatus] = useState<AttendanceStatus | ''>('')
   const [departmentId, setDepartmentId] = useState('')
   const [q, setQ] = useState('')
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Set<string>>(new Set())
   const [entry, setEntry] = useState<DailyRow | 'new' | null>(null)
+  const [bulkOpen, setBulkOpen] = useState(false)
   const departments = useDepartmentOptions()
 
   const board = useAsync(`hrms:daily:${day}:${status}:${departmentId}:${q}:${revision}`, () =>
@@ -59,8 +65,34 @@ export default function AttendanceBoard() {
   )
   const data = board.data
   const summary = data?.summary
+  const unmarkedRows = data?.items.filter((row) => !row.record_id) ?? []
+  const selectedRows = unmarkedRows.filter((row) => selectedEmployeeIds.has(row.employee_id))
+  const allUnmarkedSelected =
+    unmarkedRows.length > 0 && unmarkedRows.every((row) => selectedEmployeeIds.has(row.employee_id))
+
+  const selectionColumn: Column<DailyRow> = {
+    id: 'select',
+    header: 'Select',
+    width: 70,
+    render: (row) => (
+      <Checkbox
+        aria-label={`Select ${row.full_name} for bulk attendance`}
+        checked={selectedEmployeeIds.has(row.employee_id)}
+        disabled={Boolean(row.record_id)}
+        onChange={(event) =>
+          setSelectedEmployeeIds((current) => {
+            const next = new Set(current)
+            if (event.target.checked) next.add(row.employee_id)
+            else next.delete(row.employee_id)
+            return next
+          })
+        }
+      />
+    ),
+  }
 
   const columns: Column<DailyRow>[] = [
+    ...(canEdit ? [selectionColumn] : []),
     {
       id: 'name',
       header: 'Employee',
@@ -105,15 +137,18 @@ export default function AttendanceBoard() {
     {
       id: 'edit',
       header: '',
-      width: 90,
+      width: 150,
       render: (r) =>
         canEdit ? (
           <Button
             size="sm"
-            aria-label={`${r.record_id ? 'Correct' : 'Add entry for'} ${r.full_name}`}
+            aria-label={`${r.record_id ? 'Correct attendance for' : 'Add attendance for'} ${
+              r.full_name
+            }`}
             onClick={() => setEntry(r)}
           >
             {r.record_id ? <Pencil size={14} /> : <Plus size={14} />}
+            <span className="ml-1.5">{r.record_id ? 'Correct' : 'Add attendance'}</span>
           </Button>
         ) : null,
     },
@@ -127,7 +162,11 @@ export default function AttendanceBoard() {
             type="date"
             value={day}
             max={todayIso()}
-            onChange={(e) => e.target.value && setDay(e.target.value)}
+            onChange={(event) => {
+              if (!event.target.value) return
+              setDay(event.target.value)
+              setSelectedEmployeeIds(new Set())
+            }}
           />
         </FormField>
         <div className="w-[200px]">
@@ -135,7 +174,10 @@ export default function AttendanceBoard() {
             <IdSelect
               label="Department"
               value={departmentId}
-              onChange={setDepartmentId}
+              onChange={(id) => {
+                setDepartmentId(id)
+                setSelectedEmployeeIds(new Set())
+              }}
               options={departments}
               empty="All departments"
             />
@@ -146,9 +188,42 @@ export default function AttendanceBoard() {
           placeholder="Search by name or code"
           className="w-full sm:w-[260px]"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onClear={() => setQ('')}
+          onChange={(event) => {
+            setQ(event.target.value)
+            setSelectedEmployeeIds(new Set())
+          }}
+          onClear={() => {
+            setQ('')
+            setSelectedEmployeeIds(new Set())
+          }}
         />
+        {canEdit && unmarkedRows.length > 0 && (
+          <Checkbox
+            label={`Select unmarked (${unmarkedRows.length})`}
+            checked={allUnmarkedSelected}
+            onChange={(event) =>
+              setSelectedEmployeeIds(
+                event.target.checked
+                  ? new Set(unmarkedRows.map((row) => row.employee_id))
+                  : new Set(),
+              )
+            }
+          />
+        )}
+        {canEdit && (
+          <Button
+            disabled={selectedRows.length === 0 || selectedRows.length > MAX_BULK_ATTENDANCE}
+            onClick={() => setBulkOpen(true)}
+          >
+            <ClipboardCheck size={15} className="mr-1.5" />
+            Bulk attendance{selectedRows.length > 0 ? ` (${selectedRows.length})` : ''}
+          </Button>
+        )}
+        {selectedRows.length > MAX_BULK_ATTENDANCE && (
+          <p role="alert" className="text-caption text-danger">
+            Select no more than {MAX_BULK_ATTENDANCE} employees at a time.
+          </p>
+        )}
         {canEdit && (
           <Button className="ml-auto" variant="primary" onClick={() => setEntry('new')}>
             <Plus size={15} className="mr-1.5" />
@@ -186,7 +261,10 @@ export default function AttendanceBoard() {
           { id: 'absent' as const, label: 'Absent' },
         ]}
         value={status}
-        onChange={setStatus}
+        onChange={(nextStatus) => {
+          setStatus(nextStatus)
+          setSelectedEmployeeIds(new Set())
+        }}
       />
 
       {board.error !== undefined && <Problem>{errorMessage(board.error)}</Problem>}
@@ -202,16 +280,148 @@ export default function AttendanceBoard() {
         </Card>
       )}
 
+      {bulkOpen && (
+        <BulkAttendanceDrawer
+          employees={selectedRows}
+          day={day}
+          onClose={() => setBulkOpen(false)}
+          onDone={() => {
+            setSelectedEmployeeIds(new Set())
+            bump()
+          }}
+        />
+      )}
       {entry && (
         <EntryDrawer
           key={entry === 'new' ? 'new' : entry.employee_id}
           row={entry === 'new' ? null : entry}
           day={day}
           onClose={() => setEntry(null)}
-          onDone={bump}
+          onDone={() => {
+            setSelectedEmployeeIds(new Set())
+            bump()
+          }}
         />
       )}
     </div>
+  )
+}
+
+function BulkAttendanceDrawer({
+  employees,
+  day,
+  onClose,
+  onDone,
+}: {
+  employees: DailyRow[]
+  day: string
+  onClose: () => void
+  onDone: () => void
+}) {
+  const toast = useToast()
+  const sites = useAsync('hrms:sites:pick', loadWorkSites)
+  const [siteId, setSiteId] = useState('')
+  const [checkIn, setCheckIn] = useState(`${day}T09:00`)
+  const [checkOut, setCheckOut] = useState('')
+  const [reason, setReason] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string>()
+  const valid =
+    employees.length > 0 &&
+    reason.trim().length >= 3 &&
+    checkIn !== '' &&
+    (checkOut === '' || checkOut >= checkIn)
+  const employeeNames = employees.slice(0, 4).map((employee) => employee.full_name)
+  const otherCount = employees.length - employeeNames.length
+
+  const save = async () => {
+    setSaving(true)
+    setError(undefined)
+    try {
+      await addManualAttendanceBulk({
+        employee_ids: employees.map((employee) => employee.employee_id),
+        ...(siteId ? { work_site_id: siteId } : {}),
+        check_in_at: fromInputTime(checkIn),
+        ...(checkOut ? { check_out_at: fromInputTime(checkOut) } : {}),
+        reason: reason.trim(),
+      })
+      toast(`Attendance added for ${employees.length} employees`)
+      onDone()
+      onClose()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title={`Bulk attendance for ${employees.length} employees`}
+      subtitle="This marks the selected employees present. Existing records are not changed."
+      closeOnBackdrop={!saving}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={!valid || saving} onClick={save}>
+            {saving ? 'Saving…' : `Save for ${employees.length} employees`}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {error && <Problem>{error}</Problem>}
+        {sites.error !== undefined && <Problem>{errorMessage(sites.error)}</Problem>}
+        <div>
+          <p className="text-label font-medium text-foreground-body">Selected employees</p>
+          <p className="text-sm text-foreground-muted">
+            {employeeNames.join(', ')}
+            {otherCount > 0 ? `, and ${otherCount} more` : ''}
+          </p>
+        </div>
+        <FormField label="Site">
+          <IdSelect
+            label="Site"
+            value={siteId}
+            onChange={setSiteId}
+            options={(sites.data ?? []).map((site) => ({
+              id: site.id,
+              label: `${site.name} · ${site.project_name}`,
+            }))}
+            empty="No site"
+          />
+        </FormField>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Check-in" required>
+            <Input
+              type="datetime-local"
+              value={checkIn}
+              onChange={(event) => setCheckIn(event.target.value)}
+            />
+          </FormField>
+          <FormField
+            label="Check-out"
+            error={checkOut !== '' && checkOut < checkIn ? 'Before the check-in' : undefined}
+          >
+            <Input
+              type="datetime-local"
+              value={checkOut}
+              onChange={(event) => setCheckOut(event.target.value)}
+            />
+          </FormField>
+        </div>
+        <FormField label="Reason" required>
+          <Textarea
+            value={reason}
+            maxLength={500}
+            placeholder="Phone unavailable, QR scan missed…"
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </FormField>
+      </div>
+    </Drawer>
   )
 }
 
@@ -310,15 +520,24 @@ function EntryDrawer({
         {existing.error !== undefined && <Problem>{errorMessage(existing.error)}</Problem>}
         {!correcting && (
           <>
-            <FormField label="Employee" required>
-              <IdSelect
-                label="Employee"
-                value={employeeId}
-                onChange={setEmployeeId}
-                options={people}
-                empty="Choose a person"
-              />
-            </FormField>
+            {row ? (
+              <FormField label="Employee" required>
+                <p className="text-sm font-medium">
+                  {row.full_name}
+                  <span className="ml-2 text-foreground-muted">{row.employee_code}</span>
+                </p>
+              </FormField>
+            ) : (
+              <FormField label="Employee" required>
+                <IdSelect
+                  label="Employee"
+                  value={employeeId}
+                  onChange={setEmployeeId}
+                  options={people}
+                  empty="Choose a person"
+                />
+              </FormField>
+            )}
             <FormField label="Site">
               <IdSelect
                 label="Site"

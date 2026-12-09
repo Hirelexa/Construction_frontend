@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useAsync } from '@shared/api/useAsync'
 import { Badge, Card, PageHeader, StatTile, Text } from '@shared/components'
-import { loadContractorProfiles } from './api'
+import { contractorDisplayName, loadContractorProfiles } from './api'
 import { loadWorkspaceSummary, type WorkspaceSummary } from './workspaceApi'
 import { money } from './format'
 import { ErrorState, Loading } from './ui'
@@ -52,7 +52,8 @@ export default function ContractorOverview() {
   if (!summary.data || !profiles.data) return <Loading what="your workspace" />
   const s = summary.data
   const todo = attention(s)
-  const title = profiles.data.length === 1 ? profiles.data[0].name : 'Contractor workspace'
+  const title =
+    profiles.data.length === 1 ? contractorDisplayName(profiles.data[0]) : 'Contractor workspace'
 
   return (
     <div className="flex flex-col gap-4">
@@ -125,7 +126,7 @@ export default function ContractorOverview() {
           {profiles.data.map((profile) => (
             <li key={profile.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <span>
-                {profile.name} · {profile.trade}
+                {contractorDisplayName(profile)} · {profile.trade}
               </span>
               <Badge tone={profile.status === 'active' ? 'success' : 'neutral'}>
                 {profile.status}

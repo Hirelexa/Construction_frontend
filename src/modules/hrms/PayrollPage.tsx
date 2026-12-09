@@ -37,6 +37,7 @@ import {
   type Payslip,
   type SalaryStructure,
 } from './hrmsApi'
+import { loadEmployees, type EmployeeFilter, type EmployeeRow } from './api'
 import OptionField from './OptionField'
 
 type PayrollTab = 'runs' | 'structures' | 'appraisals'
@@ -56,6 +57,19 @@ const APPRAISAL_TONE: Record<AppraisalStatus, BadgeTone> = {
 const currentMonth = () => new Date().toISOString().slice(0, 7)
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
+async function loadAllEmployees(): Promise<EmployeeRow[]> {
+  const filters: EmployeeFilter = { q: '', status: '', department_id: '', worker_kind: '' }
+  const limit = 100
+  const firstPage = await loadEmployees(filters, limit, 0)
+  const remainingPageCount = Math.max(0, Math.ceil(firstPage.total / limit) - 1)
+  const remainingPages = await Promise.all(
+    Array.from({ length: remainingPageCount }, (_, index) =>
+      loadEmployees(filters, limit, (index + 1) * limit),
+    ),
+  )
+  return [...firstPage.items, ...remainingPages.flatMap((page) => page.items)]
+}
+
 export default function PayrollPage({
   projects,
   projectId,
@@ -71,6 +85,7 @@ export default function PayrollPage({
   const [structures, setStructures] = useState<SalaryStructure[]>([])
   const [payRuns, setPayRuns] = useState<PayRun[]>([])
   const [appraisals, setAppraisals] = useState<Appraisal[]>([])
+  const [employees, setEmployees] = useState<EmployeeRow[]>([])
   const [rev, setRev] = useState(0)
   const loadKey = `${canManagePayroll ? 'full' : 'view'}:${rev}`
   const [settledKey, setSettledKey] = useState<string | null>(null)
@@ -85,8 +100,7 @@ export default function PayrollPage({
   const [payMonth, setPayMonth] = useState(currentMonth)
 
   const [salModal, setSalModal] = useState(false)
-  const [eCode, setECode] = useState('')
-  const [eName, setEName] = useState('')
+  const [salaryEmployeeId, setSalaryEmployeeId] = useState('')
   const [eBasic, setEBasic] = useState('30000.00')
   const [eAllow, setEAllow] = useState('5000.00')
   const [eDed, setEDed] = useState('1000.00')
@@ -106,14 +120,18 @@ export default function PayrollPage({
     if (!canView) return
     let cancelled = false
     const jobs = canManagePayroll
-      ? Promise.all([listSalaryStructures(), listPayRuns(), listAppraisals()]).then(
-          ([sRes, rRes, aRes]) => {
+      ? Promise.all([
+          listSalaryStructures(),
+          listPayRuns(),
+          listAppraisals(),
+          loadAllEmployees(),
+        ]).then(([sRes, rRes, aRes, employeeRows]) => {
             if (cancelled) return
             setStructures(sRes.items)
             setPayRuns(rRes.items)
             setAppraisals(aRes.items)
-          },
-        )
+            setEmployees(employeeRows)
+          })
       : listAppraisals().then((aRes) => {
           if (cancelled) return
           setAppraisals(aRes.items)
@@ -152,6 +170,7 @@ export default function PayrollPage({
   const projectNames = new Map(projects.map((p) => [p.id, p.name]))
   const activeStructures = structures.filter((s) => s.status === 'active')
   const openAppraisals = appraisals.filter((a) => a.status !== 'completed')
+  const selectedSalaryEmployee = employees.find((employee) => employee.id === salaryEmployeeId)
 
   const openPayslips = async (run: PayRun) => {
     setSelectedRun(run)
@@ -191,11 +210,16 @@ export default function PayrollPage({
   }
 
   const submitSalary = async () => {
+    if (!selectedSalaryEmployee) {
+      toast('Select an employee before saving the salary structure.')
+      return
+    }
     setBusy(true)
     try {
       await upsertSalaryStructure({
-        employee_code: eCode,
-        employee_name: eName,
+        employee_id: selectedSalaryEmployee.id,
+        employee_code: selectedSalaryEmployee.employee_code,
+        employee_name: selectedSalaryEmployee.full_name,
         basic_pay: eBasic,
         allowances: eAllow || '0',
         deductions: eDed || '0',
@@ -204,8 +228,7 @@ export default function PayrollPage({
       })
       toast('Salary structure saved')
       setSalModal(false)
-      setECode('')
-      setEName('')
+      setSalaryEmployeeId('')
       reload()
     } catch (err) {
       toast(errorMessage(err))
@@ -266,7 +289,7 @@ export default function PayrollPage({
             </Link>
             {canManagePayroll && (
               <>
-                <Button onClick={() => setSalModal(true)}>
+                <Button disabled={loading || error !== null} onClick={() => setSalModal(true)}>
                   <Plus size={15} className="mr-1.5" />
                   Set salary
                 </Button>
@@ -393,7 +416,7 @@ export default function PayrollPage({
           <EmptyState
             icon={<BadgeIndianRupee size={28} />}
             title="No salary structures yet"
-            description="Assign monthly basic, allowances, deductions, and overtime rates by employee code."
+            description="Select an employee and assign monthly basic, allowances, deductions, and overtime rates."
           />
         ) : (
           <Card padded={false}>
@@ -535,7 +558,7 @@ export default function PayrollPage({
             <Button onClick={() => setSalModal(false)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={busy || !eCode.trim() || !eName.trim()}
+              disabled={busy || !selectedSalaryEmployee}
               onClick={() => void submitSalary()}
             >
               Save salary
@@ -544,24 +567,18 @@ export default function PayrollPage({
         }
       >
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Employee code" required>
-              <Input
-                aria-label="Salary employee code"
-                placeholder="e.g. EMP-301"
-                value={eCode}
-                onChange={(e) => setECode(e.target.value)}
-              />
-            </FormField>
-            <FormField label="Employee name" required>
-              <Input
-                aria-label="Salary employee name"
-                placeholder="Full name"
-                value={eName}
-                onChange={(e) => setEName(e.target.value)}
-              />
-            </FormField>
-          </div>
+          <FormField label="Employee" required>
+            <OptionField
+              aria-label="Salary employee"
+              value={salaryEmployeeId}
+              onChange={(event) => setSalaryEmployeeId(event.target.value)}
+              placeholder={employees.length === 0 ? 'No employees available' : 'Select an employee'}
+              options={employees.map((employee) => ({
+                value: employee.id,
+                label: `${employee.employee_code} · ${employee.full_name}`,
+              }))}
+            />
+          </FormField>
           <div className="grid grid-cols-2 gap-3">
             <FormField label="Basic pay (₹)" required>
               <Input

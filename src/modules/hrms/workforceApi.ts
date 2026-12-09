@@ -18,7 +18,8 @@ export type Worker = {
   worker_code: string
   contractor_id: string
   full_name: string
-  trade_id: string
+  trade_id: string | null
+  custom_trade_name?: string | null
   mobile: string | null
   skill_level: string | null
   id_type?: string | null
@@ -208,7 +209,9 @@ export const workerAction = (id: string, action: WorkerAction, reason: string) =
   authedFetch<Worker>(`${WF}/workers/${id}/${action}`, { method: 'POST', body: { reason } })
 export const updateWorker = (
   id: string,
-  body: Partial<Pick<Worker, 'full_name' | 'trade_id' | 'mobile' | 'skill_level'>>,
+  body: Partial<
+    Pick<Worker, 'full_name' | 'trade_id' | 'custom_trade_name' | 'mobile' | 'skill_level'>
+  >,
 ) => authedFetch<Worker>(`${WF}/workers/${id}`, { method: 'PATCH', body })
 export const listWorkerDocuments = (id: string) =>
   authedFetch<WorkerDocument[]>(`${WF}/workers/${id}/documents`)

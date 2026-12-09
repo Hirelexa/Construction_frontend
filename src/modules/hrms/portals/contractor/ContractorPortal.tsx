@@ -6,16 +6,19 @@ import {
   Badge,
   Button,
   Card,
+  DataTable,
   EmptyState,
   FormField,
   Input,
   PageHeader,
   Textarea,
   useToast,
+  type Column,
 } from '@shared/components'
 import { fmtDay, fmtDayYear } from '@shared/utils/format'
 import {
   createContractorDispute,
+  contractorDisplayName,
   loadContractorAttendance,
   loadContractorDisputes,
   loadContractorProfiles,
@@ -23,6 +26,7 @@ import {
   loadContractorWorkers,
   registerContractorWorker,
   updateContractorProfile,
+  type ContractorWorker,
 } from './api'
 import ContractorDocumentsPage from './ContractorDocumentsPage'
 import ContractorInvoicesPage from './ContractorInvoicesPage'
@@ -46,6 +50,45 @@ const links = [
   { to: 'invoices', label: 'Invoices' },
   { to: 'safety', label: 'Safety & contacts' },
   { to: 'profile', label: 'Profile' },
+]
+
+const CUSTOM_TRADE = '__custom_trade__'
+const SKILL_LEVELS = [
+  { value: 'skilled', label: 'Skilled' },
+  { value: 'semi-skilled', label: 'Semi-skilled' },
+  { value: 'unskilled', label: 'Unskilled' },
+]
+
+const skillLevelLabel = (value: string | null) =>
+  SKILL_LEVELS.find((option) => option.value === value)?.label ?? value ?? '—'
+
+const workerColumns: Column<ContractorWorker>[] = [
+  { id: 'name', header: 'Worker', render: (worker) => worker.full_name },
+  { id: 'code', header: 'Worker code', render: (worker) => worker.worker_code },
+  { id: 'trade', header: 'Trade', render: (worker) => worker.trade_name },
+  {
+    id: 'skill',
+    header: 'Skill level',
+    render: (worker) => skillLevelLabel(worker.skill_level),
+  },
+  { id: 'mobile', header: 'Mobile', render: (worker) => worker.mobile ?? '—' },
+  {
+    id: 'status',
+    header: 'Status',
+    render: (worker) => (
+      <Badge
+        tone={
+          worker.status === 'active'
+            ? 'success'
+            : worker.status === 'pending_verification'
+              ? 'warning'
+              : 'neutral'
+        }
+      >
+        {worker.status.replaceAll('_', ' ')}
+      </Badge>
+    ),
+  },
 ]
 
 export default function ContractorPortal() {
@@ -100,11 +143,13 @@ function ContractorWorkers() {
   const [contractorId, setContractorId] = useState('')
   const [fullName, setFullName] = useState('')
   const [tradeId, setTradeId] = useState('')
+  const [customTradeName, setCustomTradeName] = useState('')
   const [skillLevel, setSkillLevel] = useState('skilled')
   const [mobile, setMobile] = useState('')
   const profiles = useAsync('hrms:contractor:profiles', loadContractorProfiles)
   const trades = useAsync('hrms:contractor:trades', loadContractorTrades)
   const activeContractorId = contractorId || profiles.data?.[0]?.id || ''
+  const isCustomTrade = tradeId === CUSTOM_TRADE
   const workers = useAsync(`hrms:contractor:workers:${revision}:${activeContractorId}`, () =>
     loadContractorWorkers(activeContractorId || undefined),
   )
@@ -123,7 +168,8 @@ function ContractorWorkers() {
       await registerContractorWorker({
         contractor_id: activeContractorId,
         full_name: fullName,
-        trade_id: tradeId,
+        trade_id: isCustomTrade ? null : tradeId,
+        custom_trade_name: isCustomTrade ? customTradeName.trim() : null,
         skill_level: skillLevel,
         mobile: mobile || null,
       })
@@ -152,7 +198,7 @@ function ContractorWorkers() {
             >
               {profiles.data.map((profile) => (
                 <option key={profile.id} value={profile.id}>
-                  {profile.name}
+                  {contractorDisplayName(profile)}
                 </option>
               ))}
             </select>
@@ -169,7 +215,10 @@ function ContractorWorkers() {
             <select
               className="input"
               value={tradeId}
-              onChange={(event) => setTradeId(event.target.value)}
+              onChange={(event) => {
+                setTradeId(event.target.value)
+                setCustomTradeName('')
+              }}
               required
             >
               <option value="">Select a trade</option>
@@ -178,15 +227,37 @@ function ContractorWorkers() {
                   {trade.name}
                 </option>
               ))}
+              <option value={CUSTOM_TRADE}>Custom</option>
             </select>
           </FormField>
-          <FormField label="Skill level">
-            <Input
+          {isCustomTrade && (
+            <div className="flex flex-col gap-[6px]">
+              <FormField label="Custom trade" required>
+                <Input
+                  value={customTradeName}
+                  onChange={(event) => setCustomTradeName(event.target.value)}
+                  required
+                  maxLength={100}
+                />
+              </FormField>
+              <p className="text-caption text-foreground-muted">
+                HR will review this trade before it becomes available to select.
+              </p>
+            </div>
+          )}
+          <FormField label="Skill level" required>
+            <select
+              className="input"
               value={skillLevel}
               onChange={(event) => setSkillLevel(event.target.value)}
               required
-              maxLength={30}
-            />
+            >
+              {SKILL_LEVELS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           </FormField>
           <FormField label="Mobile">
             <Input
@@ -195,7 +266,15 @@ function ContractorWorkers() {
               maxLength={20}
             />
           </FormField>
-          <Button type="submit" disabled={busy || !activeContractorId || !tradeId}>
+          <Button
+            type="submit"
+            disabled={
+              busy ||
+              !activeContractorId ||
+              !tradeId ||
+              (isCustomTrade && !customTradeName.trim())
+            }
+          >
             {busy ? 'Submitting…' : 'Register worker'}
           </Button>
         </form>
@@ -204,29 +283,11 @@ function ContractorWorkers() {
         <EmptyState title="No workers registered" />
       ) : (
         <Card padded={false}>
-          <ul className="divide-y divide-line">
-            {workers.data.items.map((worker) => (
-              <li
-                key={worker.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-              >
-                <span>
-                  {worker.full_name} · {worker.trade_name} · {worker.worker_code}
-                </span>
-                <Badge
-                  tone={
-                    worker.status === 'active'
-                      ? 'success'
-                      : worker.status === 'pending_verification'
-                        ? 'warning'
-                        : 'neutral'
-                  }
-                >
-                  {worker.status.replaceAll('_', ' ')}
-                </Badge>
-              </li>
-            ))}
-          </ul>
+          <DataTable
+            columns={workerColumns}
+            rows={workers.data.items}
+            rowKey={(worker) => worker.id}
+          />
         </Card>
       )}
     </div>
@@ -434,7 +495,7 @@ function ContractorProfilePage() {
                 >
                   {profiles.data.map((profile) => (
                     <option key={profile.id} value={profile.id}>
-                      {profile.name}
+                      {contractorDisplayName(profile)}
                     </option>
                   ))}
                 </select>

@@ -231,14 +231,6 @@ export const hrmsItems: readonly RailItem[] = [
     permission: 'hrms:view',
   },
   {
-    id: 'team-access',
-    label: 'Team access',
-    to: '/hrms/access',
-    match: '/hrms/access',
-    icon: UserCog,
-    permission: 'hrms:access_manage',
-  },
-  {
     id: 'payroll',
     label: 'Payroll & performance',
     to: '/hrms/payroll',

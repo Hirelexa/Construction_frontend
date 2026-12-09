@@ -64,6 +64,7 @@ import {
 type Tab = 'workers' | 'orders' | 'allocations' | 'replacements'
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
+const CUSTOM_TRADE = '__custom_trade__'
 
 const WORKER_TONE: Record<WorkerStatus, BadgeTone> = {
   pending_verification: 'warning',
@@ -177,6 +178,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const [editWorker, setEditWorker] = useState<Worker | null>(null)
   const [eName, setEName] = useState('')
   const [eTrade, setETrade] = useState('')
+  const [eCustomTrade, setECustomTrade] = useState('')
   const [eMobile, setEMobile] = useState('')
   const [eSkill, setESkill] = useState('')
 
@@ -238,7 +240,23 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const workerColumns: Column<Worker>[] = [
     { id: 'code', header: 'Code', width: 110, render: (w) => w.worker_code },
     { id: 'name', header: 'Worker', render: (w) => w.full_name },
-    { id: 'trade', header: 'Trade', render: (w) => tradeName.get(w.trade_id) ?? '—' },
+    {
+      id: 'trade',
+      header: 'Trade',
+      render: (w) =>
+        w.custom_trade_name ? (
+          <div>
+            <span>{w.custom_trade_name}</span>
+            {w.status === 'pending_verification' && (
+              <span className="block text-caption text-foreground-muted">
+                Custom trade · HR review required
+              </span>
+            )}
+          </div>
+        ) : (
+          tradeName.get(w.trade_id ?? '') ?? '—'
+        ),
+    },
     {
       id: 'contractor',
       header: 'Contractor',
@@ -289,7 +307,8 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
               onClick={() => {
                 setProblem(null)
                 setEName(w.full_name)
-                setETrade(w.trade_id)
+                setETrade(w.custom_trade_name ? CUSTOM_TRADE : (w.trade_id ?? ''))
+                setECustomTrade(w.custom_trade_name ?? '')
                 setEMobile(w.mobile ?? '')
                 setESkill(w.skill_level ?? '')
                 setEditWorker(w)
@@ -321,7 +340,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
                 disabled={busy}
                 onClick={() => void run(() => verifyWorker(w.id), 'Worker verified')}
               >
-                Verify
+                {w.custom_trade_name ? 'Approve & add trade' : 'Verify'}
               </Button>
               <Button
                 size="sm"
@@ -1071,13 +1090,20 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
             <Button onClick={() => setEditWorker(null)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={busy || !eName.trim() || !eTrade}
+              disabled={
+                busy ||
+                !eName.trim() ||
+                !eTrade ||
+                (eTrade === CUSTOM_TRADE && !eCustomTrade.trim())
+              }
               onClick={() =>
                 void run(
                   () =>
                     updateWorker(editWorker?.id ?? '', {
                       full_name: eName.trim(),
-                      trade_id: eTrade,
+                      ...(eTrade === CUSTOM_TRADE
+                        ? { trade_id: null, custom_trade_name: eCustomTrade.trim() }
+                        : { trade_id: eTrade, custom_trade_name: null }),
                       mobile: eMobile.trim() || null,
                       skill_level: eSkill.trim() || null,
                     }),
@@ -1105,9 +1131,22 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
               aria-label="Edit worker trade"
               value={eTrade}
               onChange={(e) => setETrade(e.target.value)}
-              options={tradeRows.map((t) => ({ value: t.id, label: t.name }))}
+              options={[
+                ...tradeRows.map((t) => ({ value: t.id, label: t.name })),
+                { value: CUSTOM_TRADE, label: 'Custom' },
+              ]}
             />
           </FormField>
+          {eTrade === CUSTOM_TRADE && (
+            <FormField label="Custom trade" required>
+              <Input
+                aria-label="Edit custom trade"
+                value={eCustomTrade}
+                onChange={(e) => setECustomTrade(e.target.value)}
+                maxLength={100}
+              />
+            </FormField>
+          )}
           <FormField label="Mobile">
             <Input
               aria-label="Edit worker mobile"

@@ -467,6 +467,9 @@ describe('HRMS operations UI', () => {
     signIn(['hrms:view', 'hrms:payroll'])
     mockApi({
       '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/employees?limit=100&offset=0': {
+        body: { items: [], total: 0, limit: 100, offset: 0, counts: {} },
+      },
       '/hrms/summary': {
         body: {
           contractors: 0,
@@ -568,6 +571,95 @@ describe('HRMS operations UI', () => {
     renderHrms('/hrms/payroll')
     expect(await screen.findByText('Vikram Singh')).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /Pay runs/ })).not.toBeInTheDocument()
+  })
+
+  it('sets a salary structure for the employee selected from the directory', async () => {
+    signIn(['hrms:view', 'hrms:payroll'])
+    const employees = {
+      items: [
+        {
+          id: 'e1',
+          employee_code: 'EMP-0001',
+          full_name: 'Asha Rao',
+          status: 'active',
+        },
+        {
+          id: 'e2',
+          employee_code: 'EMP-0002',
+          full_name: 'Ravi Kumar',
+          status: 'on_notice',
+        },
+      ],
+      total: 2,
+      limit: 100,
+      offset: 0,
+      counts: { active: 1, on_notice: 1, exited: 0 },
+    }
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/employees?limit=100&offset=0': { body: employees },
+      '/hrms/summary': {
+        body: {
+          contractors: 0,
+          active_deployments: 0,
+          muster_headcount_today: 0,
+          active_permits: 0,
+          toolbox_talks: 0,
+          open_incidents: 0,
+          scheduled_rosters: 0,
+          pending_leave_requests: 0,
+          pending_timesheets: 0,
+          pay_runs: 0,
+          open_appraisals: 0,
+        },
+      },
+      '/hrms/payroll/structures?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+      '/hrms/payroll/runs?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+      '/hrms/performance/appraisals?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+      '/hrms/payroll/structures': {
+        status: 201,
+        body: {
+          id: 'salary-1',
+          employee_id: 'e2',
+          employee_code: 'EMP-0002',
+          employee_name: 'Ravi Kumar',
+          basic_pay: '42000.00',
+          allowances: '5000.00',
+          deductions: '1000.00',
+          overtime_hourly_rate: '200.00',
+          effective_from: '2026-12-09',
+          status: 'active',
+          created_at: '2026-12-09T08:00:00Z',
+        },
+      },
+    })
+
+    renderHrms('/hrms/payroll')
+    expect(await screen.findByText('No pay runs computed yet')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set salary' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Set employee salary structure' })
+    const employee = within(dialog).getByLabelText('Salary employee')
+    expect(within(employee).getByRole('option', { name: 'EMP-0001 · Asha Rao' })).toBeInTheDocument()
+    expect(within(employee).getByRole('option', { name: 'EMP-0002 · Ravi Kumar' })).toBeInTheDocument()
+    fireEvent.change(employee, { target: { value: 'e2' } })
+    fireEvent.change(within(dialog).getByLabelText('Basic pay'), {
+      target: { value: '42000.00' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save salary' }))
+
+    await waitFor(() => expect(sent(calls, '/hrms/payroll/structures', 'POST')).toHaveLength(1))
+    expect(bodyOf(sent(calls, '/hrms/payroll/structures', 'POST')[0])).toMatchObject({
+      employee_id: 'e2',
+      employee_code: 'EMP-0002',
+      employee_name: 'Ravi Kumar',
+      basic_pay: '42000.00',
+    })
   })
 
   it('records and reconciles biometric sync batches on Biometrics', async () => {

@@ -41,6 +41,19 @@ export const PORTAL_LANDING: Record<Portal, string> = {
 
 export const hrmsLandingFor = (user: SessionUser | null): string => PORTAL_LANDING[portalFor(user)]
 
+const PORTAL_ROOTS: Partial<Record<Portal, string>> = {
+  contractor: '/hrms/contractor',
+  site: '/hrms/site',
+  employee: '/hrms/me',
+}
+
+export function restrictedPortalRedirect(user: SessionUser | null, pathname: string): string | null {
+  const root = PORTAL_ROOTS[portalFor(user)]
+  if (!root || pathname === '/hrms/scan' || pathname.startsWith('/hrms/scan/')) return null
+  if (pathname === root || pathname.startsWith(`${root}/`)) return null
+  return hrmsLandingFor(user)
+}
+
 /**
  * The top-bar sections each portal shows, by the id each section has in `hrmsItems`. A role sees
  * only what its job needs, even where a broad permission such as "View HRMS" would open more.
