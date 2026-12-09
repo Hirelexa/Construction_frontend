@@ -130,7 +130,9 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             )}
           </div>
 
-          {inHrms ? (
+          {inHrms && (portal === 'site' || portal === 'employee') ? (
+            <div aria-hidden="true" />
+          ) : inHrms ? (
             <HrmsNav items={rail} pathname={pathname} />
           ) : inCrm ? (
             /* Its own row under the bar at every width, so no item ever hides behind the project

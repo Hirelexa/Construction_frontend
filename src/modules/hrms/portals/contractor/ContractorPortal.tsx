@@ -51,18 +51,27 @@ const links = [
 export default function ContractorPortal() {
   return (
     <div className="flex flex-col gap-4">
-      <nav aria-label="Contractor portal" className="flex flex-wrap gap-2">
-        {links.map((item) => (
-          <NavLink
-            key={item.to}
-            to={`/hrms/contractor/${item.to}`}
-            className={({ isActive }) =>
-              `rounded-control px-3 py-2 text-caption ${isActive ? 'bg-brand text-white' : 'bg-surface text-foreground-body'}`
-            }
-          >
-            {item.label}
-          </NavLink>
-        ))}
+      <nav
+        aria-label="Contractor portal"
+        className="no-scroll -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0"
+      >
+        <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+          {links.map((item) => (
+            <NavLink
+              key={item.to}
+              to={`/hrms/contractor/${item.to}`}
+              className={({ isActive }) =>
+                `flex min-h-10 shrink-0 items-center rounded-full border px-3 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                  isActive
+                    ? 'border-brand bg-brand text-white shadow-sm'
+                    : 'border-line bg-surface text-foreground-body hover:border-brand/40 hover:text-foreground-ink'
+                }`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
       </nav>
       <Routes>
         <Route index element={<ContractorOverview />} />
@@ -135,20 +144,60 @@ function ContractorWorkers() {
       <Card>
         <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
           <FormField label="Contractor">
-            <select className="input" value={activeContractorId} onChange={(event) => setContractorId(event.target.value)} required>
-              {profiles.data.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+            <select
+              className="input"
+              value={activeContractorId}
+              onChange={(event) => setContractorId(event.target.value)}
+              required
+            >
+              {profiles.data.map((profile) => (
+                <option key={profile.id} value={profile.id}>
+                  {profile.name}
+                </option>
+              ))}
             </select>
           </FormField>
-          <FormField label="Worker name"><Input value={fullName} onChange={(event) => setFullName(event.target.value)} required maxLength={150} /></FormField>
+          <FormField label="Worker name">
+            <Input
+              value={fullName}
+              onChange={(event) => setFullName(event.target.value)}
+              required
+              maxLength={150}
+            />
+          </FormField>
           <FormField label="Trade">
-            <select className="input" value={tradeId} onChange={(event) => setTradeId(event.target.value)} required>
+            <select
+              className="input"
+              value={tradeId}
+              onChange={(event) => setTradeId(event.target.value)}
+              required
+            >
               <option value="">Select a trade</option>
-              {trades.data.map((trade) => <option key={trade.id} value={trade.id}>{trade.name}</option>)}
+              {trades.data.map((trade) => (
+                <option key={trade.id} value={trade.id}>
+                  {trade.name}
+                </option>
+              ))}
             </select>
           </FormField>
-          <FormField label="Skill level"><Input value={skillLevel} onChange={(event) => setSkillLevel(event.target.value)} required maxLength={30} /></FormField>
-          <FormField label="Mobile"><Input value={mobile} onChange={(event) => setMobile(event.target.value)} maxLength={20} /></FormField>
-          <Button type="submit" disabled={busy || !activeContractorId || !tradeId}>{busy ? 'Submitting…' : 'Register worker'}</Button>
+          <FormField label="Skill level">
+            <Input
+              value={skillLevel}
+              onChange={(event) => setSkillLevel(event.target.value)}
+              required
+              maxLength={30}
+            />
+          </FormField>
+          <FormField label="Mobile">
+            <Input
+              value={mobile}
+              onChange={(event) => setMobile(event.target.value)}
+              maxLength={20}
+            />
+          </FormField>
+          <Button type="submit" disabled={busy || !activeContractorId || !tradeId}>
+            {busy ? 'Submitting…' : 'Register worker'}
+          </Button>
         </form>
       </Card>
       {workers.data.items.length === 0 ? (
@@ -157,9 +206,22 @@ function ContractorWorkers() {
         <Card padded={false}>
           <ul className="divide-y divide-line">
             {workers.data.items.map((worker) => (
-              <li key={worker.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <span>{worker.full_name} · {worker.trade_name} · {worker.worker_code}</span>
-                <Badge tone={worker.status === 'active' ? 'success' : worker.status === 'pending_verification' ? 'warning' : 'neutral'}>
+              <li
+                key={worker.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              >
+                <span>
+                  {worker.full_name} · {worker.trade_name} · {worker.worker_code}
+                </span>
+                <Badge
+                  tone={
+                    worker.status === 'active'
+                      ? 'success'
+                      : worker.status === 'pending_verification'
+                        ? 'warning'
+                        : 'neutral'
+                  }
+                >
                   {worker.status.replaceAll('_', ' ')}
                 </Badge>
               </li>
@@ -177,17 +239,31 @@ function ContractorAttendancePage() {
   if (!result.data) return <p className="text-body text-foreground-muted">Loading attendance…</p>
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="Contractor workforce" title="Submitted attendance" subtitle="Read-only records for your linked contractor(s)." />
+      <PageHeader
+        eyebrow="Contractor workforce"
+        title="Submitted attendance"
+        subtitle="Read-only records for your linked contractor(s)."
+      />
       {result.data.items.length === 0 ? (
         <EmptyState title="No submitted attendance" />
       ) : (
         <Card padded={false}>
           <ul className="divide-y divide-line">
             {result.data.items.map((record) => (
-              <li key={record.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <span>{fmtDayYear(record.work_date)} · {record.attendance_code}</span>
-                <span>{record.status} · {record.regular_hours} regular / {record.overtime_hours} OT hours</span>
-                <Badge tone={record.state === 'locked' ? 'success' : 'info'}>{record.state.replaceAll('_', ' ')}</Badge>
+              <li
+                key={record.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              >
+                <span>
+                  {fmtDayYear(record.work_date)} · {record.attendance_code}
+                </span>
+                <span>
+                  {record.status} · {record.regular_hours} regular / {record.overtime_hours} OT
+                  hours
+                </span>
+                <Badge tone={record.state === 'locked' ? 'success' : 'info'}>
+                  {record.state.replaceAll('_', ' ')}
+                </Badge>
               </li>
             ))}
           </ul>
@@ -237,17 +313,42 @@ function ContractorDisputes() {
       <Card>
         <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
           <FormField label="Attendance record">
-            <select className="input" value={attendanceId} onChange={(event) => setAttendanceId(event.target.value)} required>
+            <select
+              className="input"
+              value={attendanceId}
+              onChange={(event) => setAttendanceId(event.target.value)}
+              required
+            >
               <option value="">Select a submitted record</option>
               {attendanceId && !attendance.data.items.some((r) => r.id === attendanceId) && (
                 <option value={attendanceId}>Day chosen from the muster roll</option>
               )}
-              {attendance.data.items.map((record) => <option key={record.id} value={record.id}>{fmtDay(record.work_date)} · {record.attendance_code}</option>)}
+              {attendance.data.items.map((record) => (
+                <option key={record.id} value={record.id}>
+                  {fmtDay(record.work_date)} · {record.attendance_code}
+                </option>
+              ))}
             </select>
           </FormField>
-          <FormField label="Correct check-in time"><Input type="datetime-local" value={timestamp} onChange={(event) => setTimestamp(event.target.value)} required /></FormField>
-          <FormField label="Reason"><Textarea value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={500} /></FormField>
-          <Button type="submit" disabled={busy || !attendanceId}>{busy ? 'Submitting…' : 'Raise dispute'}</Button>
+          <FormField label="Correct check-in time">
+            <Input
+              type="datetime-local"
+              value={timestamp}
+              onChange={(event) => setTimestamp(event.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="Reason">
+            <Textarea
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              required
+              maxLength={500}
+            />
+          </FormField>
+          <Button type="submit" disabled={busy || !attendanceId}>
+            {busy ? 'Submitting…' : 'Raise dispute'}
+          </Button>
         </form>
       </Card>
       <Card padded={false}>
@@ -255,10 +356,22 @@ function ContractorDisputes() {
           {disputes.data.items.map((item) => (
             <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
               <span>{item.reason}</span>
-              <Badge tone={item.status === 'approved' ? 'success' : item.status === 'pending' ? 'warning' : 'neutral'}>{item.status}</Badge>
+              <Badge
+                tone={
+                  item.status === 'approved'
+                    ? 'success'
+                    : item.status === 'pending'
+                      ? 'warning'
+                      : 'neutral'
+                }
+              >
+                {item.status}
+              </Badge>
             </li>
           ))}
-          {disputes.data.items.length === 0 && <li className="px-4 py-6 text-foreground-muted">No disputes submitted.</li>}
+          {disputes.data.items.length === 0 && (
+            <li className="px-4 py-6 text-foreground-muted">No disputes submitted.</li>
+          )}
         </ul>
       </Card>
     </div>
@@ -278,17 +391,20 @@ function ContractorProfilePage() {
   const [busy, setBusy] = useState(false)
   if (profiles.error !== undefined) return <ErrorState error={profiles.error} />
   if (!profiles.data) return <p className="text-body text-foreground-muted">Loading profile…</p>
-  const profile =
-    profiles.data.find((item) => item.id === selectedContractorId) ?? profiles.data[0]
+  const profile = profiles.data.find((item) => item.id === selectedContractorId) ?? profiles.data[0]
   const contractorId = profile?.id ?? ''
   const contactPerson =
-    edited?.id === contractorId ? edited.contactPerson : profile?.contact_person ?? ''
-  const phone = edited?.id === contractorId ? edited.phone : profile?.phone ?? ''
+    edited?.id === contractorId ? edited.contactPerson : (profile?.contact_person ?? '')
+  const phone = edited?.id === contractorId ? edited.phone : (profile?.phone ?? '')
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setBusy(true)
     try {
-      await updateContractorProfile({ contractor_id: contractorId, contact_person: contactPerson, phone })
+      await updateContractorProfile({
+        contractor_id: contractorId,
+        contact_person: contactPerson,
+        phone,
+      })
       setEdited(null)
       setRevision((value) => value + 1)
       toast('Contact profile saved.')
@@ -316,13 +432,35 @@ function ContractorProfilePage() {
                     setEdited(null)
                   }}
                 >
-                  {profiles.data.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+                  {profiles.data.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.name}
+                    </option>
+                  ))}
                 </select>
               </FormField>
             )}
-            <FormField label="Contact person"><Input value={contactPerson} onChange={(event) => setEdited({ id: contractorId, contactPerson: event.target.value, phone })} maxLength={120} /></FormField>
-            <FormField label="Phone"><Input value={phone} onChange={(event) => setEdited({ id: contractorId, contactPerson, phone: event.target.value })} maxLength={20} /></FormField>
-            <Button type="submit" disabled={busy || !contractorId}>{busy ? 'Saving…' : 'Save contact details'}</Button>
+            <FormField label="Contact person">
+              <Input
+                value={contactPerson}
+                onChange={(event) =>
+                  setEdited({ id: contractorId, contactPerson: event.target.value, phone })
+                }
+                maxLength={120}
+              />
+            </FormField>
+            <FormField label="Phone">
+              <Input
+                value={phone}
+                onChange={(event) =>
+                  setEdited({ id: contractorId, contactPerson, phone: event.target.value })
+                }
+                maxLength={20}
+              />
+            </FormField>
+            <Button type="submit" disabled={busy || !contractorId}>
+              {busy ? 'Saving…' : 'Save contact details'}
+            </Button>
           </form>
         </Card>
       )}

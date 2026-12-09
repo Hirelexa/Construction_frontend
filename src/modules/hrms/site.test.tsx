@@ -100,6 +100,7 @@ describe('Site Manager portal', () => {
     })
     renderAt('/hrms')
 
+    expect(screen.queryByRole('navigation', { name: 'HRMS navigation' })).not.toBeInTheDocument()
     expect(await screen.findByText('Deployed workers')).toBeInTheDocument()
     expect(screen.getByText('Not yet marked')).toBeInTheDocument()
     expect(await screen.findByText('Cedar')).toBeInTheDocument()
