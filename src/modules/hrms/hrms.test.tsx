@@ -141,7 +141,7 @@ const tile = (group: HTMLElement, label: string) =>
   within(group).getByText(label).nextElementSibling
 
 describe('HRMS shell', () => {
-  it('hides the redundant portal badge for the employee portal', async () => {
+  it('supports employee quick actions and a return link to the portal home', async () => {
     startSession(
       {
         id: 'employee',
@@ -178,14 +178,77 @@ describe('HRMS shell', () => {
             emergency_contact_phone: null,
           },
         },
-        '/hrms/me/leave': { body: { policies: [], requests: [] } },
+        '/hrms/me/leave': {
+          body: {
+            policies: [
+              {
+                id: 'leave-casual',
+                name: 'Casual Leave',
+                code: 'CL',
+                annual_quota_days: '12',
+                is_paid: true,
+              },
+            ],
+            requests: [],
+          },
+        },
         '/hrms/me/payslips': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/hrms/me/attendance': {
+          body: {
+            employee_id: 'employee',
+            employee_name: 'Esha Nair',
+            open_record: null,
+            recent: [],
+          },
+        },
       }),
     )
     renderAt('/hrms/me/home')
 
     expect(screen.queryByRole('navigation', { name: 'HRMS navigation' })).not.toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Welcome, Esha Nair' })).toBeInTheDocument()
+
+    const actions = [
+      { label: /View profile/, heading: 'My profile' },
+      { label: /My attendance/, heading: 'My attendance' },
+      { label: /Request leave/, heading: 'Leave self-service' },
+      { label: /View payslips/, heading: 'Payslips' },
+    ]
+
+    for (const action of actions) {
+      fireEvent.click(screen.getByRole('link', { name: action.label }))
+      expect(await screen.findByRole('heading', { name: action.heading })).toBeInTheDocument()
+      if (action.heading === 'Leave self-service') {
+        expect(screen.getByRole('option', { name: 'Casual Leave' })).toBeInTheDocument()
+      }
+      fireEvent.click(screen.getByRole('link', { name: 'Back to home' }))
+      expect(await screen.findByRole('heading', { name: 'Welcome, Esha Nair' })).toBeInTheDocument()
+    }
+  })
+
+  it('explains when no active leave types are configured', async () => {
+    startSession(
+      {
+        id: 'employee',
+        name: 'Esha Nair',
+        email: 'employee@example.com',
+        roleLabel: 'Member',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: [],
+        modules: ['hrms'],
+        modulePermissions: { crm: [], hrms: ['hrms:attendance_view_own'] },
+      },
+      'test-access-token',
+      900,
+    )
+    mockApi(routes({ '/hrms/me/leave': { body: { policies: [], requests: [] } } }))
+    renderAt('/hrms/me/leave')
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'No active leave types are configured.',
+    )
+    expect(screen.getByRole('combobox', { name: 'Leave type' })).toBeDisabled()
   })
 
   it('opens on the dashboard, as CRM does', async () => {
