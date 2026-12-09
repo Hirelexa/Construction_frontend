@@ -62,7 +62,14 @@ const SUMMARY = {
   open_disputes: 0,
 }
 const PROFILE = [
-  { id: 'c1', name: 'Apex Masonry', trade: 'Masonry', contact_person: null, phone: null, status: 'active' },
+  {
+    id: 'c1',
+    name: 'Apex Masonry',
+    trade: 'Masonry',
+    contact_person: null,
+    phone: null,
+    status: 'active',
+  },
 ]
 
 const billable = (id: string, date: string, wage: string, order = 'o1', orderNo = 'WO-001') => ({
@@ -98,6 +105,7 @@ describe('Contractor workspace', () => {
     })
     renderAt('/hrms')
 
+    expect(screen.queryByRole('navigation', { name: 'HRMS navigation' })).not.toBeInTheDocument()
     expect(await screen.findByText('Apex Masonry')).toBeInTheDocument()
     expect(screen.getByText(/2 locked muster rolls ready to invoice/)).toBeInTheDocument()
     expect(screen.getByText(/2 worker documents are expired or expiring/)).toBeInTheDocument()
@@ -203,7 +211,12 @@ describe('Replacement requests in the HR workforce page', () => {
   })
 
   it('lets HR approve a request', async () => {
-    signInAs('HR Manager', ['hrms:view', 'hrms:manage', 'hrms:worker_verify', 'hrms:allocation_manage'])
+    signInAs('HR Manager', [
+      'hrms:view',
+      'hrms:manage',
+      'hrms:worker_verify',
+      'hrms:allocation_manage',
+    ])
     const { calls } = mockApi(
       routes({
         '/hrms/workforce/replacements/r1/decision': { body: { ...REQUEST, status: 'approved' } },
@@ -223,7 +236,12 @@ describe('Replacement requests in the HR workforce page', () => {
   })
 
   it('asks HR for a reason before rejecting, and shows a site manager the list read-only', async () => {
-    signInAs('HR Manager', ['hrms:view', 'hrms:manage', 'hrms:worker_verify', 'hrms:allocation_manage'])
+    signInAs('HR Manager', [
+      'hrms:view',
+      'hrms:manage',
+      'hrms:worker_verify',
+      'hrms:allocation_manage',
+    ])
     const { calls } = mockApi(
       routes({
         '/hrms/workforce/replacements/r1/decision': { body: { ...REQUEST, status: 'rejected' } },
@@ -239,7 +257,9 @@ describe('Replacement requests in the HR workforce page', () => {
       expect(sent(calls, '/hrms/workforce/replacements/r1/decision', 'POST')).toHaveLength(1),
     )
     expect(
-      JSON.parse(String(sent(calls, '/hrms/workforce/replacements/r1/decision', 'POST')[0].init.body)),
+      JSON.parse(
+        String(sent(calls, '/hrms/workforce/replacements/r1/decision', 'POST')[0].init.body),
+      ),
     ).toEqual({ approve: false, note: 'Replacement is not ready' })
   })
 

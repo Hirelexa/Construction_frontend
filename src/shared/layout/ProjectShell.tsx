@@ -130,7 +130,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             )}
           </div>
 
-          {inHrms && (portal === 'site' || portal === 'employee') ? (
+          {inHrms && (portal === 'site' || portal === 'employee' || portal === 'contractor') ? (
             <div aria-hidden="true" />
           ) : inHrms ? (
             <HrmsNav items={rail} pathname={pathname} />
