@@ -141,6 +141,53 @@ const tile = (group: HTMLElement, label: string) =>
   within(group).getByText(label).nextElementSibling
 
 describe('HRMS shell', () => {
+  it('hides the redundant portal badge for the employee portal', async () => {
+    startSession(
+      {
+        id: 'employee',
+        name: 'Esha Nair',
+        email: 'employee@example.com',
+        roleLabel: 'Member',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: [],
+        modules: ['hrms'],
+        modulePermissions: { crm: [], hrms: ['hrms:attendance_view_own'] },
+      },
+      'test-access-token',
+      900,
+    )
+    mockApi(
+      routes({
+        '/hrms/me/profile': {
+          body: {
+            id: 'employee',
+            employee_code: 'EMP-0001',
+            full_name: 'Esha Nair',
+            email: 'employee@example.com',
+            phone: null,
+            designation: null,
+            department_id: null,
+            employment_type: 'full_time',
+            worker_kind: 'office',
+            status: 'active',
+            joined_on: '2026-01-05',
+            exited_on: null,
+            address: null,
+            emergency_contact_name: null,
+            emergency_contact_phone: null,
+          },
+        },
+        '/hrms/me/leave': { body: { policies: [], requests: [] } },
+        '/hrms/me/payslips': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+      }),
+    )
+    renderAt('/hrms/me/home')
+
+    expect(screen.queryByRole('navigation', { name: 'HRMS navigation' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Welcome, Esha Nair' })).toBeInTheDocument()
+  })
+
   it('opens on the dashboard, as CRM does', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms')

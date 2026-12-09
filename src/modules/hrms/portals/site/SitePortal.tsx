@@ -29,18 +29,27 @@ const links = [
 export default function SitePortal({ projects }: { projects: readonly ProjectDetail[] }) {
   return (
     <div className="flex flex-col gap-4">
-      <nav aria-label="Site manager portal" className="flex flex-wrap gap-2">
-        {links.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            className={({ isActive }) =>
-              `rounded-control px-3 py-2 text-caption ${isActive ? 'bg-brand text-white' : 'bg-surface text-foreground-body'}`
-            }
-          >
-            {item.label}
-          </NavLink>
-        ))}
+      <nav
+        aria-label="Site manager portal"
+        className="no-scroll -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0"
+      >
+        <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+          {links.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                `flex min-h-10 shrink-0 items-center rounded-full border px-3 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                  isActive
+                    ? 'border-brand bg-brand text-white shadow-sm'
+                    : 'border-line bg-surface text-foreground-body hover:border-brand/40 hover:text-foreground-ink'
+                }`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
       </nav>
       <Routes>
         <Route index element={<Navigate to="home" replace />} />

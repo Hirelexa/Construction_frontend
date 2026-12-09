@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { ArrowUpRight, CalendarDays, ClipboardCheck, FileText, UserRound } from 'lucide-react'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import {
@@ -51,6 +52,33 @@ function EmployeeHome() {
   if (profile.error !== undefined) return <ErrorState error={profile.error} />
   if (!profile.data) return <p className="text-body text-foreground-muted">Loading your space…</p>
 
+  const actions = [
+    {
+      to: '/hrms/me/profile',
+      label: 'View profile',
+      description: 'Your personal details',
+      icon: UserRound,
+    },
+    {
+      to: '/hrms/me/attendance',
+      label: 'My attendance',
+      description: 'Check in and view history',
+      icon: ClipboardCheck,
+    },
+    {
+      to: '/hrms/me/leave',
+      label: 'Request leave',
+      description: 'Apply or check requests',
+      icon: CalendarDays,
+    },
+    {
+      to: '/hrms/me/payslips',
+      label: 'View payslips',
+      description: 'Review your pay',
+      icon: FileText,
+    },
+  ]
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -58,28 +86,64 @@ function EmployeeHome() {
         title={`Welcome, ${profile.data.full_name}`}
         subtitle="Your profile, attendance, leave and payslips."
       />
-      <div className="grid gap-3 md:grid-cols-3">
-        <Card>
-          <Text variant="caption" tone="muted">Employee ID</Text>
-          <Text as="p" variant="subheading">{profile.data.employee_code}</Text>
-        </Card>
-        <Card>
-          <Text variant="caption" tone="muted">Leave requests</Text>
-          <Text as="p" variant="subheading">
-            {leave.data?.requests.filter((request) => request.status === 'pending').length ?? '—'} pending
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Card className="min-w-0 p-3 sm:p-card">
+          <Text variant="caption" tone="muted">
+            Employee ID
           </Text>
+          <p className="mt-1 truncate text-subheading text-foreground-ink">
+            {profile.data.employee_code}
+          </p>
         </Card>
-        <Card>
-          <Text variant="caption" tone="muted">Payslips</Text>
-          <Text as="p" variant="subheading">{payslips.data?.total ?? '—'} available</Text>
+        <Card className="min-w-0 p-3 sm:p-card">
+          <Text variant="caption" tone="muted">
+            Leave requests
+          </Text>
+          <p className="mt-1 text-subheading text-foreground-ink">
+            {leave.data?.requests.filter((request) => request.status === 'pending').length ?? '—'}{' '}
+            pending
+          </p>
+        </Card>
+        <Card className="min-w-0 p-3 sm:p-card">
+          <Text variant="caption" tone="muted">
+            Payslips
+          </Text>
+          <p className="mt-1 text-subheading text-foreground-ink">
+            {payslips.data?.total ?? '—'} available
+          </p>
         </Card>
       </div>
-      <Card className="flex flex-wrap gap-3">
-        <Link className="text-brand underline" to="/hrms/me/profile">View profile</Link>
-        <Link className="text-brand underline" to="/hrms/me/attendance">My attendance</Link>
-        <Link className="text-brand underline" to="/hrms/me/leave">Request leave</Link>
-        <Link className="text-brand underline" to="/hrms/me/payslips">View payslips</Link>
-      </Card>
+      <section aria-label="Quick actions">
+        <Text as="h2" variant="subheading">
+          Quick actions
+        </Text>
+        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {actions.map(({ to, label, description, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              className="group flex min-h-28 flex-col justify-between rounded-card border border-line/80 bg-surface p-3 no-underline shadow-[0_1px_2px_rgb(16_40_34/0.04),0_10px_28px_-16px_rgb(16_40_34/0.14)] transition hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-4"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-pale text-brand">
+                <Icon size={18} aria-hidden="true" />
+              </span>
+              <span className="mt-3 flex items-center justify-between gap-1">
+                <span className="min-w-0 text-caption font-semibold text-foreground-ink">
+                  {label}
+                </span>
+                <ArrowUpRight
+                  size={15}
+                  aria-hidden="true"
+                  className="shrink-0 text-brand transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                />
+              </span>
+              <span className="mt-1 text-[11px] leading-4 text-foreground-muted">
+                {description}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }
@@ -112,8 +176,12 @@ function EmployeeProfile() {
 function ProfileField({ label, value }: { label: string; value: string | null }) {
   return (
     <div>
-      <Text variant="caption" tone="muted">{label}</Text>
-      <Text as="p" variant="body">{value || 'Not provided'}</Text>
+      <Text variant="caption" tone="muted">
+        {label}
+      </Text>
+      <Text as="p" variant="body">
+        {value || 'Not provided'}
+      </Text>
     </div>
   )
 }
@@ -165,11 +233,19 @@ function EmployeeAttendance() {
     <div className="flex flex-col gap-4">
       <PageHeader eyebrow="My space" title="My attendance" />
       <Card>
-        <Text variant="caption" tone="muted">{result.data.employee_name}</Text>
-        <Text as="p" variant="subheading">
-          {open ? `Checked in at ${new Date(open.check_in_at).toLocaleTimeString()}` : 'Not checked in'}
+        <Text variant="caption" tone="muted">
+          {result.data.employee_name}
         </Text>
-        {open && <Text variant="caption" tone="muted">{open.work_site_name ?? 'Site'}</Text>}
+        <Text as="p" variant="subheading">
+          {open
+            ? `Checked in at ${new Date(open.check_in_at).toLocaleTimeString()}`
+            : 'Not checked in'}
+        </Text>
+        {open && (
+          <Text variant="caption" tone="muted">
+            {open.work_site_name ?? 'Site'}
+          </Text>
+        )}
         <form className="mt-4 grid gap-3 md:grid-cols-[1fr_auto]" onSubmit={submitPunch}>
           <FormField label="Scan or enter the site QR token">
             <Input
@@ -199,9 +275,16 @@ function EmployeeAttendance() {
             {recent.map((record) => (
               <li key={record.id} className="flex flex-wrap gap-4 px-4 py-3">
                 <span>{fmtDayYear(record.work_date)}</span>
-                <span>{new Date(record.check_in_at).toLocaleTimeString()} – {record.check_out_at ? new Date(record.check_out_at).toLocaleTimeString() : 'Open'}</span>
+                <span>
+                  {new Date(record.check_in_at).toLocaleTimeString()} –{' '}
+                  {record.check_out_at
+                    ? new Date(record.check_out_at).toLocaleTimeString()
+                    : 'Open'}
+                </span>
                 <span>{record.hours ?? '—'} hours</span>
-                <span className="text-caption text-foreground-muted">{record.work_site_name ?? '—'} · {record.source}</span>
+                <span className="text-caption text-foreground-muted">
+                  {record.work_site_name ?? '—'} · {record.source}
+                </span>
                 {record.corrected && <Badge tone="info">Corrected</Badge>}
               </li>
             ))}
@@ -245,28 +328,71 @@ function EmployeeLeave() {
       <Card>
         <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
           <FormField label="Leave type">
-            <select className="input" value={policyId} onChange={(event) => setPolicyId(event.target.value)} required>
+            <select
+              className="input"
+              value={policyId}
+              onChange={(event) => setPolicyId(event.target.value)}
+              required
+            >
               <option value="">Select a leave type</option>
-              {data.data.policies.map((policy) => <option key={policy.id} value={policy.id}>{policy.name}</option>)}
+              {data.data.policies.map((policy) => (
+                <option key={policy.id} value={policy.id}>
+                  {policy.name}
+                </option>
+              ))}
             </select>
           </FormField>
-          <FormField label="From"><Input type="date" value={start} onChange={(event) => setStart(event.target.value)} required /></FormField>
-          <FormField label="To"><Input type="date" value={end} onChange={(event) => setEnd(event.target.value)} required /></FormField>
-          <FormField label="Reason"><Input value={reason} onChange={(event) => setReason(event.target.value)} /></FormField>
-          <Button type="submit" disabled={busy || !policyId}>{busy ? 'Submitting…' : 'Submit request'}</Button>
+          <FormField label="From">
+            <Input
+              type="date"
+              value={start}
+              onChange={(event) => setStart(event.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="To">
+            <Input
+              type="date"
+              value={end}
+              onChange={(event) => setEnd(event.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="Reason">
+            <Input value={reason} onChange={(event) => setReason(event.target.value)} />
+          </FormField>
+          <Button type="submit" disabled={busy || !policyId}>
+            {busy ? 'Submitting…' : 'Submit request'}
+          </Button>
         </form>
       </Card>
       <Card padded={false}>
         <ul className="divide-y divide-line">
           {data.data.requests.map((request) => (
-            <li key={request.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-              <span>{fmtDay(request.start_date)} – {fmtDay(request.end_date)} · {request.days_count} day(s)</span>
-              <Badge tone={request.status === 'approved' ? 'success' : request.status === 'pending' ? 'warning' : 'neutral'}>
+            <li
+              key={request.id}
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+            >
+              <span>
+                {fmtDay(request.start_date)} – {fmtDay(request.end_date)} · {request.days_count}{' '}
+                day(s)
+              </span>
+              <Badge
+                tone={
+                  request.status === 'approved'
+                    ? 'success'
+                    : request.status === 'pending'
+                      ? 'warning'
+                      : 'neutral'
+                }
+              >
                 {request.status}
               </Badge>
             </li>
           ))}
-          {data.data.requests.length === 0 && <li className="px-4 py-6 text-foreground-muted">No leave requests yet.</li>}
+          {data.data.requests.length === 0 && (
+            <li className="px-4 py-6 text-foreground-muted">No leave requests yet.</li>
+          )}
         </ul>
       </Card>
     </div>
@@ -279,7 +405,11 @@ function EmployeePayslips() {
   if (!result.data) return <p className="text-body text-foreground-muted">Loading payslips…</p>
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="My space" title="Payslips" subtitle="Only approved and paid payslips are shown." />
+      <PageHeader
+        eyebrow="My space"
+        title="Payslips"
+        subtitle="Only approved and paid payslips are shown."
+      />
       {result.data.items.length === 0 ? (
         <EmptyState title="No payslips available" />
       ) : (
@@ -287,15 +417,22 @@ function EmployeePayslips() {
           {result.data.items.map((slip) => (
             <Card key={slip.id}>
               <div className="flex justify-between gap-3">
-                <Text as="h2" variant="subheading">{slip.employee_name}</Text>
+                <Text as="h2" variant="subheading">
+                  {slip.employee_name}
+                </Text>
                 <Badge tone="success">Net {slip.net_pay}</Badge>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-caption">
-                <span>Basic pay</span><span>{slip.basic_pay}</span>
-                <span>Allowances</span><span>{slip.allowances}</span>
-                <span>Overtime</span><span>{slip.overtime_pay}</span>
-                <span>Deductions</span><span>{slip.lop_deduction}</span>
-                <span>Gross pay</span><span>{slip.gross_pay}</span>
+                <span>Basic pay</span>
+                <span>{slip.basic_pay}</span>
+                <span>Allowances</span>
+                <span>{slip.allowances}</span>
+                <span>Overtime</span>
+                <span>{slip.overtime_pay}</span>
+                <span>Deductions</span>
+                <span>{slip.lop_deduction}</span>
+                <span>Gross pay</span>
+                <span>{slip.gross_pay}</span>
               </div>
             </Card>
           ))}
@@ -317,10 +454,13 @@ function EmployeeRegularisation() {
   const [busy, setBusy] = useState(false)
   if (attendance.error !== undefined) return <ErrorState error={attendance.error} />
   if (requests.error !== undefined) return <ErrorState error={requests.error} />
-  if (!attendance.data || !requests.data) return <p className="text-body text-foreground-muted">Loading requests…</p>
+  if (!attendance.data || !requests.data)
+    return <p className="text-body text-foreground-muted">Loading requests…</p>
 
   const records = attendance.data.recent
-  const selected: EmployeeAttendanceRecord | undefined = records.find((item) => item.id === recordId)
+  const selected: EmployeeAttendanceRecord | undefined = records.find(
+    (item) => item.id === recordId,
+  )
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!selected || !timestamp) return
@@ -347,32 +487,70 @@ function EmployeeRegularisation() {
       <Card>
         <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
           <FormField label="Attendance date">
-            <select className="input" value={recordId} onChange={(event) => setRecordId(event.target.value)} required>
+            <select
+              className="input"
+              value={recordId}
+              onChange={(event) => setRecordId(event.target.value)}
+              required
+            >
               <option value="">Select a record</option>
-              {records.map((record) => <option key={record.id} value={record.id}>{fmtDay(record.work_date)}</option>)}
+              {records.map((record) => (
+                <option key={record.id} value={record.id}>
+                  {fmtDay(record.work_date)}
+                </option>
+              ))}
             </select>
           </FormField>
           <FormField label="Punch to correct">
-            <select className="input" value={punch} onChange={(event) => setPunch(event.target.value as typeof punch)}>
-              <option value="check_in_at">Check in</option><option value="check_out_at">Check out</option>
+            <select
+              className="input"
+              value={punch}
+              onChange={(event) => setPunch(event.target.value as typeof punch)}
+            >
+              <option value="check_in_at">Check in</option>
+              <option value="check_out_at">Check out</option>
             </select>
           </FormField>
-          <FormField label="Correct time"><Input type="datetime-local" value={timestamp} onChange={(event) => setTimestamp(event.target.value)} required /></FormField>
-          <FormField label="Reason"><Textarea value={reason} onChange={(event) => setReason(event.target.value)} required /></FormField>
-          <Button type="submit" disabled={busy || !recordId}>{busy ? 'Submitting…' : 'Submit request'}</Button>
+          <FormField label="Correct time">
+            <Input
+              type="datetime-local"
+              value={timestamp}
+              onChange={(event) => setTimestamp(event.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="Reason">
+            <Textarea value={reason} onChange={(event) => setReason(event.target.value)} required />
+          </FormField>
+          <Button type="submit" disabled={busy || !recordId}>
+            {busy ? 'Submitting…' : 'Submit request'}
+          </Button>
         </form>
       </Card>
       <Card padded={false}>
         <ul className="divide-y divide-line">
           {requests.data.items.map((request) => (
-            <li key={request.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+            <li
+              key={request.id}
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+            >
               <span>{request.reason}</span>
-              <Badge tone={request.status === 'approved' ? 'success' : request.status === 'pending' ? 'warning' : 'neutral'}>
+              <Badge
+                tone={
+                  request.status === 'approved'
+                    ? 'success'
+                    : request.status === 'pending'
+                      ? 'warning'
+                      : 'neutral'
+                }
+              >
                 {request.status}
               </Badge>
             </li>
           ))}
-          {requests.data.items.length === 0 && <li className="px-4 py-6 text-foreground-muted">No regularisation requests.</li>}
+          {requests.data.items.length === 0 && (
+            <li className="px-4 py-6 text-foreground-muted">No regularisation requests.</li>
+          )}
         </ul>
       </Card>
     </div>
