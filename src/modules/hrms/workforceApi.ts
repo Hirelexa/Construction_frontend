@@ -32,7 +32,8 @@ export type Worker = {
 export type WorkerCreateInput = {
   contractor_id: string
   full_name: string
-  trade_id: string
+  trade_id: string | null
+  custom_trade_name: string | null
   mobile?: string | null
   skill_level?: string | null
   id_type?: string | null
