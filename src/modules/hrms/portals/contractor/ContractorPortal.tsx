@@ -11,6 +11,7 @@ import {
   FormField,
   Input,
   PageHeader,
+  Text,
   Textarea,
   useToast,
   type Column,
@@ -25,7 +26,6 @@ import {
   loadContractorTrades,
   loadContractorWorkers,
   registerContractorWorker,
-  updateContractorProfile,
   type ContractorWorker,
 } from './api'
 import ContractorDocumentsPage from './ContractorDocumentsPage'
@@ -49,7 +49,6 @@ const links = [
   { to: 'wages', label: 'Wage register' },
   { to: 'invoices', label: 'Invoices' },
   { to: 'safety', label: 'Safety & contacts' },
-  { to: 'profile', label: 'Profile' },
 ]
 
 const CUSTOM_TRADE = '__custom_trade__'
@@ -129,7 +128,6 @@ export default function ContractorPortal() {
         <Route path="wages" element={<ContractorWagePage />} />
         <Route path="invoices" element={<ContractorInvoicesPage />} />
         <Route path="safety" element={<ContractorSafetyPage />} />
-        <Route path="profile" element={<ContractorProfilePage />} />
         <Route path="*" element={<Navigate to="home" replace />} />
       </Routes>
     </div>
@@ -188,7 +186,17 @@ function ContractorWorkers() {
     <div className="flex flex-col gap-4">
       <PageHeader eyebrow="Contractor workforce" title="My workers" />
       <Card>
-        <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+          <div>
+            <Text as="h2" variant="subheading">
+              Register worker
+            </Text>
+            <Text variant="caption" tone="muted">
+              Add a worker under your contractor firm for HR verification.
+            </Text>
+          </div>
+        </div>
+        <form className="grid gap-4 md:grid-cols-2" onSubmit={submit}>
           <FormField label="Contractor">
             <select
               className="input"
@@ -207,6 +215,7 @@ function ContractorWorkers() {
             <Input
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
+              placeholder="Enter worker's full name"
               required
               maxLength={150}
             />
@@ -236,6 +245,7 @@ function ContractorWorkers() {
                 <Input
                   value={customTradeName}
                   onChange={(event) => setCustomTradeName(event.target.value)}
+                  placeholder="Enter trade name"
                   required
                   maxLength={100}
                 />
@@ -263,26 +273,45 @@ function ContractorWorkers() {
             <Input
               value={mobile}
               onChange={(event) => setMobile(event.target.value)}
+              placeholder="Enter 10-digit mobile number"
               maxLength={20}
             />
           </FormField>
-          <Button
-            type="submit"
-            disabled={
-              busy ||
-              !activeContractorId ||
-              !tradeId ||
-              (isCustomTrade && !customTradeName.trim())
-            }
-          >
-            {busy ? 'Submitting…' : 'Register worker'}
-          </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 md:col-span-2">
+            <Text variant="caption" tone="muted">
+              New workers stay pending until verified by HR.
+            </Text>
+            <Button
+              type="submit"
+              disabled={
+                busy ||
+                !activeContractorId ||
+                !tradeId ||
+                (isCustomTrade && !customTradeName.trim())
+              }
+            >
+              {busy ? 'Submitting…' : 'Register worker'}
+            </Button>
+          </div>
         </form>
       </Card>
       {workers.data.items.length === 0 ? (
-        <EmptyState title="No workers registered" />
+        <Card>
+          <EmptyState
+            title="No workers registered"
+            description="Register a worker above to submit them for HR verification."
+          />
+        </Card>
       ) : (
         <Card padded={false}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+            <Text as="h2" variant="subheading">
+              Registered workers
+            </Text>
+            <Badge tone="neutral">
+              {workers.data.items.length} {workers.data.items.length === 1 ? 'worker' : 'workers'}
+            </Badge>
+          </div>
           <DataTable
             columns={workerColumns}
             rows={workers.data.items}
@@ -372,7 +401,15 @@ function ContractorDisputes() {
     <div className="flex flex-col gap-4">
       <PageHeader eyebrow="Contractor workforce" title="Attendance disputes" />
       <Card>
-        <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
+        <div className="mb-4 border-b border-line pb-3">
+          <Text as="h2" variant="subheading">
+            Raise a dispute
+          </Text>
+          <Text variant="caption" tone="muted">
+            Select a submitted attendance record and share the corrected check-in time and reason.
+          </Text>
+        </div>
+        <form className="grid gap-4 md:grid-cols-2" onSubmit={submit}>
           <FormField label="Attendance record">
             <select
               className="input"
@@ -399,17 +436,23 @@ function ContractorDisputes() {
               required
             />
           </FormField>
-          <FormField label="Reason">
-            <Textarea
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              required
-              maxLength={500}
-            />
-          </FormField>
-          <Button type="submit" disabled={busy || !attendanceId}>
-            {busy ? 'Submitting…' : 'Raise dispute'}
-          </Button>
+          <div className="md:col-span-2">
+            <FormField label="Reason">
+              <Textarea
+                rows={2}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                placeholder="Explain why this attendance entry needs correction"
+                required
+                maxLength={500}
+              />
+            </FormField>
+          </div>
+          <div className="flex justify-end border-t border-line pt-3 md:col-span-2">
+            <Button type="submit" disabled={busy || !attendanceId}>
+              {busy ? 'Submitting…' : 'Raise dispute'}
+            </Button>
+          </div>
         </form>
       </Card>
       <Card padded={false}>
@@ -435,96 +478,6 @@ function ContractorDisputes() {
           )}
         </ul>
       </Card>
-    </div>
-  )
-}
-
-function ContractorProfilePage() {
-  const toast = useToast()
-  const [revision, setRevision] = useState(0)
-  const profiles = useAsync(`hrms:contractor:profiles:${revision}`, loadContractorProfiles)
-  const [selectedContractorId, setSelectedContractorId] = useState('')
-  const [edited, setEdited] = useState<{
-    id: string
-    contactPerson: string
-    phone: string
-  } | null>(null)
-  const [busy, setBusy] = useState(false)
-  if (profiles.error !== undefined) return <ErrorState error={profiles.error} />
-  if (!profiles.data) return <p className="text-body text-foreground-muted">Loading profile…</p>
-  const profile = profiles.data.find((item) => item.id === selectedContractorId) ?? profiles.data[0]
-  const contractorId = profile?.id ?? ''
-  const contactPerson =
-    edited?.id === contractorId ? edited.contactPerson : (profile?.contact_person ?? '')
-  const phone = edited?.id === contractorId ? edited.phone : (profile?.phone ?? '')
-  const save = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setBusy(true)
-    try {
-      await updateContractorProfile({
-        contractor_id: contractorId,
-        contact_person: contactPerson,
-        phone,
-      })
-      setEdited(null)
-      setRevision((value) => value + 1)
-      toast('Contact profile saved.')
-    } catch (error) {
-      toast(errorMessage(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="Contractor account" title="Contact profile" />
-      {profiles.data.length === 0 ? (
-        <EmptyState title="No contractor account linked" />
-      ) : (
-        <Card>
-          <form className="grid gap-3 md:grid-cols-2" onSubmit={save}>
-            {profiles.data.length > 1 && (
-              <FormField label="Contractor">
-                <select
-                  className="input"
-                  value={contractorId}
-                  onChange={(event) => {
-                    setSelectedContractorId(event.target.value)
-                    setEdited(null)
-                  }}
-                >
-                  {profiles.data.map((profile) => (
-                    <option key={profile.id} value={profile.id}>
-                      {contractorDisplayName(profile)}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-            )}
-            <FormField label="Contact person">
-              <Input
-                value={contactPerson}
-                onChange={(event) =>
-                  setEdited({ id: contractorId, contactPerson: event.target.value, phone })
-                }
-                maxLength={120}
-              />
-            </FormField>
-            <FormField label="Phone">
-              <Input
-                value={phone}
-                onChange={(event) =>
-                  setEdited({ id: contractorId, contactPerson, phone: event.target.value })
-                }
-                maxLength={20}
-              />
-            </FormField>
-            <Button type="submit" disabled={busy || !contractorId}>
-              {busy ? 'Saving…' : 'Save contact details'}
-            </Button>
-          </form>
-        </Card>
-      )}
     </div>
   )
 }

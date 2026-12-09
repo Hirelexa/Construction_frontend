@@ -72,17 +72,7 @@ export const loadContractorDashboard = () =>
   authedFetch<ContractorDashboard>('/hrms/contractor/dashboard')
 export const loadContractorProfiles = () =>
   authedFetch<ContractorProfile[]>('/hrms/contractor/profile')
-export const updateContractorProfile = (body: {
-  contractor_id: string
-  contact_person?: string | null
-  phone?: string | null
-}) =>
-  authedFetch<ContractorProfile>('/hrms/contractor/profile', {
-    method: 'PATCH',
-    body,
-  })
-export const loadContractorTrades = () =>
-  authedFetch<ContractorTrade[]>('/hrms/contractor/trades')
+export const loadContractorTrades = () => authedFetch<ContractorTrade[]>('/hrms/contractor/trades')
 export const loadContractorWorkers = (contractorId?: string) =>
   authedFetch<Page<ContractorWorker>>(
     `/hrms/contractor/workers?limit=100${contractorId ? `&contractor_id=${encodeURIComponent(contractorId)}` : ''}`,
