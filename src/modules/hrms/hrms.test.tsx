@@ -344,6 +344,7 @@ describe('HRMS shell', () => {
       'Shifts & rosters',
       'Timesheets',
       'Contract labour',
+      'Workers & deployments',
       'Safety & compliance',
       'Payroll & performance',
     ])
@@ -554,6 +555,12 @@ describe('HRMS shell', () => {
     ]) {
       const view = renderAt(`/hrms/${path}`)
       expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+      if (path === 'contract-labour') {
+        expect(screen.getByRole('link', { name: 'Manage workers' })).toHaveAttribute(
+          'href',
+          '/hrms/workforce',
+        )
+      }
       view.unmount()
     }
   })

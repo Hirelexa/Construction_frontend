@@ -167,6 +167,14 @@ export const hrmsItems: readonly RailItem[] = [
     permission: 'hrms:view',
   },
   {
+    id: 'contract-workforce',
+    label: 'Workers & deployments',
+    to: '/hrms/workforce',
+    match: '/hrms/workforce',
+    icon: HardHat,
+    permission: 'hrms:view',
+  },
+  {
     id: 'site-attendance',
     label: 'Site attendance',
     to: '/hrms/site-attendance',
