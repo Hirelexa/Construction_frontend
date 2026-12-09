@@ -1,6 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowUpRight, CalendarDays, ClipboardCheck, FileText, UserRound } from 'lucide-react'
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  CalendarDays,
+  ClipboardCheck,
+  FileText,
+  UserRound,
+} from 'lucide-react'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import {
   Badge,
@@ -28,9 +35,27 @@ import {
   type EmployeeAttendanceRecord,
 } from './api'
 
+const HOME_RETURN_PATHS = new Set([
+  '/hrms/me/profile',
+  '/hrms/me/attendance',
+  '/hrms/me/leave',
+  '/hrms/me/payslips',
+])
+
 export default function EmployeePortal() {
+  const { pathname } = useLocation()
+
   return (
     <div className="flex flex-col gap-4">
+      {HOME_RETURN_PATHS.has(pathname) && (
+        <Link
+          to="/hrms/me/home"
+          className="inline-flex w-fit items-center gap-1 text-caption font-medium text-foreground-body transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
+          Back to home
+        </Link>
+      )}
       <Routes>
         <Route index element={<EmployeeHome />} />
         <Route path="home" element={<EmployeeHome />} />
@@ -327,21 +352,33 @@ function EmployeeLeave() {
       <PageHeader eyebrow="My space" title="Leave self-service" />
       <Card>
         <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
-          <FormField label="Leave type">
-            <select
-              className="input"
-              value={policyId}
-              onChange={(event) => setPolicyId(event.target.value)}
-              required
-            >
-              <option value="">Select a leave type</option>
-              {data.data.policies.map((policy) => (
-                <option key={policy.id} value={policy.id}>
-                  {policy.name}
+          <div className="flex flex-col gap-2">
+            <FormField label="Leave type">
+              <select
+                className="input"
+                disabled={data.data.policies.length === 0}
+                value={policyId}
+                onChange={(event) => setPolicyId(event.target.value)}
+                required
+              >
+                <option value="">
+                  {data.data.policies.length === 0
+                    ? 'No active leave types available'
+                    : 'Select a leave type'}
                 </option>
-              ))}
-            </select>
-          </FormField>
+                {data.data.policies.map((policy) => (
+                  <option key={policy.id} value={policy.id}>
+                    {policy.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            {data.data.policies.length === 0 && (
+              <p className="text-caption text-foreground-muted" role="status">
+                No active leave types are configured. Please ask HR to add an active leave policy.
+              </p>
+            )}
+          </div>
           <FormField label="From">
             <Input
               type="date"
