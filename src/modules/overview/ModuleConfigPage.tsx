@@ -265,9 +265,7 @@ export default function ModuleConfigPage() {
   const isOn = isCrm ? crmEnabled : hrmsEnabled
   const links = isCrm ? CRM_LINKS : HRMS_LINKS
   const primaryTo = isCrm ? '/crm/dashboard' : '/hrms'
-  const rolesTo = isCrm
-    ? '/admin/site-configuration?group=crm'
-    : '/admin/module-access?module=hrms'
+  const rolesTo = isCrm ? '/admin/site-configuration?group=crm' : '/admin/module-access?module=hrms'
 
   const projectCount = live.projects?.length
   const activeProjectCount = live.projects?.filter((p) => p.status === 'active').length
