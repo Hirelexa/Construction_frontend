@@ -262,6 +262,19 @@ describe('Finance: invoices and payments', () => {
     expect(calls.some((c) => c.url.includes('/organization/logo'))).toBe(false)
   })
 
+  it('prints the selected invoice without the surrounding page', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined)
+    mockApi(routes())
+    renderAt('/finance/invoices')
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+
+    expect(invoice.parentElement).toHaveClass('invoice-print-page')
+    fireEvent.click(screen.getByRole('button', { name: 'PDF' }))
+    expect(print).toHaveBeenCalledOnce()
+
+    print.mockRestore()
+  })
+
   it('prints the company logo on the invoice, and the default one if it cannot be loaded', async () => {
     Object.assign(URL, {
       createObjectURL: vi.fn(() => 'blob:invoice-logo'),

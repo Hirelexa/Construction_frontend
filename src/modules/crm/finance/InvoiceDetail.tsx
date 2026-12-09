@@ -124,7 +124,7 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="invoice-print-page flex flex-col gap-3">
       <div className="flex flex-wrap justify-end gap-2 print:hidden">
         {canInvoice && live && v.balance > 0 && (
           <Button disabled={busy} onClick={() => void remind()}>
