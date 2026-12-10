@@ -16,6 +16,7 @@ import {
   createSiteLocation,
   loadSiteAttendanceOptions,
   loadSiteScope,
+  updateAllocationDefaults,
 } from './api'
 
 const localDate = () => {
@@ -35,6 +36,9 @@ export default function SiteSetupPage() {
   const [name, setName] = useState('')
   const [wbsRef, setWbsRef] = useState('')
   const [uom, setUom] = useState('')
+  const [allocWorkerId, setAllocWorkerId] = useState('')
+  const [defaultActivityId, setDefaultActivityId] = useState('')
+  const [defaultLocationId, setDefaultLocationId] = useState('')
   const [busy, setBusy] = useState(false)
 
   const scope = useAsync('hrms:site:scope', loadSiteScope)
@@ -49,19 +53,19 @@ export default function SiteSetupPage() {
   const selectedSiteId = workSiteId || assignmentSite?.site_id || ''
   const options = useAsync(
     `hrms:site:setup:${revision}:${selectedProjectId}:${selectedSiteId}:${localDate()}`,
-    () =>
-      loadSiteAttendanceOptions(
-        selectedProjectId,
-        localDate(),
-        selectedSiteId || undefined,
-      ),
+    () => loadSiteAttendanceOptions(selectedProjectId, localDate(), selectedSiteId || undefined),
     { enabled: Boolean(selectedProjectId) },
   )
 
   if (scope.error !== undefined) return <ErrorState error={scope.error} />
   if (!scope.data) return <p className="text-body text-foreground-muted">Loading site access…</p>
   if (!assignments.length) {
-    return <EmptyState title="No active site assignments" description="Ask HR to assign your project or site." />
+    return (
+      <EmptyState
+        title="No active site assignments"
+        description="Ask HR to assign your project or site."
+      />
+    )
   }
   if (options.error !== undefined) return <ErrorState error={options.error} />
 
@@ -113,6 +117,27 @@ export default function SiteSetupPage() {
     }
   }
 
+  const workers = options.data?.workers ?? []
+  const selectedAllocWorker = workers.find((w) => w.worker_id === allocWorkerId)
+
+  const submitAllocationDefaults = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!selectedAllocWorker) return
+    setBusy(true)
+    try {
+      await updateAllocationDefaults(selectedAllocWorker.allocation_id, {
+        default_activity_id: defaultActivityId || null,
+        default_location_id: defaultLocationId || null,
+      })
+      setRevision((value) => value + 1)
+      toast('Worker default assignment updated.')
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -148,7 +173,9 @@ export default function SiteSetupPage() {
             >
               <option value="">Select a site</option>
               {options.data?.sites.map((site) => (
-                <option key={site.id} value={site.id}>{site.name}</option>
+                <option key={site.id} value={site.id}>
+                  {site.name}
+                </option>
               ))}
             </select>
           </FormField>
@@ -156,18 +183,45 @@ export default function SiteSetupPage() {
       </Card>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <Text as="h2" variant="subheading">Add site location</Text>
+          <Text as="h2" variant="subheading">
+            Add site location
+          </Text>
           <form className="mt-3 flex flex-col gap-3" onSubmit={submitLocation}>
-            <FormField label="Tower"><Input value={tower} onChange={(event) => setTower(event.target.value)} maxLength={80} /></FormField>
-            <FormField label="Floor"><Input value={floor} onChange={(event) => setFloor(event.target.value)} maxLength={80} /></FormField>
-            <FormField label="Zone"><Input value={zone} onChange={(event) => setZone(event.target.value)} maxLength={80} /></FormField>
-            <Button type="submit" disabled={busy || !selectedSiteId || ![tower, floor, zone].some((value) => value.trim())}>
+            <FormField label="Tower">
+              <Input
+                value={tower}
+                onChange={(event) => setTower(event.target.value)}
+                maxLength={80}
+              />
+            </FormField>
+            <FormField label="Floor">
+              <Input
+                value={floor}
+                onChange={(event) => setFloor(event.target.value)}
+                maxLength={80}
+              />
+            </FormField>
+            <FormField label="Zone">
+              <Input
+                value={zone}
+                onChange={(event) => setZone(event.target.value)}
+                maxLength={80}
+              />
+            </FormField>
+            <Button
+              type="submit"
+              disabled={
+                busy || !selectedSiteId || ![tower, floor, zone].some((value) => value.trim())
+              }
+            >
               {busy ? 'Saving…' : 'Add location'}
             </Button>
           </form>
           <ul className="mt-4 divide-y divide-line">
             {(options.data?.locations ?? []).map((location) => (
-              <li key={location.id} className="py-2 text-caption">{location.label}</li>
+              <li key={location.id} className="py-2 text-caption">
+                {location.label}
+              </li>
             ))}
             {options.data?.locations.length === 0 && (
               <li className="py-2 text-caption text-foreground-muted">No locations defined.</li>
@@ -175,13 +229,45 @@ export default function SiteSetupPage() {
           </ul>
         </Card>
         <Card>
-          <Text as="h2" variant="subheading">Add WBS activity</Text>
+          <Text as="h2" variant="subheading">
+            Add WBS activity
+          </Text>
           <form className="mt-3 flex flex-col gap-3" onSubmit={submitActivity}>
-            <FormField label="Activity code"><Input value={code} onChange={(event) => setCode(event.target.value)} maxLength={40} required /></FormField>
-            <FormField label="Activity name"><Input value={name} onChange={(event) => setName(event.target.value)} maxLength={160} required /></FormField>
-            <FormField label="WBS reference"><Input value={wbsRef} onChange={(event) => setWbsRef(event.target.value)} maxLength={80} /></FormField>
-            <FormField label="Unit of measure"><Input value={uom} onChange={(event) => setUom(event.target.value)} maxLength={30} required /></FormField>
-            <Button type="submit" disabled={busy || !selectedProjectId || !code.trim() || !name.trim() || !uom.trim()}>
+            <FormField label="Activity code">
+              <Input
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                maxLength={40}
+                required
+              />
+            </FormField>
+            <FormField label="Activity name">
+              <Input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                maxLength={160}
+                required
+              />
+            </FormField>
+            <FormField label="WBS reference">
+              <Input
+                value={wbsRef}
+                onChange={(event) => setWbsRef(event.target.value)}
+                maxLength={80}
+              />
+            </FormField>
+            <FormField label="Unit of measure">
+              <Input
+                value={uom}
+                onChange={(event) => setUom(event.target.value)}
+                maxLength={30}
+                required
+              />
+            </FormField>
+            <Button
+              type="submit"
+              disabled={busy || !selectedProjectId || !code.trim() || !name.trim() || !uom.trim()}
+            >
               {busy ? 'Saving…' : 'Add activity'}
             </Button>
           </form>
@@ -197,6 +283,76 @@ export default function SiteSetupPage() {
           </ul>
         </Card>
       </div>
+      <Card>
+        <Text as="h2" variant="subheading">
+          Crew default activity &amp; location
+        </Text>
+        <Text as="p" variant="caption" tone="muted" className="mt-1">
+          Set each worker&apos;s default WBS activity and location so Daily and Bulk attendance
+          pre-fill automatically.
+        </Text>
+        <form className="mt-3 grid gap-3 md:grid-cols-3" onSubmit={submitAllocationDefaults}>
+          <FormField label="Allocated worker">
+            <select
+              className="input"
+              value={allocWorkerId}
+              disabled={!selectedSiteId || workers.length === 0}
+              onChange={(event) => {
+                const picked = workers.find((w) => w.worker_id === event.target.value)
+                setAllocWorkerId(event.target.value)
+                setDefaultActivityId(picked?.default_activity_id ?? '')
+                setDefaultLocationId(picked?.default_location_id ?? '')
+              }}
+              required
+            >
+              <option value="">
+                {workers.length === 0 ? 'No allocated workers at site' : 'Select worker'}
+              </option>
+              {workers.map((worker) => (
+                <option key={worker.allocation_id} value={worker.worker_id}>
+                  {worker.full_name} · {worker.trade_name}
+                  {worker.default_activity_name ? ` (${worker.default_activity_name})` : ''}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label="Default WBS activity">
+            <select
+              className="input"
+              value={defaultActivityId}
+              disabled={!selectedAllocWorker}
+              onChange={(event) => setDefaultActivityId(event.target.value)}
+            >
+              <option value="">None</option>
+              {(options.data?.activities ?? []).map((activity) => (
+                <option key={activity.id} value={activity.id}>
+                  {activity.code} · {activity.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label="Default location">
+            <select
+              className="input"
+              value={defaultLocationId}
+              disabled={!selectedAllocWorker}
+              onChange={(event) => setDefaultLocationId(event.target.value)}
+            >
+              <option value="">None</option>
+              {(options.data?.locations ?? []).map((loc) => (
+                <option key={loc.id} value={loc.id}>
+                  {loc.label}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <div className="md:col-span-3">
+            <Button type="submit" disabled={busy || !selectedAllocWorker}>
+              {busy ? 'Saving…' : 'Save worker defaults'}
+            </Button>
+          </div>
+        </form>
+      </Card>
     </div>
   )
 }

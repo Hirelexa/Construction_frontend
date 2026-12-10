@@ -107,6 +107,8 @@ export type Allocation = {
   worker_id: string
   work_order_id: string
   work_site_id: string | null
+  default_activity_id: string | null
+  default_location_id: string | null
   start_date: string
   end_date: string | null
   status: 'active' | 'ended'
@@ -115,6 +117,8 @@ export type AllocationInput = {
   worker_id: string
   work_order_id: string
   work_site_id?: string | null
+  default_activity_id?: string | null
+  default_location_id?: string | null
   start_date: string
   override_reason?: string
 }
@@ -240,10 +244,9 @@ export const uploadWorkerDocumentFile = (workerId: string, documentId: string, f
 }
 /** Fetch the document's file with the user's login and hand it to the browser to save. */
 export async function downloadWorkerDocumentFile(workerId: string, document: WorkerDocument) {
-  const blob = await authedFetch<Blob>(
-    `${WF}/workers/${workerId}/documents/${document.id}/file`,
-    { responseAs: 'blob' },
-  )
+  const blob = await authedFetch<Blob>(`${WF}/workers/${workerId}/documents/${document.id}/file`, {
+    responseAs: 'blob',
+  })
   const url = URL.createObjectURL(blob)
   const link = window.document.createElement('a')
   link.href = url
@@ -287,6 +290,10 @@ export const listAllocations = (workOrderId?: string) =>
   )
 export const allocateWorker = (body: AllocationInput) =>
   authedFetch<Allocation>(`${WF}/allocations`, { method: 'POST', body })
+export const updateAllocationDefaults = (
+  id: string,
+  body: { default_activity_id?: string | null; default_location_id?: string | null },
+) => authedFetch<Allocation>(`${WF}/allocations/${id}`, { method: 'PATCH', body })
 export const endAllocation = (id: string, endDate: string) =>
   authedFetch<Allocation>(`${WF}/allocations/${id}/end`, {
     method: 'POST',
