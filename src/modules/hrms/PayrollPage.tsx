@@ -38,6 +38,7 @@ import {
   type SalaryStructure,
 } from './hrmsApi'
 import { loadEmployees, type EmployeeFilter, type EmployeeRow } from './api'
+import { useDepartmentOptions } from './helpers'
 import OptionField from './OptionField'
 
 type PayrollTab = 'runs' | 'structures' | 'appraisals'
@@ -80,6 +81,7 @@ export default function PayrollPage({
   const canView = useCan('hrms:view')
   const canManagePayroll = useCan('hrms:payroll')
   const toast = useToast()
+  const departmentOptions = useDepartmentOptions()
 
   const [tab, setTab] = useState<PayrollTab>('runs')
   const [structures, setStructures] = useState<SalaryStructure[]>([])
@@ -177,14 +179,18 @@ export default function PayrollPage({
   const openAppraisals = appraisals.filter((a) => a.status !== 'completed')
   const activeSalaryCodes = new Set(activeStructures.map((s) => s.employee_code))
   const salaryDepartments = Array.from(
-    new Set(
-      employees.map((e) => e.department_name).filter((d): d is string => Boolean(d && d.trim())),
-    ),
+    new Set([
+      ...departmentOptions.map((d) => d.label),
+      ...employees
+        .map((e) => e.department_name)
+        .filter((d): d is string => Boolean(d && d.trim())),
+    ]),
   ).sort()
   const salaryProjects = Array.from(
-    new Map(
-      employees.flatMap((e) => (e.projects ?? []).map((p) => [p.id, p.name] as const)),
-    ).entries(),
+    new Map([
+      ...projects.map((p) => [p.id, p.name] as const),
+      ...employees.flatMap((e) => (e.projects ?? []).map((p) => [p.id, p.name] as const)),
+    ]).entries(),
   ).sort((a, b) => a[1].localeCompare(b[1]))
   const salaryStatuses = Array.from(new Set(employees.map((e) => e.status))).sort()
   const filteredSalaryEmployees = employees.filter((e) => {
