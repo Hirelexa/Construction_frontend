@@ -295,11 +295,43 @@ export const loadSiteAttendanceOptions = (
   return authedFetch<SiteAttendanceOptions>(`/hrms/site/attendance-options?${query}`)
 }
 
+export type SiteLocationRecord = {
+  id: string
+  work_site_id: string
+  tower: string | null
+  floor: string | null
+  zone: string | null
+  label: string
+  created_at: string
+}
+
+export type SiteActivityRecord = {
+  id: string
+  project_id: string
+  code: string
+  name: string
+  wbs_ref: string | null
+  uom: string | null
+  parent_id: string | null
+  status: string
+  created_at: string
+}
+
+export const loadSiteLocations = (workSiteId: string) =>
+  authedFetch<SiteLocationRecord[]>(
+    `/hrms/site/locations?${new URLSearchParams({ work_site_id: workSiteId })}`,
+  )
+
 export const createSiteLocation = (body: SiteLocationCreate) =>
-  authedFetch<{ id: string }>('/hrms/site/locations', { method: 'POST', body })
+  authedFetch<SiteLocationRecord>('/hrms/site/locations', { method: 'POST', body })
+
+export const loadSiteActivities = (projectId: string) =>
+  authedFetch<SiteActivityRecord[]>(
+    `/hrms/site/activities?${new URLSearchParams({ project_id: projectId })}`,
+  )
 
 export const createSiteActivity = (body: SiteActivityCreate) =>
-  authedFetch<{ id: string }>('/hrms/site/activities', { method: 'POST', body })
+  authedFetch<SiteActivityRecord>('/hrms/site/activities', { method: 'POST', body })
 
 export const loadSiteAttendance = (workDate: string, projectId?: string, workSiteId?: string) => {
   const query = new URLSearchParams({ from: workDate, to: workDate, limit: '100' })

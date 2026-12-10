@@ -13,6 +13,12 @@ export type Trade = {
   standard_unit?: string | null
   status: string
 }
+export type ContractorOption = {
+  id: string
+  name: string
+  trade: string
+  status: string
+}
 export type Worker = {
   id: string
   worker_code: string
@@ -192,6 +198,8 @@ const SITE = '/hrms/site'
 
 export const listTrades = () =>
   authedFetch<PageResponse<Trade>>(`${WF}/trades${qs({ limit: 100 })}`)
+export const listContractorOptions = () =>
+  authedFetch<PageResponse<ContractorOption>>(`${WF}/contractors${qs({ limit: 100 })}`)
 export const createTrade = (body: { code: string; name: string }) =>
   authedFetch<Trade>(`${WF}/trades`, { method: 'POST', body })
 export const updateTrade = (

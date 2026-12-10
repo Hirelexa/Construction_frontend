@@ -268,7 +268,7 @@ describe('Replacement requests in the HR workforce page', () => {
       body: { workers_to_verify: 0, documents_expiring: 0, muster_rolls_to_verify: 0 },
     },
     '/hrms/workforce/trades?limit=100': { body: page([]) },
-    '/hrms/labour/contractors?limit=100': { body: page([]) },
+    '/hrms/workforce/contractors?limit=100': { body: page([]) },
     '/hrms/work-sites': { body: [] },
     '/hrms/workforce/replacements?limit=100': { body: page([REQUEST]) },
     ...decide,

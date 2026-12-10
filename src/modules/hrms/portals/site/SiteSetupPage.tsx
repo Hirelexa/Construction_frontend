@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
+import { Layers, MapPin } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import {
+  Badge,
   Button,
   Card,
   EmptyState,
@@ -14,7 +16,9 @@ import {
 import {
   createSiteActivity,
   createSiteLocation,
+  loadSiteActivities,
   loadSiteAttendanceOptions,
+  loadSiteLocations,
   loadSiteScope,
   updateAllocationDefaults,
 } from './api'
@@ -54,6 +58,16 @@ export default function SiteSetupPage() {
   const options = useAsync(
     `hrms:site:setup:${revision}:${selectedProjectId}:${selectedSiteId}:${localDate()}`,
     () => loadSiteAttendanceOptions(selectedProjectId, localDate(), selectedSiteId || undefined),
+    { enabled: Boolean(selectedProjectId) },
+  )
+  const locationsList = useAsync(
+    `hrms:site:locations:${revision}:${selectedSiteId}`,
+    () => loadSiteLocations(selectedSiteId),
+    { enabled: Boolean(selectedSiteId) },
+  )
+  const activitiesList = useAsync(
+    `hrms:site:activities:${revision}:${selectedProjectId}`,
+    () => loadSiteActivities(selectedProjectId),
     { enabled: Boolean(selectedProjectId) },
   )
 
@@ -119,6 +133,10 @@ export default function SiteSetupPage() {
 
   const workers = options.data?.workers ?? []
   const selectedAllocWorker = workers.find((w) => w.worker_id === allocWorkerId)
+  const definedLocations = locationsList.data ?? []
+  const definedActivities = activitiesList.data ?? []
+  const selectedSiteName =
+    options.data?.sites.find((site) => site.id === selectedSiteId)?.name ?? 'Selected site'
 
   const submitAllocationDefaults = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -181,108 +199,218 @@ export default function SiteSetupPage() {
           </FormField>
         </div>
       </Card>
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <Text as="h2" variant="subheading">
-            Add site location
+          <div className="flex items-center gap-2">
+            <MapPin size={18} className="text-brand" />
+            <Text as="h2" variant="subheading">
+              Add site location
+            </Text>
+          </div>
+          <Text as="p" variant="caption" tone="muted" className="mt-1">
+            Specify at least one of Tower, Floor, or Zone inside {selectedSiteName}.
           </Text>
-          <form className="mt-3 flex flex-col gap-3" onSubmit={submitLocation}>
+          <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={submitLocation}>
             <FormField label="Tower">
               <Input
                 value={tower}
+                placeholder="e.g. Tower A"
                 onChange={(event) => setTower(event.target.value)}
-                maxLength={80}
+                maxLength={60}
               />
             </FormField>
             <FormField label="Floor">
               <Input
                 value={floor}
+                placeholder="e.g. 2nd Floor"
                 onChange={(event) => setFloor(event.target.value)}
-                maxLength={80}
+                maxLength={60}
               />
             </FormField>
             <FormField label="Zone">
               <Input
                 value={zone}
+                placeholder="e.g. North Wing"
                 onChange={(event) => setZone(event.target.value)}
-                maxLength={80}
+                maxLength={60}
               />
             </FormField>
-            <Button
-              type="submit"
-              disabled={
-                busy || !selectedSiteId || ![tower, floor, zone].some((value) => value.trim())
-              }
-            >
-              {busy ? 'Saving…' : 'Add location'}
-            </Button>
+            <div className="sm:col-span-3">
+              <Button
+                type="submit"
+                disabled={
+                  busy || !selectedSiteId || ![tower, floor, zone].some((value) => value.trim())
+                }
+              >
+                {busy ? 'Saving…' : 'Add location'}
+              </Button>
+            </div>
           </form>
-          <ul className="mt-4 divide-y divide-line">
-            {(options.data?.locations ?? []).map((location) => (
-              <li key={location.id} className="py-2 text-caption">
-                {location.label}
-              </li>
-            ))}
-            {options.data?.locations.length === 0 && (
-              <li className="py-2 text-caption text-foreground-muted">No locations defined.</li>
-            )}
-          </ul>
         </Card>
+
         <Card>
-          <Text as="h2" variant="subheading">
-            Add WBS activity
+          <div className="flex items-center gap-2">
+            <Layers size={18} className="text-brand" />
+            <Text as="h2" variant="subheading">
+              Add WBS activity
+            </Text>
+          </div>
+          <Text as="p" variant="caption" tone="muted" className="mt-1">
+            Define work packages for attendance tagging and daily physical progress logs.
           </Text>
-          <form className="mt-3 flex flex-col gap-3" onSubmit={submitActivity}>
+          <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={submitActivity}>
             <FormField label="Activity code">
               <Input
                 value={code}
+                placeholder="e.g. EXC-01"
                 onChange={(event) => setCode(event.target.value)}
-                maxLength={40}
+                maxLength={30}
+                required
+              />
+            </FormField>
+            <FormField label="Unit of measure">
+              <Input
+                value={uom}
+                placeholder="e.g. m3, sqm, MT"
+                onChange={(event) => setUom(event.target.value)}
+                maxLength={20}
                 required
               />
             </FormField>
             <FormField label="Activity name">
               <Input
                 value={name}
+                placeholder="e.g. Foundation Excavation"
                 onChange={(event) => setName(event.target.value)}
-                maxLength={160}
+                maxLength={150}
                 required
               />
             </FormField>
             <FormField label="WBS reference">
               <Input
                 value={wbsRef}
+                placeholder="e.g. WBS-1.2.1 (optional)"
                 onChange={(event) => setWbsRef(event.target.value)}
-                maxLength={80}
+                maxLength={60}
               />
             </FormField>
-            <FormField label="Unit of measure">
-              <Input
-                value={uom}
-                onChange={(event) => setUom(event.target.value)}
-                maxLength={30}
-                required
-              />
-            </FormField>
-            <Button
-              type="submit"
-              disabled={busy || !selectedProjectId || !code.trim() || !name.trim() || !uom.trim()}
-            >
-              {busy ? 'Saving…' : 'Add activity'}
-            </Button>
+            <div className="sm:col-span-2">
+              <Button
+                type="submit"
+                disabled={busy || !selectedProjectId || !code.trim() || !name.trim() || !uom.trim()}
+              >
+                {busy ? 'Saving…' : 'Add activity'}
+              </Button>
+            </div>
           </form>
-          <ul className="mt-4 divide-y divide-line">
-            {(options.data?.activities ?? []).map((activity) => (
-              <li key={activity.id} className="py-2 text-caption">
-                {activity.code} · {activity.name} ({activity.uom})
-              </li>
-            ))}
-            {options.data?.activities.length === 0 && (
-              <li className="py-2 text-caption text-foreground-muted">No activities defined.</li>
-            )}
-          </ul>
         </Card>
       </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card padded={false}>
+          <div className="flex items-center justify-between border-b border-line px-4 py-3">
+            <div>
+              <Text as="h3" variant="subheading">
+                Defined site locations
+              </Text>
+              <Text as="p" variant="caption" tone="muted">
+                {selectedSiteId ? selectedSiteName : 'Choose a site above'}
+              </Text>
+            </div>
+            <Badge tone="info">{definedLocations.length}</Badge>
+          </div>
+          {!selectedSiteId ? (
+            <p className="px-4 py-6 text-caption text-foreground-muted">
+              Select a site above to view its locations.
+            </p>
+          ) : definedLocations.length === 0 ? (
+            <p className="px-4 py-6 text-caption text-foreground-muted">
+              No locations defined for {selectedSiteName} yet.
+            </p>
+          ) : (
+            <div className="max-h-[280px] overflow-auto">
+              <table className="w-full text-left text-caption">
+                <thead className="sticky top-0 bg-canvas text-foreground-muted">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">Tower</th>
+                    <th className="px-4 py-2 font-medium">Floor</th>
+                    <th className="px-4 py-2 font-medium">Zone</th>
+                    <th className="px-4 py-2 font-medium">Label</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {definedLocations.map((location) => (
+                    <tr key={location.id}>
+                      <td className="px-4 py-2.5 text-foreground-ink">
+                        {location.tower ?? <span className="text-foreground-muted">—</span>}
+                      </td>
+                      <td className="px-4 py-2.5 text-foreground-ink">
+                        {location.floor ?? <span className="text-foreground-muted">—</span>}
+                      </td>
+                      <td className="px-4 py-2.5 text-foreground-ink">
+                        {location.zone ?? <span className="text-foreground-muted">—</span>}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <Badge tone="neutral">{location.label}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+
+        <Card padded={false}>
+          <div className="flex items-center justify-between border-b border-line px-4 py-3">
+            <div>
+              <Text as="h3" variant="subheading">
+                Defined WBS activities
+              </Text>
+              <Text as="p" variant="caption" tone="muted">
+                Project activity master for attendance &amp; progress
+              </Text>
+            </div>
+            <Badge tone="info">{definedActivities.length}</Badge>
+          </div>
+          {definedActivities.length === 0 ? (
+            <p className="px-4 py-6 text-caption text-foreground-muted">
+              No WBS activities defined for this project yet.
+            </p>
+          ) : (
+            <div className="max-h-[280px] overflow-auto">
+              <table className="w-full text-left text-caption">
+                <thead className="sticky top-0 bg-canvas text-foreground-muted">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">Code</th>
+                    <th className="px-4 py-2 font-medium">Activity name</th>
+                    <th className="px-4 py-2 font-medium">WBS ref</th>
+                    <th className="px-4 py-2 font-medium">UOM</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {definedActivities.map((activity) => (
+                    <tr key={activity.id}>
+                      <td className="px-4 py-2.5 font-medium text-foreground-ink">
+                        {activity.code}
+                      </td>
+                      <td className="px-4 py-2.5 text-foreground-ink">{activity.name}</td>
+                      <td className="px-4 py-2.5 text-foreground-muted">
+                        {activity.wbs_ref ?? '—'}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <Badge tone="neutral">{activity.uom ?? 'unit'}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      </div>
+
       <Card>
         <Text as="h2" variant="subheading">
           Crew default activity &amp; location
