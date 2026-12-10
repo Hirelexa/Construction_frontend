@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Copy, ExternalLink, Globe, Pencil, Plus, Share2, UserPlus } from 'lucide-react'
+import { Copy, Download, ExternalLink, Globe, Pencil, Plus, Share2, UserPlus } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -17,6 +17,7 @@ import { useCan } from '@shared/auth/useCan'
 import { cn } from '@shared/utils/cn'
 import { fmtDayYear } from '@shared/utils/format'
 import {
+  downloadCandidateFile,
   EMPLOYMENT_LABEL,
   JOB_BOARD_LABEL,
   loadCandidates,
@@ -437,6 +438,58 @@ function PositionPanel({
                 <span className="block text-caption text-foreground-muted">
                   {[c.phone, c.email, c.source].filter(Boolean).join(' · ') || 'No contact yet'}
                 </span>
+                {c.notes && (
+                  <span className="mt-1 block text-caption text-foreground-body">{c.notes}</span>
+                )}
+                {(c.resume_filename ||
+                  Object.keys(c.answers ?? {}).length > 0 ||
+                  (c.attachment_files?.length ?? 0) > 0) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {c.resume_filename && (
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          void downloadCandidateFile(
+                            `/candidates/${c.id}/resume`,
+                            c.resume_filename ?? 'resume',
+                          )
+                        }
+                      >
+                        <Download size={12} className="mr-1" />
+                        Resume ({c.resume_filename})
+                      </Button>
+                    )}
+                    {(c.attachment_files ?? []).map((att) => (
+                      <Button
+                        key={att.question_id}
+                        size="sm"
+                        onClick={() =>
+                          void downloadCandidateFile(
+                            `/candidates/${c.id}/attachments/${encodeURIComponent(att.question_id)}`,
+                            att.filename,
+                          )
+                        }
+                      >
+                        <Download size={12} className="mr-1" />
+                        {att.filename}
+                      </Button>
+                    ))}
+                    {Object.entries(c.answers ?? {}).map(([qid, ans]) => {
+                      const qLabel =
+                        position.application_questions?.find((q) => q.id === qid)?.label ?? qid
+                      const isFile = (c.attachment_files ?? []).some((a) => a.question_id === qid)
+                      if (isFile || !ans) return null
+                      return (
+                        <span
+                          key={qid}
+                          className="rounded-control border border-line bg-canvas px-2 py-0.5 text-[11px] text-foreground-body"
+                        >
+                          <strong>{qLabel}:</strong> {ans}
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
                 {c.rejected_reason && (
                   <span className="block text-caption text-danger">{c.rejected_reason}</span>
                 )}

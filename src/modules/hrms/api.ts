@@ -5,6 +5,7 @@
  */
 import { API_URL } from '@shared/api/client'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { getAccessToken } from '@shared/auth/session'
 
 type Params = Record<string, string | number | boolean | undefined | null>
 
@@ -30,6 +31,17 @@ export type ProjectRef = { id: string; name: string }
 export type EmployeeStatus = 'active' | 'on_notice' | 'exited'
 export type PositionStatus = 'open' | 'on_hold' | 'closed'
 export type JobBoard = 'indeed' | 'naukri' | 'linkedin' | 'other'
+export type QuestionType = 'text' | 'textarea' | 'file'
+export type ApplicationQuestion = {
+  id: string
+  label: string
+  type: QuestionType
+  required: boolean
+}
+export type AttachmentRef = {
+  question_id: string
+  filename: string
+}
 export const JOB_BOARD_LABEL: Record<JobBoard, string> = {
   indeed: 'Indeed',
   naukri: 'Naukri',
@@ -263,6 +275,7 @@ export type Position = {
   share_token?: string
   job_boards?: string[]
   board_statuses?: Record<string, string>
+  application_questions?: ApplicationQuestion[]
   hired: number
   in_pipeline: number
   candidates: number
@@ -276,6 +289,7 @@ export type PositionInput = {
   description?: string | null
   status?: PositionStatus
   job_boards?: JobBoard[]
+  application_questions?: ApplicationQuestion[]
 }
 export type PublicPosition = {
   id: string
@@ -288,6 +302,7 @@ export type PublicPosition = {
   description: string | null
   opened_on: string
   status: PositionStatus
+  application_questions?: ApplicationQuestion[]
 }
 export type PublicApplyInput = {
   full_name: string
@@ -311,6 +326,9 @@ export type Candidate = {
   source: string | null
   stage: CandidateStage
   notes: string | null
+  answers?: Record<string, string>
+  resume_filename?: string | null
+  attachment_files?: AttachmentRef[]
   rejected_reason: string | null
   employee_id: string | null
   stage_changed_at: string
@@ -352,14 +370,13 @@ export async function loadPublicPosition(token: string): Promise<PublicPosition>
 }
 export async function applyPublicPosition(
   token: string,
-  body: PublicApplyInput,
+  body: FormData,
 ): Promise<PublicApplyResult> {
   const res = await fetch(
     `${API_URL}/api/v1/hrms/public/positions/${encodeURIComponent(token)}/apply`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body,
     },
   )
   if (!res.ok) {
@@ -372,6 +389,21 @@ export async function applyPublicPosition(
     )
   }
   return (await res.json()) as PublicApplyResult
+}
+export async function downloadCandidateFile(path: string, filename: string): Promise<void> {
+  const token = getAccessToken()
+  const res = await fetch(`${API_URL}/api/v1/hrms${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    credentials: 'include',
+  })
+  if (!res.ok) throw new Error('Could not download file.')
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
 }
 export const loadCandidates = (positionId: string, stage: CandidateStage | '', q: string) =>
   get<CandidatePage>('/candidates', { position_id: positionId, stage, q, limit: 100 })
