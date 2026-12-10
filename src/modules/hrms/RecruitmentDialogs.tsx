@@ -1,17 +1,19 @@
 import { useState } from 'react'
-import { Button, Drawer, FormField, Input, Modal, Textarea, useToast } from '@shared/components'
+import { Button, Checkbox, Drawer, FormField, Input, Modal, Textarea, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import {
   createCandidate,
   createPosition,
   EMPLOYMENT_LABEL,
   hireCandidate,
+  JOB_BOARD_LABEL,
   KIND_LABEL,
   moveCandidate,
   updateCandidate,
   updatePosition,
   type Candidate,
   type EmploymentType,
+  type JobBoard,
   type Position,
   type PositionStatus,
   type WorkerKind,
@@ -42,6 +44,9 @@ export function PositionDrawer({
   const [projectIds, setProjectIds] = useState<string[]>(position?.projects.map((p) => p.id) ?? [])
   const [description, setDescription] = useState(position?.description ?? '')
   const [status, setStatus] = useState<PositionStatus>(position?.status ?? 'open')
+  const [jobBoards, setJobBoards] = useState<JobBoard[]>(
+    (position?.job_boards as JobBoard[] | undefined) ?? [],
+  )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -63,6 +68,7 @@ export function PositionDrawer({
         employment_type: type,
         project_ids: projectIds,
         description: blank(description),
+        ...(jobBoards.length > 0 || position ? { job_boards: jobBoards } : {}),
       }
       if (position) await updatePosition(position.id, { ...body, status })
       else await createPosition({ ...body, department_id: departmentId })
@@ -160,6 +166,30 @@ export function PositionDrawer({
             onChange={(e) => setDescription(e.target.value)}
           />
         </FormField>
+        <div className="rounded-control border border-line bg-canvas p-3">
+          <p className="text-caption font-medium text-foreground-ink">
+            External job boards (API-ready)
+          </p>
+          <p className="mt-0.5 text-caption text-foreground-muted">
+            Select boards to queue this opening for posting once Indeed / Naukri API keys are
+            connected.
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-4">
+            {(Object.keys(JOB_BOARD_LABEL) as JobBoard[]).map((board) => (
+              <Checkbox
+                key={board}
+                label={JOB_BOARD_LABEL[board]}
+                checked={jobBoards.includes(board)}
+                onChange={(e) => {
+                  const checked = e.target.checked
+                  setJobBoards((prev) =>
+                    checked ? [...prev, board] : prev.filter((b) => b !== board),
+                  )
+                }}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </Drawer>
   )

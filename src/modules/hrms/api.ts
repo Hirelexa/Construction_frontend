@@ -28,6 +28,13 @@ export type WorkerKind = 'office' | 'site' | 'both'
 export type ProjectRef = { id: string; name: string }
 export type EmployeeStatus = 'active' | 'on_notice' | 'exited'
 export type PositionStatus = 'open' | 'on_hold' | 'closed'
+export type JobBoard = 'indeed' | 'naukri' | 'linkedin' | 'other'
+export const JOB_BOARD_LABEL: Record<JobBoard, string> = {
+  indeed: 'Indeed',
+  naukri: 'Naukri',
+  linkedin: 'LinkedIn',
+  other: 'Other',
+}
 export type CandidateStage = 'applied' | 'screening' | 'interview' | 'offer' | 'hired' | 'rejected'
 export type AttendanceStatus = 'working' | 'present' | 'absent'
 export type AttendanceSource = 'qr_gps' | 'biometric' | 'manual'
@@ -252,6 +259,9 @@ export type Position = {
   status: PositionStatus
   opened_on: string
   closed_on: string | null
+  share_token?: string
+  job_boards?: string[]
+  board_statuses?: Record<string, string>
   hired: number
   in_pipeline: number
   candidates: number
@@ -264,6 +274,30 @@ export type PositionInput = {
   project_ids?: string[]
   description?: string | null
   status?: PositionStatus
+  job_boards?: JobBoard[]
+}
+export type PublicPosition = {
+  id: string
+  title: string
+  department_name: string
+  organization_name: string
+  employment_type: EmploymentType
+  openings: number
+  projects: ProjectRef[]
+  description: string | null
+  opened_on: string
+  status: PositionStatus
+}
+export type PublicApplyInput = {
+  full_name: string
+  email: string
+  phone: string
+  notes?: string | null
+}
+export type PublicApplyResult = {
+  candidate_id: string
+  position_title: string
+  message: string
 }
 export type Candidate = {
   id: string
@@ -302,6 +336,31 @@ export const loadPositions = (status: PositionStatus | '' = '') =>
 export const createPosition = (body: PositionInput) => send<Position>('POST', '/positions', body)
 export const updatePosition = (id: string, body: PositionInput) =>
   send<Position>('PATCH', `/positions/${id}`, body)
+export const publishPosition = (id: string, boards: JobBoard[]) =>
+  send<Position>('POST', `/positions/${id}/publish`, { boards })
+export async function loadPublicPosition(token: string): Promise<PublicPosition> {
+  const res = await fetch(`/api/v1/hrms/public/positions/${encodeURIComponent(token)}`)
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { detail?: string } | null
+    throw new Error(body?.detail ?? 'Position not found or no longer open.')
+  }
+  return (await res.json()) as PublicPosition
+}
+export async function applyPublicPosition(
+  token: string,
+  body: PublicApplyInput,
+): Promise<PublicApplyResult> {
+  const res = await fetch(`/api/v1/hrms/public/positions/${encodeURIComponent(token)}/apply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) {
+    const errBody = (await res.json().catch(() => null)) as { detail?: string } | null
+    throw new Error(errBody?.detail ?? 'Could not submit application.')
+  }
+  return (await res.json()) as PublicApplyResult
+}
 export const loadCandidates = (positionId: string, stage: CandidateStage | '', q: string) =>
   get<CandidatePage>('/candidates', { position_id: positionId, stage, q, limit: 100 })
 export const createCandidate = (body: CandidateInput) =>
