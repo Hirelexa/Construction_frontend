@@ -123,6 +123,33 @@ export type EmployeeDetail = EmployeeRow & {
   emergency_contact_name: string | null
   emergency_contact_phone: string | null
   notes: string | null
+  date_of_birth?: string | null
+  gender?: string | null
+  blood_group?: string | null
+  personal_email?: string | null
+  alternate_phone?: string | null
+  permanent_address?: string | null
+  probation_end_date?: string | null
+  grade?: string | null
+  statutory_uan?: string | null
+  pf_no?: string | null
+  esic_no?: string | null
+  bank_name?: string | null
+  bank_ifsc?: string | null
+  pan_last4?: string | null
+  bank_account_last4?: string | null
+  created_at: string
+}
+export type EmployeeHistoryItem = {
+  id: string
+  employee_id: string
+  event_type: string
+  field_name: string
+  previous_value: string | null
+  new_value: string | null
+  effective_date: string | null
+  changed_by: string | null
+  changed_by_name: string | null
   created_at: string
 }
 export type EmployeePage = {
@@ -154,6 +181,21 @@ export type EmployeeInput = {
   emergency_contact_name?: string | null
   emergency_contact_phone?: string | null
   notes?: string | null
+  date_of_birth?: string | null
+  gender?: string | null
+  blood_group?: string | null
+  personal_email?: string | null
+  alternate_phone?: string | null
+  permanent_address?: string | null
+  probation_end_date?: string | null
+  grade?: string | null
+  statutory_uan?: string | null
+  pf_no?: string | null
+  esic_no?: string | null
+  bank_name?: string | null
+  bank_ifsc?: string | null
+  pan?: string | null
+  bank_account?: string | null
   /** An HRMS role: send a sign-in invitation that opens HRMS only, with this role. */
   invite_module_role_id?: string | null
 }
@@ -169,6 +211,13 @@ export type HrmsRole = { id: string; name: string; is_default?: boolean }
 export const loadEmployees = (f: EmployeeFilter, limit: number, offset: number) =>
   get<EmployeePage>('/employees', { ...f, limit, offset })
 export const loadEmployee = (id: string) => get<EmployeeDetail>(`/employees/${id}`)
+export const loadEmployeeHistory = (id: string) =>
+  get<EmployeeHistoryItem[]>(`/employees/${id}/history`)
+export const revealEmployeeSensitive = (
+  id: string,
+  field: 'pan' | 'bank_account',
+  reason: string,
+) => send<{ field: string; value: string }>('POST', `/employees/${id}/reveal`, { field, reason })
 export const createEmployee = (body: EmployeeInput) =>
   send<EmployeeDetail>('POST', '/employees', body)
 export const updateEmployee = (id: string, body: EmployeeInput) =>

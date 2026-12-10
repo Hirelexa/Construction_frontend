@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import BulkAttendancePage from './BulkAttendancePage'
 import CorrectionHistoryPage from './CorrectionHistoryPage'
@@ -8,6 +9,8 @@ import MusterPreviewPage from './MusterPreviewPage'
 import SiteMonthlyMuster from './SiteMonthlyMuster'
 import SiteOvertime from './SiteOvertime'
 import SiteSetupPage from './SiteSetupPage'
+import SiteTimesheetsPage from './SiteTimesheetsPage'
+import SafetyPage from '../../SafetyPage'
 import SiteAttendancePage from '../../SiteAttendancePage'
 import WorkforcePage from '../../WorkforcePage'
 import LeavePage from '../../LeavePage'
@@ -16,6 +19,7 @@ import type { ProjectDetail } from '@shared/projects/projectsApi'
 const links = [
   { to: '/hrms/site/home', label: 'Home' },
   { to: '/hrms/site/leave', label: 'Leave' },
+  { to: '/hrms/site/timesheets', label: 'Timesheets' },
   { to: '/hrms/site/attendance', label: 'Daily attendance' },
   { to: '/hrms/site/bulk-attendance', label: 'Bulk attendance' },
   { to: '/hrms/site/corrections', label: 'Corrections & history' },
@@ -25,10 +29,12 @@ const links = [
   { to: '/hrms/site/monthly', label: 'Monthly muster' },
   { to: '/hrms/site/overtime', label: 'Overtime' },
   { to: '/hrms/site/workforce', label: 'Workers & deployments' },
+  { to: '/hrms/site/safety', label: 'Safety & incidents' },
   { to: '/hrms/site/setup', label: 'Site setup' },
 ]
 
 export default function SitePortal({ projects }: { projects: readonly ProjectDetail[] }) {
+  const [safetyProjectId, setSafetyProjectId] = useState('')
   return (
     <div className="flex flex-col gap-4">
       <nav
@@ -56,7 +62,8 @@ export default function SitePortal({ projects }: { projects: readonly ProjectDet
       <Routes>
         <Route index element={<Navigate to="home" replace />} />
         <Route path="home" element={<SiteHome />} />
-        <Route path="leave" element={<LeavePage />} />
+        <Route path="leave" element={<LeavePage siteMode />} />
+        <Route path="timesheets" element={<SiteTimesheetsPage />} />
         <Route path="attendance" element={<DailyAttendancePage />} />
         <Route path="bulk-attendance" element={<BulkAttendancePage />} />
         <Route path="corrections" element={<CorrectionHistoryPage />} />
@@ -66,6 +73,16 @@ export default function SitePortal({ projects }: { projects: readonly ProjectDet
         <Route path="monthly" element={<SiteMonthlyMuster />} />
         <Route path="overtime" element={<SiteOvertime />} />
         <Route path="workforce" element={<WorkforcePage projects={projects} />} />
+        <Route
+          path="safety"
+          element={
+            <SafetyPage
+              projects={projects}
+              projectId={safetyProjectId}
+              onProjectChange={setSafetyProjectId}
+            />
+          }
+        />
         <Route path="setup" element={<SiteSetupPage />} />
         <Route path="*" element={<Navigate to="home" replace />} />
       </Routes>
