@@ -228,7 +228,7 @@ export function RequisitionQueue({
                 <span className="text-foreground-muted">
                   {' '}
                   · {row.project_name}
-                  {row.work_site_name ? ` · ${row.work_site_name}` : ''}
+                  {` · ${row.work_site_name}`}
                 </span>
               </div>
               <Text variant="caption" tone="muted">
@@ -302,7 +302,7 @@ export function TransferQueue({
     if (canDecide || canCancel) out.push({ key: 'cancel', label: 'Cancel' })
     return out
   }
-  const place = (project: string, site: string | null) => (site ? `${project} · ${site}` : project)
+  const place = (project: string, site: string) => `${project} · ${site}`
   return (
     <Queue<Transfer>
       title="Transfers"

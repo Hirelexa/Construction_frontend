@@ -16,10 +16,17 @@ import {
 } from '@shared/components'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { fmtDayYear } from '@shared/utils/format'
-import { loadWorkSites } from './api'
 import ManpowerCoverage from './ManpowerCoverage'
-import { createPlan, loadCoverage, listPlans, updatePlan, type ManpowerPlan } from './manpowerApi'
+import {
+  createPlan,
+  loadCoverage,
+  loadPlanOptions,
+  listPlans,
+  updatePlan,
+  type ManpowerPlan,
+} from './manpowerApi'
 import OptionField from './OptionField'
+import { localDate } from './portals/site/today'
 import { Problem } from './ui'
 import { listTrades } from './workforceApi'
 
@@ -28,8 +35,6 @@ const SKILLS = [
   { value: 'semi-skilled', label: 'Semi-skilled' },
   { value: 'unskilled', label: 'Unskilled' },
 ]
-
-const today = () => new Date().toISOString().slice(0, 10)
 
 /**
  * HR-WFM-001: the headcount HR plans per trade, against the workers deployed (active allocations)
@@ -44,7 +49,6 @@ export default function ManpowerPlanView({ projects }: { projects: readonly Proj
   )
   const plans = useAsync(`hrms:manpower:plans:${revision}`, () => listPlans('active'))
   const trades = useAsync('hrms:manpower:trades', () => listTrades())
-  const sites = useAsync('hrms:manpower:sites', () => loadWorkSites())
 
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -52,14 +56,21 @@ export default function ManpowerPlanView({ projects }: { projects: readonly Proj
   const [form, setForm] = useState({
     project_id: '',
     work_site_id: '',
+    activity_id: '',
+    shift_id: '',
     trade_id: '',
     skill_level: '',
     required_count: '1',
-    start_date: today(),
+    start_date: localDate(),
     end_date: '',
     estimated_daily_cost: '',
   })
   const set = (key: keyof typeof form, value: string) => setForm((f) => ({ ...f, [key]: value }))
+  const options = useAsync(
+    `hrms:manpower:options:${form.project_id}`,
+    () => loadPlanOptions(form.project_id),
+    { enabled: open && !!form.project_id },
+  )
 
   const save = async () => {
     setBusy(true)
@@ -68,6 +79,8 @@ export default function ManpowerPlanView({ projects }: { projects: readonly Proj
       await createPlan({
         project_id: form.project_id,
         work_site_id: form.work_site_id || null,
+        activity_id: form.activity_id || null,
+        shift_id: form.shift_id || null,
         trade_id: form.trade_id,
         skill_level: form.skill_level || null,
         required_count: Number(form.required_count),
@@ -141,7 +154,6 @@ export default function ManpowerPlanView({ projects }: { projects: readonly Proj
     },
   ]
 
-  const projectSites = (sites.data ?? []).filter((s) => s.project_id === form.project_id)
   const totals = coverage.data
   const error = coverage.error ?? plans.error
 
@@ -162,7 +174,14 @@ export default function ManpowerPlanView({ projects }: { projects: readonly Proj
         <Button
           variant="primary"
           onClick={() => {
-            set('project_id', projectId || projects[0]?.id || '')
+            setForm((f) => ({
+              ...f,
+              project_id: projectId || projects[0]?.id || '',
+              work_site_id: '',
+              activity_id: '',
+              shift_id: '',
+              start_date: localDate(),
+            }))
             setProblem(null)
             setOpen(true)
           }}
@@ -221,7 +240,12 @@ export default function ManpowerPlanView({ projects }: { projects: readonly Proj
               aria-label="Plan project"
               value={form.project_id}
               onChange={(e) =>
-                setForm((f) => ({ ...f, project_id: e.target.value, work_site_id: '' }))
+                setForm((f) => ({
+                  ...f,
+                  project_id: e.target.value,
+                  work_site_id: '',
+                  activity_id: '',
+                }))
               }
               placeholder="Choose a project"
               options={projects.map((p) => ({ value: p.id, label: p.name }))}
@@ -233,7 +257,7 @@ export default function ManpowerPlanView({ projects }: { projects: readonly Proj
               value={form.work_site_id}
               onChange={(e) => set('work_site_id', e.target.value)}
               placeholder="All sites of the project"
-              options={projectSites.map((s) => ({ value: s.id, label: s.name }))}
+              options={(options.data?.sites ?? []).map((s) => ({ value: s.id, label: s.name }))}
             />
           </FormField>
           <FormField label="Trade" required>
@@ -254,6 +278,27 @@ export default function ManpowerPlanView({ projects }: { projects: readonly Proj
               onChange={(e) => set('skill_level', e.target.value)}
               placeholder="Any skill level"
               options={SKILLS}
+            />
+          </FormField>
+          <FormField label="Activity">
+            <OptionField
+              aria-label="Plan activity"
+              value={form.activity_id}
+              onChange={(e) => set('activity_id', e.target.value)}
+              placeholder="No particular activity"
+              options={(options.data?.activities ?? []).map((a) => ({
+                value: a.id,
+                label: `${a.code} · ${a.name}`,
+              }))}
+            />
+          </FormField>
+          <FormField label="Shift">
+            <OptionField
+              aria-label="Plan shift"
+              value={form.shift_id}
+              onChange={(e) => set('shift_id', e.target.value)}
+              placeholder="Any shift"
+              options={(options.data?.shifts ?? []).map((s) => ({ value: s.id, label: s.name }))}
             />
           </FormField>
           <FormField label="Required workers" required>

@@ -56,8 +56,8 @@ export type Requisition = {
   id: string
   project_id: string
   project_name: string
-  work_site_id: string | null
-  work_site_name: string | null
+  work_site_id: string
+  work_site_name: string
   activity_id: string | null
   activity_name: string | null
   trade_id: string
@@ -78,7 +78,7 @@ export type Requisition = {
 }
 export type RequisitionInput = {
   project_id: string
-  work_site_id?: string | null
+  work_site_id: string
   activity_id?: string | null
   trade_id: string
   skill_level?: string | null
@@ -100,8 +100,8 @@ export type Transfer = {
   to_allocation_id: string | null
   from_project_name: string
   to_project_name: string
-  from_site_name: string | null
-  to_site_name: string | null
+  from_site_name: string
+  to_site_name: string
   from_work_order_no: string
   to_work_order_id: string
   to_work_order_no: string
@@ -121,8 +121,8 @@ export type DeployedWorker = {
   trade_name: string
   project_id: string
   project_name: string
-  work_site_id: string | null
-  work_site_name: string | null
+  work_site_id: string
+  work_site_name: string
   work_order_id: string
   work_order_no: string
   start_date: string
@@ -141,7 +141,7 @@ export type TransferTarget = {
 export type TransferInput = {
   from_allocation_id: string
   to_work_order_id: string
-  to_site_id: string | null
+  to_site_id: string
   effective_date: string
   reason: string
 }
@@ -159,6 +159,13 @@ const PLANS = '/hrms/manpower-plans'
 const REQS = '/hrms/manpower-requisitions'
 const TRANSFERS = '/hrms/workforce/transfers'
 
+export type PlanOptions = {
+  sites: { id: string; name: string }[]
+  activities: { id: string; code: string; name: string }[]
+  shifts: { id: string; name: string }[]
+}
+export const loadPlanOptions = (projectId: string) =>
+  authedFetch<PlanOptions>(`${PLANS}/options${qs({ project_id: projectId })}`)
 export const loadCoverage = (params: { projectId?: string; on?: string } = {}) =>
   authedFetch<Coverage>(
     `${PLANS}/coverage${qs({ limit: 100, project_id: params.projectId, on: params.on })}`,

@@ -71,7 +71,7 @@ export default function TransfersPage() {
       await requestTransfer({
         from_allocation_id: moving.allocation_id,
         to_work_order_id: orderId,
-        to_site_id: siteId || null,
+        to_site_id: siteId,
         effective_date: effective,
         reason: reason.trim(),
       })
@@ -101,7 +101,7 @@ export default function TransfersPage() {
     {
       id: 'where',
       header: 'Deployed at',
-      render: (w) => `${w.project_name}${w.work_site_name ? ` · ${w.work_site_name}` : ''}`,
+      render: (w) => `${w.project_name} · ${w.work_site_name}`,
     },
     { id: 'order', header: 'Work order', render: (w) => w.work_order_no },
     {
@@ -169,7 +169,7 @@ export default function TransfersPage() {
         title={`Transfer ${moving?.worker_name ?? ''}`}
         subtitle={
           moving
-            ? `Now at ${moving.project_name}${moving.work_site_name ? ` · ${moving.work_site_name}` : ''} (${moving.work_order_no})`
+            ? `Now at ${moving.project_name} · ${moving.work_site_name} (${moving.work_order_no})`
             : undefined
         }
         footer={
@@ -177,7 +177,7 @@ export default function TransfersPage() {
             <Button onClick={() => setMoving(null)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={busy || !orderId || !effective || reason.trim().length < 3}
+              disabled={busy || !orderId || !siteId || !effective || reason.trim().length < 3}
               onClick={() => void submit()}
             >
               Send to HR
@@ -201,12 +201,12 @@ export default function TransfersPage() {
               }))}
             />
           </FormField>
-          <FormField label="To site">
+          <FormField label="To site" required>
             <OptionField
               aria-label="Target site"
               value={siteId}
               onChange={(e) => setSiteId(e.target.value)}
-              placeholder="No particular site"
+              placeholder="Choose a site"
               options={(target?.sites ?? []).map((s) => ({ value: s.id, label: s.name }))}
             />
           </FormField>

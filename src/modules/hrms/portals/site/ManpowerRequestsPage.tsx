@@ -8,6 +8,7 @@ import ManpowerCoverage from '../../ManpowerCoverage'
 import {
   createRequisition,
   loadCoverage,
+  loadPlanOptions,
   MODE_LABEL,
   PRIORITY_LABEL,
   type FulfillmentMode,
@@ -17,7 +18,7 @@ import { RequisitionQueue } from '../../ManpowerQueues'
 import OptionField from '../../OptionField'
 import { Problem } from '../../ui'
 import { listTrades } from '../../workforceApi'
-import { loadSiteAttendanceOptions, loadSiteScope } from './api'
+import { loadSiteScope } from './api'
 import { localDate } from './today'
 
 const SKILLS = [
@@ -58,18 +59,14 @@ export default function ManpowerRequestsPage() {
   const set = (key: keyof typeof EMPTY, value: string) => setForm((f) => ({ ...f, [key]: value }))
   const options = useAsync(
     `hrms:site:req-options:${form.project_id}`,
-    () => loadSiteAttendanceOptions(form.project_id, localDate()),
+    () => loadPlanOptions(form.project_id),
     { enabled: open && !!form.project_id },
   )
 
   const assignments = scope.data?.assignments ?? []
   const projects = [...new Map(assignments.map((a) => [a.project_id, a.project_name])).entries()]
-  const mine = assignments.filter((a) => a.project_id === form.project_id)
-  const wholeProject = mine.some((a) => a.site_id === null)
-  // A manager of one site can ask only for that site; a project-wide manager for any site of it.
-  const siteOptions = wholeProject
-    ? (options.data?.sites ?? []).map((s) => ({ value: s.id, label: s.name }))
-    : mine.flatMap((a) => (a.site_id ? [{ value: a.site_id, label: a.site_name ?? 'Site' }] : []))
+  // The server offers only the sites the manager is assigned to (every site for a project-wide one).
+  const siteOptions = (options.data?.sites ?? []).map((s) => ({ value: s.id, label: s.name }))
 
   const submit = async () => {
     setBusy(true)
@@ -77,7 +74,7 @@ export default function ManpowerRequestsPage() {
     try {
       await createRequisition({
         project_id: form.project_id,
-        work_site_id: form.work_site_id || null,
+        work_site_id: form.work_site_id,
         activity_id: form.activity_id || null,
         trade_id: form.trade_id,
         skill_level: form.skill_level || null,
@@ -165,6 +162,7 @@ export default function ManpowerRequestsPage() {
               disabled={
                 busy ||
                 !form.project_id ||
+                !form.work_site_id ||
                 !form.trade_id ||
                 Number(form.required_count) < 1 ||
                 Number(form.duration_days) < 1 ||
@@ -194,12 +192,12 @@ export default function ManpowerRequestsPage() {
               options={projects.map(([id, name]) => ({ value: id, label: name }))}
             />
           </FormField>
-          <FormField label="Site" required={!wholeProject}>
+          <FormField label="Site" required>
             <OptionField
               aria-label="Request site"
               value={form.work_site_id}
               onChange={(e) => set('work_site_id', e.target.value)}
-              placeholder={wholeProject ? 'Any site of the project' : 'Choose a site'}
+              placeholder="Choose a site"
               options={siteOptions}
             />
           </FormField>

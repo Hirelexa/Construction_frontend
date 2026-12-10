@@ -165,10 +165,49 @@ describe('Manpower planning, requests and transfers', () => {
       name: 'Planned, deployed and shortage by trade',
     })
     expect(within(meters).getByText('Mason')).toBeInTheDocument()
-    expect(within(meters).getByText('Planned 5')).toBeInTheDocument()
-    expect(within(meters).getByText('Deployed 3')).toBeInTheDocument()
-    expect(within(meters).getByText('Short by 2')).toBeInTheDocument()
-    expect(within(meters).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '60')
+    const bar = (name: string) => within(meters).getByRole('progressbar', { name })
+    expect(bar('Mason planned')).toHaveAttribute('aria-valuenow', '5')
+    expect(bar('Mason deployed')).toHaveAttribute('aria-valuenow', '3')
+    expect(bar('Mason shortage')).toHaveAttribute('aria-valuenow', '2')
+    expect(within(meters).getByText('Shortage')).toBeInTheDocument()
+  })
+
+  it('lets HR add a plan line with a site, activity and shift', async () => {
+    signIn(['hrms:worker_verify', 'hrms:manpower_plan', 'hrms:manpower_request'])
+    const { calls } = mockApi({
+      ...WORKFORCE,
+      '/hrms/manpower-plans/coverage?limit=100': { body: { ...COVERAGE, items: [], total: 0 } },
+      '/hrms/manpower-plans?limit=100&plan_status=active': { body: page([]) },
+      '/hrms/manpower-plans/options?project_id=p1': {
+        body: {
+          sites: [{ id: 's1', name: 'Gate 1' }],
+          activities: [{ id: 'act1', code: 'SLAB', name: 'Slab casting' }],
+          shifts: [{ id: 'sh1', name: 'Day' }],
+        },
+      },
+      '/hrms/manpower-plans': { status: 201, body: LINE },
+    })
+    renderAt('/hrms/workforce')
+    fireEvent.click(await screen.findByRole('tab', { name: /Manpower plan/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plan line' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add plan line' })
+    await within(dialog).findByRole('option', { name: 'SLAB · Slab casting' })
+    fireEvent.change(within(dialog).getByLabelText('Plan site'), { target: { value: 's1' } })
+    fireEvent.change(within(dialog).getByLabelText('Plan activity'), { target: { value: 'act1' } })
+    fireEvent.change(within(dialog).getByLabelText('Plan shift'), { target: { value: 'sh1' } })
+    fireEvent.change(within(dialog).getByLabelText('Plan trade'), { target: { value: 't1' } })
+    fireEvent.change(within(dialog).getByLabelText('Required workers'), { target: { value: '5' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(sent(calls, '/hrms/manpower-plans', 'POST')).toHaveLength(1))
+    expect(bodyOf(sent(calls, '/hrms/manpower-plans', 'POST')[0])).toMatchObject({
+      project_id: 'p1',
+      work_site_id: 's1',
+      activity_id: 'act1',
+      shift_id: 'sh1',
+      trade_id: 't1',
+      required_count: 5,
+      start_date: localDate(),
+    })
   })
 
   it('lets HR approve a requisition with a note and requires a reason to reject a transfer', async () => {
@@ -302,15 +341,18 @@ describe('Manpower planning, requests and transfers', () => {
       '/hrms/workforce/trades?limit=100': {
         body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
       },
-      [`/hrms/site/attendance-options?project_id=p1&work_date=${localDate()}`]: {
-        body: { sites: [], workers: [], shifts: [], locations: [], activities: [] },
+      '/hrms/manpower-plans/options?project_id=p1': {
+        body: { sites: [{ id: 's1', name: 'Gate 1' }], activities: [], shifts: [] },
       },
       '/hrms/manpower-requisitions?limit=100': { body: page([]) },
       '/hrms/manpower-requisitions': { status: 201, body: REQUISITION },
     })
     renderAt('/hrms/site/manpower')
 
-    expect(await screen.findByText('Short by 2')).toBeInTheDocument()
+    expect(await screen.findByRole('progressbar', { name: 'Mason shortage' })).toHaveAttribute(
+      'aria-valuenow',
+      '2',
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Request workers' }))
     const dialog = await screen.findByRole('dialog', { name: 'Request workers' })
     await within(dialog).findByRole('option', { name: 'Mason' })
