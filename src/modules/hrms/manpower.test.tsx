@@ -117,6 +117,7 @@ const TRANSFER = {
   created_at: '2026-12-10T00:00:00Z',
 }
 const WORKFORCE = {
+  '/hrms/manpower-plans/projects': { body: [{ id: 'p1', name: 'Cedar' }] },
   '/projects?limit=100&offset=0': { body: PROJECTS },
   '/hrms/workforce/workers?limit=100': { body: page([]) },
   '/hrms/workforce/work-orders?limit=100': { body: page([]) },

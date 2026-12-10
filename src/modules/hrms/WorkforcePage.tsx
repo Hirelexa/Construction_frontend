@@ -634,7 +634,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
       ) : tab === 'replacements' ? (
         <ReplacementQueue canDecide={canVerify} onDecided={bump} />
       ) : tab === 'plan' ? (
-        <ManpowerPlanView projects={projects} />
+        <ManpowerPlanView />
       ) : tab === 'requisitions' ? (
         <RequisitionQueue canDecide={canPlan} />
       ) : tab === 'transfers' ? (

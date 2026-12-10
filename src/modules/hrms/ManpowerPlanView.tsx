@@ -14,13 +14,13 @@ import {
   useToast,
   type Column,
 } from '@shared/components'
-import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { fmtDayYear } from '@shared/utils/format'
 import ManpowerCoverage from './ManpowerCoverage'
 import {
   createPlan,
   loadCoverage,
   loadPlanOptions,
+  listPlanProjects,
   listPlans,
   updatePlan,
   type ManpowerPlan,
@@ -40,7 +40,7 @@ const SKILLS = [
  * HR-WFM-001: the headcount HR plans per trade, against the workers deployed (active allocations)
  * and present today. HR adds plan lines and closes the ones no longer needed.
  */
-export default function ManpowerPlanView({ projects }: { projects: readonly ProjectDetail[] }) {
+export default function ManpowerPlanView() {
   const toast = useToast()
   const [revision, setRevision] = useState(0)
   const [projectId, setProjectId] = useState('')
@@ -49,6 +49,9 @@ export default function ManpowerPlanView({ projects }: { projects: readonly Proj
   )
   const plans = useAsync(`hrms:manpower:plans:${revision}`, () => listPlans('active'))
   const trades = useAsync('hrms:manpower:trades', () => listTrades())
+  // HRMS-only HR has no CRM project list; this one is scoped by the HRMS server.
+  const projectList = useAsync('hrms:manpower:projects', () => listPlanProjects())
+  const projects = projectList.data ?? []
 
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)

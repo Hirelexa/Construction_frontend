@@ -164,6 +164,8 @@ export type PlanOptions = {
   activities: { id: string; code: string; name: string }[]
   shifts: { id: string; name: string }[]
 }
+export const listPlanProjects = () =>
+  authedFetch<{ id: string; name: string }[]>(`${PLANS}/projects`)
 export const loadPlanOptions = (projectId: string) =>
   authedFetch<PlanOptions>(`${PLANS}/options${qs({ project_id: projectId })}`)
 export const loadCoverage = (params: { projectId?: string; on?: string } = {}) =>
