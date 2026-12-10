@@ -246,6 +246,16 @@ export const MODULES: ModuleDef[] = [
         hint: 'Allocate workers to work orders, sites and shifts',
       },
       {
+        id: 'manpower_request',
+        label: 'Request manpower and transfers',
+        hint: 'Ask HR for more workers and to move a deployed worker to another site',
+      },
+      {
+        id: 'manpower_plan',
+        label: 'Plan manpower',
+        hint: 'Plan headcount per trade and decide manpower requests and worker transfers',
+      },
+      {
         id: 'attendance_record',
         label: 'Record daily labour attendance',
         hint: 'Mark contract workers present, absent or half day',

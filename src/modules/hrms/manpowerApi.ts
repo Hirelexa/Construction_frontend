@@ -1,0 +1,217 @@
+import { authedFetch } from '@shared/auth/authedFetch'
+import type { PageResponse } from './hrmsApi'
+
+/**
+ * Manpower plans and coverage (HR-WFM-001), manpower requisitions (SITE-006) and worker transfers
+ * (SITE-007). The server scopes every list to the caller's sites and decides who may act.
+ */
+
+export type ManpowerPlan = {
+  id: string
+  project_id: string
+  project_name: string
+  work_site_id: string | null
+  work_site_name: string | null
+  activity_id: string | null
+  activity_name: string | null
+  trade_id: string
+  trade_name: string
+  skill_level: string | null
+  required_count: number
+  start_date: string
+  end_date: string | null
+  shift_id: string | null
+  shift_name: string | null
+  estimated_daily_cost: string | null
+  status: 'active' | 'closed'
+  created_at: string
+}
+export type CoverageLine = ManpowerPlan & { deployed: number; present: number; shortage: number }
+export type Coverage = {
+  on: string
+  required: number
+  deployed: number
+  present: number
+  shortage: number
+  items: CoverageLine[]
+  total: number
+}
+export type PlanInput = {
+  project_id: string
+  work_site_id?: string | null
+  activity_id?: string | null
+  trade_id: string
+  skill_level?: string | null
+  required_count: number
+  start_date: string
+  end_date?: string | null
+  shift_id?: string | null
+  estimated_daily_cost?: string | null
+}
+
+export type RequisitionStatus = 'pending' | 'approved' | 'rejected' | 'fulfilled' | 'cancelled'
+export type Priority = 'low' | 'medium' | 'high' | 'urgent'
+export type FulfillmentMode = 'employee' | 'contractor' | 'undecided'
+export type Requisition = {
+  id: string
+  project_id: string
+  project_name: string
+  work_site_id: string | null
+  work_site_name: string | null
+  activity_id: string | null
+  activity_name: string | null
+  trade_id: string
+  trade_name: string
+  skill_level: string | null
+  required_count: number
+  needed_from: string
+  duration_days: number
+  priority: Priority
+  fulfillment_mode: FulfillmentMode
+  justification: string
+  status: RequisitionStatus
+  requested_by_account: string
+  decided_at: string | null
+  decision_note: string | null
+  fulfilled_at: string | null
+  created_at: string
+}
+export type RequisitionInput = {
+  project_id: string
+  work_site_id?: string | null
+  activity_id?: string | null
+  trade_id: string
+  skill_level?: string | null
+  required_count: number
+  needed_from: string
+  duration_days: number
+  priority: Priority
+  fulfillment_mode: FulfillmentMode
+  justification: string
+}
+
+export type TransferStatus = 'requested' | 'approved' | 'rejected' | 'cancelled'
+export type Transfer = {
+  id: string
+  worker_id: string
+  worker_code: string
+  worker_name: string
+  from_allocation_id: string
+  to_allocation_id: string | null
+  from_project_name: string
+  to_project_name: string
+  from_site_name: string | null
+  to_site_name: string | null
+  from_work_order_no: string
+  to_work_order_id: string
+  to_work_order_no: string
+  effective_date: string
+  reason: string
+  status: TransferStatus
+  requested_by_account: string
+  decided_at: string | null
+  decision_note: string | null
+  created_at: string
+}
+export type DeployedWorker = {
+  allocation_id: string
+  worker_id: string
+  worker_code: string
+  worker_name: string
+  trade_name: string
+  project_id: string
+  project_name: string
+  work_site_id: string | null
+  work_site_name: string | null
+  work_order_id: string
+  work_order_no: string
+  start_date: string
+  end_date: string | null
+  transfer_open: boolean
+}
+export type TransferTarget = {
+  work_order_id: string
+  work_order_no: string
+  project_id: string
+  project_name: string
+  start_date: string
+  end_date: string | null
+  sites: { id: string; name: string }[]
+}
+export type TransferInput = {
+  from_allocation_id: string
+  to_work_order_id: string
+  to_site_id: string | null
+  effective_date: string
+  reason: string
+}
+
+function qs(params: Record<string, string | number | undefined>): string {
+  const q = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') q.set(key, String(value))
+  }
+  const text = q.toString()
+  return text ? `?${text}` : ''
+}
+
+const PLANS = '/hrms/manpower-plans'
+const REQS = '/hrms/manpower-requisitions'
+const TRANSFERS = '/hrms/workforce/transfers'
+
+export const loadCoverage = (params: { projectId?: string; on?: string } = {}) =>
+  authedFetch<Coverage>(
+    `${PLANS}/coverage${qs({ limit: 100, project_id: params.projectId, on: params.on })}`,
+  )
+export const listPlans = (status?: 'active' | 'closed') =>
+  authedFetch<PageResponse<ManpowerPlan>>(`${PLANS}${qs({ limit: 100, plan_status: status })}`)
+export const createPlan = (body: PlanInput) =>
+  authedFetch<ManpowerPlan>(PLANS, { method: 'POST', body })
+export const updatePlan = (
+  id: string,
+  body: Partial<Omit<PlanInput, 'project_id' | 'trade_id'>> & { status?: 'active' | 'closed' },
+) => authedFetch<ManpowerPlan>(`${PLANS}/${id}`, { method: 'PATCH', body })
+
+export const listRequisitions = (status?: RequisitionStatus) =>
+  authedFetch<PageResponse<Requisition>>(`${REQS}${qs({ limit: 100, requisition_status: status })}`)
+export const createRequisition = (body: RequisitionInput) =>
+  authedFetch<Requisition>(REQS, { method: 'POST', body })
+export const decideRequisition = (
+  id: string,
+  decision: 'approve' | 'reject' | 'fulfil' | 'cancel',
+  note?: string | null,
+) =>
+  authedFetch<Requisition>(`${REQS}/${id}/decision`, {
+    method: 'POST',
+    body: { decision, note: note || null },
+  })
+
+export const listTransfers = (status?: TransferStatus) =>
+  authedFetch<PageResponse<Transfer>>(`${TRANSFERS}${qs({ limit: 100, transfer_status: status })}`)
+export const listDeployedWorkers = () =>
+  authedFetch<PageResponse<DeployedWorker>>(`${TRANSFERS}/deployed${qs({ limit: 100 })}`)
+export const loadTransferTargets = (allocationId: string) =>
+  authedFetch<TransferTarget[]>(`${TRANSFERS}/targets${qs({ allocation_id: allocationId })}`)
+export const requestTransfer = (body: TransferInput) =>
+  authedFetch<Transfer>(TRANSFERS, { method: 'POST', body })
+export const decideTransfer = (
+  id: string,
+  decision: 'approve' | 'reject' | 'cancel',
+  note?: string | null,
+) =>
+  authedFetch<Transfer>(`${TRANSFERS}/${id}/decision`, {
+    method: 'POST',
+    body: { decision, note: note || null },
+  })
+
+export const PRIORITY_LABEL: Record<Priority, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  urgent: 'Urgent',
+}
+export const MODE_LABEL: Record<FulfillmentMode, string> = {
+  employee: 'Employees',
+  contractor: 'Contractor labour',
+  undecided: 'Undecided',
+}

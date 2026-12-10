@@ -28,6 +28,8 @@ import OptionField, { type SelectOption } from './OptionField'
 import { Problem } from './ui'
 import DocumentFileActions from './DocumentFileActions'
 import ReplacementQueue from './ReplacementQueue'
+import ManpowerPlanView from './ManpowerPlanView'
+import { RequisitionQueue, TransferQueue } from './ManpowerQueues'
 import {
   activateWorkOrder,
   addRate,
@@ -61,7 +63,8 @@ import {
   type WorkOrder,
 } from './workforceApi'
 
-type Tab = 'workers' | 'orders' | 'allocations' | 'replacements'
+type Tab =
+  'workers' | 'orders' | 'allocations' | 'replacements' | 'plan' | 'requisitions' | 'transfers'
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
 const CUSTOM_TRADE = '__custom_trade__'
@@ -128,6 +131,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const canAllocate = useCan('hrms:allocation_manage')
   const canRates = useCan('hrms:wage_manage')
   const canSeeRates = useCan('hrms:wage_rate_view')
+  const canPlan = useCan('hrms:manpower_plan')
   const toast = useToast()
   const [rev, bump] = useRevision()
   const [tab, setTab] = useState<Tab>('workers')
@@ -261,13 +265,11 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
               <Badge tone="info">Custom</Badge>
             </span>
             {w.status === 'pending_verification' && (
-              <span className="block text-caption text-foreground-muted">
-                HR review required
-              </span>
+              <span className="block text-caption text-foreground-muted">HR review required</span>
             )}
           </div>
         ) : (
-          tradeName.get(w.trade_id ?? '') ?? '—'
+          (tradeName.get(w.trade_id ?? '') ?? '—')
         ),
     },
     { id: 'skill', header: 'Skill level', render: (w) => skillLevelLabel(w.skill_level) },
@@ -579,6 +581,13 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
           { id: 'orders', label: 'Work orders', count: orders.data?.total ?? 0 },
           { id: 'allocations', label: 'Allocations', count: allocations.data?.total ?? 0 },
           ...(canVerify || canAllocate ? [{ id: 'replacements', label: 'Replacements' }] : []),
+          ...(canPlan
+            ? [
+                { id: 'plan', label: 'Manpower plan' },
+                { id: 'requisitions', label: 'Requisitions' },
+                { id: 'transfers', label: 'Transfers' },
+              ]
+            : []),
         ]}
         active={tab}
         onChange={(id) => setTab(id as Tab)}
@@ -624,6 +633,12 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
         )
       ) : tab === 'replacements' ? (
         <ReplacementQueue canDecide={canVerify} onDecided={bump} />
+      ) : tab === 'plan' ? (
+        <ManpowerPlanView projects={projects} />
+      ) : tab === 'requisitions' ? (
+        <RequisitionQueue canDecide={canPlan} />
+      ) : tab === 'transfers' ? (
+        <TransferQueue canDecide={canPlan} onDecided={bump} />
       ) : allocationRows.length === 0 ? (
         <EmptyState
           icon={<HardHat size={28} />}
