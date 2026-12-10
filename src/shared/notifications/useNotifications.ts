@@ -33,7 +33,7 @@ export type UseNotifications = {
   hasMore: boolean
   refresh: () => Promise<void>
   loadMore: () => Promise<void>
-  markRead: (id: string) => Promise<void>
+  markRead: (id: string) => Promise<boolean>
   markAllRead: () => Promise<void>
   clear: (id: string) => Promise<void>
   clearAll: () => Promise<void>
@@ -61,6 +61,18 @@ const LOAD_FAILED = 'Could not load notifications.'
 const MORE_FAILED = 'Could not load more notifications.'
 const UPDATE_FAILED = 'Could not update that notification. Try again.'
 const UPDATE_ALL_FAILED = 'Could not update the notifications. Try again.'
+const UNREAD_CHANGE_EVENT = 'construction:notifications-unread-change'
+
+type UnreadChange = { projectId: string } & ({ delta: number } | { count: number })
+
+let unreadRevision = 0
+let writeRevision = 0
+let activeWrites = 0
+
+function publishUnreadChange(change: UnreadChange): void {
+  unreadRevision += 1
+  window.dispatchEvent(new CustomEvent(UNREAD_CHANGE_EVENT, { detail: change }))
+}
 
 /** The server answers 404 when it has no notifications API (yet). */
 const isMissing = (error: unknown): boolean => error instanceof ApiError && error.status === 404
@@ -72,8 +84,6 @@ export function useNotifications(projectId: string): UseNotifications {
   const state = raw.projectId === projectId ? raw : empty(projectId)
 
   const alive = useRef(true)
-  /** Optimistic calls in flight; a poll that answers meanwhile must not undo their count. */
-  const busy = useRef(0)
   /** The project a "load more" is running for, so a second click does not fetch the page twice. */
   const loadingMoreFor = useRef<string | null>(null)
 
@@ -94,11 +104,27 @@ export function useNotifications(projectId: string): UseNotifications {
   )
 
   useEffect(() => {
+    const onUnreadChange = (event: Event) => {
+      const { projectId: changedProject, ...change } = (event as CustomEvent<UnreadChange>).detail
+      if (changedProject !== projectId) return
+      update((s) => ({
+        ...s,
+        unread: 'count' in change ? change.count : Math.max(0, s.unread + change.delta),
+      }))
+    }
+    window.addEventListener(UNREAD_CHANGE_EVENT, onUnreadChange)
+    return () => window.removeEventListener(UNREAD_CHANGE_EVENT, onUnreadChange)
+  }, [projectId, update])
+
+  useEffect(() => {
     const poll = () => {
       if (document.visibilityState === 'hidden') return
+      const revision = unreadRevision
       getUnreadCount(projectId).then(
         (unread) => {
-          if (busy.current === 0) update((s) => ({ ...s, unread }))
+          if (activeWrites === 0 && revision === unreadRevision) {
+            publishUnreadChange({ projectId, count: unread })
+          }
         },
         () => undefined,
       )
@@ -110,26 +136,30 @@ export function useNotifications(projectId: string): UseNotifications {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', poll)
     }
-  }, [projectId, update])
+  }, [projectId])
 
   const refresh = useCallback(async () => {
     update((s) => (s.error ? { ...s, error: null } : s))
+    const revision = writeRevision
     try {
       const page = await listNotifications(projectId)
       update((s) => ({
         ...s,
         items: page.items,
         nextCursor: page.next_cursor,
-        unread: page.unread_count,
         loaded: true,
         error: null,
       }))
+      if (revision === writeRevision) {
+        publishUnreadChange({ projectId, count: page.unread_count })
+      }
     } catch (error) {
-      update((s) =>
-        isMissing(error)
-          ? { ...s, items: [], nextCursor: null, unread: 0, loaded: true, error: null }
-          : { ...s, error: LOAD_FAILED },
-      )
+      if (isMissing(error)) {
+        update((s) => ({ ...s, items: [], nextCursor: null, loaded: true, error: null }))
+        publishUnreadChange({ projectId, count: 0 })
+      } else {
+        update((s) => ({ ...s, error: LOAD_FAILED }))
+      }
     }
   }, [projectId, update])
 
@@ -137,6 +167,7 @@ export function useNotifications(projectId: string): UseNotifications {
   const loadMore = useCallback(async () => {
     if (!cursor || loadingMoreFor.current === projectId) return
     loadingMoreFor.current = projectId
+    const revision = writeRevision
     try {
       const page = await listNotifications(projectId, { cursor })
       update((s) => {
@@ -145,10 +176,12 @@ export function useNotifications(projectId: string): UseNotifications {
           ...s,
           items: [...s.items, ...page.items.filter((i) => !known.has(i.id))],
           nextCursor: page.next_cursor,
-          unread: page.unread_count,
           error: null,
         }
       })
+      if (revision === writeRevision) {
+        publishUnreadChange({ projectId, count: page.unread_count })
+      }
     } catch {
       update((s) => ({ ...s, error: MORE_FAILED }))
     } finally {
@@ -163,15 +196,22 @@ export function useNotifications(projectId: string): UseNotifications {
       call: () => Promise<unknown>,
       undo: (s: State) => State,
       message: string,
-    ) => {
+      unreadChange: { apply: UnreadChange; undo: UnreadChange },
+    ): Promise<boolean> => {
       update((s) => ({ ...apply(s), error: null }))
-      busy.current += 1
+      activeWrites += 1
+      writeRevision += 1
+      publishUnreadChange(unreadChange.apply)
       try {
         await call()
+        unreadRevision += 1
+        return true
       } catch {
         update((s) => ({ ...undo(s), error: message }))
+        publishUnreadChange(unreadChange.undo)
+        return false
       } finally {
-        busy.current -= 1
+        activeWrites -= 1
       }
     },
     [update],
@@ -179,24 +219,26 @@ export function useNotifications(projectId: string): UseNotifications {
 
   const markRead = useCallback(
     async (id: string) => {
-      if (!state.items.some((i) => i.id === id && i.read_at === null)) return
+      if (!state.items.some((i) => i.id === id && i.read_at === null)) return true
       const readAt = new Date().toISOString()
-      await optimistic(
+      return optimistic(
         (s) => ({
           ...s,
           items: s.items.map((i) => (i.id === id ? { ...i, read_at: readAt } : i)),
-          unread: Math.max(0, s.unread - 1),
         }),
         () => markReadCall(id),
         (s) => ({
           ...s,
           items: s.items.map((i) => (i.id === id ? { ...i, read_at: null } : i)),
-          unread: s.unread + 1,
         }),
         UPDATE_FAILED,
+        {
+          apply: { projectId, delta: -1 },
+          undo: { projectId, delta: 1 },
+        },
       )
     },
-    [state.items, optimistic],
+    [state.items, optimistic, projectId],
   )
 
   const markAllRead = useCallback(async () => {
@@ -207,15 +249,17 @@ export function useNotifications(projectId: string): UseNotifications {
       (s) => ({
         ...s,
         items: s.items.map((i) => (i.read_at === null ? { ...i, read_at: readAt } : i)),
-        unread: 0,
       }),
       () => markAllReadCall(projectId),
       (s) => ({
         ...s,
         items: s.items.map((i) => (wasUnread.has(i.id) ? { ...i, read_at: null } : i)),
-        unread: wasCount,
       }),
       UPDATE_ALL_FAILED,
+      {
+        apply: { projectId, delta: -wasCount },
+        undo: { projectId, delta: wasCount },
+      },
     )
   }, [state.items, state.unread, projectId, optimistic])
 
@@ -229,28 +273,35 @@ export function useNotifications(projectId: string): UseNotifications {
         (s) => ({
           ...s,
           items: s.items.filter((i) => i.id !== id),
-          unread: wasUnread ? Math.max(0, s.unread - 1) : s.unread,
         }),
         () => clearOne(id),
         (s) => {
           if (s.items.some((i) => i.id === id)) return s
           const items = [...s.items]
           items.splice(Math.min(index, items.length), 0, gone)
-          return { ...s, items, unread: wasUnread ? s.unread + 1 : s.unread }
+          return { ...s, items }
         },
         UPDATE_FAILED,
+        {
+          apply: { projectId, delta: wasUnread ? -1 : 0 },
+          undo: { projectId, delta: wasUnread ? 1 : 0 },
+        },
       )
     },
-    [state.items, optimistic],
+    [state.items, optimistic, projectId],
   )
 
   const clearAll = useCallback(async () => {
     const { items: was, nextCursor: wasCursor, unread: wasCount } = state
     await optimistic(
-      (s) => ({ ...s, items: [], nextCursor: null, unread: 0 }),
+      (s) => ({ ...s, items: [], nextCursor: null }),
       () => clearAllCall(projectId),
-      (s) => ({ ...s, items: was, nextCursor: wasCursor, unread: wasCount }),
+      (s) => ({ ...s, items: was, nextCursor: wasCursor }),
       UPDATE_ALL_FAILED,
+      {
+        apply: { projectId, delta: -wasCount },
+        undo: { projectId, delta: wasCount },
+      },
     )
   }, [state, projectId, optimistic])
 

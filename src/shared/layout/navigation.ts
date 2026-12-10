@@ -167,6 +167,14 @@ export const hrmsItems: readonly RailItem[] = [
     permission: 'hrms:view',
   },
   {
+    id: 'contract-workforce',
+    label: 'Workers & deployments',
+    to: '/hrms/workforce',
+    match: '/hrms/workforce',
+    icon: HardHat,
+    anyPermission: ['hrms:view', 'hrms:worker_verify'],
+  },
+  {
     id: 'site-attendance',
     label: 'Site attendance',
     to: '/hrms/site-attendance',
@@ -229,14 +237,6 @@ export const hrmsItems: readonly RailItem[] = [
     match: '/hrms/safety',
     icon: ShieldCheck,
     permission: 'hrms:view',
-  },
-  {
-    id: 'team-access',
-    label: 'Team access',
-    to: '/hrms/access',
-    match: '/hrms/access',
-    icon: UserCog,
-    permission: 'hrms:access_manage',
   },
   {
     id: 'payroll',

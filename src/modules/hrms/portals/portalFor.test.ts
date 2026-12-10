@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { SessionUser } from '@shared/auth/session'
 import { hrmsItems } from '@shared/layout/navigation'
 import { hasPermission } from '@shared/auth/useCan'
-import { PORTAL_LANDING, PORTAL_ONLY, PORTAL_SECTIONS, portalFor, type Portal } from './portalFor'
+import {
+  PORTAL_LANDING,
+  PORTAL_ONLY,
+  PORTAL_SECTIONS,
+  portalFor,
+  restrictedPortalRedirect,
+  type Portal,
+} from './portalFor'
 
 const p = (...actions: string[]) => actions.map((a) => `hrms:${a}`)
 
@@ -23,7 +30,13 @@ const ROLES: Record<string, { permissions: string[]; portal: Portal; sections: s
     sections: ['Employees', 'Contract labour', 'Contractor billing', 'Payroll & performance'],
   },
   siteManager: {
-    permissions: p('attendance_record', 'worker_initiate', 'muster_generate', 'muster_view'),
+    permissions: p(
+      'attendance_record',
+      'worker_initiate',
+      'muster_generate',
+      'muster_view',
+      'leave_own',
+    ),
     portal: 'site',
     sections: ['Site portal'],
   },
@@ -89,6 +102,21 @@ describe('HRMS portals', () => {
     expect(PORTAL_LANDING[portalFor(person(ROLES.payrollClerk.permissions))]).toBe('/hrms/payroll')
   })
 
+  it('redirects restricted portals away from HR pages but preserves their own and QR routes', () => {
+    for (const role of ['employee', 'siteManager', 'contractor'] as const) {
+      expect(restrictedPortalRedirect(person(ROLES[role].permissions), '/hrms/employees')).toBe(
+        PORTAL_LANDING[ROLES[role].portal],
+      )
+    }
+    expect(
+      restrictedPortalRedirect(person(ROLES.employee.permissions), '/hrms/me/leave'),
+    ).toBeNull()
+    expect(
+      restrictedPortalRedirect(person(ROLES.employee.permissions), '/hrms/scan/site-token'),
+    ).toBeNull()
+    expect(restrictedPortalRedirect(person(ROLES.hr.permissions), '/hrms/employees')).toBeNull()
+  })
+
   it('gives HR, and a custom role that can view HRMS, every section its permissions allow', () => {
     expect(sectionsOf(person(ROLES.hr.permissions))).toContain('Dashboard')
     expect(sectionsOf(person(ROLES.hr.permissions))).toContain('Payroll & performance')
@@ -97,10 +125,9 @@ describe('HRMS portals', () => {
     expect(custom).not.toContain('Payroll & performance')
   })
 
-  it('shows Team access only to the module head', () => {
-    expect(sectionsOf(person([...ROLES.hr.permissions, 'hrms:access_manage']))).toContain(
+  it('keeps Team access out of the HRMS navigation even for the module head', () => {
+    expect(sectionsOf(person([...ROLES.hr.permissions, 'hrms:access_manage']))).not.toContain(
       'Team access',
     )
-    expect(sectionsOf(person(ROLES.hr.permissions))).not.toContain('Team access')
   })
 })

@@ -393,6 +393,7 @@ export type SalaryStructure = {
 }
 
 export type SalaryStructureCreateInput = {
+  employee_id?: string | null
   employee_code: string
   employee_name: string
   basic_pay: string

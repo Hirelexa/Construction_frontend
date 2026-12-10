@@ -141,6 +141,53 @@ const tile = (group: HTMLElement, label: string) =>
   within(group).getByText(label).nextElementSibling
 
 describe('HRMS shell', () => {
+  it('sends an employee away from a previous HR page to employee self-service', async () => {
+    startSession(
+      {
+        id: 'employee',
+        name: 'Esha Nair',
+        email: 'employee@example.com',
+        roleLabel: 'Employee',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: [],
+        modules: ['hrms'],
+        modulePermissions: { crm: [], hrms: ['hrms:attendance_view_own'] },
+      },
+      'test-access-token',
+      900,
+    )
+    mockApi(
+      routes({
+        '/hrms/me/profile': {
+          body: {
+            id: 'employee',
+            employee_code: 'EMP-0001',
+            full_name: 'Esha Nair',
+            email: 'employee@example.com',
+            phone: null,
+            designation: null,
+            department_id: null,
+            employment_type: 'full_time',
+            worker_kind: 'office',
+            status: 'active',
+            joined_on: '2026-01-05',
+            exited_on: null,
+            address: null,
+            emergency_contact_name: null,
+            emergency_contact_phone: null,
+          },
+        },
+        '/hrms/me/leave': { body: { policies: [], requests: [] } },
+        '/hrms/me/payslips': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+      }),
+    )
+    renderAt('/hrms/employees')
+
+    expect(await screen.findByRole('heading', { name: 'Welcome, Esha Nair' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/hrms/me/home')
+  })
+
   it('supports employee quick actions and a return link to the portal home', async () => {
     startSession(
       {
@@ -297,6 +344,7 @@ describe('HRMS shell', () => {
       'Shifts & rosters',
       'Timesheets',
       'Contract labour',
+      'Workers & deployments',
       'Safety & compliance',
       'Payroll & performance',
     ])
@@ -507,6 +555,12 @@ describe('HRMS shell', () => {
     ]) {
       const view = renderAt(`/hrms/${path}`)
       expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+      if (path === 'contract-labour') {
+        expect(screen.getByRole('link', { name: 'Manage workers' })).toHaveAttribute(
+          'href',
+          '/hrms/workforce',
+        )
+      }
       view.unmount()
     }
   })
@@ -1380,8 +1434,10 @@ describe('HRMS attendance', () => {
       }),
     )
     renderAt('/hrms/attendance')
-    fireEvent.click(await screen.findByLabelText('Add entry for Ravi Kumar'))
+    fireEvent.click(await screen.findByLabelText('Add attendance for Ravi Kumar'))
     const dialog = await screen.findByRole('dialog', { name: 'Add attendance' })
+    expect(within(dialog).getByText('Ravi Kumar')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('combobox', { name: 'Employee' })).not.toBeInTheDocument()
     const save = within(dialog).getByRole('button', { name: 'Save' })
     expect(save).toBeDisabled() // a reason is needed
     fireEvent.change(within(dialog).getByLabelText(/Reason/), {
@@ -1394,6 +1450,43 @@ describe('HRMS attendance', () => {
       employee_id: 'e2',
       check_in_at: new Date(`${TODAY}T09:00`).toISOString(),
       reason: 'Phone was dead',
+    })
+  })
+
+  it('bulk marks selected unrecorded employees with shared attendance details', async () => {
+    const absentRow = BOARD.items[1]
+    const bulkBoard = {
+      ...BOARD,
+      summary: { ...BOARD.summary, total: 3, absent: 2 },
+      items: [
+        BOARD.items[0],
+        absentRow,
+        { ...absentRow, employee_id: 'e3', employee_code: 'EMP-0003', full_name: 'Sita Rao' },
+      ],
+    }
+    const { calls } = mockApi(
+      attendance({
+        [`/hrms/attendance/daily?date=${TODAY}`]: { body: bulkBoard },
+        '/hrms/attendance/manual/bulk': { status: 201, body: [] },
+      }),
+    )
+    renderAt('/hrms/attendance')
+    expect(
+      await screen.findByRole('checkbox', { name: 'Select Asha Rao for bulk attendance' }),
+    ).toBeDisabled()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select unmarked (2)' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Bulk attendance (2)' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Bulk attendance for 2 employees' })
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), {
+      target: { value: 'Phones unavailable' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save for 2 employees' }))
+    await waitFor(() => expect(posts(calls, '/hrms/attendance/manual/bulk')).toHaveLength(1))
+    expect(bodyOf(posts(calls, '/hrms/attendance/manual/bulk')[0])).toEqual({
+      employee_ids: ['e2', 'e3'],
+      check_in_at: new Date(`${TODAY}T09:00`).toISOString(),
+      reason: 'Phones unavailable',
     })
   })
 
@@ -1425,7 +1518,7 @@ describe('HRMS attendance', () => {
       }),
     )
     renderAt('/hrms/attendance')
-    fireEvent.click(await screen.findByLabelText('Correct Asha Rao'))
+    fireEvent.click(await screen.findByLabelText('Correct attendance for Asha Rao'))
     const dialog = await screen.findByRole('dialog', { name: 'Correct Asha Rao' })
     const out = await within(dialog).findByLabelText('Check-out')
     await waitFor(() => expect(out).toHaveValue(`${TODAY}T17:00`))

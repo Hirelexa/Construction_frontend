@@ -22,9 +22,11 @@ function signIn(permissions: string[]) {
       name: 'Ada Admin',
       email: 'ada@acme.test',
       organization: 'Acme Builders',
-      roleLabel: 'Administrator',
+      roleLabel: 'HR Manager',
       projects: 'All projects',
       permissions,
+      modules: ['hrms'],
+      modulePermissions: { crm: [], hrms: permissions },
     },
     'tok',
     600,
@@ -51,7 +53,7 @@ describe('Contract workforce and site attendance', () => {
   })
 
   it('lets HR verify a pending worker', async () => {
-    signIn(['hrms:view', 'hrms:worker_verify'])
+    signIn(['hrms:worker_verify'])
     const { calls } = mockApi({
       '/projects?limit=100&offset=0': { body: PROJECTS },
       '/hrms/workforce/workers?limit=100': {
@@ -81,6 +83,10 @@ describe('Contract workforce and site attendance', () => {
     })
 
     renderAt('/hrms/workforce')
+    expect(await screen.findByRole('link', { name: 'Workers & deployments' })).toHaveAttribute(
+      'href',
+      '/hrms/workforce',
+    )
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument()
     expect(screen.getByText('Pending verification')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add worker' })).not.toBeInTheDocument()
@@ -89,6 +95,67 @@ describe('Contract workforce and site attendance', () => {
     await waitFor(() =>
       expect(sent(calls, '/hrms/workforce/workers/w1/verify', 'POST')).toHaveLength(1),
     )
+  })
+
+  it('registers a worker with a custom trade and skill level', async () => {
+    signIn(['hrms:view', 'hrms:worker_initiate'])
+    const worker = {
+      id: 'w2',
+      worker_code: 'W-000002',
+      contractor_id: 'c1',
+      full_name: 'Nina Thomas',
+      trade_id: null,
+      custom_trade_name: 'Boxer',
+      mobile: null,
+      skill_level: 'semi-skilled',
+      status: 'pending_verification',
+      verified_at: null,
+      created_at: '2026-12-01T00:00:00Z',
+    }
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/workforce/workers?limit=100': { body: page([]) },
+      '/hrms/workforce/workers': { status: 201, body: worker },
+      '/hrms/workforce/work-orders?limit=100': { body: page([]) },
+      '/hrms/workforce/allocations?limit=100': { body: page([]) },
+      '/hrms/workforce/trades?limit=100': {
+        body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
+      },
+      '/hrms/labour/contractors?limit=100': {
+        body: page([{ id: 'c1', name: 'Apex Masonry' }]),
+      },
+      '/work-sites': { body: [] },
+    })
+
+    renderAt('/hrms/workforce')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add worker' }))
+    fireEvent.change(screen.getByLabelText('Worker full name'), {
+      target: { value: 'Nina Thomas' },
+    })
+    fireEvent.change(screen.getByLabelText('Worker contractor'), {
+      target: { value: 'c1' },
+    })
+    fireEvent.change(screen.getByLabelText('Worker trade'), {
+      target: { value: '__custom_trade__' },
+    })
+    fireEvent.change(screen.getByLabelText('Worker custom trade'), {
+      target: { value: 'Boxer' },
+    })
+    fireEvent.change(screen.getByLabelText('Worker skill level'), {
+      target: { value: 'semi-skilled' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Register worker' }))
+
+    await waitFor(() => expect(sent(calls, '/hrms/workforce/workers', 'POST')).toHaveLength(1))
+    expect(
+      JSON.parse(String(sent(calls, '/hrms/workforce/workers', 'POST')[0].init.body)),
+    ).toMatchObject({
+      contractor_id: 'c1',
+      full_name: 'Nina Thomas',
+      trade_id: null,
+      custom_trade_name: 'Boxer',
+      skill_level: 'semi-skilled',
+    })
   })
 
   it('lets HR block an active worker with a reason and shows the HR inbox', async () => {
