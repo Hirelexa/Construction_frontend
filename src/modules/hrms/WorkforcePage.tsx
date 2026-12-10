@@ -256,10 +256,13 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
       render: (w) =>
         w.custom_trade_name ? (
           <div>
-            <span>{w.custom_trade_name}</span>
+            <span className="inline-flex items-center gap-2">
+              <span>{w.custom_trade_name}</span>
+              <Badge tone="info">Custom</Badge>
+            </span>
             {w.status === 'pending_verification' && (
               <span className="block text-caption text-foreground-muted">
-                Custom trade · HR review required
+                HR review required
               </span>
             )}
           </div>

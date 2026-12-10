@@ -65,7 +65,19 @@ const skillLevelLabel = (value: string | null) =>
 const workerColumns: Column<ContractorWorker>[] = [
   { id: 'name', header: 'Worker', render: (worker) => worker.full_name },
   { id: 'code', header: 'Worker code', render: (worker) => worker.worker_code },
-  { id: 'trade', header: 'Trade', render: (worker) => worker.trade_name },
+  {
+    id: 'trade',
+    header: 'Trade',
+    render: (worker) =>
+      worker.custom_trade_name || !worker.trade_id ? (
+        <span className="inline-flex items-center gap-2">
+          <span>{worker.custom_trade_name ?? worker.trade_name}</span>
+          <Badge tone="info">Custom</Badge>
+        </span>
+      ) : (
+        worker.trade_name
+      ),
+  },
   {
     id: 'skill',
     header: 'Skill level',
