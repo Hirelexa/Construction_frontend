@@ -3,6 +3,7 @@
  * come: names are the API's (snake_case), counts and statuses are the server's, and hours arrive
  * as text so nothing is rounded on the wire. The screen never works out a total itself.
  */
+import { API_URL } from '@shared/api/client'
 import { authedFetch } from '@shared/auth/authedFetch'
 
 type Params = Record<string, string | number | boolean | undefined | null>
@@ -339,10 +340,13 @@ export const updatePosition = (id: string, body: PositionInput) =>
 export const publishPosition = (id: string, boards: JobBoard[]) =>
   send<Position>('POST', `/positions/${id}/publish`, { boards })
 export async function loadPublicPosition(token: string): Promise<PublicPosition> {
-  const res = await fetch(`/api/v1/hrms/public/positions/${encodeURIComponent(token)}`)
+  const res = await fetch(`${API_URL}/api/v1/hrms/public/positions/${encodeURIComponent(token)}`)
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { detail?: string } | null
-    throw new Error(body?.detail ?? 'Position not found or no longer open.')
+    const body = (await res.json().catch(() => null)) as {
+      detail?: string
+      error?: { message?: string }
+    } | null
+    throw new Error(body?.error?.message ?? body?.detail ?? 'Position not found or no longer open.')
   }
   return (await res.json()) as PublicPosition
 }
@@ -350,14 +354,22 @@ export async function applyPublicPosition(
   token: string,
   body: PublicApplyInput,
 ): Promise<PublicApplyResult> {
-  const res = await fetch(`/api/v1/hrms/public/positions/${encodeURIComponent(token)}/apply`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  const res = await fetch(
+    `${API_URL}/api/v1/hrms/public/positions/${encodeURIComponent(token)}/apply`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+  )
   if (!res.ok) {
-    const errBody = (await res.json().catch(() => null)) as { detail?: string } | null
-    throw new Error(errBody?.detail ?? 'Could not submit application.')
+    const errBody = (await res.json().catch(() => null)) as {
+      detail?: string
+      error?: { message?: string }
+    } | null
+    throw new Error(
+      errBody?.error?.message ?? errBody?.detail ?? 'Could not submit application.',
+    )
   }
   return (await res.json()) as PublicApplyResult
 }
