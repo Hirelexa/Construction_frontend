@@ -35,6 +35,7 @@ export type ContractorWorker = {
   mobile: string | null
   trade_id: string | null
   trade_name: string
+  custom_trade_name?: string | null
   skill_level: string | null
   experience_years: number | null
   status: string
