@@ -7,7 +7,7 @@
  */
 import { authedFetch } from '@shared/auth/authedFetch'
 import { serverUser, uiUser } from './leadsApi'
-import type { Booking, BookingStatus, Opportunity, OpportunityStage, User } from './types'
+import type { Booking, BookingStatus, CostSheet, Opportunity, OpportunityStage, User } from './types'
 
 type ApiOpportunity = {
   id: string
@@ -222,6 +222,65 @@ export async function createBookingApi(
   await authedFetch(`/projects/${projectId}/bookings`, {
     method: 'POST',
     body: { unit_id: unit.id, lead_id: leadId },
+    headers: { 'Idempotency-Key': key() },
+  })
+}
+
+type ApiCostSheetRow = {
+  id: string
+  sheet_number: string
+  lead_id: string
+  unit_id: string
+  unit_number: string
+  total_amount: string
+  created_at: string
+}
+
+export type OpenUnitOption = {
+  id: string
+  number: string
+  price: string
+}
+
+export async function loadOpenUnitsApi(projectId: string): Promise<OpenUnitOption[]> {
+  const page = await authedFetch<{ items: OpenUnitOption[] }>(
+    `/projects/${projectId}/units?status=open&limit=100`,
+  )
+  return page.items
+}
+
+export async function loadLeadCostSheetsApi(
+  projectId: string,
+  leadId: string,
+): Promise<CostSheet[]> {
+  const rows = await pages<ApiCostSheetRow>(
+    `/projects/${projectId}/cost-sheets?lead_id=${encodeURIComponent(leadId)}`,
+  )
+  return rows.map((r) => ({
+    id: r.id,
+    entityId: r.lead_id,
+    unit: r.unit_number,
+    baseRate: 0,
+    area: 0,
+    charges: 0,
+    discount: 0,
+    createdAt: r.created_at,
+    sheetNumber: r.sheet_number,
+    total: Number(r.total_amount),
+  }))
+}
+
+export async function createCostSheetApi(
+  projectId: string,
+  input: { leadId: string; unitId: string; discountAmount?: string },
+): Promise<void> {
+  await authedFetch(`/projects/${projectId}/cost-sheets`, {
+    method: 'POST',
+    body: {
+      lead_id: input.leadId,
+      unit_id: input.unitId,
+      discount_amount: input.discountAmount || '0',
+    },
     headers: { 'Idempotency-Key': key() },
   })
 }

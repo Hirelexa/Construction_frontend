@@ -155,7 +155,9 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
           {tab === 'scoring' && <ScoringTab lead={lead} />}
           {tab === 'insights' && <InsightsTab lead={lead} />}
           {tab === 'reengaged' && <ReengagedTab lead={lead} />}
-          {tab === 'costsheet' && <CostSheetTab leadId={lead.id} />}
+          {tab === 'costsheet' && (
+            <CostSheetTab leadId={lead.id} onAdd={() => setOverlay('costsheet')} />
+          )}
           {tab === 'sitevisits' && (
             <SiteVisitsTab leadId={lead.id} onAdd={() => setOverlay('sitevisit')} />
           )}
@@ -173,7 +175,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
               <CallsTab leadId={lead.id} onLog={() => setOverlay('call')} />
             </div>
           )}
-          {tab === 'emails' && <EmailsTab leadId={lead.id} />}
+          {tab === 'emails' && <EmailsTab leadId={lead.id} onAdd={() => setOverlay('email')} />}
           {tab === 'profile' && <ProfileTab lead={lead} />}
           {tab === 'documents' && <DocumentsTab leadId={lead.id} />}
         </div>
