@@ -3,15 +3,19 @@ import { EmptyState } from '@shared/components'
 import { useProject } from '@shared/project/project'
 import { cn } from '@shared/utils/cn'
 import BookingsPage from './BookingsPage'
+import BookingWorkflowPage from './BookingWorkflowPage'
 import { LoadError, Loading } from './controls'
 import DirectoryPage from './DirectoryPage'
 import { useBackendProject } from './hooks'
 import CommunicationPage from './CommunicationPage'
 import OverdueUnitsPage from './OverdueUnitsPage'
 import OwnerListPage from './OwnerListPage'
+import SnagsPage from './SnagsPage'
 
 const TABS = [
   ['Bookings', '/crm/owners/bookings'],
+  ['Workflow & handover', '/crm/owners/workflow'],
+  ['Snags & requests', '/crm/owners/snags'],
   ['Owner directory', '/crm/owners/directory'],
   ['Owner list', '/crm/owners/list'],
   ['Communication', '/crm/owners/communication'],
@@ -69,6 +73,8 @@ function ProjectRoutes({ name }: { name: string }) {
         path="bookings"
         element={<BookingsPage projectId={project.projectId} projectName={name} />}
       />
+      <Route path="workflow" element={<BookingWorkflowPage projectId={project.projectId} />} />
+      <Route path="snags" element={<SnagsPage projectId={project.projectId} />} />
       <Route
         path="directory"
         element={<DirectoryPage projectId={project.projectId} projectName={name} />}

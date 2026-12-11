@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, Chip, PageHeader } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
@@ -112,6 +112,12 @@ export default function InvoicesPage() {
         actions={
           <>
             <Button onClick={() => setMsOpen(true)}>Milestones</Button>
+            <Link
+              to="/crm/finance/automation"
+              className="inline-flex h-[38px] items-center rounded-full border border-line-button bg-surface px-4 text-button text-foreground-ink shadow-xs hover:bg-hover"
+            >
+              Demand letters &amp; reminders
+            </Link>
             {canPay && <Button onClick={() => setPay({})}>Record payment</Button>}
             {canInvoice && (
               <Button

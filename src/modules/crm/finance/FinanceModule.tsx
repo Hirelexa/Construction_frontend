@@ -1,6 +1,7 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { cn } from '@shared/utils/cn'
 import CashFlowPage from './CashFlowPage'
+import FinanceAutomationPage from './FinanceAutomationPage'
 import FinanceProject from './FinanceProject'
 import InvoicesPage from './InvoicesPage'
 import ReconciliationPage from './ReconciliationPage'
@@ -40,6 +41,7 @@ export default function FinanceModule() {
           <Route path="invoices" element={<InvoicesPage />} />
           <Route path="cash-flow" element={<CashFlowPage />} />
           <Route path="reconciliation" element={<ReconciliationPage />} />
+          <Route path="automation" element={<FinanceAutomationPage />} />
           <Route path="*" element={<Navigate to="invoices" replace />} />
         </Routes>
       </FinanceProject>
