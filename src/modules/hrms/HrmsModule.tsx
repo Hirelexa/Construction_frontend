@@ -15,6 +15,7 @@ import LabourPage from './LabourPage'
 import ContractorPortal from './portals/contractor/ContractorPortal'
 import EmployeePortal from './portals/employee/EmployeePortal'
 import PayrollPage from './PayrollPage'
+import ProductivityPage from './ProductivityPage'
 import RecruitmentPage from './RecruitmentPage'
 import SafetyPage from './SafetyPage'
 import ScanPage from './ScanPage'
@@ -109,6 +110,7 @@ export default function HrmsModule() {
           }
         />
         <Route path="payroll" element={<PayrollPage projects={projects} projectId={projectId} />} />
+        <Route path="productivity" element={<ProductivityPage projects={projects} />} />
         <Route path="*" element={<Navigate to={hrmsLandingFor(session)} replace />} />
       </Routes>
     </div>
