@@ -20,7 +20,11 @@ import {
   MultiSelect,
   Popover,
   Select,
+  useToast,
 } from '@shared/components'
+import { authedFetch } from '@shared/auth/authedFetch'
+import { errorMessage } from '@shared/api/client'
+import { liveProjectId } from '../liveLeads'
 import { inrShort, parseRupees } from '@shared/utils/format'
 import {
   MAX_CITY,
@@ -407,6 +411,7 @@ export default function DetailPanel({
               }
               onSave={(v) => updateOpportunity(CURRENT_USER_ID, opp.id, { preferredLocation: v })}
             />
+            <BookingRequestAction oppId={opp.id} />
           </>
         )}
 
@@ -571,6 +576,38 @@ function BudgetField({
           {error}
         </p>
       )}
+    </div>
+  )
+}
+
+function BookingRequestAction({ oppId }: { oppId: string }) {
+  const toast = useToast()
+  const projectId = liveProjectId()
+  const [sending, setSending] = useState(false)
+  if (!projectId) return null
+  return (
+    <div className="pt-1">
+      <Button
+        size="sm"
+        variant="primary"
+        disabled={sending}
+        onClick={async () => {
+          setSending(true)
+          try {
+            await authedFetch(`/projects/${projectId}/opportunities/${oppId}/booking-request`, {
+              method: 'POST',
+              body: {},
+            })
+            toast('Booking request submitted to Post-Sales CRM')
+          } catch (e) {
+            toast(errorMessage(e))
+          } finally {
+            setSending(false)
+          }
+        }}
+      >
+        {sending ? 'Submitting…' : 'Initiate Booking Request'}
+      </Button>
     </div>
   )
 }

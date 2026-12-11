@@ -120,7 +120,7 @@ export default function PartnerDetailPage() {
 
   const back = (
     <Link
-      to="/crm/marketing/partners"
+      to="/crm/partners"
       className="flex w-fit items-center gap-1 text-caption font-medium text-foreground-body"
     >
       <ArrowLeft size={14} /> Partner list
