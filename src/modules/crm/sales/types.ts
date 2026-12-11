@@ -223,6 +223,8 @@ export type CostSheet = {
   charges: number
   discount: number
   createdAt: string
+  sheetNumber?: string
+  total?: number
 }
 export type LeadDocument = {
   id: string
@@ -230,6 +232,8 @@ export type LeadDocument = {
   fileName: string
   uploadedById: string
   uploadedAt: string
+  uploadedBy?: string
+  sizeBytes?: number
 }
 
 export type BookingStatus =

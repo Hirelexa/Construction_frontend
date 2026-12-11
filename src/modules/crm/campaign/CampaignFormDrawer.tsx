@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Lock } from 'lucide-react'
+import { Lock, Sparkles } from 'lucide-react'
 import { ApiError, errorMessage } from '@shared/api/client'
 import {
   EMPTY_AUDIENCE,
@@ -43,6 +43,7 @@ import {
 } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import { inrShort, parseRupees } from '@shared/utils/format'
+import { CAMPAIGN_PRESETS, WIZARD_STEPS, type CampaignPreset } from './campaignPresets'
 import { changeable, leadsText, lockNote, peopleText, pickedListName } from './campaignText'
 import { count } from './rules'
 import { useDebounced } from './useDebounced'
@@ -214,6 +215,8 @@ export default function CampaignFormDrawer({
   // What the form started from. Only fields changed since then are sent, even after a reload.
   const [baseline] = useState(campaign)
   const [form, setForm] = useState<Form>(() => formOf(campaign))
+  const [step, setStep] = useState<'all' | number>('all')
+  const [selectedPreset, setSelectedPreset] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   // Leads picked by hand: saved into a list of their own, which the audience includes.
@@ -222,6 +225,28 @@ export default function CampaignFormDrawer({
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }))
   const setAudience = (patch: Partial<CampaignAudience>) =>
     setForm((f) => ({ ...f, audience: { ...f.audience, ...patch } }))
+  const showStep = (n: number) => step === 'all' || step === n
+
+  const applyPreset = (p: CampaignPreset) => {
+    setSelectedPreset(p.id)
+    setForm((f) => ({
+      ...f,
+      name: p.name,
+      kind: p.kind,
+      objective: p.objective,
+      channels: [...p.channels],
+      budget: p.budget,
+      repeatEvery: p.repeatEvery,
+      message: p.message,
+      trackingName: p.kind === 'acquisition' ? p.name : f.trackingName,
+      audience: {
+        ...f.audience,
+        skip_converted: p.skipConverted,
+        skip_lost: p.skipLost,
+        skip_booked: p.skipBooked,
+      },
+    }))
+  }
 
   const status = campaign?.status ?? 'draft'
   const can = changeable(status)
@@ -278,6 +303,12 @@ export default function CampaignFormDrawer({
       onClose={onClose}
       footer={
         <>
+          {typeof step === 'number' && step > 1 && (
+            <Button onClick={() => setStep(step - 1)}>Previous</Button>
+          )}
+          {typeof step === 'number' && step < 7 && (
+            <Button onClick={() => setStep(step + 1)}>Next step</Button>
+          )}
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" disabled={busy} onClick={() => void save()}>
             {campaign ? 'Save' : 'Create campaign'}
@@ -292,310 +323,376 @@ export default function CampaignFormDrawer({
           void save()
         }}
       >
+        <div
+          role="group"
+          aria-label="7-step campaign builder"
+          className="flex flex-wrap items-center gap-1.5 rounded-card border border-line bg-canvas p-2"
+        >
+          <Chip active={step === 'all'} onClick={() => setStep('all')}>
+            All 7 steps
+          </Chip>
+          {WIZARD_STEPS.map((s) => (
+            <Chip key={s.id} active={step === s.id} onClick={() => setStep(s.id)}>
+              {s.label}
+            </Chip>
+          ))}
+        </div>
+
         {note && (
           <p className="flex items-center gap-2 rounded-card border border-line bg-canvas px-3 py-2 text-caption text-foreground-body">
             <Lock size={14} aria-hidden="true" className="shrink-0" /> {note}
           </p>
         )}
 
-        <FormField label="Name" required>
-          <Input
-            value={form.name}
-            maxLength={120}
-            placeholder="Diwali open house"
-            disabled={!can.fields}
-            onChange={(e) => set({ name: e.target.value })}
-          />
-        </FormField>
-
-        <fieldset className="flex flex-col gap-2" disabled={!can.kind}>
-          <legend className="mb-2 text-label font-medium text-foreground-body">
-            What is it for?
-          </legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {KINDS.map((k) => (
-              <label
-                key={k.id}
-                className={cn(
-                  'flex flex-col gap-1 rounded-card border px-3 py-2 transition-colors',
-                  form.kind === k.id
-                    ? 'border-brand bg-pale'
-                    : 'border-line-input bg-surface hover:border-brand-light',
-                  can.kind ? 'cursor-pointer' : 'cursor-not-allowed opacity-60',
-                )}
-              >
-                <span className="flex items-center gap-2 text-body font-medium text-foreground-ink">
-                  <input
-                    type="radio"
-                    name="campaign-kind"
-                    value={k.id}
-                    checked={form.kind === k.id}
-                    onChange={() => set({ kind: k.id })}
-                    className="h-4 w-4 accent-brand"
-                  />
-                  {k.title}
-                </span>
-                <span className="text-caption text-foreground-muted">{k.hint}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <FormField label="Objective">
-          <Input
-            value={form.objective}
-            maxLength={300}
-            placeholder="40 site visits before Diwali"
-            disabled={!can.fields}
-            onChange={(e) => set({ objective: e.target.value })}
-          />
-        </FormField>
-
-        <ChannelPicker
-          kind={form.kind}
-          value={form.channels}
-          disabled={!can.fields}
-          onChange={(channels) => set({ channels })}
-        />
-
-        <FormField label="Owner">
-          <Select
-            options={owners.map((o) => o.name)}
-            placeholder="No owner"
-            value={owners.find((o) => o.id === form.ownerId)?.name ?? ''}
-            disabled={!can.fields}
-            onChange={(e) =>
-              set({ ownerId: owners.find((o) => o.name === e.target.value)?.id ?? null })
-            }
-          />
-        </FormField>
-
-        <FormField
-          label="Planned budget"
-          error={badBudget ? 'Write it like 95 L, 1.4 Cr or 9500000' : undefined}
-        >
-          <Input
-            aria-label="Planned budget"
-            placeholder="5 L"
-            value={form.budget}
-            aria-invalid={badBudget || undefined}
-            disabled={!can.fields}
-            onChange={(e) => set({ budget: e.target.value })}
-          />
-          {budget !== null && !badBudget && (
-            <span className="text-caption text-foreground-muted">{inrShort(budget)}</span>
-          )}
-        </FormField>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Start date">
-            <Input
-              type="date"
-              value={form.startDate}
-              disabled={!can.fields}
-              onChange={(e) => set({ startDate: e.target.value })}
-            />
-          </FormField>
-          <FormField label="End date">
-            <Input
-              type="date"
-              value={form.endDate}
-              min={form.startDate || undefined}
-              disabled={!can.fields}
-              onChange={(e) => set({ endDate: e.target.value })}
-            />
-          </FormField>
-        </div>
-
-        <fieldset className="flex flex-col gap-2" disabled={!can.fields}>
-          <legend className="mb-2 text-label font-medium text-foreground-body">Repeat</legend>
-          <div className="flex flex-wrap items-center gap-2 text-body text-foreground-body">
-            Repeat every
-            <Input
-              aria-label="Repeat every (days)"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_REPEAT_DAYS}
-              className="w-[80px]"
-              placeholder="—"
-              value={form.repeatEvery}
-              onChange={(e) => set({ repeatEvery: e.target.value })}
-            />
-            days until
-            <Input
-              aria-label="Repeat until"
-              type="date"
-              className="w-[170px]"
-              value={form.repeatUntil}
-              min={form.startDate || undefined}
-              disabled={!can.fields || !form.repeatEvery.trim()}
-              onChange={(e) => set({ repeatUntil: e.target.value })}
-            />
-          </div>
-          <span className="text-caption text-foreground-muted">
-            Leave empty for a one-off campaign. Each occurrence is its own campaign with the same
-            plan and audience, scheduled automatically once the one before has started. Needs a
-            start date; no end date repeats until you cancel.
-          </span>
-        </fieldset>
-
-        <FormField label="Message, script or notes">
-          <Textarea
-            aria-label="Message, script or notes"
-            value={form.message}
-            maxLength={4000}
-            placeholder="What the team will say or show"
-            onChange={(e) => set({ message: e.target.value })}
-          />
-          <span className="text-caption text-foreground-muted">
-            Notes for the team. Messages use the templates you pick when sending.
-          </span>
-        </FormField>
-
-        {form.kind === 'engagement' ? (
-          <section aria-label="Audience" className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <h3 className="text-subheading text-foreground-ink">Who it reaches</h3>
-              <p className="text-caption text-foreground-muted">
-                Leads in any included list or segment, minus the ones left out. Starting the
-                campaign fixes the audience.
-              </p>
-            </div>
-            {can.audience ? (
-              <AudienceCount projectId={projectId} audience={a} />
-            ) : (
-              <p className="rounded-card border border-line bg-canvas px-4 py-3 text-body text-foreground-body">
-                {campaign?.startedAt
-                  ? `Fixed at ${peopleText(campaign.audienceSize)} when it started.`
-                  : 'The audience can no longer change.'}
-              </p>
+        {showStep(1) && (
+          <div className="flex flex-col gap-4">
+            {!campaign && can.fields && (
+              <section aria-label="Campaign presets" className="flex flex-col gap-2">
+                <div className="flex items-center gap-1.5 text-label font-medium text-foreground-body">
+                  <Sparkles size={14} aria-hidden="true" />
+                  <span>Quick-start presets (10)</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {CAMPAIGN_PRESETS.map((p) => (
+                    <Chip
+                      key={p.id}
+                      active={selectedPreset === p.id}
+                      onClick={() => applyPreset(p)}
+                    >
+                      {p.title}
+                    </Chip>
+                  ))}
+                </div>
+              </section>
             )}
-            <SourcePicker
-              label="Lists to include"
-              options={choices.lists}
-              value={a.include_lists}
-              taken={a.exclude_lists}
-              takenNote="Already left out"
-              disabled={!can.audience}
-              empty={choices.ready ? 'No lists yet.' : 'Loading lists…'}
-              onChange={(include_lists) => setAudience({ include_lists })}
-            />
-            <SourcePicker
-              label="Segments to include"
-              options={choices.segments}
-              value={a.include_segments}
-              taken={a.exclude_segments}
-              takenNote="Already left out"
-              disabled={!can.audience}
-              empty={choices.ready ? 'No segments yet.' : 'Loading segments…'}
-              onChange={(include_segments) => setAudience({ include_segments })}
-            />
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <Button disabled={!can.audience} onClick={() => setPicking(true)}>
-                  Pick leads
-                </Button>
-                {picked.size > 0 && (
-                  <>
-                    <span aria-label="Picked leads" className="text-caption text-foreground-body">
-                      {leadsText(picked.size)} picked
+            <FormField label="Name" required>
+              <Input
+                value={form.name}
+                maxLength={120}
+                placeholder="Diwali open house"
+                disabled={!can.fields}
+                onChange={(e) => set({ name: e.target.value })}
+              />
+            </FormField>
+          </div>
+        )}
+
+        {showStep(2) && (
+          <div className="flex flex-col gap-4">
+            <fieldset className="flex flex-col gap-2" disabled={!can.kind}>
+              <legend className="mb-2 text-label font-medium text-foreground-body">
+                What is it for?
+              </legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {KINDS.map((k) => (
+                  <label
+                    key={k.id}
+                    className={cn(
+                      'flex flex-col gap-1 rounded-card border px-3 py-2 transition-colors',
+                      form.kind === k.id
+                        ? 'border-brand bg-pale'
+                        : 'border-line-input bg-surface hover:border-brand-light',
+                      can.kind ? 'cursor-pointer' : 'cursor-not-allowed opacity-60',
+                    )}
+                  >
+                    <span className="flex items-center gap-2 text-body font-medium text-foreground-ink">
+                      <input
+                        type="radio"
+                        name="campaign-kind"
+                        value={k.id}
+                        checked={form.kind === k.id}
+                        onChange={() => set({ kind: k.id })}
+                        className="h-4 w-4 accent-brand"
+                      />
+                      {k.title}
                     </span>
-                    <Button variant="ghost" onClick={() => setPicked(new Map())}>
-                      Clear
-                    </Button>
-                  </>
-                )}
+                    <span className="text-caption text-foreground-muted">{k.hint}</span>
+                  </label>
+                ))}
               </div>
-              <span className="text-caption text-foreground-muted">
-                {picked.size > 0
-                  ? `Saving puts them in the list “${pickedListName(form.name.trim() || 'Campaign')}” and includes it.`
-                  : 'Add particular leads by hand: they are saved in a list of their own, which the campaign includes.'}
-              </span>
-            </div>
-            <SourcePicker
-              label="Lists to leave out"
-              options={choices.lists}
-              value={a.exclude_lists}
-              taken={a.include_lists}
-              takenNote="Already included"
-              disabled={!can.audience}
-              empty={choices.ready ? 'No lists yet.' : 'Loading lists…'}
-              onChange={(exclude_lists) => setAudience({ exclude_lists })}
-            />
-            <SourcePicker
-              label="Segments to leave out"
-              options={choices.segments}
-              value={a.exclude_segments}
-              taken={a.include_segments}
-              takenNote="Already included"
-              disabled={!can.audience}
-              empty={choices.ready ? 'No segments yet.' : 'Loading segments…'}
-              onChange={(exclude_segments) => setAudience({ exclude_segments })}
-            />
-            <Checkbox
-              label="Skip leads already converted to an opportunity"
-              checked={a.skip_converted}
-              disabled={!can.audience}
-              onChange={(e) => setAudience({ skip_converted: e.target.checked })}
-            />
-            <Checkbox
-              label="Skip lost and junk leads"
-              checked={a.skip_lost}
-              disabled={!can.audience}
-              onChange={(e) => setAudience({ skip_lost: e.target.checked })}
-            />
-            <Checkbox
-              label="Skip customers with a live booking"
-              checked={a.skip_booked}
-              disabled={!can.audience}
-              onChange={(e) => setAudience({ skip_booked: e.target.checked })}
-            />
-            <div className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-2 text-body text-foreground-body">
-                Skip leads another campaign or automation messaged in the last
+            </fieldset>
+
+            <FormField label="Objective">
+              <Input
+                value={form.objective}
+                maxLength={300}
+                placeholder="40 site visits before Diwali"
+                disabled={!can.fields}
+                onChange={(e) => set({ objective: e.target.value })}
+              />
+            </FormField>
+
+            <FormField label="Owner">
+              <Select
+                options={owners.map((o) => o.name)}
+                placeholder="No owner"
+                value={owners.find((o) => o.id === form.ownerId)?.name ?? ''}
+                disabled={!can.fields}
+                onChange={(e) =>
+                  set({ ownerId: owners.find((o) => o.name === e.target.value)?.id ?? null })
+                }
+              />
+            </FormField>
+          </div>
+        )}
+
+        {showStep(3) && (
+          <ChannelPicker
+            kind={form.kind}
+            value={form.channels}
+            disabled={!can.fields}
+            onChange={(channels) => set({ channels })}
+          />
+        )}
+
+        {showStep(4) && (
+          <div className="flex flex-col gap-4">
+            <FormField
+              label="Planned budget"
+              error={badBudget ? 'Write it like 95 L, 1.4 Cr or 9500000' : undefined}
+            >
+              <Input
+                aria-label="Planned budget"
+                placeholder="5 L"
+                value={form.budget}
+                aria-invalid={badBudget || undefined}
+                disabled={!can.fields}
+                onChange={(e) => set({ budget: e.target.value })}
+              />
+              {budget !== null && !badBudget && (
+                <span className="text-caption text-foreground-muted">{inrShort(budget)}</span>
+              )}
+            </FormField>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Start date">
                 <Input
-                  aria-label="Skip leads contacted within days"
+                  type="date"
+                  value={form.startDate}
+                  disabled={!can.fields}
+                  onChange={(e) => set({ startDate: e.target.value })}
+                />
+              </FormField>
+              <FormField label="End date">
+                <Input
+                  type="date"
+                  value={form.endDate}
+                  min={form.startDate || undefined}
+                  disabled={!can.fields}
+                  onChange={(e) => set({ endDate: e.target.value })}
+                />
+              </FormField>
+            </div>
+
+            <fieldset className="flex flex-col gap-2" disabled={!can.fields}>
+              <legend className="mb-2 text-label font-medium text-foreground-body">Repeat</legend>
+              <div className="flex flex-wrap items-center gap-2 text-body text-foreground-body">
+                Repeat every
+                <Input
+                  aria-label="Repeat every (days)"
                   type="number"
                   inputMode="numeric"
                   min={1}
-                  max={MAX_CONTACTED_DAYS}
+                  max={MAX_REPEAT_DAYS}
                   className="w-[80px]"
                   placeholder="—"
-                  value={a.skip_contacted_within_days ?? ''}
-                  disabled={!can.audience}
-                  onChange={(e) =>
-                    setAudience({
-                      skip_contacted_within_days:
-                        e.target.value === '' ? null : Number(e.target.value),
-                    })
-                  }
+                  value={form.repeatEvery}
+                  onChange={(e) => set({ repeatEvery: e.target.value })}
                 />
-                days
+                days until
+                <Input
+                  aria-label="Repeat until"
+                  type="date"
+                  className="w-[170px]"
+                  value={form.repeatUntil}
+                  min={form.startDate || undefined}
+                  disabled={!can.fields || !form.repeatEvery.trim()}
+                  onChange={(e) => set({ repeatUntil: e.target.value })}
+                />
               </div>
               <span className="text-caption text-foreground-muted">
-                Checked at every send, so people are not messaged too often. Leave empty to send
-                regardless.
+                Leave empty for a one-off campaign. Each occurrence is its own campaign with the
+                same plan and audience, scheduled automatically once the one before has started.
+                Needs a start date; no end date repeats until you cancel.
               </span>
-            </div>
-          </section>
-        ) : (
-          <section aria-label="Tracking" className="flex flex-col gap-3">
-            <FormField label="Campaign name on incoming leads">
-              <Input
-                aria-label="Campaign name on incoming leads"
-                value={form.trackingName}
-                maxLength={200}
-                placeholder="Diwali Google Search"
-                disabled={!can.fields}
-                onChange={(e) => set({ trackingName: e.target.value })}
+            </fieldset>
+          </div>
+        )}
+
+        {showStep(5) && (
+          <FormField label="Message, script or notes">
+            <Textarea
+              aria-label="Message, script or notes"
+              value={form.message}
+              maxLength={4000}
+              placeholder="What the team will say or show"
+              onChange={(e) => set({ message: e.target.value })}
+            />
+            <span className="text-caption text-foreground-muted">
+              Notes for the team. Messages use the templates you pick when sending.
+            </span>
+          </FormField>
+        )}
+
+        {showStep(6) &&
+          (form.kind === 'engagement' ? (
+            <section aria-label="Audience" className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1">
+                <h3 className="text-subheading text-foreground-ink">Who it reaches</h3>
+                <p className="text-caption text-foreground-muted">
+                  Leads in any included list or segment, minus the ones left out. Starting the
+                  campaign fixes the audience.
+                </p>
+              </div>
+              {can.audience ? (
+                <AudienceCount projectId={projectId} audience={a} />
+              ) : (
+                <p className="rounded-card border border-line bg-canvas px-4 py-3 text-body text-foreground-body">
+                  {campaign?.startedAt
+                    ? `Fixed at ${peopleText(campaign.audienceSize)} when it started.`
+                    : 'The audience can no longer change.'}
+                </p>
+              )}
+              <SourcePicker
+                label="Lists to include"
+                options={choices.lists}
+                value={a.include_lists}
+                taken={a.exclude_lists}
+                takenNote="Already left out"
+                disabled={!can.audience}
+                empty={choices.ready ? 'No lists yet.' : 'Loading lists…'}
+                onChange={(include_lists) => setAudience({ include_lists })}
               />
-              <span className="text-caption text-foreground-muted">
-                Leads and Marketing spend with this campaign name are counted here (case and extra
-                spaces do not matter).
-              </span>
-            </FormField>
-            <TrackingCount projectId={projectId} name={form.trackingName} />
+              <SourcePicker
+                label="Segments to include"
+                options={choices.segments}
+                value={a.include_segments}
+                taken={a.exclude_segments}
+                takenNote="Already left out"
+                disabled={!can.audience}
+                empty={choices.ready ? 'No segments yet.' : 'Loading segments…'}
+                onChange={(include_segments) => setAudience({ include_segments })}
+              />
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button disabled={!can.audience} onClick={() => setPicking(true)}>
+                    Pick leads
+                  </Button>
+                  {picked.size > 0 && (
+                    <>
+                      <span aria-label="Picked leads" className="text-caption text-foreground-body">
+                        {leadsText(picked.size)} picked
+                      </span>
+                      <Button variant="ghost" onClick={() => setPicked(new Map())}>
+                        Clear
+                      </Button>
+                    </>
+                  )}
+                </div>
+                <span className="text-caption text-foreground-muted">
+                  {picked.size > 0
+                    ? `Saving puts them in the list “${pickedListName(form.name.trim() || 'Campaign')}” and includes it.`
+                    : 'Add particular leads by hand: they are saved in a list of their own, which the campaign includes.'}
+                </span>
+              </div>
+              <SourcePicker
+                label="Lists to leave out"
+                options={choices.lists}
+                value={a.exclude_lists}
+                taken={a.include_lists}
+                takenNote="Already included"
+                disabled={!can.audience}
+                empty={choices.ready ? 'No lists yet.' : 'Loading lists…'}
+                onChange={(exclude_lists) => setAudience({ exclude_lists })}
+              />
+              <SourcePicker
+                label="Segments to leave out"
+                options={choices.segments}
+                value={a.exclude_segments}
+                taken={a.include_segments}
+                takenNote="Already included"
+                disabled={!can.audience}
+                empty={choices.ready ? 'No segments yet.' : 'Loading segments…'}
+                onChange={(exclude_segments) => setAudience({ exclude_segments })}
+              />
+              <Checkbox
+                label="Skip leads already converted to an opportunity"
+                checked={a.skip_converted}
+                disabled={!can.audience}
+                onChange={(e) => setAudience({ skip_converted: e.target.checked })}
+              />
+              <Checkbox
+                label="Skip lost and junk leads"
+                checked={a.skip_lost}
+                disabled={!can.audience}
+                onChange={(e) => setAudience({ skip_lost: e.target.checked })}
+              />
+              <Checkbox
+                label="Skip customers with a live booking"
+                checked={a.skip_booked}
+                disabled={!can.audience}
+                onChange={(e) => setAudience({ skip_booked: e.target.checked })}
+              />
+              <div className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2 text-body text-foreground-body">
+                  Skip leads another campaign or automation messaged in the last
+                  <Input
+                    aria-label="Skip leads contacted within days"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={MAX_CONTACTED_DAYS}
+                    className="w-[80px]"
+                    placeholder="—"
+                    value={a.skip_contacted_within_days ?? ''}
+                    disabled={!can.audience}
+                    onChange={(e) =>
+                      setAudience({
+                        skip_contacted_within_days:
+                          e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                  />
+                  days
+                </div>
+                <span className="text-caption text-foreground-muted">
+                  Checked at every send, so people are not messaged too often. Leave empty to send
+                  regardless.
+                </span>
+              </div>
+            </section>
+          ) : (
+            <section aria-label="Tracking" className="flex flex-col gap-3">
+              <FormField label="Campaign name on incoming leads">
+                <Input
+                  aria-label="Campaign name on incoming leads"
+                  value={form.trackingName}
+                  maxLength={200}
+                  placeholder="Diwali Google Search"
+                  disabled={!can.fields}
+                  onChange={(e) => set({ trackingName: e.target.value })}
+                />
+                <span className="text-caption text-foreground-muted">
+                  Leads and Marketing spend with this campaign name are counted here (case and extra
+                  spaces do not matter).
+                </span>
+              </FormField>
+              <TrackingCount projectId={projectId} name={form.trackingName} />
+            </section>
+          ))}
+
+        {showStep(7) && (
+          <section
+            aria-label="Campaign summary"
+            className="rounded-card border border-line bg-canvas px-4 py-3 text-caption text-foreground-body"
+          >
+            <div className="font-medium text-foreground-ink">Review summary</div>
+            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              <span>Name: {form.name.trim() || '—'}</span>
+              <span>Type: {form.kind}</span>
+              <span>Channels: {form.channels.length}</span>
+              <span>Budget: {budget ? inrShort(budget) : '—'}</span>
+            </div>
           </section>
         )}
 
