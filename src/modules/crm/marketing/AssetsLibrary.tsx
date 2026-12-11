@@ -1,23 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Download, Eye, FileText, Image as ImageIcon, Trash2 } from 'lucide-react'
-import {
-  Button,
-  ChosenFile,
-  FileDrop,
-  FilePreviewDialog,
-  Modal,
-  useToast,
-} from '@shared/components'
+import { Button, FilePreviewDialog, Modal, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
-import {
-  downloadAsset,
-  openAsset,
-  fileProblem,
-  loadAssets,
-  removeAsset,
-  uploadAsset,
-  type MarketingAsset,
-} from './api'
+import { downloadAsset, openAsset, loadAssets, removeAsset, type MarketingAsset } from './api'
 
 const PAGE_SIZE = 50
 
@@ -54,7 +39,6 @@ export default function AssetsLibrary({
   const [refresh, setRefresh] = useState(0)
   const [loadingMore, setLoadingMore] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [selected, setSelected] = useState<File | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
   const pageKey = `${projectId}:${sourceId ?? ''}:${refresh}`
@@ -92,38 +76,9 @@ export default function AssetsLibrary({
 
   const close = () => {
     if (busy) return
-    setSelected(null)
     setRemoving(null)
     setActionError(null)
     onClose()
-  }
-
-  const choose = (file: File | undefined) => {
-    setActionError(null)
-    setSelected(null)
-    if (!file) return
-    const problem = fileProblem(file)
-    if (problem) {
-      setActionError(problem)
-      return
-    }
-    setSelected(file)
-  }
-
-  const upload = async () => {
-    if (!selected || !canManage) return
-    setBusy(true)
-    setActionError(null)
-    try {
-      await uploadAsset(projectId, selected, sourceId)
-      setSelected(null)
-      setRefresh((value) => value + 1)
-      toast('Asset uploaded.')
-    } catch (cause) {
-      setActionError(errorMessage(cause))
-    } finally {
-      setBusy(false)
-    }
   }
 
   const showMore = async () => {
@@ -184,35 +139,6 @@ export default function AssetsLibrary({
         }
       >
         <div className="flex flex-col gap-4">
-          {canManage ? (
-            <div className="rounded-card border border-line p-4">
-              <FileDrop
-                label="Choose a brochure or image"
-                hint="PDF, PNG or JPEG · up to 10 MB (brochures, newspaper ads, creatives)"
-                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-                multiple={false}
-                onFiles={(files) => choose(files[0])}
-              />
-              {selected && (
-                <div className="mt-3 flex flex-col gap-3">
-                  <ul aria-label="Chosen file">
-                    <ChosenFile file={selected} onRemove={() => setSelected(null)} />
-                  </ul>
-                  <div className="flex justify-end">
-                    <Button variant="primary" disabled={busy} onClick={() => void upload()}>
-                      {busy ? 'Uploading…' : 'Upload asset'}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <p className="rounded-card border border-line bg-canvas px-4 py-3 text-caption text-foreground-muted">
-              You can download assets. You need the Manage marketing assets permission to upload or
-              remove them.
-            </p>
-          )}
-
           <div className="flex items-center justify-between">
             <h3 className="text-subheading">
               {channelName ? `${channelName} library` : 'Project library'}

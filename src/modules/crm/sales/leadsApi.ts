@@ -823,10 +823,11 @@ export async function downloadLeadDocumentApi(
   documentId: string,
   fileName: string,
 ): Promise<void> {
-  await saveFile(
+  const blob = await authedFetch<Blob>(
     `/projects/${projectId}/leads/${leadId}/documents/${documentId}/download`,
-    fileName,
+    { responseAs: 'blob' },
   )
+  saveFile(fileName, blob)
 }
 
 export async function deleteLeadDocumentApi(
