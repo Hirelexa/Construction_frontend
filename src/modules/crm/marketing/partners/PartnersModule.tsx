@@ -5,14 +5,16 @@ import { EmptyState } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import MarketingTabs from '../MarketingTabs'
 import CommissionRulesPage from './CommissionRulesPage'
+import PartnerCommissionsPage from './PartnerCommissionsPage'
 import PartnerDetailPage from './PartnerDetailPage'
 import PartnerListPage from './PartnerListPage'
 import PartnersReportPage from './PartnersReportPage'
 
 const SECTIONS = [
-  ['Partner list', '/crm/marketing/partners', true],
-  ['Commission rules', '/crm/marketing/partners/commission-rules', false],
-  ['Reports', '/crm/marketing/partners/reports', false],
+  ['Partner list', '/crm/partners', true],
+  ['Commission rules', '/crm/partners/commission-rules', false],
+  ['Commissions ledger', '/crm/partners/commissions', false],
+  ['Reports', '/crm/partners/reports', false],
 ] as const
 
 /**
@@ -55,9 +57,10 @@ export default function PartnersModule() {
       <Routes>
         <Route index element={<PartnerListPage />} />
         <Route path="commission-rules" element={<CommissionRulesPage />} />
+        <Route path="commissions" element={<PartnerCommissionsPage />} />
         <Route path="reports" element={<PartnersReportPage />} />
         <Route path=":partnerId" element={<PartnerDetailPage />} />
-        <Route path="*" element={<Navigate to="/crm/marketing/partners" replace />} />
+        <Route path="*" element={<Navigate to="/crm/partners" replace />} />
       </Routes>
     </div>
   )

@@ -306,7 +306,7 @@ export default function DetailPanel({
           </button>
         </Field>
 
-        <Field label="Lead Owner">
+        <Field label="Pre-Sales Owner (Lead Owner)">
           <UserPicker value={lead.leadOwnerId} onChange={(id) => set({ leadOwnerId: id })} />
         </Field>
 
