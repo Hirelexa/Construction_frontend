@@ -13,6 +13,12 @@ export type Trade = {
   standard_unit?: string | null
   status: string
 }
+export type ContractorOption = {
+  id: string
+  name: string
+  trade: string
+  status: string
+}
 export type Worker = {
   id: string
   worker_code: string
@@ -107,6 +113,8 @@ export type Allocation = {
   worker_id: string
   work_order_id: string
   work_site_id: string | null
+  default_activity_id: string | null
+  default_location_id: string | null
   start_date: string
   end_date: string | null
   status: 'active' | 'ended'
@@ -115,6 +123,8 @@ export type AllocationInput = {
   worker_id: string
   work_order_id: string
   work_site_id?: string | null
+  default_activity_id?: string | null
+  default_location_id?: string | null
   start_date: string
   override_reason?: string
 }
@@ -188,6 +198,8 @@ const SITE = '/hrms/site'
 
 export const listTrades = () =>
   authedFetch<PageResponse<Trade>>(`${WF}/trades${qs({ limit: 100 })}`)
+export const listContractorOptions = () =>
+  authedFetch<PageResponse<ContractorOption>>(`${WF}/contractors${qs({ limit: 100 })}`)
 export const createTrade = (body: { code: string; name: string }) =>
   authedFetch<Trade>(`${WF}/trades`, { method: 'POST', body })
 export const updateTrade = (
@@ -289,6 +301,10 @@ export const listAllocations = (workOrderId?: string) =>
   )
 export const allocateWorker = (body: AllocationInput) =>
   authedFetch<Allocation>(`${WF}/allocations`, { method: 'POST', body })
+export const updateAllocationDefaults = (
+  id: string,
+  body: { default_activity_id?: string | null; default_location_id?: string | null },
+) => authedFetch<Allocation>(`${WF}/allocations/${id}`, { method: 'PATCH', body })
 export const endAllocation = (id: string, endDate: string) =>
   authedFetch<Allocation>(`${WF}/allocations/${id}/end`, {
     method: 'POST',

@@ -22,7 +22,6 @@ import {
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { fmtDayYear, inr } from '@shared/utils/format'
 import { loadWorkSites } from './api'
-import { listContractors } from './hrmsApi'
 import { useRevision } from './helpers'
 import OptionField, { type SelectOption } from './OptionField'
 import { Problem } from './ui'
@@ -54,6 +53,7 @@ import {
   endAllocation,
   getInboxCounts,
   listAllocations,
+  listContractorOptions,
   listRates,
   listTrades,
   listWorkers,
@@ -164,7 +164,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const allocations = useAsync(`hrms:wf:alloc:${rev}`, () => listAllocations())
   const inbox = useAsync(`hrms:wf:inbox:${rev}`, () => getInboxCounts(), { enabled: canVerify })
   const trades = useAsync(`hrms:wf:trades:${rev}`, () => listTrades())
-  const contractors = useAsync('hrms:wf:contractors', () => listContractors())
+  const contractors = useAsync('hrms:wf:contractors', () => listContractorOptions())
   const sites = useAsync('hrms:wf:sites', () => loadWorkSites())
 
   const workerRows = workers.data?.items ?? []
@@ -307,13 +307,11 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
               <Badge tone="info">Custom</Badge>
             </span>
             {w.status === 'pending_verification' && (
-              <span className="block text-caption text-foreground-muted">
-                HR review required
-              </span>
+              <span className="block text-caption text-foreground-muted">HR review required</span>
             )}
           </div>
         ) : (
-          tradeName.get(w.trade_id ?? '') ?? '—'
+          (tradeName.get(w.trade_id ?? '') ?? '—')
         ),
     },
     { id: 'skill', header: 'Skill level', render: (w) => skillLevelLabel(w.skill_level) },

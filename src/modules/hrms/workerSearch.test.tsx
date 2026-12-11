@@ -143,6 +143,10 @@ describe('finding workers on the Workers tab and when allocating', () => {
     '/hrms/workforce/trades?limit=100': {
       body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
     },
+    // The workforce page's contractor pick-list (scoped for site managers).
+    '/hrms/workforce/contractors?limit=100': {
+      body: page([{ id: 'c1', name: 'Test Labour Co', trade: 'Masonry', status: 'active' }]),
+    },
     '/hrms/labour/contractors?limit=100': {
       body: page([{ id: 'c1', name: 'Test Labour Co', trade: 'Masonry', status: 'active' }]),
     },

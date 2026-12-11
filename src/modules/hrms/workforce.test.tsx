@@ -77,7 +77,7 @@ describe('Contract workforce and site attendance', () => {
       '/hrms/workforce/trades?limit=100': {
         body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
       },
-      '/hrms/labour/contractors?limit=100': { body: page([]) },
+      '/hrms/workforce/contractors?limit=100': { body: page([]) },
       '/work-sites': { body: [] },
       '/hrms/workforce/workers/w1/verify': { body: { id: 'w1', status: 'active' } },
     })
@@ -121,8 +121,8 @@ describe('Contract workforce and site attendance', () => {
       '/hrms/workforce/trades?limit=100': {
         body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
       },
-      '/hrms/labour/contractors?limit=100': {
-        body: page([{ id: 'c1', name: 'Apex Masonry' }]),
+      '/hrms/workforce/contractors?limit=100': {
+        body: page([{ id: 'c1', name: 'Apex Masonry', trade: 'Masonry', status: 'active' }]),
       },
       '/work-sites': { body: [] },
     })
@@ -183,7 +183,7 @@ describe('Contract workforce and site attendance', () => {
       '/hrms/workforce/trades?limit=100': {
         body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
       },
-      '/hrms/labour/contractors?limit=100': { body: page([]) },
+      '/hrms/workforce/contractors?limit=100': { body: page([]) },
       '/work-sites': { body: [] },
       '/hrms/workforce/inbox-counts': {
         body: {
@@ -301,5 +301,79 @@ describe('Contract workforce and site attendance', () => {
     mockApi({ '/projects?limit=100&offset=0': { body: PROJECTS } })
     renderAt('/hrms/site-attendance')
     expect(await screen.findByText('You do not have access to site attendance')).toBeInTheDocument()
+  })
+
+  it('shows contractor names and active work sites to a Site Manager in Workers & deployments', async () => {
+    signIn(['hrms:worker_initiate', 'hrms:allocation_manage', 'hrms:attendance_record'])
+    mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/workforce/workers?limit=100': {
+        body: page([
+          {
+            id: 'w1',
+            worker_code: 'W-000001',
+            contractor_id: 'c1',
+            full_name: 'Raju',
+            trade_id: 't1',
+            mobile: null,
+            skill_level: 'skilled',
+            status: 'active',
+            verified_at: '2026-12-01T00:00:00Z',
+            created_at: '2026-12-01T00:00:00Z',
+            compliance_status: 'compliant',
+          },
+        ]),
+      },
+      '/hrms/workforce/work-orders?limit=100': {
+        body: page([
+          {
+            id: 'wo1',
+            work_order_no: 'Podium',
+            contractor_id: 'c1',
+            project_id: 'p1',
+            package: null,
+            authorised_manpower: 10,
+            start_date: '2026-12-10',
+            end_date: null,
+            max_overtime_hours_per_day: '2.0',
+            status: 'active',
+            allocated: 0,
+            balance: 10,
+          },
+        ]),
+      },
+      '/hrms/workforce/allocations?limit=100': { body: page([]) },
+      '/hrms/workforce/trades?limit=100': {
+        body: page([{ id: 't1', code: 'STL', name: 'Steel Work', status: 'active' }]),
+      },
+      '/hrms/workforce/contractors?limit=100': {
+        body: page([{ id: 'c1', name: 'kishore', trade: 'Steel Work', status: 'active' }]),
+      },
+      '/hrms/work-sites': {
+        body: [
+          {
+            id: 's1',
+            project_id: 'p1',
+            project_name: 'Cedar',
+            name: 'Main Gate',
+            latitude: 12.9,
+            longitude: 77.5,
+            radius_m: 100,
+            is_active: true,
+            qr_token: null,
+            checked_in_now: 0,
+          },
+        ],
+      },
+    })
+
+    renderAt('/hrms/site/workforce')
+    expect(await screen.findByText('Raju')).toBeInTheDocument()
+    const allocateBtn = screen.getByRole('button', { name: 'Allocate worker' })
+    expect(allocateBtn).toBeEnabled()
+    fireEvent.click(screen.getByRole('tab', { name: /Work orders/ }))
+    expect(await screen.findByText('kishore')).toBeInTheDocument()
+    fireEvent.click(allocateBtn)
+    expect(await screen.findByRole('option', { name: 'Main Gate' })).toBeInTheDocument()
   })
 })
