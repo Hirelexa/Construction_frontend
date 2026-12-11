@@ -132,7 +132,7 @@ export default function ManpowerRequestsPage() {
           <Problem>{errorMessage(coverage.error)}</Problem>
         ) : coverage.data ? (
           <ManpowerCoverage
-            lines={coverage.data.items}
+            trades={coverage.data.trades}
             emptyText="HR has not planned any headcount for your sites yet."
           />
         ) : (

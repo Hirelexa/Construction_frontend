@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { HardHat, Plus } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -65,6 +66,15 @@ import {
 
 type Tab =
   'workers' | 'orders' | 'allocations' | 'replacements' | 'plan' | 'requisitions' | 'transfers'
+const TABS: readonly Tab[] = [
+  'workers',
+  'orders',
+  'allocations',
+  'replacements',
+  'plan',
+  'requisitions',
+  'transfers',
+]
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
 const CUSTOM_TRADE = '__custom_trade__'
@@ -134,7 +144,17 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const canPlan = useCan('hrms:manpower_plan')
   const toast = useToast()
   const [rev, bump] = useRevision()
-  const [tab, setTab] = useState<Tab>('workers')
+  const [searchParams] = useSearchParams()
+  // HR notifications link to ?tab=requisitions or ?tab=transfers; open that tab if it is shown.
+  const [tab, setTab] = useState<Tab>(() => {
+    const asked = searchParams.get('tab') as Tab | null
+    if (!asked || !TABS.includes(asked)) return 'workers'
+    if (asked === 'replacements') return canVerify || canAllocate ? asked : 'workers'
+    if (asked === 'plan' || asked === 'requisitions' || asked === 'transfers') {
+      return canPlan ? asked : 'workers'
+    }
+    return asked
+  })
   const [busy, setBusy] = useState(false)
 
   const workers = useAsync(`hrms:wf:workers:${rev}`, () => listWorkers())

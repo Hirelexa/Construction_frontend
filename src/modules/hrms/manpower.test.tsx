@@ -65,6 +65,9 @@ const COVERAGE = {
   deployed: 3,
   present: 2,
   shortage: 2,
+  trades: [
+    { trade_id: 't1', trade_name: 'Mason', planned: 5, deployed: 3, present: 2, shortage: 2 },
+  ],
   items: [{ ...LINE, deployed: 3, present: 2, shortage: 2 }],
   total: 1,
   limit: 100,
@@ -93,6 +96,7 @@ const REQUISITION = {
   decision_note: null,
   fulfilled_at: null,
   created_at: '2026-12-10T00:00:00Z',
+  can_cancel: true,
 }
 const TRANSFER = {
   id: 'x1',
@@ -115,6 +119,7 @@ const TRANSFER = {
   decided_at: null,
   decision_note: null,
   created_at: '2026-12-10T00:00:00Z',
+  can_cancel: true,
 }
 const WORKFORCE = {
   '/hrms/manpower-plans/projects': { body: [{ id: 'p1', name: 'Cedar' }] },
@@ -177,7 +182,9 @@ describe('Manpower planning, requests and transfers', () => {
     signIn(['hrms:worker_verify', 'hrms:manpower_plan', 'hrms:manpower_request'])
     const { calls } = mockApi({
       ...WORKFORCE,
-      '/hrms/manpower-plans/coverage?limit=100': { body: { ...COVERAGE, items: [], total: 0 } },
+      '/hrms/manpower-plans/coverage?limit=100': {
+        body: { ...COVERAGE, trades: [], items: [], total: 0 },
+      },
       '/hrms/manpower-plans?limit=100&plan_status=active': { body: page([]) },
       '/hrms/manpower-plans/options?project_id=p1': {
         body: {
@@ -375,5 +382,110 @@ describe('Manpower planning, requests and transfers', () => {
       priority: 'urgent',
       justification: 'Slab casting next week',
     })
+  })
+
+  it('filters the plan lines by the chosen project and marks an ended line', async () => {
+    signIn(['hrms:worker_verify', 'hrms:manpower_plan', 'hrms:manpower_request'])
+    const ended = { ...LINE, id: 'plan2', start_date: '2026-01-01', end_date: '2026-01-31' }
+    const { calls } = mockApi({
+      ...WORKFORCE,
+      '/hrms/manpower-plans/coverage?limit=100': { body: COVERAGE },
+      '/hrms/manpower-plans/coverage?limit=100&project_id=p1': { body: COVERAGE },
+      '/hrms/manpower-plans?limit=100&plan_status=active': { body: page([LINE]) },
+      '/hrms/manpower-plans?limit=100&plan_status=active&project_id=p1': {
+        body: page([LINE, ended]),
+      },
+    })
+    renderAt('/hrms/workforce')
+    fireEvent.click(await screen.findByRole('tab', { name: /Manpower plan/ }))
+    const picker = await screen.findByLabelText('Coverage project')
+    await within(picker).findByRole('option', { name: 'Cedar' })
+    fireEvent.change(picker, { target: { value: 'p1' } })
+    await waitFor(() =>
+      expect(
+        sent(calls, '/hrms/manpower-plans?limit=100&plan_status=active&project_id=p1', 'GET'),
+      ).toHaveLength(1),
+    )
+    expect(await screen.findByText('Ended')).toBeInTheDocument()
+  })
+
+  it('resets the add-plan form each time it opens', async () => {
+    signIn(['hrms:worker_verify', 'hrms:manpower_plan', 'hrms:manpower_request'])
+    mockApi({
+      ...WORKFORCE,
+      '/hrms/manpower-plans/coverage?limit=100': {
+        body: { ...COVERAGE, trades: [], items: [], total: 0 },
+      },
+      '/hrms/manpower-plans?limit=100&plan_status=active': { body: page([]) },
+      '/hrms/manpower-plans/options?project_id=p1': {
+        body: { sites: [], activities: [], shifts: [] },
+      },
+    })
+    renderAt('/hrms/workforce')
+    fireEvent.click(await screen.findByRole('tab', { name: /Manpower plan/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plan line' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Add plan line' })
+    await within(dialog).findByRole('option', { name: 'Mason' })
+    fireEvent.change(within(dialog).getByLabelText('Plan trade'), { target: { value: 't1' } })
+    fireEvent.change(within(dialog).getByLabelText('Plan skill level'), {
+      target: { value: 'skilled' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Required workers'), { target: { value: '9' } })
+    fireEvent.change(within(dialog).getByLabelText('Plan end date'), {
+      target: { value: '2027-01-31' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Estimated daily cost'), {
+      target: { value: '900' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add plan line' }))
+    dialog = await screen.findByRole('dialog', { name: 'Add plan line' })
+    expect(within(dialog).getByLabelText('Plan project')).toHaveValue('p1')
+    expect(within(dialog).getByLabelText('Plan trade')).toHaveValue('')
+    expect(within(dialog).getByLabelText('Plan skill level')).toHaveValue('')
+    expect(within(dialog).getByLabelText('Required workers')).toHaveValue(1)
+    expect(within(dialog).getByLabelText('Plan start date')).toHaveValue(localDate())
+    expect(within(dialog).getByLabelText('Plan end date')).toHaveValue('')
+    expect(within(dialog).getByLabelText('Estimated daily cost')).toHaveValue('')
+  })
+
+  it('opens the tab named in the link from an HR notification', async () => {
+    signIn(['hrms:worker_verify', 'hrms:manpower_plan', 'hrms:manpower_request'])
+    mockApi({
+      ...WORKFORCE,
+      '/hrms/manpower-requisitions?limit=100&requisition_status=pending': {
+        body: page([REQUISITION]),
+      },
+    })
+    renderAt('/hrms/workforce?tab=requisitions')
+    expect(await screen.findByText('Slab casting next week')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Requisitions/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  })
+
+  it('offers a site manager Cancel only on the requests they may cancel', async () => {
+    signIn(['hrms:attendance_record', 'hrms:allocation_manage', 'hrms:manpower_request'])
+    mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/manpower-plans/coverage?limit=100': { body: COVERAGE },
+      '/hrms/site/me/scope': { body: { as_of: '2026-12-10', assignments: [] } },
+      '/hrms/workforce/trades?limit=100': { body: page([]) },
+      '/hrms/manpower-requisitions?limit=100': {
+        body: page([
+          REQUISITION,
+          { ...REQUISITION, id: 'r2', justification: 'Asked by someone else', can_cancel: false },
+        ]),
+      },
+    })
+    renderAt('/hrms/site/manpower')
+
+    const own = (await screen.findByText('Slab casting next week')).closest('li') as HTMLElement
+    const other = screen.getByText('Asked by someone else').closest('li') as HTMLElement
+    expect(within(own).getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+    expect(within(other).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
   })
 })

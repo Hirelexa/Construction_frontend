@@ -35,6 +35,18 @@ const SKILLS = [
   { value: 'semi-skilled', label: 'Semi-skilled' },
   { value: 'unskilled', label: 'Unskilled' },
 ]
+const emptyForm = (projectId: string) => ({
+  project_id: projectId,
+  work_site_id: '',
+  activity_id: '',
+  shift_id: '',
+  trade_id: '',
+  skill_level: '',
+  required_count: '1',
+  start_date: localDate(),
+  end_date: '',
+  estimated_daily_cost: '',
+})
 
 /**
  * HR-WFM-001: the headcount HR plans per trade, against the workers deployed (active allocations)
@@ -47,7 +59,9 @@ export default function ManpowerPlanView() {
   const coverage = useAsync(`hrms:manpower:coverage:${projectId}:${revision}`, () =>
     loadCoverage({ projectId: projectId || undefined }),
   )
-  const plans = useAsync(`hrms:manpower:plans:${revision}`, () => listPlans('active'))
+  const plans = useAsync(`hrms:manpower:plans:${projectId}:${revision}`, () =>
+    listPlans('active', projectId || undefined),
+  )
   const trades = useAsync('hrms:manpower:trades', () => listTrades())
   // HRMS-only HR has no CRM project list; this one is scoped by the HRMS server.
   const projectList = useAsync('hrms:manpower:projects', () => listPlanProjects())
@@ -56,18 +70,7 @@ export default function ManpowerPlanView() {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const [form, setForm] = useState({
-    project_id: '',
-    work_site_id: '',
-    activity_id: '',
-    shift_id: '',
-    trade_id: '',
-    skill_level: '',
-    required_count: '1',
-    start_date: localDate(),
-    end_date: '',
-    estimated_daily_cost: '',
-  })
+  const [form, setForm] = useState(() => emptyForm(''))
   const set = (key: keyof typeof form, value: string) => setForm((f) => ({ ...f, [key]: value }))
   const options = useAsync(
     `hrms:manpower:options:${form.project_id}`,
@@ -134,7 +137,7 @@ export default function ManpowerPlanView() {
         if (!line)
           return (
             <Text variant="caption" tone="muted">
-              Not started
+              {p.end_date && p.end_date < localDate() ? 'Ended' : 'Not started'}
             </Text>
           )
         return line.shortage > 0 ? <Badge tone="danger">{line.shortage}</Badge> : 0
@@ -177,14 +180,7 @@ export default function ManpowerPlanView() {
         <Button
           variant="primary"
           onClick={() => {
-            setForm((f) => ({
-              ...f,
-              project_id: projectId || projects[0]?.id || '',
-              work_site_id: '',
-              activity_id: '',
-              shift_id: '',
-              start_date: localDate(),
-            }))
+            setForm(emptyForm(projectId || projects[0]?.id || ''))
             setProblem(null)
             setOpen(true)
           }}
@@ -203,7 +199,7 @@ export default function ManpowerPlanView() {
       )}
       {coverage.data ? (
         <ManpowerCoverage
-          lines={coverage.data.items}
+          trades={coverage.data.trades}
           emptyText="Add a plan line to compare the headcount you need with the workers deployed."
         />
       ) : (

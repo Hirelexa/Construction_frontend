@@ -162,7 +162,8 @@ function Queue<T extends { id: string }>({
 
 /**
  * Manpower requests (SITE-006). HR (``canDecide``) approves, rejects with a reason, and marks an
- * approved request fulfilled. The requester may cancel an open request (``canCancel``).
+ * approved request fulfilled. The requester may cancel an open request (``canCancel``, and the
+ * server's ``can_cancel`` says the row is theirs).
  */
 export function RequisitionQueue({
   canDecide,
@@ -197,7 +198,10 @@ export function RequisitionQueue({
     if (canDecide && row.status === 'approved') {
       out.push({ key: 'fulfil', label: 'Mark fulfilled', variant: 'primary' })
     }
-    if ((canDecide || canCancel) && (row.status === 'pending' || row.status === 'approved')) {
+    if (
+      (canDecide || (canCancel && row.can_cancel)) &&
+      (row.status === 'pending' || row.status === 'approved')
+    ) {
       out.push({ key: 'cancel', label: 'Cancel' })
     }
     return out
@@ -299,7 +303,7 @@ export function TransferQueue({
       out.push({ key: 'approve', label: 'Approve', variant: 'primary' })
       out.push({ key: 'reject', label: 'Reject', variant: 'danger', noteRequired: true })
     }
-    if (canDecide || canCancel) out.push({ key: 'cancel', label: 'Cancel' })
+    if (canDecide || (canCancel && row.can_cancel)) out.push({ key: 'cancel', label: 'Cancel' })
     return out
   }
   const place = (project: string, site: string) => `${project} · ${site}`

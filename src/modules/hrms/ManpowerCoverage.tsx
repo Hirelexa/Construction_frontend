@@ -1,33 +1,5 @@
 import { Card, EmptyState, Text } from '@shared/components'
-import type { CoverageLine } from './manpowerApi'
-
-type TradeTotals = {
-  trade: string
-  planned: number
-  deployed: number
-  present: number
-  shortage: number
-}
-
-/** Sums the plan lines of each trade, in the order trades first appear. */
-function byTrade(lines: readonly CoverageLine[]): TradeTotals[] {
-  const totals = new Map<string, TradeTotals>()
-  for (const line of lines) {
-    const row = totals.get(line.trade_id) ?? {
-      trade: line.trade_name,
-      planned: 0,
-      deployed: 0,
-      present: 0,
-      shortage: 0,
-    }
-    row.planned += line.required_count
-    row.deployed += line.deployed
-    row.present += line.present
-    row.shortage += line.shortage
-    totals.set(line.trade_id, row)
-  }
-  return [...totals.values()]
-}
+import type { TradeCoverage } from './manpowerApi'
 
 const BARS = [
   { key: 'planned', label: 'Planned', fill: 'bg-brand-dark' },
@@ -38,16 +10,16 @@ const BARS = [
 /**
  * HR-WFM-001: three bars per trade, Planned, Deployed and Shortage, on one scale shared by every
  * trade so the bars compare across rows. Each bar carries its label and number; the shortage is
- * never told by colour alone.
+ * never told by colour alone. The totals come from the server, which counts each worker once even
+ * when plan lines overlap.
  */
 export default function ManpowerCoverage({
-  lines,
+  trades,
   emptyText,
 }: {
-  lines: readonly CoverageLine[]
+  trades: readonly TradeCoverage[]
   emptyText: string
 }) {
-  const trades = byTrade(lines)
   if (trades.length === 0) {
     return <EmptyState title="No manpower plan for today" description={emptyText} />
   }
@@ -56,10 +28,10 @@ export default function ManpowerCoverage({
     <Card>
       <ul className="flex flex-col gap-5" aria-label="Planned, deployed and shortage by trade">
         {trades.map((t) => (
-          <li key={t.trade}>
+          <li key={t.trade_id}>
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <Text variant="body" className="font-medium">
-                {t.trade}
+                {t.trade_name}
               </Text>
               <Text variant="caption" tone="muted">
                 Present today {t.present}
@@ -72,12 +44,12 @@ export default function ManpowerCoverage({
                   <div
                     key={bar.key}
                     className="grid grid-cols-[72px_1fr_40px] items-center gap-3"
-                    title={`${t.trade} · ${bar.label}: ${value}`}
+                    title={`${t.trade_name} · ${bar.label}: ${value}`}
                   >
                     <span className="text-caption text-foreground-body">{bar.label}</span>
                     <div
                       role="progressbar"
-                      aria-label={`${t.trade} ${bar.label.toLowerCase()}`}
+                      aria-label={`${t.trade_name} ${bar.label.toLowerCase()}`}
                       aria-valuenow={value}
                       aria-valuemin={0}
                       aria-valuemax={scale}

@@ -27,12 +27,22 @@ export type ManpowerPlan = {
   created_at: string
 }
 export type CoverageLine = ManpowerPlan & { deployed: number; present: number; shortage: number }
+/** Per-trade totals over every plan line in view; the server counts each worker once. */
+export type TradeCoverage = {
+  trade_id: string
+  trade_name: string
+  planned: number
+  deployed: number
+  present: number
+  shortage: number
+}
 export type Coverage = {
   on: string
   required: number
   deployed: number
   present: number
   shortage: number
+  trades: TradeCoverage[]
   items: CoverageLine[]
   total: number
 }
@@ -75,6 +85,8 @@ export type Requisition = {
   decision_note: string | null
   fulfilled_at: string | null
   created_at: string
+  /** HR, or the requester while the request is still open. */
+  can_cancel: boolean
 }
 export type RequisitionInput = {
   project_id: string
@@ -112,6 +124,8 @@ export type Transfer = {
   decided_at: string | null
   decision_note: string | null
   created_at: string
+  /** HR, or the requester while the transfer is still requested. */
+  can_cancel: boolean
 }
 export type DeployedWorker = {
   allocation_id: string
@@ -172,8 +186,10 @@ export const loadCoverage = (params: { projectId?: string; on?: string } = {}) =
   authedFetch<Coverage>(
     `${PLANS}/coverage${qs({ limit: 100, project_id: params.projectId, on: params.on })}`,
   )
-export const listPlans = (status?: 'active' | 'closed') =>
-  authedFetch<PageResponse<ManpowerPlan>>(`${PLANS}${qs({ limit: 100, plan_status: status })}`)
+export const listPlans = (status?: 'active' | 'closed', projectId?: string) =>
+  authedFetch<PageResponse<ManpowerPlan>>(
+    `${PLANS}${qs({ limit: 100, plan_status: status, project_id: projectId })}`,
+  )
 export const createPlan = (body: PlanInput) =>
   authedFetch<ManpowerPlan>(PLANS, { method: 'POST', body })
 export const updatePlan = (
