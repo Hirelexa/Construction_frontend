@@ -22,16 +22,8 @@ import {
 } from '../../workforceApi'
 import { loadContractorWorkers } from './api'
 import { ErrorState, Loading } from './ui'
+import { DOCUMENT_TYPES } from '../../documentTypes'
 
-const DOCUMENT_TYPES = [
-  'Identity proof',
-  'Address proof',
-  'Safety induction',
-  'Medical fitness',
-  'Skill certificate',
-  'Insurance',
-  'Labour licence',
-]
 
 const RENEW_WITHIN_DAYS = 30
 
@@ -47,7 +39,7 @@ export default function ContractorDocumentsPage() {
   const toast = useToast()
   const [revision, setRevision] = useState(0)
   const [workerId, setWorkerId] = useState('')
-  const [type, setType] = useState(DOCUMENT_TYPES[0])
+  const [type, setType] = useState<string>(DOCUMENT_TYPES[0])
   const [number, setNumber] = useState('')
   const [issued, setIssued] = useState('')
   const [expires, setExpires] = useState('')

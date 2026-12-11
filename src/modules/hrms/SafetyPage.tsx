@@ -40,8 +40,9 @@ import {
   type ToolboxTalk,
 } from './hrmsApi'
 import OptionField from './OptionField'
+import SafetyChecklistsPanel from './SafetyChecklistsPanel'
 
-type SafetyTab = 'permits' | 'talks' | 'incidents'
+type SafetyTab = 'permits' | 'talks' | 'incidents' | 'checklists'
 
 const PERMIT_TYPES: readonly PermitType[] = [
   'hot_work',
@@ -87,6 +88,7 @@ export default function SafetyPage({
 }) {
   const canView = useCan('hrms:view')
   const canManage = useCan('hrms:safety')
+  const canClear = useCan('hrms:clearance_manage')
   const toast = useToast()
 
   const [tab, setTab] = useState<SafetyTab>('permits')
@@ -335,6 +337,7 @@ export default function SafetyPage({
             { id: 'permits', label: 'Work permits', count: permits.length },
             { id: 'talks', label: 'Toolbox talks', count: talks.length },
             { id: 'incidents', label: 'Inspections & incidents', count: incidents.length },
+            { id: 'checklists', label: 'Zone checklists' },
           ]}
           active={tab}
           onChange={(id) => setTab(id as SafetyTab)}
@@ -358,7 +361,13 @@ export default function SafetyPage({
         </Card>
       )}
 
-      {loading ? (
+      {tab === 'checklists' ? (
+        <SafetyChecklistsPanel
+          canSubmit={canManage || canClear}
+          siteManager={false}
+          projectId={projectId}
+        />
+      ) : loading ? (
         <Card>
           <Text variant="body" tone="muted">
             Loading safety compliance…

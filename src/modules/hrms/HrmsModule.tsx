@@ -9,6 +9,7 @@ import ContractorsPage from './ContractorsPage'
 import DashboardPage from './DashboardPage'
 import DepartmentsPage from './DepartmentsPage'
 import EmployeesPage from './EmployeesPage'
+import { GatePassCheckPage } from './GatePassView'
 import HrmsHome from './HrmsHome'
 import LeavePage from './LeavePage'
 import LabourPage from './LabourPage'
@@ -56,6 +57,8 @@ export default function HrmsModule() {
       <Routes>
         {/* The page a site's QR code opens: no tabs, one button. */}
         <Route path="scan/:token" element={<ScanPage />} />
+        {/* The page a worker's gate pass QR code opens at the gate. */}
+        <Route path="gate-pass/:token" element={<GatePassCheckPage />} />
         {/* HRMS opens on its dashboard, as CRM does. */}
         <Route index element={<Navigate to={hrmsLandingFor(session)} replace />} />
         <Route path="site/*" element={<SitePortal projects={projects} />} />

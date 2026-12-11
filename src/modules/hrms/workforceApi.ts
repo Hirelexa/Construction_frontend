@@ -230,6 +230,9 @@ export const decideWorkerDocument = (workerId: string, documentId: string, appro
     method: 'POST',
     body: { approve },
   })
+/** HR deletes a document it rejected (and its file). Verified and pending documents stay. */
+export const deleteRejectedWorkerDocument = (workerId: string, documentId: string) =>
+  authedFetch<void>(`${WF}/workers/${workerId}/documents/${documentId}`, { method: 'DELETE' })
 export const uploadWorkerDocumentFile = (workerId: string, documentId: string, file: File) => {
   const form = new FormData()
   form.append('file', file)
@@ -240,10 +243,9 @@ export const uploadWorkerDocumentFile = (workerId: string, documentId: string, f
 }
 /** Fetch the document's file with the user's login and hand it to the browser to save. */
 export async function downloadWorkerDocumentFile(workerId: string, document: WorkerDocument) {
-  const blob = await authedFetch<Blob>(
-    `${WF}/workers/${workerId}/documents/${document.id}/file`,
-    { responseAs: 'blob' },
-  )
+  const blob = await authedFetch<Blob>(`${WF}/workers/${workerId}/documents/${document.id}/file`, {
+    responseAs: 'blob',
+  })
   const url = URL.createObjectURL(blob)
   const link = window.document.createElement('a')
   link.href = url

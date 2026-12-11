@@ -8,6 +8,7 @@ import MusterPreviewPage from './MusterPreviewPage'
 import SiteMonthlyMuster from './SiteMonthlyMuster'
 import SiteOvertime from './SiteOvertime'
 import SiteSetupPage from './SiteSetupPage'
+import { SiteChecklistsPage, SiteClearancePage } from './SiteSafetyPages'
 import SiteAttendancePage from '../../SiteAttendancePage'
 import WorkforcePage from '../../WorkforcePage'
 import LeavePage from '../../LeavePage'
@@ -25,6 +26,8 @@ const links = [
   { to: '/hrms/site/monthly', label: 'Monthly muster' },
   { to: '/hrms/site/overtime', label: 'Overtime' },
   { to: '/hrms/site/workforce', label: 'Workers & deployments' },
+  { to: '/hrms/site/clearance', label: 'Clearance & gate passes' },
+  { to: '/hrms/site/safety-checklists', label: 'Safety checklists' },
   { to: '/hrms/site/setup', label: 'Site setup' },
 ]
 
@@ -66,6 +69,8 @@ export default function SitePortal({ projects }: { projects: readonly ProjectDet
         <Route path="monthly" element={<SiteMonthlyMuster />} />
         <Route path="overtime" element={<SiteOvertime />} />
         <Route path="workforce" element={<WorkforcePage projects={projects} />} />
+        <Route path="clearance" element={<SiteClearancePage />} />
+        <Route path="safety-checklists" element={<SiteChecklistsPage />} />
         <Route path="setup" element={<SiteSetupPage />} />
         <Route path="*" element={<Navigate to="home" replace />} />
       </Routes>

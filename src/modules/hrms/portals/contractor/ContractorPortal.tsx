@@ -29,6 +29,9 @@ import {
   type ContractorWorker,
 } from './api'
 import ContractorDocumentsPage from './ContractorDocumentsPage'
+import MobileField from '../../MobileField'
+import { EMPTY_MOBILE, formatMobile, joinMobile, mobileError, type Mobile } from '../../mobile'
+import ContractorGatePassesPage from './ContractorGatePassesPage'
 import ContractorInvoicesPage from './ContractorInvoicesPage'
 import ContractorMustersPage from './ContractorMustersPage'
 import ContractorOverview from './ContractorOverview'
@@ -48,6 +51,7 @@ const links = [
   { to: 'disputes', label: 'Disputes' },
   { to: 'wages', label: 'Wage register' },
   { to: 'invoices', label: 'Invoices' },
+  { to: 'gate-passes', label: 'Gate passes & clearance' },
   { to: 'safety', label: 'Safety & contacts' },
 ]
 
@@ -82,7 +86,7 @@ const workerColumns: Column<ContractorWorker>[] = [
     header: 'Skill level',
     render: (worker) => skillLevelLabel(worker.skill_level),
   },
-  { id: 'mobile', header: 'Mobile', render: (worker) => worker.mobile ?? '—' },
+  { id: 'mobile', header: 'Mobile', render: (worker) => formatMobile(worker.mobile) },
   {
     id: 'status',
     header: 'Status',
@@ -139,6 +143,7 @@ export default function ContractorPortal() {
         <Route path="disputes" element={<ContractorDisputes />} />
         <Route path="wages" element={<ContractorWagePage />} />
         <Route path="invoices" element={<ContractorInvoicesPage />} />
+        <Route path="gate-passes" element={<ContractorGatePassesPage />} />
         <Route path="safety" element={<ContractorSafetyPage />} />
         <Route path="*" element={<Navigate to="home" replace />} />
       </Routes>
@@ -155,7 +160,7 @@ function ContractorWorkers() {
   const [tradeId, setTradeId] = useState('')
   const [customTradeName, setCustomTradeName] = useState('')
   const [skillLevel, setSkillLevel] = useState('skilled')
-  const [mobile, setMobile] = useState('')
+  const [mobile, setMobile] = useState<Mobile>(EMPTY_MOBILE)
   const profiles = useAsync('hrms:contractor:profiles', loadContractorProfiles)
   const trades = useAsync('hrms:contractor:trades', loadContractorTrades)
   const activeContractorId = contractorId || profiles.data?.[0]?.id || ''
@@ -181,10 +186,10 @@ function ContractorWorkers() {
         trade_id: isCustomTrade ? null : tradeId,
         custom_trade_name: isCustomTrade ? customTradeName.trim() : null,
         skill_level: skillLevel,
-        mobile: mobile || null,
+        mobile: joinMobile(mobile),
       })
       setFullName('')
-      setMobile('')
+      setMobile(EMPTY_MOBILE)
       setRevision((value) => value + 1)
       toast('Worker submitted for verification.')
     } catch (error) {
@@ -281,14 +286,7 @@ function ContractorWorkers() {
               ))}
             </select>
           </FormField>
-          <FormField label="Mobile">
-            <Input
-              value={mobile}
-              onChange={(event) => setMobile(event.target.value)}
-              placeholder="Enter 10-digit mobile number"
-              maxLength={20}
-            />
-          </FormField>
+          <MobileField value={mobile} onChange={setMobile} ariaLabel="Worker mobile" />
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 md:col-span-2">
             <Text variant="caption" tone="muted">
               New workers stay pending until verified by HR.
@@ -299,7 +297,8 @@ function ContractorWorkers() {
                 busy ||
                 !activeContractorId ||
                 !tradeId ||
-                (isCustomTrade && !customTradeName.trim())
+                (isCustomTrade && !customTradeName.trim()) ||
+                mobileError(mobile) !== undefined
               }
             >
               {busy ? 'Submitting…' : 'Register worker'}
