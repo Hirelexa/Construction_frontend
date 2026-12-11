@@ -211,8 +211,10 @@ export default function NotificationsPage() {
                         size="sm"
                         variant="primary"
                         onClick={() => {
-                          if (unread) void n.markRead(item.id)
-                          navigate(item.link!)
+                          void (async () => {
+                            if (unread && !(await n.markRead(item.id))) return
+                            navigate(item.link!)
+                          })()
                         }}
                       >
                         Open

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSession } from '@shared/auth/session'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
 import AttendancePage from './AttendancePage'
@@ -25,14 +25,16 @@ import TeamAccessPage from './TeamAccessPage'
 import TimesheetsPage from './TimesheetsPage'
 import SitePortal from './portals/site/SitePortal'
 import TradesPage from './TradesPage'
-import { hrmsLandingFor } from './portals/portalFor'
+import { hrmsLandingFor, restrictedPortalRedirect } from './portals/portalFor'
 import WorkforcePage from './WorkforcePage'
 
 /** HRMS routes, mounted at /hrms/* by the app. */
 export default function HrmsModule() {
   const session = useSession()
+  const { pathname } = useLocation()
   const [projects, setProjects] = useState<ProjectDetail[]>([])
   const [projectId, setProjectId] = useState('')
+  const portalRedirect = restrictedPortalRedirect(session, pathname)
 
   useEffect(() => {
     if (!session) return
@@ -46,6 +48,8 @@ export default function HrmsModule() {
       cancelled = true
     }
   }, [session])
+
+  if (portalRedirect) return <Navigate to={portalRedirect} replace />
 
   return (
     <div className="flex flex-col gap-4">

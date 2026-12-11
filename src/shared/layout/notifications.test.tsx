@@ -66,6 +66,21 @@ function Page({ projectId = 'p1' }: { projectId?: string }) {
   )
 }
 
+function PageWithBell() {
+  setProjects(PROJECTS)
+  setProject('p1')
+  return (
+    <MemoryRouter initialEntries={['/notifications']}>
+      <Notifications projectId="p1" />
+      <Routes>
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/crm/sales/leads" element={null} />
+      </Routes>
+      <Where />
+    </MemoryRouter>
+  )
+}
+
 /** The requests that concern notifications, as `METHOD /path`. */
 const sent = (calls: Call[]) =>
   calls
@@ -328,17 +343,39 @@ describe('the notification centre page', () => {
 })
 
 describe('reading and clearing on the page', () => {
-  it('marks a row read and goes to its link when Open is clicked', async () => {
-    const { calls } = mockApi({
-      [UNREAD]: { body: { unread_count: 2 } },
-      [LIST]: { body: page([note('n1', { link: '/crm/sales/leads' }), note('n2')]) },
+  it('updates the bell when the notification centre marks a row read', async () => {
+    mockApi({
+      [UNREAD]: { body: { unread_count: 1 } },
+      [LIST]: { body: page([note('n1')]) },
       '/notifications/n1/read': { body: note('n1', { read_at: minutesAgo(0) }) },
+    })
+    render(<PageWithBell />)
+    expect(await screen.findByRole('button', { name: 'Notifications, 1 unread' })).toBeVisible()
+    await screen.findByText('Title n1')
+
+    fireEvent.click(rowOf('Title n1').getByRole('button', { name: 'Mark read' }))
+
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeVisible()
+    expect(screen.getByRole('tab', { name: 'Unread (0)' })).toBeVisible()
+  })
+
+  it('waits for marking read before navigating from Open', async () => {
+    const read = deferred<void>()
+    const { calls } = mockApi({
+      [UNREAD]: { body: { unread_count: 1 } },
+      [LIST]: { body: page([note('n1', { link: '/crm/sales/leads' })]) },
+      '/notifications/n1/read': async () => {
+        await read.promise
+        return { body: note('n1', { read_at: minutesAgo(0) }) }
+      },
     })
     render(<Page />)
     await screen.findByText('Title n1')
     fireEvent.click(rowOf('Title n1').getByRole('button', { name: 'Open' }))
-    expect(screen.getByTestId('where')).toHaveTextContent('/crm/sales/leads')
     await vi.waitFor(() => expect(sent(calls)).toContain('POST /notifications/n1/read'))
+    expect(screen.getByTestId('where')).toHaveTextContent('/notifications')
+    read.resolve()
+    expect(await screen.findByTestId('where')).toHaveTextContent('/crm/sales/leads')
   })
 
   it('marks a row without a link read and stays on /notifications', async () => {

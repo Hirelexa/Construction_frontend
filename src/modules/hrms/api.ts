@@ -373,6 +373,13 @@ export const addManualAttendance = (body: {
   check_out_at?: string
   reason: string
 }) => send<AttendanceRecord>('POST', '/attendance/manual', body)
+export const addManualAttendanceBulk = (body: {
+  employee_ids: string[]
+  work_site_id?: string
+  check_in_at: string
+  check_out_at?: string
+  reason: string
+}) => send<AttendanceRecord[]>('POST', '/attendance/manual/bulk', body)
 export const loadRecords = (day: string, employeeId = '') =>
   get<{ items: AttendanceRecord[]; total: number }>('/attendance/records', {
     from: day,

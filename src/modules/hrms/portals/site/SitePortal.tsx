@@ -10,10 +10,12 @@ import SiteOvertime from './SiteOvertime'
 import SiteSetupPage from './SiteSetupPage'
 import SiteAttendancePage from '../../SiteAttendancePage'
 import WorkforcePage from '../../WorkforcePage'
+import LeavePage from '../../LeavePage'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 
 const links = [
   { to: '/hrms/site/home', label: 'Home' },
+  { to: '/hrms/site/leave', label: 'Leave' },
   { to: '/hrms/site/attendance', label: 'Daily attendance' },
   { to: '/hrms/site/bulk-attendance', label: 'Bulk attendance' },
   { to: '/hrms/site/corrections', label: 'Corrections & history' },
@@ -54,6 +56,7 @@ export default function SitePortal({ projects }: { projects: readonly ProjectDet
       <Routes>
         <Route index element={<Navigate to="home" replace />} />
         <Route path="home" element={<SiteHome />} />
+        <Route path="leave" element={<LeavePage />} />
         <Route path="attendance" element={<DailyAttendancePage />} />
         <Route path="bulk-attendance" element={<BulkAttendancePage />} />
         <Route path="corrections" element={<CorrectionHistoryPage />} />

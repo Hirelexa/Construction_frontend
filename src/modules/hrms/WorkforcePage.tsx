@@ -64,6 +64,14 @@ import {
 type Tab = 'workers' | 'orders' | 'allocations' | 'replacements'
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
+const CUSTOM_TRADE = '__custom_trade__'
+const SKILL_LEVELS: SelectOption[] = [
+  { value: 'skilled', label: 'Skilled' },
+  { value: 'semi-skilled', label: 'Semi-skilled' },
+  { value: 'unskilled', label: 'Unskilled' },
+]
+const skillLevelLabel = (value: string | null) =>
+  SKILL_LEVELS.find((option) => option.value === value)?.label ?? value ?? '—'
 
 const WORKER_TONE: Record<WorkerStatus, BadgeTone> = {
   pending_verification: 'warning',
@@ -165,9 +173,12 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const [wName, setWName] = useState('')
   const [wContractor, setWContractor] = useState('')
   const [wTrade, setWTrade] = useState('')
+  const [wCustomTrade, setWCustomTrade] = useState('')
+  const [wSkill, setWSkill] = useState('skilled')
   const [wMobile, setWMobile] = useState('')
   const [wIdType, setWIdType] = useState('aadhaar')
   const [wIdNumber, setWIdNumber] = useState('')
+  const isCustomWorkerTrade = wTrade === CUSTOM_TRADE
 
   // Status change (HR): block, deactivate, reactivate, demobilise
   const [changing, setChanging] = useState<{ worker: Worker; action: WorkerAction } | null>(null)
@@ -177,6 +188,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const [editWorker, setEditWorker] = useState<Worker | null>(null)
   const [eName, setEName] = useState('')
   const [eTrade, setETrade] = useState('')
+  const [eCustomTrade, setECustomTrade] = useState('')
   const [eMobile, setEMobile] = useState('')
   const [eSkill, setESkill] = useState('')
 
@@ -238,7 +250,27 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const workerColumns: Column<Worker>[] = [
     { id: 'code', header: 'Code', width: 110, render: (w) => w.worker_code },
     { id: 'name', header: 'Worker', render: (w) => w.full_name },
-    { id: 'trade', header: 'Trade', render: (w) => tradeName.get(w.trade_id) ?? '—' },
+    {
+      id: 'trade',
+      header: 'Trade',
+      render: (w) =>
+        w.custom_trade_name ? (
+          <div>
+            <span className="inline-flex items-center gap-2">
+              <span>{w.custom_trade_name}</span>
+              <Badge tone="info">Custom</Badge>
+            </span>
+            {w.status === 'pending_verification' && (
+              <span className="block text-caption text-foreground-muted">
+                HR review required
+              </span>
+            )}
+          </div>
+        ) : (
+          tradeName.get(w.trade_id ?? '') ?? '—'
+        ),
+    },
+    { id: 'skill', header: 'Skill level', render: (w) => skillLevelLabel(w.skill_level) },
     {
       id: 'contractor',
       header: 'Contractor',
@@ -289,7 +321,8 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
               onClick={() => {
                 setProblem(null)
                 setEName(w.full_name)
-                setETrade(w.trade_id)
+                setETrade(w.custom_trade_name ? CUSTOM_TRADE : (w.trade_id ?? ''))
+                setECustomTrade(w.custom_trade_name ?? '')
                 setEMobile(w.mobile ?? '')
                 setESkill(w.skill_level ?? '')
                 setEditWorker(w)
@@ -321,7 +354,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
                 disabled={busy}
                 onClick={() => void run(() => verifyWorker(w.id), 'Worker verified')}
               >
-                Verify
+                {w.custom_trade_name ? 'Approve & add trade' : 'Verify'}
               </Button>
               <Button
                 size="sm"
@@ -658,14 +691,22 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
             <Button onClick={() => setWorkerOpen(false)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={busy || !wName.trim() || !wContractor || !wTrade}
+              disabled={
+                busy ||
+                !wName.trim() ||
+                !wContractor ||
+                !wTrade ||
+                (isCustomWorkerTrade && !wCustomTrade.trim())
+              }
               onClick={() =>
                 void run(
                   () =>
                     createWorker({
                       contractor_id: wContractor,
                       full_name: wName.trim(),
-                      trade_id: wTrade,
+                      trade_id: isCustomWorkerTrade ? null : wTrade,
+                      custom_trade_name: isCustomWorkerTrade ? wCustomTrade.trim() : null,
+                      skill_level: wSkill,
                       mobile: wMobile.trim() || null,
                       id_type: wIdNumber.trim() ? wIdType : null,
                       id_number: wIdNumber.trim() || null,
@@ -674,6 +715,9 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
                   () => {
                     setWorkerOpen(false)
                     setWName('')
+                    setWTrade('')
+                    setWCustomTrade('')
+                    setWSkill('skilled')
                     setWMobile('')
                     setWIdNumber('')
                   },
@@ -706,8 +750,38 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
             <OptionField
               aria-label="Worker trade"
               value={wTrade}
-              onChange={(e) => setWTrade(e.target.value)}
-              options={tradeRows.map((t) => ({ value: t.id, label: t.name }))}
+              onChange={(e) => {
+                setWTrade(e.target.value)
+                setWCustomTrade('')
+              }}
+              options={[
+                ...tradeRows.map((t) => ({ value: t.id, label: t.name })),
+                { value: CUSTOM_TRADE, label: 'Custom' },
+              ]}
+              placeholder="Select a trade"
+            />
+          </FormField>
+          {isCustomWorkerTrade && (
+            <div className="flex flex-col gap-[6px]">
+              <FormField label="Custom trade" required>
+                <Input
+                  aria-label="Worker custom trade"
+                  value={wCustomTrade}
+                  onChange={(e) => setWCustomTrade(e.target.value)}
+                  maxLength={100}
+                />
+              </FormField>
+              <p className="text-caption text-foreground-muted">
+                This trade will be added when the worker is verified.
+              </p>
+            </div>
+          )}
+          <FormField label="Skill level" required>
+            <OptionField
+              aria-label="Worker skill level"
+              value={wSkill}
+              onChange={(e) => setWSkill(e.target.value)}
+              options={SKILL_LEVELS}
             />
           </FormField>
           <FormField label="Mobile">
@@ -1071,13 +1145,20 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
             <Button onClick={() => setEditWorker(null)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={busy || !eName.trim() || !eTrade}
+              disabled={
+                busy ||
+                !eName.trim() ||
+                !eTrade ||
+                (eTrade === CUSTOM_TRADE && !eCustomTrade.trim())
+              }
               onClick={() =>
                 void run(
                   () =>
                     updateWorker(editWorker?.id ?? '', {
                       full_name: eName.trim(),
-                      trade_id: eTrade,
+                      ...(eTrade === CUSTOM_TRADE
+                        ? { trade_id: null, custom_trade_name: eCustomTrade.trim() }
+                        : { trade_id: eTrade, custom_trade_name: null }),
                       mobile: eMobile.trim() || null,
                       skill_level: eSkill.trim() || null,
                     }),
@@ -1105,9 +1186,22 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
               aria-label="Edit worker trade"
               value={eTrade}
               onChange={(e) => setETrade(e.target.value)}
-              options={tradeRows.map((t) => ({ value: t.id, label: t.name }))}
+              options={[
+                ...tradeRows.map((t) => ({ value: t.id, label: t.name })),
+                { value: CUSTOM_TRADE, label: 'Custom' },
+              ]}
             />
           </FormField>
+          {eTrade === CUSTOM_TRADE && (
+            <FormField label="Custom trade" required>
+              <Input
+                aria-label="Edit custom trade"
+                value={eCustomTrade}
+                onChange={(e) => setECustomTrade(e.target.value)}
+                maxLength={100}
+              />
+            </FormField>
+          )}
           <FormField label="Mobile">
             <Input
               aria-label="Edit worker mobile"
@@ -1279,31 +1373,31 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
                       />
                       {canVerify && d.verification_status === 'pending' && (
                         <>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          disabled={busy}
-                          onClick={() =>
-                            void run(
-                              () => decideWorkerDocument(d.worker_id, d.id, true),
-                              'Document verified',
-                            )
-                          }
-                        >
-                          Verify
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            void run(
-                              () => decideWorkerDocument(d.worker_id, d.id, false),
-                              'Document rejected',
-                            )
-                          }
-                        >
-                          Reject
-                        </Button>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={busy}
+                            onClick={() =>
+                              void run(
+                                () => decideWorkerDocument(d.worker_id, d.id, true),
+                                'Document verified',
+                              )
+                            }
+                          >
+                            Verify
+                          </Button>
+                          <Button
+                            size="sm"
+                            disabled={busy}
+                            onClick={() =>
+                              void run(
+                                () => decideWorkerDocument(d.worker_id, d.id, false),
+                                'Document rejected',
+                              )
+                            }
+                          >
+                            Reject
+                          </Button>
                         </>
                       )}
                     </div>
