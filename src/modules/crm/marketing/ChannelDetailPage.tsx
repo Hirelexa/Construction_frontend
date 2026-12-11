@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Download, Image as ImageIcon, Plus } from 'lucide-react'
+import { ArrowLeft, Download, Image as ImageIcon } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'

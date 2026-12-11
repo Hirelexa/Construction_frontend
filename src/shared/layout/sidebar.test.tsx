@@ -92,8 +92,8 @@ describe('main navigation in the top bar', () => {
   it('hides Partners from a role without partners:view', () => {
     signInWith(['dashboard:view'])
     renderApp('/dashboard')
-    expect(within(nav()).queryByRole('link', { name: 'Partners' })).not.toBeInTheDocument()
-    expect(within(nav()).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+    expect(within(nav()).queryByRole('link', { name: 'Channel Partners' })).not.toBeInTheDocument()
+    expect(within(nav()).getByRole('link', { name: 'Dashboards' })).toHaveAttribute(
       'aria-current',
       'page',
     )
@@ -120,12 +120,12 @@ describe('main navigation in the top bar', () => {
   })
 
   it('keeps every page name for screen readers and as a tooltip, but shows only the open one on a laptop', () => {
-    signInWith(['dashboard:view', 'partners:view'])
+    signInWith(['dashboard:view', 'sales:view', 'finance:view', 'partners:view'])
     renderApp('/sales/leads')
     const open = within(nav()).getByRole('link', { name: 'Sales' })
     expect(open.querySelector('span')?.className ?? '').not.toContain('sr-only')
-    const other = within(nav()).getByRole('link', { name: 'Finance' })
-    expect(other).toHaveAttribute('title', 'Finance')
+    const other = within(nav()).getByRole('link', { name: 'Finance & Collections' })
+    expect(other).toHaveAttribute('title', 'Finance & Collections')
     // Visually tucked away between laptop widths, still read out and still in the link's text.
     expect(other.querySelector('span')?.className).toContain('sr-only')
     expect(other).toHaveTextContent('Finance')

@@ -32,7 +32,9 @@ type CalcResult = {
 
 export default function PriceConfigurationPage({ projectId }: { projectId: string }) {
   const toast = useToast()
-  const canPrice = useCan('inventory:pricing') || useCan('inventory:manage')
+  const canPricing = useCan('inventory:pricing')
+  const canManageInv = useCan('inventory:manage')
+  const canPrice = canPricing || canManageInv
   const [rev, setRev] = useState(0)
   const [baseRate, setBaseRate] = useState('6500')
   const [gstPercent, setGstPercent] = useState('5')

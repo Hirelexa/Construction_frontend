@@ -22,7 +22,7 @@ export default function AssetPickerDrawer({
   const [q, setQ] = useState('')
   const assets = useAsync(
     open ? `asset-picker:${projectId}` : 'asset-picker:closed',
-    () => (open ? loadAssets(projectId, undefined, 50, 0) : Promise.resolve({ items: [], total: 0 })),
+    () => (open ? loadAssets(projectId, 0, 50) : Promise.resolve({ items: [], total: 0 })),
   )
   const items = (assets.data?.items ?? []).filter((a) =>
     q.trim() ? a.fileName.toLowerCase().includes(q.trim().toLowerCase()) : true,

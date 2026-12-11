@@ -10,33 +10,48 @@ import {
   SearchField,
   Segmented,
 } from '@shared/components'
+import { authedFetch } from '@shared/auth/authedFetch'
 import { useCan } from '@shared/auth/useCan'
 import { useAsync } from '@shared/api/useAsync'
-import { loadLeadsPageApi } from '../sales/leadsApi'
-import { useLiveProjectId } from '../sales/liveLeads'
 import { fmtDay } from '@shared/utils/format'
+import { liveProjectId } from '../sales/liveLeads'
+
+type PreSalesLeadRow = {
+  id: string
+  lead_number: string
+  first_name: string
+  last_name: string
+  phone: string | null
+  source_name: string | null
+  owner_name: string | null
+  status: string
+  next_follow_up_at: string | null
+}
 
 type PreSalesTab = 'all' | 'new' | 'qualified' | 'followup'
 
 export default function PreSalesModule() {
-  const projectId = useLiveProjectId()
-  const canEdit = useCan('presales:edit') || useCan('sales:edit')
+  const projectId = liveProjectId()
+  const canPresalesEdit = useCan('presales:edit')
+  const canSalesEdit = useCan('sales:edit')
+  const canEdit = canPresalesEdit || canSalesEdit
   const [tab, setTab] = useState<PreSalesTab>('all')
   const [q, setQ] = useState('')
 
   const statusFilter =
     tab === 'new' ? 'Not Contacted' : tab === 'qualified' ? 'Qualified' : undefined
 
-  const leads = useAsync(
+  const leads = useAsync<{ items: PreSalesLeadRow[]; total: number }>(
     `presales:${projectId ?? 'none'}:${tab}:${q}`,
-    () =>
-      projectId
-        ? loadLeadsPageApi(projectId, {
-            limit: 50,
-            q: q.trim() || undefined,
-            status: statusFilter,
-          })
-        : Promise.resolve({ items: [], total: 0, next_cursor: null }),
+    () => {
+      if (!projectId) return Promise.resolve({ items: [], total: 0 })
+      const params = new URLSearchParams({ limit: '50' })
+      if (q.trim()) params.set('q', q.trim())
+      if (statusFilter) params.set('status', statusFilter)
+      return authedFetch<{ items: PreSalesLeadRow[]; total: number }>(
+        `/projects/${projectId}/leads?${params.toString()}`,
+      )
+    },
   )
 
   const rows = leads.data?.items ?? []
@@ -101,41 +116,44 @@ export default function PreSalesModule() {
           />
         ) : (
           <div className="divide-y divide-line">
-            {rows.map((lead) => (
-              <div
-                key={lead.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Link
-                      to={`/crm/sales/leads/${lead.id}`}
-                      className="text-subheading text-foreground-ink hover:text-brand hover:underline"
-                    >
-                      {lead.name}
-                    </Link>
-                    <Badge tone={lead.status === 'Qualified' ? 'success' : 'neutral'}>
-                      {lead.status}
-                    </Badge>
+            {rows.map((lead) => {
+              const name = [lead.first_name, lead.last_name].filter(Boolean).join(' ') || lead.lead_number
+              return (
+                <div
+                  key={lead.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/crm/sales/leads/${lead.id}`}
+                        className="text-subheading text-foreground-ink hover:text-brand hover:underline"
+                      >
+                        {name}
+                      </Link>
+                      <Badge tone={lead.status === 'Qualified' ? 'success' : 'neutral'}>
+                        {lead.status}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 text-caption text-foreground-muted">
+                      {[lead.phone, lead.source_name, lead.owner_name ?? 'Unassigned']
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
                   </div>
-                  <p className="mt-0.5 text-caption text-foreground-muted">
-                    {[lead.phone, lead.source_name, lead.owner_name ?? 'Unassigned']
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    {lead.next_follow_up_at && (
+                      <span className="text-caption text-foreground-muted">
+                        Follow-up: {fmtDay(lead.next_follow_up_at)}
+                      </span>
+                    )}
+                    <Link to={`/crm/sales/leads/${lead.id}`}>
+                      <Button size="sm">Open &amp; Qualify</Button>
+                    </Link>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  {lead.next_follow_up_at && (
-                    <span className="text-caption text-foreground-muted">
-                      Follow-up: {fmtDay(lead.next_follow_up_at)}
-                    </span>
-                  )}
-                  <Link to={`/crm/sales/leads/${lead.id}`}>
-                    <Button size="sm">Open &amp; Qualify</Button>
-                  </Link>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </Card>

@@ -6,7 +6,7 @@ import { authedFetch } from '@shared/auth/authedFetch'
 import { useCan } from '@shared/auth/useCan'
 import { useAsync } from '@shared/api/useAsync'
 import { Badge, Button, Card, FormField, Input, Modal, useToast } from '@shared/components'
-import { useLiveProjectId } from '../liveLeads'
+import { liveProjectId } from '../liveLeads'
 import type { Lead } from '../types'
 import { ScoreReasons } from './ScoreBreakdown'
 import { useLeadScore } from './useLeadScore'
@@ -29,7 +29,7 @@ type TempState = {
 /** The lead's score, why it is what it is, and how scores are worked out. */
 export default function ScoringTab({ lead }: { lead: Lead }) {
   const toast = useToast()
-  const projectId = useLiveProjectId()
+  const projectId = liveProjectId()
   const state = useLeadScore(lead)
   const canSeeScoring = useCan('marketing:view')
   const canEdit = useCan('sales:edit')
