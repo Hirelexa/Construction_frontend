@@ -47,6 +47,10 @@ export const HrmsModule = page(() => import('@modules/hrms'), 'HrmsModule')
 export const LinkRedirectPage = page(() => import('@modules/links'), 'LinkRedirectPage')
 export const UnsubscribePage = page(() => import('@modules/unsubscribe'), 'UnsubscribePage')
 export const CaptureFormPage = page(() => import('@modules/capture'), 'CaptureFormPage')
+export const PreSalesModule = page(() => import('@modules/crm/presales'), 'default')
+export const MilestonesModule = page(() => import('@modules/crm/milestones'), 'default')
+export const CommHubModule = page(() => import('@modules/crm/commhub'), 'default')
+export const ReportsModule = page(() => import('@modules/crm/reports'), 'default')
 
 const ALL: readonly Page[] = [
   AdminModule,
@@ -74,6 +78,10 @@ const ALL: readonly Page[] = [
   LinkRedirectPage,
   UnsubscribePage,
   CaptureFormPage,
+  PreSalesModule,
+  MilestonesModule,
+  CommHubModule,
+  ReportsModule,
 ]
 
 /** Fetch every page's code now. The tests use it so pages render at once, as before splitting. */
@@ -100,6 +108,10 @@ const BY_SECTION: Record<string, Page> = {
   overview: OverviewPage,
   notifications: NotificationsPage,
   partners: PartnersModule,
+  presales: PreSalesModule,
+  milestones: MilestonesModule,
+  commhub: CommHubModule,
+  reports: ReportsModule,
   hrms: HrmsModule,
   l: LinkRedirectPage,
   unsubscribe: UnsubscribePage,

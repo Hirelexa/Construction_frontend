@@ -16,6 +16,7 @@ import {
   CampaignModule,
   CaptureFormPage,
   ChannelDetailPage,
+  CommHubModule,
   DashboardPage,
   FinanceModule,
   ForgotPasswordPage,
@@ -23,12 +24,15 @@ import {
   InventoryModule,
   LinkRedirectPage,
   MarketingPage,
+  MilestonesModule,
   ModuleConfigPage,
   NotificationsPage,
   OverviewPage,
   OwnersModule,
   PartnersModule,
+  PreSalesModule,
   ProfilePage,
+  ReportsModule,
   RequestAccessPage,
   ResetPasswordPage,
   SalesModule,
@@ -50,13 +54,6 @@ function NotFoundPage() {
 function RedirectToCrm() {
   const { pathname, search, hash } = useLocation()
   return <Navigate to={`/crm${pathname}${search}${hash}`} replace />
-}
-
-/** Partners moved into Marketing: old `/crm/partners/...` links open the same page there. */
-function RedirectPartnersToMarketing() {
-  const { pathname, search, hash } = useLocation()
-  const rest = pathname.replace(/^\/crm\/partners/, '')
-  return <Navigate to={`/crm/marketing/partners${rest}${search}${hash}`} replace />
 }
 
 /** Keep project-scoped CRM pages in setup without blocking the organization control center. */
@@ -114,19 +111,30 @@ function ProjectApp() {
               <Route path="/crm/inventory/*" element={<InventoryModule />} />
               <Route path="/crm/finance/*" element={<FinanceModule />} />
               <Route path="/crm/owners/*" element={<OwnersModule />} />
-              {/* Channel partners sit in Marketing; they belong to the organization, not the project. */}
-              <Route path="/crm/marketing/partners/*" element={<PartnersModule />} />
-              <Route path="/crm/partners/*" element={<RedirectPartnersToMarketing />} />
+              {/* Channel partners promoted to top-level /crm/partners/* with legacy redirect. */}
+              <Route path="/crm/partners/*" element={<PartnersModule />} />
+              <Route
+                path="/crm/marketing/partners/*"
+                element={<Navigate to="/crm/partners" replace />}
+              />
+              <Route path="/crm/presales/*" element={<PreSalesModule />} />
+              <Route path="/crm/milestones/*" element={<MilestonesModule />} />
+              <Route path="/crm/commhub/*" element={<CommHubModule />} />
+              <Route path="/crm/reports/*" element={<ReportsModule />} />
               <Route path="/crm/sales/*" element={<SalesModule />} />
             </Route>
             <Route path="/dashboard" element={<RedirectToCrm />} />
             <Route path="/marketing/*" element={<RedirectToCrm />} />
             <Route path="/campaign/*" element={<RedirectToCrm />} />
+            <Route path="/presales/*" element={<RedirectToCrm />} />
             <Route path="/bookings/*" element={<RedirectToCrm />} />
             <Route path="/inventory/*" element={<RedirectToCrm />} />
+            <Route path="/milestones/*" element={<RedirectToCrm />} />
             <Route path="/finance/*" element={<RedirectToCrm />} />
             <Route path="/owners/*" element={<RedirectToCrm />} />
             <Route path="/partners/*" element={<RedirectToCrm />} />
+            <Route path="/commhub/*" element={<RedirectToCrm />} />
+            <Route path="/reports/*" element={<RedirectToCrm />} />
             <Route path="/sales/*" element={<RedirectToCrm />} />
             {/* The platform-level control center is outside CRM navigation. */}
             <Route path="/profile" element={<ProfilePage />} />
