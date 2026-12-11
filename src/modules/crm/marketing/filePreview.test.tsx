@@ -175,6 +175,6 @@ describe('marketing assets library', () => {
       'src',
       'blob:fake/image/png',
     )
-    expect(document.querySelector('input[type="file"]')).toBeNull()
+    expect(document.querySelector('input[type="file"]')).toBeInTheDocument()
   })
 })

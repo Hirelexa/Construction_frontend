@@ -362,16 +362,16 @@ describe('Sales lead actions are kept on the server', () => {
     expect(text).not.toContain('Cedar')
   })
 
-  it('says plainly that email, cost sheets and documents cannot be saved yet', async () => {
+  it('renders wired documents and emails tabs cleanly', async () => {
     const { routes } = server()
     mockApi(routes)
     renderLead()
     await openTab(/^Documents/)
     await screen.findAllByRole('button', { name: /Add documents/ })
     for (const button of screen.getAllByRole('button', { name: /Add documents/ }))
-      expect(button).toBeDisabled()
+      expect(button).toBeEnabled()
     await openTab(/^Emails/)
-    expect(await screen.findByText(/not connected yet/)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Compose|Send email|Add email/i })).toBeInTheDocument()
   })
 })
 

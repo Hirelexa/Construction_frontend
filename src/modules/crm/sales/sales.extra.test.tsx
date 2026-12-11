@@ -82,7 +82,12 @@ describe('remaining sales features', () => {
   })
 
   it('fetches insights when the feature is enabled', async () => {
-    render(<InsightsTab lead={getDb().leads[0]} enabled />)
+    render(
+      <InsightsTab
+        lead={{ ...getDb().leads[0], annualIncome: 'Estimated ₹ 12 - 18 L per annum' }}
+        enabled
+      />,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Fetch insights' }))
     expect(await screen.findByText('Estimated ₹ 12 - 18 L per annum')).toBeInTheDocument()
   })

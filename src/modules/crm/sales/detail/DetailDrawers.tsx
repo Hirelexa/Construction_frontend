@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import {
+  Badge,
   Button,
   Drawer,
   FormField,
@@ -14,10 +15,26 @@ import {
 import { errorMessage } from '@shared/api/client'
 import { useProject } from '@shared/project/project'
 import { CURRENT_USER_ID } from '../constants'
+import { fmtDateTime, fmtRupees } from '../format'
+import {
+  draftLeadMessageApi,
+  isServerId,
+  loadBotConversationsApi,
+  type BotConversationItem,
+} from '../leadsApi'
+import { isLive, liveProjectId } from '../liveLeads'
+import { loadOpenUnitsApi, type OpenUnitOption } from '../salesApi'
 import { useSourceOptions, withCurrent } from '../useSourceOptions'
 import { isPartnerSource } from '../partnerSource'
 import PartnerSelect, { type PickedPartner } from '../components/PartnerSelect'
-import { keptOnServer, saveNote, saveSiteVisit, saveTask } from '../services/liveEntityService'
+import {
+  keptOnServer,
+  saveCostSheet,
+  saveEmail,
+  saveNote,
+  saveSiteVisit,
+  saveTask,
+} from '../services/liveEntityService'
 import { updateLead } from '../services/leadService'
 import { useDb } from '../store'
 import type { Lead } from '../types'
@@ -194,28 +211,132 @@ export function SiteVisitDrawer({ entityId, onClose }: Base) {
   )
 }
 
-export function EmailDrawer({ onClose }: Base) {
+export function EmailDrawer({ entityId, onClose }: Base) {
+  const [subject, setSubject] = useState('')
+  const [body, setBody] = useState('')
+  const { busy, run } = useSave(onClose)
   return (
     <Drawer
       open
       title="Send email"
       onClose={onClose}
-      footer={<Button onClick={onClose}>Close</Button>}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!subject.trim() || !body.trim() || busy}
+            onClick={() =>
+              void run(() => saveEmail(entityId, subject.trim(), body.trim()), 'Email sent')
+            }
+          >
+            Send
+          </Button>
+        </>
+      }
     >
-      <NotAvailable what="Sending email to a lead from here" />
+      <div className="flex flex-col gap-3">
+        <FormField label="Subject" required>
+          <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
+        </FormField>
+        <FormField label="Message" required>
+          <Textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            className="min-h-[160px]"
+          />
+        </FormField>
+      </div>
     </Drawer>
   )
 }
 
-export function CostSheetDrawer({ onClose }: Base) {
+export function CostSheetDrawer({ entityId, onClose }: Base) {
+  const projectId = isLive() && isServerId(entityId) ? liveProjectId() : null
+  const [units, setUnits] = useState<OpenUnitOption[]>([])
+  const [unitId, setUnitId] = useState('')
+  const [discount, setDiscount] = useState('0')
+  const [loadingUnits, setLoadingUnits] = useState(Boolean(projectId))
+  const { busy, run } = useSave(onClose)
+
+  useEffect(() => {
+    if (!projectId) return
+    let active = true
+    void loadOpenUnitsApi(projectId)
+      .then((rows) => {
+        if (!active) return
+        setUnits(rows)
+        if (rows[0]) setUnitId(rows[0].id)
+      })
+      .finally(() => {
+        if (active) setLoadingUnits(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [projectId])
+
   return (
     <Drawer
       open
       title="Cost sheet generator"
       onClose={onClose}
-      footer={<Button onClick={onClose}>Close</Button>}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!unitId || busy}
+            onClick={() =>
+              void run(
+                () => saveCostSheet(entityId, unitId, discount.trim() || '0'),
+                'Cost sheet created',
+              )
+            }
+          >
+            Generate
+          </Button>
+        </>
+      }
     >
-      <NotAvailable what="Generating a cost sheet for a lead" />
+      {!projectId ? (
+        <NotAvailable what="Generating a cost sheet without a backend project" />
+      ) : loadingUnits ? (
+        <p className="text-body text-foreground-muted">Loading open units…</p>
+      ) : units.length === 0 ? (
+        <p className="text-body text-foreground-muted">
+          No open units available in this project to quote.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <FormField label="Unit" required>
+            <select
+              aria-label="Unit"
+              value={unitId}
+              onChange={(e) => setUnitId(e.target.value)}
+              className="h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input outline-none focus:border-brand"
+            >
+              {units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.number} ({fmtRupees(Number(u.price))})
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label="Discount amount (₹)">
+            <Input
+              type="number"
+              min="0"
+              value={discount}
+              onChange={(e) => setDiscount(e.target.value)}
+            />
+          </FormField>
+        </div>
+      )}
     </Drawer>
   )
 }
@@ -364,11 +485,37 @@ export function DeleteModal({
 /** TODO(design): not in reference — simple template-based message generator. */
 export function AiPanel({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   const project = useProject().name
-  const [channel, setChannel] = useState('WhatsApp')
-  const msg =
+  const [channel, setChannel] = useState<'WhatsApp' | 'Email'>('WhatsApp')
+  const [draft, setDraft] = useState<{ key: string; text: string } | null>(null)
+  const projectId = isLive() && isServerId(lead.id) ? liveProjectId() : null
+  const requestKey = `${projectId ?? ''}:${lead.id}:${channel}`
+  const fallback =
     channel === 'WhatsApp'
       ? `Hi ${lead.firstName}, thanks for your interest in ${project}. Would you like to schedule a site visit this week?`
       : `Subject: Your enquiry about ${project}\n\nDear ${lead.firstName},\n\nThank you for your interest in ${project}. We would be glad to arrange a site visit at your convenience.\n\nRegards,\nSales team`
+
+  useEffect(() => {
+    if (!projectId) return
+    let active = true
+    void draftLeadMessageApi(projectId, lead.id, channel === 'WhatsApp' ? 'whatsapp' : 'email')
+      .then((res) => {
+        if (!active) return
+        setDraft({
+          key: requestKey,
+          text: res.subject ? `Subject: ${res.subject}\n\n${res.body}` : res.body,
+        })
+      })
+      .catch(() => {
+        if (active) setDraft({ key: requestKey, text: fallback })
+      })
+    return () => {
+      active = false
+    }
+  }, [channel, fallback, lead.id, projectId, requestKey])
+
+  const loading = Boolean(projectId) && draft?.key !== requestKey
+  const msg = projectId ? (draft?.key === requestKey ? draft.text : '') : fallback
+
   return (
     <Drawer open title="AI Message & Email Generator" onClose={onClose}>
       <div className="flex flex-col gap-3">
@@ -376,20 +523,63 @@ export function AiPanel({ lead, onClose }: { lead: Lead; onClose: () => void }) 
           aria-label="Channel"
           options={['WhatsApp', 'Email']}
           value={channel}
-          onChange={(e) => setChannel(e.target.value)}
+          onChange={(e) => setChannel(e.target.value as 'WhatsApp' | 'Email')}
         />
-        <Textarea aria-label="Generated message" readOnly value={msg} className="min-h-[180px]" />
+        <Textarea
+          aria-label="Generated message"
+          readOnly
+          value={loading ? 'Generating draft…' : msg}
+          className="min-h-[180px]"
+        />
       </div>
     </Drawer>
   )
 }
 
 export function BotConversation({ lead, onClose }: { lead: Lead; onClose: () => void }) {
+  const projectId = isLive() && isServerId(lead.id) ? liveProjectId() : null
+  const [items, setItems] = useState<BotConversationItem[]>([])
+  const [loading, setLoading] = useState(Boolean(projectId))
+
+  useEffect(() => {
+    if (!projectId) return
+    let active = true
+    void loadBotConversationsApi(projectId, lead.id)
+      .then((rows) => {
+        if (active) setItems(rows)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [lead.id, projectId])
+
   return (
-    <Drawer open title="Chatbot conversation" subtitle={lead.firstName} onClose={onClose}>
-      <p className="text-body text-foreground-muted">
-        No chatbot conversation found for this lead.
-      </p>
+    <Drawer open title="Chatbot & outreach history" subtitle={lead.firstName} onClose={onClose}>
+      {loading ? (
+        <p className="text-body text-foreground-muted">Loading conversations…</p>
+      ) : items.length === 0 ? (
+        <p className="text-body text-foreground-muted">
+          No chatbot or outreach conversation found for this lead.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {items.map((item) => (
+            <li key={item.id} className="rounded-card border border-line p-3 text-body">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <Badge tone="neutral">{item.channel}</Badge>
+                <span className="text-caption text-foreground-muted">
+                  {item.status} · {fmtDateTime(item.created_at)}
+                </span>
+              </div>
+              {item.subject && <p className="font-semibold">{item.subject}</p>}
+              {item.body && <p className="mt-1 whitespace-pre-line">{item.body}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
     </Drawer>
   )
 }

@@ -10,13 +10,18 @@ import {
   addActivityApi,
   createSiteVisitApi,
   completeFollowUpApi,
+  deleteLeadDocumentApi,
+  listLeadDocumentsApi,
+  sendLeadEmailApi,
   taskText,
   isServerId,
   loadLeadTimeline,
   loadSiteVisits,
   serverUser,
   setSiteVisitOutcomeApi,
+  uploadLeadDocumentApi,
 } from '../leadsApi'
+import { createCostSheetApi, loadLeadCostSheetsApi } from '../salesApi'
 import { isLive, liveProjectId, pushPatch } from '../liveLeads'
 import { getDb, mutate } from '../store'
 import type { SiteVisit, SiteVisitStatus } from '../types'
@@ -38,9 +43,11 @@ const serverProject = (leadId: string): string | null =>
 export async function hydrateLead(leadId: string): Promise<void> {
   const projectId = serverProject(leadId)
   if (!projectId) return
-  const [timeline, visits] = await Promise.all([
+  const [timeline, visits, costSheets, documents] = await Promise.all([
     loadLeadTimeline(projectId, leadId),
     loadSiteVisits(projectId, leadId).catch(() => null), // a role without site visits still sees the rest
+    loadLeadCostSheetsApi(projectId, leadId).catch(() => null),
+    listLeadDocumentsApi(projectId, leadId).catch(() => null),
   ])
   mutate((db) => {
     const others = <T extends { entityId: string }>(rows: T[]): T[] =>
@@ -49,7 +56,10 @@ export async function hydrateLead(leadId: string): Promise<void> {
     db.notes = [...others(db.notes), ...timeline.notes]
     db.calls = [...others(db.calls), ...timeline.calls]
     db.tasks = [...others(db.tasks), ...timeline.tasks]
+    db.emails = [...others(db.emails), ...timeline.emails]
     if (visits) db.siteVisits = [...others(db.siteVisits), ...visits]
+    if (costSheets) db.costSheets = [...others(db.costSheets), ...costSheets]
+    if (documents) db.leadDocuments = [...others(db.leadDocuments), ...documents]
   })
 }
 
@@ -138,3 +148,35 @@ export async function changeVisitStatus(
 
 /** Whether a lead's notes, calls, tasks and visits are kept on the server. */
 export const keptOnServer = (leadId: string): boolean => serverProject(leadId) !== null
+
+export async function saveEmail(leadId: string, subject: string, body: string): Promise<void> {
+  const projectId = serverProject(leadId)
+  if (!projectId) throw new Error('Connect to a backend project to send emails.')
+  await sendLeadEmailApi(projectId, leadId, { subject, body })
+  await hydrateLead(leadId)
+}
+
+export async function uploadLeadDocument(leadId: string, file: File): Promise<void> {
+  const projectId = serverProject(leadId)
+  if (!projectId) throw new Error('Connect to a backend project to upload documents.')
+  await uploadLeadDocumentApi(projectId, leadId, file)
+  await hydrateLead(leadId)
+}
+
+export async function removeLeadDocument(leadId: string, documentId: string): Promise<void> {
+  const projectId = serverProject(leadId)
+  if (!projectId) throw new Error('Connect to a backend project to delete documents.')
+  await deleteLeadDocumentApi(projectId, leadId, documentId)
+  await hydrateLead(leadId)
+}
+
+export async function saveCostSheet(
+  leadId: string,
+  unitId: string,
+  discountAmount?: string,
+): Promise<void> {
+  const projectId = serverProject(leadId)
+  if (!projectId) throw new Error('Connect to a backend project to create a cost sheet.')
+  await createCostSheetApi(projectId, { leadId, unitId, discountAmount })
+  await hydrateLead(leadId)
+}
