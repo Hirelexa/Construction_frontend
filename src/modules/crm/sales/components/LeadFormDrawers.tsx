@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
+import { errorMessage } from '@shared/api/client'
 import type { LeadList } from '@shared/api/audiences'
 import {
   Button,
@@ -23,6 +24,7 @@ import {
   type PropertyType,
 } from '@shared/utils/leadPreferences'
 import { CURRENT_USER_ID } from '../constants'
+import { isLive, pushCreate } from '../liveLeads'
 import { useSourceOptions } from '../useSourceOptions'
 import { isPartnerSource } from '../partnerSource'
 import PartnerSelect, { type PickedPartner } from './PartnerSelect'
@@ -57,6 +59,7 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
   })
   const [types, setTypes] = useState<PropertyType[]>([])
   const [nri, setNri] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [touched, setTouched] = useState(false)
   // Who brought the lead; asked only when the source is a channel partner.
   const [partner, setPartner] = useState<PickedPartner>(null)
@@ -84,10 +87,11 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
           <Button onClick={onClose}>Cancel</Button>
           <Button
             variant="primary"
-            onClick={() => {
+            disabled={saving}
+            onClick={async () => {
               setTouched(true)
               if (!valid) return
-              createLead(CURRENT_USER_ID, {
+              const payload = {
                 firstName: f.firstName,
                 lastName: f.lastName,
                 mobile: f.mobile,
@@ -104,12 +108,26 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
                 purchaseTimeline: timelineOf(f.timeline),
                 city: f.city.trim() || undefined,
                 nri,
-              })
+              }
+              if (isLive()) {
+                setSaving(true)
+                try {
+                  await pushCreate(payload, true)
+                  toast('Lead added')
+                  onClose()
+                } catch (err) {
+                  toast(errorMessage(err))
+                } finally {
+                  setSaving(false)
+                }
+                return
+              }
+              createLead(CURRENT_USER_ID, payload)
               toast('Lead added')
               onClose()
             }}
           >
-            Add lead
+            {saving ? 'Adding…' : 'Add lead'}
           </Button>
         </>
       }
