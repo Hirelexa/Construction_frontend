@@ -44,7 +44,15 @@ const SITE_MANAGER = [
 ]
 const CONTRACTOR = ['hrms:worker_submit', 'hrms:invoice_submit']
 
-const page = <T,>(items: T[]) => ({ items, total: items.length, limit: 200, offset: 0 })
+const page = <T,>(items: T[]) => ({
+  items,
+  total: items.length,
+  limit: 100,
+  offset: 0,
+  // The readiness matrix also counts everyone in view.
+  deployed: items.length,
+  cleared: items.filter((i) => (i as { readiness?: string }).readiness === 'cleared').length,
+})
 const PROJECTS = page([{ id: 'p1', code: 'CED', name: 'Cedar', city: 'Pune', status: 'active' }])
 const sent = (calls: Call[], suffix: string, method: string) =>
   calls.filter((c) => c.url.includes(suffix) && (c.init.method ?? 'GET') === method)
@@ -433,11 +441,92 @@ describe('Safety clearances, gate passes and zone checklists', () => {
     const first = renderAt('/hrms/gate-pass/token-abc')
     expect(await screen.findByText('Valid pass: allow entry')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/hrms/gate-pass/token-abc')
+    // Opened fresh (a scanned QR or a new tab): nothing to go back to, so it offers HRMS.
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Go to HRMS' })).toBeInTheDocument()
     first.unmount()
 
-    renderAt('/hrms/gate-pass/token-old')
+    // Reached from inside the app, there is somewhere to go back to.
+    window.history.pushState({ idx: 1 }, '', '/hrms/gate-pass/token-old')
+    render(
+      <AppProviders>
+        <App />
+      </AppProviders>,
+    )
     expect(await screen.findByText('Do not allow entry: pass revoked')).toBeInTheDocument()
     expect(screen.getByText('Revoked: Left the site.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
+  })
+
+  it('leaves the gate check for HRMS when the page was opened in a new tab', async () => {
+    signInAs('Member', SITE_MANAGER)
+    mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/workforce/gate-passes/scan/token-abc': { body: gatePass() },
+      '/hrms/site/me/scope': { body: SCOPE },
+      [`/hrms/site/home/summary?work_date=${today}`]: {
+        body: {
+          work_date: today,
+          deployed_workers: 0,
+          attendance_recorded: 0,
+          present: 0,
+          absent: 0,
+          half_day: 0,
+          not_yet_marked: 0,
+          overtime_pending_hr: 0,
+          attendance_exceptions: 0,
+          musters_to_submit: 0,
+          musters_returned: 0,
+          replacements_open: 0,
+          invoices_to_verify: 0,
+        },
+      },
+    })
+    renderAt('/hrms/gate-pass/token-abc')
+    fireEvent.click(await screen.findByRole('button', { name: 'Go to HRMS' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/hrms/site/home'))
+  })
+
+  it('keeps "N of M cleared" true when only the workers with warnings are listed', async () => {
+    signInAs('Member', SITE_MANAGER)
+    mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      [MATRIX]: { body: { ...page([clearance()]), deployed: 5, cleared: 4 } },
+      '/hrms/workforce/clearances?only_warnings=true&limit=100': {
+        body: { ...page([clearance()]), deployed: 5, cleared: 4 },
+      },
+    })
+    renderAt('/hrms/site/clearance')
+    expect(await screen.findByText('4 of 5 deployed workers cleared')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Only workers with warnings'))
+    expect(
+      await screen.findByText('4 of 5 deployed workers cleared · 1 needs attention'),
+    ).toBeInTheDocument()
+  })
+
+  it('drops the medical valid-to date when the worker is no longer fit', async () => {
+    signInAs('Member', SITE_MANAGER)
+    const fit = clearance({ medical_fitness: 'fit', medical_valid_to: '2027-06-01' })
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      [MATRIX]: { body: page([fit]) },
+      '/hrms/workforce/workers/w1/clearance': { body: fit },
+    })
+    renderAt('/hrms/site/clearance')
+    const save = async (status: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Update clearance' }))
+      const dialog = await screen.findByRole('dialog')
+      fireEvent.change(within(dialog).getByLabelText('Medical fitness'), {
+        target: { value: status },
+      })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save clearance' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+    for (const status of ['unfit', 'pending', 'expired', 'fit']) await save(status)
+    const sentDates = sent(calls, '/hrms/workforce/workers/w1/clearance', 'PUT').map(
+      (c) => (bodyOf(c) as { medical_valid_to: string | null }).medical_valid_to,
+    )
+    expect(sentDates).toEqual([null, null, '2027-06-01', '2027-06-01'])
   })
 
   it('lets HR filter the matrix by project', async () => {

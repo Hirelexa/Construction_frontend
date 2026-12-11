@@ -20,7 +20,6 @@ export default function ContractorGatePassesPage() {
   if (clearances.error !== undefined) return <ErrorState error={clearances.error} />
   if (passes.error !== undefined) return <ErrorState error={passes.error} />
   if (!clearances.data || !passes.data) return <Loading what="gate passes and clearances" />
-  const cleared = clearances.data.items.filter((c) => c.readiness === 'cleared').length
 
   return (
     <div className="flex flex-col gap-4">
@@ -35,7 +34,7 @@ export default function ContractorGatePassesPage() {
             Safety clearance
           </Text>
           <Text variant="caption" tone="muted">
-            {cleared} of {clearances.data.total} deployed workers cleared
+            {clearances.data.cleared} of {clearances.data.deployed} deployed workers cleared
           </Text>
         </div>
         {clearances.data.items.length === 0 ? (

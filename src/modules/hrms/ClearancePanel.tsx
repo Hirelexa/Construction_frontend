@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ExternalLink, Link2 } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
@@ -34,6 +34,7 @@ import {
   type MedicalFitness,
 } from './clearanceApi'
 import { GatePassCard } from './GatePassView'
+import ListSearch from './ListSearch'
 import { PASS_TONE, printGatePass } from './gatePassPrint'
 import { localDate } from './portals/site/today'
 
@@ -100,16 +101,26 @@ export default function ClearancePanel({
   const [revoking, setRevoking] = useState<{ id: string; label: string } | null>(null)
   const bump = () => setRevision((n) => n + 1)
 
+  // Searched on the server (worker name, code or mobile; or a pass number), a moment after
+  // typing stops.
+  const [search, setSearch] = useState('')
+  const [q, setQ] = useState('')
+  useEffect(() => {
+    const wait = window.setTimeout(() => setQ(search.trim()), 300)
+    return () => window.clearTimeout(wait)
+  }, [search])
+
   const matrix = useAsync(
-    `hrms:clearance:matrix:${projectId}:${onlyWarnings}:${revision}`,
-    () => loadReadiness({ project_id: projectId, only_warnings: onlyWarnings }),
+    `hrms:clearance:matrix:${projectId}:${onlyWarnings}:${q}:${revision}`,
+    () => loadReadiness({ project_id: projectId, only_warnings: onlyWarnings, q }),
     { enabled: view === 'readiness' },
   )
   const passes = useAsync(
-    `hrms:clearance:passes:${projectId}:${passStatus}:${revision}`,
-    () => loadGatePasses({ project_id: projectId, pass_status: passStatus }),
+    `hrms:clearance:passes:${projectId}:${passStatus}:${q}:${revision}`,
+    () => loadGatePasses({ project_id: projectId, pass_status: passStatus, q }),
     { enabled: view === 'passes' },
   )
+  const settled = q === search.trim()
 
   const openPass = async (row: Clearance) => {
     try {
@@ -125,10 +136,22 @@ export default function ClearancePanel({
     }
   }
 
-  const cleared = matrix.data?.items.filter((r) => r.readiness === 'cleared').length ?? 0
-
   return (
     <div className="flex flex-col gap-3">
+      <ListSearch
+        label="Search clearances and gate passes"
+        placeholder={
+          view === 'readiness'
+            ? 'Search by worker name, code or mobile'
+            : 'Search by pass number, worker name or code'
+        }
+        value={search}
+        onChange={setSearch}
+        matched={
+          !settled ? undefined : view === 'readiness' ? matrix.data?.total : passes.data?.total
+        }
+        noun={view === 'readiness' ? 'worker' : 'pass'}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented<View>
           label="Clearance view"
@@ -186,13 +209,25 @@ export default function ClearancePanel({
           <Text tone="muted">Loading the readiness matrix…</Text>
         ) : matrix.data.items.length === 0 ? (
           <EmptyState
-            title={onlyWarnings ? 'Every deployed worker is cleared' : 'No workers deployed today'}
-            description="Workers allocated to a work order today appear here with their safety readiness."
+            title={
+              q
+                ? 'No deployed workers match'
+                : onlyWarnings
+                  ? 'Every deployed worker is cleared'
+                  : 'No workers deployed today'
+            }
+            description={
+              q
+                ? "Try part of the worker's name, the worker code or the mobile number."
+                : 'Workers allocated to a work order today appear here with their safety readiness.'
+            }
           />
         ) : (
           <>
             <Text variant="caption" tone="muted">
-              {cleared} of {matrix.data.total} deployed workers cleared
+              {matrix.data.cleared} of {matrix.data.deployed} deployed workers cleared
+              {onlyWarnings &&
+                ` · ${matrix.data.total} need${matrix.data.total === 1 ? 's' : ''} attention`}
             </Text>
             <Card padded={false}>
               <ul className="divide-y divide-line">
@@ -295,8 +330,12 @@ export default function ClearancePanel({
         <Text tone="muted">Loading gate passes…</Text>
       ) : passes.data.items.length === 0 ? (
         <EmptyState
-          title="No gate passes"
-          description="Issue a pass from the readiness matrix once a worker is deployed."
+          title={q ? 'No gate passes match' : 'No gate passes'}
+          description={
+            q
+              ? "Try the pass number (GP-000003) or the worker's name or code."
+              : 'Issue a pass from the readiness matrix once a worker is deployed.'
+          }
         />
       ) : (
         <Card padded={false}>
@@ -446,7 +485,10 @@ function ClearanceForm({
         induction_status: induction,
         induction_date: induction === 'pending' ? null : inductionDate,
         medical_fitness: medical,
-        medical_valid_to: medical === 'fit' ? validTo : row.medical_valid_to,
+        // Only a fit certificate takes the date entered; an expired one keeps the date it ran
+        // out on; pending or unfit has none.
+        medical_valid_to:
+          medical === 'fit' ? validTo : medical === 'expired' ? row.medical_valid_to : null,
         ppe_issued: ppeIssued,
         ppe_items: ppeIssued ? items : [],
       })

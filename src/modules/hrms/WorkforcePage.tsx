@@ -13,7 +13,6 @@ import {
   Input,
   Modal,
   PageHeader,
-  SearchField,
   Tabs,
   Text,
   useToast,
@@ -28,6 +27,8 @@ import { useRevision } from './helpers'
 import OptionField, { type SelectOption } from './OptionField'
 import { Problem } from './ui'
 import ClearancePanel from './ClearancePanel'
+import ListSearch from './ListSearch'
+import { matchesQuery } from './search'
 import SearchSelect from './SearchSelect'
 import WorkerDocumentsDialog from './WorkerDocumentsDialog'
 import MobileField from './MobileField'
@@ -152,9 +153,13 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
     const wait = window.setTimeout(() => setQuery(search.trim()), 300)
     return () => window.clearTimeout(wait)
   }, [search])
-  const found = useAsync(`hrms:wf:workers:search:${query}:${rev}`, () => listWorkers({ q: query }), {
-    enabled: query !== '',
-  })
+  const found = useAsync(
+    `hrms:wf:workers:search:${query}:${rev}`,
+    () => listWorkers({ q: query }),
+    {
+      enabled: query !== '',
+    },
+  )
   const orders = useAsync(`hrms:wf:orders:${rev}`, () => listWorkOrders())
   const allocations = useAsync(`hrms:wf:alloc:${rev}`, () => listAllocations())
   const inbox = useAsync(`hrms:wf:inbox:${rev}`, () => getInboxCounts(), { enabled: canVerify })
@@ -171,8 +176,36 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const tradeName = new Map(tradeRows.map((t) => [t.id, t.name]))
   const workerById = new Map(workerRows.map((w) => [w.id, w]))
   const orderById = new Map(orderRows.map((o) => [o.id, o]))
-  const projectName = new Map(projects.map((p) => [p.id, p.name]))
 
+  const projectName = new Map(projects.map((p) => [p.id, p.name]))
+  const siteById = new Map((sites.data ?? []).map((s) => [s.id, s.name]))
+  // Work orders and allocations are filtered here: their lists load in full.
+  const [orderSearch, setOrderSearch] = useState('')
+  const [allocationSearch, setAllocationSearch] = useState('')
+  const shownOrders = orderRows.filter((o) =>
+    matchesQuery(
+      orderSearch,
+      o.work_order_no,
+      contractorName.get(o.contractor_id),
+      projectName.get(o.project_id),
+      o.package,
+      o.status,
+    ),
+  )
+  const shownAllocations = allocationRows.filter((a) => {
+    const worker = workerById.get(a.worker_id)
+    const order = orderById.get(a.work_order_id)
+    return matchesQuery(
+      allocationSearch,
+      worker?.full_name,
+      worker?.worker_code,
+      worker?.mobile,
+      order?.work_order_no,
+      order ? projectName.get(order.project_id) : null,
+      a.work_site_id ? siteById.get(a.work_site_id) : null,
+      a.status,
+    )
+  })
   const [problem, setProblem] = useState<string | null>(null)
   const run = async (work: () => Promise<unknown>, done: string, close?: () => void) => {
     setBusy(true)
@@ -618,22 +651,14 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
           />
         ) : (
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <SearchField
-                aria-label="Search workers"
-                placeholder="Search by name, code or mobile"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onClear={() => setSearch('')}
-              />
-              {query && (
-                <Text variant="caption" tone="muted">
-                  {found.data
-                    ? `${found.data.total} worker${found.data.total === 1 ? '' : 's'} found`
-                    : 'Searching…'}
-                </Text>
-              )}
-            </div>
+            <ListSearch
+              label="Search workers"
+              placeholder="Search by name, code or mobile"
+              value={search}
+              onChange={setSearch}
+              matched={query === search.trim() ? found.data?.total : undefined}
+              noun="worker"
+            />
             {query && found.data?.items.length === 0 ? (
               <EmptyState
                 icon={<HardHat size={28} />}
@@ -659,9 +684,27 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
             description="A work order ties a contractor to a project, with the manpower and rates agreed."
           />
         ) : (
-          <Card padded={false}>
-            <DataTable columns={orderColumns} rows={orderRows} rowKey={(o) => o.id} />
-          </Card>
+          <div className="flex flex-col gap-3">
+            <ListSearch
+              label="Search work orders"
+              placeholder="Search by order no, contractor or project"
+              value={orderSearch}
+              onChange={setOrderSearch}
+              matched={shownOrders.length}
+              noun="work order"
+            />
+            {shownOrders.length === 0 ? (
+              <EmptyState
+                icon={<HardHat size={28} />}
+                title="No work orders match"
+                description="Try the order number (WO-001), the contractor or the project."
+              />
+            ) : (
+              <Card padded={false}>
+                <DataTable columns={orderColumns} rows={shownOrders} rowKey={(o) => o.id} />
+              </Card>
+            )}
+          </div>
         )
       ) : tab === 'replacements' ? (
         <ReplacementQueue canDecide={canVerify} onDecided={bump} />
@@ -677,9 +720,27 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
           description="Allocate verified workers to an active work order so that attendance can be recorded."
         />
       ) : (
-        <Card padded={false}>
-          <DataTable columns={allocationColumns} rows={allocationRows} rowKey={(a) => a.id} />
-        </Card>
+        <div className="flex flex-col gap-3">
+          <ListSearch
+            label="Search allocations"
+            placeholder="Search by worker, work order, project or site"
+            value={allocationSearch}
+            onChange={setAllocationSearch}
+            matched={shownAllocations.length}
+            noun="allocation"
+          />
+          {shownAllocations.length === 0 ? (
+            <EmptyState
+              icon={<HardHat size={28} />}
+              title="No allocations match"
+              description="Try the worker's name or code, the work order, the project or the site."
+            />
+          ) : (
+            <Card padded={false}>
+              <DataTable columns={allocationColumns} rows={shownAllocations} rowKey={(a) => a.id} />
+            </Card>
+          )}
+        </div>
       )}
 
       <Modal

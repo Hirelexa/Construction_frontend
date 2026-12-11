@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
@@ -96,6 +96,21 @@ function EntryVerdict({ pass }: { pass: GatePass }) {
   )
 }
 
+/**
+ * Back to where the person came from. A scanned QR code or "Open gate check" opens this page in a
+ * fresh tab with nothing to go back to, so there it goes to the person's HRMS home instead.
+ */
+function BackButton() {
+  const navigate = useNavigate()
+  // React Router numbers the entries it adds to this tab's history; 0 is the first.
+  const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
+  return canGoBack ? (
+    <Button onClick={() => navigate(-1)}>Back</Button>
+  ) : (
+    <Button onClick={() => navigate('/hrms')}>Go to HRMS</Button>
+  )
+}
+
 /** What opens when a gate pass QR code is scanned: is this person allowed in today? */
 export function GatePassCheckPage() {
   const { token = '' } = useParams()
@@ -117,7 +132,7 @@ export function GatePassCheckPage() {
           <GatePassCard pass={pass.data} />
         </Card>
       )}
-      <Button onClick={() => window.history.back()}>Back</Button>
+      <BackButton />
     </div>
   )
 }

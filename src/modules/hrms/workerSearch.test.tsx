@@ -210,4 +210,59 @@ describe('finding workers on the Workers tab and when allocating', () => {
       bodyOf(calls.filter((c) => c.init.method === 'POST' && c.url.endsWith('/allocations'))[0]),
     ).toMatchObject({ worker_id: 'w2', work_order_id: 'o1', work_site_id: 's1' })
   })
+
+  it('searches the Work orders and Allocations tabs', async () => {
+    const routes2 = {
+      ...routes(),
+      '/hrms/workforce/allocations?limit=100': {
+        body: page([
+          {
+            id: 'a1',
+            worker_id: 'w1',
+            work_order_id: 'o1',
+            work_site_id: 's1',
+            start_date: '2026-12-01',
+            end_date: null,
+            status: 'active',
+          },
+          {
+            id: 'a2',
+            worker_id: 'w2',
+            work_order_id: 'o1',
+            work_site_id: null,
+            start_date: '2026-12-02',
+            end_date: null,
+            status: 'active',
+          },
+        ]),
+      },
+    }
+    mockApi(routes2)
+    window.history.pushState({}, '', '/hrms/workforce')
+    render(
+      <AppProviders>
+        <App />
+      </AppProviders>,
+    )
+    await screen.findByRole('table')
+
+    fireEvent.click(screen.getByRole('tab', { name: /Work orders/ }))
+    const orders = await screen.findByLabelText('Search work orders')
+    fireEvent.change(orders, { target: { value: 'test labour' } })
+    expect(screen.getByText('1 work order found')).toBeInTheDocument()
+    fireEvent.change(orders, { target: { value: 'WO-999' } })
+    expect(screen.getByText('No work orders match')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: /Allocations/ }))
+    const allocations = await screen.findByLabelText('Search allocations')
+    expect(within(screen.getByRole('table')).getByText('Kiran Patil')).toBeInTheDocument()
+    fireEvent.change(allocations, { target: { value: 'main gate' } })
+    expect(screen.getByText('1 allocation found')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('Farhan Ali')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).queryByText('Kiran Patil')).not.toBeInTheDocument()
+    fireEvent.change(allocations, { target: { value: '91000 00015' } })
+    expect(within(screen.getByRole('table')).getByText('Kiran Patil')).toBeInTheDocument()
+    fireEvent.change(allocations, { target: { value: 'zzz' } })
+    expect(screen.getByText('No allocations match')).toBeInTheDocument()
+  })
 })

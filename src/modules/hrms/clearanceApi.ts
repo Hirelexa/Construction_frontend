@@ -12,6 +12,8 @@ export type GatePassStatus = 'active' | 'suspended' | 'expired' | 'revoked'
 export type ChecklistStatus = 'pass' | 'action_required'
 
 type Page<T> = { items: T[]; total: number; limit: number; offset: number }
+/** ``total`` counts the rows listed; ``deployed`` and ``cleared`` count everyone in view. */
+export type ClearancePage = Page<Clearance> & { deployed: number; cleared: number }
 
 export type Clearance = {
   worker_id: string
@@ -134,7 +136,8 @@ export const loadReadiness = (filters: {
   project_id?: string
   contractor_id?: string
   only_warnings?: boolean
-}) => authedFetch<Page<Clearance>>(`/hrms/workforce/clearances${query({ ...filters, limit: 100 })}`)
+  q?: string
+}) => authedFetch<ClearancePage>(`/hrms/workforce/clearances${query({ ...filters, limit: 100 })}`)
 
 export const loadClearance = (workerId: string, projectId?: string) =>
   authedFetch<Clearance>(
@@ -150,6 +153,7 @@ export const loadGatePasses = (filters: {
   project_id?: string
   worker_id?: string
   pass_status?: GatePassStatus | ''
+  q?: string
 }) => authedFetch<Page<GatePass>>(`/hrms/workforce/gate-passes${query({ ...filters, limit: 100 })}`)
 
 export const issueGatePass = (body: GatePassCreate) =>
@@ -170,7 +174,7 @@ export const loadContractorGatePasses = (passStatus?: GatePassStatus | '') =>
   )
 
 export const loadContractorClearances = () =>
-  authedFetch<Page<Clearance>>(`/hrms/contractor/clearances${query({ limit: 100 })}`)
+  authedFetch<ClearancePage>(`/hrms/contractor/clearances${query({ limit: 100 })}`)
 
 // ---- zone checklists ----------------------------------------------------------------------------
 
