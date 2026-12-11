@@ -257,20 +257,6 @@ function ChannelView({
             <Button onClick={() => setAssetsOpen(true)}>
               <ImageIcon size={14} className="mr-2" /> Assets
             </Button>
-            <Button
-              variant="primary"
-              disabled={!canSpend || !row.isActive}
-              title={
-                !canSpend
-                  ? 'You need the Record spend permission'
-                  : row.isActive
-                    ? undefined
-                    : 'This source is switched off'
-              }
-              onClick={() => setAddSpend(true)}
-            >
-              <Plus size={14} className="mr-2" /> Add spend
-            </Button>
           </>
         }
       />

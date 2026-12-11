@@ -432,13 +432,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
               >
                 <Download size={12} />
               </Button>
-              <Button
-                className="h-[30px] px-[10px] text-caption"
-                disabled={!canSpend || channels.length === 0}
-                onClick={() => setAddSpend(true)}
-              >
-                <Plus size={12} className="mr-1" /> Add
-              </Button>
             </div>
           </div>
           <div className="mt-2 flex flex-wrap gap-1">
