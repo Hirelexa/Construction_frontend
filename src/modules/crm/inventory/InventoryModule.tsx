@@ -9,6 +9,7 @@ import CarParkingPage from './CarParkingPage'
 import InventoryListPage from './InventoryListPage'
 import InventoryPage from './InventoryPage'
 import MilestonesPage from './MilestonesPage'
+import PriceConfigurationPage from './PriceConfigurationPage'
 import FloorPlanPage from './plans/FloorPlanPage'
 
 const TABS = [
@@ -16,6 +17,7 @@ const TABS = [
   ['Inventory list', '/crm/inventory/list', false],
   ['Car parking', '/crm/inventory/parking', false],
   ['Milestones', '/crm/inventory/milestones', false],
+  ['Price configuration', '/crm/inventory/pricing', false],
 ] as const
 
 /** Inventory routes, mounted at /inventory/* by the app: the overview and the three added pages. */
@@ -57,6 +59,10 @@ export default function InventoryModule() {
           path="milestones"
           element={<ProjectPage key={project.id} name={project.name} page="milestones" />}
         />
+        <Route
+          path="pricing"
+          element={<ProjectPage key={project.id} name={project.name} page="pricing" />}
+        />
         <Route path="plans/:plan" element={<FloorPlanPage />} />
         <Route path="*" element={<InventoryPage />} />
       </Routes>
@@ -65,7 +71,13 @@ export default function InventoryModule() {
 }
 
 /** Finds the backend project of the one chosen in the top bar, then shows the page for it. */
-function ProjectPage({ name, page }: { name: string; page: 'list' | 'parking' | 'milestones' }) {
+function ProjectPage({
+  name,
+  page,
+}: {
+  name: string
+  page: 'list' | 'parking' | 'milestones' | 'pricing'
+}) {
   const found = useAsync(`inventory-project:${name}`, () => findProjectId(name))
   if (found.error) {
     return <EmptyState title="Could not load inventory" description={errorMessage(found.error)} />
@@ -84,5 +96,6 @@ function ProjectPage({ name, page }: { name: string; page: 'list' | 'parking' | 
   }
   if (page === 'list') return <InventoryListPage projectId={found.data} />
   if (page === 'parking') return <CarParkingPage projectId={found.data} />
+  if (page === 'pricing') return <PriceConfigurationPage projectId={found.data} />
   return <MilestonesPage projectId={found.data} />
 }

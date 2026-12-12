@@ -23,7 +23,6 @@ const ORDER: readonly [id: string, header: string][] = [
   ['status', 'Status'],
   ['stage', 'Stage'],
   ['qualification', 'Qualification Status'],
-  ['createdBy', 'Created By'],
   ['createdAt', 'Created Date'],
   ['notes', 'Notes Count'],
   ['duplicates', 'Duplicate Count'],

@@ -149,7 +149,7 @@ const sent = (calls: Call[], suffix: string, method = 'POST') =>
   calls.filter((c) => c.url.endsWith(suffix) && (c.init.method ?? 'GET') === method)
 
 describe('Partners navigation', () => {
-  it('opens Partners inside Marketing: no rail item of its own, old links redirected', async () => {
+  it('opens Channel Partners as a top-level rail item and redirects old links', async () => {
     mockApi(routes())
     renderAt('/partners')
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
@@ -157,13 +157,13 @@ describe('Partners navigation', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Dashboard', 'Marketing', 'Campaign', 'Sales', 'Bookings', 'Finance'])
-    expect(within(nav).getByRole('link', { name: 'Marketing' })).toHaveAttribute(
+    ).toEqual(['Dashboards', 'Channel Partners', 'Reports & Admin'])
+    expect(within(nav).getByRole('link', { name: 'Channel Partners' })).toHaveAttribute(
       'aria-current',
       'page',
     )
-    const areas = screen.getByRole('navigation', { name: 'Marketing areas' })
-    expect(within(areas).getByRole('link', { name: 'Channel partners' })).toHaveAttribute(
+    const areas = screen.getByRole('navigation', { name: 'Partners sections' })
+    expect(within(areas).getByRole('link', { name: 'Partner list' })).toHaveAttribute(
       'aria-current',
       'page',
     )

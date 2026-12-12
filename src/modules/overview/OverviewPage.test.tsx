@@ -624,7 +624,7 @@ describe('OverviewPage', () => {
         ['fingerprint', /Biometrics/],
         ['payslip', /Payroll & performance/],
         ['roster', /Shifts & rosters/],
-        ['demand letter', /Bookings/],
+        ['demand letter', /Post-Sales CRM/],
         ['gps', /Attendance/],
       ] as const) {
         type(word)

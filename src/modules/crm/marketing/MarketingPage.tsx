@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Download, Link2, Plus, Sparkles } from 'lucide-react'
+import { Download, Link2, Sparkles } from 'lucide-react'
 import { Badge, Button, Card, Chip, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
@@ -431,13 +431,6 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                 }
               >
                 <Download size={12} />
-              </Button>
-              <Button
-                className="h-[30px] px-[10px] text-caption"
-                disabled={!canSpend || channels.length === 0}
-                onClick={() => setAddSpend(true)}
-              >
-                <Plus size={12} className="mr-1" /> Add
               </Button>
             </div>
           </div>

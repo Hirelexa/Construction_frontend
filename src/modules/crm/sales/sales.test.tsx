@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
+import { startSession } from '../../../shared/auth/session'
 import { CURRENT_USER_ID } from './constants'
 import { applyFilters } from './list/filtering'
 import { logCall } from './services/entityService'
@@ -24,6 +25,19 @@ import { pageWindow } from '@shared/utils/pageWindow'
 
 function renderAt(path: string) {
   window.localStorage.clear()
+  startSession(
+    {
+      id: 'u1',
+      name: 'Praveena K',
+      email: 'praveena@example.com',
+      roleLabel: 'Administrator',
+      organization: 'Demo Constructions',
+      projects: 'All projects',
+      permissions: ['dashboard:view', 'sales:view'],
+    },
+    'test-access-token',
+    900,
+  )
   window.history.pushState({}, '', path)
   return render(
     <AppProviders>

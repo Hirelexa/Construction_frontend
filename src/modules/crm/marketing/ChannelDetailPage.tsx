@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Download, Image as ImageIcon, Plus } from 'lucide-react'
+import { ArrowLeft, Download, Image as ImageIcon } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
@@ -248,20 +248,6 @@ function ChannelView({
             />
             <Button onClick={() => setAssetsOpen(true)}>
               <ImageIcon size={14} className="mr-2" /> Assets
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!canSpend || !row.isActive}
-              title={
-                !canSpend
-                  ? 'You need the Record spend permission'
-                  : row.isActive
-                    ? undefined
-                    : 'This source is switched off'
-              }
-              onClick={() => setAddSpend(true)}
-            >
-              <Plus size={14} className="mr-2" /> Add spend
             </Button>
           </>
         }

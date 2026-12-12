@@ -80,7 +80,6 @@ const COLUMNS = [
   'Status',
   'Stage',
   'Qualification Status',
-  'Created By',
   'Created Date',
   'Notes Count',
   'Duplicate Count',
@@ -607,13 +606,11 @@ describe('Channel page', () => {
     expect(await screen.findByText('Source not found')).toBeInTheDocument()
   })
 
-  it('adds spend with this channel already chosen', async () => {
+  it('does not offer operational Add spend on the channel page (Finance owns spend entry)', async () => {
     mockApi(routes())
     renderAt('/marketing/channels/g1')
     await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
-    fireEvent.click(screen.getByRole('button', { name: /Add spend/ }))
-    const drawer = await screen.findByRole('dialog', { name: 'Add spend' })
-    expect(within(drawer).getByLabelText('Channel')).toHaveValue('g1')
+    expect(screen.queryByRole('button', { name: /Add spend/ })).not.toBeInTheDocument()
   })
 
   it("opens this channel's own assets, read-only without the asset permission", async () => {
@@ -746,7 +743,7 @@ describe('Channel page', () => {
     expect(calls.filter((c) => c.url.endsWith(`${M}/assets/asset-1`))).toHaveLength(1)
   })
 
-  it('does not let someone without the permission add spend', async () => {
+  it('does not offer Add spend even for roles without spend permission', async () => {
     startSession(
       {
         id: 'u1',
@@ -765,6 +762,6 @@ describe('Channel page', () => {
     mockApi(routes())
     renderAt('/marketing/channels/g1')
     await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
-    expect(screen.getByRole('button', { name: /Add spend/ })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Add spend/ })).not.toBeInTheDocument()
   })
 })

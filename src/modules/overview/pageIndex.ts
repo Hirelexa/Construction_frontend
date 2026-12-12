@@ -27,9 +27,9 @@ export const PAGE_INFO: Record<string, PageInfo> = {
     summary: 'Leads, opportunities, quotations and site visits',
     keywords: ['leads', 'opportunities', 'quotation', 'quotations', 'site visit', 'follow up'],
   },
-  bookings: {
+  postsales: {
     summary: 'Unit bookings, payment plans and demand letters',
-    keywords: ['booking', 'units', 'flats', 'payment plan', 'demand letter'],
+    keywords: ['booking', 'bookings', 'units', 'flats', 'payment plan', 'demand letter'],
   },
   finance: {
     summary: 'Invoices, payments, cash flow and reconciliation',

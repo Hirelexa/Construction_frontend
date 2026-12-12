@@ -86,6 +86,11 @@ export const MODULES: ModuleDef[] = [
         label: 'Manage inventory',
         hint: 'Edit unit data, towers and parking, and extend holds',
       },
+      {
+        id: 'pricing',
+        label: 'Manage price configuration',
+        hint: 'Configure project/tower rate sheets and cost components',
+      },
     ],
   },
   {
@@ -125,6 +130,11 @@ export const MODULES: ModuleDef[] = [
         label: 'Close and reopen months',
         hint: 'Lock a reconciled month',
       },
+      {
+        id: 'inflows',
+        label: 'View inflow projections',
+        hint: 'Forecast committed and expected cash inflows',
+      },
     ],
   },
   {
@@ -153,6 +163,8 @@ export const MODULES: ModuleDef[] = [
         hint: 'Also: regenerate signed contracts, erase personal data',
       },
       { id: 'notify', label: 'Send updates to owners', hint: 'Progress notices' },
+      { id: 'snags', label: 'Manage snags & requests', hint: 'Log and track customer snags' },
+      { id: 'handover', label: 'Manage key handover', hint: 'Complete possession checklists' },
     ],
   },
   {
@@ -171,6 +183,69 @@ export const MODULES: ModuleDef[] = [
       },
       { id: 'commission_pay', label: 'Pay commissions', hint: 'Record commission payouts' },
       { id: 'reveal_bank', label: 'Reveal PAN and bank', hint: 'Full values, audited each time' },
+    ],
+  },
+  {
+    id: 'presales',
+    label: 'Pre-Sales',
+    summary: 'Telecalling, lead qualification, follow-ups and site visit scheduling',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View pre-sales workspace', hint: 'All, New, My and Qualified leads' },
+      { id: 'edit', label: 'Edit pre-sales leads', hint: 'Log calls and follow-up tasks' },
+      { id: 'qualify', label: 'Qualify leads', hint: 'Capture budget, configuration and loan readiness' },
+      { id: 'schedule_visit', label: 'Schedule site visits', hint: 'Book visits and hand off to Sales' },
+      { id: 'assign', label: 'Assign pre-sales owners', hint: 'Route leads across telecallers' },
+    ],
+  },
+  {
+    id: 'postsales',
+    label: 'Post-Sales CRM',
+    summary: '11-step bookings, Customer 360, agreements, handover and snags',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View post-sales CRM', hint: 'Bookings, Customer 360 and snags' },
+      { id: 'edit', label: 'Manage bookings & agreements', hint: 'Edit booking steps and registration' },
+      { id: 'verify_kyc', label: 'Verify customer KYC', hint: 'Approve or reject applicant KYC' },
+      { id: 'handover', label: 'Complete key handover', hint: 'Sign off possession checklists' },
+      { id: 'snags', label: 'Manage customer snags', hint: 'Log and assign post-sales defects' },
+      { id: 'snags_resolve', label: 'Resolve snags', hint: 'Mark rectification done for customer verification' },
+    ],
+  },
+  {
+    id: 'milestones',
+    label: 'Milestones',
+    summary: 'Tower and unit construction milestone templates and verification queue',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View milestones', hint: 'Tower timelines and unit progress' },
+      { id: 'manage', label: 'Manage milestone templates', hint: 'Configure slab and unit templates' },
+      { id: 'submit', label: 'Submit completion', hint: 'Upload engineer/photo proof for verification' },
+      { id: 'approve', label: 'Approve milestones', hint: 'Verify completion and unlock demands' },
+    ],
+  },
+  {
+    id: 'commhub',
+    label: 'Communication Hub',
+    summary: 'Manual calling, AI calling, email, WhatsApp, templates and automations',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View communication hub', hint: 'Unified outreach logs and templates' },
+      { id: 'call', label: 'Place manual calls', hint: 'Click-to-call and log outcomes' },
+      { id: 'ai_call', label: 'Trigger AI calls', hint: 'Launch automated AI voice calls' },
+      { id: 'send', label: 'Send Email & WhatsApp', hint: 'Dispatch messages with consent checks' },
+      { id: 'manage_templates', label: 'Manage templates', hint: 'Create and approve message templates' },
+      { id: 'manage_automations', label: 'Manage automations', hint: 'Configure event-driven triggers' },
+    ],
+  },
+  {
+    id: 'reports',
+    label: 'Reports & Admin',
+    summary: 'Cross-module CRM reports and exports',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View CRM reports', hint: 'Funnel, aging, collections and partner reports' },
+      { id: 'export', label: 'Export CRM reports', hint: 'Download CSV and Excel reports' },
     ],
   },
   {

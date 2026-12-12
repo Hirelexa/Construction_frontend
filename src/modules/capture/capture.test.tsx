@@ -6,6 +6,7 @@ import { endSession, startSession } from '../../shared/auth/session'
 import { resetProject } from '../../shared/project/project'
 import { bodyOf, mockApi } from '../../test/mockApi'
 import { rangeDates } from '../crm/marketing/api'
+import CaptureFormModal from '../crm/marketing/CaptureFormModal'
 
 function renderAt(path: string) {
   window.history.replaceState({}, '', path)
@@ -170,11 +171,20 @@ describe('Public Capture Form (/capture/:token)', () => {
       },
     })
 
-    renderAt('/marketing/channels/h1')
-    expect(
-      await screen.findByText('Lead Ingestion & Attribution', {}, { timeout: 10_000 }),
-    ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Create QR \/ Form/ }))
+    render(
+      <AppProviders>
+        <CaptureFormModal
+          open
+          projectId="pid"
+          sourceId="h1"
+          sourceName="Hoardings"
+          initialForm={null}
+          canManage
+          onClose={() => undefined}
+          onChanged={() => undefined}
+        />
+      </AppProviders>,
+    )
     expect(await screen.findByText('Create QR Code & Form · Hoardings')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Generate QR & Form/ }))
 

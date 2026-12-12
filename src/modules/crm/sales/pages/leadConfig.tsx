@@ -383,7 +383,6 @@ export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<Le
       width: 80,
       render: (r) => <CountLink n={r.callCount} to={`/crm/sales/leads/${r.id}?tab=calls`} />,
     }),
-    col('createdBy', 'Created By', (r) => r.createdByName, { visible: true }),
     col('createdAt', 'Created Date', (r) => fmtDate(r.createdAt), { visible: true }),
     col('assignedAt', 'Assigned Date', (r) => fmtDate(r.assignedAt), { visible: true }),
     col('opps', 'Opportunities', (r) => String(r.oppCount), { visible: true }),

@@ -10,12 +10,15 @@ const P = '/projects/pid'
 
 const leadRow = {
   id: 'l-1',
-  number: 'LD-0001',
-  name: 'Asha Rao',
+  lead_number: 'LD-0001',
+  first_name: 'Asha',
+  last_name: 'Rao',
   phone: '+919876500001',
   email: 'asha@example.com',
   status: 'Interested',
   rating: 'Hot',
+  labels: [],
+  created_at: '2026-12-11T09:00:00Z',
 }
 
 const triggerCatalog = [

@@ -50,16 +50,67 @@ describe('app routes', () => {
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 
-  it('shows the top-nav items in order inside /crm routes, with Campaign next to Marketing', () => {
+  it('shows the top-nav items in order inside /crm routes, with Campaigns next to Marketing', () => {
+    startSession(
+      {
+        id: 'u-crm',
+        name: 'CRM Admin',
+        email: 'crm@example.com',
+        roleLabel: 'Administrator',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: [
+          'dashboard:view',
+          'marketing:view',
+          'presales:view',
+          'sales:view',
+          'partners:view',
+          'inventory:view',
+          'postsales:view',
+          'milestones:view',
+          'finance:view',
+          'commhub:view',
+          'reports:view',
+        ],
+      },
+      'test-token',
+      900,
+    )
     renderApp('/crm/dashboard')
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
     const labels = within(nav)
       .getAllByRole('link')
       .map((a) => a.textContent)
-    expect(labels).toEqual(['Dashboard', 'Marketing', 'Campaign', 'Sales', 'Bookings', 'Finance'])
+    expect(labels).toEqual([
+      'Dashboards',
+      'Marketing',
+      'Campaigns',
+      'Pre-Sales',
+      'Sales',
+      'Channel Partners',
+      'Inventory',
+      'Post-Sales CRM',
+      'Milestones',
+      'Finance & Collections',
+      'Communication Hub',
+      'Reports & Admin',
+    ])
   })
 
   it('opens the campaign lists from its /crm route and supports legacy redirects', async () => {
+    startSession(
+      {
+        id: 'u-crm',
+        name: 'CRM Admin',
+        email: 'crm@example.com',
+        roleLabel: 'Administrator',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: ['dashboard:view', 'marketing:view', 'marketing:campaign'],
+      },
+      'test-token',
+      900,
+    )
     mockApi({
       '/projects?limit=100&offset=0': {
         body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
@@ -72,7 +123,7 @@ describe('app routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Lists' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/crm/campaign/lists')
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
-    expect(within(nav).getByRole('link', { name: 'Campaign' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Campaigns' })).toHaveAttribute(
       'aria-current',
       'page',
     )
