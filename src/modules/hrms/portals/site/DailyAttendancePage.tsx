@@ -46,6 +46,7 @@ export default function DailyAttendancePage() {
   const [overtimeHours, setOvertimeHours] = useState('0')
   const [locationId, setLocationId] = useState('')
   const [activityId, setActivityId] = useState('')
+  const [activityFilterId, setActivityFilterId] = useState('')
   const [remarks, setRemarks] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -62,12 +63,7 @@ export default function DailyAttendancePage() {
   const optionsKey = `hrms:site:attendance-options:${selectedProjectId}:${workDate}:${selectedSiteId}`
   const options = useAsync(
     optionsKey,
-    () =>
-      loadSiteAttendanceOptions(
-        selectedProjectId,
-        workDate,
-        selectedSiteId || undefined,
-      ),
+    () => loadSiteAttendanceOptions(selectedProjectId, workDate, selectedSiteId || undefined),
     { enabled: Boolean(selectedProjectId) },
   )
   const attendanceKey = `hrms:site:attendance:${revision}:${selectedProjectId}:${selectedSiteId}:${workDate}`
@@ -76,7 +72,11 @@ export default function DailyAttendancePage() {
     () => loadSiteAttendance(workDate, selectedProjectId, selectedSiteId || undefined),
     { enabled: Boolean(selectedProjectId) },
   )
-  const selectedWorker = options.data?.workers.find((worker) => worker.worker_id === workerId)
+  const workers = options.data?.workers ?? []
+  const filteredWorkers = activityFilterId
+    ? workers.filter((worker) => worker.default_activity_id === activityFilterId)
+    : workers
+  const selectedWorker = workers.find((worker) => worker.worker_id === workerId)
   const selectedShiftId = shiftId || selectedWorker?.shift_id || ''
 
   if (scope.error !== undefined) return <ErrorState error={scope.error} />
@@ -190,6 +190,26 @@ export default function DailyAttendancePage() {
                   ))}
                 </select>
               </FormField>
+              {options.data.activities.length > 0 && (
+                <FormField label="Filter workers by default activity">
+                  <select
+                    className="input"
+                    value={activityFilterId}
+                    onChange={(event) => {
+                      setActivityFilterId(event.target.value)
+                      setWorkerId('')
+                      setShiftId('')
+                    }}
+                  >
+                    <option value="">All activities ({workers.length})</option>
+                    {options.data.activities.map((activity) => (
+                      <option key={activity.id} value={activity.id}>
+                        {activity.code} · {activity.name}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              )}
               <FormField label="Worker">
                 <select
                   className="input"
@@ -200,14 +220,17 @@ export default function DailyAttendancePage() {
                     )
                     setWorkerId(event.target.value)
                     setShiftId(worker?.shift_id ?? '')
+                    setLocationId(worker?.default_location_id ?? '')
+                    setActivityId(worker?.default_activity_id ?? '')
                   }}
                   required
                   disabled={!selectedSiteId}
                 >
                   <option value="">Select an allocated worker</option>
-                  {options.data.workers.map((worker) => (
+                  {filteredWorkers.map((worker) => (
                     <option key={worker.worker_id} value={worker.worker_id}>
                       {worker.full_name} · {worker.trade_name} · {worker.contractor_name}
+                      {worker.default_activity_name ? ` · ${worker.default_activity_name}` : ''}
                     </option>
                   ))}
                 </select>
@@ -221,6 +244,16 @@ export default function DailyAttendancePage() {
                   <Text as="p" variant="body">
                     {selectedWorker.contractor_name} · Work order {selectedWorker.work_order_no}
                   </Text>
+                  {(selectedWorker.default_activity_name ||
+                    selectedWorker.default_location_label) && (
+                    <Text as="p" variant="caption" tone="muted">
+                      Default allocation:{' '}
+                      {selectedWorker.default_activity_name ?? 'No default activity'}
+                      {selectedWorker.default_location_label
+                        ? ` · ${selectedWorker.default_location_label}`
+                        : ''}
+                    </Text>
+                  )}
                 </div>
               )}
               <FormField label="Shift">
@@ -228,7 +261,9 @@ export default function DailyAttendancePage() {
                   className="input"
                   value={selectedShiftId}
                   onChange={(event) => {
-                    const shift = options.data?.shifts.find((item) => item.id === event.target.value)
+                    const shift = options.data?.shifts.find(
+                      (item) => item.id === event.target.value,
+                    )
                     setShiftId(event.target.value)
                     if (shift) setBreakMinutes(String(shift.break_minutes))
                   }}
@@ -357,7 +392,9 @@ export default function DailyAttendancePage() {
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <Text as="h2" variant="subheading">Recorded for {fmtDayYear(workDate)}</Text>
+          <Text as="h2" variant="subheading">
+            Recorded for {fmtDayYear(workDate)}
+          </Text>
           <Link className="text-caption text-brand underline" to="/hrms/site/home">
             Site overview
           </Link>

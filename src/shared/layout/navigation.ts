@@ -318,4 +318,12 @@ export const hrmsItems: readonly RailItem[] = [
     icon: Wallet,
     anyPermission: ['hrms:manage', 'hrms:payroll'],
   },
+  {
+    id: 'hrms-productivity',
+    label: 'Labour productivity',
+    to: '/hrms/productivity',
+    match: '/hrms/productivity',
+    icon: TrendingUp,
+    anyPermission: ['hrms:view', 'hrms:progress_record', 'hrms:wage_view', 'hrms:wage_rate_view'],
+  },
 ]
