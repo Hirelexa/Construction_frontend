@@ -405,6 +405,19 @@ const toMilestone = (m: ApiMilestone): BookingMilestone => ({
   expectedOn: m.expected_on ?? null,
 })
 
+export type BookingPaymentRow = {
+  id: string
+  receiptNumber: string
+  payerName: string
+  amount: number
+  allocatedAmount: number
+  unallocated: number
+  mode: string
+  reference: string | null
+  receivedOn: string
+  status: string
+}
+
 export type BookingFinance = {
   id: string
   number: number
@@ -418,6 +431,7 @@ export type BookingFinance = {
   advance: number
   milestones: BookingMilestone[]
   invoices: InvoiceRow[]
+  payments: BookingPaymentRow[]
 }
 
 export async function loadBookingFinance(
@@ -437,6 +451,18 @@ export async function loadBookingFinance(
     advance: string
     milestones: ApiMilestone[]
     invoices: ApiInvoiceRow[]
+    payments?: {
+      id: string
+      receipt_number: string
+      payer_name: string
+      amount: string
+      allocated_amount: string
+      unallocated: string
+      mode: string
+      reference: string | null
+      received_on: string
+      status: string
+    }[]
   }>(`${base(projectId)}/bookings/${bookingId}/finance`)
   return {
     id: b.booking_id,
@@ -451,6 +477,18 @@ export async function loadBookingFinance(
     advance: n(b.advance),
     milestones: b.milestones.map(toMilestone),
     invoices: b.invoices.map(toInvoice),
+    payments: (b.payments ?? []).map((p) => ({
+      id: p.id,
+      receiptNumber: p.receipt_number,
+      payerName: p.payer_name,
+      amount: n(p.amount),
+      allocatedAmount: n(p.allocated_amount),
+      unallocated: n(p.unallocated),
+      mode: p.mode,
+      reference: p.reference,
+      receivedOn: p.received_on,
+      status: p.status,
+    })),
   }
 }
 

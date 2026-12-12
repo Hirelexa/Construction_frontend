@@ -80,7 +80,7 @@ export const railItems: readonly RailItem[] = [
   {
     id: 'sales',
     label: 'Sales',
-    to: '/crm/sales/leads',
+    to: '/crm/sales/opportunities',
     match: '/crm/sales',
     icon: TrendingUp,
     permission: 'sales:view',

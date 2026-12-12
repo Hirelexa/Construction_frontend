@@ -178,6 +178,10 @@ export function oppColumns({ onCall }: { onCall: (leadId: string) => void }): Co
         </Badge>
       ),
     }),
+    col('svCount', 'Site Visits', (r) => String(r.siteVisitCompletedCount), {
+      visible: true,
+      width: 100,
+    }),
     col('lostReason', 'Lost Reason', (r) => r.lostReason ?? ''),
     col('owner', 'Opportunity Owner', (r) => r.ownerName, {
       render: (r) => (
@@ -223,7 +227,6 @@ export function oppColumns({ onCall }: { onCall: (leadId: string) => void }): Co
     ),
     col('referral', 'Referral Name', (r) => r.referralName ?? ''),
     col('cp', 'CP Accompanied Customer', (r) => r.cpAccompaniedCustomer ?? ''),
-    col('svCount', 'Site Visit Completed Count', (r) => String(r.siteVisitCompletedCount)),
     col('mobile', 'Mobile Number', (r) => r.mobile),
     col('source', 'Source', (r) => r.source),
     col('subSource', 'Sub Source', (r) => r.subSource),

@@ -136,8 +136,8 @@ export default function SiteVisitsPage() {
   const db = useDb()
   const toast = useToast()
   const liveState = useOutletContext<LiveState | undefined>()
-  const projectId = liveState === 'live' ? liveProjectId() : null
-  const canEdit = useCan('sales:edit') || liveState !== 'live'
+  const projectId = liveState === 'live' || liveState === undefined ? liveProjectId() : null
+  const canEdit = useCan('sales:edit') || (liveState !== undefined && liveState !== 'live')
   const [tab, setTab] = useState('all')
   const [query, setQuery] = useState('')
   const [scheduling, setScheduling] = useState(false)

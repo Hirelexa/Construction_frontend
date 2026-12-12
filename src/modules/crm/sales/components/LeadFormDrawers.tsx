@@ -36,11 +36,35 @@ export const LEADS_TEMPLATE =
   'firstName,lastName,mobile,email,channel,campaign,notes,budget,bhk,timeline,city,nri\nAsha,Rao,9876543210,asha@example.com,Hoardings,Diwali hoarding,Called about 3BHK,1.4 Cr,2/3 BHK,3 months,Pune,no\n'
 
 /** TODO(design): not in reference — minimal add-lead form. */
-export function AddLeadDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return open ? <AddLeadForm onClose={onClose} /> : null
+export function AddLeadDrawer({
+  open,
+  onClose,
+  defaultSource,
+  defaultSubSource,
+}: {
+  open: boolean
+  onClose: () => void
+  defaultSource?: string
+  defaultSubSource?: string
+}) {
+  return open ? (
+    <AddLeadForm
+      onClose={onClose}
+      defaultSource={defaultSource}
+      defaultSubSource={defaultSubSource}
+    />
+  ) : null
 }
 
-function AddLeadForm({ onClose }: { onClose: () => void }) {
+function AddLeadForm({
+  onClose,
+  defaultSource,
+  defaultSubSource,
+}: {
+  onClose: () => void
+  defaultSource?: string
+  defaultSubSource?: string
+}) {
   const db = useDb()
   const toast = useToast()
   const [f, setF] = useState({
@@ -48,8 +72,8 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
     lastName: '',
     mobile: '',
     email: '',
-    source: '',
-    subSource: '',
+    source: defaultSource ?? '',
+    subSource: defaultSubSource ?? '',
     campaign: '',
     owner: '',
     description: '',
@@ -150,22 +174,34 @@ function AddLeadForm({ onClose }: { onClose: () => void }) {
           <Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} />
         </FormField>
         <FormField label="Source" required error={err('source')}>
-          <Select
-            options={sources.sources}
-            placeholder={sources.loading ? 'Loading sources…' : 'Select Source'}
-            value={f.source}
-            onChange={(e) => set('source', e.target.value)}
-          />
+          {defaultSource ? (
+            <Input value={defaultSource} readOnly disabled />
+          ) : (
+            <Select
+              options={sources.sources}
+              placeholder={sources.loading ? 'Loading sources…' : 'Select Source'}
+              value={f.source}
+              onChange={(e) => set('source', e.target.value)}
+            />
+          )}
         </FormField>
-        <FormField label="Sub Source" required={subs.length > 0} error={err('subSource')}>
-          <Select
-            options={subs}
-            placeholder={
-              subs.length > 0 || !f.source ? 'Select Sub Source' : 'None for this source'
-            }
-            value={f.subSource}
-            onChange={(e) => set('subSource', e.target.value)}
-          />
+        <FormField
+          label="Sub Source"
+          required={!defaultSubSource && subs.length > 0}
+          error={err('subSource')}
+        >
+          {defaultSubSource ? (
+            <Input value={defaultSubSource} readOnly disabled />
+          ) : (
+            <Select
+              options={subs}
+              placeholder={
+                subs.length > 0 || !f.source ? 'Select Sub Source' : 'None for this source'
+              }
+              value={f.subSource}
+              onChange={(e) => set('subSource', e.target.value)}
+            />
+          )}
         </FormField>
         {isPartnerSource(f.source) && (
           <PartnerSelect value={partner?.id ?? ''} onChange={setPartner} />
@@ -251,9 +287,47 @@ type BulkImportProps = {
   onClose: () => void
   /** The project's lists, when the imported leads may also go into one (live server only). */
   lists?: readonly LeadList[]
+  /** When importing from a specific Physical marketing channel, lock/tag all rows with this source & sub-source. */
+  defaultSource?: string
+  defaultSubSource?: string
 }
 
-export function BulkImportDrawer({ open, onClose, lists = [] }: BulkImportProps) {
+function applyDefaultSource(
+  rows: string[][],
+  defaultSource?: string,
+  defaultSubSource?: string,
+): string[][] {
+  if ((!defaultSource && !defaultSubSource) || rows.length === 0) return rows
+  const [header, ...body] = rows
+  let nextHeader = [...header]
+  let nextBody = body.map((r) => [...r])
+
+  const setCol = (names: string[], fallbackHeader: string, val?: string) => {
+    if (!val) return
+    const idx = nextHeader.findIndex((h) => names.includes(h.trim().toLowerCase()))
+    if (idx >= 0) {
+      nextBody = nextBody.map((r) => {
+        r[idx] = val
+        return r
+      })
+    } else {
+      nextHeader = [...nextHeader, fallbackHeader]
+      nextBody = nextBody.map((r) => [...r, val])
+    }
+  }
+
+  setCol(['channel', 'source'], 'channel', defaultSource)
+  setCol(['subsource', 'sub_source', 'sub source'], 'subSource', defaultSubSource)
+  return [nextHeader, ...nextBody]
+}
+
+export function BulkImportDrawer({
+  open,
+  onClose,
+  lists = [],
+  defaultSource,
+  defaultSubSource,
+}: BulkImportProps) {
   const toast = useToast()
   const [error, setError] = useState('')
   const [rows, setRows] = useState<string[][]>([])
@@ -276,7 +350,11 @@ export function BulkImportDrawer({ open, onClose, lists = [] }: BulkImportProps)
     <Drawer
       open
       title="Bulk import"
-      subtitle="Upload a CSV file of leads"
+      subtitle={
+        defaultSubSource || defaultSource
+          ? `Upload a CSV file of leads for ${[defaultSource, defaultSubSource].filter(Boolean).join(' · ')}`
+          : 'Upload a CSV file of leads'
+      }
       onClose={onClose}
       footer={
         <>
@@ -285,9 +363,10 @@ export function BulkImportDrawer({ open, onClose, lists = [] }: BulkImportProps)
             variant="primary"
             disabled={rows.length === 0}
             onClick={() => {
-              const problems = importProblems(rows)
+              const prepared = applyDefaultSource(rows, defaultSource, defaultSubSource)
+              const problems = importProblems(prepared)
               if (problems.length > 0) return setError(problems.join(' '))
-              const n = importLeadRows(CURRENT_USER_ID, rows, list?.id)
+              const n = importLeadRows(CURRENT_USER_ID, prepared, list?.id)
               if (n === 0)
                 return setError('No valid rows found. Each row needs a first name and mobile.')
               toast(list ? `${n} leads imported into ${list.name}` : `${n} leads imported`)
