@@ -1,6 +1,9 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useCan } from '@shared/auth/useCan'
 import { Badge, Drawer } from '@shared/components'
-import { fmtDayYear, inr, towerLabel } from '@shared/utils/format'
+import { fmtDay, fmtDayYear, inr, towerLabel } from '@shared/utils/format'
+import { loadBookingFinance, type BookingFinance } from '../finance/api'
 import { getBookingDetail, money } from './api'
 import BookingFormSection from './BookingFormSection'
 import BuyersSection from './BuyersSection'
@@ -26,10 +29,27 @@ type Props = {
 
 /** One booking: buyers, permission-gated extended details, contracts and documents. */
 export default function BookingDrawer({ projectId, bookingId, onClose, onChanged }: Props) {
+  const canFinance = useCan('finance:view')
+  const [fin, setFin] = useState<BookingFinance | null>(null)
   const { state, reload } = useLoad(
     useCallback(() => getBookingDetail(projectId, bookingId), [projectId, bookingId]),
   )
   const docs = useDocuments({ bookingId })
+
+  useEffect(() => {
+    if (!canFinance) return
+    let active = true
+    loadBookingFinance(projectId, bookingId)
+      .then((res) => {
+        if (active) setFin(res)
+      })
+      .catch(() => {
+        // Ignore if finance data is unavailable for this role/mock.
+      })
+    return () => {
+      active = false
+    }
+  }, [canFinance, projectId, bookingId])
 
   if (state.status !== 'ready') {
     return (
@@ -93,9 +113,72 @@ export default function BookingDrawer({ projectId, bookingId, onClose, onChanged
               </div>
             </div>
           </div>
-          <p className="mt-2 text-caption text-foreground-muted">
-            Payments for this booking are tracked in Finance.
-          </p>
+          {(() => {
+            const agreement = fin?.agreementValue ?? money(b.agreement_value) ?? 0
+            const paid = fin?.received ?? money(b.amount_paid) ?? 0
+            const balanceLeft = Math.max(0, agreement - paid)
+            return (
+              <div className="mt-3 rounded-card border border-line bg-surface p-3 text-body">
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <div className="text-caption text-foreground-muted">Total paid</div>
+                    <div className="text-subheading font-semibold text-success tabular-nums">
+                      {inr(paid)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-caption text-foreground-muted">Balance left</div>
+                    <div className="text-subheading font-semibold text-foreground-ink tabular-nums">
+                      {inr(balanceLeft)}
+                    </div>
+                  </div>
+                  <div className="flex items-end justify-end">
+                    <Link
+                      to="/crm/finance/invoices"
+                      className="text-caption font-medium text-brand hover:underline"
+                    >
+                      Open in Finance →
+                    </Link>
+                  </div>
+                </div>
+                {fin && (
+                  <div className="mt-3 border-t border-line pt-2.5">
+                    <div className="mb-1.5 flex items-center justify-between text-caption font-semibold text-foreground-muted">
+                      <span>Payment transactions ({fin.payments.length})</span>
+                      {fin.advance > 0 && <span>Advance: {inr(fin.advance)}</span>}
+                    </div>
+                    {fin.payments.length === 0 ? (
+                      <p className="text-caption text-foreground-muted">
+                        No payment receipts recorded yet.
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-line/60">
+                        {fin.payments.map((p) => (
+                          <li
+                            key={p.id}
+                            className="flex items-center justify-between py-1.5 text-caption"
+                          >
+                            <div>
+                              <span className="font-mono font-medium text-foreground-ink">
+                                {p.receiptNumber}
+                              </span>{' '}
+                              <span className="text-foreground-muted">
+                                · {fmtDay(p.receivedOn)} · {p.mode.toUpperCase()}
+                                {p.reference ? ` (${p.reference})` : ''}
+                              </span>
+                            </div>
+                            <span className="font-semibold text-foreground-ink tabular-nums">
+                              {inr(p.amount)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })()}
         </div>
 
         <BuyersSection
