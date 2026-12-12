@@ -242,6 +242,9 @@ export const decideWorkerDocument = (workerId: string, documentId: string, appro
     method: 'POST',
     body: { approve },
   })
+/** HR deletes a document it rejected (and its file). Verified and pending documents stay. */
+export const deleteRejectedWorkerDocument = (workerId: string, documentId: string) =>
+  authedFetch<void>(`${WF}/workers/${workerId}/documents/${documentId}`, { method: 'DELETE' })
 export const uploadWorkerDocumentFile = (workerId: string, documentId: string, file: File) => {
   const form = new FormData()
   form.append('file', file)

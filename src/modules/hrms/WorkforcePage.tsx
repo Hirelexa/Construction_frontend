@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { HardHat, Plus } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
@@ -26,27 +26,39 @@ import { loadWorkSites } from './api'
 import { useRevision } from './helpers'
 import OptionField, { type SelectOption } from './OptionField'
 import { Problem } from './ui'
-import DocumentFileActions from './DocumentFileActions'
+import ClearancePanel from './ClearancePanel'
+import ListSearch from './ListSearch'
+import { matchesQuery } from './search'
+import SearchSelect from './SearchSelect'
+import WorkerDocumentsDialog from './WorkerDocumentsDialog'
+import MobileField from './MobileField'
+import {
+  digitsOnly,
+  EMPTY_MOBILE,
+  formatMobile,
+  idNumberError,
+  joinMobile,
+  mobileError,
+  splitMobile,
+  type Mobile,
+} from './mobile'
 import ReplacementQueue from './ReplacementQueue'
 import ManpowerPlanView from './ManpowerPlanView'
 import { RequisitionQueue, TransferQueue } from './ManpowerQueues'
 import {
   activateWorkOrder,
   addRate,
-  addWorkerDocument,
   allocateWorker,
   closeWorkOrder,
   createTrade,
   createWorker,
   createWorkOrder,
-  decideWorkerDocument,
   endAllocation,
   getInboxCounts,
   listAllocations,
   listContractorOptions,
   listRates,
   listTrades,
-  listWorkerDocuments,
   listWorkers,
   listWorkOrders,
   rejectWorker,
@@ -59,18 +71,25 @@ import {
   type Rate,
   type Worker,
   type WorkerAction,
-  type WorkerDocument,
   type WorkerStatus,
   type WorkOrder,
 } from './workforceApi'
 
 type Tab =
-  'workers' | 'orders' | 'allocations' | 'replacements' | 'plan' | 'requisitions' | 'transfers'
+  | 'workers'
+  | 'orders'
+  | 'allocations'
+  | 'replacements'
+  | 'clearance'
+  | 'plan'
+  | 'requisitions'
+  | 'transfers'
 const TABS: readonly Tab[] = [
   'workers',
   'orders',
   'allocations',
   'replacements',
+  'clearance',
   'plan',
   'requisitions',
   'transfers',
@@ -139,6 +158,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const canVerify = useCan('hrms:worker_verify')
   const canManage = useCan('hrms:manage')
   const canAllocate = useCan('hrms:allocation_manage')
+  const canClear = useCan('hrms:clearance_manage')
   const canRates = useCan('hrms:wage_manage')
   const canSeeRates = useCan('hrms:wage_rate_view')
   const canPlan = useCan('hrms:manpower_plan')
@@ -150,6 +170,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
     const asked = searchParams.get('tab') as Tab | null
     if (!asked || !TABS.includes(asked)) return 'workers'
     if (asked === 'replacements') return canVerify || canAllocate ? asked : 'workers'
+    if (asked === 'clearance') return canVerify || canClear ? asked : 'workers'
     if (asked === 'plan' || asked === 'requisitions' || asked === 'transfers') {
       return canPlan ? asked : 'workers'
     }
@@ -158,6 +179,20 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const [busy, setBusy] = useState(false)
 
   const workers = useAsync(`hrms:wf:workers:${rev}`, () => listWorkers())
+  // The Workers tab's search runs on the server (name, code or mobile), a moment after typing stops.
+  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  useEffect(() => {
+    const wait = window.setTimeout(() => setQuery(search.trim()), 300)
+    return () => window.clearTimeout(wait)
+  }, [search])
+  const found = useAsync(
+    `hrms:wf:workers:search:${query}:${rev}`,
+    () => listWorkers({ q: query }),
+    {
+      enabled: query !== '',
+    },
+  )
   const orders = useAsync(`hrms:wf:orders:${rev}`, () => listWorkOrders())
   const allocations = useAsync(`hrms:wf:alloc:${rev}`, () => listAllocations())
   const inbox = useAsync(`hrms:wf:inbox:${rev}`, () => getInboxCounts(), { enabled: canVerify })
@@ -174,8 +209,36 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const tradeName = new Map(tradeRows.map((t) => [t.id, t.name]))
   const workerById = new Map(workerRows.map((w) => [w.id, w]))
   const orderById = new Map(orderRows.map((o) => [o.id, o]))
-  const projectName = new Map(projects.map((p) => [p.id, p.name]))
 
+  const projectName = new Map(projects.map((p) => [p.id, p.name]))
+  const siteById = new Map((sites.data ?? []).map((s) => [s.id, s.name]))
+  // Work orders and allocations are filtered here: their lists load in full.
+  const [orderSearch, setOrderSearch] = useState('')
+  const [allocationSearch, setAllocationSearch] = useState('')
+  const shownOrders = orderRows.filter((o) =>
+    matchesQuery(
+      orderSearch,
+      o.work_order_no,
+      contractorName.get(o.contractor_id),
+      projectName.get(o.project_id),
+      o.package,
+      o.status,
+    ),
+  )
+  const shownAllocations = allocationRows.filter((a) => {
+    const worker = workerById.get(a.worker_id)
+    const order = orderById.get(a.work_order_id)
+    return matchesQuery(
+      allocationSearch,
+      worker?.full_name,
+      worker?.worker_code,
+      worker?.mobile,
+      order?.work_order_no,
+      order ? projectName.get(order.project_id) : null,
+      a.work_site_id ? siteById.get(a.work_site_id) : null,
+      a.status,
+    )
+  })
   const [problem, setProblem] = useState<string | null>(null)
   const run = async (work: () => Promise<unknown>, done: string, close?: () => void) => {
     setBusy(true)
@@ -199,7 +262,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const [wTrade, setWTrade] = useState('')
   const [wCustomTrade, setWCustomTrade] = useState('')
   const [wSkill, setWSkill] = useState('skilled')
-  const [wMobile, setWMobile] = useState('')
+  const [wMobile, setWMobile] = useState<Mobile>(EMPTY_MOBILE)
   const [wIdType, setWIdType] = useState('aadhaar')
   const [wIdNumber, setWIdNumber] = useState('')
   const isCustomWorkerTrade = wTrade === CUSTOM_TRADE
@@ -213,7 +276,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const [eName, setEName] = useState('')
   const [eTrade, setETrade] = useState('')
   const [eCustomTrade, setECustomTrade] = useState('')
-  const [eMobile, setEMobile] = useState('')
+  const [eMobile, setEMobile] = useState<Mobile>(EMPTY_MOBILE)
   const [eSkill, setESkill] = useState('')
 
   // Edit work order
@@ -228,14 +291,6 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
 
   // Documents
   const [docsFor, setDocsFor] = useState<Worker | null>(null)
-  const docs = useAsync(
-    `hrms:wf:docs:${docsFor?.id ?? ''}:${rev}`,
-    () => listWorkerDocuments(docsFor?.id ?? ''),
-    { enabled: !!docsFor },
-  )
-  const [dType, setDType] = useState('')
-  const [dNumber, setDNumber] = useState('')
-  const [dExpiry, setDExpiry] = useState('')
 
   // Trade
   const [tradeOpen, setTradeOpen] = useState(false)
@@ -298,7 +353,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
       header: 'Contractor',
       render: (w) => contractorName.get(w.contractor_id) ?? '—',
     },
-    { id: 'mobile', header: 'Mobile', render: (w) => w.mobile ?? '—' },
+    { id: 'mobile', header: 'Mobile', render: (w) => formatMobile(w.mobile) },
     {
       id: 'id',
       header: 'ID',
@@ -329,9 +384,6 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
             size="sm"
             onClick={() => {
               setProblem(null)
-              setDType('')
-              setDNumber('')
-              setDExpiry('')
               setDocsFor(w)
             }}
           >
@@ -345,7 +397,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
                 setEName(w.full_name)
                 setETrade(w.custom_trade_name ? CUSTOM_TRADE : (w.trade_id ?? ''))
                 setECustomTrade(w.custom_trade_name ?? '')
-                setEMobile(w.mobile ?? '')
+                setEMobile(splitMobile(w.mobile))
                 setESkill(w.skill_level ?? '')
                 setEditWorker(w)
               }}
@@ -558,7 +610,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
                 disabled={activeWorkers.length === 0 || activeOrders.length === 0}
                 onClick={() => {
                   setProblem(null)
-                  setAWorker(activeWorkers[0]?.id ?? '')
+                  setAWorker('')
                   setAOrder(activeOrders[0]?.id ?? '')
                   setASite('')
                   setAllocOpen(true)
@@ -601,6 +653,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
           { id: 'orders', label: 'Work orders', count: orders.data?.total ?? 0 },
           { id: 'allocations', label: 'Allocations', count: allocations.data?.total ?? 0 },
           ...(canVerify || canAllocate ? [{ id: 'replacements', label: 'Replacements' }] : []),
+          ...(canVerify || canClear ? [{ id: 'clearance', label: 'Clearance & gate passes' }] : []),
           ...(canPlan
             ? [
                 { id: 'plan', label: 'Manpower plan' },
@@ -635,9 +688,31 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
             description="Add a trade, then register workers under a contractor. HR verifies each worker before they can be allocated."
           />
         ) : (
-          <Card padded={false}>
-            <DataTable columns={workerColumns} rows={workerRows} rowKey={(w) => w.id} />
-          </Card>
+          <div className="flex flex-col gap-3">
+            <ListSearch
+              label="Search workers"
+              placeholder="Search by name, code or mobile"
+              value={search}
+              onChange={setSearch}
+              matched={query === search.trim() ? found.data?.total : undefined}
+              noun="worker"
+            />
+            {query && found.data?.items.length === 0 ? (
+              <EmptyState
+                icon={<HardHat size={28} />}
+                title="No workers match"
+                description="Try part of the name, the worker code (W-000012) or the mobile number."
+              />
+            ) : (
+              <Card padded={false}>
+                <DataTable
+                  columns={workerColumns}
+                  rows={query ? (found.data?.items ?? []) : workerRows}
+                  rowKey={(w) => w.id}
+                />
+              </Card>
+            )}
+          </div>
         )
       ) : tab === 'orders' ? (
         orderRows.length === 0 ? (
@@ -647,12 +722,35 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
             description="A work order ties a contractor to a project, with the manpower and rates agreed."
           />
         ) : (
-          <Card padded={false}>
-            <DataTable columns={orderColumns} rows={orderRows} rowKey={(o) => o.id} />
-          </Card>
+          <div className="flex flex-col gap-3">
+            <ListSearch
+              label="Search work orders"
+              placeholder="Search by order no, contractor or project"
+              value={orderSearch}
+              onChange={setOrderSearch}
+              matched={shownOrders.length}
+              noun="work order"
+            />
+            {shownOrders.length === 0 ? (
+              <EmptyState
+                icon={<HardHat size={28} />}
+                title="No work orders match"
+                description="Try the order number (WO-001), the contractor or the project."
+              />
+            ) : (
+              <Card padded={false}>
+                <DataTable columns={orderColumns} rows={shownOrders} rowKey={(o) => o.id} />
+              </Card>
+            )}
+          </div>
         )
       ) : tab === 'replacements' ? (
         <ReplacementQueue canDecide={canVerify} onDecided={bump} />
+      ) : tab === 'clearance' ? (
+        <ClearancePanel
+          canManage={canClear}
+          projects={projects.map((p) => ({ value: p.id, label: p.name }))}
+        />
       ) : tab === 'plan' ? (
         <ManpowerPlanView />
       ) : tab === 'requisitions' ? (
@@ -666,9 +764,27 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
           description="Allocate verified workers to an active work order so that attendance can be recorded."
         />
       ) : (
-        <Card padded={false}>
-          <DataTable columns={allocationColumns} rows={allocationRows} rowKey={(a) => a.id} />
-        </Card>
+        <div className="flex flex-col gap-3">
+          <ListSearch
+            label="Search allocations"
+            placeholder="Search by worker, work order, project or site"
+            value={allocationSearch}
+            onChange={setAllocationSearch}
+            matched={shownAllocations.length}
+            noun="allocation"
+          />
+          {shownAllocations.length === 0 ? (
+            <EmptyState
+              icon={<HardHat size={28} />}
+              title="No allocations match"
+              description="Try the worker's name or code, the work order, the project or the site."
+            />
+          ) : (
+            <Card padded={false}>
+              <DataTable columns={allocationColumns} rows={shownAllocations} rowKey={(a) => a.id} />
+            </Card>
+          )}
+        </div>
       )}
 
       <Modal
@@ -731,7 +847,9 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
                 !wName.trim() ||
                 !wContractor ||
                 !wTrade ||
-                (isCustomWorkerTrade && !wCustomTrade.trim())
+                (isCustomWorkerTrade && !wCustomTrade.trim()) ||
+                mobileError(wMobile) !== undefined ||
+                idNumberError(wIdType, wIdNumber) !== undefined
               }
               onClick={() =>
                 void run(
@@ -742,7 +860,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
                       trade_id: isCustomWorkerTrade ? null : wTrade,
                       custom_trade_name: isCustomWorkerTrade ? wCustomTrade.trim() : null,
                       skill_level: wSkill,
-                      mobile: wMobile.trim() || null,
+                      mobile: joinMobile(wMobile),
                       id_type: wIdNumber.trim() ? wIdType : null,
                       id_number: wIdNumber.trim() || null,
                     }),
@@ -753,7 +871,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
                     setWTrade('')
                     setWCustomTrade('')
                     setWSkill('skilled')
-                    setWMobile('')
+                    setWMobile(EMPTY_MOBILE)
                     setWIdNumber('')
                   },
                 )
@@ -819,28 +937,32 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
               options={SKILL_LEVELS}
             />
           </FormField>
-          <FormField label="Mobile">
-            <Input
-              aria-label="Worker mobile"
-              value={wMobile}
-              onChange={(e) => setWMobile(e.target.value)}
-            />
-          </FormField>
-          <div className="grid grid-cols-2 gap-3">
+          <MobileField value={wMobile} onChange={setWMobile} ariaLabel="Worker mobile" />
+          <div className="grid grid-cols-[160px_1fr] gap-3">
             <FormField label="ID type">
               <OptionField
                 aria-label="Worker ID type"
                 value={wIdType}
-                onChange={(e) => setWIdType(e.target.value)}
+                onChange={(e) => {
+                  setWIdType(e.target.value)
+                  setWIdNumber('')
+                }}
                 options={ID_TYPES}
               />
             </FormField>
-            <FormField label="ID number">
+            <FormField label="ID number" error={idNumberError(wIdType, wIdNumber)}>
               <Input
                 aria-label="Worker ID number"
                 value={wIdNumber}
                 autoComplete="off"
-                onChange={(e) => setWIdNumber(e.target.value)}
+                inputMode={wIdType === 'aadhaar' ? 'numeric' : undefined}
+                maxLength={wIdType === 'aadhaar' ? 12 : 30}
+                placeholder={wIdType === 'aadhaar' ? '12 digit Aadhaar number' : undefined}
+                onChange={(e) =>
+                  setWIdNumber(
+                    wIdType === 'aadhaar' ? digitsOnly(e.target.value, 12) : e.target.value,
+                  )
+                }
               />
             </FormField>
           </div>
@@ -1076,13 +1198,22 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
         <div className="flex flex-col gap-3">
           {problem && <Problem>{problem}</Problem>}
           <FormField label="Worker" required>
-            <OptionField
-              aria-label="Allocate worker"
+            <SearchSelect
+              ariaLabel="Allocate worker"
+              placeholder="Search by name, code or mobile"
+              emptyText="No active worker matches"
               value={aWorker}
-              onChange={(e) => setAWorker(e.target.value)}
+              onChange={setAWorker}
               options={activeWorkers.map((w) => ({
                 value: w.id,
                 label: `${w.worker_code} · ${w.full_name}`,
+                hint: [
+                  w.trade_id ? tradeName.get(w.trade_id) : w.custom_trade_name,
+                  contractorName.get(w.contractor_id),
+                  w.mobile ? formatMobile(w.mobile) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
               }))}
             />
           </FormField>
@@ -1184,7 +1315,8 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
                 busy ||
                 !eName.trim() ||
                 !eTrade ||
-                (eTrade === CUSTOM_TRADE && !eCustomTrade.trim())
+                (eTrade === CUSTOM_TRADE && !eCustomTrade.trim()) ||
+                mobileError(eMobile) !== undefined
               }
               onClick={() =>
                 void run(
@@ -1194,7 +1326,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
                       ...(eTrade === CUSTOM_TRADE
                         ? { trade_id: null, custom_trade_name: eCustomTrade.trim() }
                         : { trade_id: eTrade, custom_trade_name: null }),
-                      mobile: eMobile.trim() || null,
+                      mobile: joinMobile(eMobile),
                       skill_level: eSkill.trim() || null,
                     }),
                   'Worker updated',
@@ -1237,13 +1369,7 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
               />
             </FormField>
           )}
-          <FormField label="Mobile">
-            <Input
-              aria-label="Edit worker mobile"
-              value={eMobile}
-              onChange={(e) => setEMobile(e.target.value)}
-            />
-          </FormField>
+          <MobileField value={eMobile} onChange={setEMobile} ariaLabel="Edit worker mobile" />
           <FormField label="Skill level">
             <Input
               aria-label="Edit worker skill level"
@@ -1350,152 +1476,13 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
         </div>
       </Modal>
 
-      <Modal
-        open={!!docsFor}
+      <WorkerDocumentsDialog
+        worker={docsFor}
+        canAdd={canInitiate || canVerify}
+        canVerify={canVerify}
         onClose={() => setDocsFor(null)}
-        title={`Documents · ${docsFor?.full_name ?? ''}`}
-        footer={<Button onClick={() => setDocsFor(null)}>Close</Button>}
-      >
-        <div className="flex flex-col gap-3">
-          {problem && <Problem>{problem}</Problem>}
-          {(docs.data ?? []).length === 0 ? (
-            <Text variant="body" tone="muted">
-              No documents yet.
-            </Text>
-          ) : (
-            <DataTable
-              columns={[
-                { id: 'type', header: 'Document', render: (d: WorkerDocument) => d.document_type },
-                {
-                  id: 'expiry',
-                  header: 'Expires',
-                  render: (d: WorkerDocument) =>
-                    d.expiry_date ? (
-                      <Badge tone={d.expired ? 'danger' : 'neutral'}>
-                        {fmtDayYear(d.expiry_date)}
-                      </Badge>
-                    ) : (
-                      '—'
-                    ),
-                },
-                {
-                  id: 'status',
-                  header: 'Status',
-                  render: (d: WorkerDocument) => (
-                    <Badge
-                      tone={
-                        d.verification_status === 'verified'
-                          ? 'success'
-                          : d.verification_status === 'rejected'
-                            ? 'danger'
-                            : 'warning'
-                      }
-                    >
-                      {d.verification_status}
-                    </Badge>
-                  ),
-                },
-                {
-                  id: 'actions',
-                  header: '',
-                  render: (d: WorkerDocument) => (
-                    <div className="flex gap-2">
-                      <DocumentFileActions
-                        workerId={d.worker_id}
-                        document={d}
-                        canUpload={false}
-                        onChanged={bump}
-                      />
-                      {canVerify && d.verification_status === 'pending' && (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            disabled={busy}
-                            onClick={() =>
-                              void run(
-                                () => decideWorkerDocument(d.worker_id, d.id, true),
-                                'Document verified',
-                              )
-                            }
-                          >
-                            Verify
-                          </Button>
-                          <Button
-                            size="sm"
-                            disabled={busy}
-                            onClick={() =>
-                              void run(
-                                () => decideWorkerDocument(d.worker_id, d.id, false),
-                                'Document rejected',
-                              )
-                            }
-                          >
-                            Reject
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  ),
-                },
-              ]}
-              rows={docs.data ?? []}
-              rowKey={(d) => d.id}
-            />
-          )}
-          {(canInitiate || canVerify) && (
-            <div className="flex flex-col gap-3 border-t border-line pt-3">
-              <Text variant="caption" tone="muted">
-                Add a document
-              </Text>
-              <div className="grid grid-cols-3 gap-3">
-                <Input
-                  aria-label="Document type"
-                  placeholder="Type, for example safety_card"
-                  value={dType}
-                  onChange={(e) => setDType(e.target.value)}
-                />
-                <Input
-                  aria-label="Document number"
-                  placeholder="Number"
-                  value={dNumber}
-                  onChange={(e) => setDNumber(e.target.value)}
-                />
-                <Input
-                  aria-label="Document expiry"
-                  type="date"
-                  value={dExpiry}
-                  onChange={(e) => setDExpiry(e.target.value)}
-                />
-              </div>
-              <div>
-                <Button
-                  variant="primary"
-                  disabled={busy || !dType.trim()}
-                  onClick={() =>
-                    void run(
-                      () =>
-                        addWorkerDocument(docsFor?.id ?? '', {
-                          document_type: dType.trim(),
-                          document_number: dNumber.trim() || null,
-                          expiry_date: dExpiry || null,
-                        }),
-                      'Document added',
-                      () => {
-                        setDType('')
-                        setDNumber('')
-                        setDExpiry('')
-                      },
-                    )
-                  }
-                >
-                  Add document
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      </Modal>
+        onChanged={bump}
+      />
     </div>
   )
 }

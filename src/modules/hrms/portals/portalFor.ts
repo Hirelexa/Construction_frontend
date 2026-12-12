@@ -50,6 +50,8 @@ const PORTAL_ROOTS: Partial<Record<Portal, string>> = {
 export function restrictedPortalRedirect(user: SessionUser | null, pathname: string): string | null {
   const root = PORTAL_ROOTS[portalFor(user)]
   if (!root || pathname === '/hrms/scan' || pathname.startsWith('/hrms/scan/')) return null
+  // A worker's gate pass QR opens its check page for whoever scans it at the gate.
+  if (pathname.startsWith('/hrms/gate-pass/')) return null
   if (pathname === root || pathname.startsWith(`${root}/`)) return null
   return hrmsLandingFor(user)
 }
