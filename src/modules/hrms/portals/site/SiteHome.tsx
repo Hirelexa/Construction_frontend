@@ -39,8 +39,23 @@ export default function SiteHome() {
           {[
             {
               label: 'Deployed workers',
-              value: summary.data.deployed_workers,
+              value: `${summary.data.deployed_manpower ?? summary.data.deployed_workers} / ${summary.data.planned_manpower ?? summary.data.deployed_workers}`,
               to: '/hrms/site/workforce',
+            },
+            {
+              label: 'Manpower shortage',
+              value: summary.data.manpower_shortage ?? 0,
+              to: '/hrms/site/workforce',
+            },
+            {
+              label: 'Active contractors',
+              value: summary.data.active_contractors ?? 0,
+              to: '/hrms/site/workforce',
+            },
+            {
+              label: 'Open safety issues',
+              value: summary.data.open_safety_issues ?? 0,
+              to: '/hrms/site/safety',
             },
             { label: 'Present today', value: summary.data.present, to: '/hrms/site/corrections' },
             {

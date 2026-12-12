@@ -12,7 +12,6 @@ import { useDb } from '../sales/store'
 import { useLiveLeads } from '../sales/liveLeads'
 import {
   exportSpend,
-  loadCaptureForms,
   loadChannel,
   loadSpend,
   rangeDates,
@@ -29,7 +28,6 @@ import AssetsLibrary from './AssetsLibrary'
 import ChannelLeads from './ChannelLeads'
 import DateRangeFilter from './DateRangeFilter'
 import { GROUPS, kindOfRow } from './groups'
-import PublishingWorkflow from './PublishingWorkflow'
 import SpendEntries from './SpendEntries'
 import { STATE_TONE } from './ui'
 
@@ -137,9 +135,6 @@ function ChannelView({
   const toast = useToast()
   const canSpend = useCan('marketing:spend')
   const canManageAssets = useCan('marketing:campaign')
-  const canConnectMarketing = useCan('marketing:connect')
-  const canManageSources = useCan('sales:sources')
-  const canManageForms = canConnectMarketing || canManageSources
   const [assetsOpen, setAssetsOpen] = useState(false)
   const [range, setRange] = useState<RangeKey>(initialRange)
   const [customRange, setCustomRange] = useState<MarketingDateRange | null>(initialCustomRange)
@@ -154,9 +149,6 @@ function ChannelView({
     loadChannel(projectId, sourceId, from, to),
   )
   const detail: ChannelDetail | null | undefined = channel.data
-  const formsAsync = useAsync(`channel-forms:${projectId}:${sourceId}:${rev}`, () =>
-    loadCaptureForms(projectId, sourceId),
-  )
 
   const filter: SpendFilter = { from, to, sourceId }
   const logKey = `channel-log:${projectId}:${sourceId}:${from}:${to}:${rev}`
@@ -349,20 +341,6 @@ function ChannelView({
           )}
         </Card>
       </div>
-
-      <PublishingWorkflow
-        projectId={projectId}
-        sourceId={sourceId}
-        channelName={row.label}
-        leadsCount={m.leads}
-        visitsCount={m.visits}
-        bookedCount={m.booked}
-        spendTotal={m.spend}
-        forms={formsAsync.data ?? []}
-        canManageForms={canManageForms}
-        onOpenAssets={() => setAssetsOpen(true)}
-        onFormsChanged={refresh}
-      />
 
       <ChannelLeads channel={row.label} />
 

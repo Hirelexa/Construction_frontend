@@ -51,6 +51,7 @@ export const PreSalesModule = page(() => import('@modules/crm/presales'), 'defau
 export const MilestonesModule = page(() => import('@modules/crm/milestones'), 'default')
 export const CommHubModule = page(() => import('@modules/crm/commhub'), 'default')
 export const ReportsModule = page(() => import('@modules/crm/reports'), 'default')
+export const PublicApplyPage = page(() => import('@modules/hrms/PublicApplyPage'), 'default')
 
 const ALL: readonly Page[] = [
   AdminModule,
@@ -82,6 +83,7 @@ const ALL: readonly Page[] = [
   MilestonesModule,
   CommHubModule,
   ReportsModule,
+  PublicApplyPage,
 ]
 
 /** Fetch every page's code now. The tests use it so pages render at once, as before splitting. */

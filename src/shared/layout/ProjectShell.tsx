@@ -13,7 +13,6 @@ import { hrmsItems, railItems } from './navigation'
 import CompanyMark from '../branding/CompanyMark'
 import HrmsNav from './HrmsNav'
 import ModuleSwitcher from './ModuleSwitcher'
-import NavIcon3D from './NavIcon3D'
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
 import UserMenu from './UserMenu'
@@ -144,6 +143,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
               <div className="mx-auto flex w-max gap-1 rounded-full bg-white/75 p-1 shadow-[0_4px_16px_-8px_rgb(16_40_34/0.25)] ring-1 ring-line">
                 {rail.map((item) => {
                   const on = pathname.startsWith(item.match)
+                  const Icon = item.icon
                   return (
                     <Link
                       key={item.id}
@@ -157,7 +157,15 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                           : 'pr-[10px] font-medium text-foreground-body hover:bg-white hover:text-foreground-ink max-lg:pr-4',
                       )}
                     >
-                      <NavIcon3D id={item.id} />
+                      <Icon
+                        size={18}
+                        strokeWidth={1.9}
+                        aria-hidden="true"
+                        className={cn(
+                          'shrink-0 transition-colors',
+                          on ? 'text-brand' : 'text-foreground-muted',
+                        )}
+                      />
                       {/* On a laptop-width screen only the open page shows its name, so the whole
                           row fits; the others keep theirs for screen readers and as a tooltip. */}
                       <span className={on ? undefined : 'sr-only max-lg:not-sr-only'}>
