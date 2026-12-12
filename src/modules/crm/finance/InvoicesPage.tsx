@@ -7,8 +7,15 @@ import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { cn } from '@shared/utils/cn'
 import { fmtDay, inr, inrShort, pct } from '@shared/utils/format'
-import { loadInvoices, loadInvoiceStats, type InvoiceFilter, type InvoiceRow } from './api'
+import {
+  findBookings,
+  loadInvoices,
+  loadInvoiceStats,
+  type InvoiceFilter,
+  type InvoiceRow,
+} from './api'
 import { useFinance } from './useFinance'
+import BuyerFinancialsCard from './BuyerFinancialsCard'
 import InvoiceDetail from './InvoiceDetail'
 import { MilestonesDrawer, RaiseInvoiceDrawer, RecordPaymentDrawer } from './paymentDrawers'
 import { STATUS_LABEL, STATUS_TONE } from './status'
@@ -69,6 +76,7 @@ export default function InvoicesPage() {
   const [status, setStatus] = useState<InvoiceFilter['status']>('all')
   const [rev, setRev] = useState(0)
   const [selectedId, setSelectedId] = useState<string>()
+  const [selectedBookingId, setSelectedBookingId] = useState<string>()
   const [more, setMore] = useState<More>()
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreError, setMoreError] = useState<string>()
@@ -81,11 +89,21 @@ export default function InvoicesPage() {
   const key = `${projectId}|${status}|${q}|${rev}`
   const first = useAsync(key, () => loadInvoices(projectId, filter))
   const stats = useAsync(`stats:${key}`, () => loadInvoiceStats(projectId, filter))
+  const bookingsRes = useAsync(`bookings:${projectId}:${q}:${rev}`, () =>
+    findBookings(projectId, q).catch(() => []),
+  )
 
   const extra = more?.key === key ? more : undefined
   const items = [...(first.data?.items ?? []), ...(extra?.items ?? [])]
+  const bookings = bookingsRes.data ?? []
   const next = extra ? extra.next : (first.data?.next ?? null)
-  const selected = items.find((i) => i.id === selectedId) ?? items[0]
+  const selected = selectedBookingId ? undefined : (items.find((i) => i.id === selectedId) ?? items[0])
+  const activeBookingId =
+    selectedBookingId && bookings.some((b) => b.id === selectedBookingId)
+      ? selectedBookingId
+      : !selected && bookings[0]
+        ? bookings[0].id
+        : undefined
   const changed = () => setRev((n) => n + 1)
   const s = stats.data
 
@@ -190,7 +208,10 @@ export default function InvoicesPage() {
                 <li key={v.id}>
                   <button
                     type="button"
-                    onClick={() => setSelectedId(v.id)}
+                    onClick={() => {
+                      setSelectedBookingId(undefined)
+                      setSelectedId(v.id)
+                    }}
                     aria-pressed={v.id === selected?.id}
                     className={cn(
                       'flex w-full items-start justify-between gap-3 rounded-control px-3 py-3 text-left',
@@ -220,12 +241,47 @@ export default function InvoicesPage() {
                   Loading invoices…
                 </li>
               )}
-              {!first.loading && items.length === 0 && (
+              {!first.loading && items.length === 0 && bookings.length === 0 && (
                 <li className="py-6 text-center text-body text-foreground-muted">
                   No invoices match
                 </li>
               )}
             </ul>
+          )}
+          {bookings.length > 0 && (
+            <div className="border-t border-line pt-3">
+              <div className="mb-1.5 px-1 text-caption font-semibold uppercase tracking-wide text-foreground-muted">
+                Buyer accounts ({bookings.length})
+              </div>
+              <ul className="flex max-h-[280px] flex-col gap-1 overflow-y-auto" aria-label="Buyer accounts">
+                {bookings.map((b) => (
+                  <li key={b.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBookingId(b.id)}
+                      aria-pressed={b.id === activeBookingId}
+                      className={cn(
+                        'flex w-full items-center justify-between gap-2 rounded-control px-3 py-2 text-left',
+                        b.id === activeBookingId ? 'bg-pale' : 'hover:bg-hover',
+                      )}
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-subheading">{b.buyer}</span>
+                        <span className="block truncate text-caption text-foreground-muted">
+                          Booking #{b.number} · Flat {b.unit}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block text-caption font-semibold tabular-nums">
+                          {inr(b.agreementValue)}
+                        </span>
+                        <Badge tone="neutral">{b.status}</Badge>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           <div className="flex items-center justify-between text-caption text-foreground-muted">
             <span>{items.length} shown</span>
@@ -252,6 +308,18 @@ export default function InvoicesPage() {
             rev={rev}
             onRecordPayment={() => setPay({ invoice: selected })}
             onChanged={changed}
+          />
+        ) : activeBookingId ? (
+          <BuyerFinancialsCard
+            projectId={projectId}
+            bookingId={activeBookingId}
+            rev={rev}
+            onSelectInvoice={(id) => {
+              setSelectedBookingId(undefined)
+              setSelectedId(id)
+            }}
+            onRaiseInvoice={canInvoice ? () => setRaiseOpen(true) : undefined}
+            onRecordPayment={canPay ? () => setPay({}) : undefined}
           />
         ) : (
           <Card className="py-16 text-center text-body text-foreground-muted">

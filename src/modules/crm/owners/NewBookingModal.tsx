@@ -370,7 +370,6 @@ function Wizard({
     }
   }
 
-  const canNext = !bad('lead')
   return (
     <Modal
       open
@@ -388,7 +387,7 @@ function Wizard({
             <ChevronLeft size={14} className="mr-2" /> Back
           </Button>
           <div className="flex flex-wrap items-center gap-2">
-            {step < STEPS.length - 1 && (step > 0 || canNext) && (
+            {step < STEPS.length - 1 && (
               <Button disabled={busy !== null} onClick={() => go(step + 1)}>
                 Next <ChevronRight size={14} className="ml-2" />
               </Button>

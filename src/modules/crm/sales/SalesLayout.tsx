@@ -4,10 +4,11 @@ import { useProject } from '@shared/project/project'
 import { useLiveLeads } from './liveLeads'
 
 const SECTIONS = [
-  ['Leads', '/crm/sales/leads'],
-  ['Qualified Leads', '/crm/sales/qualified-leads'],
-  ['Schedule Site Visits', '/crm/sales/site-visits'],
-  ['Targets & Receivables', '/crm/sales/targets'],
+  ['Opportunities', '/crm/sales/opportunities'],
+  ['Hot / Warm / Cold Leads', '/crm/sales/temperature'],
+  ['Negotiations', '/crm/sales/negotiations'],
+  ['Cost Sheets', '/crm/sales/cost-sheets'],
+  ['Booking Requests', '/crm/sales/booking-requests'],
 ] as const
 
 /** Section tabs + outlet shared by every Sales page (the top bar lives in the project shell). */

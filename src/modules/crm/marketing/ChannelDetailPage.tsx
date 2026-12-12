@@ -1,13 +1,23 @@
 import { useState } from 'react'
-import { ArrowLeft, Download, Image as ImageIcon } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Download, Image as ImageIcon, Plus } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/components'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  MenuItem,
+  PageHeader,
+  Popover,
+  useToast,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { useProject } from '@shared/project/project'
 import { inr } from '@shared/utils/format'
+import { AddLeadDrawer, BulkImportDrawer } from '../sales/components/LeadFormDrawers'
 import { useDb } from '../sales/store'
 import { useLiveLeads } from '../sales/liveLeads'
 import {
@@ -136,6 +146,7 @@ function ChannelView({
   const canSpend = useCan('marketing:spend')
   const canManageAssets = useCan('marketing:campaign')
   const [assetsOpen, setAssetsOpen] = useState(false)
+  const [addLeadMode, setAddLeadMode] = useState<'one' | 'bulk' | null>(null)
   const [range, setRange] = useState<RangeKey>(initialRange)
   const [customRange, setCustomRange] = useState<MarketingDateRange | null>(initialCustomRange)
   const [addSpend, setAddSpend] = useState(false)
@@ -249,6 +260,28 @@ function ChannelView({
             <Button onClick={() => setAssetsOpen(true)}>
               <ImageIcon size={14} className="mr-2" /> Assets
             </Button>
+            {group?.kind === 'offline' && (
+              <Popover
+                align="right"
+                trigger={({ toggle }) => (
+                  <Button variant="primary" onClick={toggle}>
+                    <Plus size={14} className="mr-2" /> Add lead{' '}
+                    <ChevronDown size={14} className="ml-2" />
+                  </Button>
+                )}
+              >
+                {(close) => (
+                  <>
+                    <MenuItem onClick={() => (close(), setAddLeadMode('one'))}>
+                      Add one lead
+                    </MenuItem>
+                    <MenuItem onClick={() => (close(), setAddLeadMode('bulk'))}>
+                      Bulk import
+                    </MenuItem>
+                  </>
+                )}
+              </Popover>
+            )}
           </>
         }
       />
@@ -365,6 +398,25 @@ function ChannelView({
         channelName={row.label}
         canManage={canManageAssets}
         onClose={() => setAssetsOpen(false)}
+      />
+      <AddLeadDrawer
+        open={addLeadMode === 'one'}
+        defaultSource={group?.label ?? 'Physical marketing'}
+        defaultSubSource={row.label}
+        onClose={() => {
+          setAddLeadMode(null)
+          refresh()
+        }}
+      />
+      <BulkImportDrawer
+        open={addLeadMode === 'bulk'}
+        defaultSource={group?.label ?? 'Physical marketing'}
+        defaultSubSource={row.label}
+        onClose={() => {
+          setAddLeadMode(null)
+          refresh()
+        }}
+        lists={[]}
       />
     </div>
   )

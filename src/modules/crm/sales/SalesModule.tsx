@@ -3,11 +3,15 @@ import { ToastProvider } from '@shared/components'
 import SalesLayout from './SalesLayout'
 import EntityDetailPage from './detail/EntityDetailPage'
 import BookingDetailPage from './pages/BookingDetailPage'
+import BookingRequestsPage from './pages/BookingRequestsPage'
 import BookingsPage from './pages/BookingsPage'
 import LeadsPage from './pages/LeadsPage'
+import NegotiationsPage from './pages/NegotiationsPage'
 import OpportunitiesPage from './pages/OpportunitiesPage'
+import SalesCostSheetsPage from './pages/SalesCostSheetsPage'
 import SiteVisitsPage from './pages/SiteVisitsPage'
 import TargetsPage from './pages/TargetsPage'
+import TemperatureLeadsPage from './pages/TemperatureLeadsPage'
 
 /** All Sales routes, mounted at /sales/* by the app. */
 export default function SalesModule() {
@@ -15,7 +19,7 @@ export default function SalesModule() {
     <ToastProvider>
       <Routes>
         <Route element={<SalesLayout />}>
-          <Route index element={<Navigate to="leads" replace />} />
+          <Route index element={<Navigate to="opportunities" replace />} />
           <Route path="leads" element={<LeadsPage />} />
           <Route path="leads/:leadId" element={<EntityDetailPage kind="lead" />} />
           <Route path="qualified-leads" element={<OpportunitiesPage />} />
@@ -23,6 +27,10 @@ export default function SalesModule() {
           <Route path="opportunities" element={<OpportunitiesPage />} />
           <Route path="opportunities/:oppId" element={<EntityDetailPage kind="opportunity" />} />
           <Route path="site-visits" element={<SiteVisitsPage />} />
+          <Route path="temperature" element={<TemperatureLeadsPage />} />
+          <Route path="negotiations" element={<NegotiationsPage />} />
+          <Route path="cost-sheets" element={<SalesCostSheetsPage />} />
+          <Route path="booking-requests" element={<BookingRequestsPage />} />
           <Route path="targets" element={<TargetsPage />} />
           <Route path="bookings" element={<BookingsPage />} />
           <Route path="bookings/:bookingId" element={<BookingDetailPage />} />
