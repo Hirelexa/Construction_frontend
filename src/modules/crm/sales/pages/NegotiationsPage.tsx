@@ -43,7 +43,8 @@ export default function NegotiationsPage() {
   const projectId = liveProjectId()
   const db = useDb()
   const canEdit = useCan('sales:edit')
-  const canApprove = useCan('sales:manage') || useCan('sales:edit')
+  const canManage = useCan('sales:manage')
+  const canApprove = canManage || canEdit
   const toast = useToast()
 
   const [rows, setRows] = useState<NegotiationRow[]>([])

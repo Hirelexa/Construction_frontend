@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Download, FileText, Plus, Search } from 'lucide-react'
 import { Badge, Button, Card, Chip } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
 import { downloadBlob } from '@shared/utils/download'
 import { fmtDay, inr } from '@shared/utils/format'
 import {
@@ -154,39 +155,17 @@ export default function BuyerFinancialsCard({
   onRaiseInvoice,
   onRecordPayment,
 }: Props) {
-  const [bookings, setBookings] = useState<BookingPick[]>([])
-  const [loadingList, setLoadingList] = useState(true)
-  const [listError, setListError] = useState<string>()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [internalId, setInternalId] = useState('')
-  const selectedId = bookingId ?? internalId
-  const setSelectedId = setInternalId
-  const [detail, setDetail] = useState<BookingFinance | null>(null)
-  const [loadingDetail, setLoadingDetail] = useState(false)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
 
-  useEffect(() => {
-    let active = true
-    setLoadingList(true)
-    setListError(undefined)
-    findBookings(projectId, '')
-      .then((list) => {
-        if (!active) return
-        setBookings(list)
-        setInternalId((prev) => (prev && list.some((b) => b.id === prev) ? prev : (list[0]?.id ?? '')))
-      })
-      .catch((err) => {
-        if (!active) return
-        setListError(errorMessage(err))
-      })
-      .finally(() => {
-        if (active) setLoadingList(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [projectId, rev])
+  const bookingsAsync = useAsync(`buyer-fin-list:${projectId}:${rev}`, () =>
+    findBookings(projectId, ''),
+  )
+  const bookings = useMemo(() => bookingsAsync.data ?? [], [bookingsAsync.data])
+  const loadingList = bookingsAsync.loading
+  const listError = bookingsAsync.error ? errorMessage(bookingsAsync.error) : undefined
 
   const filteredBookings = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -201,33 +180,19 @@ export default function BuyerFinancialsCard({
     })
   }, [bookings, search, statusFilter])
 
-  useEffect(() => {
-    if (!bookingId && filteredBookings.length > 0 && !filteredBookings.some((b) => b.id === selectedId)) {
-      setInternalId(filteredBookings[0].id)
-    }
-  }, [bookingId, filteredBookings, selectedId])
+  const selectedId =
+    bookingId ??
+    (filteredBookings.some((b) => b.id === internalId)
+      ? internalId
+      : (filteredBookings[0]?.id ?? ''))
+  const setSelectedId = setInternalId
 
-  useEffect(() => {
-    if (!selectedId) {
-      setDetail(null)
-      return
-    }
-    let active = true
-    setLoadingDetail(true)
-    loadBookingFinance(projectId, selectedId)
-      .then((res) => {
-        if (active) setDetail(res)
-      })
-      .catch(() => {
-        if (active) setDetail(null)
-      })
-      .finally(() => {
-        if (active) setLoadingDetail(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [projectId, selectedId, rev])
+  const detailAsync = useAsync(
+    selectedId ? `buyer-fin-detail:${projectId}:${selectedId}:${rev}` : 'buyer-fin-detail:none',
+    () => (selectedId ? loadBookingFinance(projectId, selectedId) : Promise.resolve(null)),
+  )
+  const detail = detailAsync.data ?? null
+  const loadingDetail = detailAsync.loading
 
   const selectedBooking = bookings.find((b) => b.id === selectedId)
   const totalAgreement = bookings.reduce((acc, b) => acc + b.agreementValue, 0)
