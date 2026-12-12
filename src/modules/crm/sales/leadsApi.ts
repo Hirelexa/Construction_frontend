@@ -7,14 +7,17 @@
 import { findProjectId } from '@shared/api/projects'
 import type { ScoreBand, ScoreFactor } from '@shared/api/scoring'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { saveFile } from '@shared/utils/fileSource'
 import { sortTypes, type PurchaseTimeline } from '@shared/utils/leadPreferences'
 import { CURRENT_USER_ID } from './constants'
 import type {
   Activity,
   ActivityType,
   CallLog,
+  Email,
   Label,
   Lead,
+  LeadDocument,
   LeadStatus,
   Note,
   Rating,
@@ -111,7 +114,7 @@ export async function loadPeople(): Promise<{ me: User | null; users: User[] }> 
   // Both requests go out together; the list is filtered once "me" is known.
   const [self, page] = await Promise.allSettled([
     authedFetch<{ id: string; name: string }>('/auth/me'),
-    authedFetch<{ items: { id: string; name: string }[] }>('/admin/users?limit=100'),
+    authedFetch<{ items: { id: string; name: string }[] }>('/admin/users?limit=100&module=crm'),
   ])
   let me: User | null = null
   if (self.status === 'fulfilled') {
@@ -562,6 +565,7 @@ export async function importCsv(
 const TYPE: Record<string, ActivityType> = {
   note: 'Notes',
   call: 'Calls Logged',
+  email: 'Notes',
   follow_up: 'Tasks Activity',
   follow_up_done: 'Tasks Activity',
   status_change: 'Status Changes',
@@ -572,6 +576,7 @@ export type LeadTimeline = {
   notes: Note[]
   calls: CallLog[]
   tasks: Task[]
+  emails: Email[]
 }
 
 /**
@@ -582,7 +587,7 @@ export async function loadLeadTimeline(projectId: string, leadId: string): Promi
   const detail = await authedFetch<ApiDetail>(
     `/projects/${projectId}/leads/${leadId}?include=activities`,
   )
-  const out: LeadTimeline = { activities: [], notes: [], calls: [], tasks: [] }
+  const out: LeadTimeline = { activities: [], notes: [], calls: [], tasks: [], emails: [] }
   // When each follow-up was completed: a completion entry points at the follow-up it completes.
   const doneAt = new Map<string, string>()
   for (const a of detail.activities) {
@@ -619,6 +624,18 @@ export async function loadLeadTimeline(projectId: string, leadId: string): Promi
         loggedBy: a.actor_label,
         loggedAt: when,
         channel: 'Logs',
+      })
+    } else if (a.type === 'email') {
+      const lines = a.detail.split('\n')
+      const first = lines[0] ?? ''
+      const subject = first.startsWith('Subject: ') ? first.slice(9) : 'Email'
+      const body = first.startsWith('Subject: ') ? lines.slice(1).join('\n').trim() : a.detail
+      out.emails.push({
+        id: a.id,
+        entityId: leadId,
+        subject,
+        body,
+        sentAt: when,
       })
     } else if (task) {
       out.tasks.push({
@@ -745,4 +762,124 @@ export async function setSiteVisitOutcomeApi(
     method: 'PATCH',
     body: { version: visit.version, status: to },
   })
+}
+
+export async function sendLeadEmailApi(
+  projectId: string,
+  leadId: string,
+  input: { subject: string; body: string },
+): Promise<void> {
+  await authedFetch(`/projects/${projectId}/leads/${leadId}/emails`, {
+    method: 'POST',
+    body: input,
+  })
+}
+
+type ApiLeadDocument = {
+  id: string
+  lead_id: string
+  file_name: string
+  content_type: string
+  size_bytes: number
+  uploaded_by: string | null
+  uploaded_by_name: string | null
+  created_at: string
+}
+
+export async function listLeadDocumentsApi(
+  projectId: string,
+  leadId: string,
+): Promise<LeadDocument[]> {
+  const rows = await authedFetch<ApiLeadDocument[]>(
+    `/projects/${projectId}/leads/${leadId}/documents`,
+  )
+  return rows.map((r) => ({
+    id: r.id,
+    entityId: r.lead_id,
+    fileName: r.file_name,
+    uploadedById: r.uploaded_by ? (uiUser(r.uploaded_by) ?? '') : '',
+    uploadedBy: r.uploaded_by_name ?? undefined,
+    uploadedAt: localIso(new Date(r.created_at)),
+    sizeBytes: r.size_bytes,
+  }))
+}
+
+export async function uploadLeadDocumentApi(
+  projectId: string,
+  leadId: string,
+  file: File,
+): Promise<void> {
+  const body = new FormData()
+  body.append('file', file)
+  await authedFetch(`/projects/${projectId}/leads/${leadId}/documents`, {
+    method: 'POST',
+    body,
+  })
+}
+
+export async function downloadLeadDocumentApi(
+  projectId: string,
+  leadId: string,
+  documentId: string,
+  fileName: string,
+): Promise<void> {
+  const blob = await authedFetch<Blob>(
+    `/projects/${projectId}/leads/${leadId}/documents/${documentId}/download`,
+    { responseAs: 'blob' },
+  )
+  saveFile(fileName, blob)
+}
+
+export async function deleteLeadDocumentApi(
+  projectId: string,
+  leadId: string,
+  documentId: string,
+): Promise<void> {
+  await authedFetch(`/projects/${projectId}/leads/${leadId}/documents/${documentId}`, {
+    method: 'DELETE',
+  })
+}
+
+export type ApiLeadInsights = {
+  professional: string[]
+  salary: string | null
+  keywords: { word: string; count: number }[]
+  activity_counts: Record<string, number>
+  bot_summary: string | null
+}
+
+export async function loadLeadInsightsApi(
+  projectId: string,
+  leadId: string,
+): Promise<ApiLeadInsights> {
+  return authedFetch<ApiLeadInsights>(`/projects/${projectId}/leads/${leadId}/insights`)
+}
+
+export async function draftLeadMessageApi(
+  projectId: string,
+  leadId: string,
+  channel: 'whatsapp' | 'email',
+): Promise<{ channel: 'whatsapp' | 'email'; subject: string | null; body: string }> {
+  return authedFetch(`/projects/${projectId}/leads/${leadId}/draft-message`, {
+    method: 'POST',
+    body: { channel },
+  })
+}
+
+export type BotConversationItem = {
+  id: string
+  channel: string
+  status: string
+  subject: string | null
+  body: string
+  created_at: string
+}
+
+export async function loadBotConversationsApi(
+  projectId: string,
+  leadId: string,
+): Promise<BotConversationItem[]> {
+  return authedFetch<BotConversationItem[]>(
+    `/projects/${projectId}/leads/${leadId}/bot-conversations`,
+  )
 }

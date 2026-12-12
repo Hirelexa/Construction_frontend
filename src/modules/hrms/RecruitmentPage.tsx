@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Plus, UserPlus } from 'lucide-react'
+import { Copy, Download, ExternalLink, Globe, Pencil, Plus, Share2, UserPlus } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -17,13 +17,17 @@ import { useCan } from '@shared/auth/useCan'
 import { cn } from '@shared/utils/cn'
 import { fmtDayYear } from '@shared/utils/format'
 import {
+  downloadCandidateFile,
   EMPLOYMENT_LABEL,
+  JOB_BOARD_LABEL,
   loadCandidates,
   loadPositions,
   moveCandidate,
+  publishPosition,
   STAGE_LABEL,
   type Candidate,
   type CandidateStage,
+  type JobBoard,
   type Position,
   type PositionStatus,
 } from './api'
@@ -230,11 +234,53 @@ function PositionPanel({
 }) {
   const toast = useToast()
   const [moving, setMoving] = useState(false)
+  const [publishing, setPublishing] = useState(false)
   const [error, setError] = useState<string>()
   const candidates = useAsync(`hrms:candidates:${position.id}:${stage}:${q}:${revision}`, () =>
     loadCandidates(position.id, stage, q),
   )
   const data = candidates.data
+  const applyUrl = position.share_token
+    ? `${window.location.origin}/apply/${position.share_token}`
+    : ''
+  const selectedBoards = (position.job_boards ?? []) as JobBoard[]
+
+  const copyApplyLink = async () => {
+    if (!applyUrl) return
+    await navigator.clipboard?.writeText(applyUrl)
+    toast('Shareable apply link copied')
+  }
+
+  const copyJobPost = async () => {
+    const sites =
+      position.projects.length > 0 ? position.projects.map((p) => p.name).join(', ') : 'Any site'
+    const text = [
+      `${position.title} (${EMPLOYMENT_LABEL[position.employment_type]})`,
+      `Department: ${position.department_name}`,
+      `Sites: ${sites}`,
+      `Openings: ${position.openings}`,
+      position.description ? `\n${position.description}` : '',
+      applyUrl ? `\nApply here: ${applyUrl}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+    await navigator.clipboard?.writeText(text)
+    toast('Formatted job post copied for Indeed / Naukri')
+  }
+
+  const queueBoard = async (board: JobBoard) => {
+    setPublishing(true)
+    setError(undefined)
+    try {
+      await publishPosition(position.id, [board])
+      toast(`${JOB_BOARD_LABEL[board]} queued (configure API key on backend to auto-post)`)
+      onMoved()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setPublishing(false)
+    }
+  }
 
   const move = async (candidate: Candidate, to: Exclude<CandidateStage, 'hired'>) => {
     setMoving(true)
@@ -272,7 +318,13 @@ function PositionPanel({
           )}
         </div>
         {canRecruit && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {applyUrl && position.status === 'open' && (
+              <Button size="sm" onClick={() => void copyApplyLink()}>
+                <Share2 size={14} className="mr-1" />
+                Copy apply link
+              </Button>
+            )}
             <Button size="sm" onClick={onEditPosition} aria-label={`Edit ${position.title}`}>
               <Pencil size={14} className="mr-1" />
               Edit
@@ -286,6 +338,62 @@ function PositionPanel({
           </div>
         )}
       </div>
+
+      {position.status !== 'closed' && (
+        <div className="flex flex-col gap-3 rounded-control border border-line bg-canvas p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-caption">
+              <span className="font-medium text-foreground-ink">Public apply link:</span>
+              {applyUrl ? (
+                <a
+                  href={`/apply/${position.share_token}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-mono text-brand hover:underline"
+                >
+                  /apply/{position.share_token}
+                  <ExternalLink size={12} />
+                </a>
+              ) : (
+                <span className="text-foreground-muted">Save position to generate link</span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-caption">
+              <Globe size={13} className="text-foreground-muted" />
+              <span className="text-foreground-muted">Job boards:</span>
+              {(Object.keys(JOB_BOARD_LABEL) as JobBoard[]).map((board) => {
+                const queued = selectedBoards.includes(board)
+                return (
+                  <button
+                    key={board}
+                    type="button"
+                    disabled={!canRecruit || publishing}
+                    onClick={() => void queueBoard(board)}
+                    title={
+                      queued
+                        ? `${JOB_BOARD_LABEL[board]} queued (pending backend API key)`
+                        : `Queue for ${JOB_BOARD_LABEL[board]}`
+                    }
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors',
+                      queued
+                        ? 'border-amber-300 bg-amber-50 text-amber-800'
+                        : 'border-line bg-surface text-foreground-muted hover:border-brand-light hover:text-foreground-ink',
+                    )}
+                  >
+                    {JOB_BOARD_LABEL[board]}
+                    {queued ? ' · API pending' : ' +'}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <Button size="sm" onClick={() => void copyJobPost()}>
+            <Copy size={13} className="mr-1" />
+            Copy job post
+          </Button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <Segmented
@@ -330,6 +438,58 @@ function PositionPanel({
                 <span className="block text-caption text-foreground-muted">
                   {[c.phone, c.email, c.source].filter(Boolean).join(' · ') || 'No contact yet'}
                 </span>
+                {c.notes && (
+                  <span className="mt-1 block text-caption text-foreground-body">{c.notes}</span>
+                )}
+                {(c.resume_filename ||
+                  Object.keys(c.answers ?? {}).length > 0 ||
+                  (c.attachment_files?.length ?? 0) > 0) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {c.resume_filename && (
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          void downloadCandidateFile(
+                            `/candidates/${c.id}/resume`,
+                            c.resume_filename ?? 'resume',
+                          )
+                        }
+                      >
+                        <Download size={12} className="mr-1" />
+                        Resume ({c.resume_filename})
+                      </Button>
+                    )}
+                    {(c.attachment_files ?? []).map((att) => (
+                      <Button
+                        key={att.question_id}
+                        size="sm"
+                        onClick={() =>
+                          void downloadCandidateFile(
+                            `/candidates/${c.id}/attachments/${encodeURIComponent(att.question_id)}`,
+                            att.filename,
+                          )
+                        }
+                      >
+                        <Download size={12} className="mr-1" />
+                        {att.filename}
+                      </Button>
+                    ))}
+                    {Object.entries(c.answers ?? {}).map(([qid, ans]) => {
+                      const qLabel =
+                        position.application_questions?.find((q) => q.id === qid)?.label ?? qid
+                      const isFile = (c.attachment_files ?? []).some((a) => a.question_id === qid)
+                      if (isFile || !ans) return null
+                      return (
+                        <span
+                          key={qid}
+                          className="rounded-control border border-line bg-canvas px-2 py-0.5 text-[11px] text-foreground-body"
+                        >
+                          <strong>{qLabel}:</strong> {ans}
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
                 {c.rejected_reason && (
                   <span className="block text-caption text-danger">{c.rejected_reason}</span>
                 )}

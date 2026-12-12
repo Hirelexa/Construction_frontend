@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useAsync } from '@shared/api/useAsync'
 import { Badge, Card, PageHeader, StatTile, Text } from '@shared/components'
-import { loadContractorProfiles } from './api'
+import { contractorDisplayName, loadContractorProfiles } from './api'
 import { loadWorkspaceSummary, type WorkspaceSummary } from './workspaceApi'
 import { money } from './format'
 import { ErrorState, Loading } from './ui'
@@ -25,7 +25,7 @@ function attention(s: WorkspaceSummary): Attention[] {
   }
   if (s.pending_workers > 0) {
     items.push({
-      to: 'workers',
+      to: '/hrms/contractor/workers',
       text: `${s.pending_workers} worker${s.pending_workers === 1 ? ' is' : 's are'} waiting for HR verification`,
     })
   }
@@ -52,7 +52,8 @@ export default function ContractorOverview() {
   if (!summary.data || !profiles.data) return <Loading what="your workspace" />
   const s = summary.data
   const todo = attention(s)
-  const title = profiles.data.length === 1 ? profiles.data[0].name : 'Contractor workspace'
+  const title =
+    profiles.data.length === 1 ? contractorDisplayName(profiles.data[0]) : 'Contractor workspace'
 
   return (
     <div className="flex flex-col gap-4">
@@ -63,15 +64,20 @@ export default function ContractorOverview() {
       />
 
       <Card>
-        <Text as="h2" variant="subheading">Needs your attention</Text>
+        <Text as="h2" variant="subheading">
+          Needs your attention
+        </Text>
         {todo.length === 0 ? (
           <p className="mt-2 text-body text-foreground-muted">Nothing is waiting on you.</p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
             {todo.map((item) => (
-              <li key={item.to} className="flex items-center justify-between gap-3 py-2">
-                <span>{item.text}</span>
-                <Link className="text-caption font-medium text-brand" to={item.to}>
+              <li key={item.to} className="flex items-start justify-between gap-3 py-3">
+                <span className="min-w-0 flex-1 text-body">{item.text}</span>
+                <Link
+                  className="shrink-0 rounded-control px-2 py-1 text-caption font-semibold text-brand no-underline hover:bg-pale"
+                  to={item.to}
+                >
                   Open
                 </Link>
               </li>
@@ -81,8 +87,10 @@ export default function ContractorOverview() {
       </Card>
 
       <section aria-label="Workforce" className="flex flex-col gap-2">
-        <Text as="h2" variant="subheading">Workforce</Text>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Text as="h2" variant="subheading">
+          Workforce
+        </Text>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatTile label="Active workers" value={String(s.active_workers)} />
           <StatTile label="Deployed today" value={String(s.deployed_workers)} />
           <StatTile label="Awaiting verification" value={String(s.pending_workers)} />
@@ -91,8 +99,10 @@ export default function ContractorOverview() {
       </section>
 
       <section aria-label="Musters and billing" className="flex flex-col gap-2">
-        <Text as="h2" variant="subheading">Musters and billing</Text>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Text as="h2" variant="subheading">
+          Musters and billing
+        </Text>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatTile label="Musters in review" value={String(s.musters_in_review)} />
           <StatTile
             label="Ready to invoice"
@@ -109,12 +119,18 @@ export default function ContractorOverview() {
       </section>
 
       <Card>
-        <Text as="h2" variant="subheading">Linked contractor accounts</Text>
+        <Text as="h2" variant="subheading">
+          Linked contractor accounts
+        </Text>
         <ul className="mt-3 divide-y divide-line">
           {profiles.data.map((profile) => (
             <li key={profile.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <span>{profile.name} · {profile.trade}</span>
-              <Badge tone={profile.status === 'active' ? 'success' : 'neutral'}>{profile.status}</Badge>
+              <span>
+                {contractorDisplayName(profile)} · {profile.trade}
+              </span>
+              <Badge tone={profile.status === 'active' ? 'success' : 'neutral'}>
+                {profile.status}
+              </Badge>
             </li>
           ))}
         </ul>

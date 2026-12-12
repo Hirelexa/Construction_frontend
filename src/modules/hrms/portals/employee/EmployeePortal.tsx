@@ -1,5 +1,17 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Award,
+  CalendarDays,
+  ClipboardCheck,
+  Clock,
+  FileText,
+  Info,
+  MapPin,
+  UserRound,
+} from 'lucide-react'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import {
   Badge,
@@ -8,28 +20,85 @@ import {
   EmptyState,
   FormField,
   Input,
+  Modal,
   PageHeader,
   Text,
   Textarea,
   useToast,
 } from '@shared/components'
 import { useAsync } from '@shared/api/useAsync'
+import { loadAllProjects } from '@shared/projects/projectsApi'
 import { fmtDay, fmtDayYear } from '@shared/utils/format'
 import {
+  createMyTimesheet,
+  loadMyAppraisals,
   loadMyAttendance,
   loadMyLeave,
+  loadMyPayslipDetail,
   loadMyPayslips,
   loadMyProfile,
   loadMyRegularisations,
+  loadMyTimesheets,
   punchMyAttendance,
   requestMyLeave,
   requestRegularisation,
+  submitMyAppraisalSelfReview,
   type EmployeeAttendanceRecord,
+  type Payslip,
 } from './api'
 
+const HOME_RETURN_PATHS = new Set([
+  '/hrms/me/profile',
+  '/hrms/me/attendance',
+  '/hrms/me/leave',
+  '/hrms/me/payslips',
+  '/hrms/me/timesheets',
+  '/hrms/me/performance',
+])
+
+const SELECT_CLASS =
+  'h-[38px] w-full rounded-control border border-line-input bg-surface px-[12px] text-input text-foreground-ink shadow-xs outline-none transition-[border-color,box-shadow] duration-150 hover:border-brand-light focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:cursor-not-allowed disabled:bg-canvas disabled:opacity-60'
+
+const SOURCE_LABELS: Record<string, string> = {
+  qr_gps: 'QR + GPS',
+  biometric: 'Biometric',
+  manual: 'Manual',
+}
+
+function formatClock(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+
+function formatAttendanceSource(source: string) {
+  return SOURCE_LABELS[source] ?? source.replace(/_/g, ' ')
+}
+
+function leaveDaysBetween(start: string, end: string): number | null {
+  if (!start || !end) return null
+  const from = new Date(`${start}T00:00:00`)
+  const to = new Date(`${end}T00:00:00`)
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return null
+  return Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1
+}
+
+function formatDays(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1)
+}
+
 export default function EmployeePortal() {
+  const { pathname } = useLocation()
+
   return (
     <div className="flex flex-col gap-4">
+      {HOME_RETURN_PATHS.has(pathname) && (
+        <Link
+          to="/hrms/me/home"
+          className="inline-flex w-fit items-center gap-1 text-caption font-medium text-foreground-body transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
+          Back to home
+        </Link>
+      )}
       <Routes>
         <Route index element={<EmployeeHome />} />
         <Route path="home" element={<EmployeeHome />} />
@@ -37,6 +106,8 @@ export default function EmployeePortal() {
         <Route path="attendance" element={<EmployeeAttendance />} />
         <Route path="leave" element={<EmployeeLeave />} />
         <Route path="payslips" element={<EmployeePayslips />} />
+        <Route path="timesheets" element={<EmployeeTimesheets />} />
+        <Route path="performance" element={<EmployeePerformance />} />
         <Route path="regularisation" element={<EmployeeRegularisation />} />
         <Route path="*" element={<Navigate to="home" replace />} />
       </Routes>
@@ -51,6 +122,45 @@ function EmployeeHome() {
   if (profile.error !== undefined) return <ErrorState error={profile.error} />
   if (!profile.data) return <p className="text-body text-foreground-muted">Loading your space…</p>
 
+  const actions = [
+    {
+      to: '/hrms/me/profile',
+      label: 'View profile',
+      description: 'Your personal details',
+      icon: UserRound,
+    },
+    {
+      to: '/hrms/me/attendance',
+      label: 'My attendance',
+      description: 'Check in and view history',
+      icon: ClipboardCheck,
+    },
+    {
+      to: '/hrms/me/leave',
+      label: 'Request leave',
+      description: 'Apply or check requests',
+      icon: CalendarDays,
+    },
+    {
+      to: '/hrms/me/payslips',
+      label: 'View payslips',
+      description: 'Review your pay',
+      icon: FileText,
+    },
+    {
+      to: '/hrms/me/timesheets',
+      label: 'Timesheets',
+      description: 'Log project hours',
+      icon: Clock,
+    },
+    {
+      to: '/hrms/me/performance',
+      label: 'Performance',
+      description: 'Self-review & goals',
+      icon: Award,
+    },
+  ]
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -58,28 +168,64 @@ function EmployeeHome() {
         title={`Welcome, ${profile.data.full_name}`}
         subtitle="Your profile, attendance, leave and payslips."
       />
-      <div className="grid gap-3 md:grid-cols-3">
-        <Card>
-          <Text variant="caption" tone="muted">Employee ID</Text>
-          <Text as="p" variant="subheading">{profile.data.employee_code}</Text>
-        </Card>
-        <Card>
-          <Text variant="caption" tone="muted">Leave requests</Text>
-          <Text as="p" variant="subheading">
-            {leave.data?.requests.filter((request) => request.status === 'pending').length ?? '—'} pending
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Card className="min-w-0 p-3 sm:p-card">
+          <Text variant="caption" tone="muted">
+            Employee ID
           </Text>
+          <p className="mt-1 truncate text-subheading text-foreground-ink">
+            {profile.data.employee_code}
+          </p>
         </Card>
-        <Card>
-          <Text variant="caption" tone="muted">Payslips</Text>
-          <Text as="p" variant="subheading">{payslips.data?.total ?? '—'} available</Text>
+        <Card className="min-w-0 p-3 sm:p-card">
+          <Text variant="caption" tone="muted">
+            Leave requests
+          </Text>
+          <p className="mt-1 text-subheading text-foreground-ink">
+            {leave.data?.requests.filter((request) => request.status === 'pending').length ?? '—'}{' '}
+            pending
+          </p>
+        </Card>
+        <Card className="min-w-0 p-3 sm:p-card">
+          <Text variant="caption" tone="muted">
+            Payslips
+          </Text>
+          <p className="mt-1 text-subheading text-foreground-ink">
+            {payslips.data?.total ?? '—'} available
+          </p>
         </Card>
       </div>
-      <Card className="flex flex-wrap gap-3">
-        <Link className="text-brand underline" to="/hrms/me/profile">View profile</Link>
-        <Link className="text-brand underline" to="/hrms/me/attendance">My attendance</Link>
-        <Link className="text-brand underline" to="/hrms/me/leave">Request leave</Link>
-        <Link className="text-brand underline" to="/hrms/me/payslips">View payslips</Link>
-      </Card>
+      <section aria-label="Quick actions">
+        <Text as="h2" variant="subheading">
+          Quick actions
+        </Text>
+        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {actions.map(({ to, label, description, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              className="group flex min-h-28 flex-col justify-between rounded-card border border-line/80 bg-surface p-3 no-underline shadow-[0_1px_2px_rgb(16_40_34/0.04),0_10px_28px_-16px_rgb(16_40_34/0.14)] transition hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-4"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-pale text-brand">
+                <Icon size={18} aria-hidden="true" />
+              </span>
+              <span className="mt-3 flex items-center justify-between gap-1">
+                <span className="min-w-0 text-caption font-semibold text-foreground-ink">
+                  {label}
+                </span>
+                <ArrowUpRight
+                  size={15}
+                  aria-hidden="true"
+                  className="shrink-0 text-brand transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                />
+              </span>
+              <span className="mt-1 text-[11px] leading-4 text-foreground-muted">
+                {description}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }
@@ -91,29 +237,90 @@ function EmployeeProfile() {
   const p = result.data
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="My space" title="My profile" />
-      <Card className="grid gap-4 md:grid-cols-2">
-        <ProfileField label="Name" value={p.full_name} />
-        <ProfileField label="Employee ID" value={p.employee_code} />
-        <ProfileField label="Email" value={p.email} />
-        <ProfileField label="Phone" value={p.phone} />
-        <ProfileField label="Designation" value={p.designation} />
-        <ProfileField label="Employment type" value={p.employment_type.replace('_', ' ')} />
-        <ProfileField label="Status" value={p.status} />
-        <ProfileField label="Joined" value={fmtDay(p.joined_on)} />
-        <ProfileField label="Address" value={p.address} />
-        <ProfileField label="Emergency contact" value={p.emergency_contact_name} />
-        <ProfileField label="Emergency phone" value={p.emergency_contact_phone} />
+      <h1 className="sr-only">My profile</h1>
+      <div
+        role="status"
+        className="flex items-start gap-2.5 rounded-card border border-line/80 bg-surface px-4 py-3 text-caption text-foreground-body shadow-xs"
+      >
+        <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-brand" />
+        <span>Profile details are read-only. To make any change, please request HR.</span>
+      </div>
+      <Card>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+          <div>
+            <Text as="h2" variant="subheading">
+              Employee Profile
+            </Text>
+            <Text variant="caption" tone="muted">
+              Personal and employment details on record
+            </Text>
+          </div>
+          <Badge tone={p.status === 'active' ? 'success' : 'neutral'}>{p.status}</Badge>
+        </div>
+        <form onSubmit={(event) => event.preventDefault()} className="grid gap-4 md:grid-cols-2">
+          <ProfileField label="Name" value={p.full_name} />
+          <ProfileField label="Employee ID" value={p.employee_code} />
+          <ProfileField label="Email" value={p.email} />
+          <ProfileField label="Phone" value={p.phone} />
+          <ProfileField label="Designation" value={p.designation} />
+          <ProfileField label="Employment type" value={p.employment_type.replace('_', ' ')} />
+          <ProfileField label="Status" value={p.status} />
+          <ProfileField label="Joined" value={fmtDay(p.joined_on)} />
+          <ProfileField label="Address" value={p.address} multiline className="md:col-span-2" />
+          <ProfileField label="Emergency contact" value={p.emergency_contact_name} />
+          <ProfileField label="Emergency phone" value={p.emergency_contact_phone} />
+          <ProfileField label="Date of birth" value={p.date_of_birth ?? null} />
+          <ProfileField label="Gender" value={p.gender ?? null} />
+          <ProfileField label="Blood group" value={p.blood_group ?? null} />
+          <ProfileField label="Personal email" value={p.personal_email ?? null} />
+          <ProfileField label="Grade" value={p.grade ?? null} />
+          <ProfileField label="Probation end" value={p.probation_end_date ?? null} />
+          <ProfileField label="UAN" value={p.statutory_uan ?? null} />
+          <ProfileField label="PF number" value={p.pf_no ?? null} />
+          <ProfileField label="ESIC number" value={p.esic_no ?? null} />
+          <ProfileField label="PAN" value={p.pan_last4 ? `••••••${p.pan_last4}` : null} />
+          <ProfileField label="Bank" value={p.bank_name ?? null} />
+          <ProfileField
+            label="Bank account"
+            value={p.bank_account_last4 ? `••••${p.bank_account_last4}` : null}
+          />
+          <ProfileField label="IFSC" value={p.bank_ifsc ?? null} />
+        </form>
       </Card>
     </div>
   )
 }
 
-function ProfileField({ label, value }: { label: string; value: string | null }) {
+function ProfileField({
+  label,
+  value,
+  multiline = false,
+  className,
+}: {
+  label: string
+  value: string | null
+  multiline?: boolean
+  className?: string
+}) {
+  const displayValue = value?.trim() || 'N/A'
+  const controlClass =
+    'bg-canvas/70 text-foreground-ink cursor-default read-only:hover:border-line-input read-only:focus:border-line-input read-only:focus:ring-0'
+
   return (
-    <div>
-      <Text variant="caption" tone="muted">{label}</Text>
-      <Text as="p" variant="body">{value || 'Not provided'}</Text>
+    <div className={className}>
+      <FormField label={label}>
+        {multiline ? (
+          <Textarea
+            value={displayValue}
+            readOnly
+            aria-readonly="true"
+            rows={2}
+            className={controlClass}
+          />
+        ) : (
+          <Input value={displayValue} readOnly aria-readonly="true" className={controlClass} />
+        )}
+      </FormField>
     </div>
   )
 }
@@ -163,18 +370,43 @@ function EmployeeAttendance() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="My space" title="My attendance" />
+      <h1 className="sr-only">My attendance</h1>
       <Card>
-        <Text variant="caption" tone="muted">{result.data.employee_name}</Text>
-        <Text as="p" variant="subheading">
-          {open ? `Checked in at ${new Date(open.check_in_at).toLocaleTimeString()}` : 'Not checked in'}
-        </Text>
-        {open && <Text variant="caption" tone="muted">{open.work_site_name ?? 'Site'}</Text>}
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pale text-brand">
+              <Clock size={18} aria-hidden="true" />
+            </span>
+            <div>
+              <Text variant="caption" tone="muted">
+                {result.data.employee_name ?? 'Employee'}
+              </Text>
+              <Text as="h2" variant="subheading">
+                {open ? 'Checked in' : 'Not checked in'}
+              </Text>
+            </div>
+          </div>
+          <Badge tone={open ? 'success' : 'neutral'}>
+            {open ? `In since ${formatClock(open.check_in_at)}` : 'Off shift'}
+          </Badge>
+        </div>
+
+        {open && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-control border border-line/80 bg-canvas/70 px-3 py-2 text-caption text-foreground-body">
+            <MapPin size={14} aria-hidden="true" className="shrink-0 text-brand" />
+            <span>
+              Active at <strong>{open.work_site_name ?? 'Site'}</strong> · Checked in at{' '}
+              {formatClock(open.check_in_at)}
+            </span>
+          </div>
+        )}
+
         <form className="mt-4 grid gap-3 md:grid-cols-[1fr_auto]" onSubmit={submitPunch}>
           <FormField label="Scan or enter the site QR token">
             <Input
               value={qrToken}
               onChange={(event) => setQrToken(event.target.value)}
+              placeholder="Paste or scan site QR code"
               autoComplete="off"
               minLength={10}
               maxLength={100}
@@ -182,27 +414,72 @@ function EmployeeAttendance() {
             />
           </FormField>
           <div className="self-end">
-            <Button type="submit" disabled={busy || !qrToken.trim()}>
+            <Button
+              type="submit"
+              variant={open ? 'outline' : 'primary'}
+              disabled={busy || !qrToken.trim()}
+              className="w-full md:w-auto md:min-w-[120px]"
+            >
               {busy ? 'Checking location…' : open ? 'Check out' : 'Check in'}
             </Button>
           </div>
         </form>
-        <Text variant="caption" tone="muted">
-          Location permission is required. The site QR scan determines whether you check in or out.
-        </Text>
+
+        <div className="mt-3 flex items-center gap-2 rounded-control bg-canvas px-3 py-2 text-caption text-foreground-muted">
+          <MapPin size={14} aria-hidden="true" className="shrink-0 text-brand" />
+          <span>
+            Location permission is required. The site QR scan determines whether you check in or
+            out.
+          </span>
+        </div>
       </Card>
+
       {recent.length === 0 ? (
-        <EmptyState title="No attendance in the last two weeks" />
+        <Card>
+          <EmptyState
+            title="No attendance in the last two weeks"
+            description="Your QR check-ins and recorded shifts will appear here."
+          />
+        </Card>
       ) : (
         <Card padded={false}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+            <div>
+              <Text as="h3" variant="subheading">
+                Recent attendance
+              </Text>
+              <Text variant="caption" tone="muted">
+                Last 14 days
+              </Text>
+            </div>
+            <Badge tone="neutral">
+              {recent.length} {recent.length === 1 ? 'record' : 'records'}
+            </Badge>
+          </div>
           <ul className="divide-y divide-line">
             {recent.map((record) => (
-              <li key={record.id} className="flex flex-wrap gap-4 px-4 py-3">
-                <span>{fmtDayYear(record.work_date)}</span>
-                <span>{new Date(record.check_in_at).toLocaleTimeString()} – {record.check_out_at ? new Date(record.check_out_at).toLocaleTimeString() : 'Open'}</span>
-                <span>{record.hours ?? '—'} hours</span>
-                <span className="text-caption text-foreground-muted">{record.work_site_name ?? '—'} · {record.source}</span>
-                {record.corrected && <Badge tone="info">Corrected</Badge>}
+              <li
+                key={record.id}
+                className="grid gap-2 px-4 py-3.5 sm:grid-cols-[140px_1fr_auto] sm:items-center"
+              >
+                <span className="font-medium text-foreground-ink">
+                  {fmtDayYear(record.work_date)}
+                </span>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-body text-foreground-ink">
+                    {formatClock(record.check_in_at)} –{' '}
+                    {record.check_out_at ? formatClock(record.check_out_at) : 'Active'}
+                  </span>
+                  <span className="text-caption text-foreground-muted">
+                    {record.work_site_name ?? 'N/A'} · {formatAttendanceSource(record.source)}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                  <span className="rounded-full bg-canvas px-2.5 py-1 text-caption font-medium text-foreground-ink">
+                    {record.hours ? `${record.hours} hrs` : 'In progress'}
+                  </span>
+                  {record.corrected && <Badge tone="info">Corrected</Badge>}
+                </div>
               </li>
             ))}
           </ul>
@@ -219,16 +496,70 @@ function EmployeeLeave() {
   const [policyId, setPolicyId] = useState('')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
+  const [isHalfDay, setIsHalfDay] = useState(false)
+  const [halfDaySession, setHalfDaySession] = useState<'first_half' | 'second_half'>('first_half')
+  const [handoverTo, setHandoverTo] = useState('')
+  const [contactDuringLeave, setContactDuringLeave] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   if (data.error !== undefined) return <ErrorState error={data.error} />
   if (!data.data) return <p className="text-body text-foreground-muted">Loading leave…</p>
 
+  const { policies, requests, balances: serverBalances = [], holidays = [] } = data.data
+  const policyNames = new Map(policies.map((policy) => [policy.id, policy.name]))
+  const currentYear = new Date().getFullYear()
+  const serverBalanceByPolicy = new Map(serverBalances.map((b) => [b.policy_id, b]))
+  const balances = new Map(
+    policies.map((policy) => {
+      const sb = serverBalanceByPolicy.get(policy.id)
+      if (sb) {
+        return [
+          policy.id,
+          {
+            quota: Number(sb.opening_balance) + Number(sb.adjusted_days),
+            approvedDays: Number(sb.used_days),
+            pendingDays: Number(sb.pending_days),
+            remaining: Number(sb.available_days),
+          },
+        ]
+      }
+      const quota = Number(policy.annual_quota_days) || 0
+      let approvedDays = 0
+      let pendingDays = 0
+      for (const request of requests) {
+        if (request.policy_id !== policy.id) continue
+        const requestYear = new Date(`${request.start_date}T00:00:00`).getFullYear()
+        if (requestYear !== currentYear) continue
+        const days = Number(request.days_count) || 0
+        if (request.status === 'approved') approvedDays += days
+        else if (request.status === 'pending') pendingDays += days
+      }
+      const remaining = Math.max(0, quota - approvedDays)
+      return [policy.id, { quota, approvedDays, pendingDays, remaining }]
+    }),
+  )
+  const selectedBalance = policyId ? balances.get(policyId) : undefined
+  const selectedDays = isHalfDay ? 0.5 : leaveDaysBetween(start, end)
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setBusy(true)
     try {
-      await requestMyLeave({ policy_id: policyId, start_date: start, end_date: end, reason })
+      await requestMyLeave({
+        policy_id: policyId,
+        start_date: start,
+        end_date: isHalfDay ? start : end,
+        is_half_day: isHalfDay,
+        half_day_session: isHalfDay ? halfDaySession : null,
+        handover_to: handoverTo.trim() || null,
+        contact_during_leave: contactDuringLeave.trim() || null,
+        reason,
+      })
+      setStart('')
+      setEnd('')
+      setIsHalfDay(false)
+      setHandoverTo('')
+      setContactDuringLeave('')
       setReason('')
       setRevision((value) => value + 1)
       toast('Leave request submitted.')
@@ -241,32 +572,259 @@ function EmployeeLeave() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="My space" title="Leave self-service" />
+      <h1 className="sr-only">Leave self-service</h1>
+      {policies.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {policies.map((policy) => {
+            const selected = policy.id === policyId
+            const balance = balances.get(policy.id)
+            const quota = balance?.quota ?? 0
+            const remaining = balance?.remaining ?? quota
+            const approvedDays = balance?.approvedDays ?? 0
+            const pendingDays = balance?.pendingDays ?? 0
+            return (
+              <button
+                key={policy.id}
+                type="button"
+                onClick={() => setPolicyId(policy.id)}
+                className={`flex flex-col gap-2 rounded-card border p-3.5 text-left transition ${
+                  selected
+                    ? 'border-brand bg-pale/50 shadow-xs'
+                    : 'border-line/80 bg-surface hover:border-brand/40'
+                }`}
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="truncate text-body font-medium text-foreground-ink">
+                    {policy.name}
+                  </span>
+                  <Badge tone={policy.is_paid ? 'success' : 'neutral'}>
+                    {policy.is_paid ? 'Paid' : 'Unpaid'}
+                  </Badge>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-subheading font-semibold text-foreground-ink">
+                    {quota > 0
+                      ? `${formatDays(remaining)} ${remaining === 1 ? 'day' : 'days'} left`
+                      : 'No annual limit'}
+                  </span>
+                  {quota > 0 && (
+                    <span className="text-caption text-foreground-muted">
+                      of {formatDays(quota)} / year
+                    </span>
+                  )}
+                </div>
+                <div className="text-caption text-foreground-muted">
+                  {formatDays(approvedDays)} used
+                  {pendingDays > 0 ? ` · ${formatDays(pendingDays)} pending` : ''}
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       <Card>
-        <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
-          <FormField label="Leave type">
-            <select className="input" value={policyId} onChange={(event) => setPolicyId(event.target.value)} required>
-              <option value="">Select a leave type</option>
-              {data.data.policies.map((policy) => <option key={policy.id} value={policy.id}>{policy.name}</option>)}
-            </select>
+        <div className="mb-4 border-b border-line pb-3">
+          <Text as="h2" variant="subheading">
+            Request leave
+          </Text>
+          <Text variant="caption" tone="muted">
+            Select a leave type, dates, and a brief reason for HR review.
+          </Text>
+        </div>
+
+        <form className="grid gap-4 md:grid-cols-2" onSubmit={submit}>
+          <div className="flex flex-col gap-2 md:col-span-2">
+            <FormField label="Leave type">
+              <select
+                className={SELECT_CLASS}
+                disabled={policies.length === 0}
+                value={policyId}
+                onChange={(event) => setPolicyId(event.target.value)}
+                required
+              >
+                <option value="">
+                  {policies.length === 0
+                    ? 'No active leave types available'
+                    : 'Select a leave type'}
+                </option>
+                {policies.map((policy) => (
+                  <option key={policy.id} value={policy.id}>
+                    {policy.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            {selectedBalance && (
+              <p className="text-caption text-foreground-muted">
+                {selectedBalance.quota > 0
+                  ? `Available balance: ${formatDays(selectedBalance.remaining)} of ${formatDays(selectedBalance.quota)} days remaining (${formatDays(selectedBalance.approvedDays)} used${
+                      selectedBalance.pendingDays > 0
+                        ? `, ${formatDays(selectedBalance.pendingDays)} pending`
+                        : ''
+                    }).`
+                  : `${formatDays(selectedBalance.approvedDays)} days used this year.`}
+              </p>
+            )}
+            {policies.length === 0 && (
+              <p className="text-caption text-foreground-muted" role="status">
+                No active leave types are configured. Please ask HR to add an active leave policy.
+              </p>
+            )}
+          </div>
+
+          <FormField label="From">
+            <Input
+              type="date"
+              value={start}
+              onChange={(event) => {
+                setStart(event.target.value)
+                if (isHalfDay) setEnd(event.target.value)
+              }}
+              required
+            />
           </FormField>
-          <FormField label="From"><Input type="date" value={start} onChange={(event) => setStart(event.target.value)} required /></FormField>
-          <FormField label="To"><Input type="date" value={end} onChange={(event) => setEnd(event.target.value)} required /></FormField>
-          <FormField label="Reason"><Input value={reason} onChange={(event) => setReason(event.target.value)} /></FormField>
-          <Button type="submit" disabled={busy || !policyId}>{busy ? 'Submitting…' : 'Submit request'}</Button>
+          <FormField label="To">
+            <Input
+              type="date"
+              min={start || undefined}
+              value={isHalfDay ? start : end}
+              disabled={isHalfDay}
+              onChange={(event) => setEnd(event.target.value)}
+              required
+            />
+          </FormField>
+
+          <div className="flex flex-wrap items-center gap-4 md:col-span-2">
+            <label className="inline-flex items-center gap-2 text-body text-foreground-ink">
+              <input
+                type="checkbox"
+                checked={isHalfDay}
+                onChange={(event) => {
+                  const checked = event.target.checked
+                  setIsHalfDay(checked)
+                  if (checked && start) setEnd(start)
+                }}
+              />
+              Half-day leave (0.5 day)
+            </label>
+            {isHalfDay && (
+              <select
+                aria-label="Half-day session"
+                className={`${SELECT_CLASS} w-auto min-w-[160px]`}
+                value={halfDaySession}
+                onChange={(event) =>
+                  setHalfDaySession(event.target.value as 'first_half' | 'second_half')
+                }
+              >
+                <option value="first_half">First half</option>
+                <option value="second_half">Second half</option>
+              </select>
+            )}
+          </div>
+
+          <FormField label="Handover to">
+            <Input
+              placeholder="Colleague covering your work"
+              value={handoverTo}
+              onChange={(event) => setHandoverTo(event.target.value)}
+            />
+          </FormField>
+          <FormField label="Contact during leave">
+            <Input
+              placeholder="Phone number while away"
+              value={contactDuringLeave}
+              onChange={(event) => setContactDuringLeave(event.target.value)}
+            />
+          </FormField>
+
+          <div className="md:col-span-2">
+            <FormField label="Reason">
+              <Textarea
+                rows={2}
+                placeholder="Share a brief reason for your leave request"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </FormField>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 md:col-span-2">
+            <Text variant="caption" tone="muted">
+              {selectedDays !== null
+                ? `Selected duration: ${selectedDays} ${selectedDays === 1 ? 'day' : 'days'}`
+                : 'Select start and end dates to preview duration.'}
+            </Text>
+            <Button type="submit" disabled={busy || !policyId || !start || (!isHalfDay && !end)}>
+              {busy ? 'Submitting…' : 'Submit request'}
+            </Button>
+          </div>
         </form>
       </Card>
+
+      {holidays.length > 0 && (
+        <Card>
+          <Text as="h3" variant="subheading">
+            Upcoming holidays
+          </Text>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {holidays.slice(0, 8).map((h) => (
+              <Badge key={h.id} tone={h.is_optional ? 'neutral' : 'info'}>
+                {fmtDay(h.holiday_date)} · {h.name}
+              </Badge>
+            ))}
+          </div>
+        </Card>
+      )}
+
       <Card padded={false}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+          <Text as="h3" variant="subheading">
+            Leave requests
+          </Text>
+          <Badge tone="neutral">
+            {requests.length} {requests.length === 1 ? 'request' : 'requests'}
+          </Badge>
+        </div>
         <ul className="divide-y divide-line">
-          {data.data.requests.map((request) => (
-            <li key={request.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-              <span>{fmtDay(request.start_date)} – {fmtDay(request.end_date)} · {request.days_count} day(s)</span>
-              <Badge tone={request.status === 'approved' ? 'success' : request.status === 'pending' ? 'warning' : 'neutral'}>
+          {requests.map((request) => (
+            <li
+              key={request.id}
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+            >
+              <div className="flex flex-col gap-0.5">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="font-medium text-foreground-ink">
+                    {policyNames.get(request.policy_id) ?? 'Leave'} · {fmtDay(request.start_date)} –{' '}
+                    {fmtDay(request.end_date)}
+                  </span>
+                  <span className="text-caption text-foreground-muted">
+                    ({request.days_count} {Number(request.days_count) === 1 ? 'day' : 'days'})
+                  </span>
+                </div>
+                <span className="text-caption text-foreground-muted">
+                  {request.reason?.trim() || 'No reason provided'}
+                  {request.review_note ? ` · HR note: ${request.review_note}` : ''}
+                </span>
+              </div>
+              <Badge
+                tone={
+                  request.status === 'approved'
+                    ? 'success'
+                    : request.status === 'pending'
+                      ? 'warning'
+                      : 'neutral'
+                }
+              >
                 {request.status}
               </Badge>
             </li>
           ))}
-          {data.data.requests.length === 0 && <li className="px-4 py-6 text-foreground-muted">No leave requests yet.</li>}
+          {requests.length === 0 && (
+            <li className="px-4 py-6 text-center text-caption text-foreground-muted">
+              No leave requests yet.
+            </li>
+          )}
         </ul>
       </Card>
     </div>
@@ -274,12 +832,23 @@ function EmployeeLeave() {
 }
 
 function EmployeePayslips() {
+  const toast = useToast()
   const result = useAsync('hrms:me:payslips', loadMyPayslips)
+  const [detail, setDetail] = useState<Payslip | null>(null)
   if (result.error !== undefined) return <ErrorState error={result.error} />
   if (!result.data) return <p className="text-body text-foreground-muted">Loading payslips…</p>
+
+  const openDetail = async (id: string) => {
+    try {
+      setDetail(await loadMyPayslipDetail(id))
+    } catch (error) {
+      toast(errorMessage(error))
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="My space" title="Payslips" subtitle="Only approved and paid payslips are shown." />
+      <h1 className="sr-only">Payslips</h1>
       {result.data.items.length === 0 ? (
         <EmptyState title="No payslips available" />
       ) : (
@@ -287,16 +856,302 @@ function EmployeePayslips() {
           {result.data.items.map((slip) => (
             <Card key={slip.id}>
               <div className="flex justify-between gap-3">
-                <Text as="h2" variant="subheading">{slip.employee_name}</Text>
+                <Text as="h2" variant="subheading">
+                  {slip.employee_name}
+                </Text>
                 <Badge tone="success">Net {slip.net_pay}</Badge>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-caption">
-                <span>Basic pay</span><span>{slip.basic_pay}</span>
-                <span>Allowances</span><span>{slip.allowances}</span>
-                <span>Overtime</span><span>{slip.overtime_pay}</span>
-                <span>Deductions</span><span>{slip.lop_deduction}</span>
-                <span>Gross pay</span><span>{slip.gross_pay}</span>
+                <span>Basic pay</span>
+                <span>{slip.basic_pay}</span>
+                <span>Allowances</span>
+                <span>{slip.allowances}</span>
+                <span>Overtime</span>
+                <span>{slip.overtime_pay}</span>
+                <span>Deductions</span>
+                <span>{slip.lop_deduction}</span>
+                <span>Gross pay</span>
+                <span>{slip.gross_pay}</span>
               </div>
+              <div className="mt-3 flex justify-end">
+                <Button size="sm" onClick={() => void openDetail(slip.id)}>
+                  View breakdown
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+      <Modal
+        open={detail !== null}
+        onClose={() => setDetail(null)}
+        title="Payslip breakdown"
+        footer={<Button onClick={() => setDetail(null)}>Close</Button>}
+      >
+        {detail && (
+          <div className="grid grid-cols-2 gap-2 text-body">
+            <span className="text-foreground-muted">Employee</span>
+            <span>
+              {detail.employee_name} ({detail.employee_code})
+            </span>
+            <span className="text-foreground-muted">Basic pay</span>
+            <span>₹{detail.basic_pay}</span>
+            <span className="text-foreground-muted">Allowances</span>
+            <span>₹{detail.allowances}</span>
+            <span className="text-foreground-muted">Overtime ({detail.overtime_hours} hrs)</span>
+            <span>₹{detail.overtime_pay}</span>
+            <span className="text-foreground-muted">Gross pay</span>
+            <span>₹{detail.gross_pay}</span>
+            <span className="text-foreground-muted">
+              Unpaid leave ({detail.unpaid_leave_days} days)
+            </span>
+            <span>-₹{detail.lop_deduction}</span>
+            <span className="text-foreground-muted">Other deductions</span>
+            <span>-₹{detail.other_deductions}</span>
+            <span className="font-semibold">Net pay</span>
+            <span className="font-semibold">₹{detail.net_pay}</span>
+          </div>
+        )}
+      </Modal>
+    </div>
+  )
+}
+
+function EmployeeTimesheets() {
+  const toast = useToast()
+  const [revision, setRevision] = useState(0)
+  const ts = useAsync(`hrms:me:timesheets:${revision}`, loadMyTimesheets)
+  const projects = useAsync('hrms:me:projects', loadAllProjects)
+  const [projectId, setProjectId] = useState('')
+  const [workDate, setWorkDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [taskCategory, setTaskCategory] = useState('Site supervision')
+  const [regularHours, setRegularHours] = useState('8.00')
+  const [overtimeHours, setOvertimeHours] = useState('0.00')
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  if (ts.error !== undefined) return <ErrorState error={ts.error} />
+  if (!ts.data) return <p className="text-body text-foreground-muted">Loading timesheets…</p>
+
+  const activeProjects = (projects.data ?? []).filter((p) => p.status !== 'archived')
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!projectId) return
+    setBusy(true)
+    try {
+      await createMyTimesheet({
+        project_id: projectId,
+        work_date: workDate,
+        task_category: taskCategory,
+        regular_hours: regularHours,
+        overtime_hours: overtimeHours || '0.00',
+        notes: notes.trim() || null,
+        submit: true,
+      })
+      setNotes('')
+      setRevision((v) => v + 1)
+      toast('Timesheet submitted')
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        eyebrow="Employee self-service"
+        title="My timesheets"
+        subtitle="Log daily project hours and track approval status."
+      />
+      <Card>
+        <form className="grid gap-3 md:grid-cols-3" onSubmit={submit}>
+          <FormField label="Project" required>
+            <select
+              aria-label="Timesheet project"
+              className={SELECT_CLASS}
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+              required
+            >
+              <option value="">Select a project</option>
+              {activeProjects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label="Work date" required>
+            <Input
+              type="date"
+              value={workDate}
+              onChange={(e) => setWorkDate(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="Task category" required>
+            <Input
+              value={taskCategory}
+              onChange={(e) => setTaskCategory(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="Regular hours" required>
+            <Input
+              value={regularHours}
+              onChange={(e) => setRegularHours(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="Overtime hours">
+            <Input value={overtimeHours} onChange={(e) => setOvertimeHours(e.target.value)} />
+          </FormField>
+          <FormField label="Notes">
+            <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </FormField>
+          <div className="flex justify-end md:col-span-3">
+            <Button type="submit" variant="primary" disabled={busy || !projectId}>
+              {busy ? 'Submitting…' : 'Submit timesheet'}
+            </Button>
+          </div>
+        </form>
+      </Card>
+      <Card padded={false}>
+        <ul className="divide-y divide-line">
+          {ts.data.items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div>
+                <p className="font-medium text-foreground-ink">
+                  {fmtDay(item.work_date)} · {item.task_category}
+                </p>
+                <p className="text-caption text-foreground-muted">
+                  {item.regular_hours}h regular + {item.overtime_hours}h OT
+                  {item.rejection_note ? ` · Rejection: ${item.rejection_note}` : ''}
+                </p>
+              </div>
+              <Badge
+                tone={
+                  item.status === 'approved'
+                    ? 'success'
+                    : item.status === 'rejected'
+                      ? 'danger'
+                      : 'warning'
+                }
+              >
+                {item.status}
+              </Badge>
+            </li>
+          ))}
+          {ts.data.items.length === 0 && (
+            <li className="px-4 py-6 text-center text-caption text-foreground-muted">
+              No timesheet entries yet.
+            </li>
+          )}
+        </ul>
+      </Card>
+    </div>
+  )
+}
+
+function EmployeePerformance() {
+  const toast = useToast()
+  const [revision, setRevision] = useState(0)
+  const result = useAsync(`hrms:me:appraisals:${revision}`, loadMyAppraisals)
+  const [rating, setRating] = useState('4')
+  const [notes, setNotes] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  if (result.error !== undefined) return <ErrorState error={result.error} />
+  if (!result.data) return <p className="text-body text-foreground-muted">Loading appraisals…</p>
+
+  const submitReview = async (id: string) => {
+    setBusy(true)
+    try {
+      await submitMyAppraisalSelfReview(id, {
+        self_rating: Number(rating),
+        self_assessment_notes: notes.trim(),
+      })
+      setEditingId(null)
+      setNotes('')
+      setRevision((v) => v + 1)
+      toast('Self-review submitted')
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        eyebrow="Employee self-service"
+        title="Performance & appraisals"
+        subtitle="Review cycle goals and submit your self-assessment."
+      />
+      {result.data.items.length === 0 ? (
+        <EmptyState title="No appraisal cycles assigned yet" />
+      ) : (
+        <div className="flex flex-col gap-3">
+          {result.data.items.map((a) => (
+            <Card key={a.id}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <Text as="h2" variant="subheading">
+                    {a.cycle_name}
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    Reviewer: {a.reviewer_name}
+                  </Text>
+                </div>
+                <Badge tone={a.status === 'completed' ? 'success' : 'info'}>{a.status}</Badge>
+              </div>
+              {a.goals_summary && <p className="mt-2 text-body">{a.goals_summary}</p>}
+              <div className="mt-3 flex flex-wrap gap-4 text-caption text-foreground-muted">
+                <span>Self rating: {a.self_rating ?? '—'}</span>
+                <span>Manager rating: {a.manager_rating ?? '—'}</span>
+              </div>
+              {a.status === 'self_review' && (
+                <div className="mt-3 border-t border-line pt-3">
+                  {editingId === a.id ? (
+                    <div className="flex flex-col gap-2">
+                      <FormField label="Self rating (1–5)">
+                        <Input
+                          type="number"
+                          min="1"
+                          max="5"
+                          value={rating}
+                          onChange={(e) => setRating(e.target.value)}
+                        />
+                      </FormField>
+                      <FormField label="Self-assessment notes" required>
+                        <Textarea
+                          rows={3}
+                          value={notes}
+                          onChange={(e) => setNotes(e.target.value)}
+                        />
+                      </FormField>
+                      <div className="flex gap-2">
+                        <Button onClick={() => setEditingId(null)}>Cancel</Button>
+                        <Button
+                          variant="primary"
+                          disabled={busy || !notes.trim()}
+                          onClick={() => void submitReview(a.id)}
+                        >
+                          Submit self-review
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Button size="sm" onClick={() => setEditingId(a.id)}>
+                      Submit / update self-review
+                    </Button>
+                  )}
+                </div>
+              )}
             </Card>
           ))}
         </div>
@@ -317,10 +1172,13 @@ function EmployeeRegularisation() {
   const [busy, setBusy] = useState(false)
   if (attendance.error !== undefined) return <ErrorState error={attendance.error} />
   if (requests.error !== undefined) return <ErrorState error={requests.error} />
-  if (!attendance.data || !requests.data) return <p className="text-body text-foreground-muted">Loading requests…</p>
+  if (!attendance.data || !requests.data)
+    return <p className="text-body text-foreground-muted">Loading requests…</p>
 
   const records = attendance.data.recent
-  const selected: EmployeeAttendanceRecord | undefined = records.find((item) => item.id === recordId)
+  const selected: EmployeeAttendanceRecord | undefined = records.find(
+    (item) => item.id === recordId,
+  )
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!selected || !timestamp) return
@@ -343,36 +1201,83 @@ function EmployeeRegularisation() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="My space" title="Attendance regularisation" />
+      <h1 className="sr-only">Attendance regularisation</h1>
       <Card>
         <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
           <FormField label="Attendance date">
-            <select className="input" value={recordId} onChange={(event) => setRecordId(event.target.value)} required>
+            <select
+              className={SELECT_CLASS}
+              value={recordId}
+              onChange={(event) => setRecordId(event.target.value)}
+              required
+            >
               <option value="">Select a record</option>
-              {records.map((record) => <option key={record.id} value={record.id}>{fmtDay(record.work_date)}</option>)}
+              {records.map((record) => (
+                <option key={record.id} value={record.id}>
+                  {fmtDay(record.work_date)}
+                </option>
+              ))}
             </select>
           </FormField>
           <FormField label="Punch to correct">
-            <select className="input" value={punch} onChange={(event) => setPunch(event.target.value as typeof punch)}>
-              <option value="check_in_at">Check in</option><option value="check_out_at">Check out</option>
+            <select
+              className={SELECT_CLASS}
+              value={punch}
+              onChange={(event) => setPunch(event.target.value as typeof punch)}
+            >
+              <option value="check_in_at">Check in</option>
+              <option value="check_out_at">Check out</option>
             </select>
           </FormField>
-          <FormField label="Correct time"><Input type="datetime-local" value={timestamp} onChange={(event) => setTimestamp(event.target.value)} required /></FormField>
-          <FormField label="Reason"><Textarea value={reason} onChange={(event) => setReason(event.target.value)} required /></FormField>
-          <Button type="submit" disabled={busy || !recordId}>{busy ? 'Submitting…' : 'Submit request'}</Button>
+          <FormField label="Correct time">
+            <Input
+              type="datetime-local"
+              value={timestamp}
+              onChange={(event) => setTimestamp(event.target.value)}
+              required
+            />
+          </FormField>
+          <div className="md:col-span-2">
+            <FormField label="Reason">
+              <Textarea
+                rows={2}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                required
+              />
+            </FormField>
+          </div>
+          <div className="flex justify-end md:col-span-2">
+            <Button type="submit" disabled={busy || !recordId}>
+              {busy ? 'Submitting…' : 'Submit request'}
+            </Button>
+          </div>
         </form>
       </Card>
       <Card padded={false}>
         <ul className="divide-y divide-line">
           {requests.data.items.map((request) => (
-            <li key={request.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+            <li
+              key={request.id}
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+            >
               <span>{request.reason}</span>
-              <Badge tone={request.status === 'approved' ? 'success' : request.status === 'pending' ? 'warning' : 'neutral'}>
+              <Badge
+                tone={
+                  request.status === 'approved'
+                    ? 'success'
+                    : request.status === 'pending'
+                      ? 'warning'
+                      : 'neutral'
+                }
+              >
                 {request.status}
               </Badge>
             </li>
           ))}
-          {requests.data.items.length === 0 && <li className="px-4 py-6 text-foreground-muted">No regularisation requests.</li>}
+          {requests.data.items.length === 0 && (
+            <li className="px-4 py-6 text-foreground-muted">No regularisation requests.</li>
+          )}
         </ul>
       </Card>
     </div>

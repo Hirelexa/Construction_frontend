@@ -137,6 +137,19 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   return data as T
 }
 
-/** The server's message when it sent one, otherwise a plain fallback. */
-export const errorMessage = (error: unknown): string =>
-  error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
+/** The server's message when it sent one, otherwise a plain fallback. A request the server
+ * could not validate says why, rather than only that it failed. */
+export function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'Something went wrong. Try again.'
+  if (error.code === 'validation_error' && error.rawDetails.length > 0) {
+    const reasons = error.rawDetails.flatMap((d) => {
+      if (typeof d.message !== 'string') return []
+      // A rule of ours reads as a sentence; a built-in check needs to say which field it means.
+      if (d.message.startsWith('Value error, ')) return [d.message.slice('Value error, '.length)]
+      const field = typeof d.field === 'string' ? d.field.split('.').pop() : ''
+      return [field && field !== 'body' ? `${field.replace(/_/g, ' ')}: ${d.message}` : d.message]
+    })
+    if (reasons.length > 0) return [...new Set(reasons)].join(' ')
+  }
+  return error.message
+}

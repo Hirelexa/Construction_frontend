@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
 import { endSession, startSession } from '../../shared/auth/session'
 import { resetProject, setProjects } from '../../shared/project/project'
-import { mockApi } from '../../test/mockApi'
+import { bodyOf, mockApi, type Call } from '../../test/mockApi'
 import { localDate } from './portals/site/today'
 
 const SITE_MANAGER = [
@@ -14,6 +14,7 @@ const SITE_MANAGER = [
   'hrms:allocation_manage',
   'hrms:muster_generate',
   'hrms:muster_view',
+  'hrms:leave_own',
 ]
 
 const page = <T,>(items: T[]) => ({ items, total: items.length, limit: 100, offset: 0 })
@@ -49,6 +50,9 @@ const SUMMARY = {
   replacements_open: 0,
   invoices_to_verify: 0,
 }
+
+const sent = (calls: Call[], path: string, method: string) =>
+  calls.filter((call) => call.url.endsWith(path) && call.init.method === method)
 
 function signInAsSiteManager() {
   startSession(
@@ -100,10 +104,79 @@ describe('Site Manager portal', () => {
     })
     renderAt('/hrms')
 
+    expect(screen.queryByRole('navigation', { name: 'HRMS navigation' })).not.toBeInTheDocument()
     expect(await screen.findByText('Deployed workers')).toBeInTheDocument()
     expect(screen.getByText('Not yet marked')).toBeInTheDocument()
     expect(await screen.findByText('Cedar')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/hrms/site/home')
+  })
+
+  it('lets a site manager submit leave for their linked employee record', async () => {
+    signInAsSiteManager()
+    const leaveRequest = {
+      id: 'leave-1',
+      policy_id: 'policy-1',
+      employee_code: 'EMP-001',
+      employee_name: 'Site Manager',
+      start_date: '2026-12-15',
+      end_date: '2026-12-16',
+      days_count: '2.0',
+      reason: 'Personal work',
+      status: 'pending',
+      review_note: null,
+      created_at: '2026-12-09T08:00:00Z',
+    }
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/leave/policies?limit=100': {
+        body: {
+          items: [
+            {
+              id: 'policy-1',
+              name: 'Annual leave',
+              code: 'ANNUAL',
+              annual_quota_days: '20',
+              is_paid: true,
+              status: 'active',
+              created_at: '2026-12-01T08:00:00Z',
+            },
+          ],
+          total: 1,
+          limit: 100,
+          offset: 0,
+        },
+      },
+      '/hrms/leave/requests?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+      '/hrms/leave/my-requests': { status: 201, body: leaveRequest },
+    })
+    renderAt('/hrms/site/leave')
+
+    expect(screen.getByRole('link', { name: 'Leave' })).toHaveAttribute('href', '/hrms/site/leave')
+    fireEvent.click(await screen.findByRole('button', { name: 'Request leave' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Request leave' })
+    fireEvent.change(within(dialog).getByLabelText('Leave policy'), {
+      target: { value: 'policy-1' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Leave start date'), {
+      target: { value: '2026-12-15' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Leave end date'), {
+      target: { value: '2026-12-16' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Leave reason'), {
+      target: { value: 'Personal work' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit request' }))
+
+    await waitFor(() => expect(sent(calls, '/hrms/leave/my-requests', 'POST')).toHaveLength(1))
+    expect(bodyOf(sent(calls, '/hrms/leave/my-requests', 'POST')[0])).toEqual({
+      policy_id: 'policy-1',
+      start_date: '2026-12-15',
+      end_date: '2026-12-16',
+      reason: 'Personal work',
+    })
   })
 
   it('lists what still needs fixing today', async () => {

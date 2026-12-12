@@ -55,11 +55,16 @@ async function loadSales(projectId: string): Promise<void> {
 }
 
 /** Run a server change, then show the server's version of the leads (also when it fails). */
-export async function liveSync(change: (projectId: string) => Promise<unknown>): Promise<void> {
+export async function liveSync(
+  change: (projectId: string) => Promise<unknown>,
+  rethrow = false,
+): Promise<void> {
   if (!live) return
+  let caught: unknown = null
   try {
     await change(live.projectId)
   } catch (error) {
+    caught = error
     console.error(error instanceof ApiError ? error.message : error)
   }
   try {
@@ -67,6 +72,7 @@ export async function liveSync(change: (projectId: string) => Promise<unknown>):
   } catch (error) {
     console.error(error)
   }
+  if (caught && rethrow) throw caught
 }
 
 export type LiveState = 'loading' | 'live' | 'no-project' | 'error'
@@ -170,8 +176,8 @@ export function pushPatch(ids: readonly string[], patch: Partial<Lead>): Promise
   })
 }
 
-export const pushCreate = (input: CreateLeadBody) =>
-  liveSync((projectId) => createLeadApi(projectId, input))
+export const pushCreate = (input: CreateLeadBody, rethrow = false) =>
+  liveSync((projectId) => createLeadApi(projectId, input), rethrow)
 
 export const pushArchive = (ids: readonly string[]) =>
   liveSync((projectId) =>

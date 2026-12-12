@@ -13,12 +13,19 @@ export type Trade = {
   standard_unit?: string | null
   status: string
 }
+export type ContractorOption = {
+  id: string
+  name: string
+  trade: string
+  status: string
+}
 export type Worker = {
   id: string
   worker_code: string
   contractor_id: string
   full_name: string
-  trade_id: string
+  trade_id: string | null
+  custom_trade_name?: string | null
   mobile: string | null
   skill_level: string | null
   id_type?: string | null
@@ -31,7 +38,8 @@ export type Worker = {
 export type WorkerCreateInput = {
   contractor_id: string
   full_name: string
-  trade_id: string
+  trade_id: string | null
+  custom_trade_name: string | null
   mobile?: string | null
   skill_level?: string | null
   id_type?: string | null
@@ -105,6 +113,8 @@ export type Allocation = {
   worker_id: string
   work_order_id: string
   work_site_id: string | null
+  default_activity_id: string | null
+  default_location_id: string | null
   start_date: string
   end_date: string | null
   status: 'active' | 'ended'
@@ -113,6 +123,8 @@ export type AllocationInput = {
   worker_id: string
   work_order_id: string
   work_site_id?: string | null
+  default_activity_id?: string | null
+  default_location_id?: string | null
   start_date: string
   override_reason?: string
 }
@@ -186,6 +198,8 @@ const SITE = '/hrms/site'
 
 export const listTrades = () =>
   authedFetch<PageResponse<Trade>>(`${WF}/trades${qs({ limit: 100 })}`)
+export const listContractorOptions = () =>
+  authedFetch<PageResponse<ContractorOption>>(`${WF}/contractors${qs({ limit: 100 })}`)
 export const createTrade = (body: { code: string; name: string }) =>
   authedFetch<Trade>(`${WF}/trades`, { method: 'POST', body })
 export const updateTrade = (
@@ -208,7 +222,9 @@ export const workerAction = (id: string, action: WorkerAction, reason: string) =
   authedFetch<Worker>(`${WF}/workers/${id}/${action}`, { method: 'POST', body: { reason } })
 export const updateWorker = (
   id: string,
-  body: Partial<Pick<Worker, 'full_name' | 'trade_id' | 'mobile' | 'skill_level'>>,
+  body: Partial<
+    Pick<Worker, 'full_name' | 'trade_id' | 'custom_trade_name' | 'mobile' | 'skill_level'>
+  >,
 ) => authedFetch<Worker>(`${WF}/workers/${id}`, { method: 'PATCH', body })
 export const listWorkerDocuments = (id: string) =>
   authedFetch<WorkerDocument[]>(`${WF}/workers/${id}/documents`)
@@ -226,6 +242,9 @@ export const decideWorkerDocument = (workerId: string, documentId: string, appro
     method: 'POST',
     body: { approve },
   })
+/** HR deletes a document it rejected (and its file). Verified and pending documents stay. */
+export const deleteRejectedWorkerDocument = (workerId: string, documentId: string) =>
+  authedFetch<void>(`${WF}/workers/${workerId}/documents/${documentId}`, { method: 'DELETE' })
 export const uploadWorkerDocumentFile = (workerId: string, documentId: string, file: File) => {
   const form = new FormData()
   form.append('file', file)
@@ -236,10 +255,9 @@ export const uploadWorkerDocumentFile = (workerId: string, documentId: string, f
 }
 /** Fetch the document's file with the user's login and hand it to the browser to save. */
 export async function downloadWorkerDocumentFile(workerId: string, document: WorkerDocument) {
-  const blob = await authedFetch<Blob>(
-    `${WF}/workers/${workerId}/documents/${document.id}/file`,
-    { responseAs: 'blob' },
-  )
+  const blob = await authedFetch<Blob>(`${WF}/workers/${workerId}/documents/${document.id}/file`, {
+    responseAs: 'blob',
+  })
   const url = URL.createObjectURL(blob)
   const link = window.document.createElement('a')
   link.href = url
@@ -283,6 +301,10 @@ export const listAllocations = (workOrderId?: string) =>
   )
 export const allocateWorker = (body: AllocationInput) =>
   authedFetch<Allocation>(`${WF}/allocations`, { method: 'POST', body })
+export const updateAllocationDefaults = (
+  id: string,
+  body: { default_activity_id?: string | null; default_location_id?: string | null },
+) => authedFetch<Allocation>(`${WF}/allocations/${id}`, { method: 'PATCH', body })
 export const endAllocation = (id: string, endDate: string) =>
   authedFetch<Allocation>(`${WF}/allocations/${id}/end`, {
     method: 'POST',

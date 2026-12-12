@@ -1,19 +1,24 @@
 import { useState } from 'react'
-import { Button, Drawer, FormField, Input, Modal, Textarea, useToast } from '@shared/components'
+import { Plus, Trash2 } from 'lucide-react'
+import { Button, Checkbox, Drawer, FormField, Input, Modal, Textarea, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import {
   createCandidate,
   createPosition,
   EMPLOYMENT_LABEL,
   hireCandidate,
+  JOB_BOARD_LABEL,
   KIND_LABEL,
   moveCandidate,
   updateCandidate,
   updatePosition,
+  type ApplicationQuestion,
   type Candidate,
   type EmploymentType,
+  type JobBoard,
   type Position,
   type PositionStatus,
+  type QuestionType,
   type WorkerKind,
 } from './api'
 import { IdSelect, MultiIdSelect, Problem } from './ui'
@@ -42,6 +47,12 @@ export function PositionDrawer({
   const [projectIds, setProjectIds] = useState<string[]>(position?.projects.map((p) => p.id) ?? [])
   const [description, setDescription] = useState(position?.description ?? '')
   const [status, setStatus] = useState<PositionStatus>(position?.status ?? 'open')
+  const [jobBoards, setJobBoards] = useState<JobBoard[]>(
+    (position?.job_boards as JobBoard[] | undefined) ?? [],
+  )
+  const [questions, setQuestions] = useState<ApplicationQuestion[]>(
+    position?.application_questions ?? [],
+  )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -63,6 +74,14 @@ export function PositionDrawer({
         employment_type: type,
         project_ids: projectIds,
         description: blank(description),
+        ...(jobBoards.length > 0 || position ? { job_boards: jobBoards } : {}),
+        ...(questions.length > 0 || position
+          ? {
+              application_questions: questions
+                .map((q) => ({ ...q, label: q.label.trim() }))
+                .filter((q) => q.label.length > 0),
+            }
+          : {}),
       }
       if (position) await updatePosition(position.id, { ...body, status })
       else await createPosition({ ...body, department_id: departmentId })
@@ -160,6 +179,125 @@ export function PositionDrawer({
             onChange={(e) => setDescription(e.target.value)}
           />
         </FormField>
+        <div className="rounded-control border border-line bg-canvas p-3">
+          <p className="text-caption font-medium text-foreground-ink">
+            External job boards (API-ready)
+          </p>
+          <p className="mt-0.5 text-caption text-foreground-muted">
+            Select boards to queue this opening for posting once Indeed / Naukri API keys are
+            connected.
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-4">
+            {(Object.keys(JOB_BOARD_LABEL) as JobBoard[]).map((board) => (
+              <Checkbox
+                key={board}
+                label={JOB_BOARD_LABEL[board]}
+                checked={jobBoards.includes(board)}
+                onChange={(e) => {
+                  const checked = e.target.checked
+                  setJobBoards((prev) =>
+                    checked ? [...prev, board] : prev.filter((b) => b !== board),
+                  )
+                }}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="rounded-control border border-line bg-canvas p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-caption font-medium text-foreground-ink">
+                Custom application form questions
+              </p>
+              <p className="mt-0.5 text-caption text-foreground-muted">
+                Shown on the shareable public apply page (text, long answer, or file upload).
+              </p>
+            </div>
+            <Button
+              size="sm"
+              type="button"
+              onClick={() =>
+                setQuestions((prev) => [
+                  ...prev,
+                  {
+                    id: `q_${Date.now()}_${prev.length + 1}`,
+                    label: '',
+                    type: 'text',
+                    required: false,
+                  },
+                ])
+              }
+            >
+              <Plus size={13} className="mr-1" />
+              Add question
+            </Button>
+          </div>
+          {questions.length > 0 && (
+            <div className="mt-3 space-y-2.5 border-t border-line pt-3">
+              {questions.map((q, idx) => (
+                <div
+                  key={q.id}
+                  className="flex flex-col gap-2 rounded-control border border-line bg-surface p-2.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <Input
+                      placeholder="Question prompt (e.g. Years of site experience)"
+                      value={q.label}
+                      maxLength={200}
+                      onChange={(e) =>
+                        setQuestions((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, label: e.target.value } : item,
+                          ),
+                        )
+                      }
+                    />
+                    <Button
+                      size="sm"
+                      type="button"
+                      aria-label="Remove question"
+                      onClick={() => setQuestions((prev) => prev.filter((_, i) => i !== idx))}
+                    >
+                      <Trash2 size={13} />
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="w-[160px]">
+                      <IdSelect
+                        label="Question type"
+                        value={q.type}
+                        onChange={(v) =>
+                          setQuestions((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, type: v as QuestionType } : item,
+                            ),
+                          )
+                        }
+                        options={[
+                          { id: 'text', label: 'Short text' },
+                          { id: 'textarea', label: 'Long text' },
+                          { id: 'file', label: 'File upload' },
+                        ]}
+                      />
+                    </div>
+                    <Checkbox
+                      label="Required"
+                      checked={q.required}
+                      onChange={(e) => {
+                        const checked = e.target.checked
+                        setQuestions((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, required: checked } : item,
+                          ),
+                        )
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </Drawer>
   )

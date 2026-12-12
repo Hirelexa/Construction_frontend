@@ -179,6 +179,54 @@ describe('invitations to a module or a project', () => {
     })
   })
 
+  it('asks which contractor an HRMS Contractor-role invitee acts for, and sends it', async () => {
+    const { calls } = api({
+      '/admin/module-roles?module_id=hrms': {
+        body: [
+          ...HRMS_ROLES,
+          { id: 'hr-contractor', name: 'Contractor', description: '', permissions: [] },
+        ],
+      },
+      '/hrms/labour/contractors?limit=100&status=active': {
+        body: {
+          items: [
+            { id: 'c1', name: 'Apex Labour' },
+            { id: 'c2', name: 'Birla Works' },
+          ],
+          total: 2,
+          limit: 100,
+          offset: 0,
+        },
+      },
+    })
+    await openInvite()
+    fireEvent.click(screen.getByRole('button', { name: 'Module' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Module for the invitation' }), {
+      target: { value: 'HRMS' },
+    })
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('combobox', { name: 'Role for the invitation' })).getAllByRole(
+          'option',
+        ),
+      ).toHaveLength(3),
+    )
+    fireEvent.change(screen.getByRole('combobox', { name: 'Role for the invitation' }), {
+      target: { value: 'Contractor' },
+    })
+    const pick = await screen.findByRole('combobox', { name: 'Contractor the person acts for' })
+    fireEvent.change(pick, { target: { value: 'Birla Works' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
+    await waitFor(() => expect(hits(calls, 'POST', '/admin/invitations')).toHaveLength(1))
+    expect(bodyOf(hits(calls, 'POST', '/admin/invitations')[0])).toEqual({
+      email: 'new@acme.test',
+      target_type: 'module',
+      target_module_id: 'hrms',
+      module_role_id: 'hr-contractor',
+      contractor_id: 'c2',
+    })
+  })
+
   it('invites to one project with that project’s role', async () => {
     const { calls } = api()
     await openInvite()
@@ -216,16 +264,34 @@ describe('invitations to a module or a project', () => {
 describe('module access', () => {
   const MODULE_MEMBERS = '/admin/modules/crm/members?limit=20&offset=0'
 
-  it('lists who can open the module and changes a role on the server', async () => {
+  it('changes a role on the server only after the admin confirms it', async () => {
     const { calls } = api({
       [MODULE_MEMBERS]: { body: CRM_MEMBERS },
       '/admin/modules/crm/members/u2': { body: {} },
     })
     renderAt('/admin/module-access')
     expect(await screen.findByText('Vic Viewer')).toBeInTheDocument()
-    fireEvent.change(screen.getByRole('combobox', { name: 'Role of Vic Viewer in CRM' }), {
-      target: { value: 'Administrator' },
-    })
+    const pick = () =>
+      fireEvent.change(screen.getByRole('combobox', { name: 'Role of Vic Viewer in CRM' }), {
+        target: { value: 'Administrator' },
+      })
+
+    // Picking a role only asks; cancelling sends nothing and keeps the old role.
+    pick()
+    const dialog = await screen.findByRole('dialog', { name: 'Change role?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog', { name: 'Change role?' })).toBeNull()
+    expect(hits(calls, 'PUT', '/admin/modules/crm/members/u2')).toHaveLength(0)
+    expect(screen.getByRole('combobox', { name: 'Role of Vic Viewer in CRM' })).not.toHaveValue(
+      'Administrator',
+    )
+
+    pick()
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Change role?' })).getByRole('button', {
+        name: 'Change role',
+      }),
+    )
     await waitFor(() => expect(hits(calls, 'PUT', '/admin/modules/crm/members/u2')).toHaveLength(1))
     expect(bodyOf(hits(calls, 'PUT', '/admin/modules/crm/members/u2')[0])).toEqual({
       role_id: 'cr-admin',
@@ -301,6 +367,13 @@ describe('module access', () => {
     expect(screen.getByRole('combobox', { name: 'Role of Vic Viewer in CRM' })).toHaveValue(
       'Unassigned',
     )
+  })
+
+  it('opens on the module a link names (?module=hrms), with its roles', async () => {
+    api({ '/admin/modules/hrms/members?limit=20&offset=0': { body: { items: [], total: 0 } } })
+    renderAt('/admin/module-access?module=hrms')
+    expect(await screen.findByRole('button', { name: /Invite to HRMS/ })).toBeInTheDocument()
+    expect(await screen.findByText('Nobody has access to HRMS yet')).toBeInTheDocument()
   })
 
   it('pages module members using the server total and offset', async () => {

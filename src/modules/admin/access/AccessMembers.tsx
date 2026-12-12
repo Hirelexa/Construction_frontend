@@ -10,6 +10,7 @@ import {
   useToast,
 } from '@shared/components'
 import { adminUsers, loadUsers } from '../users'
+import ConfirmRoleChange, { type PendingRoleChange } from './ConfirmRoleChange'
 import {
   isMissingEndpoint,
   loadAccessMembers,
@@ -60,6 +61,8 @@ export default function AccessMembers({
   const [personLabel, setPersonLabel] = useState('')
   const [roleName, setRoleName] = useState('')
   const [busy, setBusy] = useState(false)
+  // A role picked in a row's list waits here until the admin confirms it.
+  const [pending, setPending] = useState<PendingRoleChange | null>(null)
 
   const scopeKey = scope.kind === 'module' ? `module:${scope.module}` : `project:${scope.projectId}`
 
@@ -167,12 +170,20 @@ export default function AccessMembers({
                         }
                         value={roles.find((r) => r.id === m.roleId)?.name ?? m.roleName}
                         onChange={(e) => {
+                          // Nothing changes until the admin confirms it in the dialog below.
                           const next = roles.find((r) => r.name === e.target.value)
-                          if (next)
-                            void run(
-                              () => setAccessRole(scope, m.userId, next.id),
-                              `${m.name} is now ${next.name}`,
-                            )
+                          if (next && next.id !== m.roleId)
+                            setPending({
+                              person: m.name,
+                              from: m.roleName,
+                              to: next.name,
+                              where: noun,
+                              apply: () =>
+                                void run(
+                                  () => setAccessRole(scope, m.userId, next.id),
+                                  `${m.name} is now ${next.name}`,
+                                ),
+                            })
                         }}
                       />
                     </div>
@@ -240,6 +251,8 @@ export default function AccessMembers({
           </table>
         </div>
       </Card>
+      <ConfirmRoleChange pending={pending} busy={busy} onClose={() => setPending(null)} />
+
       {total > 0 && (
         <Pagination
           page={page}

@@ -10,6 +10,8 @@ import {
   type Replacement,
 } from './portals/contractor/workspaceApi'
 import { replacementTone } from './portals/contractor/format'
+import ListSearch from './ListSearch'
+import { matchesQuery } from './search'
 
 /**
  * Contractors' requests to replace a deployed worker. HR approves or rejects; approving ends the old
@@ -28,6 +30,7 @@ export default function ReplacementQueue({
   const [rejecting, setRejecting] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const queue = useAsync(`hrms:wf:replacements:${revision}`, () => loadReplacementQueue())
+  const [search, setSearch] = useState('')
 
   if (queue.error !== undefined) {
     return (
@@ -36,7 +39,8 @@ export default function ReplacementQueue({
       </p>
     )
   }
-  if (!queue.data) return <p className="text-body text-foreground-muted">Loading replacement requests…</p>
+  if (!queue.data)
+    return <p className="text-body text-foreground-muted">Loading replacement requests…</p>
   if (queue.data.items.length === 0) {
     return (
       <EmptyState
@@ -54,7 +58,9 @@ export default function ReplacementQueue({
       setNote('')
       setRevision((n) => n + 1)
       onDecided()
-      toast(approve ? 'Replacement approved. The deployment has been updated.' : 'Request rejected.')
+      toast(
+        approve ? 'Replacement approved. The deployment has been updated.' : 'Request rejected.',
+      )
     } catch (error) {
       toast(errorMessage(error))
     } finally {
@@ -62,77 +68,115 @@ export default function ReplacementQueue({
     }
   }
 
+  const shown = queue.data.items.filter((row) =>
+    matchesQuery(
+      search,
+      row.worker_name,
+      row.worker_code,
+      row.substitute_worker_name,
+      row.substitute_worker_code,
+      row.contractor_name,
+      row.project_name,
+      row.work_order_no,
+      reasonLabel(row.reason_code),
+      row.status,
+    ),
+  )
+
   return (
-    <Card padded={false}>
-      <ul className="divide-y divide-line">
-        {queue.data.items.map((row) => (
-          <li key={row.id} className="px-4 py-3">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div>
-                  {row.worker_name} · {row.worker_code}
-                  <span className="text-foreground-muted">
-                    {' '}
-                    → {row.substitute_worker_name ?? 'no replacement named yet'}
-                  </span>
+    <div className="flex flex-col gap-3">
+      <ListSearch
+        label="Search replacements"
+        placeholder="Search by worker, contractor or work order"
+        value={search}
+        onChange={setSearch}
+        matched={shown.length}
+        noun="request"
+      />
+      {shown.length === 0 ? (
+        <EmptyState
+          title="No replacement requests match"
+          description="Try a worker's name or code, the contractor, the project or the work order."
+        />
+      ) : (
+        <Card padded={false}>
+          <ul className="divide-y divide-line">
+            {shown.map((row) => (
+              <li key={row.id} className="px-4 py-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div>
+                      {row.worker_name} · {row.worker_code}
+                      <span className="text-foreground-muted">
+                        {' '}
+                        → {row.substitute_worker_name ?? 'no replacement named yet'}
+                      </span>
+                    </div>
+                    <Text variant="caption" tone="muted">
+                      {row.contractor_name} · {row.work_order_no} · {row.project_name} ·{' '}
+                      {reasonLabel(row.reason_code)} · from {fmtDayYear(row.needed_from)}
+                    </Text>
+                    <p className="mt-1 text-body text-foreground-body">{row.reason}</p>
+                    {row.decision_note && (
+                      <p className="mt-1 text-caption text-foreground-muted">
+                        Note: {row.decision_note}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone={replacementTone(row.status)}>{row.status}</Badge>
+                    {canDecide && row.status === 'requested' && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={busyId === row.id}
+                          onClick={() => decide(row, true)}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          disabled={busyId === row.id}
+                          onClick={() => setRejecting(row.id)}
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </div>
-                <Text variant="caption" tone="muted">
-                  {row.contractor_name} · {row.work_order_no} · {row.project_name} ·{' '}
-                  {reasonLabel(row.reason_code)} · from {fmtDayYear(row.needed_from)}
-                </Text>
-                <p className="mt-1 text-body text-foreground-body">{row.reason}</p>
-                {row.decision_note && (
-                  <p className="mt-1 text-caption text-foreground-muted">Note: {row.decision_note}</p>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge tone={replacementTone(row.status)}>{row.status}</Badge>
-                {canDecide && row.status === 'requested' && (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      disabled={busyId === row.id}
-                      onClick={() => decide(row, true)}
-                    >
-                      Approve
+                {rejecting === row.id && (
+                  <form
+                    className="mt-2 flex flex-wrap items-center gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      void decide(row, false)
+                    }}
+                  >
+                    <Input
+                      aria-label="Reason for rejecting"
+                      placeholder="Why is this being rejected?"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      minLength={3}
+                      maxLength={300}
+                      required
+                      className="max-w-[420px]"
+                    />
+                    <Button type="submit" variant="danger" size="sm" disabled={busyId === row.id}>
+                      Confirm rejection
                     </Button>
-                    <Button size="sm" disabled={busyId === row.id} onClick={() => setRejecting(row.id)}>
-                      Reject
+                    <Button type="button" size="sm" onClick={() => setRejecting(null)}>
+                      Keep it open
                     </Button>
-                  </>
+                  </form>
                 )}
-              </div>
-            </div>
-            {rejecting === row.id && (
-              <form
-                className="mt-2 flex flex-wrap items-center gap-2"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  void decide(row, false)
-                }}
-              >
-                <Input
-                  aria-label="Reason for rejecting"
-                  placeholder="Why is this being rejected?"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  minLength={3}
-                  maxLength={300}
-                  required
-                  className="max-w-[420px]"
-                />
-                <Button type="submit" variant="danger" size="sm" disabled={busyId === row.id}>
-                  Confirm rejection
-                </Button>
-                <Button type="button" size="sm" onClick={() => setRejecting(null)}>
-                  Keep it open
-                </Button>
-              </form>
-            )}
-          </li>
-        ))}
-      </ul>
-    </Card>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
   )
 }

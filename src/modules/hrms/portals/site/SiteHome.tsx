@@ -6,7 +6,6 @@ import { fmtDay } from '@shared/utils/format'
 import { loadSiteHomeSummary, loadSiteScope } from './api'
 import { localDate } from './today'
 
-
 export default function SiteHome() {
   const scope = useAsync('hrms:site:scope', loadSiteScope)
   const date = localDate()
@@ -29,29 +28,75 @@ export default function SiteHome() {
         subtitle={`Your active site assignments as of ${fmtDay(scope.data.as_of)}.`}
       />
       {summary.error !== undefined ? (
-        <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-caption text-danger">
+        <p
+          role="alert"
+          className="rounded-control bg-danger-soft px-3 py-2 text-caption text-danger"
+        >
           {errorMessage(summary.error)}
         </p>
       ) : summary.data ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[
-            { label: 'Deployed workers', value: summary.data.deployed_workers, to: '/hrms/site/workforce' },
+            {
+              label: 'Deployed workers',
+              value: `${summary.data.deployed_manpower ?? summary.data.deployed_workers} / ${summary.data.planned_manpower ?? summary.data.deployed_workers}`,
+              to: '/hrms/site/workforce',
+            },
+            {
+              label: 'Manpower shortage',
+              value: summary.data.manpower_shortage ?? 0,
+              to: '/hrms/site/workforce',
+            },
+            {
+              label: 'Active contractors',
+              value: summary.data.active_contractors ?? 0,
+              to: '/hrms/site/workforce',
+            },
+            {
+              label: 'Open safety issues',
+              value: summary.data.open_safety_issues ?? 0,
+              to: '/hrms/site/safety',
+            },
             { label: 'Present today', value: summary.data.present, to: '/hrms/site/corrections' },
             {
               label: 'Absent / half-day',
               value: `${summary.data.absent} / ${summary.data.half_day}`,
               to: '/hrms/site/corrections',
             },
-            { label: 'Not yet marked', value: summary.data.not_yet_marked, to: '/hrms/site/exceptions' },
-            { label: 'Attendance exceptions', value: summary.data.attendance_exceptions, to: '/hrms/site/exceptions' },
-            { label: 'Overtime pending HR', value: summary.data.overtime_pending_hr, to: '/hrms/site/overtime' },
-            { label: 'Muster rolls to submit', value: summary.data.musters_to_submit, to: '/hrms/site/muster' },
-            { label: 'Muster rolls returned', value: summary.data.musters_returned, to: '/hrms/site/muster' },
+            {
+              label: 'Not yet marked',
+              value: summary.data.not_yet_marked,
+              to: '/hrms/site/exceptions',
+            },
+            {
+              label: 'Attendance exceptions',
+              value: summary.data.attendance_exceptions,
+              to: '/hrms/site/exceptions',
+            },
+            {
+              label: 'Overtime pending HR',
+              value: summary.data.overtime_pending_hr,
+              to: '/hrms/site/overtime',
+            },
+            {
+              label: 'Muster rolls to submit',
+              value: summary.data.musters_to_submit,
+              to: '/hrms/site/muster',
+            },
+            {
+              label: 'Muster rolls returned',
+              value: summary.data.musters_returned,
+              to: '/hrms/site/muster',
+            },
           ].map((tile) => (
             <Link key={tile.label} to={tile.to} className="block">
-              <Card>
-                <Text variant="caption" tone="muted">{tile.label}</Text>
-                <Text as="p" variant="heading">{tile.value}</Text>
+              <Card className="h-full transition hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-md">
+                <Text variant="caption" tone="muted">
+                  {tile.label}
+                </Text>
+                <Text as="p" variant="heading">
+                  {tile.value}
+                </Text>
               </Card>
             </Link>
           ))}
@@ -67,7 +112,9 @@ export default function SiteHome() {
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {scope.data.assignments.map((assignment) => (
-            <Card key={`${assignment.project_id}-${assignment.site_id ?? 'all'}-${assignment.role}`}>
+            <Card
+              key={`${assignment.project_id}-${assignment.site_id ?? 'all'}-${assignment.role}`}
+            >
               <p className="text-caption font-medium uppercase tracking-wide text-foreground-muted">
                 {assignment.project_code} · {assignment.role.replace('_', ' ')}
               </p>

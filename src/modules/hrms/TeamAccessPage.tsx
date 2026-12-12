@@ -10,9 +10,13 @@ import {
   Select,
   useToast,
 } from '@shared/components'
+import ConfirmRoleChange, {
+  type PendingRoleChange,
+} from '@modules/admin/access/ConfirmRoleChange'
 import ModuleRolesPanel from '@modules/admin/access/ModuleRolesPanel'
 import SiteAssignmentsPanel from './SiteAssignmentsPanel'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
 import {
   loadAccessMembers,
@@ -28,7 +32,7 @@ import {
 const SCOPE: AccessScope = { kind: 'module', module: 'hrms' }
 const TONE = { active: 'success', suspended: 'warning', revoked: 'danger' } as const
 const LABEL = { active: 'Active', suspended: 'Paused', revoked: 'Revoked' } as const
-/** Held by the organization's Administrator only: the server refuses to hand it out from here. */
+/** Only the organization's Administrator may give this role; the server refuses it to the HR head. */
 const ADMINISTRATOR = 'Administrator'
 /** A contractor is invited from the Contractors page, which also picks the company they act for. */
 const CONTRACTOR = 'Contractor'
@@ -41,6 +45,7 @@ const CONTRACTOR = 'Contractor'
 export default function TeamAccessPage() {
   const toast = useToast()
   const canManage = useCan('hrms:access_manage')
+  const orgAdmin = useSession()?.isSystemRole === true
   const [roles, setRoles] = useState<AccessRole[]>([])
   const [members, setMembers] = useState<AccessMember[] | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -48,6 +53,7 @@ export default function TeamAccessPage() {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [roleName, setRoleName] = useState('')
+  const [pending, setPending] = useState<PendingRoleChange | null>(null)
 
   const refresh = useCallback(
     () =>
@@ -82,7 +88,9 @@ export default function TeamAccessPage() {
     }
   }
 
-  const giveable = roles.filter((r) => r.name !== ADMINISTRATOR)
+  // The organization's Administrator may give every HRMS role; the HR Manager every role but
+  // Administrator (the server refuses it to them).
+  const giveable = roles.filter((r) => orgAdmin || r.name !== ADMINISTRATOR)
   const inviteable = giveable.filter((r) => r.name !== CONTRACTOR)
   const chosen = inviteable.find((r) => r.name === roleName) ?? inviteable[0]
   const valid = email.includes('@') && chosen !== undefined
@@ -113,7 +121,7 @@ export default function TeamAccessPage() {
             </thead>
             <tbody>
               {(members ?? []).map((m) => {
-                const locked = m.roleName === ADMINISTRATOR
+                const locked = !orgAdmin && m.roleName === ADMINISTRATOR
                 return (
                   <tr key={m.userId} className="border-b border-line">
                     <td className="px-4 py-3">
@@ -135,12 +143,20 @@ export default function TeamAccessPage() {
                           options={locked ? [m.roleName] : giveable.map((r) => r.name)}
                           value={m.roleName}
                           onChange={(e) => {
+                            // Nothing changes until it is confirmed in the dialog.
                             const next = giveable.find((r) => r.name === e.target.value)
-                            if (next)
-                              void run(
-                                () => setAccessRole(SCOPE, m.userId, next.id),
-                                `${m.name} is now ${next.name}`,
-                              )
+                            if (next && next.name !== m.roleName)
+                              setPending({
+                                person: m.name,
+                                from: m.roleName,
+                                to: next.name,
+                                where: 'HRMS',
+                                apply: () =>
+                                  void run(
+                                    () => setAccessRole(SCOPE, m.userId, next.id),
+                                    `${m.name} is now ${next.name}`,
+                                  ),
+                              })
                           }}
                         />
                       </div>
@@ -260,6 +276,8 @@ export default function TeamAccessPage() {
           </p>
         </Card>
       )}
+
+      <ConfirmRoleChange pending={pending} busy={busy} onClose={() => setPending(null)} />
 
       {canManage && <SiteAssignmentsPanel />}
 

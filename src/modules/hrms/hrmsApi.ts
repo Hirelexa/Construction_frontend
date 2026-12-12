@@ -311,6 +311,9 @@ export type LeavePolicy = {
   code: string
   annual_quota_days: string
   is_paid: boolean
+  allow_half_day?: boolean
+  allow_carry_forward?: boolean
+  max_carry_forward_days?: string | null
   status: SimpleStatus
   created_at: string
 }
@@ -320,6 +323,9 @@ export type LeavePolicyCreateInput = {
   code: string
   annual_quota_days: string
   is_paid?: boolean
+  allow_half_day?: boolean
+  allow_carry_forward?: boolean
+  max_carry_forward_days?: string | null
 }
 
 export type LeaveRequest = {
@@ -330,6 +336,10 @@ export type LeaveRequest = {
   start_date: string
   end_date: string
   days_count: string
+  is_half_day?: boolean
+  half_day_session?: 'first_half' | 'second_half' | null
+  handover_to?: string | null
+  contact_during_leave?: string | null
   reason: string | null
   status: LeaveStatus
   review_note: string | null
@@ -342,6 +352,10 @@ type LeaveRequestDatesInput = {
   start_date: string
   end_date: string
   days_count?: string
+  is_half_day?: boolean
+  half_day_session?: 'first_half' | 'second_half' | null
+  handover_to?: string | null
+  contact_during_leave?: string | null
   reason?: string | null
 }
 
@@ -362,6 +376,9 @@ export type Timesheet = {
   regular_hours: string
   overtime_hours: string
   notes: string | null
+  activity_id?: string | null
+  rejection_note?: string | null
+  attendance_hours?: string | null
   status: TimesheetStatus
   approved_at: string | null
   created_at: string
@@ -375,6 +392,7 @@ export type TimesheetCreateInput = {
   task_category: string
   regular_hours: string
   overtime_hours?: string
+  activity_id?: string | null
   notes?: string | null
   submit?: boolean
 }
@@ -393,6 +411,7 @@ export type SalaryStructure = {
 }
 
 export type SalaryStructureCreateInput = {
+  employee_id?: string | null
   employee_code: string
   employee_name: string
   basic_pay: string
@@ -508,7 +527,7 @@ export const createTimesheet = (body: TimesheetCreateInput) =>
 
 export const updateTimesheetStatus = (
   id: string,
-  body: { status: 'submitted' | 'approved' | 'rejected' },
+  body: { status: 'submitted' | 'approved' | 'rejected'; rejection_note?: string | null },
 ) => authedFetch<Timesheet>(`/hrms/timesheets/${id}`, { method: 'PATCH', body })
 
 export const listSalaryStructures = (status?: SimpleStatus) =>
@@ -605,3 +624,55 @@ export const listGhostSignals = (projectId?: string) =>
   authedFetch<GhostSignalsResponse>(
     `/hrms/workforce/ghost-signals${queryString({ project_id: projectId })}`,
   )
+
+export type HolidayRow = {
+  id: string
+  project_id: string | null
+  holiday_date: string
+  name: string
+  is_optional: boolean
+  status: string
+  created_at: string
+}
+
+export type LeaveBalanceRow = {
+  employee_id: string
+  employee_code: string
+  employee_name: string
+  policy_id: string
+  policy_code: string
+  policy_name: string
+  year: number
+  opening_balance: string
+  adjusted_days: string
+  used_days: string
+  pending_days: string
+  available_days: string
+}
+
+export const listHolidays = (year?: number, projectId?: string) =>
+  authedFetch<HolidayRow[]>(`/hrms/holidays${queryString({ year, project_id: projectId })}`)
+
+export const createHoliday = (body: {
+  project_id?: string | null
+  holiday_date: string
+  name: string
+  is_optional?: boolean
+}) => authedFetch<HolidayRow>('/hrms/holidays', { method: 'POST', body })
+
+export const deleteHoliday = (id: string) =>
+  authedFetch<void>(`/hrms/holidays/${id}`, { method: 'DELETE' })
+
+export const listLeaveBalances = (year?: number, employeeId?: string) =>
+  authedFetch<LeaveBalanceRow[]>(
+    `/hrms/leave/balances${queryString({ year, employee_id: employeeId })}`,
+  )
+
+export const createLeaveAdjustment = (body: {
+  employee_id: string
+  policy_id: string
+  year: number
+  opening_balance?: string
+  adjustment_days?: string
+  reason?: string | null
+}) => authedFetch('/hrms/leave/adjustments', { method: 'POST', body })

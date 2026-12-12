@@ -1,12 +1,20 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, FileText, Mail, Phone, Plus, Zap } from 'lucide-react'
+import { Check, Download, FileText, Mail, Phone, Plus, Trash2, Zap } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, Select, Tabs, useToast } from '@shared/components'
 import { CURRENT_USER_ID, INSIGHTS_ENABLED } from '../constants'
 import { fmtDateTime, fmtRupees } from '../format'
+import { downloadLeadDocumentApi, isServerId } from '../leadsApi'
+import { isLive, liveProjectId } from '../liveLeads'
 import { userName } from '../services/activityService'
 import { fetchInsights, type Insights } from '../services/insightsService'
-import { changeVisitStatus, finishTask, keptOnServer } from '../services/liveEntityService'
+import {
+  changeVisitStatus,
+  finishTask,
+  keptOnServer,
+  removeLeadDocument,
+  uploadLeadDocument,
+} from '../services/liveEntityService'
 import { errorMessage } from '@shared/api/client'
 import { useDb } from '../store'
 import type { CallChannel, Lead, SiteVisitStatus } from '../types'
@@ -25,27 +33,36 @@ export function InsightsTab({
   lead: Lead
   enabled?: boolean
 }) {
+  const toast = useToast()
   const [data, setData] = useState<Insights | null>(null)
   const [loading, setLoading] = useState(false)
   return (
     <div className="flex flex-col gap-4">
       <Header title="Lead Intelligence" />
-      <p className="-mt-3 text-desc text-foreground-muted">Enriched from public sources.</p>
+      <p className="-mt-3 text-desc text-foreground-muted">
+        Derived from stored profile details, activities, and outreach history.
+      </p>
       <Card className="flex flex-col items-center gap-2 text-center">
         <Zap size={28} />
         <h4 className="text-subheading">Click below to fetch insights</h4>
         <p className="text-desc text-foreground-muted">
-          Insights will fetch social, professional and salary related data from the web
+          Summarises professional profile, conversation keywords, and outreach activity from the
+          database
         </p>
         <Button
           disabled={!enabled || loading}
           onClick={async () => {
             setLoading(true)
-            setData(await fetchInsights(lead))
-            setLoading(false)
+            try {
+              setData(await fetchInsights(lead))
+            } catch (error) {
+              toast(errorMessage(error))
+            } finally {
+              setLoading(false)
+            }
           }}
         >
-          Fetch insights
+          {loading ? 'Loading…' : 'Fetch insights'}
         </Button>
         {!enabled && (
           <p className="text-caption text-danger">
@@ -55,22 +72,26 @@ export function InsightsTab({
       </Card>
       {data && (
         <Card>
-          <dl className="grid gap-3 sm:grid-cols-3 text-body">
-            <div>
-              <dt className="text-label text-foreground-muted">Social</dt>
-              {data.social.map((s) => (
-                <dd key={s}>{s}</dd>
-              ))}
-            </div>
+          <dl className="grid gap-3 text-body sm:grid-cols-3">
             <div>
               <dt className="text-label text-foreground-muted">Professional</dt>
-              {data.professional.map((s) => (
-                <dd key={s}>{s}</dd>
-              ))}
+              {data.professional.length > 0 ? (
+                data.professional.map((s) => <dd key={s}>{s}</dd>)
+              ) : (
+                <dd className="text-foreground-muted">Not recorded</dd>
+              )}
             </div>
             <div>
-              <dt className="text-label text-foreground-muted">Salary</dt>
-              <dd>{data.salary}</dd>
+              <dt className="text-label text-foreground-muted">Income</dt>
+              <dd>{data.salary ?? 'Not recorded'}</dd>
+            </div>
+            <div>
+              <dt className="text-label text-foreground-muted">Recorded activities</dt>
+              <dd>
+                {Object.entries(data.activityCounts)
+                  .map(([k, v]) => `${k}: ${v}`)
+                  .join(', ') || 'None yet'}
+              </dd>
             </div>
           </dl>
         </Card>
@@ -78,14 +99,34 @@ export function InsightsTab({
       <h4 className="text-subheading">From your conversations</h4>
       <p className="-mt-3 text-desc text-foreground-muted">What this lead has told us directly</p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <EmptyState
-          title="Word cloud"
-          description="No word cloud yet — it builds from notes, tasks and bot conversations."
-        />
-        <EmptyState
-          title="Website Chatbot Conversation Summary"
-          description="No conversation summary available."
-        />
+        {data && data.keywords.length > 0 ? (
+          <Card>
+            <h5 className="mb-2 text-subheading">Top conversation keywords</h5>
+            <div className="flex flex-wrap gap-2">
+              {data.keywords.map((k) => (
+                <Badge key={k.word} tone="neutral">
+                  {k.word} ({k.count})
+                </Badge>
+              ))}
+            </div>
+          </Card>
+        ) : (
+          <EmptyState
+            title="Word cloud"
+            description="No conversation keywords yet — fetch insights after logging notes, calls, or emails."
+          />
+        )}
+        {data?.botSummary ? (
+          <Card>
+            <h5 className="mb-2 text-subheading">Latest outreach / bot summary</h5>
+            <p className="text-body whitespace-pre-line">{data.botSummary}</p>
+          </Card>
+        ) : (
+          <EmptyState
+            title="Outreach & Chatbot Summary"
+            description="No outreach or chatbot summary recorded yet."
+          />
+        )}
       </div>
     </div>
   )
@@ -121,21 +162,32 @@ export function ReengagedTab({ lead }: { lead: Lead }) {
   )
 }
 
-export function CostSheetTab({ leadId }: { leadId: string }) {
+export function CostSheetTab({ leadId, onAdd }: { leadId: string; onAdd?: () => void }) {
   const sheets = useDb().costSheets.filter((c) => c.entityId === leadId)
+  const add = onAdd ? (
+    <Button variant="primary" onClick={onAdd}>
+      <Plus size={14} className="mr-1" /> Create cost sheet
+    </Button>
+  ) : undefined
   if (sheets.length === 0)
-    return <EmptyState icon={<FileText size={28} />} title="No cost sheet found" />
+    return <EmptyState icon={<FileText size={28} />} title="No cost sheet found" action={add} />
   return (
     <div>
-      <Header title="Cost Sheet" />
+      <Header title="Cost Sheet" action={add} />
       <ul className="flex flex-col gap-2">
-        {sheets.map((c) => (
-          <li key={c.id} className="rounded-card border border-line p-3 text-body">
-            Unit {c.unit} · {c.area} sq ft @ ₹{c.baseRate} · charges {fmtRupees(c.charges)} ·
-            discount {fmtRupees(c.discount)} ·{' '}
-            <strong>{fmtRupees(c.baseRate * c.area + c.charges - c.discount)}</strong>
-          </li>
-        ))}
+        {sheets.map((c) => {
+          const amount = c.total ?? c.baseRate * c.area + c.charges - c.discount
+          return (
+            <li key={c.id} className="rounded-card border border-line p-3 text-body">
+              {c.sheetNumber ? <strong className="mr-2">{c.sheetNumber}</strong> : null}
+              Unit {c.unit} ·{' '}
+              {c.area > 0
+                ? `${c.area} sq ft @ ₹${c.baseRate} · charges ${fmtRupees(c.charges)} · discount ${fmtRupees(c.discount)} · `
+                : `${fmtDateTime(c.createdAt)} · `}
+              <strong>{fmtRupees(amount)}</strong>
+            </li>
+          )
+        })}
       </ul>
     </div>
   )
@@ -380,20 +432,26 @@ export function CallsTab({ leadId, onLog }: { leadId: string; onLog: () => void 
   )
 }
 
-export function EmailsTab({ leadId }: { leadId: string }) {
+export function EmailsTab({ leadId, onAdd }: { leadId: string; onAdd?: () => void }) {
   const emails = useDb().emails.filter((e) => e.entityId === leadId)
+  const add = onAdd ? (
+    <Button variant="primary" onClick={onAdd}>
+      <Plus size={14} className="mr-1" /> Send email
+    </Button>
+  ) : undefined
   if (emails.length === 0) {
     return (
       <EmptyState
         icon={<Mail size={28} />}
         title="No email conversations yet"
-        description="Emails to and from this lead are not connected yet."
+        description="Send an email to this lead to start a conversation."
+        action={add}
       />
     )
   }
   return (
     <div>
-      <Header title="Email Activity" />
+      <Header title="Email Activity" action={add} />
       <ul className="flex flex-col gap-2">
         {emails.map((e) => (
           <li key={e.id} className="rounded-card border border-line p-3 text-body">
@@ -409,19 +467,49 @@ export function EmailsTab({ leadId }: { leadId: string }) {
 
 export function DocumentsTab({ leadId }: { leadId: string }) {
   const db = useDb()
+  const toast = useToast()
+  const inputRef = useRef<HTMLInputElement>(null)
   const [who, setWho] = useState('Users')
+  const [busy, setBusy] = useState(false)
+  const projectId = isLive() && isServerId(leadId) ? liveProjectId() : null
   const docs = db.leadDocuments.filter(
-    (d) => d.entityId === leadId && (who === 'Users' || userName(db, d.uploadedById) === who),
+    (d) =>
+      d.entityId === leadId &&
+      (who === 'Users' || (d.uploadedBy ?? userName(db, d.uploadedById)) === who),
   )
-  // Files cannot be stored against a lead yet, so there is nothing to add from here.
+
+  const handleUpload = async (file: File | undefined) => {
+    if (!file) return
+    setBusy(true)
+    try {
+      await uploadLeadDocument(leadId, file)
+      toast('Document uploaded')
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+      if (inputRef.current) inputRef.current.value = ''
+    }
+  }
+
   const add = (
-    <Button
-      variant="primary"
-      disabled
-      title="Not available yet: documents cannot be stored from here."
-    >
-      <Plus size={14} className="mr-1" /> Add documents
-    </Button>
+    <>
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".pdf,.png,.jpg,.jpeg"
+        className="hidden"
+        onChange={(e) => void handleUpload(e.target.files?.[0])}
+      />
+      <Button
+        variant="primary"
+        disabled={!projectId || busy}
+        title={projectId ? undefined : 'Connect to a backend project to upload documents.'}
+        onClick={() => inputRef.current?.click()}
+      >
+        <Plus size={14} className="mr-1" /> {busy ? 'Uploading…' : 'Add documents'}
+      </Button>
+    </>
   )
   return (
     <div>
@@ -443,7 +531,7 @@ export function DocumentsTab({ leadId }: { leadId: string }) {
       {docs.length === 0 ? (
         <EmptyState
           title="No documents available"
-          description="Documents cannot be stored against a lead yet."
+          description="Upload PDF, PNG, or JPEG documents (max 10 MB) for this lead."
           action={add}
         />
       ) : (
@@ -453,10 +541,35 @@ export function DocumentsTab({ leadId }: { leadId: string }) {
               key={d.id}
               className="flex items-center gap-2 rounded-card border border-line p-3 text-body"
             >
-              <FileText size={16} /> {d.fileName}
+              <FileText size={16} />
+              <span className="truncate">{d.fileName}</span>
               <span className="ml-auto text-caption text-foreground-muted">
-                {userName(db, d.uploadedById)} · {fmtDateTime(d.uploadedAt)}
+                {d.uploadedBy ?? userName(db, d.uploadedById)} · {fmtDateTime(d.uploadedAt)}
               </span>
+              {projectId && (
+                <>
+                  <Button
+                    aria-label={`Download ${d.fileName}`}
+                    onClick={() =>
+                      void downloadLeadDocumentApi(projectId, leadId, d.id, d.fileName).catch(
+                        (e: unknown) => toast(errorMessage(e)),
+                      )
+                    }
+                  >
+                    <Download size={14} />
+                  </Button>
+                  <Button
+                    aria-label={`Delete ${d.fileName}`}
+                    onClick={() =>
+                      void removeLeadDocument(leadId, d.id)
+                        .then(() => toast('Document deleted'))
+                        .catch((e: unknown) => toast(errorMessage(e)))
+                    }
+                  >
+                    <Trash2 size={14} />
+                  </Button>
+                </>
+              )}
             </li>
           ))}
         </ul>

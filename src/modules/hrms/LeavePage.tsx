@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarCheck2, Plus } from 'lucide-react'
+import { ArrowLeft, CalendarCheck2, Plus, Trash2 } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import {
@@ -21,19 +21,26 @@ import {
 } from '@shared/components'
 import { fmtDayYear } from '@shared/utils/format'
 import {
+  createHoliday,
+  createLeaveAdjustment,
   createLeavePolicy,
   createMyLeaveRequest,
   createLeaveRequest,
+  deleteHoliday,
+  listHolidays,
+  listLeaveBalances,
   listLeavePolicies,
   listLeaveRequests,
   reviewLeaveRequest,
+  type HolidayRow,
+  type LeaveBalanceRow,
   type LeavePolicy,
   type LeaveRequest,
   type LeaveStatus,
 } from './hrmsApi'
 import OptionField from './OptionField'
 
-type LeaveTab = 'requests' | 'policies'
+type LeaveTab = 'requests' | 'team' | 'policies' | 'holidays' | 'balances'
 
 const LEAVE_TONE: Record<LeaveStatus, BadgeTone> = {
   pending: 'warning',
@@ -44,20 +51,24 @@ const LEAVE_TONE: Record<LeaveStatus, BadgeTone> = {
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
-export default function LeavePage() {
-  // HR sees everyone's leave; an Employee, who holds only `hrms:leave_own`, sees and asks for their own.
+export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) {
+  // HR sees everyone's leave; Site Managers with `team_leave_approve` see team requests; Employees see their own.
   const holdsView = useCan('hrms:view')
   const holdsOwn = useCan('hrms:leave_own')
-  const canView = holdsView || holdsOwn
+  const canTeamApprove = useCan('hrms:team_leave_approve')
+  const canView = holdsView || holdsOwn || canTeamApprove
   const canManage = useCan('hrms:leave')
+  const canReview = canManage || canTeamApprove
   const toast = useToast()
 
-  const [tab, setTab] = useState<LeaveTab>('requests')
+  const [tab, setTab] = useState<LeaveTab>(siteMode && canTeamApprove ? 'team' : 'requests')
   const [statusFilter, setStatusFilter] = useState('')
   const [policies, setPolicies] = useState<LeavePolicy[]>([])
   const [requests, setRequests] = useState<LeaveRequest[]>([])
+  const [holidays, setHolidays] = useState<HolidayRow[]>([])
+  const [balances, setBalances] = useState<LeaveBalanceRow[]>([])
   const [rev, setRev] = useState(0)
-  const loadKey = `${statusFilter}:${rev}`
+  const loadKey = `${statusFilter}:${rev}:${holdsView ? 'hr' : 'self'}`
   const [settledKey, setSettledKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -75,17 +86,37 @@ export default function LeavePage() {
   const [rFrom, setRFrom] = useState(todayIso)
   const [rTo, setRTo] = useState(todayIso)
   const [rDays, setRDays] = useState('')
+  const [rHalfDay, setRHalfDay] = useState(false)
+  const [rSession, setRSession] = useState<'first_half' | 'second_half'>('first_half')
+  const [rHandover, setRHandover] = useState('')
   const [rReason, setRReason] = useState('')
+
+  const [holidayModal, setHolidayModal] = useState(false)
+  const [hDate, setHDate] = useState(todayIso)
+  const [hName, setHName] = useState('')
+  const [hOptional, setHOptional] = useState(false)
+
+  const [adjModal, setAdjModal] = useState(false)
+  const [adjTarget, setAdjTarget] = useState<LeaveBalanceRow | null>(null)
+  const [adjDays, setAdjDays] = useState('1.0')
+  const [adjReason, setAdjReason] = useState('')
 
   useEffect(() => {
     if (!canView) return
     let cancelled = false
     const filter = (statusFilter || undefined) as LeaveStatus | undefined
-    Promise.all([listLeavePolicies(), listLeaveRequests(filter)])
-      .then(([pRes, rRes]) => {
+    Promise.all([
+      listLeavePolicies(),
+      listLeaveRequests(filter),
+      listHolidays(new Date().getFullYear()).catch(() => []),
+      holdsView ? listLeaveBalances(new Date().getFullYear()).catch(() => []) : Promise.resolve([]),
+    ])
+      .then(([pRes, rRes, hRes, bRes]) => {
         if (cancelled) return
         setPolicies(pRes.items)
         setRequests(rRes.items)
+        setHolidays(hRes)
+        setBalances(bRes)
         setError(null)
         setSettledKey(loadKey)
       })
@@ -97,7 +128,7 @@ export default function LeavePage() {
     return () => {
       cancelled = true
     }
-  }, [canView, statusFilter, loadKey])
+  }, [canView, holdsView, statusFilter, loadKey])
 
   const loading = canView && settledKey !== loadKey
   const reload = () => setRev((n) => n + 1)
@@ -149,8 +180,10 @@ export default function LeavePage() {
       const request = {
         policy_id: rPolicy,
         start_date: rFrom,
-        end_date: rTo,
-        days_count: rDays.trim() || undefined,
+        end_date: rHalfDay ? rFrom : rTo,
+        days_count: rHalfDay ? undefined : rDays.trim() || undefined,
+        ...(rHalfDay ? { is_half_day: true, half_day_session: rSession } : {}),
+        ...(rHandover.trim() ? { handover_to: rHandover.trim() } : {}),
         reason: rReason || null,
       }
       if (canManage) {
@@ -167,7 +200,53 @@ export default function LeavePage() {
       setREmpCode('')
       setREmpName('')
       setRDays('')
+      setRHalfDay(false)
+      setRHandover('')
       setRReason('')
+      reload()
+    } catch (err) {
+      toast(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitHoliday = async () => {
+    setBusy(true)
+    try {
+      await createHoliday({
+        holiday_date: hDate,
+        name: hName.trim(),
+        is_optional: hOptional,
+      })
+      toast('Holiday added')
+      setHolidayModal(false)
+      setHName('')
+      setHOptional(false)
+      reload()
+    } catch (err) {
+      toast(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitAdjustment = async () => {
+    if (!adjTarget) return
+    setBusy(true)
+    try {
+      await createLeaveAdjustment({
+        employee_id: adjTarget.employee_id,
+        policy_id: adjTarget.policy_id,
+        year: adjTarget.year,
+        opening_balance: adjTarget.opening_balance,
+        adjustment_days: adjDays,
+        reason: adjReason.trim() || null,
+      })
+      toast('Leave balance adjusted')
+      setAdjModal(false)
+      setAdjTarget(null)
+      setAdjReason('')
       reload()
     } catch (err) {
       toast(errorMessage(err))
@@ -243,13 +322,20 @@ export default function LeavePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
           items={[
+            ...(siteMode && canTeamApprove
+              ? [{ id: 'team', label: 'Team leave approvals', count: requests.length }]
+              : []),
             { id: 'requests', label: 'Leave requests', count: requests.length },
             { id: 'policies', label: 'Leave policies', count: policies.length },
+            { id: 'holidays', label: 'Holidays', count: holidays.length },
+            ...(holdsView
+              ? [{ id: 'balances', label: 'Leave balances', count: balances.length }]
+              : []),
           ]}
           active={tab}
           onChange={(id) => setTab(id as LeaveTab)}
         />
-        {tab === 'requests' && (
+        {(tab === 'requests' || tab === 'team') && (
           <div className="w-[200px]">
             <OptionField
               aria-label="Filter leave status"
@@ -281,7 +367,7 @@ export default function LeavePage() {
             Loading leave records…
           </Text>
         </Card>
-      ) : tab === 'requests' ? (
+      ) : tab === 'requests' || tab === 'team' ? (
         requests.length === 0 ? (
           <EmptyState
             icon={<CalendarCheck2 size={28} />}
@@ -318,7 +404,7 @@ export default function LeavePage() {
                         {r.reason ? ` · ${r.reason}` : ''}
                       </Text>
                     </div>
-                    {canManage && (r.status === 'pending' || r.status === 'approved') && (
+                    {canReview && (r.status === 'pending' || r.status === 'approved') && (
                       <div className="flex shrink-0 gap-2">
                         {r.status === 'pending' && (
                           <>
@@ -334,14 +420,106 @@ export default function LeavePage() {
                             </Button>
                           </>
                         )}
-                        <Button size="sm" onClick={() => void handleReview(r.id, 'cancelled')}>
-                          Cancel
-                        </Button>
+                        {canManage && (
+                          <Button size="sm" onClick={() => void handleReview(r.id, 'cancelled')}>
+                            Cancel
+                          </Button>
+                        )}
                       </div>
                     )}
                   </li>
                 )
               })}
+            </ul>
+          </Card>
+        )
+      ) : tab === 'holidays' ? (
+        <div className="flex flex-col gap-3">
+          {canManage && (
+            <div className="flex justify-end">
+              <Button size="sm" variant="primary" onClick={() => setHolidayModal(true)}>
+                <Plus size={14} className="mr-1" /> Add holiday
+              </Button>
+            </div>
+          )}
+          {holidays.length === 0 ? (
+            <EmptyState
+              icon={<CalendarCheck2 size={28} />}
+              title="No holidays configured"
+              description="Add organization or project holidays so leave day calculations exclude them."
+            />
+          ) : (
+            <Card padded={false}>
+              <ul className="divide-y divide-line">
+                {holidays.map((h) => (
+                  <li key={h.id} className="flex items-center justify-between gap-3 p-card">
+                    <div>
+                      <Text variant="cardTitle">{h.name}</Text>
+                      <Text variant="caption" tone="muted">
+                        {fmtDayYear(h.holiday_date)} · {h.is_optional ? 'Optional' : 'Mandatory'}
+                      </Text>
+                    </div>
+                    {canManage && (
+                      <Button
+                        size="sm"
+                        aria-label={`Delete ${h.name}`}
+                        onClick={() =>
+                          void deleteHoliday(h.id)
+                            .then(() => {
+                              toast('Holiday removed')
+                              reload()
+                            })
+                            .catch((err) => toast(errorMessage(err)))
+                        }
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
+      ) : tab === 'balances' ? (
+        balances.length === 0 ? (
+          <EmptyState
+            icon={<CalendarCheck2 size={28} />}
+            title="No leave balances yet"
+            description="Add active employees and leave policies to view and adjust balances."
+          />
+        ) : (
+          <Card padded={false}>
+            <ul className="divide-y divide-line">
+              {balances.map((b) => (
+                <li
+                  key={`${b.employee_id}-${b.policy_id}`}
+                  className="flex flex-wrap items-center justify-between gap-3 p-card"
+                >
+                  <div>
+                    <Text variant="cardTitle">
+                      {b.employee_name} ({b.employee_code}) · {b.policy_name}
+                    </Text>
+                    <Text variant="caption" tone="muted">
+                      Opening: {b.opening_balance} · Adj: {b.adjusted_days} · Used: {b.used_days} ·
+                      Pending: {b.pending_days} · Available: {b.available_days}
+                    </Text>
+                  </div>
+                  {canManage && (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setAdjTarget(b)
+                        setAdjDays('1.0')
+                        setAdjReason('')
+                        setAdjModal(true)
+                      }}
+                    >
+                      Adjust balance
+                    </Button>
+                  )}
+                </li>
+              ))}
             </ul>
           </Card>
         )
@@ -494,7 +672,8 @@ export default function LeavePage() {
               <Input
                 aria-label="Leave end date"
                 type="date"
-                value={rTo}
+                value={rHalfDay ? rFrom : rTo}
+                disabled={rHalfDay}
                 onChange={(e) => setRTo(e.target.value)}
               />
             </FormField>
@@ -502,11 +681,44 @@ export default function LeavePage() {
               <Input
                 aria-label="Days count"
                 placeholder="Auto or 0.5"
-                value={rDays}
+                value={rHalfDay ? '0.5' : rDays}
+                disabled={rHalfDay}
                 onChange={(e) => setRDays(e.target.value)}
               />
             </FormField>
           </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <Checkbox
+              label="Half-day leave (0.5 day)"
+              checked={rHalfDay}
+              onChange={(e) => {
+                const checked = e.target.checked
+                setRHalfDay(checked)
+                if (checked) setRTo(rFrom)
+              }}
+            />
+            {rHalfDay && (
+              <div className="w-[160px]">
+                <OptionField
+                  aria-label="Half-day session"
+                  value={rSession}
+                  onChange={(e) => setRSession(e.target.value as 'first_half' | 'second_half')}
+                  options={[
+                    { value: 'first_half', label: 'First half' },
+                    { value: 'second_half', label: 'Second half' },
+                  ]}
+                />
+              </div>
+            )}
+          </div>
+          <FormField label="Handover to">
+            <Input
+              aria-label="Handover to"
+              placeholder="Optional colleague covering work"
+              value={rHandover}
+              onChange={(e) => setRHandover(e.target.value)}
+            />
+          </FormField>
           <FormField label="Reason">
             <Textarea
               aria-label="Leave reason"
@@ -515,6 +727,70 @@ export default function LeavePage() {
             />
           </FormField>
         </div>
+      </Modal>
+
+      <Modal
+        open={holidayModal}
+        onClose={() => setHolidayModal(false)}
+        title="Add holiday"
+        footer={
+          <>
+            <Button onClick={() => setHolidayModal(false)}>Cancel</Button>
+            <Button
+              variant="primary"
+              disabled={busy || !hName.trim()}
+              onClick={() => void submitHoliday()}
+            >
+              Save holiday
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <FormField label="Holiday date" required>
+            <Input type="date" value={hDate} onChange={(e) => setHDate(e.target.value)} />
+          </FormField>
+          <FormField label="Holiday name" required>
+            <Input
+              placeholder="e.g. Republic Day"
+              value={hName}
+              onChange={(e) => setHName(e.target.value)}
+            />
+          </FormField>
+          <Checkbox label="Optional holiday" checked={hOptional} onChange={(e) => setHOptional(e.target.checked)} />
+        </div>
+      </Modal>
+
+      <Modal
+        open={adjModal}
+        onClose={() => setAdjModal(false)}
+        title="Adjust leave balance"
+        footer={
+          <>
+            <Button onClick={() => setAdjModal(false)}>Cancel</Button>
+            <Button variant="primary" disabled={busy} onClick={() => void submitAdjustment()}>
+              Save adjustment
+            </Button>
+          </>
+        }
+      >
+        {adjTarget && (
+          <div className="flex flex-col gap-3">
+            <Text variant="body">
+              {adjTarget.employee_name} ({adjTarget.employee_code}) · {adjTarget.policy_name}
+            </Text>
+            <FormField label="Adjustment days (positive or negative)" required>
+              <Input value={adjDays} onChange={(e) => setAdjDays(e.target.value)} />
+            </FormField>
+            <FormField label="Reason">
+              <Input
+                placeholder="e.g. Carry forward / comp-off"
+                value={adjReason}
+                onChange={(e) => setAdjReason(e.target.value)}
+              />
+            </FormField>
+          </div>
+        )}
       </Modal>
     </div>
   )

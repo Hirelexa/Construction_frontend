@@ -141,6 +141,163 @@ const tile = (group: HTMLElement, label: string) =>
   within(group).getByText(label).nextElementSibling
 
 describe('HRMS shell', () => {
+  it('sends an employee away from a previous HR page to employee self-service', async () => {
+    startSession(
+      {
+        id: 'employee',
+        name: 'Esha Nair',
+        email: 'employee@example.com',
+        roleLabel: 'Employee',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: [],
+        modules: ['hrms'],
+        modulePermissions: { crm: [], hrms: ['hrms:attendance_view_own'] },
+      },
+      'test-access-token',
+      900,
+    )
+    mockApi(
+      routes({
+        '/hrms/me/profile': {
+          body: {
+            id: 'employee',
+            employee_code: 'EMP-0001',
+            full_name: 'Esha Nair',
+            email: 'employee@example.com',
+            phone: null,
+            designation: null,
+            department_id: null,
+            employment_type: 'full_time',
+            worker_kind: 'office',
+            status: 'active',
+            joined_on: '2026-01-05',
+            exited_on: null,
+            address: null,
+            emergency_contact_name: null,
+            emergency_contact_phone: null,
+          },
+        },
+        '/hrms/me/leave': { body: { policies: [], requests: [] } },
+        '/hrms/me/payslips': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+      }),
+    )
+    renderAt('/hrms/employees')
+
+    expect(await screen.findByRole('heading', { name: 'Welcome, Esha Nair' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/hrms/me/home')
+  })
+
+  it('supports employee quick actions and a return link to the portal home', async () => {
+    startSession(
+      {
+        id: 'employee',
+        name: 'Esha Nair',
+        email: 'employee@example.com',
+        roleLabel: 'Member',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: [],
+        modules: ['hrms'],
+        modulePermissions: { crm: [], hrms: ['hrms:attendance_view_own'] },
+      },
+      'test-access-token',
+      900,
+    )
+    mockApi(
+      routes({
+        '/hrms/me/profile': {
+          body: {
+            id: 'employee',
+            employee_code: 'EMP-0001',
+            full_name: 'Esha Nair',
+            email: 'employee@example.com',
+            phone: null,
+            designation: null,
+            department_id: null,
+            employment_type: 'full_time',
+            worker_kind: 'office',
+            status: 'active',
+            joined_on: '2026-01-05',
+            exited_on: null,
+            address: null,
+            emergency_contact_name: null,
+            emergency_contact_phone: null,
+          },
+        },
+        '/hrms/me/leave': {
+          body: {
+            policies: [
+              {
+                id: 'leave-casual',
+                name: 'Casual Leave',
+                code: 'CL',
+                annual_quota_days: '12',
+                is_paid: true,
+              },
+            ],
+            requests: [],
+          },
+        },
+        '/hrms/me/payslips': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/hrms/me/attendance': {
+          body: {
+            employee_id: 'employee',
+            employee_name: 'Esha Nair',
+            open_record: null,
+            recent: [],
+          },
+        },
+      }),
+    )
+    renderAt('/hrms/me/home')
+
+    expect(screen.queryByRole('navigation', { name: 'HRMS navigation' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Welcome, Esha Nair' })).toBeInTheDocument()
+
+    const actions = [
+      { label: /View profile/, heading: 'My profile' },
+      { label: /My attendance/, heading: 'My attendance' },
+      { label: /Request leave/, heading: 'Leave self-service' },
+      { label: /View payslips/, heading: 'Payslips' },
+    ]
+
+    for (const action of actions) {
+      fireEvent.click(screen.getByRole('link', { name: action.label }))
+      expect(await screen.findByRole('heading', { name: action.heading })).toBeInTheDocument()
+      if (action.heading === 'Leave self-service') {
+        expect(screen.getByRole('option', { name: 'Casual Leave' })).toBeInTheDocument()
+      }
+      fireEvent.click(screen.getByRole('link', { name: 'Back to home' }))
+      expect(await screen.findByRole('heading', { name: 'Welcome, Esha Nair' })).toBeInTheDocument()
+    }
+  })
+
+  it('explains when no active leave types are configured', async () => {
+    startSession(
+      {
+        id: 'employee',
+        name: 'Esha Nair',
+        email: 'employee@example.com',
+        roleLabel: 'Member',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: [],
+        modules: ['hrms'],
+        modulePermissions: { crm: [], hrms: ['hrms:attendance_view_own'] },
+      },
+      'test-access-token',
+      900,
+    )
+    mockApi(routes({ '/hrms/me/leave': { body: { policies: [], requests: [] } } }))
+    renderAt('/hrms/me/leave')
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'No active leave types are configured.',
+    )
+    expect(screen.getByRole('combobox', { name: 'Leave type' })).toBeDisabled()
+  })
+
   it('opens on the dashboard, as CRM does', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms')
@@ -181,14 +338,16 @@ describe('HRMS shell', () => {
       'Departments',
       'Recruitment',
       'Attendance',
-      'Site assignments demo',
+      'Site assignments',
       'Biometrics',
       'Leave',
       'Shifts & rosters',
       'Timesheets',
       'Contract labour',
+      'Workers & deployments',
       'Safety & compliance',
       'Payroll & performance',
+      'Labour productivity',
     ])
     expect(within(bar).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
       'aria-current',
@@ -198,6 +357,37 @@ describe('HRMS shell', () => {
     expect(screen.queryByRole('button', { name: 'Project switcher' })).toBeNull()
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull()
     expect(screen.queryByRole('navigation', { name: 'HRMS sections' })).toBeNull()
+  })
+
+  it('lists site assignments from the server, not sample data', async () => {
+    mockApi(
+      routes({
+        '/hrms/site/assignment-options': {
+          body: {
+            people: [{ account_id: 'a1', name: 'Kiran', email: 'kiran@acme.test' }],
+            projects: [{ id: 'pid', name: 'Cedar' }],
+            sites: [],
+          },
+        },
+        '/hrms/site/assignments': {
+          body: [
+            {
+              id: 'sa1',
+              account_id: 'a1',
+              person_name: 'Kiran',
+              person_email: 'kiran@acme.test',
+              project_id: 'pid',
+              project_name: 'Cedar',
+              work_site_id: null,
+              work_site_name: null,
+            },
+          ],
+        },
+      }),
+    )
+    renderAt('/hrms/site-assignments')
+    expect(await screen.findByRole('button', { name: 'Remove Kiran from Cedar' })).toBeVisible()
+    expect(screen.queryByText(/Demo data only/)).toBeNull()
   })
 
   it('scrolls the section bar with arrows when there are more sections than fit', async () => {
@@ -366,6 +556,12 @@ describe('HRMS shell', () => {
     ]) {
       const view = renderAt(`/hrms/${path}`)
       expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+      if (path === 'contract-labour') {
+        expect(screen.getByRole('link', { name: 'Manage workers' })).toHaveAttribute(
+          'href',
+          '/hrms/workforce',
+        )
+      }
       view.unmount()
     }
   })
@@ -716,6 +912,60 @@ describe('HRMS employees', () => {
       user_id: null,
       invite_module_role_id: 'role-viewer',
     })
+  })
+
+  it('offers every HRMS role when adding an employee, and Administrator only to the admin', async () => {
+    const roles = [
+      { id: 'role-admin', name: 'Administrator' },
+      { id: 'role-contractor', name: 'Contractor' },
+      { id: 'role-employee', name: 'Employee' },
+      { id: 'role-hr', name: 'HR Manager' },
+      { id: 'role-safety', name: 'Safety Officer' }, // a custom role
+      { id: 'role-site', name: 'Site Manager' },
+    ]
+    const offered = async () => {
+      mockApi(list({ '/admin/module-roles?module_id=hrms': { body: roles } }))
+      const view = renderAt('/hrms/employees')
+      await screen.findByLabelText('Open Asha Rao')
+      fireEvent.click(screen.getByRole('button', { name: /Add employee/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Add employee' })
+      const select = await within(dialog).findByLabelText('Role in HRMS')
+      await waitFor(() => expect(within(select).getAllByRole('option').length).toBeGreaterThan(1))
+      const names = within(select)
+        .getAllByRole<HTMLOptionElement>('option')
+        .filter((o) => o.value !== '') // the empty placeholder
+        .map((o) => o.textContent)
+      view.unmount()
+      return names
+    }
+
+    // The HR head: every role but Administrator (the server refuses it to them) and Contractor
+    // (invited from the Contractors page, which names their company).
+    signInWith([...ALL, 'users:invite'])
+    expect(await offered()).toEqual(['Employee', 'HR Manager', 'Safety Officer', 'Site Manager'])
+
+    // The organization's Administrator may give the Administrator role too.
+    startSession(
+      {
+        id: 'u1',
+        name: 'Praveena K',
+        email: 'praveena@example.com',
+        roleLabel: 'Administrator',
+        isSystemRole: true,
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions: [...ALL, 'users:invite'],
+      },
+      'test-access-token',
+      900,
+    )
+    expect(await offered()).toEqual([
+      'Administrator',
+      'Employee',
+      'HR Manager',
+      'Safety Officer',
+      'Site Manager',
+    ])
   })
 
   it('shows and updates a linked employee portal role with users:manage', async () => {
@@ -1185,8 +1435,10 @@ describe('HRMS attendance', () => {
       }),
     )
     renderAt('/hrms/attendance')
-    fireEvent.click(await screen.findByLabelText('Add entry for Ravi Kumar'))
+    fireEvent.click(await screen.findByLabelText('Add attendance for Ravi Kumar'))
     const dialog = await screen.findByRole('dialog', { name: 'Add attendance' })
+    expect(within(dialog).getByText('Ravi Kumar')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('combobox', { name: 'Employee' })).not.toBeInTheDocument()
     const save = within(dialog).getByRole('button', { name: 'Save' })
     expect(save).toBeDisabled() // a reason is needed
     fireEvent.change(within(dialog).getByLabelText(/Reason/), {
@@ -1199,6 +1451,43 @@ describe('HRMS attendance', () => {
       employee_id: 'e2',
       check_in_at: new Date(`${TODAY}T09:00`).toISOString(),
       reason: 'Phone was dead',
+    })
+  })
+
+  it('bulk marks selected unrecorded employees with shared attendance details', async () => {
+    const absentRow = BOARD.items[1]
+    const bulkBoard = {
+      ...BOARD,
+      summary: { ...BOARD.summary, total: 3, absent: 2 },
+      items: [
+        BOARD.items[0],
+        absentRow,
+        { ...absentRow, employee_id: 'e3', employee_code: 'EMP-0003', full_name: 'Sita Rao' },
+      ],
+    }
+    const { calls } = mockApi(
+      attendance({
+        [`/hrms/attendance/daily?date=${TODAY}`]: { body: bulkBoard },
+        '/hrms/attendance/manual/bulk': { status: 201, body: [] },
+      }),
+    )
+    renderAt('/hrms/attendance')
+    expect(
+      await screen.findByRole('checkbox', { name: 'Select Asha Rao for bulk attendance' }),
+    ).toBeDisabled()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select unmarked (2)' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Bulk attendance (2)' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Bulk attendance for 2 employees' })
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), {
+      target: { value: 'Phones unavailable' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save for 2 employees' }))
+    await waitFor(() => expect(posts(calls, '/hrms/attendance/manual/bulk')).toHaveLength(1))
+    expect(bodyOf(posts(calls, '/hrms/attendance/manual/bulk')[0])).toEqual({
+      employee_ids: ['e2', 'e3'],
+      check_in_at: new Date(`${TODAY}T09:00`).toISOString(),
+      reason: 'Phones unavailable',
     })
   })
 
@@ -1230,7 +1519,7 @@ describe('HRMS attendance', () => {
       }),
     )
     renderAt('/hrms/attendance')
-    fireEvent.click(await screen.findByLabelText('Correct Asha Rao'))
+    fireEvent.click(await screen.findByLabelText('Correct attendance for Asha Rao'))
     const dialog = await screen.findByRole('dialog', { name: 'Correct Asha Rao' })
     const out = await within(dialog).findByLabelText('Check-out')
     await waitFor(() => expect(out).toHaveValue(`${TODAY}T17:00`))

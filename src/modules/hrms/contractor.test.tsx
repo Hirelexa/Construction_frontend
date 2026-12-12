@@ -4,7 +4,7 @@ import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
 import { endSession, startSession } from '../../shared/auth/session'
 import { resetProject, setProjects } from '../../shared/project/project'
-import { mockApi, type Call } from '../../test/mockApi'
+import { bodyOf, mockApi, type Call } from '../../test/mockApi'
 
 function renderAt(path: string) {
   window.history.pushState({}, '', path)
@@ -62,7 +62,14 @@ const SUMMARY = {
   open_disputes: 0,
 }
 const PROFILE = [
-  { id: 'c1', name: 'Apex Masonry', trade: 'Masonry', contact_person: null, phone: null, status: 'active' },
+  {
+    id: 'c1',
+    name: 'Apex Masonry',
+    trade: 'Masonry',
+    contact_person: null,
+    phone: null,
+    status: 'active',
+  },
 ]
 
 const billable = (id: string, date: string, wage: string, order = 'o1', orderNo = 'WO-001') => ({
@@ -98,11 +105,76 @@ describe('Contractor workspace', () => {
     })
     renderAt('/hrms')
 
+    expect(screen.queryByRole('navigation', { name: 'HRMS navigation' })).not.toBeInTheDocument()
     expect(await screen.findByText('Apex Masonry')).toBeInTheDocument()
     expect(screen.getByText(/2 locked muster rolls ready to invoice/)).toBeInTheDocument()
     expect(screen.getByText(/2 worker documents are expired or expiring/)).toBeInTheDocument()
-    expect(screen.getByText(/1 worker is waiting for HR verification/)).toBeInTheDocument()
+    const pendingWorkers = screen.getByText(/1 worker is waiting for HR verification/).closest('li')
+    expect(pendingWorkers).not.toBeNull()
+    expect(
+      within(pendingWorkers as HTMLElement).getByRole('link', { name: 'Open' }),
+    ).toHaveAttribute('href', '/hrms/contractor/workers')
     expect(window.location.pathname).toBe('/hrms/contractor/home')
+  })
+
+  it('registers a custom trade for HR review and lists workers in a table', async () => {
+    signInAs('Member', CONTRACTOR)
+    const worker = {
+      id: 'w1',
+      worker_code: 'CW-000001',
+      contractor_id: 'c1',
+      full_name: 'Mina Thomas',
+      mobile: null,
+      trade_id: null,
+      trade_name: 'Tile setter',
+      skill_level: 'semi-skilled',
+      experience_years: null,
+      status: 'pending_verification',
+      created_at: '2026-12-09T08:00:00Z',
+    }
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/contractor/profile': {
+        body: [{ ...PROFILE[0], contact_person: 'Anil Verma' }],
+      },
+      '/hrms/contractor/trades': {
+        body: [{ id: 't1', code: 'MASON', name: 'Mason', skill_category: null }],
+      },
+      '/hrms/contractor/workers?limit=100&contractor_id=c1': { body: page([worker]) },
+      '/hrms/contractor/workers': { status: 201, body: worker },
+    })
+    renderAt('/hrms/contractor/workers')
+
+    expect(await screen.findByLabelText('Contractor')).toHaveValue('c1')
+    expect(screen.getByText('Anil Verma')).toBeInTheDocument()
+    const trade = screen.getByLabelText('Trade')
+    const tradeOptions = within(trade).getAllByRole('option')
+    expect(tradeOptions[tradeOptions.length - 1]).toHaveTextContent('Custom')
+    fireEvent.change(trade, { target: { value: '__custom_trade__' } })
+    expect(trade).toHaveValue('__custom_trade__')
+    fireEvent.change(await screen.findByLabelText(/Custom trade/), {
+      target: { value: 'Tile setter' },
+    })
+    fireEvent.change(screen.getByLabelText('Worker name'), {
+      target: { value: 'Mina Thomas' },
+    })
+    const skill = screen.getByRole('combobox', { name: /Skill level/ })
+    expect(within(skill).getAllByRole('option')).toHaveLength(3)
+    fireEvent.change(skill, { target: { value: 'semi-skilled' } })
+
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('Mina Thomas')).toBeInTheDocument()
+    expect(within(table).getByText('Tile setter')).toBeInTheDocument()
+    expect(within(table).getByText('Semi-skilled')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Register worker' }))
+    await waitFor(() => expect(sent(calls, '/hrms/contractor/workers', 'POST')).toHaveLength(1))
+    expect(bodyOf(sent(calls, '/hrms/contractor/workers', 'POST')[0])).toMatchObject({
+      contractor_id: 'c1',
+      full_name: 'Mina Thomas',
+      trade_id: null,
+      custom_trade_name: 'Tile setter',
+      skill_level: 'semi-skilled',
+    })
   })
 
   it('totals the chosen muster rolls, blocks a negative net, and sends the declared amount', async () => {
@@ -196,14 +268,19 @@ describe('Replacement requests in the HR workforce page', () => {
       body: { workers_to_verify: 0, documents_expiring: 0, muster_rolls_to_verify: 0 },
     },
     '/hrms/workforce/trades?limit=100': { body: page([]) },
-    '/hrms/labour/contractors?limit=100': { body: page([]) },
+    '/hrms/workforce/contractors?limit=100': { body: page([]) },
     '/hrms/work-sites': { body: [] },
     '/hrms/workforce/replacements?limit=100': { body: page([REQUEST]) },
     ...decide,
   })
 
   it('lets HR approve a request', async () => {
-    signInAs('HR Manager', ['hrms:view', 'hrms:manage', 'hrms:worker_verify', 'hrms:allocation_manage'])
+    signInAs('HR Manager', [
+      'hrms:view',
+      'hrms:manage',
+      'hrms:worker_verify',
+      'hrms:allocation_manage',
+    ])
     const { calls } = mockApi(
       routes({
         '/hrms/workforce/replacements/r1/decision': { body: { ...REQUEST, status: 'approved' } },
@@ -223,7 +300,12 @@ describe('Replacement requests in the HR workforce page', () => {
   })
 
   it('asks HR for a reason before rejecting, and shows a site manager the list read-only', async () => {
-    signInAs('HR Manager', ['hrms:view', 'hrms:manage', 'hrms:worker_verify', 'hrms:allocation_manage'])
+    signInAs('HR Manager', [
+      'hrms:view',
+      'hrms:manage',
+      'hrms:worker_verify',
+      'hrms:allocation_manage',
+    ])
     const { calls } = mockApi(
       routes({
         '/hrms/workforce/replacements/r1/decision': { body: { ...REQUEST, status: 'rejected' } },
@@ -239,7 +321,9 @@ describe('Replacement requests in the HR workforce page', () => {
       expect(sent(calls, '/hrms/workforce/replacements/r1/decision', 'POST')).toHaveLength(1),
     )
     expect(
-      JSON.parse(String(sent(calls, '/hrms/workforce/replacements/r1/decision', 'POST')[0].init.body)),
+      JSON.parse(
+        String(sent(calls, '/hrms/workforce/replacements/r1/decision', 'POST')[0].init.body),
+      ),
     ).toEqual({ approve: false, note: 'Replacement is not ready' })
   })
 

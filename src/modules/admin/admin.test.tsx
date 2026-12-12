@@ -336,13 +336,17 @@ describe('users', () => {
     expect(screen.getByText('1 of 3 users')).toBeInTheDocument()
   })
 
-  it('changes a role and suspends a person through the server', async () => {
+  it('changes a role (after confirming) and suspends a person through the server', async () => {
     const { calls } = api()
     renderAdmin('/admin/users')
     await screen.findByText('Ada Admin')
     fireEvent.change(screen.getByLabelText('Role for Vic Viewer'), {
       target: { value: 'Administrator' },
     })
+    // Picking a role only asks; nothing is sent until it is confirmed.
+    const dialog = await screen.findByRole('dialog', { name: 'Change role?' })
+    expect(hits(calls, 'PATCH', '/admin/users/u2')).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change role' }))
     await waitFor(() => expect(hits(calls, 'PATCH', '/admin/users/u2')).toHaveLength(1))
     expect(bodyOf(hits(calls, 'PATCH', '/admin/users/u2')[0])).toEqual({ role_id: 'r-admin' })
 
@@ -539,7 +543,7 @@ describe('access to the portal', () => {
     expect(screen.queryByRole('link', { name: /Site configuration/ })).not.toBeInTheDocument()
   })
 
-  it('filters site configuration modules by group query param and lists the HRMS permissions', async () => {
+  it('filters site configuration modules by group and sends HRMS roles to Module access', async () => {
     signInWith(ALL)
     api()
     renderAdmin('/admin/site-configuration?group=crm')
@@ -548,13 +552,15 @@ describe('access to the portal', () => {
     expect(screen.getByRole('heading', { name: 'Sales' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Audit log' })).not.toBeInTheDocument()
 
+    // HRMS permissions on an organization role grant nothing: the page points to the HRMS roles.
     fireEvent.click(screen.getByRole('tab', { name: 'HRMS' }))
     expect(screen.getByRole('tab', { name: 'HRMS' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('heading', { name: 'HRMS' })).toBeInTheDocument()
-    expect(screen.getByText('Manage biometric devices')).toBeInTheDocument()
-    expect(screen.getByText('Run recruitment')).toBeInTheDocument()
-    expect(screen.getByText('Manage contract labour')).toBeInTheDocument()
-    expect(screen.getByText('Manage payroll & performance')).toBeInTheDocument()
+    expect(screen.queryByText('Manage biometric devices')).not.toBeInTheDocument()
+    expect(screen.getByText('HRMS roles are set in Module access')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open HRMS roles' })).toHaveAttribute(
+      'href',
+      '/admin/module-access?module=hrms',
+    )
     expect(screen.queryByRole('heading', { name: 'Sales' })).not.toBeInTheDocument()
   })
 })

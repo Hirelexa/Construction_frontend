@@ -11,7 +11,8 @@ export default defineConfig({
     globals: false,
     // jsdom renders whole pages (the dashboard, the 3D sign-in scene); 5 s is too tight when several
     // workers share a laptop, and a timeout there is a false failure that blocks commits.
-    testTimeout: 15_000,
+    testTimeout: 30_000,
+    hookTimeout: 45_000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],

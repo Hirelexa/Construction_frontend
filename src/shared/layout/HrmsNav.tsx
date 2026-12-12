@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { cn } from '../utils/cn'
-import NavIcon3D from './NavIcon3D'
 import type { RailItem } from './navigation'
 
 /** How far one press of an arrow moves the row: about three sections. */
@@ -85,6 +84,7 @@ export default function HrmsNav({
         >
           {items.map((item) => {
             const on = pathname.startsWith(item.match)
+            const Icon = item.icon
             return (
               <Link
                 key={item.id}
@@ -98,7 +98,15 @@ export default function HrmsNav({
                     : 'pr-[10px] font-medium text-foreground-body hover:bg-white hover:text-foreground-ink max-lg:pr-4',
                 )}
               >
-                <NavIcon3D id={item.id} />
+                <Icon
+                  size={18}
+                  strokeWidth={1.9}
+                  aria-hidden="true"
+                  className={cn(
+                    'shrink-0 transition-colors',
+                    on ? 'text-brand' : 'text-foreground-muted',
+                  )}
+                />
                 <span className={on ? undefined : 'sr-only max-lg:not-sr-only'}>{item.label}</span>
                 {on && (
                   <span aria-hidden="true" className="h-[6px] w-[6px] rounded-full bg-brand" />

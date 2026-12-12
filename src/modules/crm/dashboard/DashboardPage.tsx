@@ -52,6 +52,7 @@ import {
 } from './dashboardApi'
 import { STATUS_FILL, STATUS_ORDER, UNIT_STATUS_LABEL } from './chartColors'
 import { AgingBar, CashBridge, Funnel, StatusDonut } from './charts'
+import CommandCentreStrip from './CommandCentreStrip'
 
 type Group = 'all' | ChannelGroup
 const GROUPS: { id: Group; label: string; note: string }[] = [
@@ -832,6 +833,7 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
           )}
         </ul>
       </Card>
+      <CommandCentreStrip projectId={projectId} />
     </div>
   )
 }

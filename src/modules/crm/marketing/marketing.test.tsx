@@ -4,7 +4,7 @@ import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
 import { resetProject } from '../../../shared/project/project'
-import { apiError, bodyOf, headerOf, mockApi, type Call } from '../../../test/mockApi'
+import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
 import { rangeDates } from './api'
 
 const M = '/projects/pid/marketing'
@@ -167,20 +167,6 @@ beforeEach(() => {
   signInWith(['marketing:view', 'marketing:spend'])
 })
 
-const openDrawer = async () => {
-  await screen.findByRole('region', { name: 'Channels' }) // the channels come with the summary
-  // The page header has no Add spend button: spend is added from the spend log or a channel's page.
-  expect(screen.queryByRole('button', { name: 'Add spend' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-  return screen.findByRole('dialog', { name: 'Add spend' })
-}
-const fill = (drawer: HTMLElement, amount: string) => {
-  fireEvent.change(within(drawer).getByLabelText('Channel'), { target: { value: 'g1' } })
-  fireEvent.change(within(drawer).getByPlaceholderText(/25000/), { target: { value: amount } })
-}
-const submit = (drawer: HTMLElement) =>
-  fireEvent.click(within(drawer).getByRole('button', { name: 'Add spend' }))
-
 describe('Marketing page', () => {
   it('shows a card per channel with the server numbers, and never hides spend with no leads', async () => {
     mockApi(routes())
@@ -208,81 +194,11 @@ describe('Marketing page', () => {
     expect(screen.getAllByRole('button', { name: 'Void' })).toHaveLength(1) // not on the voided one
   })
 
-  it('adds spend with an idempotency key, the amount as typed, then attaches the invoice', async () => {
-    const { calls: all } = mockApi(
-      routes({
-        [`${M}/spend/e9/attachments`]: { status: 201, body: { id: 'f1' } },
-        [`${M}/spend`]: { status: 201, body: { id: 'e9' } },
-      }),
-    )
+  it('does not offer operational Add spend from the Marketing page (Finance owns spend entry)', async () => {
+    mockApi(routes())
     renderAt('/marketing')
-    const drawer = await openDrawer()
-    fill(drawer, '25000.50')
-    const pdf = new File(['%PDF-1.4'], 'Invoice #1 é.pdf', { type: 'application/pdf' })
-    fireEvent.change(within(drawer).getByTestId('file-input'), { target: { files: [pdf] } })
-    submit(drawer)
-    await waitFor(() => expect(calls(all, '/spend/e9/attachments')).toHaveLength(1))
-    const [create] = calls(all, `${M}/spend`).filter((c) => !c.url.includes('/attachments'))
-    expect(bodyOf(create)).toMatchObject({ source_id: 'g1', amount: '25000.50' })
-    expect(headerOf(create, 'Idempotency-Key')).toMatch(/^[A-Za-z0-9_-]{8,100}$/)
-    const [attach] = calls(all, '/spend/e9/attachments')
-    expect(headerOf(attach, 'Content-Type')).toBe('application/pdf')
-    expect(headerOf(attach, 'X-File-Name')).toBe(encodeURIComponent('Invoice #1 é.pdf'))
-    expect(attach.init.body).toBe(pdf)
-    expect(await screen.findByText(/added/)).toBeInTheDocument()
-    await waitFor(() => expect(calls(all, '/summary', 'GET').length).toBeGreaterThan(1)) // refreshed
-  })
-
-  it('reuses the same key when the person retries after a failure', async () => {
-    let attempt = 0
-    const { calls: all } = mockApi(
-      routes({
-        [`${M}/spend`]: () =>
-          ++attempt === 1
-            ? { status: 500, body: apiError('server_error', 'The database is down.') }
-            : { status: 201, body: { id: 'e9' } },
-      }),
-    )
-    renderAt('/marketing')
-    const drawer = await openDrawer()
-    fill(drawer, '100')
-    submit(drawer)
-    expect(await screen.findByText('The database is down.')).toBeInTheDocument()
-    submit(drawer)
-    await waitFor(() => expect(calls(all, `${M}/spend`)).toHaveLength(2))
-    const [first, second] = calls(all, `${M}/spend`)
-    expect(headerOf(second, 'Idempotency-Key')).toBe(headerOf(first, 'Idempotency-Key'))
-  })
-
-  it('shows the reason when the server refuses the spend, and keeps the drawer open', async () => {
-    mockApi(
-      routes({
-        [`${M}/spend`]: {
-          status: 422,
-          body: apiError('unprocessable', 'The date cannot be in the future.'),
-        },
-      }),
-    )
-    renderAt('/marketing')
-    const drawer = await openDrawer()
-    fill(drawer, '100')
-    submit(drawer)
-    expect(await screen.findByText('The date cannot be in the future.')).toBeInTheDocument()
-    expect(screen.getByRole('dialog', { name: 'Add spend' })).toBeInTheDocument()
-  })
-
-  it('checks the amount and the file before sending anything', async () => {
-    const { calls: all } = mockApi(routes())
-    renderAt('/marketing')
-    const drawer = await openDrawer()
-    fill(drawer, '12.345')
-    expect(within(drawer).getByRole('button', { name: 'Add spend' })).toBeDisabled()
-    fireEvent.change(within(drawer).getByPlaceholderText(/25000/), { target: { value: '0' } })
-    expect(within(drawer).getByRole('button', { name: 'Add spend' })).toBeDisabled()
-    const exe = new File(['MZ'], 'run.exe', { type: 'application/x-msdownload' })
-    fireEvent.change(within(drawer).getByTestId('file-input'), { target: { files: [exe] } })
-    expect(await within(drawer).findByText('Attach a PDF, PNG or JPEG file.')).toBeInTheDocument()
-    expect(calls(all, `${M}/spend`)).toHaveLength(0)
+    await screen.findByRole('region', { name: 'Channels' })
+    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument()
   })
 
   it('voids an entry with a reason, then reloads', async () => {
@@ -356,7 +272,7 @@ describe('Marketing page', () => {
     mockApi(routes())
     renderAt('/marketing')
     await screen.findByRole('region', { name: 'Channels' })
-    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Void' })).not.toBeInTheDocument()
   })
 

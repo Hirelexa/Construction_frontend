@@ -17,11 +17,14 @@ export type ContractorProfile = {
   status: string
 }
 
+export const contractorDisplayName = (profile: ContractorProfile) =>
+  profile.contact_person?.trim() || profile.name
+
 export type ContractorTrade = {
   id: string
   code: string
   name: string
-  skill_category: string
+  skill_category: string | null
 }
 
 export type ContractorWorker = {
@@ -30,9 +33,10 @@ export type ContractorWorker = {
   contractor_id: string
   full_name: string
   mobile: string | null
-  trade_id: string
+  trade_id: string | null
   trade_name: string
-  skill_level: string
+  custom_trade_name?: string | null
+  skill_level: string | null
   experience_years: number | null
   status: string
   created_at: string
@@ -69,17 +73,7 @@ export const loadContractorDashboard = () =>
   authedFetch<ContractorDashboard>('/hrms/contractor/dashboard')
 export const loadContractorProfiles = () =>
   authedFetch<ContractorProfile[]>('/hrms/contractor/profile')
-export const updateContractorProfile = (body: {
-  contractor_id: string
-  contact_person?: string | null
-  phone?: string | null
-}) =>
-  authedFetch<ContractorProfile>('/hrms/contractor/profile', {
-    method: 'PATCH',
-    body,
-  })
-export const loadContractorTrades = () =>
-  authedFetch<ContractorTrade[]>('/hrms/contractor/trades')
+export const loadContractorTrades = () => authedFetch<ContractorTrade[]>('/hrms/contractor/trades')
 export const loadContractorWorkers = (contractorId?: string) =>
   authedFetch<Page<ContractorWorker>>(
     `/hrms/contractor/workers?limit=100${contractorId ? `&contractor_id=${encodeURIComponent(contractorId)}` : ''}`,
@@ -87,7 +81,8 @@ export const loadContractorWorkers = (contractorId?: string) =>
 export const registerContractorWorker = (body: {
   contractor_id: string
   full_name: string
-  trade_id: string
+  trade_id: string | null
+  custom_trade_name: string | null
   skill_level: string
   mobile: string | null
 }) =>

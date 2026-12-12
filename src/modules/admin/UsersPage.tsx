@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Search, UserPlus } from 'lucide-react'
 import { Avatar, Badge, Button, Card, Chip, PageHeader, Select, useToast } from '@shared/components'
 import { fmtDayTime } from '@shared/utils/format'
+import ConfirmRoleChange, { type PendingRoleChange } from './access/ConfirmRoleChange'
 import InviteModal from './access/InviteModal'
 import { loadSiteConfig, siteConfig } from './config'
 import {
@@ -33,6 +34,7 @@ export default function UsersPage() {
   const [role, setRole] = useState('All roles')
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('All')
   const [inviting, setInviting] = useState(false)
+  const [pending, setPending] = useState<PendingRoleChange | null>(null)
 
   useEffect(() => {
     loadUsers().catch(() => toast('Could not load users'))
@@ -160,8 +162,16 @@ export default function UsersPage() {
                             options={current === UNASSIGNED ? [UNASSIGNED, ...names] : names}
                             value={current}
                             onChange={(e) => {
+                              // Nothing changes until it is confirmed in the dialog.
                               const next = roles.find((r) => r.name === e.target.value)
-                              if (next) void run(() => setUserRole(u, next.id), 'Role changed')
+                              if (next && next.id !== u.roleId)
+                                setPending({
+                                  person: u.name,
+                                  from: current,
+                                  to: next.name,
+                                  where: 'the organization',
+                                  apply: () => void run(() => setUserRole(u, next.id), 'Role changed'),
+                                })
                             }}
                           />
                         </div>
@@ -192,6 +202,8 @@ export default function UsersPage() {
       <p className="text-caption text-foreground-muted">
         {filtered.length} of {users.length} users
       </p>
+
+      <ConfirmRoleChange pending={pending} onClose={() => setPending(null)} />
 
       <InviteModal
         open={inviting}

@@ -14,7 +14,7 @@ const CASES: [kind: string, hit: { id: string; title: string }, path: string, se
   ['bookings', hit, '/crm/sales/bookings/a1b2', ''],
   ['buyers', hit, '/crm/owners/directory', '?q=Asha%20Rao&owner=a1b2'],
   ['units', { id: 'u-uuid', title: 'A-0904' }, '/crm/inventory', '?unit=A-0904'],
-  ['partners', hit, '/crm/marketing/partners/a1b2', ''],
+  ['partners', hit, '/crm/partners/a1b2', ''],
   [
     'invoices',
     { id: 'i1', title: 'INV/2026-27/0001' },

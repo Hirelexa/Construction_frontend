@@ -37,6 +37,8 @@ import {
   type Payslip,
   type SalaryStructure,
 } from './hrmsApi'
+import { loadEmployees, type EmployeeFilter, type EmployeeRow } from './api'
+import { useDepartmentOptions } from './helpers'
 import OptionField from './OptionField'
 
 type PayrollTab = 'runs' | 'structures' | 'appraisals'
@@ -56,6 +58,19 @@ const APPRAISAL_TONE: Record<AppraisalStatus, BadgeTone> = {
 const currentMonth = () => new Date().toISOString().slice(0, 7)
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
+async function loadAllEmployees(): Promise<EmployeeRow[]> {
+  const filters: EmployeeFilter = { q: '', status: '', department_id: '', worker_kind: '' }
+  const limit = 100
+  const firstPage = await loadEmployees(filters, limit, 0)
+  const remainingPageCount = Math.max(0, Math.ceil(firstPage.total / limit) - 1)
+  const remainingPages = await Promise.all(
+    Array.from({ length: remainingPageCount }, (_, index) =>
+      loadEmployees(filters, limit, (index + 1) * limit),
+    ),
+  )
+  return [...firstPage.items, ...remainingPages.flatMap((page) => page.items)]
+}
+
 export default function PayrollPage({
   projects,
   projectId,
@@ -66,11 +81,13 @@ export default function PayrollPage({
   const canView = useCan('hrms:view')
   const canManagePayroll = useCan('hrms:payroll')
   const toast = useToast()
+  const departmentOptions = useDepartmentOptions()
 
   const [tab, setTab] = useState<PayrollTab>('runs')
   const [structures, setStructures] = useState<SalaryStructure[]>([])
   const [payRuns, setPayRuns] = useState<PayRun[]>([])
   const [appraisals, setAppraisals] = useState<Appraisal[]>([])
+  const [employees, setEmployees] = useState<EmployeeRow[]>([])
   const [rev, setRev] = useState(0)
   const loadKey = `${canManagePayroll ? 'full' : 'view'}:${rev}`
   const [settledKey, setSettledKey] = useState<string | null>(null)
@@ -85,8 +102,12 @@ export default function PayrollPage({
   const [payMonth, setPayMonth] = useState(currentMonth)
 
   const [salModal, setSalModal] = useState(false)
-  const [eCode, setECode] = useState('')
-  const [eName, setEName] = useState('')
+  const [salaryFilterBy, setSalaryFilterBy] = useState<
+    'all' | 'without_salary' | 'department' | 'project' | 'status'
+  >('all')
+  const [salaryFilterValue, setSalaryFilterValue] = useState('')
+  const [salarySearch, setSalarySearch] = useState('')
+  const [salaryEmployeeId, setSalaryEmployeeId] = useState('')
   const [eBasic, setEBasic] = useState('30000.00')
   const [eAllow, setEAllow] = useState('5000.00')
   const [eDed, setEDed] = useState('1000.00')
@@ -106,14 +127,18 @@ export default function PayrollPage({
     if (!canView) return
     let cancelled = false
     const jobs = canManagePayroll
-      ? Promise.all([listSalaryStructures(), listPayRuns(), listAppraisals()]).then(
-          ([sRes, rRes, aRes]) => {
+      ? Promise.all([
+          listSalaryStructures(),
+          listPayRuns(),
+          listAppraisals(),
+          loadAllEmployees(),
+        ]).then(([sRes, rRes, aRes, employeeRows]) => {
             if (cancelled) return
             setStructures(sRes.items)
             setPayRuns(rRes.items)
             setAppraisals(aRes.items)
-          },
-        )
+            setEmployees(employeeRows)
+          })
       : listAppraisals().then((aRes) => {
           if (cancelled) return
           setAppraisals(aRes.items)
@@ -152,6 +177,55 @@ export default function PayrollPage({
   const projectNames = new Map(projects.map((p) => [p.id, p.name]))
   const activeStructures = structures.filter((s) => s.status === 'active')
   const openAppraisals = appraisals.filter((a) => a.status !== 'completed')
+  const activeSalaryCodes = new Set(activeStructures.map((s) => s.employee_code))
+  const salaryDepartments = Array.from(
+    new Set([
+      ...departmentOptions.map((d) => d.label),
+      ...employees
+        .map((e) => e.department_name)
+        .filter((d): d is string => Boolean(d && d.trim())),
+    ]),
+  ).sort()
+  const salaryProjects = Array.from(
+    new Map([
+      ...projects.map((p) => [p.id, p.name] as const),
+      ...employees.flatMap((e) => (e.projects ?? []).map((p) => [p.id, p.name] as const)),
+    ]).entries(),
+  ).sort((a, b) => a[1].localeCompare(b[1]))
+  const salaryStatuses = Array.from(new Set(employees.map((e) => e.status))).sort()
+  const filteredSalaryEmployees = employees.filter((e) => {
+    if (salaryFilterBy === 'without_salary' && activeSalaryCodes.has(e.employee_code)) return false
+    if (salaryFilterBy === 'department' && salaryFilterValue && e.department_name !== salaryFilterValue)
+      return false
+    if (
+      salaryFilterBy === 'project' &&
+      salaryFilterValue &&
+      !(e.projects ?? []).some((p) => p.id === salaryFilterValue)
+    )
+      return false
+    if (salaryFilterBy === 'status' && salaryFilterValue && e.status !== salaryFilterValue)
+      return false
+    const q = salarySearch.trim().toLowerCase()
+    if (q) {
+      const hay = `${e.employee_code} ${e.full_name} ${e.department_name ?? ''} ${e.designation ?? ''}`.toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+  const selectedSalaryEmployee = employees.find((employee) => employee.id === salaryEmployeeId)
+  const handleSelectSalaryEmployee = (id: string) => {
+    setSalaryEmployeeId(id)
+    const emp = employees.find((e) => e.id === id)
+    if (!emp) return
+    const existing = activeStructures.find((s) => s.employee_code === emp.employee_code)
+    if (existing) {
+      setEBasic(existing.basic_pay)
+      setEAllow(existing.allowances)
+      setEDed(existing.deductions)
+      setEOtRate(existing.overtime_hourly_rate)
+      setEFrom(existing.effective_from)
+    }
+  }
 
   const openPayslips = async (run: PayRun) => {
     setSelectedRun(run)
@@ -191,11 +265,16 @@ export default function PayrollPage({
   }
 
   const submitSalary = async () => {
+    if (!selectedSalaryEmployee) {
+      toast('Select an employee before saving the salary structure.')
+      return
+    }
     setBusy(true)
     try {
       await upsertSalaryStructure({
-        employee_code: eCode,
-        employee_name: eName,
+        employee_id: selectedSalaryEmployee.id,
+        employee_code: selectedSalaryEmployee.employee_code,
+        employee_name: selectedSalaryEmployee.full_name,
         basic_pay: eBasic,
         allowances: eAllow || '0',
         deductions: eDed || '0',
@@ -204,8 +283,7 @@ export default function PayrollPage({
       })
       toast('Salary structure saved')
       setSalModal(false)
-      setECode('')
-      setEName('')
+      setSalaryEmployeeId('')
       reload()
     } catch (err) {
       toast(errorMessage(err))
@@ -266,7 +344,7 @@ export default function PayrollPage({
             </Link>
             {canManagePayroll && (
               <>
-                <Button onClick={() => setSalModal(true)}>
+                <Button disabled={loading || error !== null} onClick={() => setSalModal(true)}>
                   <Plus size={15} className="mr-1.5" />
                   Set salary
                 </Button>
@@ -393,7 +471,7 @@ export default function PayrollPage({
           <EmptyState
             icon={<BadgeIndianRupee size={28} />}
             title="No salary structures yet"
-            description="Assign monthly basic, allowances, deductions, and overtime rates by employee code."
+            description="Select an employee and assign monthly basic, allowances, deductions, and overtime rates."
           />
         ) : (
           <Card padded={false}>
@@ -535,7 +613,7 @@ export default function PayrollPage({
             <Button onClick={() => setSalModal(false)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={busy || !eCode.trim() || !eName.trim()}
+              disabled={busy || !selectedSalaryEmployee}
               onClick={() => void submitSalary()}
             >
               Save salary
@@ -544,24 +622,107 @@ export default function PayrollPage({
         }
       >
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Employee code" required>
-              <Input
-                aria-label="Salary employee code"
-                placeholder="e.g. EMP-301"
-                value={eCode}
-                onChange={(e) => setECode(e.target.value)}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Filter employees by">
+              <OptionField
+                aria-label="Filter employees by"
+                value={salaryFilterBy}
+                onChange={(event) => {
+                  const next = event.target.value as typeof salaryFilterBy
+                  setSalaryFilterBy(next)
+                  setSalaryFilterValue('')
+                }}
+                options={[
+                  { value: 'all', label: 'All employees' },
+                  { value: 'without_salary', label: 'Without active salary' },
+                  { value: 'department', label: 'Department' },
+                  { value: 'project', label: 'Project' },
+                  { value: 'status', label: 'Status' },
+                ]}
               />
             </FormField>
-            <FormField label="Employee name" required>
-              <Input
-                aria-label="Salary employee name"
-                placeholder="Full name"
-                value={eName}
-                onChange={(e) => setEName(e.target.value)}
-              />
-            </FormField>
+            {salaryFilterBy === 'department' ? (
+              <FormField label="Department">
+                <OptionField
+                  aria-label="Filter department"
+                  value={salaryFilterValue}
+                  onChange={(event) => setSalaryFilterValue(event.target.value)}
+                  placeholder="All departments"
+                  options={salaryDepartments.map((d) => ({ value: d, label: d }))}
+                />
+              </FormField>
+            ) : salaryFilterBy === 'project' ? (
+              <FormField label="Project">
+                <OptionField
+                  aria-label="Filter project"
+                  value={salaryFilterValue}
+                  onChange={(event) => setSalaryFilterValue(event.target.value)}
+                  placeholder="All projects"
+                  options={salaryProjects.map(([id, name]) => ({ value: id, label: name }))}
+                />
+              </FormField>
+            ) : salaryFilterBy === 'status' ? (
+              <FormField label="Status">
+                <OptionField
+                  aria-label="Filter status"
+                  value={salaryFilterValue}
+                  onChange={(event) => setSalaryFilterValue(event.target.value)}
+                  placeholder="All statuses"
+                  options={salaryStatuses.map((s) => ({ value: s, label: s }))}
+                />
+              </FormField>
+            ) : (
+              <FormField label="Search employee">
+                <Input
+                  aria-label="Search employee"
+                  placeholder="Name or code (e.g. EMP-)"
+                  value={salarySearch}
+                  onChange={(e) => setSalarySearch(e.target.value)}
+                />
+              </FormField>
+            )}
           </div>
+          {salaryFilterBy !== 'all' && salaryFilterBy !== 'without_salary' && (
+            <FormField label="Search employee">
+              <Input
+                aria-label="Search employee"
+                placeholder="Name or code (e.g. EMP-)"
+                value={salarySearch}
+                onChange={(e) => setSalarySearch(e.target.value)}
+              />
+            </FormField>
+          )}
+          <FormField label="Employee" required>
+            <OptionField
+              aria-label="Salary employee"
+              value={salaryEmployeeId}
+              onChange={(event) => handleSelectSalaryEmployee(event.target.value)}
+              placeholder={
+                filteredSalaryEmployees.length === 0
+                  ? 'No matching employees'
+                  : `Select an employee (${filteredSalaryEmployees.length})`
+              }
+              options={filteredSalaryEmployees.map((employee) => ({
+                value: employee.id,
+                label: [
+                  `${employee.employee_code} · ${employee.full_name}`,
+                  employee.department_name,
+                  employee.designation,
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              }))}
+            />
+          </FormField>
+          {selectedSalaryEmployee && (
+            <Text variant="caption" tone="muted">
+              {selectedSalaryEmployee.department_name ?? 'No department'}
+              {selectedSalaryEmployee.designation ? ` · ${selectedSalaryEmployee.designation}` : ''}
+              {activeSalaryCodes.has(selectedSalaryEmployee.employee_code)
+                ? ' · Existing active salary pre-filled'
+                : ' · No active salary yet'}
+            </Text>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <FormField label="Basic pay (₹)" required>
               <Input

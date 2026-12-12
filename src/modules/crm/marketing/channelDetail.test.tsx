@@ -80,7 +80,6 @@ const COLUMNS = [
   'Status',
   'Stage',
   'Qualification Status',
-  'Created By',
   'Created Date',
   'Notes Count',
   'Duplicate Count',
@@ -607,13 +606,11 @@ describe('Channel page', () => {
     expect(await screen.findByText('Source not found')).toBeInTheDocument()
   })
 
-  it('adds spend with this channel already chosen', async () => {
+  it('does not offer operational Add spend on the channel page (Finance owns spend entry)', async () => {
     mockApi(routes())
     renderAt('/marketing/channels/g1')
     await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
-    fireEvent.click(screen.getByRole('button', { name: /Add spend/ }))
-    const drawer = await screen.findByRole('dialog', { name: 'Add spend' })
-    expect(within(drawer).getByLabelText('Channel')).toHaveValue('g1')
+    expect(screen.queryByRole('button', { name: /Add spend/ })).not.toBeInTheDocument()
   })
 
   it("opens this channel's own assets, read-only without the asset permission", async () => {
@@ -637,7 +634,65 @@ describe('Channel page', () => {
     )
   })
 
-  it('previews, downloads, and removes an asset under this channel without showing upload controls', async () => {
+  it('uploads a selected asset to this channel', async () => {
+    const permissions = ['marketing:view', 'marketing:spend', 'marketing:campaign']
+    startSession(
+      {
+        id: 'u1',
+        name: 'Praveena K',
+        email: 'praveena@example.com',
+        roleLabel: 'Marketing',
+        organization: 'Demo Constructions',
+        projects: 'All projects',
+        permissions,
+        modules: ['crm'],
+        modulePermissions: { crm: permissions, hrms: [] },
+      },
+      'test-access-token',
+      900,
+    )
+    let uploaded = false
+    const asset = {
+      id: 'asset-1',
+      source_id: 'g1',
+      file_name: 'brochure.pdf',
+      content_type: 'application/pdf',
+      size_bytes: 8,
+      created_at: '2026-11-18T00:00:00Z',
+    }
+    const { calls } = mockApi({
+      ...routes(),
+      [`${M}/assets?offset=0&limit=50&source_id=g1`]: () => ({
+        body: { items: uploaded ? [asset] : [], total: uploaded ? 1 : 0 },
+      }),
+      [`${M}/assets?source_id=g1`]: () => {
+        uploaded = true
+        return { status: 201, body: asset }
+      },
+    })
+
+    renderAt('/marketing/channels/g1')
+    await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
+    fireEvent.click(screen.getByRole('button', { name: 'Assets' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Marketing assets' })
+    const file = new File(['%PDF-1.4'], 'brochure.pdf', { type: 'application/pdf' })
+    fireEvent.change(within(dialog).getByTestId('file-input'), { target: { files: [file] } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Upload asset' }))
+
+    await screen.findByText('Asset uploaded.')
+    expect(await within(dialog).findByText('brochure.pdf')).toBeInTheDocument()
+    const uploadCall = calls.find(
+      (call) => call.init.method === 'POST' && call.url.endsWith(`${M}/assets?source_id=g1`),
+    )
+    expect(uploadCall).toBeDefined()
+    if (uploadCall) {
+      expect(uploadCall.init.body).toBe(file)
+      expect(headerOf(uploadCall, 'Content-Type')).toBe('application/pdf')
+      expect(headerOf(uploadCall, 'X-File-Name')).toBe('brochure.pdf')
+    }
+  })
+
+  it('previews, downloads, and removes an asset under this channel for asset managers', async () => {
     startSession(
       {
         id: 'u1',
@@ -679,7 +734,7 @@ describe('Channel page', () => {
     await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
     fireEvent.click(screen.getByRole('button', { name: 'Assets' }))
     const dialog = await screen.findByRole('dialog', { name: 'Marketing assets' })
-    expect(within(dialog).queryByTestId('file-input')).not.toBeInTheDocument()
+    expect(within(dialog).getByTestId('file-input')).toBeInTheDocument()
 
     expect(await screen.findByRole('button', { name: 'Download brochure.pdf' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove brochure.pdf' }))
@@ -688,7 +743,7 @@ describe('Channel page', () => {
     expect(calls.filter((c) => c.url.endsWith(`${M}/assets/asset-1`))).toHaveLength(1)
   })
 
-  it('does not let someone without the permission add spend', async () => {
+  it('does not offer Add spend even for roles without spend permission', async () => {
     startSession(
       {
         id: 'u1',
@@ -707,6 +762,6 @@ describe('Channel page', () => {
     mockApi(routes())
     renderAt('/marketing/channels/g1')
     await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
-    expect(screen.getByRole('button', { name: /Add spend/ })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Add spend/ })).not.toBeInTheDocument()
   })
 })
