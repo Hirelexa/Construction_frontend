@@ -193,8 +193,16 @@ export const MODULES: ModuleDef[] = [
     permissions: [
       { id: 'view', label: 'View pre-sales workspace', hint: 'All, New, My and Qualified leads' },
       { id: 'edit', label: 'Edit pre-sales leads', hint: 'Log calls and follow-up tasks' },
-      { id: 'qualify', label: 'Qualify leads', hint: 'Capture budget, configuration and loan readiness' },
-      { id: 'schedule_visit', label: 'Schedule site visits', hint: 'Book visits and hand off to Sales' },
+      {
+        id: 'qualify',
+        label: 'Qualify leads',
+        hint: 'Capture budget, configuration and loan readiness',
+      },
+      {
+        id: 'schedule_visit',
+        label: 'Schedule site visits',
+        hint: 'Book visits and hand off to Sales',
+      },
       { id: 'assign', label: 'Assign pre-sales owners', hint: 'Route leads across telecallers' },
     ],
   },
@@ -205,11 +213,19 @@ export const MODULES: ModuleDef[] = [
     group: 'crm',
     permissions: [
       { id: 'view', label: 'View post-sales CRM', hint: 'Bookings, Customer 360 and snags' },
-      { id: 'edit', label: 'Manage bookings & agreements', hint: 'Edit booking steps and registration' },
+      {
+        id: 'edit',
+        label: 'Manage bookings & agreements',
+        hint: 'Edit booking steps and registration',
+      },
       { id: 'verify_kyc', label: 'Verify customer KYC', hint: 'Approve or reject applicant KYC' },
       { id: 'handover', label: 'Complete key handover', hint: 'Sign off possession checklists' },
       { id: 'snags', label: 'Manage customer snags', hint: 'Log and assign post-sales defects' },
-      { id: 'snags_resolve', label: 'Resolve snags', hint: 'Mark rectification done for customer verification' },
+      {
+        id: 'snags_resolve',
+        label: 'Resolve snags',
+        hint: 'Mark rectification done for customer verification',
+      },
     ],
   },
   {
@@ -219,8 +235,16 @@ export const MODULES: ModuleDef[] = [
     group: 'crm',
     permissions: [
       { id: 'view', label: 'View milestones', hint: 'Tower timelines and unit progress' },
-      { id: 'manage', label: 'Manage milestone templates', hint: 'Configure slab and unit templates' },
-      { id: 'submit', label: 'Submit completion', hint: 'Upload engineer/photo proof for verification' },
+      {
+        id: 'manage',
+        label: 'Manage milestone templates',
+        hint: 'Configure slab and unit templates',
+      },
+      {
+        id: 'submit',
+        label: 'Submit completion',
+        hint: 'Upload engineer/photo proof for verification',
+      },
       { id: 'approve', label: 'Approve milestones', hint: 'Verify completion and unlock demands' },
     ],
   },
@@ -234,8 +258,16 @@ export const MODULES: ModuleDef[] = [
       { id: 'call', label: 'Place manual calls', hint: 'Click-to-call and log outcomes' },
       { id: 'ai_call', label: 'Trigger AI calls', hint: 'Launch automated AI voice calls' },
       { id: 'send', label: 'Send Email & WhatsApp', hint: 'Dispatch messages with consent checks' },
-      { id: 'manage_templates', label: 'Manage templates', hint: 'Create and approve message templates' },
-      { id: 'manage_automations', label: 'Manage automations', hint: 'Configure event-driven triggers' },
+      {
+        id: 'manage_templates',
+        label: 'Manage templates',
+        hint: 'Create and approve message templates',
+      },
+      {
+        id: 'manage_automations',
+        label: 'Manage automations',
+        hint: 'Configure event-driven triggers',
+      },
     ],
   },
   {
@@ -244,7 +276,11 @@ export const MODULES: ModuleDef[] = [
     summary: 'Cross-module CRM reports and exports',
     group: 'crm',
     permissions: [
-      { id: 'view', label: 'View CRM reports', hint: 'Funnel, aging, collections and partner reports' },
+      {
+        id: 'view',
+        label: 'View CRM reports',
+        hint: 'Funnel, aging, collections and partner reports',
+      },
       { id: 'export', label: 'Export CRM reports', hint: 'Download CSV and Excel reports' },
     ],
   },
@@ -444,6 +480,52 @@ export const MODULES: ModuleDef[] = [
         id: 'sensitive_reveal',
         label: 'Reveal sensitive data',
         hint: 'Full values, audited each time',
+      },
+      { id: 'leave_own', label: 'Request own leave', hint: 'Apply for and track your own leave' },
+      {
+        id: 'team_leave_approve',
+        label: 'Approve team leave',
+        hint: 'Decide leave for direct reports',
+      },
+      {
+        id: 'timesheet_own',
+        label: 'Fill own timesheet',
+        hint: 'Record and submit your own timesheet',
+      },
+      {
+        id: 'timesheet_approve',
+        label: 'Approve timesheets',
+        hint: 'Approve or return submitted timesheets',
+      },
+      {
+        id: 'appraisal_own',
+        label: 'Own appraisal',
+        hint: 'See and respond to your own appraisal',
+      },
+      {
+        id: 'safety_site',
+        label: 'Site safety',
+        hint: 'Safety checks and incidents on assigned sites',
+      },
+      {
+        id: 'progress_record',
+        label: 'Record daily progress',
+        hint: 'Log work done per activity on assigned sites',
+      },
+      {
+        id: 'handover_manage',
+        label: 'Manage shift handovers',
+        hint: 'Hand over and accept site shifts',
+      },
+      {
+        id: 'clearance_manage',
+        label: 'Manage clearances',
+        hint: 'Workforce clearances and gate passes',
+      },
+      {
+        id: 'access_manage',
+        label: 'Manage HRMS access',
+        hint: 'Give and change HRMS roles for people',
       },
     ],
   },
