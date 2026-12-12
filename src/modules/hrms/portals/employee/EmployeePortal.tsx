@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowUpRight,
+  Award,
   CalendarDays,
   ClipboardCheck,
   Clock,
@@ -19,23 +20,31 @@ import {
   EmptyState,
   FormField,
   Input,
+  Modal,
   PageHeader,
   Text,
   Textarea,
   useToast,
 } from '@shared/components'
 import { useAsync } from '@shared/api/useAsync'
+import { loadAllProjects } from '@shared/projects/projectsApi'
 import { fmtDay, fmtDayYear } from '@shared/utils/format'
 import {
+  createMyTimesheet,
+  loadMyAppraisals,
   loadMyAttendance,
   loadMyLeave,
+  loadMyPayslipDetail,
   loadMyPayslips,
   loadMyProfile,
   loadMyRegularisations,
+  loadMyTimesheets,
   punchMyAttendance,
   requestMyLeave,
   requestRegularisation,
+  submitMyAppraisalSelfReview,
   type EmployeeAttendanceRecord,
+  type Payslip,
 } from './api'
 
 const HOME_RETURN_PATHS = new Set([
@@ -43,6 +52,8 @@ const HOME_RETURN_PATHS = new Set([
   '/hrms/me/attendance',
   '/hrms/me/leave',
   '/hrms/me/payslips',
+  '/hrms/me/timesheets',
+  '/hrms/me/performance',
 ])
 
 const SELECT_CLASS =
@@ -95,6 +106,8 @@ export default function EmployeePortal() {
         <Route path="attendance" element={<EmployeeAttendance />} />
         <Route path="leave" element={<EmployeeLeave />} />
         <Route path="payslips" element={<EmployeePayslips />} />
+        <Route path="timesheets" element={<EmployeeTimesheets />} />
+        <Route path="performance" element={<EmployeePerformance />} />
         <Route path="regularisation" element={<EmployeeRegularisation />} />
         <Route path="*" element={<Navigate to="home" replace />} />
       </Routes>
@@ -133,6 +146,18 @@ function EmployeeHome() {
       label: 'View payslips',
       description: 'Review your pay',
       icon: FileText,
+    },
+    {
+      to: '/hrms/me/timesheets',
+      label: 'Timesheets',
+      description: 'Log project hours',
+      icon: Clock,
+    },
+    {
+      to: '/hrms/me/performance',
+      label: 'Performance',
+      description: 'Self-review & goals',
+      icon: Award,
     },
   ]
 
@@ -244,6 +269,22 @@ function EmployeeProfile() {
           <ProfileField label="Address" value={p.address} multiline className="md:col-span-2" />
           <ProfileField label="Emergency contact" value={p.emergency_contact_name} />
           <ProfileField label="Emergency phone" value={p.emergency_contact_phone} />
+          <ProfileField label="Date of birth" value={p.date_of_birth ?? null} />
+          <ProfileField label="Gender" value={p.gender ?? null} />
+          <ProfileField label="Blood group" value={p.blood_group ?? null} />
+          <ProfileField label="Personal email" value={p.personal_email ?? null} />
+          <ProfileField label="Grade" value={p.grade ?? null} />
+          <ProfileField label="Probation end" value={p.probation_end_date ?? null} />
+          <ProfileField label="UAN" value={p.statutory_uan ?? null} />
+          <ProfileField label="PF number" value={p.pf_no ?? null} />
+          <ProfileField label="ESIC number" value={p.esic_no ?? null} />
+          <ProfileField label="PAN" value={p.pan_last4 ? `••••••${p.pan_last4}` : null} />
+          <ProfileField label="Bank" value={p.bank_name ?? null} />
+          <ProfileField
+            label="Bank account"
+            value={p.bank_account_last4 ? `••••${p.bank_account_last4}` : null}
+          />
+          <ProfileField label="IFSC" value={p.bank_ifsc ?? null} />
         </form>
       </Card>
     </div>
@@ -455,16 +496,33 @@ function EmployeeLeave() {
   const [policyId, setPolicyId] = useState('')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
+  const [isHalfDay, setIsHalfDay] = useState(false)
+  const [halfDaySession, setHalfDaySession] = useState<'first_half' | 'second_half'>('first_half')
+  const [handoverTo, setHandoverTo] = useState('')
+  const [contactDuringLeave, setContactDuringLeave] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   if (data.error !== undefined) return <ErrorState error={data.error} />
   if (!data.data) return <p className="text-body text-foreground-muted">Loading leave…</p>
 
-  const { policies, requests } = data.data
+  const { policies, requests, balances: serverBalances = [], holidays = [] } = data.data
   const policyNames = new Map(policies.map((policy) => [policy.id, policy.name]))
   const currentYear = new Date().getFullYear()
+  const serverBalanceByPolicy = new Map(serverBalances.map((b) => [b.policy_id, b]))
   const balances = new Map(
     policies.map((policy) => {
+      const sb = serverBalanceByPolicy.get(policy.id)
+      if (sb) {
+        return [
+          policy.id,
+          {
+            quota: Number(sb.opening_balance) + Number(sb.adjusted_days),
+            approvedDays: Number(sb.used_days),
+            pendingDays: Number(sb.pending_days),
+            remaining: Number(sb.available_days),
+          },
+        ]
+      }
       const quota = Number(policy.annual_quota_days) || 0
       let approvedDays = 0
       let pendingDays = 0
@@ -481,15 +539,27 @@ function EmployeeLeave() {
     }),
   )
   const selectedBalance = policyId ? balances.get(policyId) : undefined
-  const selectedDays = leaveDaysBetween(start, end)
+  const selectedDays = isHalfDay ? 0.5 : leaveDaysBetween(start, end)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setBusy(true)
     try {
-      await requestMyLeave({ policy_id: policyId, start_date: start, end_date: end, reason })
+      await requestMyLeave({
+        policy_id: policyId,
+        start_date: start,
+        end_date: isHalfDay ? start : end,
+        is_half_day: isHalfDay,
+        half_day_session: isHalfDay ? halfDaySession : null,
+        handover_to: handoverTo.trim() || null,
+        contact_during_leave: contactDuringLeave.trim() || null,
+        reason,
+      })
       setStart('')
       setEnd('')
+      setIsHalfDay(false)
+      setHandoverTo('')
+      setContactDuringLeave('')
       setReason('')
       setRevision((value) => value + 1)
       toast('Leave request submitted.')
@@ -607,7 +677,10 @@ function EmployeeLeave() {
             <Input
               type="date"
               value={start}
-              onChange={(event) => setStart(event.target.value)}
+              onChange={(event) => {
+                setStart(event.target.value)
+                if (isHalfDay) setEnd(event.target.value)
+              }}
               required
             />
           </FormField>
@@ -615,9 +688,53 @@ function EmployeeLeave() {
             <Input
               type="date"
               min={start || undefined}
-              value={end}
+              value={isHalfDay ? start : end}
+              disabled={isHalfDay}
               onChange={(event) => setEnd(event.target.value)}
               required
+            />
+          </FormField>
+
+          <div className="flex flex-wrap items-center gap-4 md:col-span-2">
+            <label className="inline-flex items-center gap-2 text-body text-foreground-ink">
+              <input
+                type="checkbox"
+                checked={isHalfDay}
+                onChange={(event) => {
+                  const checked = event.target.checked
+                  setIsHalfDay(checked)
+                  if (checked && start) setEnd(start)
+                }}
+              />
+              Half-day leave (0.5 day)
+            </label>
+            {isHalfDay && (
+              <select
+                aria-label="Half-day session"
+                className={`${SELECT_CLASS} w-auto min-w-[160px]`}
+                value={halfDaySession}
+                onChange={(event) =>
+                  setHalfDaySession(event.target.value as 'first_half' | 'second_half')
+                }
+              >
+                <option value="first_half">First half</option>
+                <option value="second_half">Second half</option>
+              </select>
+            )}
+          </div>
+
+          <FormField label="Handover to">
+            <Input
+              placeholder="Colleague covering your work"
+              value={handoverTo}
+              onChange={(event) => setHandoverTo(event.target.value)}
+            />
+          </FormField>
+          <FormField label="Contact during leave">
+            <Input
+              placeholder="Phone number while away"
+              value={contactDuringLeave}
+              onChange={(event) => setContactDuringLeave(event.target.value)}
             />
           </FormField>
 
@@ -638,12 +755,27 @@ function EmployeeLeave() {
                 ? `Selected duration: ${selectedDays} ${selectedDays === 1 ? 'day' : 'days'}`
                 : 'Select start and end dates to preview duration.'}
             </Text>
-            <Button type="submit" disabled={busy || !policyId || !start || !end}>
+            <Button type="submit" disabled={busy || !policyId || !start || (!isHalfDay && !end)}>
               {busy ? 'Submitting…' : 'Submit request'}
             </Button>
           </div>
         </form>
       </Card>
+
+      {holidays.length > 0 && (
+        <Card>
+          <Text as="h3" variant="subheading">
+            Upcoming holidays
+          </Text>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {holidays.slice(0, 8).map((h) => (
+              <Badge key={h.id} tone={h.is_optional ? 'neutral' : 'info'}>
+                {fmtDay(h.holiday_date)} · {h.name}
+              </Badge>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Card padded={false}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
@@ -700,9 +832,20 @@ function EmployeeLeave() {
 }
 
 function EmployeePayslips() {
+  const toast = useToast()
   const result = useAsync('hrms:me:payslips', loadMyPayslips)
+  const [detail, setDetail] = useState<Payslip | null>(null)
   if (result.error !== undefined) return <ErrorState error={result.error} />
   if (!result.data) return <p className="text-body text-foreground-muted">Loading payslips…</p>
+
+  const openDetail = async (id: string) => {
+    try {
+      setDetail(await loadMyPayslipDetail(id))
+    } catch (error) {
+      toast(errorMessage(error))
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">Payslips</h1>
@@ -730,6 +873,285 @@ function EmployeePayslips() {
                 <span>Gross pay</span>
                 <span>{slip.gross_pay}</span>
               </div>
+              <div className="mt-3 flex justify-end">
+                <Button size="sm" onClick={() => void openDetail(slip.id)}>
+                  View breakdown
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+      <Modal
+        open={detail !== null}
+        onClose={() => setDetail(null)}
+        title="Payslip breakdown"
+        footer={<Button onClick={() => setDetail(null)}>Close</Button>}
+      >
+        {detail && (
+          <div className="grid grid-cols-2 gap-2 text-body">
+            <span className="text-foreground-muted">Employee</span>
+            <span>
+              {detail.employee_name} ({detail.employee_code})
+            </span>
+            <span className="text-foreground-muted">Basic pay</span>
+            <span>₹{detail.basic_pay}</span>
+            <span className="text-foreground-muted">Allowances</span>
+            <span>₹{detail.allowances}</span>
+            <span className="text-foreground-muted">Overtime ({detail.overtime_hours} hrs)</span>
+            <span>₹{detail.overtime_pay}</span>
+            <span className="text-foreground-muted">Gross pay</span>
+            <span>₹{detail.gross_pay}</span>
+            <span className="text-foreground-muted">
+              Unpaid leave ({detail.unpaid_leave_days} days)
+            </span>
+            <span>-₹{detail.lop_deduction}</span>
+            <span className="text-foreground-muted">Other deductions</span>
+            <span>-₹{detail.other_deductions}</span>
+            <span className="font-semibold">Net pay</span>
+            <span className="font-semibold">₹{detail.net_pay}</span>
+          </div>
+        )}
+      </Modal>
+    </div>
+  )
+}
+
+function EmployeeTimesheets() {
+  const toast = useToast()
+  const [revision, setRevision] = useState(0)
+  const ts = useAsync(`hrms:me:timesheets:${revision}`, loadMyTimesheets)
+  const projects = useAsync('hrms:me:projects', loadAllProjects)
+  const [projectId, setProjectId] = useState('')
+  const [workDate, setWorkDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [taskCategory, setTaskCategory] = useState('Site supervision')
+  const [regularHours, setRegularHours] = useState('8.00')
+  const [overtimeHours, setOvertimeHours] = useState('0.00')
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  if (ts.error !== undefined) return <ErrorState error={ts.error} />
+  if (!ts.data) return <p className="text-body text-foreground-muted">Loading timesheets…</p>
+
+  const activeProjects = (projects.data ?? []).filter((p) => p.status !== 'archived')
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!projectId) return
+    setBusy(true)
+    try {
+      await createMyTimesheet({
+        project_id: projectId,
+        work_date: workDate,
+        task_category: taskCategory,
+        regular_hours: regularHours,
+        overtime_hours: overtimeHours || '0.00',
+        notes: notes.trim() || null,
+        submit: true,
+      })
+      setNotes('')
+      setRevision((v) => v + 1)
+      toast('Timesheet submitted')
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        eyebrow="Employee self-service"
+        title="My timesheets"
+        subtitle="Log daily project hours and track approval status."
+      />
+      <Card>
+        <form className="grid gap-3 md:grid-cols-3" onSubmit={submit}>
+          <FormField label="Project" required>
+            <select
+              aria-label="Timesheet project"
+              className={SELECT_CLASS}
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+              required
+            >
+              <option value="">Select a project</option>
+              {activeProjects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label="Work date" required>
+            <Input
+              type="date"
+              value={workDate}
+              onChange={(e) => setWorkDate(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="Task category" required>
+            <Input
+              value={taskCategory}
+              onChange={(e) => setTaskCategory(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="Regular hours" required>
+            <Input
+              value={regularHours}
+              onChange={(e) => setRegularHours(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="Overtime hours">
+            <Input value={overtimeHours} onChange={(e) => setOvertimeHours(e.target.value)} />
+          </FormField>
+          <FormField label="Notes">
+            <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </FormField>
+          <div className="flex justify-end md:col-span-3">
+            <Button type="submit" variant="primary" disabled={busy || !projectId}>
+              {busy ? 'Submitting…' : 'Submit timesheet'}
+            </Button>
+          </div>
+        </form>
+      </Card>
+      <Card padded={false}>
+        <ul className="divide-y divide-line">
+          {ts.data.items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div>
+                <p className="font-medium text-foreground-ink">
+                  {fmtDay(item.work_date)} · {item.task_category}
+                </p>
+                <p className="text-caption text-foreground-muted">
+                  {item.regular_hours}h regular + {item.overtime_hours}h OT
+                  {item.rejection_note ? ` · Rejection: ${item.rejection_note}` : ''}
+                </p>
+              </div>
+              <Badge
+                tone={
+                  item.status === 'approved'
+                    ? 'success'
+                    : item.status === 'rejected'
+                      ? 'danger'
+                      : 'warning'
+                }
+              >
+                {item.status}
+              </Badge>
+            </li>
+          ))}
+          {ts.data.items.length === 0 && (
+            <li className="px-4 py-6 text-center text-caption text-foreground-muted">
+              No timesheet entries yet.
+            </li>
+          )}
+        </ul>
+      </Card>
+    </div>
+  )
+}
+
+function EmployeePerformance() {
+  const toast = useToast()
+  const [revision, setRevision] = useState(0)
+  const result = useAsync(`hrms:me:appraisals:${revision}`, loadMyAppraisals)
+  const [rating, setRating] = useState('4')
+  const [notes, setNotes] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  if (result.error !== undefined) return <ErrorState error={result.error} />
+  if (!result.data) return <p className="text-body text-foreground-muted">Loading appraisals…</p>
+
+  const submitReview = async (id: string) => {
+    setBusy(true)
+    try {
+      await submitMyAppraisalSelfReview(id, {
+        self_rating: Number(rating),
+        self_assessment_notes: notes.trim(),
+      })
+      setEditingId(null)
+      setNotes('')
+      setRevision((v) => v + 1)
+      toast('Self-review submitted')
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        eyebrow="Employee self-service"
+        title="Performance & appraisals"
+        subtitle="Review cycle goals and submit your self-assessment."
+      />
+      {result.data.items.length === 0 ? (
+        <EmptyState title="No appraisal cycles assigned yet" />
+      ) : (
+        <div className="flex flex-col gap-3">
+          {result.data.items.map((a) => (
+            <Card key={a.id}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <Text as="h2" variant="subheading">
+                    {a.cycle_name}
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    Reviewer: {a.reviewer_name}
+                  </Text>
+                </div>
+                <Badge tone={a.status === 'completed' ? 'success' : 'info'}>{a.status}</Badge>
+              </div>
+              {a.goals_summary && <p className="mt-2 text-body">{a.goals_summary}</p>}
+              <div className="mt-3 flex flex-wrap gap-4 text-caption text-foreground-muted">
+                <span>Self rating: {a.self_rating ?? '—'}</span>
+                <span>Manager rating: {a.manager_rating ?? '—'}</span>
+              </div>
+              {a.status === 'self_review' && (
+                <div className="mt-3 border-t border-line pt-3">
+                  {editingId === a.id ? (
+                    <div className="flex flex-col gap-2">
+                      <FormField label="Self rating (1–5)">
+                        <Input
+                          type="number"
+                          min="1"
+                          max="5"
+                          value={rating}
+                          onChange={(e) => setRating(e.target.value)}
+                        />
+                      </FormField>
+                      <FormField label="Self-assessment notes" required>
+                        <Textarea
+                          rows={3}
+                          value={notes}
+                          onChange={(e) => setNotes(e.target.value)}
+                        />
+                      </FormField>
+                      <div className="flex gap-2">
+                        <Button onClick={() => setEditingId(null)}>Cancel</Button>
+                        <Button
+                          variant="primary"
+                          disabled={busy || !notes.trim()}
+                          onClick={() => void submitReview(a.id)}
+                        >
+                          Submit self-review
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Button size="sm" onClick={() => setEditingId(a.id)}>
+                      Submit / update self-review
+                    </Button>
+                  )}
+                </div>
+              )}
             </Card>
           ))}
         </div>

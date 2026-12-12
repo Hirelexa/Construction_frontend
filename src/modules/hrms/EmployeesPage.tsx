@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Pencil, Plus, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Eye, Pencil, Plus, Users } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -111,12 +112,20 @@ function Employees() {
           {
             id: 'edit',
             header: 'Actions',
-            width: 90,
+            width: 170,
             render: (e: EmployeeRow) => (
-              <Button size="sm" aria-label={`Edit ${e.full_name}`} onClick={() => setOpen(e.id)}>
-                <Pencil size={13} className="mr-1.5" />
-                Edit
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Link to={`/hrms/employees/${e.id}`}>
+                  <Button size="sm" aria-label={`View profile ${e.full_name}`}>
+                    <Eye size={13} className="mr-1" />
+                    View
+                  </Button>
+                </Link>
+                <Button size="sm" aria-label={`Edit ${e.full_name}`} onClick={() => setOpen(e.id)}>
+                  <Pencil size={13} className="mr-1" />
+                  Edit
+                </Button>
+              </div>
             ),
           },
         ]

@@ -114,7 +114,7 @@ export async function loadPeople(): Promise<{ me: User | null; users: User[] }> 
   // Both requests go out together; the list is filtered once "me" is known.
   const [self, page] = await Promise.allSettled([
     authedFetch<{ id: string; name: string }>('/auth/me'),
-    authedFetch<{ items: { id: string; name: string }[] }>('/admin/users?limit=100'),
+    authedFetch<{ items: { id: string; name: string }[] }>('/admin/users?limit=100&module=crm'),
   ])
   let me: User | null = null
   if (self.status === 'fulfilled') {

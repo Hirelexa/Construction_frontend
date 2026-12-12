@@ -85,8 +85,9 @@ export default function SafetyPage({
   projectId: string
   onProjectChange: (nextId: string) => void
 }) {
-  const canView = useCan('hrms:view')
-  const canManage = useCan('hrms:safety')
+  const canSiteSafety = useCan('hrms:safety_site')
+  const canView = useCan('hrms:view') || canSiteSafety
+  const canManage = useCan('hrms:safety') || canSiteSafety
   const toast = useToast()
 
   const [tab, setTab] = useState<SafetyTab>('permits')
