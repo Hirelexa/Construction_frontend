@@ -347,6 +347,7 @@ describe('HRMS shell', () => {
       'Workers & deployments',
       'Safety & compliance',
       'Payroll & performance',
+      'Labour productivity',
     ])
     expect(within(bar).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
       'aria-current',

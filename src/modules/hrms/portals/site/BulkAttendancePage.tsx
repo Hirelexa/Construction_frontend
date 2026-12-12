@@ -36,6 +36,9 @@ export default function BulkAttendancePage() {
   const [workDate, setWorkDate] = useState(localDate)
   const [contractorId, setContractorId] = useState('')
   const [tradeId, setTradeId] = useState('')
+  const [activityFilterId, setActivityFilterId] = useState('')
+  const [overrideActivityId, setOverrideActivityId] = useState('')
+  const [overrideLocationId, setOverrideLocationId] = useState('')
   const [shiftId, setShiftId] = useState('')
   const [checkIn, setCheckIn] = useState(`${localDate()}T${localTime(8, 0)}`)
   const [checkOut, setCheckOut] = useState(`${localDate()}T${localTime(17, 0)}`)
@@ -60,12 +63,7 @@ export default function BulkAttendancePage() {
   const optionsKey = `hrms:site:bulk-options:${selectedProjectId}:${workDate}:${selectedSiteId}`
   const options = useAsync(
     optionsKey,
-    () =>
-      loadSiteAttendanceOptions(
-        selectedProjectId,
-        workDate,
-        selectedSiteId || undefined,
-      ),
+    () => loadSiteAttendanceOptions(selectedProjectId, workDate, selectedSiteId || undefined),
     { enabled: Boolean(selectedProjectId) },
   )
   const workers = options.data?.workers ?? []
@@ -74,7 +72,8 @@ export default function BulkAttendancePage() {
   const visibleWorkers = workers.filter(
     (worker) =>
       (!contractorId || worker.contractor_id === contractorId) &&
-      (!tradeId || worker.trade_id === tradeId),
+      (!tradeId || worker.trade_id === tradeId) &&
+      (!activityFilterId || worker.default_activity_id === activityFilterId),
   )
   const selectedWorkers = visibleWorkers.filter((worker) => selected[worker.worker_id])
 
@@ -116,8 +115,8 @@ export default function BulkAttendancePage() {
         work_date: workDate,
         project_id: selectedProjectId,
         work_site_id: selectedSiteId,
-        location_id: null,
-        activity_id: null,
+        location_id: overrideLocationId || worker.default_location_id || null,
+        activity_id: overrideActivityId || worker.default_activity_id || null,
         contractor_id: worker.contractor_id,
         work_order_id: worker.work_order_id,
         worker_id: worker.worker_id,
@@ -212,7 +211,9 @@ export default function BulkAttendancePage() {
                 >
                   <option value="">Select a site</option>
                   {options.data.sites.map((site) => (
-                    <option key={site.id} value={site.id}>{site.name}</option>
+                    <option key={site.id} value={site.id}>
+                      {site.name}
+                    </option>
                   ))}
                 </select>
               </FormField>
@@ -284,6 +285,54 @@ export default function BulkAttendancePage() {
                   ))}
                 </select>
               </FormField>
+              {options.data.activities.length > 0 && (
+                <>
+                  <FormField label="Default activity filter">
+                    <select
+                      className="input"
+                      value={activityFilterId}
+                      onChange={(event) => setActivityFilterId(event.target.value)}
+                    >
+                      <option value="">All activities</option>
+                      {options.data.activities.map((activity) => (
+                        <option key={activity.id} value={activity.id}>
+                          {activity.code} · {activity.name}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                  <FormField label="Batch activity override">
+                    <select
+                      className="input"
+                      value={overrideActivityId}
+                      onChange={(event) => setOverrideActivityId(event.target.value)}
+                    >
+                      <option value="">Use worker default</option>
+                      {options.data.activities.map((activity) => (
+                        <option key={activity.id} value={activity.id}>
+                          {activity.code} · {activity.name}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                </>
+              )}
+              {options.data.locations.length > 0 && (
+                <FormField label="Batch location override">
+                  <select
+                    className="input"
+                    value={overrideLocationId}
+                    onChange={(event) => setOverrideLocationId(event.target.value)}
+                  >
+                    <option value="">Use worker default</option>
+                    {options.data.locations.map((loc) => (
+                      <option key={loc.id} value={loc.id}>
+                        {loc.label}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              )}
             </>
           )}
         </div>
@@ -308,15 +357,15 @@ export default function BulkAttendancePage() {
                 onClick={() =>
                   setSelected((previous) => ({
                     ...previous,
-                    ...Object.fromEntries(
-                      visibleWorkers.map((worker) => [worker.worker_id, true]),
-                    ),
+                    ...Object.fromEntries(visibleWorkers.map((worker) => [worker.worker_id, true])),
                   }))
                 }
               >
                 Select visible
               </Button>
-              <Button type="button" onClick={() => setSelected({})}>Clear selection</Button>
+              <Button type="button" onClick={() => setSelected({})}>
+                Clear selection
+              </Button>
             </div>
           </div>
           <Card padded={false}>
@@ -349,14 +398,20 @@ export default function BulkAttendancePage() {
                         />
                       </td>
                       <td className="px-3 py-2">
-                        {worker.full_name}<br />
+                        {worker.full_name}
+                        <br />
                         <span className="text-foreground-muted">{worker.worker_code}</span>
                       </td>
                       <td className="px-3 py-2">{worker.contractor_name}</td>
                       <td className="px-3 py-2">
-                        {worker.trade_name}<br />
+                        {worker.trade_name}
+                        <br />
                         <span className="text-foreground-muted">
                           {worker.shift_name ?? 'Uses fallback shift'}
+                          {worker.default_activity_name ? ` · ${worker.default_activity_name}` : ''}
+                          {worker.default_location_label
+                            ? ` · ${worker.default_location_label}`
+                            : ''}
                         </span>
                       </td>
                       <td className="px-3 py-2">

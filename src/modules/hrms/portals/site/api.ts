@@ -55,22 +55,29 @@ export const loadSiteExceptions = (workDate: string) =>
     `/hrms/site/exceptions?${new URLSearchParams({ work_date: workDate })}`,
   )
 
+export type SiteWorkerOption = {
+  allocation_id: string
+  worker_id: string
+  worker_code: string
+  full_name: string
+  trade_id: string
+  trade_name: string
+  skill_level: string
+  contractor_id: string
+  contractor_name: string
+  work_order_id: string
+  work_order_no: string
+  shift_id: string | null
+  shift_name: string | null
+  default_activity_id: string | null
+  default_activity_name: string | null
+  default_location_id: string | null
+  default_location_label: string | null
+}
+
 export type SiteAttendanceOptions = {
   sites: { id: string; name: string }[]
-  workers: {
-    worker_id: string
-    worker_code: string
-    full_name: string
-    trade_id: string
-    trade_name: string
-    skill_level: string
-    contractor_id: string
-    contractor_name: string
-    work_order_id: string
-    work_order_no: string
-    shift_id: string | null
-    shift_name: string | null
-  }[]
+  workers: SiteWorkerOption[]
   shifts: {
     id: string
     name: string
@@ -293,11 +300,43 @@ export const loadSiteAttendanceOptions = (
   return authedFetch<SiteAttendanceOptions>(`/hrms/site/attendance-options?${query}`)
 }
 
+export type SiteLocationRecord = {
+  id: string
+  work_site_id: string
+  tower: string | null
+  floor: string | null
+  zone: string | null
+  label: string
+  created_at: string
+}
+
+export type SiteActivityRecord = {
+  id: string
+  project_id: string
+  code: string
+  name: string
+  wbs_ref: string | null
+  uom: string | null
+  parent_id: string | null
+  status: string
+  created_at: string
+}
+
+export const loadSiteLocations = (workSiteId: string) =>
+  authedFetch<SiteLocationRecord[]>(
+    `/hrms/site/locations?${new URLSearchParams({ work_site_id: workSiteId })}`,
+  )
+
 export const createSiteLocation = (body: SiteLocationCreate) =>
-  authedFetch<{ id: string }>('/hrms/site/locations', { method: 'POST', body })
+  authedFetch<SiteLocationRecord>('/hrms/site/locations', { method: 'POST', body })
+
+export const loadSiteActivities = (projectId: string) =>
+  authedFetch<SiteActivityRecord[]>(
+    `/hrms/site/activities?${new URLSearchParams({ project_id: projectId })}`,
+  )
 
 export const createSiteActivity = (body: SiteActivityCreate) =>
-  authedFetch<{ id: string }>('/hrms/site/activities', { method: 'POST', body })
+  authedFetch<SiteActivityRecord>('/hrms/site/activities', { method: 'POST', body })
 
 export const loadSiteAttendance = (workDate: string, projectId?: string, workSiteId?: string) => {
   const query = new URLSearchParams({ from: workDate, to: workDate, limit: '100' })
@@ -448,3 +487,181 @@ export type MonthlyMuster = {
 
 export const loadMonthlyMuster = (month: string) =>
   authedFetch<MonthlyMuster>(`/hrms/site/monthly-muster?${new URLSearchParams({ month })}`)
+
+export type ProgressCreate = {
+  project_id: string
+  work_site_id: string
+  location_id: string | null
+  activity_id: string
+  work_date: string
+  planned_qty: string
+  completed_qty: string
+  delay_reason: string | null
+  notes: string | null
+}
+
+export type ProgressRecord = {
+  id: string
+  project_id: string
+  project_name: string
+  work_site_id: string
+  work_site_name: string
+  location_id: string | null
+  location_label: string | null
+  activity_id: string
+  activity_code: string
+  activity_name: string
+  work_date: string
+  planned_qty: string
+  completed_qty: string
+  uom: string
+  labour_hours_snapshot: string
+  delay_reason: string | null
+  notes: string | null
+  photo_keys: string[]
+  recorded_by: string
+  created_at: string
+}
+
+export type ProductivityRow = {
+  project_id: string
+  project_name: string
+  activity_id: string
+  activity_code: string
+  activity_name: string
+  uom: string
+  planned_qty: string
+  completed_qty: string
+  worker_days: number
+  regular_hours: string
+  overtime_hours: string
+  total_hours: string
+  total_wage: string | null
+  hours_per_unit: string | null
+  cost_per_unit: string | null
+}
+
+export type HandoverCreate = {
+  project_id: string
+  work_site_id: string
+  shift_id: string
+  handover_date: string
+  active_activities_summary: string
+  manpower_summary: string | null
+  open_issues: string | null
+}
+
+export type HandoverRecord = {
+  id: string
+  project_id: string
+  project_name: string
+  work_site_id: string
+  work_site_name: string
+  shift_id: string
+  shift_name: string
+  handover_date: string
+  outgoing_account_id: string
+  outgoing_name: string
+  incoming_account_id: string | null
+  incoming_name: string | null
+  active_activities_summary: string
+  manpower_summary: string | null
+  open_issues: string | null
+  status: 'submitted' | 'acknowledged'
+  acknowledged_at: string | null
+  acknowledgement_note: string | null
+  created_at: string
+}
+
+export const updateAllocationDefaults = (
+  allocationId: string,
+  body: { default_activity_id?: string | null; default_location_id?: string | null },
+) =>
+  authedFetch<{
+    id: string
+    default_activity_id: string | null
+    default_location_id: string | null
+  }>(`/hrms/workforce/allocations/${allocationId}`, { method: 'PATCH', body })
+
+export const loadSiteProgress = (
+  params: {
+    project_id?: string
+    work_site_id?: string
+    activity_id?: string
+    from?: string
+    to?: string
+  } = {},
+) => {
+  const query = new URLSearchParams({ limit: '100' })
+  if (params.project_id) query.set('project_id', params.project_id)
+  if (params.work_site_id) query.set('work_site_id', params.work_site_id)
+  if (params.activity_id) query.set('activity_id', params.activity_id)
+  if (params.from) query.set('from', params.from)
+  if (params.to) query.set('to', params.to)
+  return authedFetch<{ items: ProgressRecord[]; total: number; limit: number; offset: number }>(
+    `/hrms/site/progress?${query}`,
+  )
+}
+
+export const createSiteProgress = (body: ProgressCreate) =>
+  authedFetch<ProgressRecord>('/hrms/site/progress', { method: 'POST', body })
+
+export const uploadProgressPhoto = (progressId: string, file: File) => {
+  const form = new FormData()
+  form.append('file', file)
+  return authedFetch<ProgressRecord>(`/hrms/site/progress/${progressId}/photos`, {
+    method: 'POST',
+    body: form,
+  })
+}
+
+export async function downloadProgressPhoto(progressId: string, key: string) {
+  const query = new URLSearchParams({ key })
+  const blob = await authedFetch<Blob>(`/hrms/site/progress/${progressId}/photos?${query}`, {
+    responseAs: 'blob',
+  })
+  const url = URL.createObjectURL(blob)
+  const link = window.document.createElement('a')
+  link.href = url
+  link.download = key.split('/').pop() || 'site-photo'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export const loadLabourProductivity = (
+  params: { project_id?: string; from?: string; to?: string } = {},
+) => {
+  const query = new URLSearchParams()
+  if (params.project_id) query.set('project_id', params.project_id)
+  if (params.from) query.set('from', params.from)
+  if (params.to) query.set('to', params.to)
+  const qsText = query.toString()
+  return authedFetch<ProductivityRow[]>(
+    qsText ? `/hrms/labour-productivity?${qsText}` : '/hrms/labour-productivity',
+  )
+}
+
+export const loadSiteHandovers = (
+  params: {
+    project_id?: string
+    work_site_id?: string
+    status?: 'submitted' | 'acknowledged'
+  } = {},
+) => {
+  const query = new URLSearchParams({ limit: '100' })
+  if (params.project_id) query.set('project_id', params.project_id)
+  if (params.work_site_id) query.set('work_site_id', params.work_site_id)
+  if (params.status) query.set('status', params.status)
+  return authedFetch<{ items: HandoverRecord[]; total: number; limit: number; offset: number }>(
+    `/hrms/site/handovers?${query}`,
+  )
+}
+
+export const createSiteHandover = (body: HandoverCreate) =>
+  authedFetch<HandoverRecord>('/hrms/site/handovers', { method: 'POST', body })
+
+export const acknowledgeSiteHandover = (handoverId: string, note: string | null) =>
+  authedFetch<HandoverRecord>(`/hrms/site/handovers/${handoverId}/acknowledge`, {
+    method: 'POST',
+    body: { note },
+  })
