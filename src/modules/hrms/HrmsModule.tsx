@@ -8,6 +8,7 @@ import BiometricsPage from './BiometricsPage'
 import ContractorsPage from './ContractorsPage'
 import DashboardPage from './DashboardPage'
 import DepartmentsPage from './DepartmentsPage'
+import EmployeeDetailPage from './EmployeeDetailPage'
 import EmployeesPage from './EmployeesPage'
 import { GatePassCheckPage } from './GatePassView'
 import HrmsHome from './HrmsHome'
@@ -68,6 +69,7 @@ export default function HrmsModule() {
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="overview" element={<HrmsHome />} />
         <Route path="employees" element={<EmployeesPage />} />
+        <Route path="employees/:employeeId" element={<EmployeeDetailPage />} />
         <Route path="departments" element={<DepartmentsPage />} />
         <Route path="recruitment" element={<RecruitmentPage />} />
         <Route path="attendance" element={<AttendancePage />} />

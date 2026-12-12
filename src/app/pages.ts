@@ -47,6 +47,7 @@ export const HrmsModule = page(() => import('@modules/hrms'), 'HrmsModule')
 export const LinkRedirectPage = page(() => import('@modules/links'), 'LinkRedirectPage')
 export const UnsubscribePage = page(() => import('@modules/unsubscribe'), 'UnsubscribePage')
 export const CaptureFormPage = page(() => import('@modules/capture'), 'CaptureFormPage')
+export const PublicApplyPage = page(() => import('@modules/hrms/PublicApplyPage'), 'default')
 
 const ALL: readonly Page[] = [
   AdminModule,
@@ -74,6 +75,7 @@ const ALL: readonly Page[] = [
   LinkRedirectPage,
   UnsubscribePage,
   CaptureFormPage,
+  PublicApplyPage,
 ]
 
 /** Fetch every page's code now. The tests use it so pages render at once, as before splitting. */

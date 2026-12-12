@@ -29,6 +29,7 @@ import {
   OwnersModule,
   PartnersModule,
   ProfilePage,
+  PublicApplyPage,
   RequestAccessPage,
   ResetPasswordPage,
   SalesModule,
@@ -159,6 +160,8 @@ export default function App() {
         <Route path="/l/:token" element={<LinkRedirectPage />} />
         {/* Public QR / web lead capture form for any marketing source. */}
         <Route path="/capture/:token" element={<CaptureFormPage />} />
+        {/* Public job application form for an open HRMS position. */}
+        <Route path="/apply/:token" element={<PublicApplyPage />} />
         <Route
           path="/admin/*"
           element={

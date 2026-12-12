@@ -3,7 +3,9 @@
  * come: names are the API's (snake_case), counts and statuses are the server's, and hours arrive
  * as text so nothing is rounded on the wire. The screen never works out a total itself.
  */
+import { API_URL } from '@shared/api/client'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { getAccessToken } from '@shared/auth/session'
 
 type Params = Record<string, string | number | boolean | undefined | null>
 
@@ -28,6 +30,24 @@ export type WorkerKind = 'office' | 'site' | 'both'
 export type ProjectRef = { id: string; name: string }
 export type EmployeeStatus = 'active' | 'on_notice' | 'exited'
 export type PositionStatus = 'open' | 'on_hold' | 'closed'
+export type JobBoard = 'indeed' | 'naukri' | 'linkedin' | 'other'
+export type QuestionType = 'text' | 'textarea' | 'file'
+export type ApplicationQuestion = {
+  id: string
+  label: string
+  type: QuestionType
+  required: boolean
+}
+export type AttachmentRef = {
+  question_id: string
+  filename: string
+}
+export const JOB_BOARD_LABEL: Record<JobBoard, string> = {
+  indeed: 'Indeed',
+  naukri: 'Naukri',
+  linkedin: 'LinkedIn',
+  other: 'Other',
+}
 export type CandidateStage = 'applied' | 'screening' | 'interview' | 'offer' | 'hired' | 'rejected'
 export type AttendanceStatus = 'working' | 'present' | 'absent'
 export type AttendanceSource = 'qr_gps' | 'biometric' | 'manual'
@@ -123,6 +143,33 @@ export type EmployeeDetail = EmployeeRow & {
   emergency_contact_name: string | null
   emergency_contact_phone: string | null
   notes: string | null
+  date_of_birth?: string | null
+  gender?: string | null
+  blood_group?: string | null
+  personal_email?: string | null
+  alternate_phone?: string | null
+  permanent_address?: string | null
+  probation_end_date?: string | null
+  grade?: string | null
+  statutory_uan?: string | null
+  pf_no?: string | null
+  esic_no?: string | null
+  bank_name?: string | null
+  bank_ifsc?: string | null
+  pan_last4?: string | null
+  bank_account_last4?: string | null
+  created_at: string
+}
+export type EmployeeHistoryItem = {
+  id: string
+  employee_id: string
+  event_type: string
+  field_name: string
+  previous_value: string | null
+  new_value: string | null
+  effective_date: string | null
+  changed_by: string | null
+  changed_by_name: string | null
   created_at: string
 }
 export type EmployeePage = {
@@ -154,6 +201,21 @@ export type EmployeeInput = {
   emergency_contact_name?: string | null
   emergency_contact_phone?: string | null
   notes?: string | null
+  date_of_birth?: string | null
+  gender?: string | null
+  blood_group?: string | null
+  personal_email?: string | null
+  alternate_phone?: string | null
+  permanent_address?: string | null
+  probation_end_date?: string | null
+  grade?: string | null
+  statutory_uan?: string | null
+  pf_no?: string | null
+  esic_no?: string | null
+  bank_name?: string | null
+  bank_ifsc?: string | null
+  pan?: string | null
+  bank_account?: string | null
   /** An HRMS role: send a sign-in invitation that opens HRMS only, with this role. */
   invite_module_role_id?: string | null
 }
@@ -169,6 +231,13 @@ export type HrmsRole = { id: string; name: string; is_default?: boolean }
 export const loadEmployees = (f: EmployeeFilter, limit: number, offset: number) =>
   get<EmployeePage>('/employees', { ...f, limit, offset })
 export const loadEmployee = (id: string) => get<EmployeeDetail>(`/employees/${id}`)
+export const loadEmployeeHistory = (id: string) =>
+  get<EmployeeHistoryItem[]>(`/employees/${id}/history`)
+export const revealEmployeeSensitive = (
+  id: string,
+  field: 'pan' | 'bank_account',
+  reason: string,
+) => send<{ field: string; value: string }>('POST', `/employees/${id}/reveal`, { field, reason })
 export const createEmployee = (body: EmployeeInput) =>
   send<EmployeeDetail>('POST', '/employees', body)
 export const updateEmployee = (id: string, body: EmployeeInput) =>
@@ -203,6 +272,10 @@ export type Position = {
   status: PositionStatus
   opened_on: string
   closed_on: string | null
+  share_token?: string
+  job_boards?: string[]
+  board_statuses?: Record<string, string>
+  application_questions?: ApplicationQuestion[]
   hired: number
   in_pipeline: number
   candidates: number
@@ -215,6 +288,32 @@ export type PositionInput = {
   project_ids?: string[]
   description?: string | null
   status?: PositionStatus
+  job_boards?: JobBoard[]
+  application_questions?: ApplicationQuestion[]
+}
+export type PublicPosition = {
+  id: string
+  title: string
+  department_name: string
+  organization_name: string
+  employment_type: EmploymentType
+  openings: number
+  projects: ProjectRef[]
+  description: string | null
+  opened_on: string
+  status: PositionStatus
+  application_questions?: ApplicationQuestion[]
+}
+export type PublicApplyInput = {
+  full_name: string
+  email: string
+  phone: string
+  notes?: string | null
+}
+export type PublicApplyResult = {
+  candidate_id: string
+  position_title: string
+  message: string
 }
 export type Candidate = {
   id: string
@@ -227,6 +326,9 @@ export type Candidate = {
   source: string | null
   stage: CandidateStage
   notes: string | null
+  answers?: Record<string, string>
+  resume_filename?: string | null
+  attachment_files?: AttachmentRef[]
   rejected_reason: string | null
   employee_id: string | null
   stage_changed_at: string
@@ -253,6 +355,56 @@ export const loadPositions = (status: PositionStatus | '' = '') =>
 export const createPosition = (body: PositionInput) => send<Position>('POST', '/positions', body)
 export const updatePosition = (id: string, body: PositionInput) =>
   send<Position>('PATCH', `/positions/${id}`, body)
+export const publishPosition = (id: string, boards: JobBoard[]) =>
+  send<Position>('POST', `/positions/${id}/publish`, { boards })
+export async function loadPublicPosition(token: string): Promise<PublicPosition> {
+  const res = await fetch(`${API_URL}/api/v1/hrms/public/positions/${encodeURIComponent(token)}`)
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as {
+      detail?: string
+      error?: { message?: string }
+    } | null
+    throw new Error(body?.error?.message ?? body?.detail ?? 'Position not found or no longer open.')
+  }
+  return (await res.json()) as PublicPosition
+}
+export async function applyPublicPosition(
+  token: string,
+  body: FormData,
+): Promise<PublicApplyResult> {
+  const res = await fetch(
+    `${API_URL}/api/v1/hrms/public/positions/${encodeURIComponent(token)}/apply`,
+    {
+      method: 'POST',
+      body,
+    },
+  )
+  if (!res.ok) {
+    const errBody = (await res.json().catch(() => null)) as {
+      detail?: string
+      error?: { message?: string }
+    } | null
+    throw new Error(
+      errBody?.error?.message ?? errBody?.detail ?? 'Could not submit application.',
+    )
+  }
+  return (await res.json()) as PublicApplyResult
+}
+export async function downloadCandidateFile(path: string, filename: string): Promise<void> {
+  const token = getAccessToken()
+  const res = await fetch(`${API_URL}/api/v1/hrms${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    credentials: 'include',
+  })
+  if (!res.ok) throw new Error('Could not download file.')
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
 export const loadCandidates = (positionId: string, stage: CandidateStage | '', q: string) =>
   get<CandidatePage>('/candidates', { position_id: positionId, stage, q, limit: 100 })
 export const createCandidate = (body: CandidateInput) =>

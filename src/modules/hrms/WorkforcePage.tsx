@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { HardHat, Plus } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -42,6 +43,8 @@ import {
   type Mobile,
 } from './mobile'
 import ReplacementQueue from './ReplacementQueue'
+import ManpowerPlanView from './ManpowerPlanView'
+import { RequisitionQueue, TransferQueue } from './ManpowerQueues'
 import {
   activateWorkOrder,
   addRate,
@@ -72,7 +75,25 @@ import {
   type WorkOrder,
 } from './workforceApi'
 
-type Tab = 'workers' | 'orders' | 'allocations' | 'replacements' | 'clearance'
+type Tab =
+  | 'workers'
+  | 'orders'
+  | 'allocations'
+  | 'replacements'
+  | 'clearance'
+  | 'plan'
+  | 'requisitions'
+  | 'transfers'
+const TABS: readonly Tab[] = [
+  'workers',
+  'orders',
+  'allocations',
+  'replacements',
+  'clearance',
+  'plan',
+  'requisitions',
+  'transfers',
+]
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
 const CUSTOM_TRADE = '__custom_trade__'
@@ -140,9 +161,21 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   const canClear = useCan('hrms:clearance_manage')
   const canRates = useCan('hrms:wage_manage')
   const canSeeRates = useCan('hrms:wage_rate_view')
+  const canPlan = useCan('hrms:manpower_plan')
   const toast = useToast()
   const [rev, bump] = useRevision()
-  const [tab, setTab] = useState<Tab>('workers')
+  const [searchParams] = useSearchParams()
+  // HR notifications link to ?tab=requisitions or ?tab=transfers; open that tab if it is shown.
+  const [tab, setTab] = useState<Tab>(() => {
+    const asked = searchParams.get('tab') as Tab | null
+    if (!asked || !TABS.includes(asked)) return 'workers'
+    if (asked === 'replacements') return canVerify || canAllocate ? asked : 'workers'
+    if (asked === 'clearance') return canVerify || canClear ? asked : 'workers'
+    if (asked === 'plan' || asked === 'requisitions' || asked === 'transfers') {
+      return canPlan ? asked : 'workers'
+    }
+    return asked
+  })
   const [busy, setBusy] = useState(false)
 
   const workers = useAsync(`hrms:wf:workers:${rev}`, () => listWorkers())
@@ -621,6 +654,13 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
           { id: 'allocations', label: 'Allocations', count: allocations.data?.total ?? 0 },
           ...(canVerify || canAllocate ? [{ id: 'replacements', label: 'Replacements' }] : []),
           ...(canVerify || canClear ? [{ id: 'clearance', label: 'Clearance & gate passes' }] : []),
+          ...(canPlan
+            ? [
+                { id: 'plan', label: 'Manpower plan' },
+                { id: 'requisitions', label: 'Requisitions' },
+                { id: 'transfers', label: 'Transfers' },
+              ]
+            : []),
         ]}
         active={tab}
         onChange={(id) => setTab(id as Tab)}
@@ -711,6 +751,12 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
           canManage={canClear}
           projects={projects.map((p) => ({ value: p.id, label: p.name }))}
         />
+      ) : tab === 'plan' ? (
+        <ManpowerPlanView />
+      ) : tab === 'requisitions' ? (
+        <RequisitionQueue canDecide={canPlan} />
+      ) : tab === 'transfers' ? (
+        <TransferQueue canDecide={canPlan} onDecided={bump} />
       ) : allocationRows.length === 0 ? (
         <EmptyState
           icon={<HardHat size={28} />}

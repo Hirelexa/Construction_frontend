@@ -30,6 +30,11 @@ export type SiteHomeSummary = {
   musters_returned: number
   replacements_open: number
   invoices_to_verify: number
+  planned_manpower?: number
+  deployed_manpower?: number
+  manpower_shortage?: number
+  active_contractors?: number
+  open_safety_issues?: number
 }
 
 export type SiteException = {

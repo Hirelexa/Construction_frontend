@@ -125,6 +125,22 @@ function EmployeeForm({
   const [contactName, setContactName] = useState(employee?.emergency_contact_name ?? '')
   const [contactPhone, setContactPhone] = useState(employee?.emergency_contact_phone ?? '')
   const [notes, setNotes] = useState(employee?.notes ?? '')
+  const [showExtended, setShowExtended] = useState(false)
+  const [dateOfBirth, setDateOfBirth] = useState(employee?.date_of_birth ?? '')
+  const [gender, setGender] = useState(employee?.gender ?? '')
+  const [bloodGroup, setBloodGroup] = useState(employee?.blood_group ?? '')
+  const [personalEmail, setPersonalEmail] = useState(employee?.personal_email ?? '')
+  const [alternatePhone, setAlternatePhone] = useState(employee?.alternate_phone ?? '')
+  const [permanentAddress, setPermanentAddress] = useState(employee?.permanent_address ?? '')
+  const [probationEndDate, setProbationEndDate] = useState(employee?.probation_end_date ?? '')
+  const [grade, setGrade] = useState(employee?.grade ?? '')
+  const [statutoryUan, setStatutoryUan] = useState(employee?.statutory_uan ?? '')
+  const [pfNo, setPfNo] = useState(employee?.pf_no ?? '')
+  const [esicNo, setEsicNo] = useState(employee?.esic_no ?? '')
+  const [bankName, setBankName] = useState(employee?.bank_name ?? '')
+  const [bankIfsc, setBankIfsc] = useState(employee?.bank_ifsc ?? '')
+  const [pan, setPan] = useState('')
+  const [bankAccount, setBankAccount] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
   const [exiting, setExiting] = useState(false)
@@ -212,6 +228,21 @@ function EmployeeForm({
     emergency_contact_name: blank(contactName),
     emergency_contact_phone: blank(contactPhone),
     notes: blank(notes),
+    date_of_birth: blank(dateOfBirth),
+    gender: blank(gender),
+    blood_group: blank(bloodGroup),
+    personal_email: blank(personalEmail),
+    alternate_phone: blank(alternatePhone),
+    permanent_address: blank(permanentAddress),
+    probation_end_date: blank(probationEndDate),
+    grade: blank(grade),
+    statutory_uan: blank(statutoryUan),
+    pf_no: blank(pfNo),
+    esic_no: blank(esicNo),
+    bank_name: blank(bankName),
+    bank_ifsc: blank(bankIfsc),
+    ...(pan.trim() ? { pan: pan.trim() } : {}),
+    ...(bankAccount.trim() ? { bank_account: bankAccount.trim() } : {}),
     ...(inviteActive && resolvedInviteRoleId
       ? { invite_module_role_id: resolvedInviteRoleId }
       : {}),
@@ -534,6 +565,161 @@ function EmployeeForm({
               onChange={(e) => setContactPhone(e.target.value)}
             />
           </FormField>
+        </div>
+        <div className="rounded-control border border-line bg-canvas p-3">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between text-left text-caption font-medium text-foreground-ink"
+            onClick={() => setShowExtended((v) => !v)}
+          >
+            <span>Personal, statutory &amp; bank details (optional)</span>
+            <span className="text-foreground-muted">{showExtended ? 'Hide' : 'Show'}</span>
+          </button>
+          {showExtended && (
+            <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <FormField label="Date of birth">
+                  <Input
+                    type="date"
+                    value={dateOfBirth}
+                    disabled={readOnly}
+                    onChange={(e) => setDateOfBirth(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Gender">
+                  <IdSelect
+                    label="Gender"
+                    value={gender}
+                    onChange={setGender}
+                    options={[
+                      { id: 'Male', label: 'Male' },
+                      { id: 'Female', label: 'Female' },
+                      { id: 'Other', label: 'Other' },
+                    ]}
+                    empty="Not specified"
+                    disabled={readOnly}
+                  />
+                </FormField>
+                <FormField label="Blood group">
+                  <Input
+                    placeholder="e.g. O+"
+                    value={bloodGroup}
+                    maxLength={10}
+                    disabled={readOnly}
+                    onChange={(e) => setBloodGroup(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Personal email">
+                  <Input
+                    type="email"
+                    value={personalEmail}
+                    maxLength={254}
+                    disabled={readOnly}
+                    onChange={(e) => setPersonalEmail(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Alternate phone">
+                  <Input
+                    value={alternatePhone}
+                    maxLength={30}
+                    disabled={readOnly}
+                    onChange={(e) => setAlternatePhone(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Grade / Band">
+                  <Input
+                    placeholder="e.g. L3"
+                    value={grade}
+                    maxLength={80}
+                    disabled={readOnly}
+                    onChange={(e) => setGrade(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Probation end date">
+                  <Input
+                    type="date"
+                    value={probationEndDate}
+                    disabled={readOnly}
+                    onChange={(e) => setProbationEndDate(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="UAN">
+                  <Input
+                    value={statutoryUan}
+                    maxLength={40}
+                    disabled={readOnly}
+                    onChange={(e) => setStatutoryUan(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="PF number">
+                  <Input
+                    value={pfNo}
+                    maxLength={40}
+                    disabled={readOnly}
+                    onChange={(e) => setPfNo(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="ESIC number">
+                  <Input
+                    value={esicNo}
+                    maxLength={40}
+                    disabled={readOnly}
+                    onChange={(e) => setEsicNo(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Bank name">
+                  <Input
+                    value={bankName}
+                    maxLength={120}
+                    disabled={readOnly}
+                    onChange={(e) => setBankName(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Bank IFSC">
+                  <Input
+                    value={bankIfsc}
+                    maxLength={20}
+                    disabled={readOnly}
+                    onChange={(e) => setBankIfsc(e.target.value)}
+                  />
+                </FormField>
+                <FormField label={employee?.pan_last4 ? `PAN (••••${employee.pan_last4})` : 'PAN'}>
+                  <Input
+                    placeholder={employee?.pan_last4 ? 'Enter new PAN to replace' : 'ABCDE1234F'}
+                    value={pan}
+                    maxLength={20}
+                    disabled={readOnly}
+                    onChange={(e) => setPan(e.target.value)}
+                  />
+                </FormField>
+                <FormField
+                  label={
+                    employee?.bank_account_last4
+                      ? `Bank account (••••${employee.bank_account_last4})`
+                      : 'Bank account'
+                  }
+                >
+                  <Input
+                    placeholder={
+                      employee?.bank_account_last4 ? 'Enter new account to replace' : 'Account number'
+                    }
+                    value={bankAccount}
+                    maxLength={40}
+                    disabled={readOnly}
+                    onChange={(e) => setBankAccount(e.target.value)}
+                  />
+                </FormField>
+              </div>
+              <FormField label="Permanent address">
+                <Textarea
+                  value={permanentAddress}
+                  maxLength={2000}
+                  disabled={readOnly}
+                  onChange={(e) => setPermanentAddress(e.target.value)}
+                />
+              </FormField>
+            </div>
+          )}
         </div>
         <FormField label="Notes">
           <Textarea
