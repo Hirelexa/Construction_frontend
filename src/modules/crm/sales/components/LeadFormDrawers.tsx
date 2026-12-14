@@ -16,6 +16,13 @@ import {
 } from '@shared/components'
 import { inrShort, parseRupees } from '@shared/utils/format'
 import {
+  FIELD_MAX,
+  emailError,
+  optionalTextError,
+  phoneError,
+  requiredTextError,
+} from '@shared/utils/validators'
+import {
   MAX_CITY,
   PROPERTY_TYPES,
   PURCHASE_TIMELINES,
@@ -99,12 +106,33 @@ function AddLeadForm({
   const sources = useSourceOptions()
   // A source with no sub-sources is chosen on its own.
   const subs = sources.subSources[f.source] ?? []
-  const err = (k: 'firstName' | 'mobile' | 'source' | 'subSource') =>
-    touched && !f[k] && (k !== 'subSource' || subs.length > 0) ? 'Required' : undefined
+  const firstNameErr = requiredTextError(f.firstName, touched, FIELD_MAX.name, 'First name')
+  const lastNameErr = optionalTextError(f.lastName, FIELD_MAX.name, 'Last name')
+  const mobileErr = phoneError(f.mobile, { required: true, tried: touched })
+  const emailErr = emailError(f.email)
+  const campaignErr = optionalTextError(f.campaign, FIELD_MAX.campaign, 'Campaign')
+  const cityErr = optionalTextError(f.city, MAX_CITY, 'City')
+  const descErr = optionalTextError(f.description, FIELD_MAX.notes, 'Description')
+  const err = (k: 'firstName' | 'mobile' | 'source' | 'subSource') => {
+    if (k === 'firstName') return firstNameErr
+    if (k === 'mobile') return mobileErr
+    return touched && !f[k] && (k !== 'subSource' || subs.length > 0) ? 'Required' : undefined
+  }
   const budget = parseRupees(f.budget)
   const budgetBad = Number.isNaN(budget)
   const valid =
-    f.firstName && f.mobile && f.source && (f.subSource || subs.length === 0) && !budgetBad
+    !firstNameErr &&
+    !lastNameErr &&
+    !mobileErr &&
+    !emailErr &&
+    !campaignErr &&
+    !cityErr &&
+    !descErr &&
+    f.firstName.trim() !== '' &&
+    f.mobile.trim() !== '' &&
+    f.source &&
+    (f.subSource || subs.length === 0) &&
+    !budgetBad
 
   return (
     <Drawer
@@ -163,20 +191,34 @@ function AddLeadForm({
     >
       <div className="flex flex-col gap-3">
         <FormField label="First name" required error={err('firstName')}>
-          <Input value={f.firstName} onChange={(e) => set('firstName', e.target.value)} />
+          <Input
+            maxLength={FIELD_MAX.name}
+            value={f.firstName}
+            onChange={(e) => set('firstName', e.target.value)}
+          />
         </FormField>
-        <FormField label="Last name">
-          <Input value={f.lastName} onChange={(e) => set('lastName', e.target.value)} />
+        <FormField label="Last name" error={lastNameErr}>
+          <Input
+            maxLength={FIELD_MAX.name}
+            value={f.lastName}
+            onChange={(e) => set('lastName', e.target.value)}
+          />
         </FormField>
         <FormField label="Mobile" required error={err('mobile')}>
           <Input
             inputMode="numeric"
+            maxLength={FIELD_MAX.phone}
             value={f.mobile}
             onChange={(e) => set('mobile', e.target.value)}
           />
         </FormField>
-        <FormField label="Email">
-          <Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} />
+        <FormField label="Email" error={emailErr}>
+          <Input
+            type="email"
+            maxLength={FIELD_MAX.email}
+            value={f.email}
+            onChange={(e) => set('email', e.target.value)}
+          />
         </FormField>
         <FormField label="Source" required error={err('source')}>
           {defaultSource ? (
@@ -216,8 +258,12 @@ function AddLeadForm({
           ) : (
             <PartnerSelect value={partner?.id ?? ''} onChange={setPartner} />
           ))}
-        <FormField label="Campaign">
-          <Input value={f.campaign} onChange={(e) => set('campaign', e.target.value)} />
+        <FormField label="Campaign" error={campaignErr}>
+          <Input
+            maxLength={FIELD_MAX.campaign}
+            value={f.campaign}
+            onChange={(e) => set('campaign', e.target.value)}
+          />
         </FormField>
         <FormField
           label="Budget"
@@ -262,10 +308,10 @@ function AddLeadForm({
             onChange={(e) => set('timeline', e.target.value)}
           />
         </FormField>
-        <FormField label="City they live in">
+        <FormField label="City they live in" error={cityErr}>
           <Input
-            value={f.city}
             maxLength={MAX_CITY}
+            value={f.city}
             placeholder="Pune"
             onChange={(e) => set('city', e.target.value)}
           />
@@ -283,8 +329,12 @@ function AddLeadForm({
             onChange={(e) => set('owner', e.target.value)}
           />
         </FormField>
-        <FormField label="Description">
-          <Textarea value={f.description} onChange={(e) => set('description', e.target.value)} />
+        <FormField label="Description" error={descErr}>
+          <Textarea
+            maxLength={FIELD_MAX.notes}
+            value={f.description}
+            onChange={(e) => set('description', e.target.value)}
+          />
         </FormField>
       </div>
     </Drawer>

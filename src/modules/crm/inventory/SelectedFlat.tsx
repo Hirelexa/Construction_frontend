@@ -16,6 +16,7 @@ import { useCan } from '@shared/auth/useCan'
 import { UNIT_STATUS_LABEL } from '@shared/data/selectors'
 import type { UnitStatus } from '@shared/data/types'
 import { fmtDayTime, inr, toLocalMinute, towerLabel } from '@shared/utils/format'
+import { nonNegativeNumberError, optionalTextError } from '@shared/utils/validators'
 import { cn } from '@shared/utils/cn'
 import {
   cancelBookingOfUnit,
@@ -396,7 +397,14 @@ export default function SelectedFlat({
             </Button>
             <Button
               variant="primary"
-              disabled={busy || (Number(addAmount || 0) > 0 && !addReason.trim())}
+              disabled={
+                busy ||
+                Boolean(
+                  (addAmount.trim() && nonNegativeNumberError(addAmount)) ||
+                    optionalTextError(addReason, 120, 'Reason') ||
+                    (Number(addAmount || 0) > 0 && !addReason.trim()),
+                )
+              }
               onClick={() => {
                 if (!detail?.version) return
                 const amt = Number(addAmount || 0)
@@ -427,7 +435,16 @@ export default function SelectedFlat({
         }
       >
         <div className="flex flex-col gap-3">
-          <FormField label="Reason / description" required={Number(addAmount || 0) > 0}>
+          <FormField
+            label="Reason / description"
+            required={Number(addAmount || 0) > 0}
+            error={
+              optionalTextError(addReason, 120, 'Reason') ??
+              (Number(addAmount || 0) > 0 && !addReason.trim()
+                ? 'Reason is required when adding an amount'
+                : undefined)
+            }
+          >
             <Input
               placeholder="e.g. Interior upgrade, Modular kitchen"
               maxLength={120}
@@ -435,7 +452,10 @@ export default function SelectedFlat({
               onChange={(e) => setAddReason(e.target.value)}
             />
           </FormField>
-          <FormField label="Additional amount (₹)">
+          <FormField
+            label="Additional amount (₹)"
+            error={addAmount.trim() ? nonNegativeNumberError(addAmount) : undefined}
+          >
             <Input
               type="number"
               min={0}

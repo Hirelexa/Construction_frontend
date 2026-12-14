@@ -5,6 +5,7 @@ import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { addDays, fmtDay, inr } from '@shared/utils/format'
+import { FIELD_MAX, optionalTextError, positiveAmountError } from '@shared/utils/validators'
 import {
   applyPlan,
   completeMilestone,
@@ -100,13 +101,17 @@ function RecordForm({
 
   const dated = mode === 'cheque' || mode === 'demand_draft'
   const problem =
-    chosen && isAmount(amount) && Number(amount) > chosen.balance
+    (amount.trim() ? positiveAmountError(amount) : undefined) ??
+    (chosen && isAmount(amount) && Number(amount) > chosen.balance
       ? 'More than the balance due on this invoice'
-      : undefined
+      : undefined)
+  const referenceErr =
+    mode !== 'cash' ? optionalTextError(reference, FIELD_MAX.reference, 'Reference') : undefined
   const valid =
     Boolean(bookingId) &&
     isAmount(amount) &&
     !problem &&
+    !referenceErr &&
     (mode === 'cash' || reference.trim() !== '') &&
     (!dated || instrumentDate !== '')
 
@@ -285,8 +290,9 @@ function RecordForm({
           </FormField>
         </div>
         {mode !== 'cash' && (
-          <FormField label="Reference" required>
+          <FormField label="Reference" required error={referenceErr}>
             <Input
+              maxLength={FIELD_MAX.reference}
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               placeholder="UTR, cheque number or transaction id"

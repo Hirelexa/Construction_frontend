@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, FormField, Input, Modal, Select, Textarea, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
+import { FIELD_MAX, optionalTextError } from '@shared/utils/validators'
 import { BUDGETS, CONFIGURATIONS, CURRENT_USER_ID, STAGES } from '../constants'
 import { isServerId } from '../leadsApi'
 import { isLive, liveProjectId, reloadLive } from '../liveLeads'
@@ -31,6 +32,8 @@ function Form({ leadId, onClose, onConverted }: Props & { leadId: string }) {
   const [location, setLocation] = useState('')
   const [remarks, setRemarks] = useState('')
   const [busy, setBusy] = useState(false)
+  const locationErr = optionalTextError(location, FIELD_MAX.city, 'Preferred Location')
+  const remarksErr = optionalTextError(remarks, FIELD_MAX.notes, 'Remarks')
 
   return (
     <Modal
@@ -44,7 +47,7 @@ function Form({ leadId, onClose, onConverted }: Props & { leadId: string }) {
           </Button>
           <Button
             variant="primary"
-            disabled={busy}
+            disabled={busy || Boolean(locationErr || remarksErr)}
             onClick={async () => {
               const ownerId = db.users.find((u) => u.name === owner)?.id
               const projectId = liveProjectId()
@@ -103,13 +106,21 @@ function Form({ leadId, onClose, onConverted }: Props & { leadId: string }) {
           />
         </FormField>
         <div className="sm:col-span-2">
-          <FormField label="Preferred Location">
-            <Input value={location} onChange={(e) => setLocation(e.target.value)} />
+          <FormField label="Preferred Location" error={locationErr}>
+            <Input
+              maxLength={FIELD_MAX.city}
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+            />
           </FormField>
         </div>
         <div className="sm:col-span-2">
-          <FormField label="Remarks">
-            <Textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+          <FormField label="Remarks" error={remarksErr}>
+            <Textarea
+              maxLength={FIELD_MAX.notes}
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+            />
           </FormField>
         </div>
       </div>

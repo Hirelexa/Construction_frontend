@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { Button, Checkbox, Drawer, FormField, Input, Select, useToast } from '@shared/components'
 import { parseRupees } from '@shared/utils/format'
+import {
+  FIELD_MAX,
+  emailError,
+  optionalTextError,
+  phoneError,
+  requiredTextError,
+} from '@shared/utils/validators'
 import { statusLabel, statusValue } from '@shared/utils/leadStatus'
 import { MAX_CITY } from '@shared/utils/leadPreferences'
 import { CURRENT_USER_ID, LEAD_STATUSES, QUALIFICATIONS } from '../constants'
@@ -51,8 +58,22 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
   const set = (k: keyof typeof f, v: string) => setF({ ...f, [k]: v })
   const budget = parseRupees(f.budget)
   const budgetBad = Number.isNaN(budget)
-  const need = (k: 'firstName' | 'mobile') => (touched && !f[k].trim() ? 'Required' : undefined)
-  const valid = f.firstName.trim() && f.mobile.trim() && !budgetBad
+  const firstNameErr = requiredTextError(f.firstName, touched, FIELD_MAX.name, 'First name')
+  const lastNameErr = optionalTextError(f.lastName, FIELD_MAX.name, 'Last name')
+  const mobileErr = phoneError(f.mobile, { required: true, tried: touched })
+  const emailErr = emailError(f.email)
+  const campaignErr = optionalTextError(f.campaign, FIELD_MAX.campaign, 'Campaign')
+  const cityErr = optionalTextError(f.city, MAX_CITY, 'City')
+  const valid =
+    !firstNameErr &&
+    !lastNameErr &&
+    !mobileErr &&
+    !emailErr &&
+    !campaignErr &&
+    !cityErr &&
+    f.firstName.trim() !== '' &&
+    f.mobile.trim() !== '' &&
+    !budgetBad
   const ownerId = db.users.find((u) => u.name === f.owner)?.id
 
   function save() {
@@ -94,21 +115,35 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
       }
     >
       <div className="flex flex-col gap-3">
-        <FormField label="First name" required error={need('firstName')}>
-          <Input value={f.firstName} onChange={(e) => set('firstName', e.target.value)} />
+        <FormField label="First name" required error={firstNameErr}>
+          <Input
+            maxLength={FIELD_MAX.name}
+            value={f.firstName}
+            onChange={(e) => set('firstName', e.target.value)}
+          />
         </FormField>
-        <FormField label="Last name">
-          <Input value={f.lastName} onChange={(e) => set('lastName', e.target.value)} />
+        <FormField label="Last name" error={lastNameErr}>
+          <Input
+            maxLength={FIELD_MAX.name}
+            value={f.lastName}
+            onChange={(e) => set('lastName', e.target.value)}
+          />
         </FormField>
-        <FormField label="Mobile" required error={need('mobile')}>
+        <FormField label="Mobile" required error={mobileErr}>
           <Input
             inputMode="numeric"
+            maxLength={FIELD_MAX.phone}
             value={f.mobile}
             onChange={(e) => set('mobile', e.target.value)}
           />
         </FormField>
-        <FormField label="Email">
-          <Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} />
+        <FormField label="Email" error={emailErr}>
+          <Input
+            type="email"
+            maxLength={FIELD_MAX.email}
+            value={f.email}
+            onChange={(e) => set('email', e.target.value)}
+          />
         </FormField>
         <FormField label="Status">
           <Select
@@ -139,8 +174,12 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
             onChange={setPartner}
           />
         )}
-        <FormField label="Campaign">
-          <Input value={f.campaign} onChange={(e) => set('campaign', e.target.value)} />
+        <FormField label="Campaign" error={campaignErr}>
+          <Input
+            maxLength={FIELD_MAX.campaign}
+            value={f.campaign}
+            onChange={(e) => set('campaign', e.target.value)}
+          />
         </FormField>
         <FormField
           label="Budget"
@@ -154,10 +193,10 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
             onChange={(e) => set('budget', e.target.value)}
           />
         </FormField>
-        <FormField label="City they live in">
+        <FormField label="City they live in" error={cityErr}>
           <Input
-            value={f.city}
             maxLength={MAX_CITY}
+            value={f.city}
             onChange={(e) => set('city', e.target.value)}
           />
         </FormField>
