@@ -16,6 +16,7 @@ import EditLeadDrawer from '../components/EditLeadDrawer'
 import { initiateBooking } from '../services/bookingService'
 import { useDb } from '../store'
 import ActivitiesTab, { type CreateKind } from './ActivitiesTab'
+import AvailableFlatsTab from './AvailableFlatsTab'
 import DetailPanel, { type QuickAction } from './DetailPanel'
 import {
   AiPanel,
@@ -55,6 +56,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
   const toast = useToast()
   const [search, setSearch] = useSearchParams()
   const [overlay, setOverlay] = useState<Overlay>(null)
+  const [bookingUnit, setBookingUnit] = useState<{ id: string; number: string } | undefined>()
   const [aiCallConsent, setAiCallConsent] = useState(false)
   const [aiCallLoading, setAiCallLoading] = useState(false)
   const [aiCallRefreshKey, setAiCallRefreshKey] = useState(0)
@@ -92,6 +94,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
     { id: 'insights', label: 'Insights' },
     { id: 'reengaged', label: 'Re-engaged', count: c.reengaged },
     { id: 'costsheet', label: 'Cost Sheet', count: c.costsheet },
+    { id: 'flats', label: 'Available Flats' },
     { id: 'sitevisits', label: 'Site Visits', count: c.sitevisits },
     { id: 'tasks', label: 'Tasks', count: c.tasks },
     { id: 'notes', label: 'Notes', count: c.notes },
@@ -102,6 +105,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
   ]
   const close = () => {
     setOverlay(null)
+    setBookingUnit(undefined)
     setAiCallConsent(false)
   }
   const create = (k: CreateKind) => setOverlay(k)
@@ -159,6 +163,16 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
           {tab === 'reengaged' && <ReengagedTab lead={lead} />}
           {tab === 'costsheet' && (
             <CostSheetTab leadId={lead.id} onAdd={() => setOverlay('costsheet')} />
+          )}
+          {tab === 'flats' && (
+            <AvailableFlatsTab
+              projectId={isLive() ? liveProjectId() : null}
+              lead={lead}
+              onBookUnit={(u) => {
+                setBookingUnit(u)
+                setOverlay('booking')
+              }}
+            />
           )}
           {tab === 'sitevisits' && (
             <SiteVisitsTab leadId={lead.id} onAdd={() => setOverlay('sitevisit')} />
@@ -265,6 +279,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
           <NewBookingModal
             open
             projectId={liveProjectId()!}
+            startUnit={bookingUnit}
             startLeadId={lead.id}
             startLead={{
               id: lead.id,
