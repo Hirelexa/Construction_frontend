@@ -3,7 +3,15 @@ import { Link } from 'react-router-dom'
 import { Calculator, FileSpreadsheet } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { authedFetch } from '@shared/auth/authedFetch'
-import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/components'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+  Pagination,
+  useToast,
+} from '@shared/components'
 import { fmtDay, inr } from '@shared/utils/format'
 import { liveProjectId } from '../liveLeads'
 
@@ -23,6 +31,8 @@ export default function SalesCostSheetsPage() {
   const toast = useToast()
   const [rows, setRows] = useState<CostSheetRow[]>([])
   const [loading, setLoading] = useState(Boolean(projectId))
+  const [page, setPage] = useState(1)
+  const [rowsPerPage, setRowsPerPage] = useState(20)
 
   useEffect(() => {
     if (!projectId) return
@@ -76,7 +86,8 @@ export default function SalesCostSheetsPage() {
           />
         </Card>
       ) : (
-        <Card className="overflow-x-auto p-0">
+        <>
+          <Card className="overflow-x-auto p-0">
           <table className="w-full text-left text-body">
             <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
               <tr>
@@ -89,7 +100,7 @@ export default function SalesCostSheetsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map((r) => (
+              {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((r) => (
                 <tr key={r.id} className="hover:bg-canvas/40">
                   <td className="px-4 py-3 font-mono text-caption">{r.sheet_number}</td>
                   <td className="px-4 py-3 font-medium">{r.unit_number ?? '—'}</td>
@@ -108,6 +119,18 @@ export default function SalesCostSheetsPage() {
             </tbody>
           </table>
         </Card>
+        <Pagination
+          page={page}
+          rows={rowsPerPage}
+          total={rows.length}
+          rowOptions={[20, 50, 100]}
+          onPage={setPage}
+          onRows={(r) => {
+            setRowsPerPage(r)
+            setPage(1)
+          }}
+        />
+      </>
       )}
     </div>
   )

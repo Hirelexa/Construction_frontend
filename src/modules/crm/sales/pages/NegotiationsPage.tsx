@@ -13,6 +13,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  Pagination,
   Textarea,
   useToast,
 } from '@shared/components'
@@ -49,6 +50,8 @@ export default function NegotiationsPage() {
 
   const [rows, setRows] = useState<NegotiationRow[]>([])
   const [loading, setLoading] = useState(Boolean(projectId))
+  const [page, setPage] = useState(1)
+  const [rowsPerPage, setRowsPerPage] = useState(20)
   const [creating, setCreating] = useState(false)
   const [oppId, setOppId] = useState('')
   const [discount, setDiscount] = useState('')
@@ -163,7 +166,8 @@ export default function NegotiationsPage() {
           />
         </Card>
       ) : (
-        <Card className="overflow-x-auto p-0">
+        <>
+          <Card className="overflow-x-auto p-0">
           <table className="w-full text-left text-body">
             <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
               <tr>
@@ -177,7 +181,7 @@ export default function NegotiationsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map((r) => (
+              {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((r) => (
                 <tr key={r.id} className="hover:bg-canvas/40">
                   <td className="px-4 py-3 font-medium text-foreground-ink">
                     <Link
@@ -217,6 +221,18 @@ export default function NegotiationsPage() {
             </tbody>
           </table>
         </Card>
+        <Pagination
+          page={page}
+          rows={rowsPerPage}
+          total={rows.length}
+          rowOptions={[20, 50, 100]}
+          onPage={setPage}
+          onRows={(r) => {
+            setRowsPerPage(r)
+            setPage(1)
+          }}
+        />
+      </>
       )}
 
       <Modal open={creating} onClose={() => setCreating(false)} title="Request Discount Approval">

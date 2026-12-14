@@ -1,5 +1,13 @@
 import { useState } from 'react'
-import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/components'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+  Pagination,
+  useToast,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { useCan } from '@shared/auth/useCan'
@@ -37,6 +45,8 @@ export function PartnerCommissionsCard({
   const canPay = useCan('partners:commission_pay')
   const [rev, setRev] = useState(0)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const [rowsPerPage, setRowsPerPage] = useState(20)
 
   const path = partnerId
     ? `/partners/commissions?partner_id=${encodeURIComponent(partnerId)}`
@@ -94,7 +104,7 @@ export function PartnerCommissionsCard({
         )
       ) : (
         <div className="divide-y divide-line text-caption">
-          {rows.map((c) => (
+          {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((c) => (
             <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -157,6 +167,19 @@ export function PartnerCommissionsCard({
             </div>
           ))}
         </div>
+      )}
+      {rows.length > 0 && (
+        <Pagination
+          page={page}
+          rows={rowsPerPage}
+          total={rows.length}
+          rowOptions={[20, 50, 100]}
+          onPage={setPage}
+          onRows={(r) => {
+            setRowsPerPage(r)
+            setPage(1)
+          }}
+        />
       )}
     </Card>
   )

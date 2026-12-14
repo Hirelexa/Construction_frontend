@@ -8,6 +8,7 @@ import {
   EmptyState,
   MenuItem,
   PageHeader,
+  Pagination,
   Popover,
   SearchField,
   Segmented,
@@ -54,6 +55,8 @@ export default function PreSalesModule() {
   const canEdit = canPresalesEdit || canSalesEdit
   const [tab, setTab] = useState<PreSalesTab>('all')
   const [q, setQ] = useState('')
+  const [page, setPage] = useState(1)
+  const [rowsPerPage, setRowsPerPage] = useState(20)
   const [rev, setRev] = useState(0)
   const [add, setAdd] = useState<'one' | 'bulk' | null>(null)
   const [scheduleLeadId, setScheduleLeadId] = useState<string | null>(null)
@@ -62,10 +65,13 @@ export default function PreSalesModule() {
     tab === 'new' ? 'Not Contacted' : tab === 'qualified' ? 'Qualified' : undefined
 
   const leads = useAsync<{ items: PreSalesLeadRow[]; total: number }>(
-    `presales:${projectId ?? 'none'}:${tab}:${q}:${rev}`,
+    `presales:${projectId ?? 'none'}:${tab}:${q}:${page}:${rowsPerPage}:${rev}`,
     () => {
       if (!projectId || tab === 'visits') return Promise.resolve({ items: [], total: 0 })
-      const params = new URLSearchParams({ limit: '50' })
+      const params = new URLSearchParams({
+        limit: String(rowsPerPage),
+        offset: String((page - 1) * rowsPerPage),
+      })
       if (statusFilter) params.set('status', statusFilter)
       if (tab === 'mine' && user?.id) params.set('owner_id', user.id)
       if (tab === 'followup') params.set('follow_up_due', 'true')
@@ -130,7 +136,10 @@ export default function PreSalesModule() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Segmented<PreSalesTab>
             value={tab}
-            onChange={setTab}
+            onChange={(v) => {
+              setTab(v)
+              setPage(1)
+            }}
             options={[
               { id: 'all', label: 'All Leads' },
               { id: 'new', label: 'New Leads' },
@@ -144,7 +153,10 @@ export default function PreSalesModule() {
             <div className="w-full sm:w-[280px]">
               <SearchField
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => {
+                  setQ(e.target.value)
+                  setPage(1)
+                }}
                 placeholder="Search name, phone, or lead #"
               />
             </div>
@@ -172,7 +184,8 @@ export default function PreSalesModule() {
             />
           </Card>
         ) : (
-          <Card className="overflow-x-auto p-0">
+          <>
+            <Card className="overflow-x-auto p-0">
             <table className="w-full text-left text-body">
               <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
                 <tr>
@@ -313,6 +326,18 @@ export default function PreSalesModule() {
               </tbody>
             </table>
           </Card>
+          <Pagination
+            page={page}
+            rows={rowsPerPage}
+            total={leads.data?.total ?? rows.length}
+            rowOptions={[20, 50, 100]}
+            onPage={setPage}
+            onRows={(r) => {
+              setRowsPerPage(r)
+              setPage(1)
+            }}
+          />
+        </>
         )}
         <AddLeadDrawer
           open={add === 'one'}
