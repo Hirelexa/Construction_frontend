@@ -229,22 +229,21 @@ export default function DetailPanel({
               View booking <ArrowRight size={14} className="ml-1" />
             </Button>
           </Link>
-        ) : (
-          <Button className="flex-1" variant={opp ? 'primary' : 'outline'} onClick={onConvert}>
-            Convert <ArrowRight size={14} className="ml-1" />
-          </Button>
-        )}
-        {!opp && (
+        ) : opp ? (
           <Button className="flex-1" variant="primary" onClick={onCall}>
             Log a call <ArrowRight size={14} className="ml-1" />
           </Button>
+        ) : (
+          <>
+            <Button className="flex-1" variant="outline" onClick={onConvert}>
+              Convert <ArrowRight size={14} className="ml-1" />
+            </Button>
+            <Button className="flex-1" variant="primary" onClick={onCall}>
+              Log a call <ArrowRight size={14} className="ml-1" />
+            </Button>
+          </>
         )}
       </div>
-      {opp && (
-        <Button variant="primary" onClick={onCall}>
-          Log a call <ArrowRight size={14} className="ml-1" />
-        </Button>
-      )}
       {!booked && (lead.siteVisitCompletedCount > 0 || opp) && (
         <div className="flex flex-col gap-1.5 rounded-control border border-line bg-canvas p-2.5">
           <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground-muted">
@@ -296,12 +295,10 @@ export default function DetailPanel({
         )}
       </Popover>
 
-      {!opp && (
-        <section className="flex flex-col gap-2">
-          <h3 className="text-subheading">Stage</h3>
-          <StageTracker lead={lead} />
-        </section>
-      )}
+      <section className="flex flex-col gap-2">
+        <h3 className="text-subheading">Stage</h3>
+        <StageTracker lead={lead} opp={opp} booked={Boolean(booked)} />
+      </section>
 
       <section className="flex flex-col gap-3">
         <h3 className="text-subheading">Details</h3>

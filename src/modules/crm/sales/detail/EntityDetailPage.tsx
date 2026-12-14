@@ -266,6 +266,14 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
             open
             projectId={liveProjectId()!}
             startLeadId={lead.id}
+            startLead={{
+              id: lead.id,
+              lead_number: lead.leadId,
+              first_name: lead.firstName,
+              last_name: lead.lastName,
+              phone: lead.mobile ? `${lead.countryCode}${lead.mobile}` : null,
+              email: lead.email || null,
+            }}
             onClose={close}
             onCreated={(bookingId) => {
               close()

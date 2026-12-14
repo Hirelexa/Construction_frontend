@@ -53,6 +53,8 @@ type Props = {
   startUnit?: { id: string; number: string }
   /** Start with this lead pre-selected, as when "Convert" is pressed on an Opportunity. */
   startLeadId?: string
+  /** Full lead details when opened from a specific lead/opportunity page. */
+  startLead?: LeadPick
 }
 
 /**
@@ -102,7 +104,14 @@ async function uploadPhotos(form: BookingForm, bookingId: string): Promise<numbe
 const bookingLabel = (n: string | number) => (/^\d+$/.test(String(n)) ? `#${n}` : String(n))
 
 /** Looks for the person's saved draft before the form opens, so a draft is never typed over. */
-function Draft({ projectId, onClose, onCreated, startUnit, startLeadId }: Omit<Props, 'open'>) {
+function Draft({
+  projectId,
+  onClose,
+  onCreated,
+  startUnit,
+  startLeadId,
+  startLead,
+}: Omit<Props, 'open'>) {
   const draft = useLoad(useCallback(() => getBookingDraft(projectId), [projectId]))
   if (draft.state.status !== 'ready') {
     const failed = draft.state.status === 'error' ? draft.state.message : null
@@ -129,6 +138,7 @@ function Draft({ projectId, onClose, onCreated, startUnit, startLeadId }: Omit<P
       onCreated={onCreated}
       startUnit={startUnit}
       startLeadId={startLeadId}
+      startLead={startLead}
     />
   )
 }
@@ -142,6 +152,7 @@ function Wizard({
   onCreated,
   startUnit,
   startLeadId,
+  startLead,
 }: Omit<Props, 'open'> & { saved: BookingDraft | null }) {
   const toast = useToast()
   const canEditOwners = useCan(PERM.edit)
@@ -152,11 +163,29 @@ function Wizard({
   )
 
   const restored = useMemo(() => (saved ? readDraft(saved, projectId) : null), [saved, projectId])
-  const [form, setForm] = useState<BookingForm>(() => restored?.form ?? emptyForm(projectId))
+  const [form, setForm] = useState<BookingForm>(() => {
+    if (restored) return restored.form
+    const base = emptyForm(projectId)
+    if (!startLead) return base
+    return {
+      ...base,
+      leadId: startLead.id,
+      applicants: [
+        {
+          ...base.applicants[0],
+          fullName: leadName(startLead),
+          mobile: startLead.phone ?? '',
+          email: startLead.email ?? '',
+        },
+        base.applicants[1],
+      ],
+    }
+  })
   // The terms come from the chosen project: its own, or the default terms.
   const termsLoad = useLoad(useCallback(() => getBookingTerms(form.projectId), [form.projectId]))
   const terms = termsLoad.state.status === 'ready' ? termsLoad.state.data : null
-  const [lead, setLead] = useState<LeadPick | null>(restored?.lead ?? null)
+  const [lead, setLead] = useState<LeadPick | null>(restored?.lead ?? startLead ?? null)
+  const [leadLocked, setLeadLocked] = useState(Boolean(startLead || startLeadId))
   const [unit, setUnit] = useState<BookableUnit | null>(restored?.unit ?? null)
   // The project the saved draft belongs to, while there is one.
   const [draftProject, setDraftProject] = useState<string | null>(saved ? projectId : null)
@@ -499,6 +528,8 @@ function Wizard({
               rows: unitRows,
             }}
             leadSearch={leadSearch}
+            lockedLead={leadLocked && lead && form.leadId === lead.id ? lead : null}
+            onUnlockLead={() => setLeadLocked(false)}
             onLeadSearch={setLeadSearch}
             onPickLead={pickLead}
             onPickProject={pickProject}

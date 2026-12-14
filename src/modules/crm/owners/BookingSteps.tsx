@@ -71,6 +71,8 @@ type LeadStepProps = {
   leads: { loading: boolean; error: string | null; rows: readonly LeadPick[] }
   units: { loading: boolean; error: string | null; rows: readonly BookableUnit[] }
   leadSearch: string
+  lockedLead?: LeadPick | null
+  onUnlockLead?: () => void
   onLeadSearch: (text: string) => void
   onPickLead: (lead: LeadPick) => void
   onPickProject: (id: string) => void
@@ -100,51 +102,77 @@ export function LeadStep(p: LeadStepProps) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <span className={cn('text-label', FIELD)}>Lead</span>
-        <label className="relative">
-          <Search size={15} className="absolute top-[12px] left-3 text-foreground-muted" />
-          <Input
-            aria-label="Search leads"
-            placeholder="Search leads by name, phone or email"
-            value={p.leadSearch}
-            onChange={(e) => p.onLeadSearch(e.target.value)}
-            className="h-[44px] rounded-card pl-9"
-          />
-        </label>
-        <div
-          role="listbox"
-          aria-label="Leads"
-          className="thin-scroll h-[220px] overflow-y-auto rounded-card border border-line-input"
-        >
-          {p.leads.loading && (
-            <p role="status" className="p-3 text-body text-foreground-muted">
-              Loading leads…
-            </p>
-          )}
-          {p.leads.error && (
-            <p role="alert" className="p-3 text-body text-danger">
-              {p.leads.error}
-            </p>
-          )}
-          {!p.leads.loading && !p.leads.error && p.leads.rows.length === 0 && (
-            <p className="p-3 text-body text-foreground-muted">No leads match</p>
-          )}
-          {p.leads.rows.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              role="option"
-              aria-selected={form.leadId === l.id}
-              onClick={() => p.onPickLead(l)}
-              className={cn(
-                'flex w-full items-center justify-between gap-3 px-4 py-[10px] text-left text-body hover:bg-hover',
-                form.leadId === l.id && 'bg-pale font-medium',
-              )}
+        {p.lockedLead ? (
+          <div className="flex items-center justify-between gap-3 rounded-card border border-line-input bg-pale px-4 py-3 text-body">
+            <div className="min-w-0">
+              <div className="truncate font-semibold text-foreground-ink">
+                {leadName(p.lockedLead)}
+              </div>
+              <div className="truncate text-caption text-foreground-muted">
+                {[p.lockedLead.lead_number, p.lockedLead.phone, p.lockedLead.email]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            </div>
+            {p.onUnlockLead && (
+              <button
+                type="button"
+                onClick={p.onUnlockLead}
+                className="shrink-0 text-caption font-medium text-brand hover:underline"
+              >
+                Change
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            <label className="relative">
+              <Search size={15} className="absolute top-[12px] left-3 text-foreground-muted" />
+              <Input
+                aria-label="Search leads"
+                placeholder="Search leads by name, phone or email"
+                value={p.leadSearch}
+                onChange={(e) => p.onLeadSearch(e.target.value)}
+                className="h-[44px] rounded-card pl-9"
+              />
+            </label>
+            <div
+              role="listbox"
+              aria-label="Leads"
+              className="thin-scroll h-[220px] overflow-y-auto rounded-card border border-line-input"
             >
-              <span className="min-w-0 truncate text-foreground-ink">{leadName(l)}</span>
-              <span className="shrink-0 text-foreground-muted">{l.phone ?? '—'}</span>
-            </button>
-          ))}
-        </div>
+              {p.leads.loading && (
+                <p role="status" className="p-3 text-body text-foreground-muted">
+                  Loading leads…
+                </p>
+              )}
+              {p.leads.error && (
+                <p role="alert" className="p-3 text-body text-danger">
+                  {p.leads.error}
+                </p>
+              )}
+              {!p.leads.loading && !p.leads.error && p.leads.rows.length === 0 && (
+                <p className="p-3 text-body text-foreground-muted">No leads match</p>
+              )}
+              {p.leads.rows.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  role="option"
+                  aria-selected={form.leadId === l.id}
+                  onClick={() => p.onPickLead(l)}
+                  className={cn(
+                    'flex w-full items-center justify-between gap-3 px-4 py-[10px] text-left text-body hover:bg-hover',
+                    form.leadId === l.id && 'bg-pale font-medium',
+                  )}
+                >
+                  <span className="min-w-0 truncate text-foreground-ink">{leadName(l)}</span>
+                  <span className="shrink-0 text-foreground-muted">{l.phone ?? '—'}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {errors.leadId && <span className="text-caption text-danger">{errors.leadId}</span>}
       </div>
 
