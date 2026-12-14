@@ -56,7 +56,13 @@ export default function PartnerLeads({ partnerId }: { partnerId: string }) {
                     {l.leadId} · {fmtDayYear(l.createdAt.slice(0, 10))}
                   </span>
                 </div>
-                <Badge tone="outline">{statusLabel(l.status)}</Badge>
+                {l.rating === 'Booked' ? (
+                  <Badge tone="success">Booked</Badge>
+                ) : l.siteVisitCompletedCount > 0 && l.status === 'Not Contacted' ? (
+                  <Badge tone="info">Site Visit Done</Badge>
+                ) : (
+                  <Badge tone="outline">{statusLabel(l.status)}</Badge>
+                )}
               </li>
             ))}
           </ul>

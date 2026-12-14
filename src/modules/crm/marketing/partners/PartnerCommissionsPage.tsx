@@ -73,7 +73,15 @@ export function PartnerCommissionsCard({
           )}
         </div>
       )}
-      {rows.length === 0 ? (
+      {commissions.error ? (
+        <p role="alert" className="text-caption text-danger">
+          Could not load commissions: {errorMessage(commissions.error)}
+        </p>
+      ) : commissions.loading ? (
+        <p role="status" className="text-body text-foreground-muted">
+          Loading commissions…
+        </p>
+      ) : rows.length === 0 ? (
         partnerId ? (
           <p className="text-body text-foreground-muted">
             No commissions accrued for this partner yet.
