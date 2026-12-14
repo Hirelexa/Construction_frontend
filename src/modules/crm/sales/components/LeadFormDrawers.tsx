@@ -101,9 +101,11 @@ function AddLeadForm({
   const [nri, setNri] = useState(false)
   const [saving, setSaving] = useState(false)
   const [touched, setTouched] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   // Who brought the lead; asked only when the source is a channel partner.
   const [partner, setPartner] = useState<PickedPartner>(defaultPartner ?? null)
   const set = (k: keyof typeof f, v: string) => {
+    setSubmitError(null)
     setF({ ...f, [k]: v, ...(k === 'source' ? { subSource: '' } : {}) })
     if (k === 'source' && !isPartnerSource(v)) setPartner(null)
   }
@@ -175,12 +177,15 @@ function AddLeadForm({
               }
               if (isLive()) {
                 setSaving(true)
+                setSubmitError(null)
                 try {
                   await pushCreate(payload, true)
                   toast('Lead added')
                   onClose()
                 } catch (err) {
-                  toast(errorMessage(err))
+                  const msg = errorMessage(err)
+                  setSubmitError(msg)
+                  toast(msg)
                 } finally {
                   setSaving(false)
                 }
@@ -197,6 +202,14 @@ function AddLeadForm({
       }
     >
       <div className="flex flex-col gap-3">
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-control border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger"
+          >
+            {submitError}
+          </div>
+        )}
         <FormField label="First name" required error={err('firstName')}>
           <Input
             maxLength={FIELD_MAX.name}

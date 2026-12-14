@@ -401,8 +401,7 @@ function ChannelView({
       />
       <AddLeadDrawer
         open={addLeadMode === 'one'}
-        defaultSource={group?.label ?? 'Physical marketing'}
-        defaultSubSource={row.label}
+        defaultSource={row.label}
         onClose={() => {
           setAddLeadMode(null)
           refresh()
@@ -410,8 +409,7 @@ function ChannelView({
       />
       <BulkImportDrawer
         open={addLeadMode === 'bulk'}
-        defaultSource={group?.label ?? 'Physical marketing'}
-        defaultSubSource={row.label}
+        defaultSource={row.label}
         onClose={() => {
           setAddLeadMode(null)
           refresh()
