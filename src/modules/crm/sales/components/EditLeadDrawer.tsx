@@ -125,14 +125,12 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
       <div className="flex flex-col gap-3">
         <FormField label="First name" required error={firstNameErr}>
           <Input
-            maxLength={FIELD_MAX.name}
             value={f.firstName}
             onChange={(e) => set('firstName', e.target.value)}
           />
         </FormField>
         <FormField label="Last name" error={lastNameErr}>
           <Input
-            maxLength={FIELD_MAX.name}
             value={f.lastName}
             onChange={(e) => set('lastName', e.target.value)}
           />

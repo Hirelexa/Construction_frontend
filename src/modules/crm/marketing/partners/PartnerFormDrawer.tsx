@@ -364,7 +364,6 @@ function PartnerForm({
           <FormField label="Name" required error={err('name')}>
             <Input
               aria-label="Name"
-              maxLength={FIELD_MAX.name}
               value={form.name}
               onChange={(e) => set('name', e.target.value)}
             />

@@ -1,6 +1,6 @@
 /** Shared column max-lengths and live field-level validators matching backend schemas. */
 export const FIELD_MAX = {
-  name: 100,
+  name: 50,
   email: 254,
   phone: 15,
   city: 80,

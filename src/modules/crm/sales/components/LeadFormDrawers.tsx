@@ -213,14 +213,12 @@ function AddLeadForm({
         )}
         <FormField label="First name" required error={err('firstName')}>
           <Input
-            maxLength={FIELD_MAX.name}
             value={f.firstName}
             onChange={(e) => set('firstName', e.target.value)}
           />
         </FormField>
         <FormField label="Last name" error={lastNameErr}>
           <Input
-            maxLength={FIELD_MAX.name}
             value={f.lastName}
             onChange={(e) => set('lastName', e.target.value)}
           />
