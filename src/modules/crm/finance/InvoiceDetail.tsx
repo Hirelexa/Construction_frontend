@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Ban, Download, FileText, Plus, Send } from 'lucide-react'
 import {
   Badge,
@@ -15,7 +15,7 @@ import { useAsync } from '@shared/api/useAsync'
 import { useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
 import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
-import { imageUrlToDataUrl } from '@shared/branding/logoDataUrl'
+import { imageUrlToEmbeddedLogo } from '@shared/branding/logoDataUrl'
 import logo from '../../../assets/bonsai-logo.png'
 import { cn } from '@shared/utils/cn'
 import { fmtDay, fmtDayYear, inr } from '@shared/utils/format'
@@ -75,6 +75,7 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [letterModal, setLetterModal] = useState<DemandLetterHtmlOut | null>(null)
+  const letterFrameRef = useRef<HTMLIFrameElement>(null)
   const [emailTo, setEmailTo] = useState('')
   const [emailSending, setEmailSending] = useState(false)
   const { url: orgLogoUrl } = useOrganizationLogo()
@@ -121,9 +122,9 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
     setError(undefined)
     try {
       const preview = await demandLetterHtml(projectId, v.id)
-      const dataUrl = await imageUrlToDataUrl(orgLogoUrl ?? logo)
-      const logoTag = dataUrl
-        ? `<img src="${dataUrl}" alt="${organization || 'Company logo'}" style="max-height:54px;max-width:180px;object-fit:contain;" />`
+      const embedded = await imageUrlToEmbeddedLogo(orgLogoUrl ?? logo, 42)
+      const logoTag = embedded
+        ? `<img src="${embedded.dataUrl}" width="${embedded.width}" height="${embedded.height}" alt="${organization || 'Company logo'}" style="width:${embedded.width}px;height:${embedded.height}px;display:block;" />`
         : ''
       setLetterModal({
         ...preview,
@@ -399,7 +400,17 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
               <Button onClick={downloadLetterWord}>
                 <Download size={13} className="mr-1.5" /> Word
               </Button>
-              <Button disabled={busy} onClick={() => void downloadLetterPdf()}>
+              <Button
+                onClick={() => {
+                  const win = letterFrameRef.current?.contentWindow
+                  if (win) {
+                    win.focus()
+                    win.print()
+                  } else {
+                    void downloadLetterPdf()
+                  }
+                }}
+              >
                 <Download size={13} className="mr-1.5" /> PDF
               </Button>
               <Button onClick={() => setLetterModal(null)}>Close</Button>
@@ -409,6 +420,7 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
       >
         {letterModal && (
           <iframe
+            ref={letterFrameRef}
             title="Demand letter preview"
             srcDoc={letterModal.html}
             className="h-[520px] w-full rounded-control border border-line bg-white"

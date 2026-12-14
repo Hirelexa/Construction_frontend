@@ -5,7 +5,7 @@ import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useSession } from '@shared/auth/session'
 import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
-import { imageUrlToDataUrl } from '@shared/branding/logoDataUrl'
+import { imageUrlToEmbeddedLogo } from '@shared/branding/logoDataUrl'
 import logo from '../../../assets/bonsai-logo.png'
 import { downloadBlob } from '@shared/utils/download'
 import { fmtDay, inr } from '@shared/utils/format'
@@ -43,9 +43,9 @@ async function downloadStatementDoc(
   organization: string,
   logoSrc: string,
 ) {
-  const logoDataUrl = await imageUrlToDataUrl(logoSrc)
-  const logoHeader = logoDataUrl
-    ? `<div style="margin-bottom:10px;"><img src="${logoDataUrl}" alt="${escapeHtml(organization || 'Company logo')}" style="max-height:50px;max-width:180px;object-fit:contain;" /></div>`
+  const embedded = await imageUrlToEmbeddedLogo(logoSrc, 42)
+  const logoHeader = embedded
+    ? `<div style="margin-bottom:10px;"><img src="${embedded.dataUrl}" width="${embedded.width}" height="${embedded.height}" alt="${escapeHtml(organization || 'Company logo')}" style="width:${embedded.width}px;height:${embedded.height}px;display:block;" /></div>`
     : ''
   const balanceLeft = Math.max(0, detail.agreementValue - detail.received)
   const paymentRows =
