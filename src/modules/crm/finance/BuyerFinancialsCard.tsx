@@ -3,6 +3,10 @@ import { Download, FileText, Plus, Search } from 'lucide-react'
 import { Badge, Button, Card, Chip } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
+import { useSession } from '@shared/auth/session'
+import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
+import { imageUrlToDataUrl } from '@shared/branding/logoDataUrl'
+import logo from '../../../assets/bonsai-logo.png'
 import { downloadBlob } from '@shared/utils/download'
 import { fmtDay, inr } from '@shared/utils/format'
 import {
@@ -33,7 +37,16 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;')
 }
 
-function downloadStatementDoc(detail: BookingFinance, booking: BookingPick) {
+async function downloadStatementDoc(
+  detail: BookingFinance,
+  booking: BookingPick,
+  organization: string,
+  logoSrc: string,
+) {
+  const logoDataUrl = await imageUrlToDataUrl(logoSrc)
+  const logoHeader = logoDataUrl
+    ? `<div style="margin-bottom:10px;"><img src="${logoDataUrl}" alt="${escapeHtml(organization || 'Company logo')}" style="max-height:50px;max-width:180px;object-fit:contain;" /></div>`
+    : ''
   const balanceLeft = Math.max(0, detail.agreementValue - detail.received)
   const paymentRows =
     detail.payments.length === 0
@@ -87,6 +100,8 @@ function downloadStatementDoc(detail: BookingFinance, booking: BookingPick) {
   <title>Financial Statement - Booking #${booking.number}</title>
 </head>
 <body style="font-family:Calibri,Arial,sans-serif;color:#111827;margin:24px;">
+  ${logoHeader}
+  ${organization ? `<div style="font-size:11pt;font-weight:700;color:#0f766e;margin-bottom:2px;">${escapeHtml(organization)}</div>` : ''}
   <h1 style="font-size:18pt;margin-bottom:4px;">Buyer Financial Statement</h1>
   <p style="color:#4b5563;margin-top:0;">
     <strong>Buyer:</strong> ${escapeHtml(detail.buyer)} &nbsp;|&nbsp;
@@ -193,6 +208,8 @@ export default function BuyerFinancialsCard({
   )
   const detail = detailAsync.data ?? null
   const loadingDetail = detailAsync.loading
+  const { url: orgLogoUrl } = useOrganizationLogo()
+  const organization = useSession()?.organization ?? ''
 
   const selectedBooking = bookings.find((b) => b.id === selectedId)
   const totalAgreement = bookings.reduce((acc, b) => acc + b.agreementValue, 0)
@@ -226,7 +243,14 @@ export default function BuyerFinancialsCard({
             <Button
               type="button"
               className="h-[34px] px-3 text-caption"
-              onClick={() => downloadStatementDoc(detail, selectedBooking)}
+              onClick={() =>
+                void downloadStatementDoc(
+                  detail,
+                  selectedBooking,
+                  organization,
+                  orgLogoUrl ?? logo,
+                )
+              }
             >
               <Download size={13} className="mr-1.5" />
               Download statement
