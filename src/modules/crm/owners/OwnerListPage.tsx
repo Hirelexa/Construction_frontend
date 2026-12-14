@@ -1,4 +1,4 @@
-﻿import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/components'
 import { useCan } from '@shared/auth/useCan'
@@ -23,6 +23,16 @@ import { BOOKING_STATUS_LABEL, BOOKING_STATUS_TONE, bookingRef } from './labels'
 const PAGE_SIZE = 50
 
 type TabId = 'all' | 'booked' | 'cancelled' | 'aos' | 'deed'
+type PayFilter = 'all' | 'paid' | 'partial' | 'unpaid'
+
+function paymentInfo(b: BookingRow) {
+  const paid = money(b.amount_paid) ?? 0
+  const total = money(b.agreement_value) ?? 0
+  const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0
+  const state: 'paid' | 'partial' | 'unpaid' =
+    paid <= 0 ? 'unpaid' : total > 0 && paid >= total ? 'paid' : 'partial'
+  return { paid, total, pct, state }
+}
 
 const TABS: { id: TabId; label: string; filters: Partial<BookingFilters> }[] = [
   { id: 'all', label: 'All units', filters: {} },
@@ -53,6 +63,7 @@ export default function OwnerListPage({
   const [search, setSearch] = useState('')
   const q = useDebounced(search)
   const [tower, setTower] = useState('')
+  const [payFilter, setPayFilter] = useState<PayFilter>('all')
   const [exporting, setExporting] = useState(false)
 
   const base = useMemo<BookingFilters>(
@@ -94,7 +105,10 @@ export default function OwnerListPage({
     }
   }
 
-  const rows: BookingRow[] = list.state.status === 'ready' ? list.state.data.items : []
+  const rows = useMemo<BookingRow[]>(() => {
+    const items = list.state.status === 'ready' ? list.state.data.items : []
+    return payFilter === 'all' ? items : items.filter((b) => paymentInfo(b).state === payFilter)
+  }, [list.state, payFilter])
   const next = list.state.status === 'ready' ? list.state.data.next_cursor : null
 
   return (
@@ -150,6 +164,20 @@ export default function OwnerListPage({
             />
           </div>
         )}
+        <div className="w-[165px]">
+          <OptionSelect
+            label="Payment"
+            className="rounded-full"
+            value={payFilter}
+            onChange={(v) => setPayFilter(v as PayFilter)}
+            options={[
+              { id: 'all', label: 'All payments' },
+              { id: 'paid', label: 'Paid (100%)' },
+              { id: 'partial', label: 'Partial' },
+              { id: 'unpaid', label: 'Not paid (0%)' },
+            ]}
+          />
+        </div>
       </div>
 
       {list.state.status === 'loading' && <Loading>Loading the owner list…</Loading>}
@@ -176,6 +204,7 @@ export default function OwnerListPage({
                     'Booking ID',
                     'Booking date',
                     'TSC',
+                    'Payment',
                   ].map((h) => (
                     <th key={h} className="border-b border-line px-3 py-3 font-medium">
                       {h}
@@ -209,6 +238,31 @@ export default function OwnerListPage({
                     <td className="px-3 py-3">{fmtDayYear(b.booked_on)}</td>
                     <td className="px-3 py-3">
                       {money(b.agreement_value) === null ? '—' : inr(money(b.agreement_value) ?? 0)}
+                    </td>
+                    <td className="px-3 py-3">
+                      {(() => {
+                        const p = paymentInfo(b)
+                        const tone =
+                          p.state === 'paid'
+                            ? 'success'
+                            : p.state === 'partial'
+                              ? 'warning'
+                              : 'danger'
+                        const label =
+                          p.state === 'paid'
+                            ? `Paid · ${p.pct}%`
+                            : p.state === 'partial'
+                              ? `Partial · ${p.pct}%`
+                              : 'Not paid · 0%'
+                        return (
+                          <div className="flex flex-col items-start gap-0.5">
+                            <Badge tone={tone}>{label}</Badge>
+                            <span className="text-caption text-foreground-muted tabular-nums">
+                              {inr(p.paid)} paid
+                            </span>
+                          </div>
+                        )
+                      })()}
                     </td>
                   </tr>
                 ))}

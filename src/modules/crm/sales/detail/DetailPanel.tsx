@@ -22,9 +22,12 @@ import {
   Select,
   useToast,
 } from '@shared/components'
+import { useAsync } from '@shared/api/useAsync'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { errorMessage } from '@shared/api/client'
-import { liveProjectId } from '../liveLeads'
+import { findBookings, type BookingPick } from '../../finance/api'
+import { isLive, liveProjectId } from '../liveLeads'
+import { isServerId } from '../leadsApi'
 import { inrShort, parseRupees } from '@shared/utils/format'
 import {
   MAX_CITY,
@@ -69,6 +72,7 @@ type Props = {
   onEditSource: () => void
   onBot: () => void
   onAiCall?: () => void
+  onBook?: () => void
 }
 
 const Field = ({
@@ -103,6 +107,7 @@ export default function DetailPanel({
   onEditSource,
   onBot,
   onAiCall,
+  onBook,
 }: Props) {
   const db = useDb()
   const [more, setMore] = useState(false)
@@ -111,6 +116,18 @@ export default function DetailPanel({
   const set = (patch: Parameters<typeof updateLead>[2]) =>
     updateLead(CURRENT_USER_ID, lead.id, patch)
   const waNumber = `${lead.countryCode}${lead.mobile}`.replace(/\D/g, '')
+  const projectId = isLive() && isServerId(lead.id) ? liveProjectId() : null
+  const bookingSearch = (lead.mobile || name).trim()
+  const bookingsRes = useAsync<BookingPick[]>(
+    projectId && bookingSearch ? `detail-booking:${projectId}:${lead.id}:${bookingSearch}` : 'detail-booking:none',
+    () =>
+      projectId && bookingSearch
+        ? findBookings(projectId, bookingSearch).catch(() => [])
+        : Promise.resolve([]),
+  )
+  const booked =
+    bookingsRes.data?.find((b) => b.buyer.toLowerCase() === name.toLowerCase()) ??
+    bookingsRes.data?.[0]
 
   return (
     <aside className="thin-scroll flex w-full shrink-0 flex-col gap-4 overflow-y-auto rounded-card border border-line bg-surface p-card lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:w-[320px]">
@@ -186,10 +203,37 @@ export default function DetailPanel({
         </Popover>
       </div>
 
+      {booked && (
+        <div className="rounded-control border border-line bg-canvas p-3 text-caption">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-foreground-ink">
+              Booking #{booked.number} · Flat {booked.unit}
+            </span>
+            <Badge tone="success">{booked.status}</Badge>
+          </div>
+          <div className="mt-1.5 flex items-center gap-3">
+            <Link to={`/crm/bookings?booking=${booked.id}`} className="font-medium text-brand hover:underline">
+              Open booking
+            </Link>
+            <Link to="/crm/finance/invoices" className="text-foreground-muted hover:text-brand hover:underline">
+              View in Finance
+            </Link>
+          </div>
+        </div>
+      )}
+
       <div className="flex gap-2">
-        <Button className="flex-1" variant={opp ? 'primary' : 'outline'} onClick={onConvert}>
-          Convert <ArrowRight size={14} className="ml-1" />
-        </Button>
+        {booked ? (
+          <Link to={`/crm/bookings?booking=${booked.id}`} className="flex-1">
+            <Button className="w-full" variant="primary">
+              View booking <ArrowRight size={14} className="ml-1" />
+            </Button>
+          </Link>
+        ) : (
+          <Button className="flex-1" variant={opp ? 'primary' : 'outline'} onClick={onConvert}>
+            Convert <ArrowRight size={14} className="ml-1" />
+          </Button>
+        )}
         {!opp && (
           <Button className="flex-1" variant="primary" onClick={onCall}>
             Log a call <ArrowRight size={14} className="ml-1" />
@@ -200,6 +244,25 @@ export default function DetailPanel({
         <Button variant="primary" onClick={onCall}>
           Log a call <ArrowRight size={14} className="ml-1" />
         </Button>
+      )}
+      {!booked && (lead.siteVisitCompletedCount > 0 || opp) && (
+        <div className="flex flex-col gap-1.5 rounded-control border border-line bg-canvas p-2.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground-muted">
+            Next step
+          </div>
+          <div className="flex gap-2">
+            <Link to="/crm/sales/negotiations" className="flex-1">
+              <Button size="sm" variant="outline" className="w-full">
+                Negotiate <ArrowRight size={13} className="ml-1" />
+              </Button>
+            </Link>
+            {onBook && (
+              <Button size="sm" variant="primary" className="flex-1" onClick={onBook}>
+                Book flat <ArrowRight size={13} className="ml-1" />
+              </Button>
+            )}
+          </div>
+        </div>
       )}
 
       <Popover

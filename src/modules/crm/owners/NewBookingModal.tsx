@@ -51,6 +51,8 @@ type Props = {
   onCreated: (bookingId: string) => void
   /** Start on this unit, as when "Book this flat" is pressed on the inventory page. */
   startUnit?: { id: string; number: string }
+  /** Start with this lead pre-selected, as when "Convert" is pressed on an Opportunity. */
+  startLeadId?: string
 }
 
 /**
@@ -100,7 +102,7 @@ async function uploadPhotos(form: BookingForm, bookingId: string): Promise<numbe
 const bookingLabel = (n: string | number) => (/^\d+$/.test(String(n)) ? `#${n}` : String(n))
 
 /** Looks for the person's saved draft before the form opens, so a draft is never typed over. */
-function Draft({ projectId, onClose, onCreated, startUnit }: Omit<Props, 'open'>) {
+function Draft({ projectId, onClose, onCreated, startUnit, startLeadId }: Omit<Props, 'open'>) {
   const draft = useLoad(useCallback(() => getBookingDraft(projectId), [projectId]))
   if (draft.state.status !== 'ready') {
     const failed = draft.state.status === 'error' ? draft.state.message : null
@@ -126,6 +128,7 @@ function Draft({ projectId, onClose, onCreated, startUnit }: Omit<Props, 'open'>
       onClose={onClose}
       onCreated={onCreated}
       startUnit={startUnit}
+      startLeadId={startLeadId}
     />
   )
 }
@@ -138,6 +141,7 @@ function Wizard({
   onClose,
   onCreated,
   startUnit,
+  startLeadId,
 }: Omit<Props, 'open'> & { saved: BookingDraft | null }) {
   const toast = useToast()
   const canEditOwners = useCan(PERM.edit)
@@ -273,6 +277,22 @@ function Wizard({
     // takeUnit is recreated each render; the start unit is filled in once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingStart, startUnit, form.projectId])
+
+  useEffect(() => {
+    if (!startLeadId || saved !== null || lead !== null) return
+    let live = true
+    findLeads(form.projectId, '')
+      .then((rows) => {
+        if (!live) return
+        const found = rows.find((r) => r.id === startLeadId)
+        if (found) pickLead(found)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startLeadId, form.projectId])
 
   const editApplicant = (index: 0 | 1, change: Partial<Applicant>) =>
     update((f) => {

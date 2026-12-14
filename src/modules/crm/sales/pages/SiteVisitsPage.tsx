@@ -49,7 +49,13 @@ function statusTone(status: SiteVisitStatus) {
   return 'info' as const
 }
 
-function ScheduleVisitDrawer({ onClose }: { onClose: () => void }) {
+export function ScheduleVisitDrawer({
+  onClose,
+  initialLeadId,
+}: {
+  onClose: () => void
+  initialLeadId?: string
+}) {
   const db = useDb()
   const toast = useToast()
   const leads = useMemo(
@@ -57,7 +63,9 @@ function ScheduleVisitDrawer({ onClose }: { onClose: () => void }) {
       db.leads.map((l) => ({ id: l.id, label: `${leadFullName(l)} (${l.mobile || l.leadId})` })),
     [db.leads],
   )
-  const [leadLabel, setLeadLabel] = useState(leads[0]?.label ?? '')
+  const [leadLabel, setLeadLabel] = useState(
+    () => (initialLeadId ? leads.find((l) => l.id === initialLeadId)?.label : undefined) ?? leads[0]?.label ?? '',
+  )
   const [when, setWhen] = useState('')
   const [hostName, setHostName] = useState(
     db.users.find((u) => u.id === CURRENT_USER_ID)?.name ?? db.users[0]?.name ?? '',

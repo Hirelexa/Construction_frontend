@@ -257,18 +257,21 @@ describe('sales ui', () => {
         name: 'Sales',
       }),
     )
-    expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/crm/sales/leads')
+    expect(screen.getByRole('heading', { name: 'Qualified Leads' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/crm/sales/opportunities')
     const salesNav = screen.getByRole('navigation', { name: 'Sales sections' })
-    expect(within(salesNav).getByRole('link', { name: 'Leads' })).toBeInTheDocument()
-    expect(within(salesNav).getByRole('link', { name: 'Qualified Leads' })).toBeInTheDocument()
-    expect(within(salesNav).getByRole('link', { name: 'Schedule Site Visits' })).toBeInTheDocument()
+    expect(within(salesNav).getByRole('link', { name: 'Opportunities' })).toBeInTheDocument()
+    expect(within(salesNav).getByRole('link', { name: 'Hot / Warm / Cold Leads' })).toBeInTheDocument()
+    expect(within(salesNav).getByRole('link', { name: 'Negotiations' })).toBeInTheDocument()
+    expect(within(salesNav).getByRole('link', { name: 'Cost Sheets' })).toBeInTheDocument()
+    expect(within(salesNav).getByRole('link', { name: 'Booking Requests' })).toBeInTheDocument()
+    expect(within(salesNav).queryByRole('link', { name: 'Schedule Site Visits' })).not.toBeInTheDocument()
     expect(within(salesNav).queryByRole('link', { name: 'Bookings' })).not.toBeInTheDocument()
     expect(within(salesNav).queryByRole('link', { name: 'Documents' })).not.toBeInTheDocument()
   })
 
   it('shows leads with live tab counts and switches tabs', () => {
-    renderAt('/sales')
+    renderAt('/sales/leads')
     expect(screen.getByRole('heading', { name: 'Leads' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: /All Leads/ })).toHaveTextContent('3328')
     fireEvent.click(screen.getByRole('tab', { name: /^Active/ }))

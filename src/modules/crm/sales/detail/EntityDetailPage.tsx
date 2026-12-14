@@ -5,6 +5,7 @@ import { ApiError } from '@shared/api/client'
 import { Button, FormField, Input, Modal, Tabs, Text, useToast } from '@shared/components'
 import ConvertModal from '../components/ConvertModal'
 import LogCallDrawer from '../components/LogCallDrawer'
+import NewBookingModal from '../../owners/NewBookingModal'
 import { hydrateLead } from '../services/liveEntityService'
 import { isLive, liveProjectId } from '../liveLeads'
 import { isServerId, startAiCallApi } from '../leadsApi'
@@ -139,6 +140,7 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
         onEditSource={() => setOverlay('source')}
         onBot={() => setOverlay('bot')}
         onAiCall={canAiCall ? () => setOverlay('aiCall') : undefined}
+        onBook={() => setOverlay('booking')}
       />
 
       <div className="min-w-0 flex-1">
@@ -258,16 +260,28 @@ export default function EntityDetailPage({ kind }: { kind: 'lead' | 'opportunity
           }}
         />
       )}
-      {overlay === 'booking' && opp && (
-        <BookingStart
-          onClose={close}
-          onStart={(unit) => {
-            const b = initiateBooking(CURRENT_USER_ID, opp.id, unit)
-            toast('Booking initiated')
-            navigate(`/crm/sales/bookings/${b.id}`)
-          }}
-        />
-      )}
+      {overlay === 'booking' &&
+        (isLive() && liveProjectId() ? (
+          <NewBookingModal
+            open
+            projectId={liveProjectId()!}
+            startLeadId={lead.id}
+            onClose={close}
+            onCreated={(bookingId) => {
+              close()
+              navigate(`/crm/bookings?booking=${bookingId}`)
+            }}
+          />
+        ) : opp ? (
+          <BookingStart
+            onClose={close}
+            onStart={(unit) => {
+              const b = initiateBooking(CURRENT_USER_ID, opp.id, unit)
+              toast('Booking initiated')
+              navigate(`/crm/sales/bookings/${b.id}`)
+            }}
+          />
+        ) : null)}
     </div>
   )
 }

@@ -9,7 +9,9 @@ import type { Lead } from '../types'
  * or marked junk shows that instead of the steps it did not reach.
  */
 export default function StageTracker({ lead }: { lead: Lead }) {
-  const stage = leadStage(lead)
+  const rawStage = leadStage(lead)
+  const stage =
+    rawStage === 'Site Visit' && lead.siteVisitCompletedCount > 0 ? 'Negotiation' : rawStage
   const at = PIPELINE.indexOf(stage as (typeof PIPELINE)[number])
 
   if (at < 0) {

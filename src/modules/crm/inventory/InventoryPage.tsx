@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Eye, FileText } from 'lucide-react'
+import { Eye, FileText, Plus } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Card, Checkbox, EmptyState, PageHeader, Segmented } from '@shared/components'
 import { useCan } from '@shared/auth/useCan'
@@ -9,6 +9,7 @@ import { INVENTORY_LABEL } from '@shared/layout/navigation'
 import { useProject } from '@shared/project/project'
 import { useAsync } from '@shared/api/useAsync'
 import { loadUnitFacts, type Inventory, type Unit } from './api'
+import AddStructureModal from './AddStructureModal'
 import ElevationGrid from './ElevationGrid'
 import { OpenUnitsModal, PriceListModal } from './modals'
 import ParkingCard from './ParkingCard'
@@ -53,14 +54,39 @@ export default function InventoryPage() {
 
 function Loader({ name }: { name: string }) {
   const { state, reload } = useInventory(name)
+  const canManage = useCan('inventory:manage')
+  const [addStructure, setAddStructure] = useState(false)
   if (state.status === 'ready') {
     if (state.data.units.length === 0) {
+      const pid = state.data.projectId
       return (
         <div className="flex flex-col gap-5">
-          <Header project={name} />
+          <Header
+            project={name}
+            actions={
+              canManage ? (
+                <Button variant="primary" onClick={() => setAddStructure(true)}>
+                  <Plus size={14} className="mr-2" /> Add towers &amp; flats
+                </Button>
+              ) : undefined
+            }
+          />
           <EmptyState
             title={`No flats in ${name} yet`}
             description="An administrator can add towers and flats, or import them from a CSV file."
+            action={
+              canManage ? (
+                <Button variant="primary" onClick={() => setAddStructure(true)}>
+                  <Plus size={14} className="mr-2" /> Add towers &amp; flats
+                </Button>
+              ) : undefined
+            }
+          />
+          <AddStructureModal
+            open={addStructure}
+            onClose={() => setAddStructure(false)}
+            projectId={pid}
+            onDone={() => reload(pid)}
           />
         </div>
       )
@@ -100,6 +126,7 @@ type ViewProps = {
 function InventoryView({ name, data, rev, reload }: ViewProps) {
   const [params, setParams] = useSearchParams()
   const canOpen = useCan('inventory:open')
+  const canManage = useCan('inventory:manage')
   const { units, slots, counts, structure, projectId } = data
   const [statuses, setStatuses] = useState<UnitStatus[]>([...UNIT_STATUSES])
   const [types, setTypes] = useState<string[]>(() => structure.unit_types.map((t) => t.id))
@@ -107,6 +134,7 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
   const [view, setView] = useState<'elevation' | 'list'>('elevation')
   const [priceList, setPriceList] = useState(false)
   const [openUnits, setOpenUnits] = useState(false)
+  const [addStructure, setAddStructure] = useState(false)
 
   // The URL carries the flat's number (A-0904), which is what people recognise.
   const selected = units.find((u) => u.number === params.get('unit')) ?? units[0]
@@ -167,6 +195,11 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
         project={name}
         actions={
           <>
+            {canManage && (
+              <Button onClick={() => setAddStructure(true)}>
+                <Plus size={14} className="mr-2" /> Add towers &amp; flats
+              </Button>
+            )}
             <Button onClick={() => setPriceList(true)}>
               <FileText size={14} className="mr-2" /> Price list
             </Button>
@@ -315,6 +348,12 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
         units={units}
         towers={structure.towers}
         reload={refresh}
+      />
+      <AddStructureModal
+        open={addStructure}
+        onClose={() => setAddStructure(false)}
+        projectId={projectId}
+        onDone={refresh}
       />
     </div>
   )

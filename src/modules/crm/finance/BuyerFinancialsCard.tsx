@@ -22,7 +22,7 @@ type Props = {
   rev?: number
   onSelectInvoice?: (invoiceId: string) => void
   onRaiseInvoice?: () => void
-  onRecordPayment?: () => void
+  onRecordPayment?: (booking?: BookingPick) => void
 }
 
 function escapeHtml(value: string): string {
@@ -233,7 +233,11 @@ export default function BuyerFinancialsCard({
             </Button>
           )}
           {onRecordPayment && (
-            <Button type="button" className="h-[34px] px-3 text-caption" onClick={onRecordPayment}>
+            <Button
+              type="button"
+              className="h-[34px] px-3 text-caption"
+              onClick={() => onRecordPayment(selectedBooking)}
+            >
               Record payment
             </Button>
           )}

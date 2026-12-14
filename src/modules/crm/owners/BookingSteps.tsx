@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Search } from 'lucide-react'
+import { Plus, Search, Trash2 } from 'lucide-react'
 import { Badge, Button, FormField, Input, Textarea } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import { inr, towerLabel } from '@shared/utils/format'
@@ -603,6 +603,14 @@ export function CostStep({
 }) {
   const c = costSheet(form)
   const noParking = form.parking === PARKING_TYPES[0]
+  const extras = form.extraCharges ?? []
+  const addExtra = () => patch({ extraCharges: [...extras, { reason: '', amount: '' }] })
+  const editExtra = (index: number, patchRow: Partial<{ reason: string; amount: string }>) =>
+    patch({
+      extraCharges: extras.map((row, i) => (i === index ? { ...row, ...patchRow } : row)),
+    })
+  const removeExtra = (index: number) =>
+    patch({ extraCharges: extras.filter((_, i) => i !== index) })
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_300px]">
       <div className="flex flex-col gap-4">
@@ -628,6 +636,50 @@ export function CostStep({
           onChange={(unitCost) => patch({ unitCost })}
           error={errors.unitCost}
         />
+        <div className="flex flex-col gap-2 rounded-control border border-line bg-canvas/50 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-label text-foreground-ink">
+                Price additions (interiors, upgrades, extras)
+              </div>
+              <div className="text-caption text-foreground-muted">
+                Add any extra charges above the listed price with a clear reason for the buyer.
+              </div>
+            </div>
+            <Button type="button" size="sm" onClick={addExtra}>
+              <Plus size={13} className="mr-1" /> Add charge
+            </Button>
+          </div>
+          {extras.map((row, idx) => (
+            <div key={idx} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_160px_auto]">
+              <FormField label={idx === 0 ? 'Reason / description' : ''}>
+                <Input
+                  placeholder="e.g. Interior package, Modular kitchen"
+                  value={row.reason}
+                  onChange={(e) => editExtra(idx, { reason: e.target.value })}
+                />
+              </FormField>
+              <Money
+                label={idx === 0 ? 'Amount (₹)' : ''}
+                value={row.amount}
+                onChange={(amount) => editExtra(idx, { amount })}
+              />
+              <Button
+                type="button"
+                size="sm"
+                aria-label="Remove charge"
+                onClick={() => removeExtra(idx)}
+              >
+                <Trash2 size={14} />
+              </Button>
+            </div>
+          ))}
+          {errors.extraCharges && (
+            <p role="alert" className="text-caption text-danger">
+              {errors.extraCharges}
+            </p>
+          )}
+        </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <SelectField
             label="Car parking"
@@ -699,6 +751,16 @@ export function CostStep({
         className="h-fit rounded-card border border-line bg-hover/40 p-4"
       >
         <SummaryRow label="Unit cost" value={inr(c.unitCost)} muted />
+        {extras
+          .filter((ch) => ch.reason.trim() && Number(ch.amount) > 0)
+          .map((ch, idx) => (
+            <SummaryRow
+              key={`${ch.reason}-${idx}`}
+              label={ch.reason.trim()}
+              value={inr(Number(ch.amount))}
+              muted
+            />
+          ))}
         <SummaryRow label="Car parking" value={inr(c.parking)} muted />
         <div className="border-t border-line">
           <SummaryRow label="Subtotal" value={inr(c.subtotal)} strong />

@@ -11,6 +11,7 @@ import {
   findBookings,
   loadInvoices,
   loadInvoiceStats,
+  type BookingPick,
   type InvoiceFilter,
   type InvoiceRow,
 } from './api'
@@ -80,7 +81,7 @@ export default function InvoicesPage() {
   const [more, setMore] = useState<More>()
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreError, setMoreError] = useState<string>()
-  const [pay, setPay] = useState<{ invoice?: InvoiceRow } | null>(null)
+  const [pay, setPay] = useState<{ invoice?: InvoiceRow; booking?: BookingPick } | null>(null)
   const canPay = useCan('finance:payments')
   const [raiseOpen, setRaiseOpen] = useState(false)
   const [msOpen, setMsOpen] = useState(false)
@@ -163,7 +164,15 @@ export default function InvoicesPage() {
         <Kpi
           label="Received"
           value={s ? inrShort(s.received) : '—'}
-          note={s ? `${pct(s.received, s.invoiced)}% collected` : ' '}
+          note={
+            s
+              ? s.invoiced > 0
+                ? `${pct(s.received, s.invoiced)}% collected`
+                : s.received > 0
+                  ? 'Booking & advance receipts'
+                  : '0% collected'
+              : ' '
+          }
           tone="text-success"
         />
         <Kpi
@@ -319,7 +328,7 @@ export default function InvoicesPage() {
               setSelectedId(id)
             }}
             onRaiseInvoice={canInvoice ? () => setRaiseOpen(true) : undefined}
-            onRecordPayment={canPay ? () => setPay({}) : undefined}
+            onRecordPayment={canPay ? (booking) => setPay({ booking }) : undefined}
           />
         ) : (
           <Card className="py-16 text-center text-body text-foreground-muted">
@@ -333,6 +342,7 @@ export default function InvoicesPage() {
         onClose={() => setPay(null)}
         projectId={projectId}
         invoice={pay?.invoice}
+        booking={pay?.booking}
         onDone={changed}
       />
       <RaiseInvoiceDrawer

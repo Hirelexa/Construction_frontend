@@ -635,8 +635,8 @@ describe('New booking', () => {
       '4 Booking payment',
       '5 Review & terms',
     ])
-    // Only Submit and Save draft are offered until a lead and a unit are chosen.
-    expect(within(modal).queryByRole('button', { name: /Next/ })).toBeNull()
+    // Next is always available to step through, while Submit booking stays disabled until a lead and unit are chosen.
+    expect(within(modal).getByRole('button', { name: /Next/ })).toBeEnabled()
     expect(within(modal).getByRole('button', { name: /Submit booking/ })).toBeDisabled()
 
     await pickLeadAndUnit(modal)

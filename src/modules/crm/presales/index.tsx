@@ -19,8 +19,11 @@ import { useCan } from '@shared/auth/useCan'
 import { useAsync } from '@shared/api/useAsync'
 import { fmtDay } from '@shared/utils/format'
 import { AddLeadDrawer, BulkImportDrawer } from '../sales/components/LeadFormDrawers'
+import { fmtDateTime } from '../sales/format'
+import { loadProjectSiteVisits } from '../sales/leadsApi'
 import { liveProjectId, useLiveLeads } from '../sales/liveLeads'
-import SiteVisitsPage from '../sales/pages/SiteVisitsPage'
+import SiteVisitsPage, { ScheduleVisitDrawer } from '../sales/pages/SiteVisitsPage'
+import type { SiteVisit } from '../sales/types'
 
 type PreSalesLeadRow = {
   id: string
@@ -29,8 +32,14 @@ type PreSalesLeadRow = {
   last_name: string
   phone: string | null
   source_name: string | null
+  sub_source_name: string | null
+  partner_id?: string | null
+  partner_name?: string | null
   owner_name: string | null
   status: string
+  rating?: string | null
+  temperature_band?: string | null
+  site_visit_count?: number | null
   next_follow_up_at: string | null
 }
 
@@ -47,6 +56,7 @@ export default function PreSalesModule() {
   const [q, setQ] = useState('')
   const [rev, setRev] = useState(0)
   const [add, setAdd] = useState<'one' | 'bulk' | null>(null)
+  const [scheduleLeadId, setScheduleLeadId] = useState<string | null>(null)
 
   const statusFilter =
     tab === 'new' ? 'Not Contacted' : tab === 'qualified' ? 'Qualified' : undefined
@@ -67,6 +77,26 @@ export default function PreSalesModule() {
   )
 
   const rows = leads.data?.items ?? []
+
+  const visits = useAsync<SiteVisit[]>(
+    `presales-visits:${projectId ?? 'none'}:${rev}`,
+    () => (projectId && tab !== 'visits' ? loadProjectSiteVisits(projectId).catch(() => []) : Promise.resolve([])),
+  )
+
+  const visitByLead = new Map<string, SiteVisit>()
+  const visitStatsByLead = new Map<string, { total: number; completed: number; scheduled: number }>()
+  for (const v of visits.data ?? []) {
+    const stats = visitStatsByLead.get(v.entityId) ?? { total: 0, completed: 0, scheduled: 0 }
+    stats.total += 1
+    if (v.status === 'Completed') stats.completed += 1
+    if (v.status === 'Scheduled') stats.scheduled += 1
+    visitStatsByLead.set(v.entityId, stats)
+
+    const existing = visitByLead.get(v.entityId)
+    if (!existing || v.status === 'Scheduled' || v.scheduledAt > existing.scheduledAt) {
+      visitByLead.set(v.entityId, v)
+    }
+  }
 
   return (
     <ToastProvider>
@@ -150,14 +180,26 @@ export default function PreSalesModule() {
                   <th className="px-4 py-3">Prospect</th>
                   <th className="px-4 py-3">Phone</th>
                   <th className="px-4 py-3">Source</th>
+                  <th className="px-4 py-3">Sub Source</th>
                   <th className="px-4 py-3">Pre-Sales Owner</th>
                   <th className="px-4 py-3">Next Follow-Up</th>
+                  <th className="px-4 py-3">Site Visit</th>
+                  <th className="px-4 py-3">Temperature</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map((lead) => (
+                {rows.map((lead) => {
+                  const visit = visitByLead.get(lead.id)
+                  const stats = visitStatsByLead.get(lead.id)
+                  const totalVisits = stats?.total ?? lead.site_visit_count ?? 0
+                  const temp = lead.temperature_band || lead.rating || 'Cold'
+                  const displayStatus =
+                    visit?.status === 'Scheduled' && lead.status === 'Not Contacted'
+                      ? 'Site Visit Scheduled'
+                      : lead.status
+                  return (
                   <tr key={lead.id} className="hover:bg-canvas/40">
                     <td className="px-4 py-3 font-mono text-caption text-foreground-muted">
                       {lead.lead_number}
@@ -172,22 +214,102 @@ export default function PreSalesModule() {
                     </td>
                     <td className="px-4 py-3 text-caption">{lead.phone ?? '—'}</td>
                     <td className="px-4 py-3 text-caption">{lead.source_name ?? '—'}</td>
+                    <td className="px-4 py-3 text-caption">
+                      {lead.sub_source_name ? (
+                        lead.sub_source_name
+                      ) : lead.partner_name ? (
+                        lead.partner_id ? (
+                          <Link
+                            to={`/crm/partners/${lead.partner_id}`}
+                            className="text-brand hover:underline"
+                          >
+                            {lead.partner_name}
+                          </Link>
+                        ) : (
+                          lead.partner_name
+                        )
+                      ) : (
+                        '—'
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-caption">{lead.owner_name ?? 'Unassigned'}</td>
                     <td className="px-4 py-3 text-caption">
                       {lead.next_follow_up_at ? fmtDay(lead.next_follow_up_at) : '—'}
                     </td>
+                    <td className="px-4 py-3 text-caption">
+                      {visit ? (
+                        <button
+                          type="button"
+                          onClick={() => setTab('visits')}
+                          className="flex flex-col items-start gap-0.5 text-left hover:underline"
+                        >
+                          <Badge
+                            tone={
+                              visit.status === 'Completed'
+                                ? 'success'
+                                : visit.status === 'Overdue'
+                                  ? 'danger'
+                                  : visit.status === 'Scheduled'
+                                    ? 'info'
+                                    : 'neutral'
+                            }
+                          >
+                            {visit.status} · {fmtDateTime(visit.scheduledAt)}
+                          </Badge>
+                          <span className="text-[11px] text-foreground-muted">
+                            {totalVisits} {totalVisits === 1 ? 'visit' : 'visits'}
+                            {stats && stats.completed > 0 ? ` (${stats.completed} completed)` : ''}
+                          </span>
+                        </button>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
                     <td className="px-4 py-3">
-                      <Badge tone={lead.status === 'Qualified' ? 'success' : 'neutral'}>
-                        {lead.status}
+                      <Badge
+                        tone={
+                          temp === 'Hot'
+                            ? 'danger'
+                            : temp === 'Warm'
+                              ? 'warning'
+                              : 'info'
+                        }
+                      >
+                        {temp}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge
+                        tone={
+                          displayStatus === 'Qualified'
+                            ? 'success'
+                            : displayStatus === 'Site Visit Scheduled'
+                              ? 'info'
+                              : 'neutral'
+                        }
+                      >
+                        {displayStatus}
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Link to={`/crm/sales/leads/${lead.id}`}>
-                        <Button size="sm">Qualify / Visit</Button>
-                      </Link>
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <Link to={`/crm/sales/leads/${lead.id}`}>
+                          <Button size="sm">Engage</Button>
+                        </Link>
+                        {canEdit && (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => setScheduleLeadId(lead.id)}
+                          >
+                            {visit ? '+ New visit' : 'Schedule site visit'}
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </Card>
@@ -207,6 +329,15 @@ export default function PreSalesModule() {
           }}
           lists={[]}
         />
+        {scheduleLeadId && (
+          <ScheduleVisitDrawer
+            initialLeadId={scheduleLeadId}
+            onClose={() => {
+              setScheduleLeadId(null)
+              setRev((r) => r + 1)
+            }}
+          />
+        )}
       </div>
     </ToastProvider>
   )

@@ -41,17 +41,20 @@ export function AddLeadDrawer({
   onClose,
   defaultSource,
   defaultSubSource,
+  defaultPartner,
 }: {
   open: boolean
   onClose: () => void
   defaultSource?: string
   defaultSubSource?: string
+  defaultPartner?: { id: string; name: string }
 }) {
   return open ? (
     <AddLeadForm
       onClose={onClose}
       defaultSource={defaultSource}
       defaultSubSource={defaultSubSource}
+      defaultPartner={defaultPartner}
     />
   ) : null
 }
@@ -60,10 +63,12 @@ function AddLeadForm({
   onClose,
   defaultSource,
   defaultSubSource,
+  defaultPartner,
 }: {
   onClose: () => void
   defaultSource?: string
   defaultSubSource?: string
+  defaultPartner?: { id: string; name: string }
 }) {
   const db = useDb()
   const toast = useToast()
@@ -86,7 +91,7 @@ function AddLeadForm({
   const [saving, setSaving] = useState(false)
   const [touched, setTouched] = useState(false)
   // Who brought the lead; asked only when the source is a channel partner.
-  const [partner, setPartner] = useState<PickedPartner>(null)
+  const [partner, setPartner] = useState<PickedPartner>(defaultPartner ?? null)
   const set = (k: keyof typeof f, v: string) => {
     setF({ ...f, [k]: v, ...(k === 'source' ? { subSource: '' } : {}) })
     if (k === 'source' && !isPartnerSource(v)) setPartner(null)
@@ -203,9 +208,14 @@ function AddLeadForm({
             />
           )}
         </FormField>
-        {isPartnerSource(f.source) && (
-          <PartnerSelect value={partner?.id ?? ''} onChange={setPartner} />
-        )}
+        {isPartnerSource(f.source) &&
+          (defaultPartner ? (
+            <FormField label="Channel partner">
+              <Input value={defaultPartner.name} readOnly disabled />
+            </FormField>
+          ) : (
+            <PartnerSelect value={partner?.id ?? ''} onChange={setPartner} />
+          ))}
         <FormField label="Campaign">
           <Input value={f.campaign} onChange={(e) => set('campaign', e.target.value)} />
         </FormField>
