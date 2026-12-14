@@ -160,7 +160,8 @@ function AddLeadForm({
               const payload = {
                 firstName: f.firstName.trim(),
                 lastName: f.lastName.trim(),
-                mobile: `${f.countryCode.trim()}${f.mobile.trim()}`,
+                countryCode: f.countryCode.trim(),
+                mobile: f.mobile.trim(),
                 email: f.email,
                 source: f.source,
                 subSource: f.subSource,

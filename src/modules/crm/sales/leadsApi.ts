@@ -297,7 +297,9 @@ export async function createLeadApi(
       partner_id: input.partnerId ?? null,
       first_name: input.firstName,
       last_name: input.lastName || null,
-      phone: `${input.countryCode ?? '+91'}${input.mobile}`,
+      phone: input.mobile.trim().startsWith('+')
+        ? input.mobile.trim()
+        : `${input.countryCode ?? '+91'}${input.mobile.trim()}`,
       email: input.email || null,
       campaign: input.campaign || null,
       description: input.description ?? '',
