@@ -46,6 +46,22 @@ type PreSalesLeadRow = {
 
 type PreSalesTab = 'all' | 'new' | 'mine' | 'qualified' | 'followup' | 'visits'
 
+function HighlightMatch({ text, query }: { text: string; query: string }) {
+  const q = query.trim()
+  if (!q) return <>{text}</>
+  const idx = text.toLowerCase().indexOf(q.toLowerCase())
+  if (idx < 0) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="rounded bg-amber-200/80 px-0.5 text-foreground-ink">
+        {text.slice(idx, idx + q.length)}
+      </mark>
+      {text.slice(idx + q.length)}
+    </>
+  )
+}
+
 export default function PreSalesModule() {
   const liveState = useLiveLeads()
   const projectId = liveState === 'live' ? liveProjectId() : liveProjectId()
@@ -190,7 +206,7 @@ export default function PreSalesModule() {
               <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
                 <tr>
                   <th className="px-4 py-3">Lead #</th>
-                  <th className="px-4 py-3">Prospect</th>
+                  <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3">Phone</th>
                   <th className="px-4 py-3">Source</th>
                   <th className="px-4 py-3">Sub Source</th>
@@ -212,40 +228,67 @@ export default function PreSalesModule() {
                     visit?.status === 'Scheduled' && lead.status === 'Not Contacted'
                       ? 'Site Visit Scheduled'
                       : lead.status
+                  const fullName = `${lead.first_name} ${lead.last_name}`.trim() || 'Unnamed'
+                  const subSourceText = lead.sub_source_name || lead.partner_name || ''
+                  const ownerText = lead.owner_name ?? 'Unassigned'
+                  const term = q.trim().toLowerCase()
+                  const matchedOn = term
+                    ? ([
+                        ['Name', fullName],
+                        ['Phone', lead.phone ?? ''],
+                        ['Lead #', lead.lead_number],
+                        ['Source', lead.source_name ?? ''],
+                        ['Sub Source', subSourceText],
+                        ['Owner', ownerText],
+                      ] as const)
+                        .filter(([, val]) => val.toLowerCase().includes(term))
+                        .map(([label]) => label)
+                    : []
                   return (
                   <tr key={lead.id} className="hover:bg-canvas/40">
                     <td className="px-4 py-3 font-mono text-caption text-foreground-muted">
-                      {lead.lead_number}
+                      <HighlightMatch text={lead.lead_number} query={q} />
                     </td>
                     <td className="px-4 py-3 font-medium text-foreground-ink">
                       <Link
                         to={`/crm/sales/leads/${lead.id}`}
                         className="hover:text-brand hover:underline"
                       >
-                        {`${lead.first_name} ${lead.last_name}`.trim() || 'Unnamed'}
+                        <HighlightMatch text={fullName} query={q} />
                       </Link>
+                      {matchedOn.length > 0 && (
+                        <div className="mt-0.5 text-[11px] font-normal text-foreground-muted">
+                          Matched: <span className="font-medium text-brand">{matchedOn.join(', ')}</span>
+                        </div>
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-caption">{lead.phone ?? '—'}</td>
-                    <td className="px-4 py-3 text-caption">{lead.source_name ?? '—'}</td>
+                    <td className="px-4 py-3 text-caption">
+                      <HighlightMatch text={lead.phone ?? '—'} query={q} />
+                    </td>
+                    <td className="px-4 py-3 text-caption">
+                      <HighlightMatch text={lead.source_name ?? '—'} query={q} />
+                    </td>
                     <td className="px-4 py-3 text-caption">
                       {lead.sub_source_name ? (
-                        lead.sub_source_name
+                        <HighlightMatch text={lead.sub_source_name} query={q} />
                       ) : lead.partner_name ? (
                         lead.partner_id ? (
                           <Link
                             to={`/crm/partners/${lead.partner_id}`}
                             className="text-brand hover:underline"
                           >
-                            {lead.partner_name}
+                            <HighlightMatch text={lead.partner_name} query={q} />
                           </Link>
                         ) : (
-                          lead.partner_name
+                          <HighlightMatch text={lead.partner_name} query={q} />
                         )
                       ) : (
                         '—'
                       )}
                     </td>
-                    <td className="px-4 py-3 text-caption">{lead.owner_name ?? 'Unassigned'}</td>
+                    <td className="px-4 py-3 text-caption">
+                      <HighlightMatch text={ownerText} query={q} />
+                    </td>
                     <td className="px-4 py-3 text-caption">
                       {lead.next_follow_up_at ? fmtDay(lead.next_follow_up_at) : '—'}
                     </td>

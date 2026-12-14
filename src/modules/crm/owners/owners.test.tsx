@@ -262,9 +262,11 @@ describe('Owners bookings', () => {
     expect(screen.getByRole('columnheader', { name: 'Lead source' })).toBeInTheDocument()
     expect(screen.getByText('Google Ads')).toBeInTheDocument()
     expect(screen.getByText(/home loans sanctioned/)).toHaveTextContent('1 home loans sanctioned')
+    fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
     fireEvent.change(screen.getByRole('combobox', { name: 'Loan status' }), {
       target: { value: 'sanctioned' },
     })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
     expect(await screen.findByText('No bookings match')).toBeInTheDocument()
     expect(callsTo(calls, `${P}/owner-bookings?loan_status=sanctioned&limit=50`)).toHaveLength(1)
   })
@@ -282,6 +284,8 @@ describe('Owners bookings', () => {
       }),
     )
     renderAt('/owners/bookings')
+    await screen.findByText('Asha Rao')
+    fireEvent.click(screen.getByRole('button', { name: /Filters/ }))
     const tower = await screen.findByRole('combobox', { name: 'Tower' })
     expect(
       within(tower)
@@ -289,6 +293,7 @@ describe('Owners bookings', () => {
         .map((o) => o.textContent),
     ).toEqual(['All towers', 'Tower A'])
     fireEvent.change(tower, { target: { value: 't1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
     await waitFor(() =>
       expect(callsTo(calls, `${P}/owner-bookings?tower_id=t1&limit=50`)).toHaveLength(1),
     )

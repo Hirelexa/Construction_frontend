@@ -31,15 +31,34 @@ export function optionalTextError(value: string, max: number, label = 'Value'): 
   return maxLenError(value, max, label)
 }
 
+export function sanitizeCountryCodeInput(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 3)
+  return digits ? `+${digits}` : '+'
+}
+
+export function countryCodeError(
+  value: string,
+  { required = true, tried = false }: { required?: boolean; tried?: boolean } = {},
+): string | undefined {
+  const raw = value.trim()
+  if (!raw || raw === '+') return required && tried ? 'Required' : undefined
+  if (!/^\+\d{1,3}$/.test(raw)) return 'Enter code like +91'
+  return undefined
+}
+
+export function sanitizePhoneInput(value: string): string {
+  return value.replace(/\D/g, '').slice(0, 10)
+}
+
 export function phoneError(
   value: string,
   { required = false, tried = false }: { required?: boolean; tried?: boolean } = {},
 ): string | undefined {
   const raw = value.trim()
   if (!raw) return required && tried ? 'Required' : undefined
-  if (raw.length > FIELD_MAX.phone) return `Enter at most ${FIELD_MAX.phone} characters`
-  const digits = raw.replace(/[\s\-()+]/g, '')
-  if (!/^\d{10,15}$/.test(digits)) return 'Enter a valid 10–15 digit phone number'
+  if (!/^\d{10}$/.test(raw)) {
+    return 'Enter a valid 10-digit mobile number'
+  }
   return undefined
 }
 

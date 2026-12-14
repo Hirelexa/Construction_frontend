@@ -17,10 +17,13 @@ import {
 import { inrShort, parseRupees } from '@shared/utils/format'
 import {
   FIELD_MAX,
+  countryCodeError,
   emailError,
   optionalTextError,
   phoneError,
   requiredTextError,
+  sanitizeCountryCodeInput,
+  sanitizePhoneInput,
 } from '@shared/utils/validators'
 import {
   MAX_CITY,
@@ -82,6 +85,7 @@ function AddLeadForm({
   const [f, setF] = useState({
     firstName: '',
     lastName: '',
+    countryCode: '+91',
     mobile: '',
     email: '',
     source: defaultSource ?? '',
@@ -108,6 +112,7 @@ function AddLeadForm({
   const subs = sources.subSources[f.source] ?? []
   const firstNameErr = requiredTextError(f.firstName, touched, FIELD_MAX.name, 'First name')
   const lastNameErr = optionalTextError(f.lastName, FIELD_MAX.name, 'Last name')
+  const codeErr = countryCodeError(f.countryCode, { required: true, tried: touched })
   const mobileErr = phoneError(f.mobile, { required: true, tried: touched })
   const emailErr = emailError(f.email)
   const campaignErr = optionalTextError(f.campaign, FIELD_MAX.campaign, 'Campaign')
@@ -123,12 +128,14 @@ function AddLeadForm({
   const valid =
     !firstNameErr &&
     !lastNameErr &&
+    !codeErr &&
     !mobileErr &&
     !emailErr &&
     !campaignErr &&
     !cityErr &&
     !descErr &&
     f.firstName.trim() !== '' &&
+    f.countryCode.trim() !== '' &&
     f.mobile.trim() !== '' &&
     f.source &&
     (f.subSource || subs.length === 0) &&
@@ -149,9 +156,9 @@ function AddLeadForm({
               setTouched(true)
               if (!valid) return
               const payload = {
-                firstName: f.firstName,
-                lastName: f.lastName,
-                mobile: f.mobile,
+                firstName: f.firstName.trim(),
+                lastName: f.lastName.trim(),
+                mobile: `${f.countryCode.trim()}${f.mobile.trim()}`,
                 email: f.email,
                 source: f.source,
                 subSource: f.subSource,
@@ -204,14 +211,26 @@ function AddLeadForm({
             onChange={(e) => set('lastName', e.target.value)}
           />
         </FormField>
-        <FormField label="Mobile" required error={err('mobile')}>
-          <Input
-            inputMode="numeric"
-            maxLength={FIELD_MAX.phone}
-            value={f.mobile}
-            onChange={(e) => set('mobile', e.target.value)}
-          />
-        </FormField>
+        <div className="grid grid-cols-[110px_1fr] gap-2">
+          <FormField label="Code" required error={codeErr}>
+            <Input
+              aria-label="Country code"
+              maxLength={4}
+              placeholder="+91"
+              value={f.countryCode}
+              onChange={(e) => set('countryCode', sanitizeCountryCodeInput(e.target.value))}
+            />
+          </FormField>
+          <FormField label="Mobile" required error={err('mobile')}>
+            <Input
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="10-digit number"
+              value={f.mobile}
+              onChange={(e) => set('mobile', sanitizePhoneInput(e.target.value))}
+            />
+          </FormField>
+        </div>
         <FormField label="Email" error={emailErr}>
           <Input
             type="email"

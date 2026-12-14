@@ -3,10 +3,13 @@ import { Button, Checkbox, Drawer, FormField, Input, Select, useToast } from '@s
 import { parseRupees } from '@shared/utils/format'
 import {
   FIELD_MAX,
+  countryCodeError,
   emailError,
   optionalTextError,
   phoneError,
   requiredTextError,
+  sanitizeCountryCodeInput,
+  sanitizePhoneInput,
 } from '@shared/utils/validators'
 import { statusLabel, statusValue } from '@shared/utils/leadStatus'
 import { MAX_CITY } from '@shared/utils/leadPreferences'
@@ -38,7 +41,8 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
   const [f, setF] = useState({
     firstName: lead?.firstName ?? '',
     lastName: lead?.lastName ?? '',
-    mobile: lead?.mobile ?? '',
+    countryCode: lead?.countryCode || '+91',
+    mobile: sanitizePhoneInput(lead?.mobile ?? ''),
     email: lead?.email ?? '',
     campaign: lead?.campaign ?? '',
     budget: lead?.budget ? String(lead.budget) : '',
@@ -60,6 +64,7 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
   const budgetBad = Number.isNaN(budget)
   const firstNameErr = requiredTextError(f.firstName, touched, FIELD_MAX.name, 'First name')
   const lastNameErr = optionalTextError(f.lastName, FIELD_MAX.name, 'Last name')
+  const codeErr = countryCodeError(f.countryCode, { required: true, tried: touched })
   const mobileErr = phoneError(f.mobile, { required: true, tried: touched })
   const emailErr = emailError(f.email)
   const campaignErr = optionalTextError(f.campaign, FIELD_MAX.campaign, 'Campaign')
@@ -67,11 +72,13 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
   const valid =
     !firstNameErr &&
     !lastNameErr &&
+    !codeErr &&
     !mobileErr &&
     !emailErr &&
     !campaignErr &&
     !cityErr &&
     f.firstName.trim() !== '' &&
+    f.countryCode.trim() !== '' &&
     f.mobile.trim() !== '' &&
     !budgetBad
   const ownerId = db.users.find((u) => u.name === f.owner)?.id
@@ -82,6 +89,7 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
     updateLead(CURRENT_USER_ID, lead.id, {
       firstName: f.firstName.trim(),
       lastName: f.lastName.trim(),
+      countryCode: f.countryCode.trim(),
       mobile: f.mobile.trim(),
       email: f.email.trim(),
       campaign: f.campaign.trim(),
@@ -129,14 +137,26 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
             onChange={(e) => set('lastName', e.target.value)}
           />
         </FormField>
-        <FormField label="Mobile" required error={mobileErr}>
-          <Input
-            inputMode="numeric"
-            maxLength={FIELD_MAX.phone}
-            value={f.mobile}
-            onChange={(e) => set('mobile', e.target.value)}
-          />
-        </FormField>
+        <div className="grid grid-cols-[110px_1fr] gap-2">
+          <FormField label="Code" required error={codeErr}>
+            <Input
+              aria-label="Country code"
+              maxLength={4}
+              placeholder="+91"
+              value={f.countryCode}
+              onChange={(e) => set('countryCode', sanitizeCountryCodeInput(e.target.value))}
+            />
+          </FormField>
+          <FormField label="Mobile" required error={mobileErr}>
+            <Input
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="10-digit number"
+              value={f.mobile}
+              onChange={(e) => set('mobile', sanitizePhoneInput(e.target.value))}
+            />
+          </FormField>
+        </div>
         <FormField label="Email" error={emailErr}>
           <Input
             type="email"

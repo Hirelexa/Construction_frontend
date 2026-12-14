@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Columns3, FileText, Lock, Plus, Search } from 'lucide-react'
+import { Columns3, FileText, Lock, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Button,
@@ -195,6 +195,16 @@ export default function BookingsPage({ projectId, projectName }: Props) {
     ? (s.by_loan_status.sanctioned ?? 0) + (s.by_loan_status.disbursed ?? 0)
     : null
 
+  const [pendingFilters, setPendingFilters] = useState({
+    tower: ALL,
+    floor: ALL,
+    status: ALL,
+    kyc: ALL,
+    crm: ALL,
+    loan: ALL,
+  })
+  const activeFilterCount = [tower, floor, status, kyc, crm, loan].filter((v) => v !== ALL).length
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -285,80 +295,146 @@ export default function BookingsPage({ projectId, projectName }: Props) {
             placeholder="Booking no., buyer or unit"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-[38px] w-[240px] rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
+            className="h-[38px] w-[260px] rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
           />
         </label>
-        {towers.length > 0 && (
-          <div className="w-[150px]">
-            <OptionSelect
-              label="Tower"
-              className="rounded-full"
-              value={tower}
-              onChange={setTower}
-              options={[
-                { id: ALL, label: 'All towers' },
-                ...towers.map((t) => ({ id: t.id, label: towerLabel(t.name) })),
-              ]}
-            />
-          </div>
-        )}
-        {seenFloors.length > 0 && (
-          <div className="w-[140px]">
-            <OptionSelect
-              label="Floor"
-              className="rounded-full"
-              value={floor}
-              onChange={setFloor}
-              options={[
-                { id: ALL, label: 'All floors' },
-                ...seenFloors.map((n) => ({ id: String(n), label: `Floor ${n}` })),
-              ]}
-            />
-          </div>
-        )}
-        <div className="w-[150px]">
-          <OptionSelect
-            label="Status"
-            className="rounded-full"
-            value={status}
-            onChange={setStatus}
-            options={STATUS_OPTIONS}
-          />
-        </div>
-        <div className="w-[160px]">
-          <OptionSelect
-            label="KYC"
-            className="rounded-full"
-            value={kyc}
-            onChange={setKyc}
-            options={KYC_OPTIONS}
-          />
-        </div>
-        {extended && seenCrm.length > 0 && (
-          <div className="w-[180px]">
-            <OptionSelect
-              label="CRM executive"
-              className="rounded-full"
-              value={crm}
-              onChange={setCrm}
-              options={[
-                { id: ALL, label: 'All CRM executives' },
-                ...seenCrm.map((c) => ({ id: c.id, label: c.name })),
-              ]}
-            />
-          </div>
-        )}
-        {extended && (
-          <div className="w-[170px]">
-            <OptionSelect
-              label="Loan status"
-              className="rounded-full"
-              value={loan}
-              onChange={setLoan}
-              options={LOAN_OPTIONS}
-            />
-          </div>
-        )}
+        <Popover
+          className="w-[440px] max-w-[calc(100vw-2rem)]"
+          trigger={({ toggle }) => (
+            <Button
+              onClick={() => {
+                setPendingFilters({ tower, floor, status, kyc, crm, loan })
+                toggle()
+              }}
+            >
+              <SlidersHorizontal size={14} className="mr-2" />
+              Filters
+              {activeFilterCount > 0 && (
+                <span className="ml-2 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold text-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </Button>
+          )}
+        >
+          {(close) => (
+            <div className="flex flex-col gap-3 p-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {towers.length > 0 && (
+                  <div className="flex flex-col gap-1">
+                    <span className="text-label text-foreground-muted">Tower</span>
+                    <OptionSelect
+                      label="Tower"
+                      value={pendingFilters.tower}
+                      onChange={(v) => setPendingFilters((f) => ({ ...f, tower: v }))}
+                      options={[
+                        { id: ALL, label: 'All towers' },
+                        ...towers.map((t) => ({ id: t.id, label: towerLabel(t.name) })),
+                      ]}
+                    />
+                  </div>
+                )}
+                {seenFloors.length > 0 && (
+                  <div className="flex flex-col gap-1">
+                    <span className="text-label text-foreground-muted">Floor</span>
+                    <OptionSelect
+                      label="Floor"
+                      value={pendingFilters.floor}
+                      onChange={(v) => setPendingFilters((f) => ({ ...f, floor: v }))}
+                      options={[
+                        { id: ALL, label: 'All floors' },
+                        ...seenFloors.map((n) => ({ id: String(n), label: `Floor ${n}` })),
+                      ]}
+                    />
+                  </div>
+                )}
+                <div className="flex flex-col gap-1">
+                  <span className="text-label text-foreground-muted">Status</span>
+                  <OptionSelect
+                    label="Status"
+                    value={pendingFilters.status}
+                    onChange={(v) => setPendingFilters((f) => ({ ...f, status: v }))}
+                    options={STATUS_OPTIONS}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-label text-foreground-muted">KYC</span>
+                  <OptionSelect
+                    label="KYC"
+                    value={pendingFilters.kyc}
+                    onChange={(v) => setPendingFilters((f) => ({ ...f, kyc: v }))}
+                    options={KYC_OPTIONS}
+                  />
+                </div>
+                {extended && seenCrm.length > 0 && (
+                  <div className="flex flex-col gap-1">
+                    <span className="text-label text-foreground-muted">CRM executive</span>
+                    <OptionSelect
+                      label="CRM executive"
+                      value={pendingFilters.crm}
+                      onChange={(v) => setPendingFilters((f) => ({ ...f, crm: v }))}
+                      options={[
+                        { id: ALL, label: 'All CRM executives' },
+                        ...seenCrm.map((c) => ({ id: c.id, label: c.name })),
+                      ]}
+                    />
+                  </div>
+                )}
+                {extended && (
+                  <div className="flex flex-col gap-1">
+                    <span className="text-label text-foreground-muted">Loan status</span>
+                    <OptionSelect
+                      label="Loan status"
+                      value={pendingFilters.loan}
+                      onChange={(v) => setPendingFilters((f) => ({ ...f, loan: v }))}
+                      options={LOAN_OPTIONS}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="flex items-center justify-between border-t border-line pt-2.5">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const reset = {
+                      tower: ALL,
+                      floor: ALL,
+                      status: ALL,
+                      kyc: ALL,
+                      crm: ALL,
+                      loan: ALL,
+                    }
+                    setPendingFilters(reset)
+                    setTower(ALL)
+                    setFloor(ALL)
+                    setStatus(ALL)
+                    setKyc(ALL)
+                    setCrm(ALL)
+                    setLoan(ALL)
+                    close()
+                  }}
+                >
+                  Clear all
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    setTower(pendingFilters.tower)
+                    setFloor(pendingFilters.floor)
+                    setStatus(pendingFilters.status)
+                    setKyc(pendingFilters.kyc)
+                    setCrm(pendingFilters.crm)
+                    setLoan(pendingFilters.loan)
+                    close()
+                  }}
+                >
+                  Apply
+                </Button>
+              </div>
+            </div>
+          )}
+        </Popover>
         <div className="ml-auto w-[220px]">
           <OptionSelect
             label="Sort by"
