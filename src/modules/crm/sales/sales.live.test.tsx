@@ -494,7 +494,7 @@ describe('what the buyer is looking for, on the server', () => {
       },
     })
     const header = ['firstName', 'lastName', 'mobile', 'email', 'channel', 'campaign', 'notes']
-    await importCsv('pid', [
+    const report = await importCsv('pid', [
       [...header, 'budget', 'bhk', 'timeline', 'city', 'nri'],
       [
         'Asha',
@@ -512,11 +512,31 @@ describe('what the buyer is looking for, on the server', () => {
       ],
       ['Ravi', '', '9876500302', '', '', '', '', '95 L'],
     ])
+    expect(report).toEqual({ created: 2, duplicates: 0, errors: [] })
     expect(sent[0]!.split('\n')).toEqual([
       'first_name,last_name,phone,email,budget,bhk,timeline,city,nri',
       '"Asha","Rao","9876500301","","1.4 Cr","2/3 BHK","3 months","Pune","yes"',
       '"Ravi","","9876500302","","95 L","","","",""',
     ])
+  })
+
+  it('returns duplicate counts from the server import report', async () => {
+    mockApi({
+      '/lead-sources': {
+        body: {
+          items: [{ id: 's9', name: 'Bulk Data Upload', is_active: true, sub_sources: [] }],
+        },
+      },
+      [`${P}/leads/import?dry_run=false&source_id=s9`]: {
+        body: { created: 0, duplicates: 2, errors: [] },
+      },
+    })
+    const report = await importCsv('pid', [
+      ['firstName', 'lastName', 'mobile', 'email'],
+      ['Asha', 'Rao', '9876500301', ''],
+      ['Ravi', '', '9876500302', ''],
+    ])
+    expect(report).toEqual({ created: 0, duplicates: 2, errors: [] })
   })
 })
 

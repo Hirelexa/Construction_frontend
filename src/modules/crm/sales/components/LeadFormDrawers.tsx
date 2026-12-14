@@ -34,7 +34,7 @@ import {
   type PropertyType,
 } from '@shared/utils/leadPreferences'
 import { CURRENT_USER_ID } from '../constants'
-import { isLive, pushCreate } from '../liveLeads'
+import { isLive, pushCreate, pushImport } from '../liveLeads'
 import { useSourceOptions } from '../useSourceOptions'
 import { isPartnerSource } from '../partnerSource'
 import PartnerSelect, { type PickedPartner } from './PartnerSelect'
@@ -425,6 +425,7 @@ export function BulkImportDrawer({
   const [rows, setRows] = useState<string[][]>([])
   const [fileName, setFileName] = useState('')
   const [listName, setListName] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   if (!open) return null
   const list = lists.find((l) => l.name === listName)
 
@@ -450,14 +451,68 @@ export function BulkImportDrawer({
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose} disabled={submitting}>
+            Cancel
+          </Button>
           <Button
             variant="primary"
-            disabled={rows.length === 0}
-            onClick={() => {
+            disabled={rows.length === 0 || submitting}
+            onClick={async () => {
+              setError('')
               const prepared = applyDefaultSource(rows, defaultSource, defaultSubSource)
               const problems = importProblems(prepared)
               if (problems.length > 0) return setError(problems.join(' '))
+
+              if (isLive()) {
+                setSubmitting(true)
+                try {
+                  const report = await pushImport(prepared, list?.id)
+                  if (!report) {
+                    setError('Could not complete import.')
+                    return
+                  }
+                  const { created, duplicates, errors, list_added = 0 } = report
+                  if (created === 0 && duplicates > 0) {
+                    if (list && list_added > 0) {
+                      toast(
+                        `${list_added} existing lead${list_added === 1 ? '' : 's'} added to ${list.name} (${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped)`,
+                      )
+                      onClose()
+                      return
+                    }
+                    setError(
+                      `No new leads imported — ${duplicates} duplicate lead${duplicates === 1 ? '' : 's'} already exist.`,
+                    )
+                    return
+                  }
+                  if (created === 0) {
+                    const firstErr = errors?.[0]
+                    const msg =
+                      typeof firstErr === 'string'
+                        ? firstErr
+                        : firstErr?.reason
+                          ? `Row ${firstErr.row ?? '?'}: ${firstErr.reason}`
+                          : 'No valid rows found. Each row needs a first name and mobile.'
+                    setError(msg)
+                    return
+                  }
+                  const base = list
+                    ? `${created} lead${created === 1 ? '' : 's'} imported into ${list.name}`
+                    : `${created} lead${created === 1 ? '' : 's'} imported`
+                  const dupNote =
+                    duplicates > 0
+                      ? `, ${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped`
+                      : ''
+                  toast(`${base}${dupNote}`)
+                  onClose()
+                } catch (err) {
+                  setError(errorMessage(err))
+                } finally {
+                  setSubmitting(false)
+                }
+                return
+              }
+
               const n = importLeadRows(CURRENT_USER_ID, prepared, list?.id)
               if (n === 0)
                 return setError('No valid rows found. Each row needs a first name and mobile.')
@@ -465,7 +520,7 @@ export function BulkImportDrawer({
               onClose()
             }}
           >
-            Import
+            {submitting ? 'Importing…' : 'Import'}
           </Button>
         </>
       }

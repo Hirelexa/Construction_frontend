@@ -527,6 +527,14 @@ export function decodeTask(detail: string): { title: string; dueAt: string | nul
   return m ? { title: m[1], dueAt: m[2] } : { title: detail, dueAt: null }
 }
 
+export type ImportReport = {
+  created: number
+  duplicates: number
+  errors: Array<{ row?: number; reason?: string } | string>
+  list_added?: number
+  list_already?: number
+}
+
 /** A CSV import. Rows without a source use `Bulk Data Upload`, which is created if missing. */
 /**
  * Import rows as leads. With `listId` the server also adds them to that list: people who are already
@@ -536,7 +544,7 @@ export async function importCsv(
   projectId: string,
   rows: string[][],
   listId?: string,
-): Promise<number> {
+): Promise<ImportReport> {
   const { sourceId } = await resolveSource('Bulk Data Upload', '')
   const quote = (v: string) => `"${v.replace(/"/g, '""')}"`
   const csv = [
@@ -551,7 +559,7 @@ export async function importCsv(
           .join(','),
       ),
   ].join('\n')
-  const report = await authedFetch<{ created: number; duplicates: number; errors: unknown[] }>(
+  return authedFetch<ImportReport>(
     `/projects/${projectId}/leads/import?dry_run=false&source_id=${sourceId}${listId ? `&list_id=${listId}` : ''}`,
     {
       method: 'POST',
@@ -559,7 +567,6 @@ export async function importCsv(
       headers: { 'Content-Type': 'text/csv' },
     },
   )
-  return report.created
 }
 
 const TYPE: Record<string, ActivityType> = {
