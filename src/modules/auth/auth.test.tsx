@@ -129,7 +129,7 @@ describe('signed out', () => {
       })
     })
 
-    it('routes an HRMS-only employee to their self-service portal from the overview URL', async () => {
+    it('routes a newly signed-in HRMS-only account to its landing page, not the previous CRM page', async () => {
       const { calls } = mockApi({
         '/auth/login': {
           body: apiSession('hrms-access-token', {
@@ -143,10 +143,10 @@ describe('signed out', () => {
           body: { items: [], total: 0, limit: 100, offset: 0 },
         },
       })
-      renderApp('/overview')
+      renderApp('/crm/sales')
       submit('employee@example.com', 'a good long password')
 
-      // Not the dashboard: an employee has no HRMS view permission, so use their own portal.
+      // The requested CRM page is ignored; the newly authenticated account's access decides.
       await waitFor(() => expect(window.location.pathname).toBe('/hrms/me/home'))
       expect(calls.filter((c) => c.url.endsWith('/auth/login'))).toHaveLength(1)
     })
@@ -156,7 +156,7 @@ describe('signed out', () => {
       renderApp('/profile')
       fireEvent.click(screen.getByLabelText('Keep me signed in on this device'))
       submit('praveena@example.com', 'a good long password')
-      await screen.findByRole('heading', { name: 'Profile' })
+      await screen.findByRole('heading', { name: 'Control center' })
       expect(bodyOf(calls[0])).toMatchObject({ remember_me: true })
     })
 
@@ -164,7 +164,7 @@ describe('signed out', () => {
       mockApi({ '/auth/login': { body: apiSession('secret-access-token') } })
       renderApp('/profile')
       submit('praveena@example.com', 'a good long password')
-      await screen.findByRole('heading', { name: 'Profile' })
+      await screen.findByRole('heading', { name: 'Control center' })
       expect(getAccessToken()).toBe('secret-access-token')
       const stored = JSON.stringify({ ...window.localStorage, ...window.sessionStorage })
       expect(stored).not.toContain('secret-access-token')
@@ -186,7 +186,7 @@ describe('signed out', () => {
         </AppProviders>,
       )
       submit('praveena@example.com', 'a good long password')
-      await screen.findByRole('heading', { name: 'Profile' })
+      await screen.findByRole('heading', { name: 'Control center' })
       expect(seen).toMatchObject({
         id: 'u1',
         roleLabel: 'Administrator',
@@ -195,9 +195,9 @@ describe('signed out', () => {
       })
     })
 
-    it('returns to the page the visitor was heading for', async () => {
+    it('starts at the account landing page instead of returning to the requested page', async () => {
       mockApi({ '/auth/login': { body: apiSession() } })
-      renderApp('/overview')
+      renderApp('/profile')
       expect(window.location.pathname).toBe('/sign-in')
       submit('praveena@example.com', 'a good long password')
       await screen.findByRole('heading', { name: 'Control center' })
@@ -273,7 +273,7 @@ describe('signed out', () => {
       fireEvent.click(button)
       expect(logins()).toHaveLength(1)
       gate.resolve({ body: apiSession() })
-      await screen.findByRole('heading', { name: 'Profile' })
+      await screen.findByRole('heading', { name: 'Control center' })
       expect(logins()).toHaveLength(1)
     })
   })
@@ -327,8 +327,9 @@ describe('restoring a session on page load', () => {
 
   it('sends a returning user straight to the page they were heading for', async () => {
     mockApi({ '/auth/refresh': { body: apiSession() } })
+    const restored = restoreSession()
     renderApp('/profile')
-    await act(() => restoreSession())
+    await act(() => restored)
     await waitFor(() => expect(window.location.pathname).toBe('/profile'))
   })
 
@@ -425,6 +426,22 @@ describe('signed in', () => {
     expect(logout.init.method).toBe('POST')
     expect(logout.init.credentials).toBe('include')
     expect(headerOf(logout, 'X-Requested-With')).toBe('construction-web')
+  })
+
+  it('starts at the landing page after the same account signs out and back in', async () => {
+    mockApi({
+      '/auth/logout': { status: 204 },
+      '/auth/sessions': { body: [] },
+      '/auth/login': { body: apiSession() },
+    })
+    renderApp('/profile')
+    fireEvent.click(screen.getByRole('button', { name: /Sign out/ }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+
+    submit('praveena@example.com', 'a good long password')
+
+    expect(await screen.findByRole('heading', { name: 'Control center' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/overview')
   })
 
   it('forgets the session at once, without waiting for the server', () => {
