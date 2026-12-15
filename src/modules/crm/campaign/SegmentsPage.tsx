@@ -101,7 +101,7 @@ export default function SegmentsPage({ projectId, projectName }: Props) {
 function SegmentCard({ segment, lookups }: { segment: Segment; lookups: Lookups }) {
   const rules = describeRules(segment.rules, lookups)
   return (
-    <Card className="relative flex flex-col gap-2 transition-colors focus-within:border-brand hover:border-brand">
+    <Card className="relative flex min-w-0 flex-col gap-2 transition-colors focus-within:border-brand hover:border-brand">
       <h3 className="truncate text-subheading">
         {/* The whole card is the click target: the link's ::after covers it. */}
         <Link
@@ -119,10 +119,12 @@ function SegmentCard({ segment, lookups }: { segment: Segment; lookups: Lookups 
           {segment.memberCount === 1 ? 'lead matches' : 'leads match'}
         </span>
       </div>
-      <ul aria-label="Conditions" className="flex flex-wrap gap-1">
+      <ul aria-label="Conditions" className="flex min-w-0 flex-wrap gap-1">
         {rules.slice(0, SHOWN_RULES).map((rule) => (
-          <li key={rule}>
-            <Badge tone="outline">{rule}</Badge>
+          <li key={rule} className="min-w-0 max-w-full">
+            <Badge tone="outline" title={rule} className="block max-w-full truncate">
+              {rule}
+            </Badge>
           </li>
         ))}
         {rules.length > SHOWN_RULES && (
