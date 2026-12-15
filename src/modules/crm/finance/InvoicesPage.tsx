@@ -122,6 +122,8 @@ export default function InvoicesPage() {
   const [rev, setRev] = useState(0)
   const [chosenView, setChosenView] = useState<View>()
   const [selectedId, setSelectedId] = useState<string>()
+  // An invoice opened from a link or just raised: it may not be among the ones the list has loaded.
+  const [linked, setLinked] = useState<{ filter: string; invoice: InvoiceRow }>()
   const [selectedBookingId, setSelectedBookingId] = useState<string>()
   const [more, setMore] = useState<More>()
   const [loadingMore, setLoadingMore] = useState(false)
@@ -147,7 +149,11 @@ export default function InvoicesPage() {
   // A search that finds a buyer but no invoice opens on the buyer, until a list is chosen by hand.
   const onlyBuyers = status === 'all' && first.data?.items.length === 0 && bookings.length > 0
   const view = chosenView ?? (onlyBuyers ? 'buyers' : 'invoices')
-  const selected = items.find((i) => i.id === selectedId) ?? items[0]
+  const selected =
+    items.find((i) => i.id === selectedId) ??
+    (linked?.filter === `${status}|${q}` && linked.invoice.id === selectedId
+      ? linked.invoice
+      : items[0])
   const booking = bookings.find((b) => b.id === selectedBookingId) ?? bookings[0]
   /** On a phone the details are under the list, so a choice there has to bring them into view. */
   const showDetail = () => {
@@ -157,9 +163,10 @@ export default function InvoicesPage() {
     if (top < 0 || top > window.innerHeight * 0.75)
       el.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
-  const openInvoice = (id: string) => {
+  const openInvoice = (invoice: InvoiceRow) => {
     setChosenView('invoices')
-    setSelectedId(id)
+    setSelectedId(invoice.id)
+    setLinked({ filter: `${status}|${q}`, invoice })
   }
   const changed = () => setRev((n) => n + 1)
   const s = stats.data
@@ -414,8 +421,8 @@ export default function InvoicesPage() {
         open={raiseOpen}
         onClose={() => setRaiseOpen(false)}
         projectId={projectId}
-        onRaised={(id) => {
-          openInvoice(id)
+        onRaised={(invoice) => {
+          openInvoice(invoice)
           changed()
         }}
       />

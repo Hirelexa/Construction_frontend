@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Download, FileText, Plus } from 'lucide-react'
-import { Badge, Button, Card } from '@shared/components'
+import { Badge, Button, Card, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useSession } from '@shared/auth/session'
@@ -9,14 +9,24 @@ import { imageUrlToEmbeddedLogo } from '@shared/branding/logoDataUrl'
 import logo from '../../../assets/bonsai-logo.png'
 import { downloadBlob } from '@shared/utils/download'
 import { fmtDay, inr } from '@shared/utils/format'
-import { demandLetter, loadBookingFinance, type BookingFinance, type BookingPick } from './api'
+import {
+  demandLetter,
+  downloadReceipt,
+  loadBookingFinance,
+  MODE_LABEL,
+  type BookingFinance,
+  type BookingPaymentRow,
+  type BookingPick,
+  type InvoiceRow,
+  type PaymentMode,
+} from './api'
 import { STATUS_LABEL, STATUS_TONE } from './status'
 
 type Props = {
   projectId: string
   booking: BookingPick
   rev?: number
-  onSelectInvoice?: (invoiceId: string) => void
+  onSelectInvoice?: (invoice: InvoiceRow) => void
   onRaiseInvoice?: () => void
   onRecordPayment?: () => void
 }
@@ -27,6 +37,13 @@ function escapeHtml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+}
+
+/** What a payment went to, in words: for the downloaded statement. */
+function paidText(p: BookingPaymentRow): string {
+  const parts = p.paid.map((i) => (p.paid.length > 1 ? `${i.number} (${inr(i.amount)})` : i.number))
+  if (p.status === 'recorded' && p.unallocated > 0) parts.push(`${inr(p.unallocated)} advance`)
+  return parts.join(', ') || '—'
 }
 
 async function downloadStatementDoc(
@@ -42,13 +59,14 @@ async function downloadStatementDoc(
   const balanceLeft = Math.max(0, detail.agreementValue - detail.received)
   const paymentRows =
     detail.payments.length === 0
-      ? `<tr><td colspan="5" style="padding:8px;color:#666;">No payment receipts recorded for this booking yet.</td></tr>`
+      ? `<tr><td colspan="6" style="padding:8px;color:#666;">No payment receipts recorded for this booking yet.</td></tr>`
       : detail.payments
           .map(
             (p) => `<tr>
               <td style="border:1px solid #d1d5db;padding:6px 8px;">${escapeHtml(p.receiptNumber)}</td>
               <td style="border:1px solid #d1d5db;padding:6px 8px;">${escapeHtml(fmtDay(p.receivedOn))}</td>
               <td style="border:1px solid #d1d5db;padding:6px 8px;">${escapeHtml(p.mode.toUpperCase())}${p.reference ? ` · ${escapeHtml(p.reference)}` : ''}</td>
+              <td style="border:1px solid #d1d5db;padding:6px 8px;">${escapeHtml(paidText(p))}</td>
               <td style="border:1px solid #d1d5db;padding:6px 8px;">${escapeHtml(p.status)}</td>
               <td style="border:1px solid #d1d5db;padding:6px 8px;text-align:right;font-weight:600;">${escapeHtml(inr(p.amount))}</td>
             </tr>`,
@@ -133,6 +151,7 @@ async function downloadStatementDoc(
         <th style="border:1px solid #d1d5db;padding:6px 8px;text-align:left;">Receipt #</th>
         <th style="border:1px solid #d1d5db;padding:6px 8px;text-align:left;">Date</th>
         <th style="border:1px solid #d1d5db;padding:6px 8px;text-align:left;">Mode / Reference</th>
+        <th style="border:1px solid #d1d5db;padding:6px 8px;text-align:left;">Invoice</th>
         <th style="border:1px solid #d1d5db;padding:6px 8px;text-align:left;">Status</th>
         <th style="border:1px solid #d1d5db;padding:6px 8px;text-align:right;">Amount</th>
       </tr>
@@ -162,6 +181,7 @@ export default function BuyerFinancialsCard({
   onRaiseInvoice,
   onRecordPayment,
 }: Props) {
+  const toast = useToast()
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
 
   const account = useAsync(`buyer-fin-detail:${projectId}:${booking.id}:${rev}`, () =>
@@ -181,6 +201,22 @@ export default function BuyerFinancialsCard({
     } finally {
       setDownloadingId(null)
     }
+  }
+
+  const handleDownloadReceipt = async (p: BookingPaymentRow) => {
+    setDownloadingId(p.id)
+    try {
+      await downloadReceipt(projectId, { id: p.id, receipt: p.receiptNumber })
+    } catch (e) {
+      toast(errorMessage(e))
+    } finally {
+      setDownloadingId(null)
+    }
+  }
+
+  const openInvoice = (invoiceId: string) => {
+    const invoice = detail?.invoices.find((i) => i.id === invoiceId)
+    if (invoice) onSelectInvoice?.(invoice)
   }
 
   return (
@@ -278,7 +314,7 @@ export default function BuyerFinancialsCard({
                   >
                     <button
                       type="button"
-                      onClick={() => onSelectInvoice?.(inv.id)}
+                      onClick={() => onSelectInvoice?.(inv)}
                       className="font-medium text-brand hover:underline"
                     >
                       {inv.number}
@@ -317,8 +353,12 @@ export default function BuyerFinancialsCard({
                       <th className="py-1.5 pr-3">Receipt #</th>
                       <th className="py-1.5 pr-3">Date</th>
                       <th className="py-1.5 pr-3">Mode / Reference</th>
+                      <th className="py-1.5 pr-3">Invoice</th>
                       <th className="py-1.5 pr-3">Status</th>
                       <th className="py-1.5 text-right">Amount</th>
+                      <th className="py-1.5 pl-4">
+                        <span className="sr-only">Receipt</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line/60">
@@ -327,8 +367,34 @@ export default function BuyerFinancialsCard({
                         <td className="py-1.5 pr-3 font-mono font-medium">{p.receiptNumber}</td>
                         <td className="py-1.5 pr-3">{fmtDay(p.receivedOn)}</td>
                         <td className="py-1.5 pr-3">
-                          {p.mode.toUpperCase()}
+                          {MODE_LABEL[p.mode as PaymentMode] ?? p.mode}
                           {p.reference ? ` · ${p.reference}` : ''}
+                        </td>
+                        <td className="py-1.5 pr-3">
+                          {p.paid.map((i) => (
+                            <div key={i.invoiceId}>
+                              <button
+                                type="button"
+                                title={`Open ${i.number}`}
+                                onClick={() => openInvoice(i.invoiceId)}
+                                className="cursor-pointer font-medium whitespace-nowrap text-brand hover:underline"
+                              >
+                                {i.number}
+                              </button>
+                              <span className="text-foreground-muted">
+                                {' · '}
+                                {i.milestone ?? 'Ad hoc invoice'}
+                                {i.amount !== p.amount && ` · ${inr(i.amount)}`}
+                              </span>
+                            </div>
+                          ))}
+                          {p.status === 'recorded' && p.unallocated > 0 ? (
+                            <div className="text-foreground-muted">
+                              {inr(p.unallocated)} not used on an invoice yet
+                            </div>
+                          ) : (
+                            p.paid.length === 0 && '—'
+                          )}
                         </td>
                         <td className="py-1.5 pr-3">
                           <Badge
@@ -343,6 +409,20 @@ export default function BuyerFinancialsCard({
                         </td>
                         <td className="py-1.5 text-right font-semibold tabular-nums">
                           {inr(p.amount)}
+                        </td>
+                        <td className="w-px py-1.5 pl-4 text-right whitespace-nowrap">
+                          {p.status === 'recorded' && (
+                            <button
+                              type="button"
+                              aria-label={`Download receipt ${p.receiptNumber}`}
+                              disabled={downloadingId === p.id}
+                              onClick={() => void handleDownloadReceipt(p)}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded border border-line px-2 py-0.5 text-[11px] hover:bg-hover disabled:opacity-50"
+                            >
+                              <Download size={12} />
+                              {downloadingId === p.id ? 'Downloading…' : 'Receipt'}
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}

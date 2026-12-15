@@ -24,6 +24,7 @@ import {
   applyAdvance,
   demandLetter,
   demandLetterHtml,
+  downloadReceipt,
   loadInvoice,
   sendDemandLetterEmail,
   sendReminder,
@@ -151,6 +152,17 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
         `Demand letter ${v.number.replace(/\//g, '-')}.pdf`,
         await demandLetter(projectId, v.id),
       )
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const receipt = async (payment: { id: string; receipt: string }) => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await downloadReceipt(projectId, payment)
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -342,7 +354,17 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
                       {p.reference ? ` · ref ${p.reference}` : ''} · receipt {p.receipt}
                     </span>
                   </span>
-                  <Badge tone={RECON_TONE[p.recon]}>{RECON_LABEL[p.recon]}</Badge>
+                  <span className="flex flex-wrap items-center justify-end gap-2">
+                    <Badge tone={RECON_TONE[p.recon]}>{RECON_LABEL[p.recon]}</Badge>
+                    <Button
+                      className="h-[30px] px-3 text-caption print:hidden"
+                      aria-label={`Download receipt ${p.receipt}`}
+                      disabled={busy}
+                      onClick={() => void receipt({ id: p.paymentId, receipt: p.receipt })}
+                    >
+                      <Download size={12} className="mr-1.5" /> Receipt
+                    </Button>
+                  </span>
                 </li>
               ))}
               {live && v.balance > 0 && (
