@@ -19,7 +19,7 @@ import { useProject } from '@shared/project/project'
 import { inr } from '@shared/utils/format'
 import { AddLeadDrawer, BulkImportDrawer } from '../sales/components/LeadFormDrawers'
 import { useDb } from '../sales/store'
-import { useLiveLeads } from '../sales/liveLeads'
+import { useLiveProject } from '../sales/liveLeads'
 import {
   exportSpend,
   loadChannel,
@@ -139,7 +139,7 @@ function ChannelView({
   initialRange: RangeKey
   initialCustomRange: MarketingDateRange | null
 }) {
-  const liveState = useLiveLeads()
+  const { state: liveState } = useLiveProject()
   const db = useDb()
   const { sourceId = '' } = useParams()
   const [, setParams] = useSearchParams()
@@ -378,7 +378,7 @@ function ChannelView({
         </Card>
       </div>
 
-      <ChannelLeads channel={row.label} />
+      <ChannelLeads channel={row.label} projectId={projectId} sourceId={sourceId} rev={rev} />
 
       <AddSpendDrawer
         open={addSpend}

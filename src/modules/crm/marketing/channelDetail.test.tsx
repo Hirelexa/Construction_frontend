@@ -185,6 +185,12 @@ function routes(range: 'month' | 'quarter' = 'month') {
     '/auth/me': { body: { id: 'me1', name: 'Praveena K' } },
     '/admin/users?limit=100': { body: { items: [{ id: 'me1', name: 'Praveena K' }] } },
     '/projects/pid/leads?limit=100': { body: { items: LEADS, next_cursor: null } },
+    '/projects/pid/leads?source_id=g1&limit=20': { body: { items: LEADS.slice(0, 1), next_cursor: null } },
+    '/projects/pid/leads/stats?source_id=g1&group_by=status': { body: { total: 1 } },
+    '/projects/pid/leads?source_id=ai1&limit=20': { body: { items: LEADS, next_cursor: null } },
+    '/projects/pid/leads/stats?source_id=ai1&group_by=status': { body: { total: LEADS.length } },
+    '/projects/pid/leads?source_id=h1&limit=20': { body: { items: LEADS.slice(1, 2), next_cursor: null } },
+    '/projects/pid/leads/stats?source_id=h1&group_by=status': { body: { total: 1 } },
     '/projects/pid/opportunities?view=board': { body: { columns: [] } },
     '/projects/pid/opportunities?limit=100': { body: { items: [], next_cursor: null } },
     '/projects/pid/bookings?limit=100': { body: { items: [], next_cursor: null } },
@@ -691,7 +697,7 @@ describe('Channel page', () => {
   it("opens this channel's own assets, read-only without the asset permission", async () => {
     const { calls } = mockApi({
       ...routes(),
-      [`${M}/assets?offset=0&limit=50&source_id=g1`]: { body: { items: [], total: 0 } },
+      [`${M}/assets?offset=0&limit=20&source_id=g1`]: { body: { items: [], total: 0 } },
     })
     renderAt('/marketing/channels/g1')
     await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
@@ -704,7 +710,7 @@ describe('Channel page', () => {
     expect(within(dialog).queryByTestId('file-input')).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: 'Upload asset' })).not.toBeInTheDocument()
     // Only this channel's assets were asked for.
-    expect(calls.some((c) => c.url.endsWith(`${M}/assets?offset=0&limit=50&source_id=g1`))).toBe(
+    expect(calls.some((c) => c.url.endsWith(`${M}/assets?offset=0&limit=20&source_id=g1`))).toBe(
       true,
     )
   })
@@ -737,7 +743,7 @@ describe('Channel page', () => {
     }
     const { calls } = mockApi({
       ...routes(),
-      [`${M}/assets?offset=0&limit=50&source_id=g1`]: () => ({
+      [`${M}/assets?offset=0&limit=20&source_id=g1`]: () => ({
         body: { items: uploaded ? [asset] : [], total: uploaded ? 1 : 0 },
       }),
       [`${M}/assets?source_id=g1`]: () => {
@@ -797,7 +803,7 @@ describe('Channel page', () => {
     }
     const { calls } = mockApi({
       ...routes(),
-      [`${M}/assets?offset=0&limit=50&source_id=g1`]: () => ({
+      [`${M}/assets?offset=0&limit=20&source_id=g1`]: () => ({
         body: { items: !removed ? [asset] : [], total: !removed ? 1 : 0 },
       }),
       [`${M}/assets/asset-1`]: () => {

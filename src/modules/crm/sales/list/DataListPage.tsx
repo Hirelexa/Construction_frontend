@@ -40,6 +40,8 @@ type DataListPageProps<T> = {
   embedded?: boolean
   /** Where the chosen columns and tabs are remembered; defaults to the entity (one list per entity). */
   storageKey?: string
+  /** When set, `rows` is already the current server page and `serverTotal` is the full count. */
+  serverTotal?: number
 }
 
 /** Words that were renamed. A tab or link saved before then still holds the old one. */
@@ -73,6 +75,7 @@ export default function DataListPage<T>({
   board,
   embedded = false,
   storageKey,
+  serverTotal,
 }: DataListPageProps<T>) {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
@@ -124,7 +127,8 @@ export default function DataListPage<T>({
     () => applyFilters(rows.filter(activeTab.predicate), filters, filterState),
     [rows, activeTab, filters, filterState],
   )
-  const shown = filtered.slice((page - 1) * pageRows, page * pageRows)
+  const shown =
+    serverTotal !== undefined ? filtered : filtered.slice((page - 1) * pageRows, page * pageRows)
   const filterCount = activeFilters(filterState).length
 
   const cols = visible.map((id) => columns.find((c) => c.id === id)!).filter(Boolean)
@@ -243,7 +247,7 @@ export default function DataListPage<T>({
             <Pagination
               page={page}
               rows={pageRows}
-              total={filtered.length}
+              total={serverTotal ?? filtered.length}
               onPage={(p) => update({ page: String(p) })}
               onRows={(r) => update({ rows: String(r), page: null })}
             />

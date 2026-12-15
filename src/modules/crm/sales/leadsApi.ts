@@ -237,6 +237,75 @@ export async function loadLiveLeads(projectName: string): Promise<LiveLeads | nu
   return { projectId, leads: rows.map(mapLead), owners: [...owners.values()] }
 }
 
+/** One server-paginated page of leads (`limit=20` by default) plus total count. */
+export async function loadLiveLeadPage(
+  projectId: string,
+  opts: {
+    limit?: number
+    cursor?: string
+    sourceId?: string
+    status?: string
+    qualification?: string
+    ownerId?: string
+    followUpDue?: boolean
+    q?: string
+  } = {},
+): Promise<{ leads: Lead[]; owners: User[]; nextCursor: string | null; total: number }> {
+  const listParams = new URLSearchParams()
+  const statsParams = new URLSearchParams()
+  if (opts.sourceId) {
+    listParams.set('source_id', opts.sourceId)
+    statsParams.set('source_id', opts.sourceId)
+  }
+  if (opts.status) {
+    listParams.set('status', opts.status)
+    statsParams.set('status', opts.status)
+  }
+  if (opts.qualification) {
+    listParams.set('qualification', opts.qualification)
+    statsParams.set('qualification', opts.qualification)
+  }
+  if (opts.ownerId) {
+    listParams.set('owner_id', opts.ownerId)
+    statsParams.set('owner_id', opts.ownerId)
+  }
+  if (opts.followUpDue) {
+    listParams.set('follow_up_due', 'true')
+    statsParams.set('follow_up_due', 'true')
+  }
+  if (opts.q?.trim()) {
+    listParams.set('q', opts.q.trim())
+    statsParams.set('q', opts.q.trim())
+  }
+  listParams.set('limit', String(opts.limit ?? 20))
+  if (opts.cursor) listParams.set('cursor', opts.cursor)
+  statsParams.set('group_by', 'status')
+
+  const [page, stats] = await Promise.all([
+    authedFetch<ApiPage>(`/projects/${projectId}/leads?${listParams.toString()}`),
+    authedFetch<{ total: number }>(
+      `/projects/${projectId}/leads/stats?${statsParams.toString()}`,
+    ).catch(() => ({ total: 0 })),
+  ])
+  const owners = new Map<string, User>()
+  for (const r of page.items) {
+    if (r.owner_id && r.owner_name && r.owner_id !== meServerId && !owners.has(r.owner_id)) {
+      owners.set(r.owner_id, {
+        id: r.owner_id,
+        name: r.owner_name,
+        initials: initialsOf(r.owner_name),
+        role: 'Sales',
+      })
+    }
+  }
+  return {
+    leads: page.items.map(mapLead),
+    owners: [...owners.values()],
+    nextCursor: page.next_cursor,
+    total: stats.total || page.items.length,
+  }
+}
+
 async function sources(): Promise<ApiSource[]> {
   return (await authedFetch<{ items: ApiSource[] }>('/lead-sources')).items
 }

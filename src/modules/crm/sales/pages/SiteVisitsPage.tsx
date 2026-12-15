@@ -163,7 +163,7 @@ export default function SiteVisitsPage() {
   useEffect(() => {
     if (!projectId) return
     let active = true
-    void loadProjectSiteVisits(projectId)
+    void loadProjectSiteVisits(projectId, rowsPerPage)
       .then((visits) => {
         if (!active) return
         mutate((draft) => {
