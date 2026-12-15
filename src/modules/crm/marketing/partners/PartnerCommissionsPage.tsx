@@ -48,13 +48,24 @@ export function PartnerCommissionsCard({
   const [page, setPage] = useState(1)
   const [rowsPerPage, setRowsPerPage] = useState(20)
 
-  const path = partnerId
-    ? `/partners/commissions?partner_id=${encodeURIComponent(partnerId)}`
-    : '/partners/commissions'
-  const commissions = useAsync<CommissionRow[]>(`partner-commissions:${partnerId ?? 'all'}:${rev}`, () =>
-    authedFetch<CommissionRow[]>(path),
+  const params = new URLSearchParams({
+    limit: String(rowsPerPage),
+    offset: String((page - 1) * rowsPerPage),
+  })
+  if (partnerId) params.set('partner_id', partnerId)
+  const path = `/partners/commissions?${params}`
+  type CommissionPage = {
+    items: CommissionRow[]
+    total: number
+    total_net: string
+  }
+  const commissions = useAsync<CommissionPage>(
+    `partner-commissions:${partnerId ?? 'all'}:${page}:${rowsPerPage}:${rev}`,
+    () => authedFetch<CommissionPage>(path),
   )
-  const rows = Array.isArray(commissions.data) ? commissions.data : []
+  const rows = commissions.data?.items ?? []
+  const total = commissions.data?.total ?? 0
+  const totalNet = Number(commissions.data?.total_net ?? 0)
 
   const act = async (id: string, action: 'approve' | 'pay') => {
     setBusyId(id)
@@ -68,8 +79,6 @@ export function PartnerCommissionsCard({
       setBusyId(null)
     }
   }
-
-  const totalNet = rows.reduce((sum, r) => sum + Number(r.net_payable || 0), 0)
 
   return (
     <Card className="flex flex-col gap-3">
@@ -104,7 +113,7 @@ export function PartnerCommissionsCard({
         )
       ) : (
         <div className="divide-y divide-line text-caption">
-          {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((c) => (
+          {rows.map((c) => (
             <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -168,11 +177,11 @@ export function PartnerCommissionsCard({
           ))}
         </div>
       )}
-      {rows.length > 0 && (
+      {total > 0 && (
         <Pagination
           page={page}
           rows={rowsPerPage}
-          total={rows.length}
+          total={total}
           rowOptions={[20, 50, 100]}
           onPage={setPage}
           onRows={(r) => {
