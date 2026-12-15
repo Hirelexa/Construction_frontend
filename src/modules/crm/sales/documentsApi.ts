@@ -70,7 +70,7 @@ export function projectFileProblem(file: File): string | null {
 
 export async function listProjectDocuments(projectId: string): Promise<LiveDocument[]> {
   const page = await authedFetch<{ items: ApiDocument[] }>(
-    `/projects/${projectId}/documents?limit=100`,
+    `/projects/${projectId}/documents?limit=20`,
   )
   return page.items.map(toDocument)
 }

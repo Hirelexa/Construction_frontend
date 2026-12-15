@@ -329,7 +329,7 @@ export async function loadTrend(
 /** The newest campaigns (at most 100), each over its whole life: not limited by a period. */
 export async function loadCampaignResults(projectId: string): Promise<CampaignResults> {
   const page = await authedFetch<{ items: ApiCampaignRow[]; total: number }>(
-    `${base(projectId)}/campaigns?limit=100&offset=0`,
+    `${base(projectId)}/campaigns?limit=20&offset=0`,
   )
   return {
     total: page.total,

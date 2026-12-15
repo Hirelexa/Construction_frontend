@@ -72,7 +72,7 @@ function SegmentView({ projectId, segment, rev, refresh }: ViewProps) {
     `segment-campaigns:${projectId}:${usesCampaigns(segment)}`,
     async () =>
       usesCampaigns(segment)
-        ? listCampaigns(projectId, { limit: 100 })
+        ? listCampaigns(projectId, { limit: 20 })
             .then((page) => page.items.map((c) => ({ id: c.id, name: c.name })))
             .catch(() => [])
         : [],

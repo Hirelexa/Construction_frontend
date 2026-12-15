@@ -73,7 +73,7 @@ function server(over: Record<string, unknown> = {}) {
     [`${P}/leads/${LEAD}?include=activities`]: () => ({
       body: { ...leadRow, version: 1, activities: [...activities].reverse() },
     }),
-    [`${P}/site-visits?lead_id=${LEAD}&limit=100`]: () => ({
+    [`${P}/site-visits?lead_id=${LEAD}&limit=20`]: () => ({
       body: { items: visits, next_cursor: null },
     }),
     [`${P}/leads/${LEAD}/activities`]: (init: RequestInit) => {

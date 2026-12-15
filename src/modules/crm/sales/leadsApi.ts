@@ -391,7 +391,7 @@ export async function listLeadsOfPartner(
 
 /** The project's deactivated (archived) leads, newest activity first, for reactivating. */
 export async function loadDeactivatedLeads(projectId: string): Promise<Lead[]> {
-  const page = await authedFetch<ApiPage>(`/projects/${projectId}/leads?archived=true&limit=100`)
+  const page = await authedFetch<ApiPage>(`/projects/${projectId}/leads?archived=true&limit=20`)
   return page.items.map(mapLead)
 }
 
@@ -828,7 +828,7 @@ function mapVisit(v: ApiVisit, now: number): SiteVisit {
 /** The lead's site visits. A scheduled visit whose time has passed shows as Overdue. */
 export async function loadSiteVisits(projectId: string, leadId: string): Promise<SiteVisit[]> {
   const page = await authedFetch<{ items: ApiVisit[] }>(
-    `/projects/${projectId}/site-visits?lead_id=${leadId}&limit=100`,
+    `/projects/${projectId}/site-visits?lead_id=${leadId}&limit=20`,
   )
   const now = Date.now()
   return page.items.map((v) => mapVisit(v, now))

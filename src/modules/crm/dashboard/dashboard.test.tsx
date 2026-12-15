@@ -252,7 +252,7 @@ const routes = (over: Routes = {}): Routes => ({
         folded: 0,
       },
     },
-  [`${P}/analytics/campaigns?limit=100&offset=0`]: { body: { items: [], total: 0 } },
+  [`${P}/analytics/campaigns?limit=20&offset=0`]: { body: { items: [], total: 0 } },
   [`${P}/invoices/stats?status=all`]: {
     body: {
       invoiced: '10000000.00',

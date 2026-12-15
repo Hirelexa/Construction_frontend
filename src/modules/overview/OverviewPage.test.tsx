@@ -108,7 +108,7 @@ function mockAdminOverviewApi(
         },
       ],
     },
-    '/admin/audit-log?limit=100': {
+    '/admin/audit-log?limit=20': {
       body: {
         items: [
           {
