@@ -237,6 +237,11 @@ export default function InvoicesPage() {
                       <span className="block truncate text-caption text-foreground-muted">
                         {v.number} · {dueNote(v)}
                       </span>
+                      {v.received > 0 && v.balance > 0 && (
+                        <span className="block truncate text-caption text-success">
+                          {inr(v.received)} paid · {inr(v.balance)} left
+                        </span>
+                      )}
                     </span>
                     <span className="shrink-0 text-right">
                       <span className="block text-subheading">{inr(v.total)}</span>

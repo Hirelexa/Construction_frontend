@@ -1,4 +1,5 @@
 import type { BadgeTone } from '@shared/components'
+import { IMPORT_SOURCE } from './importSource'
 import type {
   BookingStatus,
   DocumentType,
@@ -27,6 +28,9 @@ export const QUALIFICATIONS: QualificationStatus[] = [
   'Unqualified',
 ]
 export const RATINGS: Rating[] = ['Cold', 'Warm', 'Hot', 'Hold', 'Booked']
+/** The ratings a person can give. A booking makes a lead Booked, and only cancelling it ends that. */
+export const ratingChoices = (current?: string): Rating[] =>
+  current === 'Booked' ? ['Booked'] : RATINGS.filter((r) => r !== 'Booked')
 export const LABELS: Label[] = [
   'Booked',
   'Prospect/Qualified',
@@ -39,13 +43,13 @@ export const LABELS: Label[] = [
   'Warm',
   'Hot',
 ]
-export const SOURCES = ['Digital', 'Offline Channels', 'Manual', 'Referrals', 'Bulk Data Upload']
+export const SOURCES = ['Digital', 'Offline Channels', 'Manual', 'Referrals', IMPORT_SOURCE]
 export const SUB_SOURCES: Record<string, string[]> = {
   Digital: ['Website', 'Magic Bricks', 'Instagram'],
   'Offline Channels': ['Walk-in', 'Hoarding'],
   Manual: ['External Source', 'Opportunity'],
   Referrals: ['Channel Partner', 'Customer Referral'],
-  'Bulk Data Upload': ['CSV Import'],
+  [IMPORT_SOURCE]: ['CSV Import'],
 }
 export const STAGES: OpportunityStage[] = [
   'New',
@@ -54,7 +58,7 @@ export const STAGES: OpportunityStage[] = [
   'Negotiation',
   'Booking',
 ]
-export const OPP_STATUSES = ['Open', 'Won', 'Lost']
+export const OPP_STATUSES = ['Open', 'Booked', 'Lost']
 export const CONFIGURATIONS = ['2 BHK', '3 BHK']
 export const BUDGETS = ['₹ 40 L', '₹ 45 L', '₹ 60 L']
 export const LOST_REASONS = [
@@ -64,7 +68,9 @@ export const LOST_REASONS = [
   'Not interested',
 ]
 export const BOOKING_STATUSES: BookingStatus[] = [
+  'Approval Pending',
   'Booking Approved',
+  'Booking Rejected',
   'Form Pending',
   'Form Completed',
   'Change Requested',
@@ -121,7 +127,11 @@ export const ratingTone = (r: string): BadgeTone =>
   )[r] ?? 'outline'
 
 export const bookingTone = (s: BookingStatus): BadgeTone =>
-  s === 'Booking Approved' ? 'success' : s === 'Booking Cancelled' ? 'danger' : 'warning'
+  s === 'Booking Approved'
+    ? 'success'
+    : s === 'Booking Cancelled' || s === 'Booking Rejected'
+      ? 'danger'
+      : 'warning'
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024
 export const MAX_FILES = 7

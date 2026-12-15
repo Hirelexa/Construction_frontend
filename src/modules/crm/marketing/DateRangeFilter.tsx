@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Calendar } from 'lucide-react'
 import { Button, FormField, Input, Modal } from '@shared/components'
-import { addDays, fmtDay } from '@shared/utils/format'
-import { type MarketingDateRange, type RangeKey } from './api'
+import { addDays } from '@shared/utils/format'
+import { periodLabel, type MarketingDateRange, type RangeKey } from './api'
 
 type Props = {
   value: MarketingDateRange
@@ -44,7 +44,7 @@ export default function DateRangeFilter({ value, onApply, onPreset }: Props) {
         onClick={show}
       >
         <Calendar size={13} className="mr-2" />
-        {fmtDay(value.from)} – {fmtDay(lastDay)} {lastDay.slice(0, 4)}
+        {periodLabel(value)}
       </Button>
       <Modal
         open={open}
@@ -61,9 +61,10 @@ export default function DateRangeFilter({ value, onApply, onPreset }: Props) {
         }
       >
         <div className="flex flex-col gap-4">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button onClick={() => choosePreset('month')}>This month</Button>
             <Button onClick={() => choosePreset('quarter')}>Quarter to date</Button>
+            <Button onClick={() => choosePreset('year')}>Last 12 months</Button>
           </div>
           <FormField label="From" required>
             <Input

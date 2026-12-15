@@ -2,8 +2,9 @@
  * The Opportunities and Bookings screens' connection to the backend (`/projects/{id}/opportunities`,
  * `/bookings`, see the backend's docs/SALES_REQUIREMENTS.md). Rows are loaded with the leads and
  * mapped to the UI's types; every change goes to the server and everything is loaded again. Money
- * arrives as strings and is turned into a number once, for display. Booking form details, payments
- * and cost items are not in the sales API (they belong to Owners and Finance), so they stay empty.
+ * arrives as strings and is turned into a number once, for display. Booking form details, the list of
+ * payments and cost items are not in the sales API (they belong to Owners and Finance), so they stay
+ * empty; a booking only has the total paid.
  */
 import { authedFetch } from '@shared/auth/authedFetch'
 import { serverUser, uiUser } from './leadsApi'
@@ -34,6 +35,8 @@ type ApiBooking = {
   buyer_name: string
   sales_executive_id: string | null
   agreement_value: string
+  amount_paid: string
+  booking_approval_status: 'pending' | 'approved' | 'rejected'
 }
 
 const MAX_PAGES = 20
@@ -52,11 +55,18 @@ const SERVER_STAGE: Record<OpportunityStage, string> = {
   Negotiation: 'Negotiation',
   Booking: 'Booked',
 }
-const STATUS = { open: 'Open', won: 'Won', lost: 'Lost' } as const
-const BOOKING_STATUS: Record<ApiBooking['status'], BookingStatus> = {
-  booked: 'Booking Approved',
-  registered: 'Booking Approved',
-  cancelled: 'Booking Cancelled',
+// The API says "won"; people say "Booked" (client notes: never the generic CRM "Won").
+const STATUS = { open: 'Open', won: 'Booked', lost: 'Lost' } as const
+const APPROVAL_STATUS: Record<ApiBooking['booking_approval_status'], BookingStatus> = {
+  pending: 'Approval Pending',
+  approved: 'Booking Approved',
+  rejected: 'Booking Rejected',
+}
+/** The approval only counts while a booking is 'booked': a registered one is past it. */
+const bookingStatus = (b: ApiBooking): BookingStatus => {
+  if (b.status === 'cancelled') return 'Booking Cancelled'
+  if (b.status === 'registered') return 'Booking Approved'
+  return APPROVAL_STATUS[b.booking_approval_status]
 }
 
 const stageIds = new Map<string, { id: string; kind: string }>()
@@ -142,11 +152,11 @@ function mapBooking(b: ApiBooking): Booking {
     floorNo: '',
     ownerName: b.buyer_name,
     tsc: money(b.agreement_value),
-    amountPaid: 0,
+    amountPaid: money(b.amount_paid),
     salesUserId: uiUser(b.sales_executive_id),
     bookingId: b.booking_number,
     bookingDate: b.booked_on,
-    status: BOOKING_STATUS[b.status],
+    status: bookingStatus(b),
     initiatedById: uiUser(b.sales_executive_id) ?? '',
     configuration: '',
     areaSqft: 0,
@@ -226,15 +236,21 @@ export async function createBookingApi(
   })
 }
 
-type ApiCostSheetRow = {
+export type ApiCostSheetRow = {
   id: string
   sheet_number: string
   lead_id: string
+  lead_name: string
   unit_id: string
   unit_number: string
   total_amount: string
+  valid_until: string | null
   created_at: string
 }
+
+/** Every cost sheet of the project the user may see, newest first. */
+export const loadCostSheetsApi = (projectId: string): Promise<ApiCostSheetRow[]> =>
+  pages<ApiCostSheetRow>(`/projects/${projectId}/cost-sheets`)
 
 export type OpenUnitOption = {
   id: string

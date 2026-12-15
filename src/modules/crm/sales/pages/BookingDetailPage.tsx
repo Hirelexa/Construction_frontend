@@ -1,5 +1,6 @@
 import { ArrowLeft, FileText, Info } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
+import { useCan } from '@shared/auth/useCan'
 import { Badge, Card, CopyButton, SectionNav, Text } from '@shared/components'
 import { fmtDate, fmtRupees } from '../format'
 import { userName } from '../services/activityService'
@@ -60,6 +61,7 @@ function Section({
 export default function BookingDetailPage() {
   const { bookingId } = useParams()
   const db = useDb()
+  const canViewFinance = useCan('finance:view')
   const b = db.bookings.find((x) => x.id === bookingId)
   if (!b) {
     return (
@@ -98,6 +100,7 @@ export default function BookingDetailPage() {
             ['Owner', b.ownerName],
             ['Configuration', b.configuration],
             ['TSC', fmtRupees(b.tsc)],
+            ['Amount Paid', fmtRupees(b.amountPaid)],
             ['Area', `${b.areaSqft.toLocaleString('en-IN')} sq ft`],
             ['Booking Date', fmtDate(b.bookingDate)],
           ].map(([k, v]) => (
@@ -227,7 +230,17 @@ export default function BookingDetailPage() {
           <Section id="proof" title="Proof of Payment">
             {f.payments.length === 0 ? (
               <Text variant="body" tone="muted">
-                No payments recorded.
+                {b.amountPaid > 0
+                  ? `Amount paid: ${fmtRupees(b.amountPaid)}. Each payment is listed in Finance, under `
+                  : 'No payments recorded. Payments are listed in Finance, under '}
+                {canViewFinance ? (
+                  <Link to="/crm/finance/invoices" className="font-medium text-brand hover:underline">
+                    Invoices &amp; payments
+                  </Link>
+                ) : (
+                  'Invoices & payments'
+                )}
+                .
               </Text>
             ) : (
               f.payments.map((p) => (

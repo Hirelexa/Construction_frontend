@@ -87,6 +87,7 @@ const routes = (over: Record<string, unknown> = {}) => ({
     },
   },
   '/partners?status=active&status=pending&status=suspended&page=1&rows=100': { body: PARTNERS },
+  [`${P}/lead-campaigns/options`]: { body: [] },
   ...over,
 })
 
@@ -152,12 +153,18 @@ describe('the channel partner of a lead', () => {
     fireEvent.change(within(drawer).getByLabelText(/First name/), { target: { value: 'Tara' } })
     fireEvent.change(within(drawer).getByLabelText(/Mobile/), { target: { value: '9876500777' } })
 
+    fireEvent.change(within(drawer).getByLabelText(/^Type/), {
+      target: { value: 'Digital marketing' },
+    })
     await waitFor(() =>
-      expect(within(drawer).getByLabelText(/^Source/)).toHaveTextContent('Channel Partner'),
+      expect(within(drawer).getByLabelText(/^Source/)).toHaveTextContent('Google Ads'),
     )
     fireEvent.change(within(drawer).getByLabelText(/^Source/), { target: { value: 'Google Ads' } })
     expect(within(drawer).queryByLabelText('Channel partner')).not.toBeInTheDocument()
 
+    fireEvent.change(within(drawer).getByLabelText(/^Type/), {
+      target: { value: 'Channel partners' },
+    })
     fireEvent.change(within(drawer).getByLabelText(/^Source/), {
       target: { value: 'Channel Partner' },
     })

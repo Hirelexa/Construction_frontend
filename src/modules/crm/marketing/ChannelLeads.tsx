@@ -36,7 +36,10 @@ export default function ChannelLeads({ channel }: { channel: string }) {
   )
 
   return (
-    <section aria-label={`Leads from ${channel}`}>
+    <section aria-label={`Leads from ${channel}`} className="flex flex-col gap-2">
+      <p className="text-caption text-foreground-muted">
+        Every lead from {channel}, whatever its date. The numbers above cover only the dates chosen.
+      </p>
       <DataListPage
         embedded
         storageKey="channel-leads"

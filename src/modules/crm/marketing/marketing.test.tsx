@@ -5,7 +5,7 @@ import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
 import { resetProject } from '../../../shared/project/project'
 import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
-import { rangeDates } from './api'
+import { periodLabel, rangeDates } from './api'
 
 const M = '/projects/pid/marketing'
 const PROJECTS = '/projects?limit=100&offset=0'
@@ -408,12 +408,109 @@ describe('Marketing page', () => {
     expect(screen.queryByText(/Cheap and converting/)).not.toBeInTheDocument()
   })
 
-  it('has no date control, and shows this month', async () => {
-    mockApi(routes())
+  it('shows this month, says so, and changes the period with the date filter', async () => {
+    const last12 = rangeDates('year')
+    const year = new URLSearchParams(last12).toString()
+    const { calls: all } = mockApi(
+      routes({
+        [`${M}/summary?${year}`]: {
+          body: { ...SUMMARY, date_from: last12.from, date_to: last12.to },
+        },
+        [`${M}/spend?${year}&limit=10`]: { body: PAGE },
+      }),
+    )
     renderAt('/marketing')
     await screen.findByRole('region', { name: 'Channels' })
-    expect(screen.queryByRole('button', { name: 'Choose date range' })).not.toBeInTheDocument()
-    expect(screen.getByText(/This month · /)).toBeInTheDocument()
+    expect(screen.getByText(/^This month · /)).toBeInTheDocument()
+    expect(screen.getByText(/^Counting leads added /)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose date range' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Last 12 months' }))
+    expect(await screen.findByText(/^Last 12 months · /)).toBeInTheDocument()
+    expect(calls(all, `/summary?${year}`, 'GET')).toHaveLength(1)
+    // In the address, so a reload and the channel pages keep it.
+    expect(window.location.search).toBe('?range=year')
+    expect(screen.getByRole('link', { name: 'Google Ads' })).toHaveAttribute(
+      'href',
+      '/crm/marketing/channels/g1?range=year',
+    )
+  })
+
+  it('writes both years when a period crosses the new year', () => {
+    const last12 = rangeDates('year', new Date(2026, 11, 15))
+    expect(last12).toEqual({ from: '2025-12-16', to: '2026-12-16' })
+    expect(periodLabel(last12)).toBe('16 Dec 2025 – 15 Dec 2026')
+    expect(periodLabel({ from: '2026-12-01', to: '2026-12-16' })).toBe('1 Dec – 15 Dec 2026')
+  })
+
+  it('counts leads with no channel on their own, never as digital marketing', async () => {
+    signInWith(['marketing:view', 'marketing:spend', 'marketing:connect'])
+    const source = (key: string | null, label: string, over: Record<string, unknown>) =>
+      row({ key, label, state: 'Not connected', spend: '0.00', cost_per_lead: null, ...over })
+    mockApi(
+      routes({
+        [`${M}/summary?${RANGE}`]: {
+          body: {
+            ...SUMMARY,
+            rows: [
+              source('w1', 'Walk-in & referral', { kind: 'offline', state: 'Manual', leads: 4 }),
+              source('g1', 'Google Ads', { leads: 1 }),
+              source('n1', '99acres', { leads: 1 }),
+              source('b1', 'Bulk Data Upload', { leads: 20 }),
+              source(null, 'Unattributed', { kind: null, state: null, is_active: null, leads: 1 }),
+            ],
+            ranking: [],
+            best: null,
+            worst: null,
+          },
+        },
+      }),
+    )
+    renderAt('/marketing')
+    const group = async (name: string) => within(await screen.findByRole('region', { name }))
+    expect((await group('Physical marketing')).getByText('1 source · 4 leads')).toBeInTheDocument()
+    expect((await group('Digital marketing')).getByText('2 sources · 2 leads')).toBeInTheDocument()
+    const unknown = await group('Channel not recorded')
+    expect(unknown.getByText('21 leads')).toBeInTheDocument()
+    expect(unknown.getByRole('link', { name: 'Bulk Data Upload' })).toBeInTheDocument()
+    // It is not a channel, so there is nothing to connect.
+    expect(unknown.queryByRole('button', { name: /Connect/ })).not.toBeInTheDocument()
+    expect(unknown.queryByText('Not connected')).not.toBeInTheDocument()
+    // And it cannot be the best source.
+    expect(
+      screen.getByText('Walk-in & referral brings the most leads: 4 of 6.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Not compared here: 21 leads with no channel recorded.'),
+    ).toBeInTheDocument()
+  })
+
+  it('does not show the file import source while it has no leads', async () => {
+    signInWith(['marketing:view', 'marketing:connect'])
+    mockApi(
+      routes({
+        [`${M}/summary?${RANGE}`]: {
+          body: {
+            ...SUMMARY,
+            rows: [
+              ...SUMMARY.rows,
+              row({
+                key: 'b1',
+                label: 'Bulk Data Upload',
+                state: 'Not connected',
+                leads: 0,
+                spend: '0.00',
+                cost_per_lead: null,
+              }),
+            ],
+          },
+        },
+      }),
+    )
+    renderAt('/marketing')
+    await screen.findByRole('region', { name: 'Channels' })
+    expect(screen.queryByText('Bulk Data Upload')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Channel not recorded' })).not.toBeInTheDocument()
   })
 
   it('still honours a period carried by a link, and passes it on to the channel pages', async () => {

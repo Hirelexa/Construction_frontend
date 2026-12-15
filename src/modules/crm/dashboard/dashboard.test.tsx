@@ -680,6 +680,21 @@ describe('Dashboard on live data: lead conversion', () => {
     },
   )
 
+  it('does not call a file import a digital channel, and says how many have no channel', async () => {
+    const url = `${P}/marketing/summary?from=${from}&to=${to}`
+    const base = (routes()[url] as { body: { rows: unknown[] } }).body
+    const imported = channel('b1', 'Bulk Data Upload', 'digital', 20, 0, 0)
+    mockApi(routes({ [url]: { body: { ...base, rows: [...base.rows, imported] } } }))
+    renderAt('/dashboard')
+    await loaded()
+    expect(stage('Enquiries')).toHaveTextContent('76')
+    expect(screen.queryByRole('link', { name: 'Bulk Data Upload' })).not.toBeInTheDocument()
+    expect(screen.getByText('20 enquiries have no channel recorded.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /By source/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Digital marketing' }))
+    expect(stage('Enquiries')).toHaveTextContent('40')
+  })
+
   it('lists the top channels by enquiries, each linking to its own page', async () => {
     mockApi(routes())
     renderAt('/dashboard')

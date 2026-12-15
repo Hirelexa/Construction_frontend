@@ -67,6 +67,13 @@ export function channelsFor(kind: CampaignKind): {
   }
 }
 
+const PHYSICAL_CHANNELS: readonly string[] = ['site_visit_event', 'exhibition', 'print']
+const EITHER_CHANNELS: readonly string[] = ['phone_call', 'other']
+
+/** Whether a campaign on these channels can bring in physical (or else digital) marketing leads. */
+export const campaignFits = (channels: readonly string[], physical: boolean): boolean =>
+  channels.some((id) => EITHER_CHANNELS.includes(id) || PHYSICAL_CHANNELS.includes(id) === physical)
+
 // --- campaigns ----------------------------------------------------------------------------------
 
 /** Who an engagement campaign reaches, as the server stores it. Ids are lists and segments. */
@@ -339,6 +346,20 @@ export async function listCampaigns(
     `${campaigns(projectId)}?${params.toString()}`,
   )
   return { items: page.items.map(mapCampaign), total: page.total }
+}
+
+/**
+ * A campaign a new lead can come from. The lead stores `trackingName`, because that is the name a
+ * campaign finds its leads by; `name` is what people call it.
+ */
+export type CampaignChoice = { name: string; trackingName: string; channels: string[] }
+
+/** The campaigns to offer when a lead is added, newest first. Needs no access to Marketing. */
+export async function listCampaignChoices(projectId: string): Promise<CampaignChoice[]> {
+  const rows = await authedFetch<{ name: string; tracking_name: string; channels: string[] }[]>(
+    `${campaigns(projectId)}/options`,
+  )
+  return rows.map((c) => ({ name: c.name, trackingName: c.tracking_name, channels: c.channels }))
 }
 
 /** The first campaign of a series: its own id when it is the first or a one-off. */

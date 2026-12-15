@@ -25,6 +25,7 @@ import {
   loadChannel,
   loadSpend,
   rangeDates,
+  rangeFromParam,
   parseDateRange,
   type MarketingDateRange,
   type ChannelDetail,
@@ -98,7 +99,7 @@ function Back({ query }: { query: string }) {
 
 function Loader({ name }: { name: string }) {
   const [params] = useSearchParams()
-  const range: RangeKey = params.get('range') === 'quarter' ? 'quarter' : 'month'
+  const range = rangeFromParam(params.get('range'))
   const customRange = parseDateRange(params.get('from'), params.get('to'))
   const filterQuery = customRange
     ? new URLSearchParams({ from: customRange.from, to: customRange.to }).toString()
@@ -229,7 +230,9 @@ function ChannelView({
     ? 'the selected date range'
     : range === 'month'
       ? 'last month'
-      : 'last quarter'
+      : range === 'quarter'
+        ? 'last quarter'
+        : 'the 12 months before'
   const group = GROUPS.find((g) => g.kind === kindOfRow(row))
 
   return (

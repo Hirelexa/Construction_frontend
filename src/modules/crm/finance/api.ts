@@ -753,6 +753,7 @@ export type CashFlow = {
   byHead: { head: string; amount: number }[]
   /** Where the money in came from: the milestone each payment paid, and the rest. */
   bySource: { head: string; amount: number }[]
+  /** All that is still unpaid on open invoices: the Dashboard's "Receivable, open invoices". */
   expected: number
 }
 
@@ -778,6 +779,8 @@ export async function loadCashFlow(projectId: string, granularity: Granularity):
     /** Older servers leave it out. */
     inflow_by_source?: { head: string; amount: string }[]
     expected_inflow: { period: string; amount: string }[]
+    /** Older servers leave it out. */
+    open_invoices_total?: string
   }>(`${base(projectId)}/cash-flow${query({ granularity })}`)
   return {
     from: c.date_from,
@@ -798,7 +801,9 @@ export async function loadCashFlow(projectId: string, granularity: Granularity):
     })),
     byHead: c.outflow_by_head.map((h) => ({ head: h.head, amount: n(h.amount) })),
     bySource: (c.inflow_by_source ?? []).map((h) => ({ head: h.head, amount: n(h.amount) })),
-    expected: c.expected_inflow.reduce((sum, e) => sum + n(e.amount), 0),
+    expected: c.open_invoices_total
+      ? n(c.open_invoices_total)
+      : c.expected_inflow.reduce((sum, e) => sum + n(e.amount), 0),
   }
 }
 

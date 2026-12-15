@@ -4,12 +4,14 @@
  * UI's `Lead`; every change goes to the server and the list is loaded again, so what is on screen
  * is what the server holds. Fields the backend does not hold (ad block details, profile) stay empty.
  */
+import { ApiError } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
 import type { ScoreBand, ScoreFactor } from '@shared/api/scoring'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { saveFile } from '@shared/utils/fileSource'
 import { sortTypes, type PurchaseTimeline } from '@shared/utils/leadPreferences'
 import { CURRENT_USER_ID } from './constants'
+import { IMPORT_SOURCE, isImportSource } from './importSource'
 import type {
   Activity,
   ActivityType,
@@ -239,25 +241,6 @@ async function sources(): Promise<ApiSource[]> {
   return (await authedFetch<{ items: ApiSource[] }>('/lead-sources')).items
 }
 
-/** The source (and sub-source) ids for the names the form uses; a missing source is created. */
-async function resolveSource(name: string, subName: string) {
-  let found = (await sources()).find((s) => s.name.toLowerCase() === name.toLowerCase())
-  if (!found) {
-    await authedFetch('/lead-sources', { method: 'POST', body: { name, kind: 'digital' } })
-    found = (await sources()).find((s) => s.name.toLowerCase() === name.toLowerCase())
-  }
-  if (!found) throw new Error(`The source ${name} could not be created.`)
-  let sub = found.sub_sources.find((s) => s.name.toLowerCase() === subName.toLowerCase())
-  if (!sub && subName) {
-    const created = await authedFetch<{ id: string; name: string; is_active: boolean }>(
-      `/lead-sources/${found.id}/sub-sources`,
-      { method: 'POST', body: { name: subName } },
-    )
-    sub = created
-  }
-  return { sourceId: found.id, subSourceId: sub?.id ?? null }
-}
-
 export type CreateLeadBody = {
   firstName: string
   lastName?: string
@@ -288,7 +271,7 @@ export async function createLeadApi(
   projectId: string,
   input: CreateLeadBody,
 ): Promise<CreateLeadResult> {
-  const { sourceId, subSourceId } = await resolveSource(input.source, input.subSource)
+  const { sourceId, subSourceId } = await findSourceIds(input.source, input.subSource)
   return authedFetch<CreateLeadResult>(`/projects/${projectId}/leads`, {
     method: 'POST',
     body: {
@@ -343,20 +326,28 @@ export async function loadDeactivatedLeads(projectId: string): Promise<Lead[]> {
   return page.items.map(mapLead)
 }
 
+const notFound = (what: string): ApiError =>
+  new ApiError(
+    404,
+    'source_not_found',
+    `${what} Someone who manages sources can add it on Marketing, under Manage sources.`,
+  )
+
 /**
- * The ids of a source and a sub-source from their names, for changing a lead's source. Unlike
- * creating a lead, a source that is not there is an error, not something to create. An empty
- * sub-source name means none (`null`), which is how a source without sub-sources is used.
+ * The ids of a source and a sub-source from their names, for adding a lead or changing its source.
+ * One that is not there is an error: sources are only ever added by a person on Marketing, because
+ * each one is a channel there. An empty sub-source name means none (`null`), which is how a source
+ * without sub-sources is used.
  */
 export async function findSourceIds(
   name: string,
   subName: string,
 ): Promise<{ sourceId: string; subSourceId: string | null }> {
   const found = (await sources()).find((s) => s.name.toLowerCase() === name.toLowerCase())
-  if (!found) throw new Error(`The source ${name} does not exist.`)
+  if (!found) throw notFound(`The source ${name} does not exist.`)
   if (!subName) return { sourceId: found.id, subSourceId: null }
   const sub = found.sub_sources.find((s) => s.name.toLowerCase() === subName.toLowerCase())
-  if (!sub) throw new Error(`${name} has no sub-source called ${subName}.`)
+  if (!sub) throw notFound(`${name} has no sub-source called ${subName}.`)
   return { sourceId: found.id, subSourceId: sub.id }
 }
 
@@ -529,46 +520,77 @@ export function decodeTask(detail: string): { title: string; dueAt: string | nul
   return m ? { title: m[1], dueAt: m[2] } : { title: detail, dueAt: null }
 }
 
+/** Why the server refused a row (counted from 2, like a spreadsheet). One refused row stops the file. */
+export type ImportIssue = { row: number; field?: string | null; message: string }
+
 export type ImportReport = {
   created: number
   duplicates: number
-  errors: Array<{ row?: number; reason?: string } | string>
+  errors: ImportIssue[]
   list_added?: number
   list_already?: number
 }
 
-/** A CSV import. Rows without a source use `Bulk Data Upload`, which is created if missing. */
 /**
- * Import rows as leads. With `listId` the server also adds them to that list: people who are already
- * leads are matched, never created twice, and each lands in the list once.
+ * The headings a file may use for each of these columns, in lower case: the template's own, and the
+ * ones the server knows (`ALIASES` in the backend's `leads/importer.py`). A heading missing here
+ * would drop the column without a word, so the two lists are kept the same.
+ */
+const HEADINGS = {
+  channel: ['channel', 'source', 'lead source', 'lead_source'],
+  subSource: ['sub_source', 'sub source', 'sub-source', 'subsource'],
+  campaign: ['campaign', 'campaign name', 'campaign_name'],
+  notes: ['notes', 'description', 'note', 'remarks', 'message'],
+} as const satisfies Record<string, readonly string[]>
+
+/** The position of a column, by its heading; -1 when the file has none. */
+export const columnOf = (rows: readonly string[][], column: keyof typeof HEADINGS): number => {
+  const names: readonly string[] = HEADINGS[column]
+  return (rows[0] ?? []).findIndex((h) => names.includes(h.trim().toLowerCase()))
+}
+
+/**
+ * Import rows as leads. Each row keeps the channel, campaign and notes the file gives it; a row with
+ * no channel goes under `IMPORT_SOURCE`, and the file is refused when there is no such source. With
+ * `listId` the server also adds them to that list: people who are already leads are matched, never
+ * created twice, and each lands in the list once.
  */
 export async function importCsv(
   projectId: string,
   rows: string[][],
   listId?: string,
 ): Promise<ImportReport> {
-  const { sourceId } = await resolveSource('Bulk Data Upload', '')
+  const body = rows.slice(1)
+  // These three are found by their heading, so a file with other columns there is not misread.
+  const channel = columnOf(rows, 'channel')
+  const named = [channel, columnOf(rows, 'campaign'), columnOf(rows, 'notes')]
   const quote = (v: string) => `"${v.replace(/"/g, '""')}"`
   const csv = [
-    'first_name,last_name,phone,email,budget,bhk,timeline,city,nri',
+    'first_name,last_name,phone,email,source,campaign,notes,budget,bhk,timeline,city,nri',
     // The template's columns: firstName, lastName, mobile, email, channel, campaign, notes, budget,
     // bhk, timeline, city, nri. Files made before the last four existed simply leave them empty.
-    ...rows
-      .slice(1)
-      .map((r) =>
-        [...r.slice(0, 4), ...[7, 8, 9, 10, 11].map((i) => r[i] ?? '')]
-          .map((c) => quote(c ?? ''))
-          .join(','),
-      ),
+    ...body.map((r) =>
+      [0, 1, 2, 3, ...named, 7, 8, 9, 10, 11].map((i) => quote(r[i] ?? '')).join(','),
+    ),
   ].join('\n')
-  return authedFetch<ImportReport>(
-    `/projects/${projectId}/leads/import?dry_run=false&source_id=${sourceId}${listId ? `&list_id=${listId}` : ''}`,
-    {
-      method: 'POST',
-      body: new Blob([csv], { type: 'text/csv' }),
-      headers: { 'Content-Type': 'text/csv' },
-    },
-  )
+  const query = new URLSearchParams({ dry_run: 'false' })
+  if (body.some((r) => r.some((c) => c?.trim()) && !r[channel]?.trim())) {
+    const fallback = (await sources()).find((s) => isImportSource(s.name) && s.is_active)
+    if (!fallback) {
+      throw new ApiError(
+        404,
+        'source_not_found',
+        `Nothing was imported. Some rows do not name a channel. Fill in the channel column for every row, or ask someone who manages sources to add one called ${IMPORT_SOURCE} on Marketing, under Manage sources.`,
+      )
+    }
+    query.set('source_id', fallback.id)
+  }
+  if (listId) query.set('list_id', listId)
+  return authedFetch<ImportReport>(`/projects/${projectId}/leads/import?${query}`, {
+    method: 'POST',
+    body: new Blob([csv], { type: 'text/csv' }),
+    headers: { 'Content-Type': 'text/csv' },
+  })
 }
 
 const TYPE: Record<string, ActivityType> = {

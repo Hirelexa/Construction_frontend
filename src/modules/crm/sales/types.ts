@@ -118,7 +118,7 @@ export type Lead = {
 }
 
 export type OpportunityStage = 'New' | 'Follow Up' | 'Site Visit' | 'Negotiation' | 'Booking'
-export type OpportunityStatus = 'Open' | 'Won' | 'Lost'
+export type OpportunityStatus = 'Open' | 'Booked' | 'Lost'
 
 export type Opportunity = {
   id: string
@@ -237,7 +237,13 @@ export type LeadDocument = {
 }
 
 export type BookingStatus =
-  'Booking Approved' | 'Booking Cancelled' | 'Form Pending' | 'Form Completed' | 'Change Requested'
+  | 'Approval Pending'
+  | 'Booking Approved'
+  | 'Booking Rejected'
+  | 'Booking Cancelled'
+  | 'Form Pending'
+  | 'Form Completed'
+  | 'Change Requested'
 export type Booking = {
   id: string
   unitNumber: string

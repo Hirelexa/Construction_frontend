@@ -361,6 +361,81 @@ describe('Channel page', () => {
     )
   })
 
+  describe('a file imported from a physical channel', () => {
+    const IMPORT = '/projects/pid/leads/import?dry_run=false'
+    const physical = (over: NonNullable<Parameters<typeof mockApi>[0]>) => {
+      const { from, to } = rangeDates('month')
+      return {
+        ...routes(),
+        [search('month', '&compare=previous').replace('source_id=g1', 'source_id=h1')]: {
+          body: summary([channelRow('h1', 'Hoardings', { kind: 'offline', state: 'Manual' })]),
+        },
+        [`${M}/spend?from=${from}&to=${to}&source_id=h1&limit=10`]: {
+          body: { items: [], next_cursor: null, total_amount: '0.00', entry_count: 0 },
+        },
+        ...over,
+      }
+    }
+    async function importFile(path: string, csv: string) {
+      renderAt(path)
+      const add = await screen.findByRole('button', { name: /Add lead/ })
+      // The leads have arrived, so the page is talking to the server and not to demo data.
+      await screen.findByText('Ravi Kumar (2)')
+      fireEvent.click(add)
+      fireEvent.click(screen.getByRole('button', { name: 'Bulk import' }))
+      fireEvent.change(screen.getByTestId('file-input'), {
+        target: { files: [new File([csv], 'leads.csv', { type: 'text/csv' })] },
+      })
+      await screen.findByText(/rows ready to import/)
+      fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    }
+
+    it('is saved under that channel, also when rows are short and have no channel column', async () => {
+      const sent: string[] = []
+      mockApi(
+        physical({
+          [IMPORT]: async (init: RequestInit) => {
+            sent.push(await (init.body as Blob).text())
+            return { body: { created: 2, duplicates: 0, errors: [] } }
+          },
+        }),
+      )
+      await importFile(
+        '/marketing/channels/h1',
+        'firstName,lastName,mobile,email\nAsha,Rao,9876500301,a@example.com\nRavi,,9876500302',
+      )
+      expect(await screen.findByText('2 leads imported')).toBeInTheDocument()
+      expect(sent[0]!.split('\n').slice(1)).toEqual([
+        '"Asha","Rao","9876500301","a@example.com","Hoardings","","","","","","",""',
+        '"Ravi","","9876500302","","Hoardings","","","","","","",""',
+      ])
+    })
+
+    it('says which row names a channel that does not exist, and what to do', async () => {
+      mockApi(
+        physical({
+          [IMPORT]: {
+            body: {
+              created: 0,
+              duplicates: 0,
+              errors: [{ row: 3, field: 'source', message: 'is not a known source' }],
+            },
+          },
+        }),
+      )
+      await importFile(
+        '/sales/leads',
+        'firstName,lastName,mobile,email,channel\nAsha,,9876500301,,Hoardings\nRavi,,9876500302,,Hordings',
+      )
+      expect(
+        await screen.findByText(
+          'Nothing was imported. Row 3: the channel "Hordings" is not a known source. ' +
+            'Correct the file, or add the channel on Marketing, under Manage sources.',
+        ),
+      ).toBeInTheDocument()
+    })
+  })
+
   it('opens from a channel card on the Marketing page', async () => {
     const { from, to } = rangeDates('month')
     mockApi({

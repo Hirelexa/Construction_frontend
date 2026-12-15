@@ -99,10 +99,13 @@ function headline(metric: MetricInfo, shown: { row: Row; value: number }[]): str
  */
 export default function ChannelChart({
   rows,
+  withoutChannel = 0,
   busy,
   ready = true,
 }: {
+  /** The channels to compare. Leads without a channel are not one: pass how many there are. */
   rows: readonly Row[]
+  withoutChannel?: number
   busy?: boolean
   /** False while the first numbers are still on their way. */
   ready?: boolean
@@ -171,6 +174,12 @@ export default function ChannelChart({
       {left.length > 0 && (
         <p className="mt-3 text-caption text-foreground-muted">
           Nothing to show here for: {left.join(', ')}.
+        </p>
+      )}
+      {withoutChannel > 0 && (
+        <p className="mt-3 text-caption text-foreground-muted">
+          Not compared here: {count(withoutChannel)} {withoutChannel === 1 ? 'lead' : 'leads'} with
+          no channel recorded.
         </p>
       )}
     </div>

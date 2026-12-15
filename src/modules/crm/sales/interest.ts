@@ -21,7 +21,7 @@ type Source = Pick<Opportunity, 'rating' | 'stage' | 'status' | 'activityAt'> & 
 
 /**
  * Cold, Warm or Hot from all engagement signals (calls, notes, tasks, site visits, stage):
- * - Lost -> Cold; Won or Negotiation / Booking stage -> Hot.
+ * - Lost -> Cold; Booked or Negotiation / Booking stage -> Hot.
  * - Score = completed site visits (1 -> 40, 2+ -> 70) + calls (15 each, max 30) + notes/tasks (10 each, max 20).
  * - Hot >= 70, Warm >= 40, Cold < 40 (new unengaged leads start Cold).
  * A Cold, Warm or Hot rating set by the owner on the opportunity wins over all of this.
@@ -29,7 +29,7 @@ type Source = Pick<Opportunity, 'rating' | 'stage' | 'status' | 'activityAt'> & 
 export function opportunityInterest(o: Source): Interest {
   if (o.rating === 'Cold' || o.rating === 'Warm' || o.rating === 'Hot') return o.rating
   if (o.status === 'Lost') return 'Cold'
-  if (o.status === 'Won') return 'Hot'
+  if (o.status === 'Booked') return 'Hot'
   if (o.stage === 'Negotiation' || o.stage === 'Booking') return 'Hot'
 
   const visits = o.siteVisitCompletedCount

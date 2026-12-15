@@ -42,9 +42,17 @@ type DataListPageProps<T> = {
   storageKey?: string
 }
 
+/** Words that were renamed. A tab or link saved before then still holds the old one. */
+const RENAMED: readonly (readonly [string, string])[] = [
+  ['"Site visits done"', '"Converted to Opportunity"'],
+  ['"Won"', '"Booked"'],
+]
+const readFilters = (raw: string): FilterState =>
+  JSON.parse(RENAMED.reduce((text, [was, is]) => text.replaceAll(was, is), raw)) as FilterState
+
 function parseFilters(raw: string | null): FilterState {
   try {
-    return raw ? (JSON.parse(raw) as FilterState) : {}
+    return raw ? readFilters(raw) : {}
   } catch {
     return {}
   }
@@ -96,11 +104,14 @@ export default function DataListPage<T>({
   const systemTabs = tabs.filter((t) => t.locked || !hiddenTabs.includes(t.id))
   const customDefs = customTabs
     .filter((t) => t.entity === entity)
-    .map((t) => ({
-      id: t.id,
-      label: t.label,
-      predicate: (r: T) => applyFilters([r], filters, t.filters).length === 1,
-    }))
+    .map((t) => {
+      const saved = readFilters(JSON.stringify(t.filters))
+      return {
+        id: t.id,
+        label: t.label,
+        predicate: (r: T) => applyFilters([r], filters, saved).length === 1,
+      }
+    })
   const allTabs = [...systemTabs, ...customDefs]
   const tabCounts = useMemo(
     () => new Map(allTabs.map((t) => [t.id, rows.filter(t.predicate).length])),

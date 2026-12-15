@@ -8,6 +8,7 @@ import { createLeadSource, createSubSource } from '@shared/api/leadSources'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { apiFetch } from '@shared/api/client'
 import { isRemote, openFile, saveFile, type FileSource } from '@shared/utils/fileSource'
+import { addDays, fmtDay, fmtDayYear } from '@shared/utils/format'
 
 type ApiMetrics = {
   leads: number
@@ -121,7 +122,7 @@ const toRow = (r: ApiRow): Row => ({
   noLeadsYet: r.no_leads_yet,
 })
 
-export type RangeKey = 'month' | 'quarter'
+export type RangeKey = 'month' | 'quarter' | 'year'
 export type MarketingDateRange = { from: string; to: string }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -138,10 +139,28 @@ export function parseDateRange(from: string | null, to: string | null): Marketin
   return { from, to }
 }
 
-/** The calendar month or quarter so far, as `from` (first day) and `to` (tomorrow: exclusive). */
+/** A period in words: "1 Dec – 15 Dec 2026", or with both years when they differ. */
+export function periodLabel({ from, to }: MarketingDateRange): string {
+  const last = addDays(to, -1)
+  const first = from.slice(0, 4) === last.slice(0, 4) ? fmtDay(from) : fmtDayYear(from)
+  return `${first} – ${fmtDayYear(last)}`
+}
+
+/** The period named in a link (`?range=`); this month when there is none. */
+export const rangeFromParam = (value: string | null): RangeKey =>
+  value === 'quarter' || value === 'year' ? value : 'month'
+
+/**
+ * The calendar month or quarter so far, or the last 12 months, as `from` (first day) and `to`
+ * (tomorrow: exclusive). The 12 months are 365 days: the server takes at most 366.
+ */
 export function rangeDates(range: RangeKey, now = new Date()): { from: string; to: string } {
   const firstMonth = range === 'month' ? now.getMonth() : now.getMonth() - (now.getMonth() % 3)
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  if (range === 'year') {
+    const first = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 364)
+    return { from: iso(first), to: iso(tomorrow) }
+  }
   return { from: iso(new Date(now.getFullYear(), firstMonth, 1)), to: iso(tomorrow) }
 }
 

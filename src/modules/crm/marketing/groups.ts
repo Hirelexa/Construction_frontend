@@ -1,13 +1,15 @@
 import type { Lead } from '../sales/types'
+import { isImportSource } from '../sales/importSource'
 import type { Row } from './api'
 
-export type GroupKind = 'offline' | 'digital' | 'partners'
+export type GroupKind = 'offline' | 'digital' | 'partners' | 'unknown'
 
-/** The three groups Marketing is organised into. */
+/** The groups Marketing is organised into. The last holds leads nobody gave a channel. */
 export const GROUPS: { kind: GroupKind; label: string }[] = [
   { kind: 'offline', label: 'Physical marketing' },
   { kind: 'digital', label: 'Digital marketing' },
   { kind: 'partners', label: 'Channel partners' },
+  { kind: 'unknown', label: 'Channel not recorded' },
 ]
 
 /** The channel partners source. Its leads are their own group, never physical marketing. */
@@ -16,9 +18,11 @@ export const isPartnerName = (name: string): boolean => /channel partner/i.test(
 /**
  * A channel's group, from what the server says about it: channel partners are their own group
  * (the server files them as offline), other offline channels are physical marketing, and the rest
- * (ads, WhatsApp, AI calling) are digital.
+ * (ads, WhatsApp, AI calling) are digital. Leads without a source, and leads from a file that did
+ * not say their channel, are in no channel: counting them as digital would be a guess.
  */
-export function kindOfRow(row: Pick<Row, 'label' | 'kind' | 'state'>): GroupKind {
+export function kindOfRow(row: Pick<Row, 'key' | 'label' | 'kind' | 'state'>): GroupKind {
+  if (row.key === null || isImportSource(row.label)) return 'unknown'
   if (isPartnerName(row.label)) return 'partners'
   if (row.kind) return row.kind === 'offline' ? 'offline' : 'digital'
   return row.state === 'Manual' ? 'offline' : 'digital'
