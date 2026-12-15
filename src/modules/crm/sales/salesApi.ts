@@ -177,9 +177,9 @@ export async function convertLeadApi(
   projectId: string,
   leadId: string,
   input: { ownerId?: string; budget?: string },
-): Promise<void> {
+): Promise<{ id: string }> {
   const digits = (input.budget ?? '').replace(/[^\d.]/g, '')
-  await authedFetch(`/projects/${projectId}/leads/${leadId}/convert`, {
+  return authedFetch<{ id: string }>(`/projects/${projectId}/leads/${leadId}/convert`, {
     method: 'POST',
     body: {
       owner_id: serverUser(input.ownerId) ?? null,

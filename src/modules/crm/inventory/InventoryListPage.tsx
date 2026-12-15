@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Columns3, Download, Search, Tag, Upload } from 'lucide-react'
+import { Columns3, Download, Plus, Search, Tag, Upload } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -23,6 +23,7 @@ import type { UnitStatus } from '@shared/data/types'
 import { downloadBlob } from '@shared/utils/download'
 import { inr } from '@shared/utils/format'
 import { OptionSelect } from '../owners/controls'
+import AddStructureModal from './AddStructureModal'
 import ImportFlatsModal from './ImportFlatsModal'
 import {
   bulkLabels,
@@ -133,6 +134,7 @@ export default function InventoryListPage({ projectId }: { projectId: string }) 
   const [editing, setEditing] = useState<FlatRow | null>(null)
   const [labelling, setLabelling] = useState<'add' | 'remove' | null>(null)
   const [importing, setImporting] = useState(false)
+  const [addStructure, setAddStructure] = useState(false)
   const [exporting, setExporting] = useState(false)
 
   const structure = useAsync(`structure:${projectId}`, () => loadStructure(projectId))
@@ -202,9 +204,14 @@ export default function InventoryListPage({ projectId }: { projectId: string }) 
         actions={
           <>
             {canManage && (
-              <Button onClick={() => setImporting(true)}>
-                <Upload size={14} className="mr-2" /> Import
-              </Button>
+              <>
+                <Button onClick={() => setAddStructure(true)}>
+                  <Plus size={14} className="mr-2" /> Add towers &amp; flats
+                </Button>
+                <Button onClick={() => setImporting(true)}>
+                  <Upload size={14} className="mr-2" /> Import
+                </Button>
+              </>
             )}
             <Button disabled={exporting} onClick={() => void exportFile()}>
               <Download size={14} className="mr-2" /> Export
@@ -493,6 +500,12 @@ export default function InventoryListPage({ projectId }: { projectId: string }) 
           onImported={refresh}
         />
       )}
+      <AddStructureModal
+        open={addStructure}
+        onClose={() => setAddStructure(false)}
+        projectId={projectId}
+        onDone={refresh}
+      />
       <DetailsModal
         flat={editing}
         projectId={projectId}

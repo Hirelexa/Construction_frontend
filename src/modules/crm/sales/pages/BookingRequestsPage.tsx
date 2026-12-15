@@ -4,7 +4,15 @@ import { ArrowRight, ClipboardCheck } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { useCan } from '@shared/auth/useCan'
-import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '@shared/components'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+  Pagination,
+  useToast,
+} from '@shared/components'
 import { liveProjectId } from '../liveLeads'
 import { useDb } from '../store'
 
@@ -14,6 +22,8 @@ export default function BookingRequestsPage() {
   const canEdit = useCan('sales:edit')
   const toast = useToast()
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const [rowsPerPage, setRowsPerPage] = useState(20)
 
   const requested = db.opportunities.filter((o) => o.status === 'Open')
 
@@ -57,7 +67,8 @@ export default function BookingRequestsPage() {
           />
         </Card>
       ) : (
-        <Card className="overflow-x-auto p-0">
+        <>
+          <Card className="overflow-x-auto p-0">
           <table className="w-full text-left text-body">
             <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
               <tr>
@@ -70,7 +81,7 @@ export default function BookingRequestsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {requested.slice(0, 100).map((o) => {
+              {requested.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((o) => {
                 const lead = db.leads.find((l) => l.id === o.leadId)
                 const name = lead ? `${lead.firstName} ${lead.lastName}`.trim() : 'Prospect'
                 return (
@@ -111,6 +122,18 @@ export default function BookingRequestsPage() {
             </tbody>
           </table>
         </Card>
+        <Pagination
+          page={page}
+          rows={rowsPerPage}
+          total={requested.length}
+          rowOptions={[20, 50, 100]}
+          onPage={setPage}
+          onRows={(r) => {
+            setRowsPerPage(r)
+            setPage(1)
+          }}
+        />
+      </>
       )}
     </div>
   )

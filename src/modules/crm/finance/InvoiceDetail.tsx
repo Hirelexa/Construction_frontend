@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Ban, Download, FileText, Plus, Send } from 'lucide-react'
 import {
   Badge,
@@ -15,11 +15,20 @@ import { useAsync } from '@shared/api/useAsync'
 import { useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
 import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
+import { imageUrlToEmbeddedLogo } from '@shared/branding/logoDataUrl'
 import logo from '../../../assets/bonsai-logo.png'
 import { cn } from '@shared/utils/cn'
 import { fmtDay, fmtDayYear, inr } from '@shared/utils/format'
 import { downloadBlob } from '@shared/utils/download'
-import { demandLetter, loadInvoice, sendReminder, voidInvoice } from './api'
+import {
+  demandLetter,
+  demandLetterHtml,
+  loadInvoice,
+  sendDemandLetterEmail,
+  sendReminder,
+  voidInvoice,
+  type DemandLetterHtmlOut,
+} from './api'
 import { useFinance } from './useFinance'
 import { RECON_LABEL, RECON_TONE, STATUS_LABEL, STATUS_TONE } from './status'
 
@@ -65,6 +74,12 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+  const [letterModal, setLetterModal] = useState<DemandLetterHtmlOut | null>(null)
+  const letterFrameRef = useRef<HTMLIFrameElement>(null)
+  const [emailTo, setEmailTo] = useState('')
+  const [emailSending, setEmailSending] = useState(false)
+  const { url: orgLogoUrl } = useOrganizationLogo()
+  const organization = useSession()?.organization ?? ''
 
   const v = found.data
   if (found.error) {
@@ -106,6 +121,26 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
     setBusy(true)
     setError(undefined)
     try {
+      const preview = await demandLetterHtml(projectId, v.id)
+      const embedded = await imageUrlToEmbeddedLogo(orgLogoUrl ?? logo, 42)
+      const logoTag = embedded
+        ? `<img src="${embedded.dataUrl}" width="${embedded.width}" height="${embedded.height}" alt="${organization || 'Company logo'}" style="width:${embedded.width}px;height:${embedded.height}px;display:block;" />`
+        : ''
+      setLetterModal({
+        ...preview,
+        html: preview.html.replace('<!--COMPANY_LOGO-->', logoTag),
+      })
+      setEmailTo(preview.buyer_email ?? '')
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const downloadLetterPdf = async () => {
+    setBusy(true)
+    setError(undefined)
+    try {
       downloadBlob(
         `Demand letter ${v.number.replace(/\//g, '-')}.pdf`,
         await demandLetter(projectId, v.id),
@@ -114,6 +149,25 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
       setError(errorMessage(e))
     } finally {
       setBusy(false)
+    }
+  }
+  const downloadLetterWord = () => {
+    if (!letterModal) return
+    downloadBlob(
+      letterModal.word_filename,
+      new Blob(['\ufeff', letterModal.html], { type: 'application/msword;charset=utf-8' }),
+    )
+  }
+  const sendLetterEmail = async () => {
+    if (!letterModal) return
+    setEmailSending(true)
+    try {
+      const res = await sendDemandLetterEmail(projectId, v.id, emailTo.trim() || undefined)
+      toast(`Demand letter emailed to ${res.sent_to}`)
+    } catch (e) {
+      toast(errorMessage(e))
+    } finally {
+      setEmailSending(false)
     }
   }
   const doVoid = async () => {
@@ -313,6 +367,64 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
           <p role="alert" className="mt-2 text-caption text-danger">
             {error}
           </p>
+        )}
+      </Modal>
+      <Modal
+        open={letterModal !== null}
+        onClose={() => setLetterModal(null)}
+        title="Demand letter for disbursement"
+        subtitle="Preview, download as Word/PDF, or email this formatted demand letter to the buyer."
+        className="max-w-[820px]"
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-1 items-center gap-2 min-w-[220px]">
+              <Input
+                type="email"
+                placeholder="Buyer email address"
+                value={emailTo}
+                onChange={(e) => setEmailTo(e.target.value)}
+                className="h-[36px]"
+              />
+              {canInvoice && (
+                <Button
+                  variant="primary"
+                  disabled={emailSending || !emailTo.trim()}
+                  onClick={() => void sendLetterEmail()}
+                >
+                  <Send size={13} className="mr-1.5" />
+                  {emailSending ? 'Sending…' : 'Send email'}
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button onClick={downloadLetterWord}>
+                <Download size={13} className="mr-1.5" /> Word
+              </Button>
+              <Button
+                onClick={() => {
+                  const win = letterFrameRef.current?.contentWindow
+                  if (win) {
+                    win.focus()
+                    win.print()
+                  } else {
+                    void downloadLetterPdf()
+                  }
+                }}
+              >
+                <Download size={13} className="mr-1.5" /> PDF
+              </Button>
+              <Button onClick={() => setLetterModal(null)}>Close</Button>
+            </div>
+          </div>
+        }
+      >
+        {letterModal && (
+          <iframe
+            ref={letterFrameRef}
+            title="Demand letter preview"
+            srcDoc={letterModal.html}
+            className="h-[520px] w-full rounded-control border border-line bg-white"
+          />
         )}
       </Modal>
     </div>

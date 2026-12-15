@@ -51,6 +51,10 @@ type Props = {
   onCreated: (bookingId: string) => void
   /** Start on this unit, as when "Book this flat" is pressed on the inventory page. */
   startUnit?: { id: string; number: string }
+  /** Start with this lead pre-selected, as when "Convert" is pressed on an Opportunity. */
+  startLeadId?: string
+  /** Full lead details when opened from a specific lead/opportunity page. */
+  startLead?: LeadPick
 }
 
 /**
@@ -100,7 +104,14 @@ async function uploadPhotos(form: BookingForm, bookingId: string): Promise<numbe
 const bookingLabel = (n: string | number) => (/^\d+$/.test(String(n)) ? `#${n}` : String(n))
 
 /** Looks for the person's saved draft before the form opens, so a draft is never typed over. */
-function Draft({ projectId, onClose, onCreated, startUnit }: Omit<Props, 'open'>) {
+function Draft({
+  projectId,
+  onClose,
+  onCreated,
+  startUnit,
+  startLeadId,
+  startLead,
+}: Omit<Props, 'open'>) {
   const draft = useLoad(useCallback(() => getBookingDraft(projectId), [projectId]))
   if (draft.state.status !== 'ready') {
     const failed = draft.state.status === 'error' ? draft.state.message : null
@@ -126,6 +137,8 @@ function Draft({ projectId, onClose, onCreated, startUnit }: Omit<Props, 'open'>
       onClose={onClose}
       onCreated={onCreated}
       startUnit={startUnit}
+      startLeadId={startLeadId}
+      startLead={startLead}
     />
   )
 }
@@ -138,6 +151,8 @@ function Wizard({
   onClose,
   onCreated,
   startUnit,
+  startLeadId,
+  startLead,
 }: Omit<Props, 'open'> & { saved: BookingDraft | null }) {
   const toast = useToast()
   const canEditOwners = useCan(PERM.edit)
@@ -148,11 +163,29 @@ function Wizard({
   )
 
   const restored = useMemo(() => (saved ? readDraft(saved, projectId) : null), [saved, projectId])
-  const [form, setForm] = useState<BookingForm>(() => restored?.form ?? emptyForm(projectId))
+  const [form, setForm] = useState<BookingForm>(() => {
+    if (restored) return restored.form
+    const base = emptyForm(projectId)
+    if (!startLead) return base
+    return {
+      ...base,
+      leadId: startLead.id,
+      applicants: [
+        {
+          ...base.applicants[0],
+          fullName: leadName(startLead),
+          mobile: startLead.phone ?? '',
+          email: startLead.email ?? '',
+        },
+        base.applicants[1],
+      ],
+    }
+  })
   // The terms come from the chosen project: its own, or the default terms.
   const termsLoad = useLoad(useCallback(() => getBookingTerms(form.projectId), [form.projectId]))
   const terms = termsLoad.state.status === 'ready' ? termsLoad.state.data : null
-  const [lead, setLead] = useState<LeadPick | null>(restored?.lead ?? null)
+  const [lead, setLead] = useState<LeadPick | null>(restored?.lead ?? startLead ?? null)
+  const [leadLocked, setLeadLocked] = useState(Boolean(startLead || startLeadId))
   const [unit, setUnit] = useState<BookableUnit | null>(restored?.unit ?? null)
   // The project the saved draft belongs to, while there is one.
   const [draftProject, setDraftProject] = useState<string | null>(saved ? projectId : null)
@@ -273,6 +306,22 @@ function Wizard({
     // takeUnit is recreated each render; the start unit is filled in once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingStart, startUnit, form.projectId])
+
+  useEffect(() => {
+    if (!startLeadId || saved !== null || lead !== null) return
+    let live = true
+    findLeads(form.projectId, '')
+      .then((rows) => {
+        if (!live) return
+        const found = rows.find((r) => r.id === startLeadId)
+        if (found) pickLead(found)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startLeadId, form.projectId])
 
   const editApplicant = (index: 0 | 1, change: Partial<Applicant>) =>
     update((f) => {
@@ -479,6 +528,8 @@ function Wizard({
               rows: unitRows,
             }}
             leadSearch={leadSearch}
+            lockedLead={leadLocked && lead && form.leadId === lead.id ? lead : null}
+            onUnlockLead={() => setLeadLocked(false)}
             onLeadSearch={setLeadSearch}
             onPickLead={pickLead}
             onPickProject={pickProject}

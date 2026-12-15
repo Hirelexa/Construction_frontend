@@ -109,6 +109,7 @@ export type BookingForm = {
   /** The unit's listed price, which the server charges. The cost may only go down from it. */
   listPrice: string
   unitCost: string
+  extraCharges: { reason: string; amount: string }[]
   parking: string
   parkingLevel: string
   /** The bay's size for the Agreement of Sale, for example "9 x 18 ft". */
@@ -161,6 +162,7 @@ export const emptyForm = (projectId: string): BookingForm => ({
   carpet: '',
   listPrice: '',
   unitCost: '',
+  extraCharges: [],
   parking: PARKING_TYPES[0],
   parkingLevel: PARKING_LEVELS[0],
   parkingSize: '',
@@ -205,6 +207,7 @@ export const wire = (n: number): string => round2(n).toFixed(2)
 
 export type CostSheet = {
   unitCost: number
+  extraChargesTotal: number
   parking: number
   subtotal: number
   gst: number
@@ -218,13 +221,17 @@ export type CostSheet = {
 
 export function costSheet(f: BookingForm): CostSheet {
   const unitCost = round2(num(f.unitCost))
+  const extraChargesTotal = round2(
+    (f.extraCharges ?? []).reduce((sum, ch) => sum + Math.max(0, num(ch.amount)), 0),
+  )
   const parking = f.parking === PARKING_TYPES[0] ? 0 : round2(num(f.parkingAmount))
-  const subtotal = round2(unitCost + parking)
+  const subtotal = round2(unitCost + extraChargesTotal + parking)
   const gst = round2((subtotal * Math.min(num(f.gstRate), 100)) / 100)
   const grandTotal = round2(subtotal + gst)
   const aos = round2(grandTotal * AOS_SHARE)
   return {
     unitCost,
+    extraChargesTotal,
     parking,
     subtotal,
     gst,
@@ -316,6 +323,10 @@ export function bookingRequest(f: BookingForm, can: Abilities = ALL_ABILITIES): 
   }
 
   body.cost = { unit_cost: wire(c.unitCost), gst_rate: wire(num(f.gstRate)) }
+  const chargeLines = (f.extraCharges ?? [])
+    .filter((ch) => ch.reason.trim() && num(ch.amount) > 0)
+    .map((ch) => ({ name: ch.reason.trim(), amount: wire(num(ch.amount)) }))
+  if (chargeLines.length > 0) body.charge_lines = chargeLines
   if (f.parking !== PARKING_TYPES[0]) {
     body.cost.parking = {
       type: BAY_WIRE[f.parking] ?? 'side_by_side',
@@ -534,6 +545,14 @@ export function validate(f: BookingForm, can: Abilities = ALL_ABILITIES): Record
   }
   if (!/^\d+(\.\d{1,2})?$/.test(f.gstRate.trim()) || num(f.gstRate) > 100) {
     cost.gstRate = 'Enter a rate from 0 to 100'
+  }
+  for (const ch of f.extraCharges ?? []) {
+    const hasReason = ch.reason.trim().length > 0
+    const hasAmt = ch.amount.trim().length > 0
+    if ((hasReason || hasAmt) && (!hasReason || !isAmount(ch.amount) || num(ch.amount) <= 0)) {
+      cost.extraCharges = 'Enter a reason and a positive amount for each price addition'
+      break
+    }
   }
 
   const payment: Errors = {}

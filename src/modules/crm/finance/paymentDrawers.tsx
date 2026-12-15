@@ -5,6 +5,7 @@ import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { addDays, fmtDay, inr } from '@shared/utils/format'
+import { FIELD_MAX, optionalTextError, positiveAmountError } from '@shared/utils/validators'
 import {
   applyPlan,
   completeMilestone,
@@ -54,15 +55,17 @@ export function RecordPaymentDrawer({
   onClose,
   projectId,
   invoice,
+  booking,
   onDone,
-}: Common & { invoice?: InvoiceRow; onDone: () => void }) {
+}: Common & { invoice?: InvoiceRow; booking?: BookingPick; onDone: () => void }) {
   if (!open) return null
   return (
     <RecordForm
-      key={invoice?.id ?? 'none'}
+      key={invoice?.id ?? booking?.id ?? 'none'}
       onClose={onClose}
       projectId={projectId}
       invoice={invoice}
+      booking={booking}
       onDone={onDone}
     />
   )
@@ -72,11 +75,12 @@ function RecordForm({
   onClose,
   projectId,
   invoice,
+  booking,
   onDone,
-}: Omit<Common, 'open'> & { invoice?: InvoiceRow; onDone: () => void }) {
+}: Omit<Common, 'open'> & { invoice?: InvoiceRow; booking?: BookingPick; onDone: () => void }) {
   const toast = useToast()
   const keyFor = useAttemptKey()
-  const [picked, setPicked] = useState<BookingPick | null>(null)
+  const [picked, setPicked] = useState<BookingPick | null>(booking ?? null)
   const [invoiceId, setInvoiceId] = useState(invoice?.id ?? '')
   const [amount, setAmount] = useState('')
   const [mode, setMode] = useState<PaymentMode>('bank_transfer')
@@ -97,13 +101,17 @@ function RecordForm({
 
   const dated = mode === 'cheque' || mode === 'demand_draft'
   const problem =
-    chosen && isAmount(amount) && Number(amount) > chosen.balance
+    (amount.trim() ? positiveAmountError(amount) : undefined) ??
+    (chosen && isAmount(amount) && Number(amount) > chosen.balance
       ? 'More than the balance due on this invoice'
-      : undefined
+      : undefined)
+  const referenceErr =
+    mode !== 'cash' ? optionalTextError(reference, FIELD_MAX.reference, 'Reference') : undefined
   const valid =
     Boolean(bookingId) &&
     isAmount(amount) &&
     !problem &&
+    !referenceErr &&
     (mode === 'cash' || reference.trim() !== '') &&
     (!dated || instrumentDate !== '')
 
@@ -166,6 +174,34 @@ function RecordForm({
             }}
           />
         )}
+        {book.data && (
+          <div className="grid grid-cols-3 gap-2 rounded-control border border-line bg-canvas p-3 text-caption">
+            <div>
+              <div className="text-foreground-muted">Agreement value</div>
+              <div className="text-body font-semibold tabular-nums">
+                {inr(book.data.agreementValue)}
+              </div>
+            </div>
+            <div>
+              <div className="text-foreground-muted">
+                Total paid (
+                {book.data.agreementValue > 0
+                  ? Math.min(100, Math.round((book.data.received / book.data.agreementValue) * 100))
+                  : 0}
+                %)
+              </div>
+              <div className="text-body font-semibold text-success tabular-nums">
+                {inr(book.data.received)}
+              </div>
+            </div>
+            <div>
+              <div className="text-foreground-muted">Balance left</div>
+              <div className="text-body font-semibold tabular-nums">
+                {inr(Math.max(0, book.data.agreementValue - book.data.received))}
+              </div>
+            </div>
+          </div>
+        )}
         {bookingId && (
           <FormField label="Pays">
             <select
@@ -189,12 +225,50 @@ function RecordForm({
           </p>
         )}
         <FormField label="Amount (₹)" required error={problem}>
-          <Input
-            inputMode="decimal"
-            value={amount}
-            placeholder={chosen ? String(chosen.balance) : ''}
-            onChange={(e) => setAmount(e.target.value)}
-          />
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-2">
+              <Input
+                inputMode="decimal"
+                value={amount}
+                placeholder={chosen ? String(chosen.balance) : ''}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+              {book.data && book.data.agreementValue - book.data.received > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() =>
+                    setAmount(String(Math.max(0, book.data!.agreementValue - book.data!.received)))
+                  }
+                >
+                  Fill balance
+                </Button>
+              )}
+            </div>
+            {book.data && Number(amount) > 0 && !Number.isNaN(Number(amount)) && (
+              <p className="text-caption text-foreground-muted">
+                {Number(amount) > Math.max(0, book.data.agreementValue - book.data.received) ? (
+                  <span className="text-warning">
+                    Exceeds balance left by{' '}
+                    {inr(Number(amount) - Math.max(0, book.data.agreementValue - book.data.received))}
+                  </span>
+                ) : (
+                  <>
+                    Remaining after this payment:{' '}
+                    <strong className="text-foreground-ink">
+                      {inr(
+                        Math.max(
+                          0,
+                          book.data.agreementValue - book.data.received - Number(amount),
+                        ),
+                      )}
+                    </strong>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
         </FormField>
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Mode">
@@ -216,8 +290,9 @@ function RecordForm({
           </FormField>
         </div>
         {mode !== 'cash' && (
-          <FormField label="Reference" required>
+          <FormField label="Reference" required error={referenceErr}>
             <Input
+              maxLength={FIELD_MAX.reference}
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               placeholder="UTR, cheque number or transaction id"

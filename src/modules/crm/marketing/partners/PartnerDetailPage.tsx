@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, Eye, EyeOff, Pencil, Phone, X } from 'lucide-react'
+import { ArrowLeft, Check, Eye, EyeOff, Pencil, Phone, Plus, X } from 'lucide-react'
 import { ApiError, errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -14,6 +14,8 @@ import { Field } from './fields'
 import { ACTION_LABEL, NEXT_ACTIONS, STATUS_LABEL, STATUS_TONE, phoneText, pctText } from './format'
 import PartnerFormDrawer from './PartnerFormDrawer'
 import PartnerLeads from './PartnerLeads'
+import { PartnerCommissionsCard } from './PartnerCommissionsPage'
+import { AddLeadDrawer } from '../../sales/components/LeadFormDrawers'
 
 const when = (iso: string | null) => (iso ? fmtDayTime(toLocalMinute(iso)) : '')
 
@@ -102,11 +104,16 @@ export default function PartnerDetailPage() {
   const toast = useToast()
   const canManage = useCan('partners:manage')
   const canApprove = useCan('partners:approve')
+  const canSalesEdit = useCan('sales:edit')
+  const canPresalesEdit = useCan('presales:edit')
+  const canAddLead = canSalesEdit || canPresalesEdit
   const [version, setVersion] = useState(0)
   const loaded = useAsync(`partner|${partnerId}|${version}`, () => getPartner(partnerId))
   // The latest copy the server sent back after a change, until the next load catches up.
   const [fresh, setFresh] = useState<Partner | null>(null)
   const [editing, setEditing] = useState(false)
+  const [addingLead, setAddingLead] = useState(false)
+  const [leadRev, setLeadRev] = useState(0)
   const [action, setAction] = useState<StatusAction | null>(null)
 
   const partner =
@@ -188,6 +195,11 @@ export default function PartnerDetailPage() {
             >
               <Phone size={14} className="mr-2" /> Call
             </a>
+          )}
+          {canAddLead && p.status === 'active' && (
+            <Button variant="primary" onClick={() => setAddingLead(true)}>
+              <Plus size={14} className="mr-1.5" /> Add lead
+            </Button>
           )}
           {editable && (
             <Button onClick={() => setEditing(true)}>
@@ -276,7 +288,8 @@ export default function PartnerDetailPage() {
 
         <div className="flex flex-col gap-4">
           <EmpanelmentCard partner={p} onSaved={saved} />
-          <PartnerLeads partnerId={p.id} />
+          <PartnerLeads key={leadRev} partnerId={p.id} />
+          <PartnerCommissionsCard partnerId={p.id} title="Commissions" />
           <Card className="flex flex-col gap-3">
             <h2 className="text-heading">Record</h2>
             <div className="grid grid-cols-2 gap-3">
@@ -314,6 +327,15 @@ export default function PartnerDetailPage() {
           }}
         />
       )}
+      <AddLeadDrawer
+        open={addingLead}
+        defaultSource="Channel Partner"
+        defaultPartner={{ id: p.id, name: `${p.name} (${p.code})` }}
+        onClose={() => {
+          setAddingLead(false)
+          setLeadRev((r) => r + 1)
+        }}
+      />
     </div>
   )
 }

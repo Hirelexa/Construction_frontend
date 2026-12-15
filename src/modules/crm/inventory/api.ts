@@ -36,6 +36,8 @@ type ApiUnitFull = ApiUnitGrid & {
   base_rate: string
   floor_rise_amount: string
   view_charge_amount: string
+  additional_price_amount?: string
+  additional_price_reason?: string | null
   version: number
 }
 type ApiSlot = {
@@ -50,7 +52,14 @@ type ApiSlot = {
   version: number
 }
 type ApiUnitDetail = ApiUnitFull & {
-  price_breakup: { base: string; floor_rise: string; view_charge: string; total: string }
+  price_breakup: {
+    base: string
+    floor_rise: string
+    view_charge: string
+    additional_price?: string
+    additional_price_reason?: string | null
+    total: string
+  }
   parking_slots: ApiSlot[]
   hold: { id: string; held_by_label: string; note: string | null; expires_at: string } | null
   server_time: string
@@ -89,11 +98,19 @@ export type Slot = {
 }
 
 export type UnitDetail = {
+  version?: number
   carpet: number
   saleable: number
   rate: number
   view: string | null
-  breakup: { base: number; floorRise: number; viewCharge: number; total: number }
+  breakup: {
+    base: number
+    floorRise: number
+    viewCharge: number
+    additionalPrice?: number
+    additionalPriceReason?: string | null
+    total: number
+  }
   heldBy: string | null
   holdUntil: string | null
   parking: string[]
@@ -173,6 +190,7 @@ export async function loadUnitFacts(projectId: string): Promise<Map<string, Unit
     units.map((u) => [
       u.id,
       {
+        version: u.version,
         carpet: num(u.carpet_area),
         saleable: num(u.saleable_area),
         rate: num(u.base_rate),
@@ -181,6 +199,8 @@ export async function loadUnitFacts(projectId: string): Promise<Map<string, Unit
           base: Math.round(num(u.saleable_area) * num(u.base_rate) * 100) / 100,
           floorRise: num(u.floor_rise_amount),
           viewCharge: num(u.view_charge_amount),
+          additionalPrice: num(u.additional_price_amount ?? '0'),
+          additionalPriceReason: u.additional_price_reason ?? null,
           total: num(u.price),
         },
         heldBy: null,
@@ -194,6 +214,7 @@ export async function loadUnitFacts(projectId: string): Promise<Map<string, Unit
 export async function loadUnitDetail(projectId: string, unitId: string): Promise<UnitDetail> {
   const d = await authedFetch<ApiUnitDetail>(`/projects/${projectId}/units/${unitId}`)
   return {
+    version: d.version,
     carpet: num(d.carpet_area),
     saleable: num(d.saleable_area),
     rate: num(d.base_rate),
@@ -202,12 +223,31 @@ export async function loadUnitDetail(projectId: string, unitId: string): Promise
       base: num(d.price_breakup.base),
       floorRise: num(d.price_breakup.floor_rise),
       viewCharge: num(d.price_breakup.view_charge),
+      additionalPrice: num(d.price_breakup.additional_price ?? '0'),
+      additionalPriceReason: d.price_breakup.additional_price_reason ?? null,
       total: num(d.price_breakup.total),
     },
     heldBy: d.hold?.held_by_label ?? null,
     holdUntil: d.hold?.expires_at ?? null,
     parking: d.parking_slots.map((s) => `${s.area_name} · bay ${s.bay_number}`),
   }
+}
+
+export async function updateUnitAdditionalPrice(
+  projectId: string,
+  unitId: string,
+  version: number,
+  amount: string,
+  reason: string | null,
+): Promise<void> {
+  await authedFetch(`/projects/${projectId}/units/${unitId}`, {
+    method: 'PATCH',
+    body: {
+      version,
+      additional_price_amount: amount,
+      additional_price_reason: reason,
+    },
+  })
 }
 
 export type PriceRow = {

@@ -7,6 +7,7 @@ import {
   Card,
   EmptyState,
   PageHeader,
+  Pagination,
   SearchField,
   Segmented,
 } from '@shared/components'
@@ -24,6 +25,8 @@ export default function TemperatureLeadsPage() {
   const db = useDb()
   const [band, setBand] = useState<TempBand>('Hot')
   const [q, setQ] = useState('')
+  const [page, setPage] = useState(1)
+  const [rowsPerPage, setRowsPerPage] = useState(20)
 
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase()
@@ -50,7 +53,10 @@ export default function TemperatureLeadsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented<TempBand>
           value={band}
-          onChange={setBand}
+          onChange={(v) => {
+            setBand(v)
+            setPage(1)
+          }}
           options={[
             { id: 'Hot', label: 'Hot' },
             { id: 'Warm', label: 'Warm' },
@@ -61,7 +67,10 @@ export default function TemperatureLeadsPage() {
         <div className="w-full sm:w-[280px]">
           <SearchField
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setPage(1)
+            }}
             placeholder="Search name, mobile, or lead #"
           />
         </div>
@@ -76,7 +85,8 @@ export default function TemperatureLeadsPage() {
           />
         </Card>
       ) : (
-        <Card className="overflow-x-auto p-0">
+        <>
+          <Card className="overflow-x-auto p-0">
           <table className="w-full text-left text-body">
             <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
               <tr>
@@ -90,7 +100,7 @@ export default function TemperatureLeadsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.slice(0, 100).map((l) => (
+              {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((l) => (
                 <tr key={l.id} className="hover:bg-canvas/40">
                   <td className="px-4 py-3 font-mono text-caption text-foreground-muted">
                     {l.leadId}
@@ -123,6 +133,18 @@ export default function TemperatureLeadsPage() {
             </tbody>
           </table>
         </Card>
+        <Pagination
+          page={page}
+          rows={rowsPerPage}
+          total={rows.length}
+          rowOptions={[20, 50, 100]}
+          onPage={setPage}
+          onRows={(r) => {
+            setRowsPerPage(r)
+            setPage(1)
+          }}
+        />
+      </>
       )}
     </div>
   )

@@ -19,6 +19,7 @@ import {
   patchLeadFields,
   type CreateLeadBody,
   type FieldPatch,
+  type ImportReport,
 } from './leadsApi'
 import {
   convertLeadApi,
@@ -189,8 +190,17 @@ export const pushRestore = (ids: readonly string[]) =>
     leadAction(projectId, { action: 'restore', lead_ids: ids.filter(isServerId) }),
   )
 
-export const pushImport = (rows: string[][], listId?: string) =>
-  liveSync((projectId) => importCsv(projectId, rows, listId))
+export async function pushImport(
+  rows: string[][],
+  listId?: string,
+): Promise<ImportReport | null> {
+  if (!live) return null
+  let report: ImportReport | null = null
+  await liveSync(async (projectId) => {
+    report = await importCsv(projectId, rows, listId)
+  }, true)
+  return report
+}
 
 export const pushNotes = (ids: readonly string[], text: string) =>
   liveSync(async (projectId) => {

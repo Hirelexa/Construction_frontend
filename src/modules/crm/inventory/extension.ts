@@ -1,4 +1,4 @@
-﻿/**
+/**
  * The Inventory pages added to the overview: the flat list with its filters, export and labels, the
  * car parking list with allotment and import, and the construction milestones of a tower.
  * Money and areas arrive as strings, so nothing is rounded on the wire.
@@ -276,4 +276,37 @@ export const moveMilestone = (projectId: string, id: string, status: MilestoneSt
   authedFetch<MilestoneReport>(`${base(projectId)}/milestones/${id}`, {
     method: 'PATCH',
     body: { status },
+  })
+
+// --- parking area & bay creation ----------------------------------------------------------------
+
+export type ParkingAreaOut = {
+  id: string
+  name: string
+  sort_order: number
+}
+
+export const createParkingArea = (
+  projectId: string,
+  body: { name: string; sort_order?: number },
+) =>
+  authedFetch<ParkingAreaOut>(`${base(projectId)}/parking-areas`, {
+    method: 'POST',
+    body: { name: body.name, sort_order: body.sort_order ?? 0 },
+  })
+
+export const createParkingSlot = (
+  projectId: string,
+  body: {
+    area_id: string
+    bay_number: number
+    vehicle_type: 'car' | 'bike'
+    floor: number | null
+    status: 'free' | 'separate_sale'
+    sale_price: string | null
+  },
+) =>
+  authedFetch(`${base(projectId)}/parking-slots`, {
+    method: 'POST',
+    body,
   })

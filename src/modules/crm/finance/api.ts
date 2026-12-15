@@ -265,6 +265,28 @@ export const demandLetter = (projectId: string, invoiceId: string) =>
     responseAs: 'blob',
   })
 
+export type DemandLetterHtmlOut = {
+  html: string
+  word_filename: string
+  buyer_email: string | null
+  subject: string
+}
+
+export const demandLetterHtml = (projectId: string, invoiceId: string) =>
+  authedFetch<DemandLetterHtmlOut>(`${base(projectId)}/invoices/${invoiceId}/demand-letter/html`)
+
+export const sendDemandLetterEmail = (
+  projectId: string,
+  invoiceId: string,
+  toEmail?: string,
+) =>
+  authedFetch<{ sent_to: string }>(
+    `${base(projectId)}/invoices/${invoiceId}/demand-letter/email${
+      toEmail ? `?to_email=${encodeURIComponent(toEmail)}` : ''
+    }`,
+    { method: 'POST' },
+  )
+
 export async function sendReminder(projectId: string, invoiceId: string): Promise<ActionResult> {
   return authedFetch<ActionResult>(`${base(projectId)}/invoices/actions`, {
     method: 'POST',

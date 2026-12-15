@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Car } from 'lucide-react'
+import { Car, Plus } from 'lucide-react'
 import {
   Badge,
   Button,
   Card,
   FormField,
+  Input,
   Modal,
   Textarea,
   useToast,
@@ -15,11 +16,13 @@ import { useCan } from '@shared/auth/useCan'
 import { UNIT_STATUS_LABEL } from '@shared/data/selectors'
 import type { UnitStatus } from '@shared/data/types'
 import { fmtDayTime, inr, toLocalMinute, towerLabel } from '@shared/utils/format'
+import { nonNegativeNumberError, optionalTextError } from '@shared/utils/validators'
 import { cn } from '@shared/utils/cn'
 import {
   cancelBookingOfUnit,
   transition,
   loadUnitDetail,
+  updateUnitAdditionalPrice,
   type Action,
   type Unit,
   type UnitDetail,
@@ -79,6 +82,7 @@ export default function SelectedFlat({
   const toast = useToast()
   const canOpen = useCan('inventory:open')
   const canHold = useCan('inventory:hold')
+  const canManage = useCan('inventory:manage')
   const canCancelBooking = useCan('sales:manage_bookings')
   const mayBook = useCan(PERM.book)
   const mayBookAlt = useCan(PERM.bookAlt)
@@ -95,6 +99,9 @@ export default function SelectedFlat({
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const [cancelProblem, setCancelProblem] = useState<string | null>(null)
+  const [editingPrice, setEditingPrice] = useState(false)
+  const [addAmount, setAddAmount] = useState('')
+  const [addReason, setAddReason] = useState('')
   const [busy, setBusy] = useState(false)
   // Same keys as the media panel and the parking card, so each list is fetched once for the page.
   // Every list is shared through the page cache: a flat hovered before shows its answers at once.
@@ -191,8 +198,39 @@ export default function SelectedFlat({
         {(detail?.breakup.viewCharge ?? 0) > 0 && (
           <Row label="View charge" value={money(detail?.breakup.viewCharge)} />
         )}
+        {(detail?.breakup.additionalPrice ?? 0) > 0 && (
+          <Row
+            label={
+              detail?.breakup.additionalPriceReason
+                ? `Additional (${detail.breakup.additionalPriceReason})`
+                : 'Additional price'
+            }
+            value={money(detail?.breakup.additionalPrice)}
+          />
+        )}
         <hr className="border-line" />
         <Row label="Total" value={inr(detail?.breakup.total ?? unit.price)} strong />
+        {canManage && unit.status !== 'booked' && unit.status !== 'registered' && detail?.version && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-1 self-start"
+            onClick={() => {
+              setAddAmount(
+                (detail.breakup.additionalPrice ?? 0) > 0
+                  ? String(detail.breakup.additionalPrice)
+                  : '',
+              )
+              setAddReason(detail.breakup.additionalPriceReason ?? '')
+              setEditingPrice(true)
+            }}
+          >
+            <Plus size={13} className="mr-1" />
+            {(detail.breakup.additionalPrice ?? 0) > 0
+              ? 'Edit additional price'
+              : 'Add additional price'}
+          </Button>
+        )}
       </div>
 
       {switchable && (
@@ -343,6 +381,100 @@ export default function SelectedFlat({
           {cancelProblem && (
             <p role="alert" className="text-caption text-danger">
               {cancelProblem}
+            </p>
+          )}
+        </div>
+      </Modal>
+      <Modal
+        open={editingPrice}
+        title={`Additional price for ${unit.number}`}
+        subtitle="Add extra charges (e.g. interior package, modular kitchen) with a reason. Customers and Sales will see the updated total."
+        onClose={() => setEditingPrice(false)}
+        footer={
+          <>
+            <Button onClick={() => setEditingPrice(false)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={
+                busy ||
+                Boolean(
+                  (addAmount.trim() && nonNegativeNumberError(addAmount)) ||
+                    optionalTextError(addReason, 120, 'Reason') ||
+                    (Number(addAmount || 0) > 0 && !addReason.trim()),
+                )
+              }
+              onClick={() => {
+                if (!detail?.version) return
+                const amt = Number(addAmount || 0)
+                if (Number.isNaN(amt) || amt < 0) {
+                  toast('Enter a valid non-negative amount.')
+                  return
+                }
+                setBusy(true)
+                void updateUnitAdditionalPrice(
+                  projectId,
+                  unit.id,
+                  detail.version,
+                  amt.toFixed(2),
+                  amt > 0 ? addReason.trim() : null,
+                )
+                  .then(async () => {
+                    toast(`Updated price for ${unit.number}`)
+                    setEditingPrice(false)
+                    await reload()
+                  })
+                  .catch((err) => toast(errorMessage(err)))
+                  .finally(() => setBusy(false))
+              }}
+            >
+              {busy ? 'Saving…' : 'Save price'}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <FormField
+            label="Reason / description"
+            required={Number(addAmount || 0) > 0}
+            error={
+              optionalTextError(addReason, 120, 'Reason') ??
+              (Number(addAmount || 0) > 0 && !addReason.trim()
+                ? 'Reason is required when adding an amount'
+                : undefined)
+            }
+          >
+            <Input
+              placeholder="e.g. Interior upgrade, Modular kitchen"
+              maxLength={120}
+              value={addReason}
+              onChange={(e) => setAddReason(e.target.value)}
+            />
+          </FormField>
+          <FormField
+            label="Additional amount (₹)"
+            error={addAmount.trim() ? nonNegativeNumberError(addAmount) : undefined}
+          >
+            <Input
+              type="number"
+              min={0}
+              placeholder="e.g. 500000"
+              value={addAmount}
+              onChange={(e) => setAddAmount(e.target.value)}
+            />
+          </FormField>
+          {detail && (
+            <p className="text-caption text-foreground-muted">
+              New total price:{' '}
+              <strong className="text-foreground-ink">
+                {inr(
+                  detail.breakup.base +
+                    detail.breakup.floorRise +
+                    detail.breakup.viewCharge +
+                    Math.max(0, Number(addAmount || 0)),
+                )}
+              </strong>
             </p>
           )}
         </div>
