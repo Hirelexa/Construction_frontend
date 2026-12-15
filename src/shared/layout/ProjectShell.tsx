@@ -10,11 +10,12 @@ import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
 import { PORTAL_ONLY, PORTAL_SECTIONS, portalFor } from '@modules/hrms/portals/portalFor'
 import { hrmsItems, railItems } from './navigation'
-import CompanyMark from '../branding/CompanyMark'
+import BrandMark, { PRODUCT_NAME } from './BrandMark'
 import ModuleSwitcher from './ModuleSwitcher'
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
 import SideNav from './SideNav'
+import ThemeToggle from './ThemeToggle'
 import UserMenu from './UserMenu'
 
 /** Loads the organization's projects once, so the switcher lists what exists on the server. */
@@ -66,11 +67,19 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   }, [])
 
   const modules = [
-    { to: '/overview', label: 'Control center', icon: LayoutDashboard, on: !inCrm && !inHrms },
+    {
+      to: '/overview',
+      match: '/overview',
+      label: 'Control center',
+      icon: LayoutDashboard,
+      on: !inCrm && !inHrms,
+    },
     ...(railItems.some(allowed)
-      ? [{ to: '/crm/dashboard', label: 'CRM', icon: Building2, on: inCrm }]
+      ? [{ to: '/crm/dashboard', match: '/crm', label: 'CRM', icon: Building2, on: inCrm }]
       : []),
-    ...(hrmsItems.some(allowed) ? [{ to: '/hrms', label: 'HRMS', icon: Users, on: inHrms }] : []),
+    ...(hrmsItems.some(allowed)
+      ? [{ to: '/hrms', match: '/hrms', label: 'HRMS', icon: Users, on: inHrms }]
+      : []),
   ]
   const showRail =
     inCrm || (inHrms && !(portal === 'site' || portal === 'employee' || portal === 'contractor'))
@@ -87,12 +96,14 @@ export default function ProjectShell({ children }: PropsWithChildren) {
       )}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-[248px] shrink-0 flex-col border-r border-line bg-surface transition-transform duration-200 lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:w-[236px] lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 flex w-[248px] shrink-0 flex-col border-r border-line bg-gradient-to-b from-surface via-surface to-pale transition-transform duration-200 lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:w-[236px] lg:translate-x-0',
           menuOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
         <div className="flex h-[64px] shrink-0 items-center justify-between px-5">
-          <CompanyMark to="/overview" />
+          <Link to="/overview" aria-label={PRODUCT_NAME}>
+            <BrandMark />
+          </Link>
           <button
             type="button"
             aria-label="Hide navigation"
@@ -110,36 +121,54 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             onNavigate={closeMenu}
           />
         ) : (
-          <div className="min-h-0 flex-1" />
+          // Outside CRM and HRMS the sidebar lists the modules themselves, so it is never empty.
+          <SideNav
+            items={modules.map((m) => ({
+              id: m.to,
+              label: m.label,
+              to: m.to,
+              match: m.match,
+              icon: m.icon,
+            }))}
+            pathname={pathname}
+            label="Workspace navigation"
+            onNavigate={closeMenu}
+          />
         )}
-        <nav aria-label="Workspace" className="shrink-0 border-t border-line px-3 py-3">
-          <div className="px-3 pb-1 text-eyebrow tracking-[0.09em] text-foreground-off uppercase">
-            Workspace
-          </div>
-          <ul className="flex flex-col gap-[2px]">
-            {modules.map((m) => (
-              <li key={m.to}>
-                <Link
-                  to={m.to}
-                  onClick={closeMenu}
-                  aria-current={m.on ? 'location' : undefined}
-                  className={cn(
-                    'flex items-center gap-3 rounded-control px-3 py-[8px] text-nav font-medium transition-colors',
-                    m.on
-                      ? 'bg-pale text-brand'
-                      : 'text-foreground-body hover:bg-hover hover:text-foreground-ink',
-                  )}
-                >
-                  <m.icon size={17} strokeWidth={1.9} aria-hidden="true" className="shrink-0" />
-                  {m.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        {showRail && (
+          <nav aria-label="Workspace" className="shrink-0 border-t border-line px-3 py-3">
+            <div className="px-3 pb-1 text-eyebrow tracking-[0.09em] text-foreground-off uppercase">
+              Workspace
+            </div>
+            <ul className="flex flex-col gap-[2px]">
+              {modules.map((m) => (
+                <li key={m.to}>
+                  <Link
+                    to={m.to}
+                    onClick={closeMenu}
+                    aria-current={m.on ? 'location' : undefined}
+                    className={cn(
+                      'flex items-center gap-3 rounded-control px-3 py-[8px] text-nav font-medium transition-colors',
+                      m.on
+                        ? 'bg-pale text-brand'
+                        : 'text-foreground-body hover:bg-hover hover:text-foreground-ink',
+                    )}
+                  >
+                    <m.icon size={17} strokeWidth={1.9} aria-hidden="true" className="shrink-0" />
+                    {m.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
       </aside>
 
-      <div className="min-w-0 flex-1">
+      <div className="relative isolate min-w-0 flex-1">
+        <div
+          aria-hidden="true"
+          className="page-wash pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px]"
+        />
         <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur-xl">
           <div className="flex h-[64px] items-center gap-3 px-4 sm:px-6 lg:px-8">
             <button
@@ -222,6 +251,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             </button>
 
             <div className="flex items-center justify-end gap-2">
+              <ThemeToggle />
               <Notifications projectId={project.id} />
               <UserMenu variant="bar" />
             </div>

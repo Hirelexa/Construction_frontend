@@ -200,6 +200,13 @@
    The app always sets a palette (Terracotta by default; Slate & Copper, Midnight & Sand and Bone & Ink follow the reference dashboard); the plain :root values below are
    only a fallback, e.g. in unit tests. */
 :root {
+  /* hues for the coloured icon chips (sidebar, quick tiles); lifted on dark pages */
+  --hue-1: #1d63ed;
+  --hue-2: #7a4fe0;
+  --hue-3: #12a5b8;
+  --hue-4: #e0850b;
+  --hue-5: #e5484d;
+  --hue-6: #12a05c;
   --ico-b: color-mix(in srgb, var(--p-panel) 45%, #8fb3b8);
   --ico-c: #6f9f62;
   --ico-d: #d08f3e;
@@ -330,6 +337,72 @@
   --sky-roof: #1d63ed;
   --sky-crown: #6c9af2;
   --sky-podium: #101d38;
+}
+
+/* ---------- BuildAxis Dark: deep navy surfaces, bright blue ---------- */
+:root[data-palette='buildaxis-dark'] {
+  --color-canvas: #0a1120;
+  --color-surface: #121b2e;
+  --color-line: #213049;
+  --color-line-input: #2c3d5a;
+  --color-line-button: #2c3d5a;
+  --color-foreground-ink: #eef3fb;
+  --color-foreground-body: #b9c6dc;
+  --color-foreground-muted: #8798b4;
+  --color-foreground-off: #5f7090;
+  --color-brand: #3d7bf5;
+  --color-brand-dark: #2c5fcc;
+  --color-brand-light: #7da8f9;
+  --color-pale: #162645;
+  --color-hover: #18233a;
+  --color-neutral-soft: #1a2640;
+  --color-success: #3ecf8e;
+  --color-success-soft: #12302a;
+  --color-warning: #f5a93b;
+  --color-warning-soft: #33270f;
+  --color-danger: #f06a6f;
+  --color-danger-soft: #36181c;
+  --color-info: #a68bf5;
+  --color-info-soft: #231d3f;
+  --color-sidebar-active: #3d7bf5;
+  --color-navy: #0f1830;
+  --color-navy-ink: #eef3fb;
+  --color-mint: #2f8f6c;
+  --color-teal: #1f90a3;
+  --color-peach: #b9772c;
+  --color-lavender: #6d5bb8;
+  --color-grid-off: #223250;
+  --color-chart-registered: #a68bf5;
+  --color-chart-booked: #5b93fa;
+  --color-chart-hold: #f5a93b;
+  --color-chart-open: #3ecf8e;
+  --color-chart-unreleased: #34476a;
+  --p-panel: #0f1830;
+  --p-accent: #5b93fa;
+  --ico-b: #5b93fa;
+  --ico-c: #3ecf8e;
+  --ico-d: #f5a93b;
+  --wash-left: rgb(61 123 245 / 0.18);
+  --wash-right: rgb(166 139 245 / 0.12);
+  --wash-top: #0a1120;
+  --panel-a: #1a2b4d;
+  --panel-b: #121f3a;
+  --panel-c: #0b1426;
+  --panel-glow: rgb(61 123 245 / 0.28);
+  --panel-surface: #1d2f52;
+  --panel-body: #b9c6dc;
+  --panel-muted: #8798b4;
+  --panel-off: #5f7090;
+  --panel-unreleased: #34476a;
+  --flip-a: #1b2740;
+  --flip-b: #131d33;
+  --sky-front-a: #3a5fa8;
+  --sky-front-b: #28467f;
+  --sky-side-a: #1f3668;
+  --sky-side-b: #162850;
+  --sky-roof: #3d7bf5;
+  --sky-crown: #7da8f9;
+  --sky-podium: #0a1222;
 }
 
 /* ---------- Slate & Copper (dark): cool slate, warm copper ---------- */
@@ -681,6 +754,12 @@
    the few places that assume a light page. */
 :root[data-tone='dark'] {
   color-scheme: dark;
+  --hue-1: #5b93fa;
+  --hue-2: #a68bf5;
+  --hue-3: #3cc6d8;
+  --hue-4: #f5a93b;
+  --hue-5: #f06a6f;
+  --hue-6: #3ecf8e;
   --color-overlay: rgb(0 0 0 / 0.6);
 }
 :root[data-tone='dark'] .bg-brand.text-white,
@@ -959,7 +1038,18 @@ a[href]:active,
 
 /* BuildAxis keeps the page flat: no coloured wash behind the header. */
 :root[data-palette='buildaxis'] .page-wash {
-  background: var(--color-canvas);
+  background:
+    radial-gradient(48% 90% at 8% 0%, rgb(29 99 237 / 0.16) 0%, transparent 70%),
+    radial-gradient(40% 80% at 55% 0%, rgb(122 79 224 / 0.12) 0%, transparent 70%),
+    radial-gradient(42% 90% at 100% 0%, rgb(18 165 184 / 0.14) 0%, transparent 70%),
+    linear-gradient(to bottom, var(--color-canvas) 0%, var(--color-canvas) 100%);
+}
+:root[data-palette='buildaxis-dark'] .page-wash {
+  background:
+    radial-gradient(48% 90% at 8% 0%, rgb(61 123 245 / 0.28) 0%, transparent 70%),
+    radial-gradient(40% 80% at 55% 0%, rgb(166 139 245 / 0.18) 0%, transparent 70%),
+    radial-gradient(42% 90% at 100% 0%, rgb(60 198 216 / 0.16) 0%, transparent 70%),
+    var(--color-canvas);
 }
 
 /* ---------- Dark feature panels ---------- */

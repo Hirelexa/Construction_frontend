@@ -87,7 +87,7 @@ describe('Settings > Appearance', () => {
     expect(screen.getByRole('link', { name: /Appearance/ })).toBeInTheDocument()
     const group = screen.getByRole('radiogroup', { name: 'Colour theme' })
     expect(within(group).getAllByRole('radio')).toHaveLength(PALETTES.length)
-    expect(within(group).getByRole('radio', { name: /^BuildAxis/ })).toHaveAttribute(
+    expect(within(group).getByRole('radio', { name: /^BuildAxis(?! Dark)/ })).toHaveAttribute(
       'aria-checked',
       'true',
     )
@@ -102,7 +102,7 @@ describe('Settings > Appearance', () => {
     const dark = await screen.findByRole('radio', { name: /Slate & Copper/ })
     fireEvent.click(dark)
     expect(dark).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('radio', { name: /^BuildAxis/ })).toHaveAttribute(
+    expect(screen.getByRole('radio', { name: /^BuildAxis(?! Dark)/ })).toHaveAttribute(
       'aria-checked',
       'false',
     )
@@ -117,9 +117,9 @@ describe('Settings > Appearance', () => {
     renderAt('/admin/appearance')
     const light = await screen.findByRole('region', { name: 'Light themes' })
     const dark = screen.getByRole('region', { name: 'Dark themes' })
-    expect(within(light).getByRole('radio', { name: /^BuildAxis/ })).toBeInTheDocument()
+    expect(within(light).getByRole('radio', { name: /^BuildAxis(?! Dark)/ })).toBeInTheDocument()
     expect(within(dark).getByRole('radio', { name: /Slate & Copper/ })).toBeInTheDocument()
-    expect(within(dark).queryByRole('radio', { name: /^BuildAxis/ })).toBeNull()
+    expect(within(dark).queryByRole('radio', { name: /^BuildAxis(?! Dark)/ })).toBeNull()
   })
 })
 

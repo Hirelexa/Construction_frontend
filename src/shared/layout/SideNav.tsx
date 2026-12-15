@@ -3,7 +3,17 @@ import { cn } from '../utils/cn'
 import type { RailItem } from './navigation'
 
 /** One row of the sidebar: icon first, full name beside it. The open page is filled with the brand colour. */
-function NavRow({ item, on, onNavigate }: { item: RailItem; on: boolean; onNavigate: () => void }) {
+function NavRow({
+  item,
+  on,
+  hue,
+  onNavigate,
+}: {
+  item: RailItem
+  on: boolean
+  hue: number
+  onNavigate: () => void
+}) {
   const Icon = item.icon
   return (
     <Link
@@ -14,16 +24,22 @@ function NavRow({ item, on, onNavigate }: { item: RailItem; on: boolean; onNavig
       className={cn(
         'nav-link flex items-center gap-3 rounded-control px-3 py-[9px] text-nav font-medium transition-colors duration-150',
         on
-          ? 'bg-brand text-white shadow-[0_6px_14px_-6px_color-mix(in_srgb,var(--color-brand)_70%,transparent)]'
+          ? 'bg-gradient-to-r from-brand to-brand-dark text-white shadow-[0_8px_18px_-8px_color-mix(in_srgb,var(--color-brand)_80%,transparent)]'
           : 'text-foreground-body hover:bg-hover hover:text-foreground-ink',
       )}
     >
-      <Icon
-        size={18}
-        strokeWidth={1.9}
+      <span
         aria-hidden="true"
-        className={cn('shrink-0', on ? 'text-white' : 'text-foreground-muted')}
-      />
+        className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[8px]"
+        style={{
+          background: on
+            ? 'rgb(255 255 255 / 0.22)'
+            : `color-mix(in srgb, var(--hue-${hue}) 14%, transparent)`,
+          color: on ? '#ffffff' : `var(--hue-${hue})`,
+        }}
+      >
+        <Icon size={16} strokeWidth={2} aria-hidden="true" />
+      </span>
       <span className="min-w-0 truncate">{item.label}</span>
     </Link>
   )
@@ -47,9 +63,14 @@ export default function SideNav({
   return (
     <nav aria-label={label} className="thin-scroll min-h-0 flex-1 overflow-y-auto px-3 py-2">
       <ul className="flex flex-col gap-[2px]">
-        {items.map((item) => (
+        {items.map((item, i) => (
           <li key={item.id}>
-            <NavRow item={item} on={pathname.startsWith(item.match)} onNavigate={onNavigate} />
+            <NavRow
+              item={item}
+              on={pathname.startsWith(item.match)}
+              hue={(i % 6) + 1}
+              onNavigate={onNavigate}
+            />
           </li>
         ))}
       </ul>

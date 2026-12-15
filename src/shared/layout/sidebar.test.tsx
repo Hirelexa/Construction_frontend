@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
@@ -71,7 +71,7 @@ describe('main navigation in the left sidebar', () => {
       const text = within(link).getByText(label)
       expect(icon?.getAttribute('aria-hidden')).toBe('true')
       // Icon comes first, the name after it, both inside the same link.
-      expect(link.firstElementChild).toBe(icon)
+      expect(link.firstElementChild).toContainElement(icon as SVGElement | null)
       expect(icon?.compareDocumentPosition(text)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })
   })
@@ -141,5 +141,19 @@ describe('main navigation in the left sidebar', () => {
 
     renderApp('/overview')
     expect(screen.getByLabelText('Active module')).toHaveTextContent('/Control center')
+  })
+})
+
+describe('light and dark mode', () => {
+  it('flips between the light and dark BuildAxis themes from the top bar', () => {
+    signInWith(['dashboard:view'])
+    renderApp('/dashboard')
+    const root = document.documentElement
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }))
+    expect(root.dataset.palette).toBe('buildaxis-dark')
+    expect(root.dataset.tone).toBe('dark')
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }))
+    expect(root.dataset.palette).toBe('buildaxis')
+    expect(root.dataset.tone).toBe('light')
   })
 })

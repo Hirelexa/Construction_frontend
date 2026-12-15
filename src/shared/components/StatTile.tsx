@@ -13,7 +13,7 @@ export default function StatTile({
 }) {
   return (
     <div
-      className="rounded-card border border-line/80 bg-surface px-card py-4 shadow-[0_1px_2px_rgb(16_40_34/0.04),0_10px_28px_-16px_rgb(16_40_34/0.14)]"
+      className="rounded-card border border-line/80 bg-surface px-card py-4 shadow-[0_1px_2px_rgb(30_60_140/0.05),0_12px_30px_-16px_rgb(30_60_140/0.22)]"
       style={{ borderTop: `3px solid ${color}` }}
     >
       <div className="text-caption font-medium text-foreground-muted">{label}</div>
