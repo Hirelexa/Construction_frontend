@@ -561,16 +561,23 @@ export async function importCsv(
   listId?: string,
 ): Promise<ImportReport> {
   const body = rows.slice(1)
-  // These three are found by their heading, so a file with other columns there is not misread.
+  // These columns are found by their heading, so a file with other columns there is not misread.
   const channel = columnOf(rows, 'channel')
-  const named = [channel, columnOf(rows, 'campaign'), columnOf(rows, 'notes')]
+  const subSource = columnOf(rows, 'subSource')
+  const named = [
+    channel,
+    ...(subSource >= 0 ? [subSource] : []),
+    columnOf(rows, 'campaign'),
+    columnOf(rows, 'notes'),
+  ]
+  const tail = [7, 8, 9, 10, 11].map((i) => (named.includes(i) ? -1 : i))
   const quote = (v: string) => `"${v.replace(/"/g, '""')}"`
   const csv = [
-    'first_name,last_name,phone,email,source,campaign,notes,budget,bhk,timeline,city,nri',
+    `first_name,last_name,phone,email,source,${subSource >= 0 ? 'sub_source,' : ''}campaign,notes,budget,bhk,timeline,city,nri`,
     // The template's columns: firstName, lastName, mobile, email, channel, campaign, notes, budget,
     // bhk, timeline, city, nri. Files made before the last four existed simply leave them empty.
     ...body.map((r) =>
-      [0, 1, 2, 3, ...named, 7, 8, 9, 10, 11].map((i) => quote(r[i] ?? '')).join(','),
+      [0, 1, 2, 3, ...named, ...tail].map((i) => quote(r[i] ?? '')).join(','),
     ),
   ].join('\n')
   const query = new URLSearchParams({ dry_run: 'false' })

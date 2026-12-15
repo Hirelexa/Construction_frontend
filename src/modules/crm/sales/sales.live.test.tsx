@@ -536,6 +536,24 @@ describe('what the buyer is looking for, on the server', () => {
     expect(calls.some((c) => c.url.includes('/lead-sources'))).toBe(false)
   })
 
+  it('forwards sub_source when a subSource column is present', async () => {
+    const sent: string[] = []
+    mockApi({
+      [`${P}/leads/import?dry_run=false`]: async (init: RequestInit) => {
+        sent.push(await (init.body as Blob).text())
+        return { body: { created: 1, duplicates: 0, errors: [] } }
+      },
+    })
+    await importCsv('pid', [
+      ['firstName', 'lastName', 'mobile', 'email', 'channel', 'campaign', 'notes', 'subSource'],
+      ['Asha', 'Rao', '9876500301', '', 'Physical marketing', '', '', 'Newspaper'],
+    ])
+    expect(sent[0]!.split('\n')).toEqual([
+      'first_name,last_name,phone,email,source,sub_source,campaign,notes,budget,bhk,timeline,city,nri',
+      '"Asha","Rao","9876500301","","Physical marketing","Newspaper","","","","","","",""',
+    ])
+  })
+
   it('refuses a source that does not exist instead of creating it as a digital channel', async () => {
     const { calls } = mockApi({ '/lead-sources': { body: { items: [] } } })
     await expect(
