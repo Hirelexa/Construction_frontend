@@ -19,7 +19,7 @@ import {
   type MarketingAsset,
 } from './api'
 
-const PAGE_SIZE = 50
+const PAGE_SIZE = 20
 
 function sizeLabel(size: number): string {
   return size < 1024 * 1024

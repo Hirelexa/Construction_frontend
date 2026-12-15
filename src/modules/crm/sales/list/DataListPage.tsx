@@ -40,11 +40,21 @@ type DataListPageProps<T> = {
   embedded?: boolean
   /** Where the chosen columns and tabs are remembered; defaults to the entity (one list per entity). */
   storageKey?: string
+  /** When set, `rows` is already the current server page and `serverTotal` is the full count. */
+  serverTotal?: number
 }
+
+/** Words that were renamed. A tab or link saved before then still holds the old one. */
+const RENAMED: readonly (readonly [string, string])[] = [
+  ['"Site visits done"', '"Converted to Opportunity"'],
+  ['"Won"', '"Booked"'],
+]
+const readFilters = (raw: string): FilterState =>
+  JSON.parse(RENAMED.reduce((text, [was, is]) => text.replaceAll(was, is), raw)) as FilterState
 
 function parseFilters(raw: string | null): FilterState {
   try {
-    return raw ? (JSON.parse(raw) as FilterState) : {}
+    return raw ? readFilters(raw) : {}
   } catch {
     return {}
   }
@@ -65,6 +75,7 @@ export default function DataListPage<T>({
   board,
   embedded = false,
   storageKey,
+  serverTotal,
 }: DataListPageProps<T>) {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
@@ -96,11 +107,14 @@ export default function DataListPage<T>({
   const systemTabs = tabs.filter((t) => t.locked || !hiddenTabs.includes(t.id))
   const customDefs = customTabs
     .filter((t) => t.entity === entity)
-    .map((t) => ({
-      id: t.id,
-      label: t.label,
-      predicate: (r: T) => applyFilters([r], filters, t.filters).length === 1,
-    }))
+    .map((t) => {
+      const saved = readFilters(JSON.stringify(t.filters))
+      return {
+        id: t.id,
+        label: t.label,
+        predicate: (r: T) => applyFilters([r], filters, saved).length === 1,
+      }
+    })
   const allTabs = [...systemTabs, ...customDefs]
   const tabCounts = useMemo(
     () => new Map(allTabs.map((t) => [t.id, rows.filter(t.predicate).length])),
@@ -113,7 +127,8 @@ export default function DataListPage<T>({
     () => applyFilters(rows.filter(activeTab.predicate), filters, filterState),
     [rows, activeTab, filters, filterState],
   )
-  const shown = filtered.slice((page - 1) * pageRows, page * pageRows)
+  const shown =
+    serverTotal !== undefined ? filtered : filtered.slice((page - 1) * pageRows, page * pageRows)
   const filterCount = activeFilters(filterState).length
 
   const cols = visible.map((id) => columns.find((c) => c.id === id)!).filter(Boolean)
@@ -232,7 +247,7 @@ export default function DataListPage<T>({
             <Pagination
               page={page}
               rows={pageRows}
-              total={filtered.length}
+              total={serverTotal ?? filtered.length}
               onPage={(p) => update({ page: String(p) })}
               onRows={(r) => update({ rows: String(r), page: null })}
             />

@@ -10,6 +10,7 @@ import {
 } from '@shared/utils/leadPreferences'
 import { daysBetween, nowIso } from '../format'
 import type { Db } from '../db'
+import { IMPORT_SOURCE } from '../importSource'
 import {
   isLive,
   pushArchive,
@@ -22,6 +23,10 @@ import {
 import { mutate, uid } from '../store'
 import type { Lead, LeadStatus, Opportunity, OpportunityStage } from '../types'
 import { logActivity, userName } from './activityService'
+
+/** Due now or overdue: the rule of the follow-up alert and of the server's `follow_up_due`. */
+export const followUpDue = (lead: Pick<Lead, 'nextFollowUpAt'>): boolean =>
+  Boolean(lead.nextFollowUpAt) && new Date(lead.nextFollowUpAt!) <= new Date()
 
 export type LeadRow = Lead & {
   name: string
@@ -217,8 +222,8 @@ export function importLeadRows(actor: string, rows: string[][], listId?: string)
       lastName,
       mobile,
       email,
-      source: 'Bulk Data Upload',
-      subSource: channel || 'CSV Import',
+      source: channel || IMPORT_SOURCE,
+      subSource: channel ? '' : 'CSV Import',
       campaign: campaign || undefined,
       description: notes ?? '',
       budget: parseRupees(budget ?? '') || undefined,

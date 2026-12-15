@@ -5,7 +5,6 @@ import { SCORE_BANDS, bandTone } from '@shared/api/scoring'
 import { MoreHorizontal } from 'lucide-react'
 import { Badge, MenuItem, Popover } from '@shared/components'
 import { inrShort } from '@shared/utils/format'
-import { statusLabel, statusValue } from '@shared/utils/leadStatus'
 import { PROPERTY_TYPES, PURCHASE_TIMELINES, timelineLabel } from '@shared/utils/leadPreferences'
 import {
   CURRENT_USER_ID,
@@ -21,12 +20,14 @@ import {
 import { fmtDate, fmtDateTime, nowIso, timeLeft } from '../format'
 import { Chips, CountLink, NameCell, OppStatusChip, StatusChip } from '../components/cells'
 import { orDash } from '../components/orDash'
+import { isImportSource } from '../importSource'
 import UserPicker from '../components/UserPicker'
 import type { BulkAction, ColumnDef, FilterDef, TabDef } from '../list/listTypes'
 import {
   bulkNote,
   bulkPatchLeads,
   deleteLeads,
+  followUpDue,
   toggleFavourite,
   updateLead,
   type LeadRow,
@@ -55,8 +56,6 @@ export function budgetBand(budget: number | undefined): string {
   return 'Above ₹2 Cr'
 }
 
-const todayStr = () => nowIso().slice(0, 10)
-
 export const leadTabs: TabDef<LeadRow>[] = [
   { id: 'all', label: 'All Leads', locked: true, predicate: () => true },
   { id: 'favourites', label: '★ Favourites', predicate: (r) => r.isFavourite },
@@ -72,15 +71,15 @@ export const leadTabs: TabDef<LeadRow>[] = [
   { id: 'notcontacted', label: 'Not Contacted', predicate: (r) => r.status === 'Not Contacted' },
   {
     id: 'converted',
-    label: statusLabel('Converted to Opportunity'),
+    label: 'Converted to Opportunity',
     predicate: (r) => r.status === 'Converted to Opportunity',
   },
   { id: 'qualified', label: 'Qualified', predicate: (r) => r.qualificationStatus === 'Qualified' },
   { id: 'reengaged', label: 'Re-engaged', predicate: (r) => r.reEngagedCount > 0 },
   {
     id: 'followup',
-    label: "Today's Follow-Up Task",
-    predicate: (r) => r.nextFollowUpAt?.slice(0, 10) === todayStr(),
+    label: 'Follow-ups due',
+    predicate: followUpDue,
   },
   { id: 'ivr', label: 'IVR Missed', predicate: (r) => r.ivrMissed },
   { id: 'emailreplied', label: 'Email Replied', predicate: (r) => r.emailReplied },
@@ -115,7 +114,11 @@ export function leadFilters(sources: SourceOptions = DEMO_SOURCES): FilterDef<Le
       label: 'Channel Type',
       type: 'enum',
       options: ['Digital', 'Offline / Physical', 'Built-in'],
-      get: (r) => (r.sourceKind ? (SOURCE_KIND_LABELS[r.sourceKind] ?? r.sourceKind) : undefined),
+      // A file import is how a lead was added, not a channel, so it has no channel type.
+      get: (r) =>
+        r.sourceKind && !isImportSource(r.source)
+          ? (SOURCE_KIND_LABELS[r.sourceKind] ?? r.sourceKind)
+          : undefined,
     },
     { id: 'source', label: 'Source', type: 'enum', options: sources.sources, get: (r) => r.source },
     {
@@ -243,8 +246,8 @@ export function leadFilters(sources: SourceOptions = DEMO_SOURCES): FilterDef<Le
       id: 'status',
       label: 'Status',
       type: 'enum',
-      options: LEAD_STATUSES.map(statusLabel),
-      get: (r) => statusLabel(r.status),
+      options: LEAD_STATUSES,
+      get: (r) => r.status,
     },
     { id: 'stage', label: 'Stage', type: 'enum', options: LEAD_STAGES, get: (r) => leadStage(r) },
     {
@@ -352,7 +355,7 @@ export function leadColumns({ onCall, onEdit, onDeactivate }: Ctx): ColumnDef<Le
         />
       ),
     }),
-    col('status', 'Status', (r) => statusLabel(r.status), {
+    col('status', 'Status', (r) => r.status, {
       visible: true,
       render: (r) => <StatusChip status={r.status} />,
     }),
@@ -588,9 +591,9 @@ export const leadBulkActions: BulkAction[] = [
   {
     id: 'status',
     label: 'Change status',
-    control: { kind: 'enum', label: 'Status', options: LEAD_STATUSES.map(statusLabel) },
+    control: { kind: 'enum', label: 'Status', options: LEAD_STATUSES },
     apply: (ids, [s]) => (
-      bulkPatchLeads(CURRENT_USER_ID, ids, { status: statusValue(s!) as LeadStatus }),
+      bulkPatchLeads(CURRENT_USER_ID, ids, { status: s as LeadStatus }),
       `Status changed for ${ids.length} leads`
     ),
   },

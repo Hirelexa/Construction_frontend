@@ -5,7 +5,7 @@ import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
 import { resetProject } from '../../../shared/project/project'
 import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
-import { decodeTask, importCsv, taskText } from './leadsApi'
+import { createLeadApi, decodeTask, importCsv, taskText } from './leadsApi'
 import { resetDb } from './store'
 
 const P = '/projects/pid'
@@ -66,14 +66,14 @@ function server(over: Record<string, unknown> = {}) {
     },
     '/auth/me': { body: { id: ME, name: 'Praveena K' } },
     '/admin/users?limit=100': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
-    [`${P}/leads?limit=100`]: { body: { items: [leadRow], next_cursor: null } },
+    [`${P}/leads?limit=20`]: { body: { items: [leadRow], next_cursor: null } },
     [`${P}/opportunities?view=board`]: { body: { columns: [] } },
-    [`${P}/opportunities?limit=100`]: { body: { items: [], next_cursor: null } },
-    [`${P}/bookings?limit=100`]: { body: { items: [], next_cursor: null } },
+    [`${P}/opportunities?limit=20`]: { body: { items: [], next_cursor: null } },
+    [`${P}/bookings?limit=20`]: { body: { items: [], next_cursor: null } },
     [`${P}/leads/${LEAD}?include=activities`]: () => ({
       body: { ...leadRow, version: 1, activities: [...activities].reverse() },
     }),
-    [`${P}/site-visits?lead_id=${LEAD}&limit=100`]: () => ({
+    [`${P}/site-visits?lead_id=${LEAD}&limit=20`]: () => ({
       body: { items: visits, next_cursor: null },
     }),
     [`${P}/leads/${LEAD}/activities`]: (init: RequestInit) => {
@@ -371,7 +371,9 @@ describe('Sales lead actions are kept on the server', () => {
     for (const button of screen.getAllByRole('button', { name: /Add documents/ }))
       expect(button).toBeEnabled()
     await openTab(/^Emails/)
-    expect(await screen.findByRole('button', { name: /Compose|Send email|Add email/i })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: /Compose|Send email|Add email/i }),
+    ).toBeInTheDocument()
   })
 })
 
@@ -453,7 +455,7 @@ describe('what the buyer is looking for, on the server', () => {
 
   it('shows it on the lead and sends a change with the version it is based on', async () => {
     const { routes } = server({
-      [`${P}/leads?limit=100`]: {
+      [`${P}/leads?limit=20`]: {
         body: { items: [{ ...leadRow, ...looking }], next_cursor: null },
       },
       [`${P}/leads/${LEAD}`]: (init: RequestInit) =>
@@ -480,7 +482,7 @@ describe('what the buyer is looking for, on the server', () => {
     })
   })
 
-  it('sends the new import columns, and leaves them empty for an older file', async () => {
+  it('sends the file’s channel and other columns, and leaves them empty for an older file', async () => {
     const sent: string[] = []
     mockApi({
       '/lead-sources': {
@@ -502,8 +504,8 @@ describe('what the buyer is looking for, on the server', () => {
         '9876500301',
         '',
         'Hoardings',
-        '',
-        '',
+        'Diwali',
+        'Called twice',
         '1.4 Cr',
         '2/3 BHK',
         '3 months',
@@ -514,10 +516,101 @@ describe('what the buyer is looking for, on the server', () => {
     ])
     expect(report).toEqual({ created: 2, duplicates: 0, errors: [] })
     expect(sent[0]!.split('\n')).toEqual([
-      'first_name,last_name,phone,email,budget,bhk,timeline,city,nri',
-      '"Asha","Rao","9876500301","","1.4 Cr","2/3 BHK","3 months","Pune","yes"',
-      '"Ravi","","9876500302","","95 L","","","",""',
+      'first_name,last_name,phone,email,source,campaign,notes,budget,bhk,timeline,city,nri',
+      '"Asha","Rao","9876500301","","Hoardings","Diwali","Called twice","1.4 Cr","2/3 BHK","3 months","Pune","yes"',
+      // No channel on this row: the server files it under the default source, s9.
+      '"Ravi","","9876500302","","","","","95 L","","","",""',
     ])
+  })
+
+  it('needs no default source when every row names its channel', async () => {
+    const { calls } = mockApi({
+      [`${P}/leads/import?dry_run=false`]: { body: { created: 1, duplicates: 0, errors: [] } },
+    })
+    await importCsv('pid', [
+      ['firstName', 'lastName', 'mobile', 'email', 'channel'],
+      ['Asha', 'Rao', '9876500301', '', 'Hoardings'],
+      ['', '', '', '', ''],
+    ])
+    // Not even looked up, so an import never adds a source to Marketing that it does not use.
+    expect(calls.some((c) => c.url.includes('/lead-sources'))).toBe(false)
+  })
+
+  it('forwards sub_source when a subSource column is present', async () => {
+    const sent: string[] = []
+    mockApi({
+      [`${P}/leads/import?dry_run=false`]: async (init: RequestInit) => {
+        sent.push(await (init.body as Blob).text())
+        return { body: { created: 1, duplicates: 0, errors: [] } }
+      },
+    })
+    await importCsv('pid', [
+      ['firstName', 'lastName', 'mobile', 'email', 'channel', 'campaign', 'notes', 'subSource'],
+      ['Asha', 'Rao', '9876500301', '', 'Physical marketing', '', '', 'Newspaper'],
+    ])
+    expect(sent[0]!.split('\n')).toEqual([
+      'first_name,last_name,phone,email,source,sub_source,campaign,notes,budget,bhk,timeline,city,nri',
+      '"Asha","Rao","9876500301","","Physical marketing","Newspaper","","","","","","",""',
+    ])
+  })
+
+  it('refuses a source that does not exist instead of creating it as a digital channel', async () => {
+    const { calls } = mockApi({ '/lead-sources': { body: { items: [] } } })
+    await expect(
+      createLeadApi('pid', {
+        firstName: 'Asha',
+        mobile: '9876500301',
+        source: 'Physical marketing',
+        subSource: 'Hoardings',
+      }),
+    ).rejects.toThrow('The source Physical marketing does not exist.')
+    expect(posts(calls, '/lead-sources', 'POST')).toHaveLength(0)
+  })
+
+  it('refuses a sub-source that does not exist instead of creating it', async () => {
+    const { calls } = mockApi({
+      '/lead-sources': {
+        body: { items: [{ id: 's1', name: 'Hoardings', is_active: true, sub_sources: [] }] },
+      },
+    })
+    await expect(
+      createLeadApi('pid', {
+        firstName: 'Asha',
+        mobile: '9876500301',
+        source: 'Hoardings',
+        subSource: 'Gachibowli junction',
+      }),
+    ).rejects.toThrow('Hoardings has no sub-source called Gachibowli junction.')
+    expect(calls.filter((c) => c.init.method === 'POST')).toHaveLength(0)
+  })
+
+  it('refuses a file with rows that name no channel when there is no source for them', async () => {
+    const { calls } = mockApi({ '/lead-sources': { body: { items: [] } } })
+    await expect(
+      importCsv('pid', [
+        ['firstName', 'lastName', 'mobile', 'email', 'channel'],
+        ['Asha', 'Rao', '9876500301', '', ''],
+      ]),
+    ).rejects.toThrow('Some rows do not name a channel. Fill in the channel column for every row')
+    expect(calls.filter((c) => c.init.method === 'POST')).toHaveLength(0)
+  })
+
+  it('finds the channel, campaign and notes under the other headings the server knows', async () => {
+    const sent: string[] = []
+    mockApi({
+      // No `source_id`: the channel was found, so no row falls back to the import source.
+      [`${P}/leads/import?dry_run=false`]: async (init: RequestInit) => {
+        sent.push(await (init.body as Blob).text())
+        return { body: { created: 1, duplicates: 0, errors: [] } }
+      },
+    })
+    await importCsv('pid', [
+      ['First Name', 'Last Name', 'Mobile', 'Email', 'Lead Source', 'Campaign Name', 'Remarks'],
+      ['Asha', 'Rao', '9876500301', '', 'Hoardings', 'Diwali', 'Called twice'],
+    ])
+    expect(sent[0]!.split('\n')[1]).toBe(
+      '"Asha","Rao","9876500301","","Hoardings","Diwali","Called twice","","","","",""',
+    )
   })
 
   it('returns duplicate counts from the server import report', async () => {
@@ -553,7 +646,7 @@ describe('the lead score, from the server', () => {
   ]
   const withScore = (over: Record<string, unknown> = {}) =>
     server({
-      [`${P}/leads?limit=100`]: {
+      [`${P}/leads?limit=20`]: {
         body: {
           items: [
             scored,
@@ -606,7 +699,7 @@ describe('the lead score, from the server', () => {
   it('says a lost lead scores 0', async () => {
     const lost = { ...leadRow, status: 'Lost', score: 0, score_band: 'Low' }
     const { routes } = withScore({
-      [`${P}/leads?limit=100`]: { body: { items: [lost], next_cursor: null } },
+      [`${P}/leads?limit=20`]: { body: { items: [lost], next_cursor: null } },
       [`${P}/leads/${LEAD}`]: {
         body: {
           ...lost,

@@ -700,6 +700,13 @@ function Board({ projectId, name, d }: { projectId: string; name: string; d: Das
                     <li className="py-3 text-body text-foreground-muted">No channels here yet.</li>
                   )}
                 </ul>
+                {group === 'all' && funnels.withoutChannel > 0 && (
+                  <p className="mt-2 text-caption text-foreground-muted">
+                    {funnels.withoutChannel}{' '}
+                    {funnels.withoutChannel === 1 ? 'enquiry has' : 'enquiries have'} no channel
+                    recorded.
+                  </p>
+                )}
               </div>
             </div>
           ) : (

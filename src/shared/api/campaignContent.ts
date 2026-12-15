@@ -85,7 +85,7 @@ const assetsPath = (projectId: string) => `/projects/${projectId}/campaign-asset
 /** The library (up to 100 items): the current ones, or the archived ones. */
 export async function listAssets(projectId: string, archived = false): Promise<CampaignAsset[]> {
   const page = await authedFetch<{ items: ApiAsset[] }>(
-    `${assetsPath(projectId)}?archived=${archived ? 'true' : 'false'}&limit=100`,
+    `${assetsPath(projectId)}?archived=${archived ? 'true' : 'false'}&limit=20`,
   )
   return page.items.map(mapAsset)
 }

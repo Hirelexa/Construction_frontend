@@ -43,7 +43,7 @@ import {
   CURRENT_USER_ID,
   LABELS,
   QUALIFICATIONS,
-  RATINGS,
+  ratingChoices,
 } from '../constants'
 import UserPicker from '../components/UserPicker'
 import ContactPreferences from './ContactPreferences'
@@ -517,7 +517,11 @@ export default function DetailPanel({
         <Field label="Rating">
           <Select
             aria-label="Rating"
-            options={RATINGS}
+            options={ratingChoices(lead.rating)}
+            disabled={lead.rating === 'Booked'}
+            title={
+              lead.rating === 'Booked' ? 'This lead has a booking. Cancel it to rate it.' : undefined
+            }
             placeholder="Select Rating"
             value={lead.rating ?? ''}
             onChange={(e) => e.target.value && set({ rating: e.target.value as Rating })}

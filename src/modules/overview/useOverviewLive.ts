@@ -52,7 +52,7 @@ export function useOverviewLive() {
           ? authedFetch<OverviewRole[] | ApiPage<OverviewRole>>('/admin/roles')
           : Promise.resolve(null),
         canViewAudit
-          ? authedFetch<ApiPage<OverviewAuditEntry>>('/admin/audit-log?limit=100')
+          ? authedFetch<ApiPage<OverviewAuditEntry>>('/admin/audit-log?limit=20')
           : Promise.resolve(null),
         getUnreadCount(project.id),
       ])

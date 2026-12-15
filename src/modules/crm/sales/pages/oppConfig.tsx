@@ -35,7 +35,7 @@ export const oppTabs: TabDef<OppRow>[] = [
   { id: 'all', label: 'All Opportunities', locked: true, predicate: () => true },
   { id: 'favourites', label: '★ Favourites', predicate: (r) => r.isFavourite },
   { id: 'open', label: 'Open', predicate: (r) => r.status === 'Open' },
-  { id: 'won', label: 'Won', predicate: (r) => r.status === 'Won' },
+  { id: 'won', label: 'Booked', predicate: (r) => r.status === 'Booked' },
   { id: 'hot', label: 'Hot', predicate: (r) => opportunityInterest(r) === 'Hot' },
   { id: 'warm', label: 'Warm', predicate: (r) => opportunityInterest(r) === 'Warm' },
   { id: 'cold', label: 'Cold', predicate: (r) => opportunityInterest(r) === 'Cold' },
@@ -124,7 +124,7 @@ export function oppFilters(sources: SourceOptions = DEMO_SOURCES): FilterDef<Opp
   ]
 }
 
-const oppStatusTone = (s: string) => (s === 'Open' ? 'success' : s === 'Won' ? 'info' : 'danger')
+const oppStatusTone = (s: string) => (s === 'Open' ? 'success' : s === 'Booked' ? 'info' : 'danger')
 
 function col(
   id: string,

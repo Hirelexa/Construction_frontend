@@ -110,7 +110,7 @@ function routes(p: Period, over: Routes = {}): Routes {
       body: sources(p, [row('s1', 'Google Ads', { leads: 1000, spend: '450000.00' })]),
     },
     [`${P}/trend${q(p, '&interval=week')}`]: { body: trend },
-    [`${P}/campaigns?limit=100&offset=0`]: {
+    [`${P}/campaigns?limit=20&offset=0`]: {
       body: {
         items: [
           campaignRow(),
@@ -351,7 +351,7 @@ describe('Revenue, rates and linear attribution', () => {
     const p = presetPeriod('90d')
     mockApi(
       routes(p, {
-        [`${P}/campaigns?limit=100&offset=0`]: {
+        [`${P}/campaigns?limit=20&offset=0`]: {
           body: {
             items: [
               campaignRow({

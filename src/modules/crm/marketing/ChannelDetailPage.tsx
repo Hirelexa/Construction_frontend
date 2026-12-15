@@ -19,12 +19,13 @@ import { useProject } from '@shared/project/project'
 import { inr } from '@shared/utils/format'
 import { AddLeadDrawer, BulkImportDrawer } from '../sales/components/LeadFormDrawers'
 import { useDb } from '../sales/store'
-import { useLiveLeads } from '../sales/liveLeads'
+import { useLiveProject } from '../sales/liveLeads'
 import {
   exportSpend,
   loadChannel,
   loadSpend,
   rangeDates,
+  rangeFromParam,
   parseDateRange,
   type MarketingDateRange,
   type ChannelDetail,
@@ -98,7 +99,7 @@ function Back({ query }: { query: string }) {
 
 function Loader({ name }: { name: string }) {
   const [params] = useSearchParams()
-  const range: RangeKey = params.get('range') === 'quarter' ? 'quarter' : 'month'
+  const range = rangeFromParam(params.get('range'))
   const customRange = parseDateRange(params.get('from'), params.get('to'))
   const filterQuery = customRange
     ? new URLSearchParams({ from: customRange.from, to: customRange.to }).toString()
@@ -138,7 +139,7 @@ function ChannelView({
   initialRange: RangeKey
   initialCustomRange: MarketingDateRange | null
 }) {
-  const liveState = useLiveLeads()
+  const { state: liveState } = useLiveProject()
   const db = useDb()
   const { sourceId = '' } = useParams()
   const [, setParams] = useSearchParams()
@@ -229,7 +230,9 @@ function ChannelView({
     ? 'the selected date range'
     : range === 'month'
       ? 'last month'
-      : 'last quarter'
+      : range === 'quarter'
+        ? 'last quarter'
+        : 'the 12 months before'
   const group = GROUPS.find((g) => g.kind === kindOfRow(row))
 
   return (
@@ -375,7 +378,7 @@ function ChannelView({
         </Card>
       </div>
 
-      <ChannelLeads channel={row.label} />
+      <ChannelLeads channel={row.label} projectId={projectId} sourceId={sourceId} rev={rev} />
 
       <AddSpendDrawer
         open={addSpend}

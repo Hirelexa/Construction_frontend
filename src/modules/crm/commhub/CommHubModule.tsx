@@ -68,21 +68,21 @@ function CommHubWorkspace({ projectId, projectName }: { projectId: string; proje
   const [tick, setTick] = useState(0)
   const refresh = () => setTick((t) => t + 1)
 
-  const leadsPage = useAsync(`ch-leads:${projectId}`, () => loadMembers(projectId, { limit: 100 }))
+  const leadsPage = useAsync(`ch-leads:${projectId}`, () => loadMembers(projectId, { limit: 20 }))
   const callsPage = useAsync(`ch-calls:${projectId}:${tick}`, () =>
-    listCallLogs(projectId, { limit: 50 }),
+    listCallLogs(projectId, { limit: 20 }),
   )
   const historyPage = useAsync(`ch-history:${projectId}:${historyChannel}:${tick}`, () =>
-    listCommHubHistory(projectId, { channel: historyChannel || undefined, limit: 50 }),
+    listCommHubHistory(projectId, { channel: historyChannel || undefined, limit: 20 }),
   )
   const aiPage = useAsync(`ch-ai:${projectId}:${tick}`, () =>
-    listCommHubHistory(projectId, { channel: 'ai_call', limit: 50 }),
+    listCommHubHistory(projectId, { channel: 'ai_call', limit: 20 }),
   )
   const triggersList = useAsync(`ch-triggers:${projectId}:${tick}`, () =>
     listCommHubTriggers(projectId),
   )
   const outboxPage = useAsync(`ch-outbox:${projectId}:${outboxStatus}:${tick}`, () =>
-    listOutboxEvents(projectId, { status: outboxStatus || undefined, limit: 50 }),
+    listOutboxEvents(projectId, { status: outboxStatus || undefined, limit: 20 }),
   )
 
   const leads = leadsPage.data?.items ?? []

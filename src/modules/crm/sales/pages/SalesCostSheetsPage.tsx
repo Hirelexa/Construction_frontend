@@ -2,9 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Calculator, FileSpreadsheet } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
-import { authedFetch } from '@shared/auth/authedFetch'
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -14,22 +12,12 @@ import {
 } from '@shared/components'
 import { fmtDay, inr } from '@shared/utils/format'
 import { liveProjectId } from '../liveLeads'
-
-type CostSheetRow = {
-  id: string
-  sheet_number: string
-  unit_number?: string | null
-  lead_name?: string | null
-  agreement_value: string
-  status?: string | null
-  valid_until?: string | null
-  created_at: string
-}
+import { loadCostSheetsApi, type ApiCostSheetRow } from '../salesApi'
 
 export default function SalesCostSheetsPage() {
   const projectId = liveProjectId()
   const toast = useToast()
-  const [rows, setRows] = useState<CostSheetRow[]>([])
+  const [rows, setRows] = useState<ApiCostSheetRow[]>([])
   const [loading, setLoading] = useState(Boolean(projectId))
   const [page, setPage] = useState(1)
   const [rowsPerPage, setRowsPerPage] = useState(20)
@@ -37,9 +25,9 @@ export default function SalesCostSheetsPage() {
   useEffect(() => {
     if (!projectId) return
     let active = true
-    authedFetch<{ items: CostSheetRow[] }>(`/projects/${projectId}/cost-sheets?limit=50`)
-      .then((res) => {
-        if (active) setRows(res.items ?? [])
+    loadCostSheetsApi(projectId)
+      .then((sheets) => {
+        if (active) setRows(sheets)
       })
       .catch((e) => {
         if (active) toast(errorMessage(e))
@@ -96,23 +84,19 @@ export default function SalesCostSheetsPage() {
                 <th className="px-4 py-3">Buyer / Prospect</th>
                 <th className="px-4 py-3">Agreement Value</th>
                 <th className="px-4 py-3">Valid Until</th>
-                <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((r) => (
                 <tr key={r.id} className="hover:bg-canvas/40">
                   <td className="px-4 py-3 font-mono text-caption">{r.sheet_number}</td>
-                  <td className="px-4 py-3 font-medium">{r.unit_number ?? '—'}</td>
-                  <td className="px-4 py-3">{r.lead_name ?? '—'}</td>
+                  <td className="px-4 py-3 font-medium">{r.unit_number}</td>
+                  <td className="px-4 py-3">{r.lead_name || '—'}</td>
                   <td className="px-4 py-3 font-semibold tabular-nums">
-                    {inr(Number(r.agreement_value))}
+                    {inr(Number(r.total_amount))}
                   </td>
                   <td className="px-4 py-3 text-caption">
                     {r.valid_until ? fmtDay(r.valid_until) : '—'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge tone="neutral">{r.status ?? 'draft'}</Badge>
                   </td>
                 </tr>
               ))}

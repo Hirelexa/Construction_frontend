@@ -8,6 +8,7 @@ import { ApiError } from '@shared/api/client'
 import { allPages } from '@shared/api/projects'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { loadSummary, rangeDates } from '../marketing/api'
+import { kindOfRow } from '../marketing/groups'
 
 const base = (projectId: string) => `/projects/${projectId}`
 
@@ -238,11 +239,10 @@ export type Funnels = {
   physical: Funnel
   digital: Funnel
   partners: Funnel
+  /** Enquiries in `all` that belong to no channel, so to none of the three groups. */
+  withoutChannel: number
   channels: ChannelStat[]
 }
-
-/** The channel partners source: its leads are counted on their own, not as physical marketing. */
-const isPartner = (r: { label: string }): boolean => /channel partner/i.test(r.label)
 
 async function loadFunnels(projectId: string): Promise<Funnels | null> {
   const { from, to } = rangeDates('month')
@@ -257,27 +257,32 @@ async function loadFunnels(projectId: string): Promise<Funnels | null> {
       }),
       { leads: 0, visits: 0, bookings: 0 },
     )
-  const groupOf = (r: { label: string; kind: string | null }): ChannelGroup =>
-    isPartner(r) ? 'partners' : r.kind === 'offline' ? 'physical' : 'digital'
+  // The same groups as the Marketing page, so the two always agree.
+  const groupOf = (r: (typeof summary.rows)[number]): ChannelGroup | null => {
+    const kind = kindOfRow(r)
+    if (kind === 'unknown') return null
+    return kind === 'offline' ? 'physical' : kind
+  }
   return {
     all: add(summary.rows),
     physical: add(summary.rows.filter((r) => groupOf(r) === 'physical')),
     digital: add(summary.rows.filter((r) => groupOf(r) === 'digital')),
     partners: add(summary.rows.filter((r) => groupOf(r) === 'partners')),
-    channels: summary.rows.flatMap((r) =>
-      r.key
-        ? [
-            {
-              id: r.key,
-              name: r.label,
-              group: groupOf(r),
-              leads: r.leads,
-              visits: r.visits,
-              bookings: r.booked,
-            },
-          ]
-        : [],
-    ),
+    withoutChannel: add(summary.rows.filter((r) => groupOf(r) === null)).leads,
+    channels: summary.rows.flatMap((r) => {
+      const group = groupOf(r)
+      if (!r.key || !group) return []
+      return [
+        {
+          id: r.key,
+          name: r.label,
+          group,
+          leads: r.leads,
+          visits: r.visits,
+          bookings: r.booked,
+        },
+      ]
+    }),
   }
 }
 

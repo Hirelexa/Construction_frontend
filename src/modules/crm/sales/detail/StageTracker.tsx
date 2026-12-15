@@ -27,7 +27,7 @@ export default function StageTracker({
     )
   }
 
-  const isBooked = Boolean(booked || opp?.status === 'Won' || lead.rating === 'Booked')
+  const isBooked = Boolean(booked || opp?.status === 'Booked' || lead.rating === 'Booked')
   const isNegotiating = Boolean(isBooked || opp?.stage === 'Negotiation')
   const siteVisitDone = Boolean(isBooked || lead.siteVisitCompletedCount > 0)
   const isQualified = Boolean(

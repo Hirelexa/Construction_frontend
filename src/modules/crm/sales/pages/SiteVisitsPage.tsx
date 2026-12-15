@@ -53,17 +53,24 @@ function statusTone(status: SiteVisitStatus) {
 export function ScheduleVisitDrawer({
   onClose,
   initialLeadId,
+  initialLeadLabel,
 }: {
   onClose: () => void
   initialLeadId?: string
+  initialLeadLabel?: string
 }) {
   const db = useDb()
   const toast = useToast()
-  const leads = useMemo(
-    () =>
-      db.leads.map((l) => ({ id: l.id, label: `${leadFullName(l)} (${l.mobile || l.leadId})` })),
-    [db.leads],
-  )
+  const leads = useMemo(() => {
+    const base = db.leads.map((l) => ({
+      id: l.id,
+      label: `${leadFullName(l)} (${l.mobile || l.leadId})`,
+    }))
+    if (initialLeadId && !base.some((l) => l.id === initialLeadId)) {
+      base.unshift({ id: initialLeadId, label: initialLeadLabel || initialLeadId })
+    }
+    return base
+  }, [db.leads, initialLeadId, initialLeadLabel])
   const [leadLabel, setLeadLabel] = useState(
     () => (initialLeadId ? leads.find((l) => l.id === initialLeadId)?.label : undefined) ?? leads[0]?.label ?? '',
   )
@@ -156,7 +163,7 @@ export default function SiteVisitsPage() {
   useEffect(() => {
     if (!projectId) return
     let active = true
-    void loadProjectSiteVisits(projectId)
+    void loadProjectSiteVisits(projectId, rowsPerPage)
       .then((visits) => {
         if (!active) return
         mutate((draft) => {
@@ -167,7 +174,7 @@ export default function SiteVisitsPage() {
     return () => {
       active = false
     }
-  }, [projectId])
+  }, [projectId, rowsPerPage])
 
   const rows = useMemo<VisitRow[]>(() => {
     const byLead = new Map(db.leads.map((l) => [l.id, l]))

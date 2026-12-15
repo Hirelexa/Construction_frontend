@@ -69,7 +69,7 @@ const settings = (over: Record<string, unknown> = {}) => ({
 const routes = (over: Routes = {}): Routes => ({
   [PROJECTS]: { body: page([{ id: 'pid', name: 'Cedar' }]) },
   [`${T}?limit=100`]: { body: page([template()]) },
-  [`${A}?archived=false&limit=100`]: { body: page([]) },
+  [`${A}?archived=false&limit=20`]: { body: page([]) },
   [S]: { body: settings() },
   [`${T}/preview`]: { body: { subject: null, body: 'Preview', sample: true } },
   ...over,
@@ -222,7 +222,7 @@ describe('Content library', () => {
     URL.revokeObjectURL = vi.fn()
     const { calls } = mockApi(
       routes({
-        [`${A}?archived=false&limit=100`]: () => ({ body: page(items) }),
+        [`${A}?archived=false&limit=20`]: () => ({ body: page(items) }),
         [`${A}/links`]: (init) => {
           const body = JSON.parse(String(init.body)) as Record<string, string>
           created(body)
@@ -304,7 +304,7 @@ describe('Template drawer content and placeholders', () => {
     const saved: unknown[] = []
     mockApi(
       routes({
-        [`${A}?archived=false&limit=100`]: {
+        [`${A}?archived=false&limit=20`]: {
           body: page([
             asset('a1'),
             asset('a2'),
