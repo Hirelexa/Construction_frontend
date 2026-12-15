@@ -159,7 +159,11 @@ export default function InvoicesPage() {
         <Kpi
           label="Invoiced"
           value={s ? inrShort(s.invoiced) : '—'}
-          note={s ? `${s.count} invoices to buyers` : 'Loading…'}
+          note={
+            s
+              ? `${s.count} ${s.count === 1 ? 'invoice' : 'invoices'} to buyers`
+              : 'Loading…'
+          }
         />
         <Kpi
           label="Received"
@@ -183,7 +187,7 @@ export default function InvoicesPage() {
         <Kpi
           label="Overdue"
           value={s ? inrShort(s.overdue) : '—'}
-          note={s ? `${s.overdueCount} invoices` : ' '}
+          note={s ? `${s.overdueCount} ${s.overdueCount === 1 ? 'invoice' : 'invoices'}` : ' '}
           tone="text-danger"
         />
       </Card>
