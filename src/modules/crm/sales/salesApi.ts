@@ -39,7 +39,7 @@ type ApiBooking = {
   booking_approval_status: 'pending' | 'approved' | 'rejected'
 }
 
-const MAX_PAGES = 20
+const MAX_PAGES = 50
 // The server's stage names, in the words the screens use.
 const UI_STAGE: Record<string, OpportunityStage> = {
   New: 'New',
@@ -79,7 +79,7 @@ async function pages<T>(path: string): Promise<T[]> {
   for (let i = 0; i < MAX_PAGES; i += 1) {
     const join = path.includes('?') ? '&' : '?'
     const page = await authedFetch<ApiPage<T>>(
-      `${path}${join}limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      `${path}${join}limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
     )
     rows.push(...page.items)
     if (!page.next_cursor) break

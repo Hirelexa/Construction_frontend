@@ -66,10 +66,10 @@ function server(over: Record<string, unknown> = {}) {
     },
     '/auth/me': { body: { id: ME, name: 'Praveena K' } },
     '/admin/users?limit=100': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
-    [`${P}/leads?limit=100`]: { body: { items: [leadRow], next_cursor: null } },
+    [`${P}/leads?limit=20`]: { body: { items: [leadRow], next_cursor: null } },
     [`${P}/opportunities?view=board`]: { body: { columns: [] } },
-    [`${P}/opportunities?limit=100`]: { body: { items: [], next_cursor: null } },
-    [`${P}/bookings?limit=100`]: { body: { items: [], next_cursor: null } },
+    [`${P}/opportunities?limit=20`]: { body: { items: [], next_cursor: null } },
+    [`${P}/bookings?limit=20`]: { body: { items: [], next_cursor: null } },
     [`${P}/leads/${LEAD}?include=activities`]: () => ({
       body: { ...leadRow, version: 1, activities: [...activities].reverse() },
     }),
@@ -455,7 +455,7 @@ describe('what the buyer is looking for, on the server', () => {
 
   it('shows it on the lead and sends a change with the version it is based on', async () => {
     const { routes } = server({
-      [`${P}/leads?limit=100`]: {
+      [`${P}/leads?limit=20`]: {
         body: { items: [{ ...leadRow, ...looking }], next_cursor: null },
       },
       [`${P}/leads/${LEAD}`]: (init: RequestInit) =>
@@ -646,7 +646,7 @@ describe('the lead score, from the server', () => {
   ]
   const withScore = (over: Record<string, unknown> = {}) =>
     server({
-      [`${P}/leads?limit=100`]: {
+      [`${P}/leads?limit=20`]: {
         body: {
           items: [
             scored,
@@ -699,7 +699,7 @@ describe('the lead score, from the server', () => {
   it('says a lost lead scores 0', async () => {
     const lost = { ...leadRow, status: 'Lost', score: 0, score_band: 'Low' }
     const { routes } = withScore({
-      [`${P}/leads?limit=100`]: { body: { items: [lost], next_cursor: null } },
+      [`${P}/leads?limit=20`]: { body: { items: [lost], next_cursor: null } },
       [`${P}/leads/${LEAD}`]: {
         body: {
           ...lost,

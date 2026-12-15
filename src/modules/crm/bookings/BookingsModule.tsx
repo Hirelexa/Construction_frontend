@@ -12,7 +12,7 @@ import DirectoryPage from '../owners/DirectoryPage'
 import OverdueUnitsPage from '../owners/OverdueUnitsPage'
 import OwnerListPage from '../owners/OwnerListPage'
 import { useBackendProject } from '../owners/hooks'
-import { useLiveLeads } from '../sales/liveLeads'
+import { useLiveProject } from '../sales/liveLeads'
 import DocumentsPage from '../sales/pages/DocumentsPage'
 
 const TABS = [
@@ -57,7 +57,7 @@ function ProjectSlot({
 }
 
 function DocumentsOutlet() {
-  const liveState = useLiveLeads()
+  const { state: liveState } = useLiveProject()
   return <Outlet context={liveState} />
 }
 

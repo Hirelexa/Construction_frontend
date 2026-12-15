@@ -530,10 +530,10 @@ describe('adding a lead from a partner’s page', () => {
     routes({
       '/partners/p1': { body: detail({ status: 'active' }) },
       '/auth/me': { body: { id: 'u1', name: 'Praveena K' } },
-      '/projects/pid/leads?limit=100': { body: { items: [], next_cursor: null } },
+      '/projects/pid/leads?limit=20': { body: { items: [], next_cursor: null } },
       '/projects/pid/opportunities?view=board': { body: { columns: [] } },
-      '/projects/pid/opportunities?limit=100': { body: { items: [], next_cursor: null } },
-      '/projects/pid/bookings?limit=100': { body: { items: [], next_cursor: null } },
+      '/projects/pid/opportunities?limit=20': { body: { items: [], next_cursor: null } },
+      '/projects/pid/bookings?limit=20': { body: { items: [], next_cursor: null } },
       '/projects/pid/lead-campaigns/options': { body: { items: [] } },
       '/lead-sources': {
         body: {

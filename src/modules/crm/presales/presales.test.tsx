@@ -42,7 +42,6 @@ const routes = (over: Routes = {}): Routes => ({
   },
   '/auth/me': { body: { id: ME, name: 'Praveena K' } },
   '/admin/users?limit=100': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
-  [`${P}/leads?limit=100`]: { body: { items: LEADS, next_cursor: null } },
   [`${P}/leads?limit=20`]: { body: { items: LEADS.slice(0, 20), next_cursor: 'page2' } },
   [`${P}/leads?limit=20&cursor=page2`]: { body: { items: LEADS.slice(20), next_cursor: null } },
   [`${P}/leads/stats?group_by=status`]: { body: { total: 25 } },
@@ -65,8 +64,8 @@ const routes = (over: Routes = {}): Routes => ({
   [`${P}/leads?q=LD-000025&limit=20`]: { body: { items: [LEADS[24]], next_cursor: null } },
   [`${P}/leads/stats?q=LD-000025&group_by=status`]: { body: { total: 1 } },
   [`${P}/opportunities?view=board`]: { body: { columns: [] } },
-  [`${P}/opportunities?limit=100`]: { body: { items: [], next_cursor: null } },
-  [`${P}/bookings?limit=100`]: { body: { items: [], next_cursor: null } },
+  [`${P}/opportunities?limit=20`]: { body: { items: [], next_cursor: null } },
+  [`${P}/bookings?limit=20`]: { body: { items: [], next_cursor: null } },
   [`${P}/site-visits?limit=20`]: { body: { items: [], next_cursor: null } },
   ...over,
 })

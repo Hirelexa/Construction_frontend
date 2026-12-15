@@ -95,7 +95,7 @@ type ApiActivity = {
 }
 type ApiDetail = ApiLeadRow & { version: number; activities: ApiActivity[] }
 
-const MAX_PAGES = 20
+const MAX_PAGES = 50
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** A server id (the demo data uses short local ids, which never go to the server). */
@@ -217,7 +217,7 @@ export async function loadLiveLeads(projectName: string): Promise<LiveLeads | nu
   let cursor = ''
   for (let i = 0; i < MAX_PAGES; i += 1) {
     const page = await authedFetch<ApiPage>(
-      `/projects/${projectId}/leads?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      `/projects/${projectId}/leads?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
     )
     rows.push(...page.items)
     if (!page.next_cursor) break

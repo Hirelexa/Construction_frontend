@@ -74,10 +74,10 @@ const routes = (over: Record<string, unknown> = {}) => ({
   },
   '/auth/me': { body: { id: ME, name: 'Praveena K' } },
   '/admin/users?limit=100': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
-  [`${P}/leads?limit=100`]: { body: { items: [BROUGHT_LEAD, PLAIN_LEAD], next_cursor: null } },
+  [`${P}/leads?limit=20`]: { body: { items: [BROUGHT_LEAD, PLAIN_LEAD], next_cursor: null } },
   [`${P}/opportunities?view=board`]: { body: { columns: [] } },
-  [`${P}/opportunities?limit=100`]: { body: { items: [], next_cursor: null } },
-  [`${P}/bookings?limit=100`]: { body: { items: [], next_cursor: null } },
+  [`${P}/opportunities?limit=20`]: { body: { items: [], next_cursor: null } },
+  [`${P}/bookings?limit=20`]: { body: { items: [], next_cursor: null } },
   '/lead-sources': {
     body: {
       items: [
