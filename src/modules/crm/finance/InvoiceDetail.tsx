@@ -21,8 +21,10 @@ import { cn } from '@shared/utils/cn'
 import { fmtDay, fmtDayYear, inr } from '@shared/utils/format'
 import { downloadBlob } from '@shared/utils/download'
 import {
+  applyAdvance,
   demandLetter,
   demandLetterHtml,
+  downloadReceipt,
   loadInvoice,
   sendDemandLetterEmail,
   sendReminder,
@@ -117,6 +119,11 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
       const r = await sendReminder(projectId, v.id)
       return r.changed > 0 ? `Reminder logged for ${v.buyer}` : 'No reminder was needed'
     })
+  const payFromAdvance = () =>
+    run(async () => {
+      const paid = await applyAdvance(projectId, v.id)
+      return `${inr(paid.received - v.received)} of the advance applied to ${v.number}`
+    })
   const letter = async () => {
     setBusy(true)
     setError(undefined)
@@ -151,6 +158,17 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
       setBusy(false)
     }
   }
+  const receipt = async (payment: { id: string; receipt: string }) => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await downloadReceipt(projectId, payment)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   const downloadLetterWord = () => {
     if (!letterModal) return
     downloadBlob(
@@ -179,166 +197,199 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
 
   return (
     <div className="invoice-print-page flex flex-col gap-3">
-      <div className="flex flex-wrap justify-end gap-2 print:hidden">
-        {canInvoice && live && v.balance > 0 && (
-          <Button disabled={busy} onClick={() => void remind()}>
-            <Send size={13} className="mr-2" /> Send reminder
-          </Button>
-        )}
-        {canInvoice && live && v.received === 0 && (
-          <Button disabled={busy} onClick={() => setVoiding(true)}>
-            <Ban size={13} className="mr-2" /> Void
-          </Button>
-        )}
-        {live && (
-          <Button disabled={busy} onClick={() => void letter()}>
-            <FileText size={13} className="mr-2" /> Demand letter
-          </Button>
-        )}
-        <Button onClick={() => window.print()}>
-          <Download size={13} className="mr-2" /> PDF
-        </Button>
-        {canPay && (
-          <Button variant="primary" disabled={!live || v.balance === 0} onClick={onRecordPayment}>
-            <Plus size={13} className="mr-2" /> Record payment
-          </Button>
-        )}
-      </div>
       {error && (
         <p role="alert" className="text-caption text-danger print:hidden">
           {error}
         </p>
       )}
 
-      <Card className="p-6 sm:p-8" aria-label={`Invoice ${v.number}`}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <InvoiceLogo />
-            <div className="mt-1 text-caption text-foreground-muted">{name}</div>
-          </div>
-          <div className="text-right">
-            <div className="text-eyebrow uppercase text-foreground-muted">Demand invoice</div>
-            <div className="text-[20px] font-semibold">{v.number}</div>
-            <div className="text-caption text-foreground-muted">
-              Raised {fmtDayYear(v.issuedOn)} · due {fmtDayYear(v.dueOn)}
-            </div>
-            <Badge tone={STATUS_TONE[v.status]} className="mt-1">
-              {STATUS_LABEL[v.status]}
-            </Badge>
-          </div>
-        </div>
-        <hr className="my-5 border-line" />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">Billed to</div>
-            <div className="text-subheading">{v.buyer}</div>
-            {v.address && <div className="text-caption text-foreground-muted">{v.address}</div>}
-          </div>
-          <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">Agreement value</div>
-            <div className="text-subheading">{inr(v.agreementValue)}</div>
-            <div className="text-caption text-foreground-muted">
-              {v.unit ? `Flat ${v.unit} · ` : ''}Booking {v.bookingNumber}
-            </div>
-          </div>
-        </div>
-
-        {v.status === 'void' && v.voidReason && (
-          <p className="mt-4 text-body text-danger">Voided: {v.voidReason}</p>
-        )}
-
-        <table className="mt-6 w-full text-left text-body">
-          <thead>
-            <tr className="text-label uppercase text-foreground-muted">
-              <th className="border-b border-line py-2 font-medium">Milestone</th>
-              <th className="border-b border-line py-2 text-center font-medium">Share</th>
-              <th className="border-b border-line py-2 text-right font-medium">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="py-3">{v.milestone ?? 'Invoice'}</td>
-              <td className="py-3 text-center">
-                {v.sharePercent === null ? '—' : `${v.sharePercent}%`}
-              </td>
-              <td className="py-3 text-right">{inr(v.taxable)}</td>
-            </tr>
-          </tbody>
-        </table>
-        <div className="mt-2 ml-auto flex w-full max-w-[260px] flex-col gap-1 text-body">
-          {v.tax > 0 && (
-            <div className="flex justify-between">
-              <span className="text-foreground-muted">Tax ({v.taxPercent}%)</span>
-              <span>{inr(v.tax)}</span>
-            </div>
+      <Card padded={false} aria-label={`Invoice ${v.number}`}>
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-6 py-3 sm:px-8 print:hidden">
+          <h2 className="mr-auto text-heading">Invoice details</h2>
+          {canInvoice && live && v.balance > 0 && (
+            <Button disabled={busy} onClick={() => void remind()}>
+              <Send size={13} className="mr-2" /> Send reminder
+            </Button>
           )}
-          <div className="flex justify-between">
-            <span className="text-foreground-muted">Invoice total</span>
-            <strong>{inr(v.total)}</strong>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-foreground-muted">Received</span>
-            <strong className="text-success">{inr(v.received)}</strong>
-          </div>
-          <hr className="my-1 border-line" />
-          <div className="flex justify-between text-subheading">
-            <span>Balance due</span>
-            <span>{inr(v.balance)}</span>
-          </div>
+          {canInvoice && live && v.received === 0 && (
+            <Button disabled={busy} onClick={() => setVoiding(true)}>
+              <Ban size={13} className="mr-2" /> Void
+            </Button>
+          )}
+          {live && (
+            <Button disabled={busy} onClick={() => void letter()}>
+              <FileText size={13} className="mr-2" /> Demand letter
+            </Button>
+          )}
+          <Button onClick={() => window.print()}>
+            <Download size={13} className="mr-2" /> PDF
+          </Button>
+          {canPay && (
+            <Button variant="primary" disabled={!live || v.balance === 0} onClick={onRecordPayment}>
+              <Plus size={13} className="mr-2" /> Record payment
+            </Button>
+          )}
         </div>
-        <ProgressBar value={v.percentPaid} tone="mint" className="mt-4" label="Paid" />
-        <div className="mt-1 text-caption text-foreground-muted">{v.percentPaid}% paid</div>
-
-        <h3 className="mt-6 text-subheading">Payments against this invoice</h3>
-        <ol className="mt-3 flex flex-col gap-4">
-          <li className="grid grid-cols-[44px_14px_1fr] items-start gap-3 text-body">
-            <span className="text-foreground-muted">{fmtDay(v.issuedOn)}</span>
-            <span className="mt-[5px] h-[10px] w-[10px] rounded-full bg-lavender" />
+        {live && v.balance > 0 && v.advance > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-6 py-3 text-body sm:px-8 print:hidden">
             <span>
-              <span className="block text-subheading">Invoice raised</span>
-              <span className="block text-caption text-foreground-muted">
-                {v.milestone ?? 'Ad hoc invoice'} · {inr(v.total)}
-              </span>
+              {v.buyer} has already paid <strong>{inr(v.advance)}</strong> that is not used on any
+              invoice.
             </span>
-          </li>
-          {v.timeline.map((p) => (
-            <li
-              key={p.id}
-              className="grid grid-cols-[44px_14px_1fr_auto] items-start gap-3 text-body"
-            >
-              <span className="text-foreground-muted">{fmtDay(p.on)}</span>
-              <span className="mt-[5px] h-[10px] w-[10px] rounded-full bg-mint" />
-              <span>
-                <span className="block text-subheading">{inr(p.amount)} received</span>
-                <span className="block text-caption text-foreground-muted">
-                  {p.mode.replace('_', ' ')}
-                  {p.reference ? ` · ref ${p.reference}` : ''} · receipt {p.receipt}
-                </span>
-              </span>
-              <Badge tone={RECON_TONE[p.recon]}>{RECON_LABEL[p.recon]}</Badge>
-            </li>
-          ))}
-          {live && v.balance > 0 && (
-            <li className="grid grid-cols-[44px_14px_1fr_auto] items-start gap-3 text-body">
-              <span className="text-foreground-muted">{fmtDay(v.dueOn)}</span>
-              <span className="mt-[5px] h-[10px] w-[10px] rounded-full bg-peach" />
-              <span>
-                <span className="block text-subheading">Balance due</span>
-                <span className="block text-caption text-foreground-muted">
-                  {inr(v.balance)}
-                  {v.reminders.length > 0 &&
-                    ` · ${v.reminders.length} reminder${v.reminders.length === 1 ? '' : 's'} sent`}
-                </span>
-              </span>
-              <Badge
-                tone={v.status === 'overdue' ? 'danger' : 'warning'}
-                className={cn(v.status === 'overdue' && 'font-semibold')}
-              >
-                {v.status === 'overdue' ? 'Overdue' : 'Open'}
+            {canPay && (
+              <Button disabled={busy} onClick={() => void payFromAdvance()}>
+                Apply {inr(Math.min(v.advance, v.balance))} to this invoice
+              </Button>
+            )}
+          </div>
+        )}
+        <div className="p-6 sm:p-8">
+          <div className="grid items-start gap-x-8 gap-y-6 sm:grid-cols-2">
+            <div>
+              <InvoiceLogo />
+              <div className="mt-1 text-caption text-foreground-muted">{name}</div>
+            </div>
+            <div className="sm:text-right">
+              <div className="text-eyebrow uppercase text-foreground-muted">Demand invoice</div>
+              <div className="text-[20px] font-semibold">{v.number}</div>
+              <div className="text-caption text-foreground-muted">
+                Raised {fmtDayYear(v.issuedOn)} · due {fmtDayYear(v.dueOn)}
+              </div>
+              <Badge tone={STATUS_TONE[v.status]} className="mt-1">
+                {STATUS_LABEL[v.status]}
               </Badge>
-            </li>
+            </div>
+            <div>
+              <div className="text-eyebrow uppercase text-foreground-muted">Billed to</div>
+              <div className="text-subheading">{v.buyer}</div>
+              {v.address && <div className="text-caption text-foreground-muted">{v.address}</div>}
+            </div>
+            <div>
+              <div className="text-eyebrow uppercase text-foreground-muted">Agreement value</div>
+              <div className="text-subheading">{inr(v.agreementValue)}</div>
+              <div className="text-caption text-foreground-muted">
+                {v.unit ? `Flat ${v.unit} · ` : ''}Booking {v.bookingNumber}
+              </div>
+            </div>
+          </div>
+          <hr className="mt-5 border-line" />
+
+          {v.status === 'void' && v.voidReason && (
+            <p className="mt-4 text-body text-danger">Voided: {v.voidReason}</p>
           )}
-        </ol>
+
+          <div className="mt-5">
+            <table className="w-full text-left text-body">
+              <thead>
+                <tr className="text-label uppercase text-foreground-muted">
+                  <th className="border-b border-line py-2 font-medium">Milestone</th>
+                  <th className="border-b border-line py-2 text-center font-medium">Share</th>
+                  <th className="border-b border-line py-2 text-right font-medium">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="py-3">{v.milestone ?? 'Invoice'}</td>
+                  <td className="py-3 text-center">
+                    {v.sharePercent === null ? '—' : `${v.sharePercent}%`}
+                  </td>
+                  <td className="py-3 text-right">{inr(v.taxable)}</td>
+                </tr>
+              </tbody>
+            </table>
+            <div className="mt-3 grid items-end gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,1fr)_260px]">
+              <div className="order-last sm:order-none">
+                <ProgressBar value={v.percentPaid} tone="mint" label="Paid" />
+                <div className="mt-1 text-caption text-foreground-muted">{v.percentPaid}% paid</div>
+              </div>
+              <div className="flex flex-col gap-1 text-body">
+                {v.tax > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-foreground-muted">Tax ({v.taxPercent}%)</span>
+                    <span>{inr(v.tax)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-foreground-muted">Invoice total</span>
+                  <strong>{inr(v.total)}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-foreground-muted">Received</span>
+                  <strong className="text-success">{inr(v.received)}</strong>
+                </div>
+                <hr className="my-1 border-line" />
+                <div className="flex justify-between text-subheading">
+                  <span>Balance due</span>
+                  <span>{inr(v.balance)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="mt-6 border-t border-line pt-5">
+            <h3 className="text-subheading">Payments against this invoice</h3>
+            <ol className="mt-3 flex flex-col gap-4">
+              <li className="grid grid-cols-[52px_14px_1fr] items-start gap-3 text-body">
+                <span className="whitespace-nowrap text-foreground-muted">
+                  {fmtDay(v.issuedOn)}
+                </span>
+                <span className="mt-[5px] h-[10px] w-[10px] rounded-full bg-lavender" />
+                <span>
+                  <span className="block text-subheading">Invoice raised</span>
+                  <span className="block text-caption text-foreground-muted">
+                    {v.milestone ?? 'Ad hoc invoice'} · {inr(v.total)}
+                  </span>
+                </span>
+              </li>
+              {v.timeline.map((p) => (
+                <li
+                  key={p.id}
+                  className="grid grid-cols-[52px_14px_1fr_auto] items-start gap-3 text-body"
+                >
+                  <span className="whitespace-nowrap text-foreground-muted">{fmtDay(p.on)}</span>
+                  <span className="mt-[5px] h-[10px] w-[10px] rounded-full bg-mint" />
+                  <span>
+                    <span className="block text-subheading">{inr(p.amount)} received</span>
+                    <span className="block text-caption text-foreground-muted">
+                      {p.mode.replace('_', ' ')}
+                      {p.reference ? ` · ref ${p.reference}` : ''} · receipt {p.receipt}
+                    </span>
+                  </span>
+                  <span className="flex flex-wrap items-center justify-end gap-2">
+                    <Badge tone={RECON_TONE[p.recon]}>{RECON_LABEL[p.recon]}</Badge>
+                    <Button
+                      className="h-[30px] px-3 text-caption print:hidden"
+                      aria-label={`Download receipt ${p.receipt}`}
+                      disabled={busy}
+                      onClick={() => void receipt({ id: p.paymentId, receipt: p.receipt })}
+                    >
+                      <Download size={12} className="mr-1.5" /> Receipt
+                    </Button>
+                  </span>
+                </li>
+              ))}
+              {live && v.balance > 0 && (
+                <li className="grid grid-cols-[52px_14px_1fr_auto] items-start gap-3 text-body">
+                  <span className="whitespace-nowrap text-foreground-muted">{fmtDay(v.dueOn)}</span>
+                  <span className="mt-[5px] h-[10px] w-[10px] rounded-full bg-peach" />
+                  <span>
+                    <span className="block text-subheading">Balance due</span>
+                    <span className="block text-caption text-foreground-muted">
+                      {inr(v.balance)}
+                      {v.reminders.length > 0 &&
+                        ` · ${v.reminders.length} reminder${v.reminders.length === 1 ? '' : 's'} sent`}
+                    </span>
+                  </span>
+                  <Badge
+                    tone={v.status === 'overdue' ? 'danger' : 'warning'}
+                    className={cn(v.status === 'overdue' && 'font-semibold')}
+                  >
+                    {v.status === 'overdue' ? 'Overdue' : 'Open'}
+                  </Badge>
+                </li>
+              )}
+            </ol>
+          </div>
+        </div>
       </Card>
 
       <Modal

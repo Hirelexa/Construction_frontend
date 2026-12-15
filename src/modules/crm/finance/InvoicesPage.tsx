@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Badge, Button, Card, Chip, PageHeader } from '@shared/components'
+import { Badge, Button, Card, Chip, PageHeader, Segmented } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { cn } from '@shared/utils/cn'
 import { fmtDay, inr, inrShort, pct } from '@shared/utils/format'
 import {
+  BOOKINGS_SHOWN,
   findBookings,
   loadInvoices,
   loadInvoiceStats,
@@ -48,11 +49,54 @@ function Kpi({
   )
 }
 
-function dueNote(v: InvoiceRow): string {
-  if (v.status === 'paid') return `Paid · was due ${fmtDay(v.dueOn)}`
-  if (v.status === 'void') return 'Void'
-  if (v.status === 'overdue') return `Was due ${fmtDay(v.dueOn)}`
-  return `Due ${fmtDay(v.dueOn)}`
+type View = 'invoices' | 'buyers'
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'invoices', label: 'Invoices' },
+  { id: 'buyers', label: 'Buyer accounts' },
+]
+
+/** One entry of the list on the left: who and how much, what for and its state, then the reference. */
+function ListItem({
+  title,
+  amount,
+  about,
+  badge,
+  active,
+  onSelect,
+  children,
+}: {
+  title: string
+  amount: number
+  about: string
+  badge: ReactNode
+  active: boolean
+  onSelect: () => void
+  children?: ReactNode
+}) {
+  return (
+    <li className="border-b border-line last:border-0">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={active}
+        className={cn(
+          'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-[2px] px-5 py-3 text-left',
+          active ? 'bg-pale shadow-[inset_3px_0_0_var(--color-brand)]' : 'hover:bg-hover',
+        )}
+      >
+        <span className="text-subheading">{title}</span>
+        <span className="text-right text-subheading tabular-nums">{inr(amount)}</span>
+        <span className="text-caption text-foreground-body">{about}</span>
+        <span className="text-right">{badge}</span>
+        {children}
+      </button>
+    </li>
+  )
+}
+
+function ListNote({ children }: { children: ReactNode }) {
+  return <li className="px-5 py-10 text-center text-body text-foreground-muted">{children}</li>
 }
 
 /** Wait until the person stops typing before the list is asked for again. */
@@ -76,7 +120,10 @@ export default function InvoicesPage() {
   const q = useSettled(text)
   const [status, setStatus] = useState<InvoiceFilter['status']>('all')
   const [rev, setRev] = useState(0)
+  const [chosenView, setChosenView] = useState<View>()
   const [selectedId, setSelectedId] = useState<string>()
+  // An invoice opened from a link or just raised: it may not be among the ones the list has loaded.
+  const [linked, setLinked] = useState<{ filter: string; invoice: InvoiceRow }>()
   const [selectedBookingId, setSelectedBookingId] = useState<string>()
   const [more, setMore] = useState<More>()
   const [loadingMore, setLoadingMore] = useState(false)
@@ -85,6 +132,7 @@ export default function InvoicesPage() {
   const canPay = useCan('finance:payments')
   const [raiseOpen, setRaiseOpen] = useState(false)
   const [msOpen, setMsOpen] = useState(false)
+  const detailRef = useRef<HTMLDivElement>(null)
 
   const filter: InvoiceFilter = { status, q }
   const key = `${projectId}|${status}|${q}|${rev}`
@@ -98,13 +146,28 @@ export default function InvoicesPage() {
   const items = [...(first.data?.items ?? []), ...(extra?.items ?? [])]
   const bookings = bookingsRes.data ?? []
   const next = extra ? extra.next : (first.data?.next ?? null)
-  const selected = selectedBookingId ? undefined : (items.find((i) => i.id === selectedId) ?? items[0])
-  const activeBookingId =
-    selectedBookingId && bookings.some((b) => b.id === selectedBookingId)
-      ? selectedBookingId
-      : !selected && bookings[0]
-        ? bookings[0].id
-        : undefined
+  // A search that finds a buyer but no invoice opens on the buyer, until a list is chosen by hand.
+  const onlyBuyers = status === 'all' && first.data?.items.length === 0 && bookings.length > 0
+  const view = chosenView ?? (onlyBuyers ? 'buyers' : 'invoices')
+  const selected =
+    items.find((i) => i.id === selectedId) ??
+    (linked?.filter === `${status}|${q}` && linked.invoice.id === selectedId
+      ? linked.invoice
+      : items[0])
+  const booking = bookings.find((b) => b.id === selectedBookingId) ?? bookings[0]
+  /** On a phone the details are under the list, so a choice there has to bring them into view. */
+  const showDetail = () => {
+    const el = detailRef.current
+    if (!el) return
+    const { top } = el.getBoundingClientRect()
+    if (top < 0 || top > window.innerHeight * 0.75)
+      el.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
+  const openInvoice = (invoice: InvoiceRow) => {
+    setChosenView('invoices')
+    setSelectedId(invoice.id)
+    setLinked({ filter: `${status}|${q}`, invoice })
+  }
   const changed = () => setRev((n) => n + 1)
   const s = stats.data
 
@@ -159,11 +222,7 @@ export default function InvoicesPage() {
         <Kpi
           label="Invoiced"
           value={s ? inrShort(s.invoiced) : '—'}
-          note={
-            s
-              ? `${s.count} ${s.count === 1 ? 'invoice' : 'invoices'} to buyers`
-              : 'Loading…'
-          }
+          note={s ? `${s.count} ${s.count === 1 ? 'invoice' : 'invoices'} to buyers` : 'Loading…'}
         />
         <Kpi
           label="Received"
@@ -192,158 +251,162 @@ export default function InvoicesPage() {
         />
       </Card>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <Card className="flex flex-col gap-3">
-          <label className="relative block">
-            <Search size={14} className="absolute top-[12px] left-3 text-foreground-muted" />
-            <input
-              aria-label="Search invoices"
-              placeholder="Buyer, invoice number or flat"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              className="h-[38px] w-full rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
+      <div className="grid items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
+        <Card
+          padded={false}
+          className="flex max-h-[520px] flex-col overflow-hidden lg:sticky lg:top-[84px] lg:max-h-[max(420px,calc(100vh-100px))] print:hidden"
+        >
+          <div className="flex shrink-0 flex-col gap-3 border-b border-line px-5 py-4">
+            <Segmented
+              options={VIEWS}
+              value={view}
+              onChange={setChosenView}
+              label="List"
+              className="flex [&>button]:flex-1"
             />
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {FILTERS.map((f) => (
-              <Chip key={f.id} active={status === f.id} onClick={() => setStatus(f.id)}>
-                {f.label}
-              </Chip>
-            ))}
+            <label className="relative block">
+              <Search size={14} className="absolute top-[12px] left-3 text-foreground-muted" />
+              <input
+                aria-label="Search invoices"
+                placeholder={
+                  view === 'buyers'
+                    ? 'Buyer, booking number or flat'
+                    : 'Buyer, invoice number or flat'
+                }
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                className="h-[38px] w-full rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
+              />
+            </label>
+            {view === 'invoices' && (
+              <div className="flex flex-wrap gap-2">
+                {FILTERS.map((f) => (
+                  <Chip key={f.id} active={status === f.id} onClick={() => setStatus(f.id)}>
+                    {f.label}
+                  </Chip>
+                ))}
+              </div>
+            )}
           </div>
-          {first.error ? (
-            <p role="alert" className="py-6 text-center text-body text-danger">
+
+          {view === 'buyers' ? (
+            <ul aria-label="Buyer accounts" className="thin-scroll min-h-0 flex-1 overflow-y-auto">
+              {bookings.map((b) => (
+                <ListItem
+                  key={b.id}
+                  title={b.buyer}
+                  amount={b.agreementValue}
+                  about={`Booking #${b.number} · Flat ${b.unit}`}
+                  badge={<Badge tone="neutral">{b.status}</Badge>}
+                  active={b.id === booking?.id}
+                  onSelect={() => {
+                    setSelectedBookingId(b.id)
+                    showDetail()
+                  }}
+                />
+              ))}
+              {bookings.length === 0 && (
+                <ListNote>
+                  {bookingsRes.loading ? 'Loading buyer accounts…' : 'No buyer accounts match'}
+                </ListNote>
+              )}
+            </ul>
+          ) : first.error ? (
+            <p role="alert" className="px-5 py-10 text-center text-body text-danger">
               {errorMessage(first.error)}
             </p>
           ) : (
-            <ul className="flex max-h-[640px] flex-col overflow-y-auto" aria-label="Invoices">
+            <ul aria-label="Invoices" className="thin-scroll min-h-0 flex-1 overflow-y-auto">
               {items.map((v) => (
-                <li key={v.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedBookingId(undefined)
-                      setSelectedId(v.id)
-                    }}
-                    aria-pressed={v.id === selected?.id}
-                    className={cn(
-                      'flex w-full items-start justify-between gap-3 rounded-control px-3 py-3 text-left',
-                      v.id === selected?.id ? 'bg-pale' : 'hover:bg-hover',
-                    )}
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-subheading">{v.buyer}</span>
-                      <span className="block truncate text-caption text-foreground-body">
-                        {[v.unit ? `Flat ${v.unit}` : null, v.milestone ?? 'Ad hoc invoice']
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                      <span className="block truncate text-caption text-foreground-muted">
-                        {v.number} · {dueNote(v)}
-                      </span>
-                      {v.received > 0 && v.balance > 0 && (
-                        <span className="block truncate text-caption text-success">
-                          {inr(v.received)} paid · {inr(v.balance)} left
-                        </span>
-                      )}
+                <ListItem
+                  key={v.id}
+                  title={v.buyer}
+                  amount={v.total}
+                  about={[v.unit ? `Flat ${v.unit}` : null, v.milestone ?? 'Ad hoc invoice']
+                    .filter(Boolean)
+                    .join(' · ')}
+                  badge={<Badge tone={STATUS_TONE[v.status]}>{STATUS_LABEL[v.status]}</Badge>}
+                  active={v.id === selected?.id}
+                  onSelect={() => {
+                    setSelectedId(v.id)
+                    showDetail()
+                  }}
+                >
+                  <span className="col-span-2 flex flex-wrap justify-between gap-x-3 text-caption text-foreground-muted">
+                    <span>{v.number}</span>
+                    <span className={cn(v.status === 'overdue' && 'text-danger')}>
+                      {v.status === 'overdue' ? 'Was due' : 'Due'} {fmtDay(v.dueOn)}
                     </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-subheading">{inr(v.total)}</span>
-                      <Badge tone={STATUS_TONE[v.status]}>{STATUS_LABEL[v.status]}</Badge>
+                  </span>
+                  {v.received > 0 && v.balance > 0 && (
+                    <span className="col-span-2 text-caption text-success">
+                      {inr(v.received)} paid · {inr(v.balance)} left
                     </span>
-                  </button>
-                </li>
+                  )}
+                </ListItem>
               ))}
-              {first.loading && items.length === 0 && (
-                <li role="status" className="py-6 text-center text-body text-foreground-muted">
-                  Loading invoices…
-                </li>
-              )}
-              {!first.loading && items.length === 0 && bookings.length === 0 && (
-                <li className="py-6 text-center text-body text-foreground-muted">
-                  No invoices match
-                </li>
+              {items.length === 0 && (
+                <ListNote>
+                  {first.loading ? (
+                    <span role="status">Loading invoices…</span>
+                  ) : (
+                    'No invoices match'
+                  )}
+                </ListNote>
               )}
             </ul>
           )}
-          {bookings.length > 0 && (
-            <div className="border-t border-line pt-3">
-              <div className="mb-1.5 px-1 text-caption font-semibold uppercase tracking-wide text-foreground-muted">
-                Buyer accounts ({bookings.length})
-              </div>
-              <ul className="flex max-h-[280px] flex-col gap-1 overflow-y-auto" aria-label="Buyer accounts">
-                {bookings.map((b) => (
-                  <li key={b.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedBookingId(b.id)}
-                      aria-pressed={b.id === activeBookingId}
-                      className={cn(
-                        'flex w-full items-center justify-between gap-2 rounded-control px-3 py-2 text-left',
-                        b.id === activeBookingId ? 'bg-pale' : 'hover:bg-hover',
-                      )}
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate text-subheading">{b.buyer}</span>
-                        <span className="block truncate text-caption text-foreground-muted">
-                          Booking #{b.number} · Flat {b.unit}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block text-caption font-semibold tabular-nums">
-                          {inr(b.agreementValue)}
-                        </span>
-                        <Badge tone="neutral">{b.status}</Badge>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <div className="flex items-center justify-between text-caption text-foreground-muted">
-            <span>{items.length} shown</span>
-            {next && (
-              <Button
-                className="h-[30px] px-[10px] text-caption"
-                disabled={loadingMore}
-                onClick={() => void showMore()}
-              >
-                Show more
-              </Button>
+
+          <div className="flex min-h-[44px] shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-2 text-caption text-foreground-muted">
+            {view === 'buyers' ? (
+              <span>
+                {bookings.length} shown
+                {bookings.length >= BOOKINGS_SHOWN && ' · search to find other buyers'}
+              </span>
+            ) : (
+              <>
+                <span>{items.length} shown</span>
+                {next && (
+                  <Button
+                    className="h-[30px] px-[10px] text-caption"
+                    disabled={loadingMore}
+                    onClick={() => void showMore()}
+                  >
+                    Show more
+                  </Button>
+                )}
+                {moreError && (
+                  <span role="alert" className="w-full text-danger">
+                    {moreError}
+                  </span>
+                )}
+              </>
             )}
           </div>
-          {moreError && (
-            <p role="alert" className="text-caption text-danger">
-              {moreError}
-            </p>
-          )}
         </Card>
 
-        {selected ? (
-          <InvoiceDetail
-            invoiceId={selected.id}
-            rev={rev}
-            onRecordPayment={() => setPay({ invoice: selected })}
-            onChanged={changed}
-          />
-        ) : activeBookingId ? (
-          <BuyerFinancialsCard
-            projectId={projectId}
-            bookingId={activeBookingId}
-            rev={rev}
-            onSelectInvoice={(id) => {
-              setSelectedBookingId(undefined)
-              setSelectedId(id)
-            }}
-            onRaiseInvoice={canInvoice ? () => setRaiseOpen(true) : undefined}
-            onRecordPayment={canPay ? (booking) => setPay({ booking }) : undefined}
-          />
-        ) : (
-          <Card className="py-16 text-center text-body text-foreground-muted">
-            Select an invoice
-          </Card>
-        )}
+        <div ref={detailRef} className="min-w-0 scroll-mt-[84px]">
+          {view === 'buyers'
+            ? booking && (
+                <BuyerFinancialsCard
+                  key={booking.id}
+                  projectId={projectId}
+                  booking={booking}
+                  rev={rev}
+                  onSelectInvoice={openInvoice}
+                  onRaiseInvoice={canInvoice ? () => setRaiseOpen(true) : undefined}
+                  onRecordPayment={canPay ? () => setPay({ booking }) : undefined}
+                />
+              )
+            : selected && (
+                <InvoiceDetail
+                  invoiceId={selected.id}
+                  rev={rev}
+                  onRecordPayment={() => setPay({ invoice: selected })}
+                  onChanged={changed}
+                />
+              )}
+        </div>
       </div>
 
       <RecordPaymentDrawer
@@ -358,8 +421,8 @@ export default function InvoicesPage() {
         open={raiseOpen}
         onClose={() => setRaiseOpen(false)}
         projectId={projectId}
-        onRaised={(id) => {
-          setSelectedId(id)
+        onRaised={(invoice) => {
+          openInvoice(invoice)
           changed()
         }}
       />

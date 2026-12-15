@@ -305,6 +305,131 @@ describe('Finance: invoices and payments', () => {
     expect(within(invoice).queryByAltText('Demo Constructions')).not.toBeInTheDocument()
   })
 
+  it('lists the buyer accounts, and opens an invoice from one', async () => {
+    mockApi(
+      routes({
+        [`${P}/finance/bookings?limit=8`]: { body: PICK },
+        [`${P}/bookings/b1/finance`]: { body: BOOKING },
+      }),
+    )
+    renderAt('/finance/invoices')
+    await screen.findByLabelText('Invoice INV/2026-27/0001')
+    fireEvent.click(screen.getByRole('button', { name: 'Buyer accounts' }))
+    const list = screen.getByLabelText('Buyer accounts')
+    expect(
+      await within(list).findByRole('button', { name: /Asha Rao.*Booking #7 · Flat 4B/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByText('Invoices for Asha Rao (1)')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Invoice INV/2026-27/0001')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'INV/2026-27/0001' }))
+    expect(await screen.findByLabelText('Invoice INV/2026-27/0001')).toBeInTheDocument()
+    expect(screen.getByLabelText('Invoices')).toBeInTheDocument()
+  })
+
+  it('links each payment to the invoices it paid, even ones the list has not loaded', async () => {
+    const payment = {
+      id: 'p1',
+      receipt_number: 'RC/2026-27/0001',
+      payer_name: 'Asha Rao',
+      amount: '200000.00',
+      allocated_amount: '200000.00',
+      unallocated: '0.00',
+      mode: 'bank_transfer',
+      reference: 'UTR123',
+      received_on: '2026-11-05',
+      status: 'recorded',
+      paid: [
+        {
+          invoice_id: 'inv9',
+          invoice_number: 'INV/2026-27/0009',
+          milestone_name: 'Plinth',
+          amount: '200000.00',
+        },
+      ],
+    }
+    const old = row({ id: 'inv9', invoice_number: 'INV/2026-27/0009', milestone_name: 'Plinth' })
+    const payments = [
+      payment,
+      {
+        ...payment,
+        id: 'p2',
+        receipt_number: 'RC/2026-27/0002',
+        unallocated: '50000.00',
+        paid: [{ ...payment.paid[0], amount: '150000.00' }],
+      },
+      { ...payment, id: 'p3', receipt_number: 'RC/2026-27/0003', status: 'bounced', paid: [] },
+    ]
+    mockApi(
+      routes({
+        [`${P}/finance/bookings?limit=8`]: { body: PICK },
+        [`${P}/bookings/b1/finance`]: { body: { ...BOOKING, invoices: [row(), old], payments } },
+        [`${P}/invoices/inv9`]: { body: { ...DETAIL, ...old } },
+      }),
+    )
+    renderAt('/finance/invoices')
+    await screen.findByLabelText('Invoice INV/2026-27/0001')
+    fireEvent.click(screen.getByRole('button', { name: 'Buyer accounts' }))
+    const line = (await screen.findByText('RC/2026-27/0001')).closest('tr')!
+    expect(within(line).getByText(/Plinth/)).not.toHaveTextContent('₹') // it paid only this one
+    const split = screen.getByText('RC/2026-27/0002').closest('tr')!
+    expect(within(split).getByText(/Plinth/)).toHaveTextContent('₹1,50,000')
+    expect(within(split).getByText('₹50,000 not used on an invoice yet')).toBeInTheDocument()
+    const bounced = screen.getByText('RC/2026-27/0003').closest('tr')!
+    expect(within(bounced).queryByRole('button')).not.toBeInTheDocument() // no link, no receipt
+    fireEvent.click(within(line).getByRole('button', { name: 'INV/2026-27/0009' }))
+    expect(await screen.findByLabelText('Invoice INV/2026-27/0009')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Invoice INV/2026-27/0001')).not.toBeInTheDocument()
+  })
+
+  it('downloads the receipt of a payment, and says why when it cannot', async () => {
+    const createObjectURL = vi.fn(() => 'blob:receipt')
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }))
+    const names: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download)
+    })
+    let fail = false
+    const { calls } = mockApi(
+      routes({
+        [`${P}/payments/p1/receipt`]: () =>
+          fail
+            ? { status: 409, body: apiError('conflict', 'A bounced payment has no receipt.') }
+            : { body: 'pdf' },
+      }),
+    )
+    renderAt('/finance/invoices')
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    const button = within(invoice).getByRole('button', {
+      name: 'Download receipt RC/2026-27/0001',
+    })
+    fireEvent.click(button)
+    await waitFor(() => expect(names).toEqual(['Receipt RC-2026-27-0001.pdf']))
+    expect(calls.some((c) => c.url.endsWith('/payments/p1/receipt'))).toBe(true)
+    fail = true
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+    expect(await screen.findByText('A bounced payment has no receipt.')).toBeInTheDocument()
+    expect(names).toHaveLength(1)
+    click.mockRestore()
+  })
+
+  it('opens on the buyer when the search finds no invoice but finds a buyer', async () => {
+    mockApi(
+      routes({
+        [`${P}/invoices?status=all&q=Asha&limit=20`]: { body: { items: [], next_cursor: null } },
+        [`${P}/invoices/stats?status=all&q=Asha`]: { body: STATS },
+        [`${P}/finance/bookings?q=Asha&limit=8`]: { body: PICK },
+        [`${P}/bookings/b1/finance`]: { body: BOOKING },
+      }),
+    )
+    renderAt('/finance/invoices?q=Asha')
+    expect(await screen.findByText('Invoices for Asha Rao (1)')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Invoices' }))
+    expect(screen.getByText('No invoices match')).toBeInTheDocument()
+  })
+
   it('asks the server to filter, rather than filtering what it has', async () => {
     const { calls } = mockApi(
       routes({
@@ -398,6 +523,51 @@ describe('Finance: invoices and payments', () => {
     expect(await screen.findByText(/receipt RC\/2026-27\/0002/)).toBeInTheDocument()
   })
 
+  it('fills the balance of the chosen invoice, or of every unpaid one, not of the booking', async () => {
+    const invoices = [
+      row(), // ₹3,00,000 left
+      row({
+        id: 'inv3',
+        invoice_number: 'INV/2026-27/0003',
+        received_amount: '0.00',
+        balance: '120000.50',
+        status: 'open',
+      }),
+      row({ id: 'inv4', invoice_number: 'INV/2026-27/0004', balance: '0.00', status: 'paid' }),
+    ]
+    mockApi(routes({ [`${P}/bookings/b1/finance`]: { body: { ...BOOKING, invoices } } }))
+    renderAt('/finance/invoices')
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    fireEvent.click(within(invoice).getByRole('button', { name: 'Record payment' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Record payment' })
+    const pays = await within(drawer).findByLabelText('Invoice')
+    const fill = await within(drawer).findByRole('button', { name: 'Fill balance' })
+    fireEvent.click(fill)
+    expect(within(drawer).getByDisplayValue('300000')).toBeInTheDocument()
+    expect(within(drawer).queryByText(/More than the balance due/)).not.toBeInTheDocument()
+    fireEvent.change(pays, { target: { value: '' } }) // the oldest due first
+    fireEvent.click(fill)
+    expect(within(drawer).getByDisplayValue('420000.5')).toBeInTheDocument()
+  })
+
+  it('fills the rest of the agreement when nothing is invoiced and unpaid', async () => {
+    mockApi(
+      routes({
+        [`${P}/finance/bookings?limit=8`]: { body: PICK },
+        [`${P}/bookings/b1/finance`]: { body: { ...BOOKING, invoices: [] } },
+      }),
+    )
+    renderAt('/finance/invoices')
+    await screen.findByLabelText('Invoice INV/2026-27/0001')
+    fireEvent.click(screen.getByRole('button', { name: 'Buyer accounts' }))
+    await screen.findByText('Transactions for Asha Rao (0)')
+    const buttons = screen.getAllByRole('button', { name: 'Record payment' })
+    fireEvent.click(buttons[buttons.length - 1]!)
+    const drawer = await screen.findByRole('dialog', { name: 'Record payment' })
+    fireEvent.click(await within(drawer).findByRole('button', { name: 'Fill balance' }))
+    expect(within(drawer).getByDisplayValue('4800000')).toBeInTheDocument() // 50 L less 2 L paid
+  })
+
   it('keeps the same key when the same payment is sent again after a failure', async () => {
     let attempt = 0
     const { calls } = mockApi(
@@ -486,6 +656,51 @@ describe('Finance: invoices and payments', () => {
     expect(bodyOf(call)).not.toHaveProperty('amount') // the server builds the invoice
     expect(headerOf(call, 'Idempotency-Key')).toBeTruthy()
     expect(await screen.findByLabelText('Invoice INV/2026-27/0003')).toBeInTheDocument()
+  })
+
+  it('applies the money a buyer already paid only when asked to', async () => {
+    let paid = false
+    const due = {
+      ...DETAIL,
+      received_amount: '0.00',
+      balance: '500000.00',
+      percent_paid: '0.00',
+      status: 'open',
+      timeline: [],
+      advance_available: '700000.00',
+    }
+    const { calls } = mockApi(
+      routes({
+        [`${P}/invoices/inv1`]: () => ({
+          body: paid ? { ...DETAIL, advance_available: '200000.00', balance: '0.00' } : due,
+        }),
+        [`${P}/invoices/inv1/apply-advance`]: () => {
+          paid = true
+          return { body: { ...due, received_amount: '500000.00', balance: '0.00', status: 'paid' } }
+        },
+      }),
+    )
+    renderAt('/finance/invoices')
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    expect(within(invoice).getByText('₹7,00,000')).toBeInTheDocument()
+    expect(posts(calls, '/apply-advance')).toHaveLength(0)
+    fireEvent.click(
+      within(invoice).getByRole('button', { name: 'Apply ₹5,00,000 to this invoice' }),
+    )
+    expect(
+      await screen.findByText('₹5,00,000 of the advance applied to INV/2026-27/0001'),
+    ).toBeInTheDocument()
+    expect(posts(calls, '/apply-advance')).toHaveLength(1)
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /to this invoice/ })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('says nothing of an advance when there is none, or the server does not send it', async () => {
+    mockApi(routes())
+    renderAt('/finance/invoices')
+    await screen.findByLabelText('Invoice INV/2026-27/0001')
+    expect(screen.queryByText(/not used on any/)).not.toBeInTheDocument()
   })
 
   it('voids an invoice with nothing received, after a reason', async () => {
