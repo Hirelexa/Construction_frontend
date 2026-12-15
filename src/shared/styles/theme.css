@@ -6,9 +6,13 @@
  */
 @theme {
   /* ---------- Font family ---------- */
-  /* Body: Inter Regular. Headings: Montserrat Bold (see the h1-h4 rule below). */
-  --font-sans: 'Inter Variable', 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Montserrat', 'Inter Variable', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  /* One family for the whole app: Plus Jakarta Sans (headings use its heavier weights). */
+  --font-sans:
+    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', 'Segoe UI', ui-sans-serif,
+    system-ui, sans-serif;
+  --font-heading:
+    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', 'Segoe UI', ui-sans-serif,
+    system-ui, sans-serif;
 
   /* ---------- Colours ---------- */
   /* Deep teal on a cool off-white canvas, near-black green ink, warm peach accent in the
@@ -65,8 +69,8 @@
   --color-chart-unreleased: #dde5e2;
 
   /* ---------- Radius ---------- */
-  --radius-card: 18px;
-  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-control: 8px;
 
   /* ---------- Shared layout spacing ---------- */
   --spacing-card: 18px;
@@ -260,6 +264,72 @@
   --sky-roof: #b8694a;
   --sky-crown: #c98a6f;
   --sky-podium: #1a2428;
+}
+
+/* ---------- BuildAxis (light, default): clean white cards, royal blue, soft blue-grey canvas ---------- */
+:root[data-palette='buildaxis'] {
+  --color-canvas: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-line: #e8ecf3;
+  --color-line-input: #dbe1ec;
+  --color-line-button: #dbe1ec;
+  --color-foreground-ink: #101828;
+  --color-foreground-body: #475467;
+  --color-foreground-muted: #667085;
+  --color-foreground-off: #98a2b3;
+  --color-brand: #1d63ed;
+  --color-brand-dark: #1549b8;
+  --color-brand-light: #a9c6fa;
+  --color-pale: #eaf1fe;
+  --color-hover: #f1f5fd;
+  --color-neutral-soft: #f0f3f8;
+  --color-success: #12a05c;
+  --color-success-soft: #e3f6ec;
+  --color-warning: #e0850b;
+  --color-warning-soft: #fff1de;
+  --color-danger: #e5484d;
+  --color-danger-soft: #fdeaea;
+  --color-info: #7a4fe0;
+  --color-info-soft: #f0eafd;
+  --color-sidebar: #ffffff;
+  --color-sidebar-active: #1d63ed;
+  --color-navy: #16243f;
+  --color-mint: #5ad0a0;
+  --color-teal: #19b5c9;
+  --color-peach: #fbb45c;
+  --color-lavender: #b8a6f2;
+  --color-grid-off: #e8ecf3;
+  --color-chart-registered: #7a4fe0;
+  --color-chart-booked: #1d63ed;
+  --color-chart-hold: #f0a020;
+  --color-chart-open: #12a05c;
+  --color-chart-unreleased: #e1e6ef;
+  --p-panel: #16243f;
+  --p-accent: #cfe0fd;
+  --ico-b: #1d63ed;
+  --ico-c: #12a05c;
+  --ico-d: #f0a020;
+  --wash-left: #e6eefd;
+  --wash-right: #eef2fb;
+  --wash-top: #f5f7fb;
+  --panel-a: #1d3257;
+  --panel-b: #16243f;
+  --panel-c: #0e182c;
+  --panel-glow: rgb(29 99 237 / 0.3);
+  --panel-surface: #22375f;
+  --panel-body: #d3def2;
+  --panel-muted: #9bb0d3;
+  --panel-off: #7389b0;
+  --panel-unreleased: #3a4f77;
+  --flip-a: #1f2c47;
+  --flip-b: #16213a;
+  --sky-front-a: #3d6bc4;
+  --sky-front-b: #2a4f9a;
+  --sky-side-a: #223f7d;
+  --sky-side-b: #182e5d;
+  --sky-roof: #1d63ed;
+  --sky-crown: #6c9af2;
+  --sky-podium: #101d38;
 }
 
 /* ---------- Slate & Copper (dark): cool slate, warm copper ---------- */
@@ -885,6 +955,11 @@ a[href]:active,
     radial-gradient(55% 100% at 0% 0%, var(--wash-left) 0%, transparent 70%),
     radial-gradient(45% 95% at 100% 0%, var(--wash-right) 0%, transparent 70%),
     linear-gradient(to bottom, var(--wash-top) 0%, var(--color-canvas) 100%);
+}
+
+/* BuildAxis keeps the page flat: no coloured wash behind the header. */
+:root[data-palette='buildaxis'] .page-wash {
+  background: var(--color-canvas);
 }
 
 /* ---------- Dark feature panels ---------- */

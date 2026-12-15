@@ -45,11 +45,11 @@ export default function UserMenu({
             aria-haspopup="menu"
             aria-expanded={open}
             onClick={toggle}
-            className="flex h-[44px] cursor-pointer items-center gap-2 rounded-full bg-white/80 py-1 pr-1 pl-1 text-left shadow-[0_4px_14px_-8px_rgb(16_40_34/0.35)] ring-1 ring-brand/25 transition-colors hover:bg-white hover:ring-brand/50 xl:pr-3"
+            className="flex h-[44px] cursor-pointer items-center gap-2 rounded-control bg-surface py-1 pr-1 pl-1 text-left ring-1 ring-line transition-colors hover:bg-hover xl:pr-3"
           >
             <span
               aria-hidden="true"
-              className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-brand text-tag font-semibold text-white"
+              className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[8px] bg-brand text-tag font-semibold text-white"
             >
               {initialsOf(session.name)}
             </span>

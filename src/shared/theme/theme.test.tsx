@@ -41,12 +41,12 @@ function renderAt(path: string) {
 }
 
 describe('the colour theme', () => {
-  it('starts on Terracotta, which is the default', async () => {
+  it('starts on BuildAxis, which is the default', async () => {
     vi.resetModules()
     const fresh = await import('./palette')
     fresh.applyStoredPalette()
-    expect(fresh.DEFAULT_PALETTE).toBe('terracotta')
-    expect(root.dataset.palette).toBe('terracotta')
+    expect(fresh.DEFAULT_PALETTE).toBe('buildaxis')
+    expect(root.dataset.palette).toBe('buildaxis')
     expect(root.dataset.tone).toBe('light')
   })
 
@@ -64,7 +64,7 @@ describe('the colour theme', () => {
     vi.resetModules()
     const fresh = await import('./palette')
     fresh.applyStoredPalette()
-    expect(root.dataset.palette).toBe('terracotta')
+    expect(root.dataset.palette).toBe('buildaxis')
   })
 
   it('applies a chosen theme at once and remembers it on this device', () => {
@@ -73,7 +73,7 @@ describe('the colour theme', () => {
     expect(root.dataset.tone).toBe('light')
     expect(root.dataset.seeded).toBeDefined() // seeded themes derive the rest of their colours
     expect(window.localStorage.getItem(KEY)).toBe('charcoal-emerald')
-    setPalette('terracotta')
+    setPalette('buildaxis')
     expect(root.dataset.seeded).toBeUndefined()
   })
 })
@@ -87,7 +87,7 @@ describe('Settings > Appearance', () => {
     expect(screen.getByRole('link', { name: /Appearance/ })).toBeInTheDocument()
     const group = screen.getByRole('radiogroup', { name: 'Colour theme' })
     expect(within(group).getAllByRole('radio')).toHaveLength(PALETTES.length)
-    expect(within(group).getByRole('radio', { name: /^Terracotta/ })).toHaveAttribute(
+    expect(within(group).getByRole('radio', { name: /^BuildAxis/ })).toHaveAttribute(
       'aria-checked',
       'true',
     )
@@ -102,7 +102,7 @@ describe('Settings > Appearance', () => {
     const dark = await screen.findByRole('radio', { name: /Slate & Copper/ })
     fireEvent.click(dark)
     expect(dark).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('radio', { name: /^Terracotta/ })).toHaveAttribute(
+    expect(screen.getByRole('radio', { name: /^BuildAxis/ })).toHaveAttribute(
       'aria-checked',
       'false',
     )
@@ -117,9 +117,9 @@ describe('Settings > Appearance', () => {
     renderAt('/admin/appearance')
     const light = await screen.findByRole('region', { name: 'Light themes' })
     const dark = screen.getByRole('region', { name: 'Dark themes' })
-    expect(within(light).getByRole('radio', { name: /^Terracotta/ })).toBeInTheDocument()
+    expect(within(light).getByRole('radio', { name: /^BuildAxis/ })).toBeInTheDocument()
     expect(within(dark).getByRole('radio', { name: /Slate & Copper/ })).toBeInTheDocument()
-    expect(within(dark).queryByRole('radio', { name: /^Terracotta/ })).toBeNull()
+    expect(within(dark).queryByRole('radio', { name: /^BuildAxis/ })).toBeNull()
   })
 })
 

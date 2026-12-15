@@ -31,7 +31,7 @@ function renderApp(path: string) {
 
 const nav = () => screen.getByRole('navigation', { name: 'Main navigation' })
 
-describe('main navigation in the top bar', () => {
+describe('main navigation in the left sidebar', () => {
   it('shows each item as one link with its icon first and its name beside it', () => {
     signInWith([
       'dashboard:view',
@@ -99,7 +99,7 @@ describe('main navigation in the top bar', () => {
     )
   })
 
-  it('has the project switcher, search, notifications and the account menu on the same bar', () => {
+  it('has the project switcher, search, notifications and the account menu on the top bar', () => {
     signInWith(['dashboard:view'])
     renderApp('/dashboard')
     const bar = screen.getAllByRole('banner')[0]
@@ -112,23 +112,21 @@ describe('main navigation in the top bar', () => {
     expect(account).toHaveTextContent('Administrator')
   })
 
-  it('has no side rail and no button to hide one', () => {
+  it('keeps the navigation in a sidebar, outside the top bar', () => {
     signInWith(['dashboard:view'])
     renderApp('/dashboard')
-    expect(document.querySelector('aside')).toBeNull()
-    expect(screen.queryByRole('button', { name: /sidebar/i })).toBeNull()
+    const side = document.querySelector('aside')
+    expect(side).not.toBeNull()
+    expect(side).toContainElement(nav())
+    expect(screen.getAllByRole('banner')[0]).not.toContainElement(nav())
   })
 
-  it('keeps every page name for screen readers and as a tooltip, but shows only the open one on a laptop', () => {
+  it('shows every page name in full, with the name as a tooltip too', () => {
     signInWith(['dashboard:view', 'sales:view', 'finance:view', 'partners:view'])
     renderApp('/sales/leads')
-    const open = within(nav()).getByRole('link', { name: 'Sales' })
-    expect(open.querySelector('span')?.className ?? '').not.toContain('sr-only')
     const other = within(nav()).getByRole('link', { name: 'Finance & Collections' })
     expect(other).toHaveAttribute('title', 'Finance & Collections')
-    // Visually tucked away between laptop widths, still read out and still in the link's text.
-    expect(other.querySelector('span')?.className).toContain('sr-only')
-    expect(other).toHaveTextContent('Finance')
+    expect(other.querySelector('span')?.className ?? '').not.toContain('sr-only')
   })
 
   it('shows the active module as plain text in the header across CRM, HRMS, and Control center', () => {
