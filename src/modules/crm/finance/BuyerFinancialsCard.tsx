@@ -229,7 +229,7 @@ export default function BuyerFinancialsCard({
         </p>
       ) : (
         <>
-          <div className="grid gap-3 rounded-control border border-line bg-canvas p-3 sm:grid-cols-5">
+          <div className="grid gap-3 rounded-control border border-line bg-canvas p-3 sm:grid-cols-3 xl:grid-cols-5">
             <div>
               <div className="text-caption text-foreground-muted">Agreement value</div>
               <div className="text-subheading font-semibold tabular-nums">

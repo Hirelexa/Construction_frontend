@@ -222,12 +222,8 @@ describe('Finance: invoices and payments', () => {
     )
     renderAt('/finance/invoices')
     const list = await screen.findByLabelText('Invoices')
-    const first = (await within(list).findByText('Asha Rao')).closest('tr')!
-    expect(within(first).getByText('4B')).toBeInTheDocument()
-    expect(within(first).getByText('Foundation')).toBeInTheDocument()
-    const second = within(list).getByText('Vikram Shah').closest('tr')!
-    expect(within(second).getByText('9A')).toBeInTheDocument()
-    expect(within(second).getByText('Ad hoc invoice')).toBeInTheDocument()
+    expect(await within(list).findByText('Flat 4B · Foundation')).toBeInTheDocument()
+    expect(within(list).getByText('Flat 9A · Ad hoc invoice')).toBeInTheDocument()
     const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
     expect(within(invoice).getByText('Flat 4B · Booking 7')).toBeInTheDocument()
   })
@@ -237,8 +233,7 @@ describe('Finance: invoices and payments', () => {
     renderAt('/finance/invoices')
     const list = await screen.findByLabelText('Invoices')
     expect(await within(list).findAllByText('Foundation')).toHaveLength(2)
-    const first = within(list).getByText('Asha Rao').closest('tr')!
-    expect(within(first).getByText('—')).toBeInTheDocument() // the flat
+    expect(within(list).queryByText(/Flat /)).toBeNull()
     const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
     expect(within(invoice).getByText('Booking 7')).toBeInTheDocument()
   })
@@ -321,10 +316,9 @@ describe('Finance: invoices and payments', () => {
     await screen.findByLabelText('Invoice INV/2026-27/0001')
     fireEvent.click(screen.getByRole('button', { name: 'Buyer accounts' }))
     const list = screen.getByLabelText('Buyer accounts')
-    expect(await within(list).findByRole('button', { name: '#7' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(
+      await within(list).findByRole('button', { name: /Asha Rao.*Booking #7 · Flat 4B/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
     expect(await screen.findByText('Invoices for Asha Rao (1)')).toBeInTheDocument()
     expect(screen.queryByLabelText('Invoice INV/2026-27/0001')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'INV/2026-27/0001' }))
@@ -342,7 +336,7 @@ describe('Finance: invoices and payments', () => {
       }),
     )
     renderAt('/finance/invoices?q=Asha')
-    expect(await screen.findByText('Booking #7 · Flat 4B')).toBeInTheDocument()
+    expect(await screen.findByText('Invoices for Asha Rao (1)')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Invoices' }))
     expect(screen.getByText('No invoices match')).toBeInTheDocument()
   })

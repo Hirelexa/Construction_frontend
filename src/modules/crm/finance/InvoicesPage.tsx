@@ -6,7 +6,7 @@ import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { cn } from '@shared/utils/cn'
-import { fmtDayYear, inr, inrShort, pct } from '@shared/utils/format'
+import { fmtDay, inr, inrShort, pct } from '@shared/utils/format'
 import {
   BOOKINGS_SHOWN,
   findBookings,
@@ -56,112 +56,48 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'buyers', label: 'Buyer accounts' },
 ]
 
-type Head = { label: string; right?: boolean }
-
-const INVOICE_HEADS: Head[] = [
-  { label: 'Invoice' },
-  { label: 'Buyer' },
-  { label: 'Flat' },
-  { label: 'Milestone' },
-  { label: 'Due' },
-  { label: 'Total', right: true },
-  { label: 'Received', right: true },
-  { label: 'Balance', right: true },
-  { label: 'Status' },
-]
-const BUYER_HEADS: Head[] = [
-  { label: 'Booking' },
-  { label: 'Buyer' },
-  { label: 'Flat' },
-  { label: 'Agreement value', right: true },
-  { label: 'Status' },
-]
-
-/** The full-width list: about six rows show, the rest scroll under a fixed heading row. */
-function ListTable({
-  label,
-  heads,
-  children,
-}: {
-  label: string
-  heads: readonly Head[]
-  children: ReactNode
-}) {
-  return (
-    <div className="thin-scroll max-h-[320px] overflow-auto border-y border-line">
-      <table aria-label={label} className="w-full min-w-[720px] text-left text-body">
-        <thead className="sticky top-0 z-10 bg-canvas text-label uppercase text-foreground-muted shadow-[inset_0_-1px_0_var(--color-line)]">
-          <tr>
-            {heads.map((h) => (
-              <th
-                key={h.label}
-                className={cn(
-                  'px-4 py-2 font-medium whitespace-nowrap first:pl-5 last:pr-5',
-                  h.right && 'text-right',
-                )}
-              >
-                {h.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  )
-}
-
-/** One row. A click anywhere on it selects it; the button in its first cell does so by keyboard. */
-function ListRow({
-  name,
+/** One entry of the list on the left: who and how much, what for and its state, then the reference. */
+function ListItem({
+  title,
+  amount,
+  about,
+  badge,
   active,
   onSelect,
   children,
 }: {
-  name: string
+  title: string
+  amount: number
+  about: string
+  badge: ReactNode
   active: boolean
   onSelect: () => void
-  children: ReactNode
+  children?: ReactNode
 }) {
   return (
-    <tr
-      onClick={onSelect}
-      className={cn(
-        'cursor-pointer border-b border-line last:border-0',
-        active ? 'bg-pale' : 'hover:bg-hover',
-      )}
-    >
-      <td
+    <li className="border-b border-line last:border-0">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={active}
         className={cn(
-          'py-[10px] pr-4 pl-5 whitespace-nowrap',
-          active && 'shadow-[inset_3px_0_0_var(--color-brand)]',
+          'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-[2px] px-5 py-3 text-left',
+          active ? 'bg-pale shadow-[inset_3px_0_0_var(--color-brand)]' : 'hover:bg-hover',
         )}
       >
-        <button
-          type="button"
-          aria-pressed={active}
-          className={cn('cursor-pointer font-medium', active && 'text-brand')}
-        >
-          {name}
-        </button>
-      </td>
-      {children}
-    </tr>
-  )
-}
-
-function EmptyRow({ span, children }: { span: number; children: ReactNode }) {
-  return (
-    <tr>
-      <td colSpan={span} className="py-10 text-center text-foreground-muted">
+        <span className="text-subheading">{title}</span>
+        <span className="text-right text-subheading tabular-nums">{inr(amount)}</span>
+        <span className="text-caption text-foreground-body">{about}</span>
+        <span className="text-right">{badge}</span>
         {children}
-      </td>
-    </tr>
+      </button>
+    </li>
   )
 }
 
-const CELL = 'px-4 py-[10px]'
-const MONEY = `${CELL} text-right whitespace-nowrap tabular-nums`
+function ListNote({ children }: { children: ReactNode }) {
+  return <li className="px-5 py-10 text-center text-body text-foreground-muted">{children}</li>
+}
 
 /** Wait until the person stops typing before the list is asked for again. */
 function useSettled(value: string, ms = 300): string {
@@ -213,8 +149,14 @@ export default function InvoicesPage() {
   const view = chosenView ?? (onlyBuyers ? 'buyers' : 'invoices')
   const selected = items.find((i) => i.id === selectedId) ?? items[0]
   const booking = bookings.find((b) => b.id === selectedBookingId) ?? bookings[0]
-  const showDetail = () =>
-    detailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+  /** On a phone the details are under the list, so a choice there has to bring them into view. */
+  const showDetail = () => {
+    const el = detailRef.current
+    if (!el) return
+    const { top } = el.getBoundingClientRect()
+    if (top < 0 || top > window.innerHeight * 0.75)
+      el.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
   const openInvoice = (id: string) => {
     setChosenView('invoices')
     setSelectedId(id)
@@ -302,153 +244,162 @@ export default function InvoicesPage() {
         />
       </Card>
 
-      <Card padded={false} className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3">
-          <Segmented options={VIEWS} value={view} onChange={setChosenView} label="List" />
-          {view === 'invoices' && (
-            <div className="flex flex-wrap gap-2">
-              {FILTERS.map((f) => (
-                <Chip key={f.id} active={status === f.id} onClick={() => setStatus(f.id)}>
-                  {f.label}
-                </Chip>
-              ))}
-            </div>
-          )}
-          <label className="relative block w-full sm:ml-auto sm:w-[300px]">
-            <Search size={14} className="absolute top-[12px] left-3 text-foreground-muted" />
-            <input
-              aria-label="Search invoices"
-              placeholder={
-                view === 'buyers'
-                  ? 'Buyer, booking number or flat'
-                  : 'Buyer, invoice number or flat'
-              }
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              className="h-[38px] w-full rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
+      <div className="grid items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
+        <Card
+          padded={false}
+          className="flex max-h-[520px] flex-col overflow-hidden lg:sticky lg:top-[84px] lg:max-h-[max(420px,calc(100vh-100px))] print:hidden"
+        >
+          <div className="flex shrink-0 flex-col gap-3 border-b border-line px-5 py-4">
+            <Segmented
+              options={VIEWS}
+              value={view}
+              onChange={setChosenView}
+              label="List"
+              className="flex [&>button]:flex-1"
             />
-          </label>
-        </div>
-
-        {view === 'buyers' ? (
-          <ListTable label="Buyer accounts" heads={BUYER_HEADS}>
-            {bookings.map((b) => (
-              <ListRow
-                key={b.id}
-                name={`#${b.number}`}
-                active={b.id === booking?.id}
-                onSelect={() => {
-                  setSelectedBookingId(b.id)
-                  showDetail()
-                }}
-              >
-                <td className={cn(CELL, 'font-semibold whitespace-nowrap')}>{b.buyer}</td>
-                <td className={cn(CELL, 'whitespace-nowrap')}>{b.unit}</td>
-                <td className={cn(MONEY, 'font-semibold')}>{inr(b.agreementValue)}</td>
-                <td className={cn(CELL, 'pr-5')}>
-                  <Badge tone="neutral">{b.status}</Badge>
-                </td>
-              </ListRow>
-            ))}
-            {bookings.length === 0 && (
-              <EmptyRow span={BUYER_HEADS.length}>
-                {bookingsRes.loading ? 'Loading buyer accounts…' : 'No buyer accounts match'}
-              </EmptyRow>
+            <label className="relative block">
+              <Search size={14} className="absolute top-[12px] left-3 text-foreground-muted" />
+              <input
+                aria-label="Search invoices"
+                placeholder={
+                  view === 'buyers'
+                    ? 'Buyer, booking number or flat'
+                    : 'Buyer, invoice number or flat'
+                }
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                className="h-[38px] w-full rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
+              />
+            </label>
+            {view === 'invoices' && (
+              <div className="flex flex-wrap gap-2">
+                {FILTERS.map((f) => (
+                  <Chip key={f.id} active={status === f.id} onClick={() => setStatus(f.id)}>
+                    {f.label}
+                  </Chip>
+                ))}
+              </div>
             )}
-          </ListTable>
-        ) : first.error ? (
-          <p role="alert" className="border-y border-line py-10 text-center text-body text-danger">
-            {errorMessage(first.error)}
-          </p>
-        ) : (
-          <ListTable label="Invoices" heads={INVOICE_HEADS}>
-            {items.map((v) => (
-              <ListRow
-                key={v.id}
-                name={v.number}
-                active={v.id === selected?.id}
-                onSelect={() => {
-                  setSelectedId(v.id)
-                  showDetail()
-                }}
-              >
-                <td className={cn(CELL, 'font-semibold whitespace-nowrap')}>{v.buyer}</td>
-                <td className={cn(CELL, 'whitespace-nowrap')}>{v.unit ?? '—'}</td>
-                <td className={CELL}>{v.milestone ?? 'Ad hoc invoice'}</td>
-                <td
-                  className={cn(
-                    CELL,
-                    'whitespace-nowrap',
-                    v.status === 'overdue' && 'font-medium text-danger',
-                  )}
-                >
-                  {fmtDayYear(v.dueOn)}
-                </td>
-                <td className={cn(MONEY, 'font-semibold')}>{inr(v.total)}</td>
-                <td className={cn(MONEY, v.received > 0 && 'text-success')}>{inr(v.received)}</td>
-                <td className={MONEY}>{inr(v.balance)}</td>
-                <td className={cn(CELL, 'pr-5')}>
-                  <Badge tone={STATUS_TONE[v.status]}>{STATUS_LABEL[v.status]}</Badge>
-                </td>
-              </ListRow>
-            ))}
-            {items.length === 0 && (
-              <EmptyRow span={INVOICE_HEADS.length}>
-                {first.loading ? <span role="status">Loading invoices…</span> : 'No invoices match'}
-              </EmptyRow>
-            )}
-          </ListTable>
-        )}
+          </div>
 
-        <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 px-5 py-2 text-caption text-foreground-muted">
           {view === 'buyers' ? (
-            <span>
-              {bookings.length} shown
-              {bookings.length >= BOOKINGS_SHOWN && ' · search to find other buyers'}
-            </span>
+            <ul aria-label="Buyer accounts" className="thin-scroll min-h-0 flex-1 overflow-y-auto">
+              {bookings.map((b) => (
+                <ListItem
+                  key={b.id}
+                  title={b.buyer}
+                  amount={b.agreementValue}
+                  about={`Booking #${b.number} · Flat ${b.unit}`}
+                  badge={<Badge tone="neutral">{b.status}</Badge>}
+                  active={b.id === booking?.id}
+                  onSelect={() => {
+                    setSelectedBookingId(b.id)
+                    showDetail()
+                  }}
+                />
+              ))}
+              {bookings.length === 0 && (
+                <ListNote>
+                  {bookingsRes.loading ? 'Loading buyer accounts…' : 'No buyer accounts match'}
+                </ListNote>
+              )}
+            </ul>
+          ) : first.error ? (
+            <p role="alert" className="px-5 py-10 text-center text-body text-danger">
+              {errorMessage(first.error)}
+            </p>
           ) : (
-            <>
-              <span>{items.length} shown</span>
-              {moreError && (
-                <span role="alert" className="text-danger">
-                  {moreError}
-                </span>
-              )}
-              {next && (
-                <Button
-                  className="h-[30px] px-[10px] text-caption"
-                  disabled={loadingMore}
-                  onClick={() => void showMore()}
+            <ul aria-label="Invoices" className="thin-scroll min-h-0 flex-1 overflow-y-auto">
+              {items.map((v) => (
+                <ListItem
+                  key={v.id}
+                  title={v.buyer}
+                  amount={v.total}
+                  about={[v.unit ? `Flat ${v.unit}` : null, v.milestone ?? 'Ad hoc invoice']
+                    .filter(Boolean)
+                    .join(' · ')}
+                  badge={<Badge tone={STATUS_TONE[v.status]}>{STATUS_LABEL[v.status]}</Badge>}
+                  active={v.id === selected?.id}
+                  onSelect={() => {
+                    setSelectedId(v.id)
+                    showDetail()
+                  }}
                 >
-                  Show more
-                </Button>
+                  <span className="col-span-2 flex flex-wrap justify-between gap-x-3 text-caption text-foreground-muted">
+                    <span>{v.number}</span>
+                    <span className={cn(v.status === 'overdue' && 'text-danger')}>
+                      {v.status === 'overdue' ? 'Was due' : 'Due'} {fmtDay(v.dueOn)}
+                    </span>
+                  </span>
+                  {v.received > 0 && v.balance > 0 && (
+                    <span className="col-span-2 text-caption text-success">
+                      {inr(v.received)} paid · {inr(v.balance)} left
+                    </span>
+                  )}
+                </ListItem>
+              ))}
+              {items.length === 0 && (
+                <ListNote>
+                  {first.loading ? (
+                    <span role="status">Loading invoices…</span>
+                  ) : (
+                    'No invoices match'
+                  )}
+                </ListNote>
               )}
-            </>
+            </ul>
           )}
-        </div>
-      </Card>
 
-      <div ref={detailRef} className="scroll-mt-[96px] scroll-mb-4">
-        {view === 'buyers'
-          ? booking && (
-              <BuyerFinancialsCard
-                key={booking.id}
-                projectId={projectId}
-                booking={booking}
-                rev={rev}
-                onSelectInvoice={openInvoice}
-                onRaiseInvoice={canInvoice ? () => setRaiseOpen(true) : undefined}
-                onRecordPayment={canPay ? () => setPay({ booking }) : undefined}
-              />
-            )
-          : selected && (
-              <InvoiceDetail
-                invoiceId={selected.id}
-                rev={rev}
-                onRecordPayment={() => setPay({ invoice: selected })}
-                onChanged={changed}
-              />
+          <div className="flex min-h-[44px] shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-2 text-caption text-foreground-muted">
+            {view === 'buyers' ? (
+              <span>
+                {bookings.length} shown
+                {bookings.length >= BOOKINGS_SHOWN && ' · search to find other buyers'}
+              </span>
+            ) : (
+              <>
+                <span>{items.length} shown</span>
+                {next && (
+                  <Button
+                    className="h-[30px] px-[10px] text-caption"
+                    disabled={loadingMore}
+                    onClick={() => void showMore()}
+                  >
+                    Show more
+                  </Button>
+                )}
+                {moreError && (
+                  <span role="alert" className="w-full text-danger">
+                    {moreError}
+                  </span>
+                )}
+              </>
             )}
+          </div>
+        </Card>
+
+        <div ref={detailRef} className="min-w-0 scroll-mt-[84px]">
+          {view === 'buyers'
+            ? booking && (
+                <BuyerFinancialsCard
+                  key={booking.id}
+                  projectId={projectId}
+                  booking={booking}
+                  rev={rev}
+                  onSelectInvoice={openInvoice}
+                  onRaiseInvoice={canInvoice ? () => setRaiseOpen(true) : undefined}
+                  onRecordPayment={canPay ? () => setPay({ booking }) : undefined}
+                />
+              )
+            : selected && (
+                <InvoiceDetail
+                  invoiceId={selected.id}
+                  rev={rev}
+                  onRecordPayment={() => setPay({ invoice: selected })}
+                  onChanged={changed}
+                />
+              )}
+        </div>
       </div>
 
       <RecordPaymentDrawer

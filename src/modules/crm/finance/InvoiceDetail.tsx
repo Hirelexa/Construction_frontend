@@ -179,77 +179,75 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
 
   return (
     <div className="invoice-print-page flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 print:hidden">
-        <h2 className="mr-auto text-heading">Invoice details</h2>
-        {canInvoice && live && v.balance > 0 && (
-          <Button disabled={busy} onClick={() => void remind()}>
-            <Send size={13} className="mr-2" /> Send reminder
-          </Button>
-        )}
-        {canInvoice && live && v.received === 0 && (
-          <Button disabled={busy} onClick={() => setVoiding(true)}>
-            <Ban size={13} className="mr-2" /> Void
-          </Button>
-        )}
-        {live && (
-          <Button disabled={busy} onClick={() => void letter()}>
-            <FileText size={13} className="mr-2" /> Demand letter
-          </Button>
-        )}
-        <Button onClick={() => window.print()}>
-          <Download size={13} className="mr-2" /> PDF
-        </Button>
-        {canPay && (
-          <Button variant="primary" disabled={!live || v.balance === 0} onClick={onRecordPayment}>
-            <Plus size={13} className="mr-2" /> Record payment
-          </Button>
-        )}
-      </div>
       {error && (
         <p role="alert" className="text-caption text-danger print:hidden">
           {error}
         </p>
       )}
 
-      <Card className="p-6 sm:p-8" aria-label={`Invoice ${v.number}`}>
-        {/* One band across on a wide screen; on paper and small screens the number sits by the logo. */}
-        <div className="grid items-start gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <div className="lg:pr-4">
-            <InvoiceLogo />
-            <div className="mt-1 text-caption text-foreground-muted">{name}</div>
-          </div>
-          <div className="sm:text-right lg:order-last">
-            <div className="text-eyebrow uppercase text-foreground-muted">Demand invoice</div>
-            <div className="text-[20px] font-semibold">{v.number}</div>
-            <div className="text-caption text-foreground-muted">
-              Raised {fmtDayYear(v.issuedOn)} · due {fmtDayYear(v.dueOn)}
-            </div>
-            <Badge tone={STATUS_TONE[v.status]} className="mt-1">
-              {STATUS_LABEL[v.status]}
-            </Badge>
-          </div>
-          <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">Billed to</div>
-            <div className="text-subheading">{v.buyer}</div>
-            {v.address && <div className="text-caption text-foreground-muted">{v.address}</div>}
-          </div>
-          <div>
-            <div className="text-eyebrow uppercase text-foreground-muted">Agreement value</div>
-            <div className="text-subheading">{inr(v.agreementValue)}</div>
-            <div className="text-caption text-foreground-muted">
-              {v.unit ? `Flat ${v.unit} · ` : ''}Booking {v.bookingNumber}
-            </div>
-          </div>
+      <Card padded={false} aria-label={`Invoice ${v.number}`}>
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-6 py-3 sm:px-8 print:hidden">
+          <h2 className="mr-auto text-heading">Invoice details</h2>
+          {canInvoice && live && v.balance > 0 && (
+            <Button disabled={busy} onClick={() => void remind()}>
+              <Send size={13} className="mr-2" /> Send reminder
+            </Button>
+          )}
+          {canInvoice && live && v.received === 0 && (
+            <Button disabled={busy} onClick={() => setVoiding(true)}>
+              <Ban size={13} className="mr-2" /> Void
+            </Button>
+          )}
+          {live && (
+            <Button disabled={busy} onClick={() => void letter()}>
+              <FileText size={13} className="mr-2" /> Demand letter
+            </Button>
+          )}
+          <Button onClick={() => window.print()}>
+            <Download size={13} className="mr-2" /> PDF
+          </Button>
+          {canPay && (
+            <Button variant="primary" disabled={!live || v.balance === 0} onClick={onRecordPayment}>
+              <Plus size={13} className="mr-2" /> Record payment
+            </Button>
+          )}
         </div>
-        <hr className="mt-5 border-line" />
+        <div className="p-6 sm:p-8">
+          <div className="grid items-start gap-x-8 gap-y-6 sm:grid-cols-2">
+            <div>
+              <InvoiceLogo />
+              <div className="mt-1 text-caption text-foreground-muted">{name}</div>
+            </div>
+            <div className="sm:text-right">
+              <div className="text-eyebrow uppercase text-foreground-muted">Demand invoice</div>
+              <div className="text-[20px] font-semibold">{v.number}</div>
+              <div className="text-caption text-foreground-muted">
+                Raised {fmtDayYear(v.issuedOn)} · due {fmtDayYear(v.dueOn)}
+              </div>
+              <Badge tone={STATUS_TONE[v.status]} className="mt-1">
+                {STATUS_LABEL[v.status]}
+              </Badge>
+            </div>
+            <div>
+              <div className="text-eyebrow uppercase text-foreground-muted">Billed to</div>
+              <div className="text-subheading">{v.buyer}</div>
+              {v.address && <div className="text-caption text-foreground-muted">{v.address}</div>}
+            </div>
+            <div>
+              <div className="text-eyebrow uppercase text-foreground-muted">Agreement value</div>
+              <div className="text-subheading">{inr(v.agreementValue)}</div>
+              <div className="text-caption text-foreground-muted">
+                {v.unit ? `Flat ${v.unit} · ` : ''}Booking {v.bookingNumber}
+              </div>
+            </div>
+          </div>
+          <hr className="mt-5 border-line" />
 
-        {v.status === 'void' && v.voidReason && (
-          <p className="mt-4 text-body text-danger">Voided: {v.voidReason}</p>
-        )}
+          {v.status === 'void' && v.voidReason && (
+            <p className="mt-4 text-body text-danger">Voided: {v.voidReason}</p>
+          )}
 
-        {/* What is owed on the left, what has been paid on the right. */}
-        <div className="mt-5 grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div>
+          <div className="mt-5">
             <table className="w-full text-left text-body">
               <thead>
                 <tr className="text-label uppercase text-foreground-muted">
@@ -296,7 +294,7 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
               </div>
             </div>
           </div>
-          <div className="border-line lg:border-l lg:pl-10">
+          <div className="mt-6 border-t border-line pt-5">
             <h3 className="text-subheading">Payments against this invoice</h3>
             <ol className="mt-3 flex flex-col gap-4">
               <li className="grid grid-cols-[52px_14px_1fr] items-start gap-3 text-body">
