@@ -43,6 +43,27 @@ const routes = (over: Routes = {}): Routes => ({
   '/auth/me': { body: { id: ME, name: 'Praveena K' } },
   '/admin/users?limit=100': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
   [`${P}/leads?limit=100`]: { body: { items: LEADS, next_cursor: null } },
+  [`${P}/leads?limit=20`]: { body: { items: LEADS.slice(0, 20), next_cursor: 'page2' } },
+  [`${P}/leads?limit=20&cursor=page2`]: { body: { items: LEADS.slice(20), next_cursor: null } },
+  [`${P}/leads/stats?group_by=status`]: { body: { total: 25 } },
+  [`${P}/leads?status=Not+Contacted&limit=20`]: { body: { items: LEADS.slice(0, 10), next_cursor: null } },
+  [`${P}/leads/stats?status=Not+Contacted&group_by=status`]: { body: { total: 10 } },
+  [`${P}/leads?owner_id=${ME}&limit=20`]: { body: { items: LEADS.slice(0, 3), next_cursor: null } },
+  [`${P}/leads/stats?owner_id=${ME}&group_by=status`]: { body: { total: 3 } },
+  [`${P}/leads?qualification=Qualified&limit=20`]: { body: { items: LEADS.filter((_, i) => i % 5 === 0), next_cursor: null } },
+  [`${P}/leads/stats?qualification=Qualified&group_by=status`]: { body: { total: 5 } },
+  [`${P}/leads?follow_up_due=true&limit=20`]: { body: { items: LEADS.slice(0, 2), next_cursor: null } },
+  [`${P}/leads/stats?follow_up_due=true&group_by=status`]: { body: { total: 2 } },
+  [`${P}/leads?q=hoard&limit=20`]: { body: { items: [LEADS[24]], next_cursor: null } },
+  [`${P}/leads/stats?q=hoard&group_by=status`]: { body: { total: 1 } },
+  [`${P}/leads?q=person25%40&limit=20`]: { body: { items: [LEADS[24]], next_cursor: null } },
+  [`${P}/leads/stats?q=person25%40&group_by=status`]: { body: { total: 1 } },
+  [`${P}/leads?q=98765+00124&limit=20`]: { body: { items: [LEADS[24]], next_cursor: null } },
+  [`${P}/leads/stats?q=98765+00124&group_by=status`]: { body: { total: 1 } },
+  [`${P}/leads?q=%2B91-98765-00124&limit=20`]: { body: { items: [LEADS[24]], next_cursor: null } },
+  [`${P}/leads/stats?q=%2B91-98765-00124&group_by=status`]: { body: { total: 1 } },
+  [`${P}/leads?q=LD-000025&limit=20`]: { body: { items: [LEADS[24]], next_cursor: null } },
+  [`${P}/leads/stats?q=LD-000025&group_by=status`]: { body: { total: 1 } },
   [`${P}/opportunities?view=board`]: { body: { columns: [] } },
   [`${P}/opportunities?limit=100`]: { body: { items: [], next_cursor: null } },
   [`${P}/bookings?limit=100`]: { body: { items: [], next_cursor: null } },
@@ -85,7 +106,7 @@ describe('Pre-Sales queues', () => {
     expect(await screen.findByText('Showing 1 to 20 of 25 results')).toBeInTheDocument()
     expect(screen.queryByText('LD-000021')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
-    expect(screen.getByText('Showing 21 to 25 of 25 results')).toBeInTheDocument()
+    expect(await screen.findByText('Showing 21 to 25 of 25 results')).toBeInTheDocument()
     expect(screen.getByText('LD-000021')).toBeInTheDocument()
     page.unmount()
 
@@ -108,7 +129,7 @@ describe('Pre-Sales queues', () => {
     renderAt('/crm/presales')
     await screen.findByText('Showing 1 to 20 of 25 results')
     fireEvent.click(screen.getByRole('button', { name: tab }))
-    expect(screen.getByText(`Showing 1 to ${total} of ${total} results`)).toBeInTheDocument()
+    expect(await screen.findByText(`Showing 1 to ${total} of ${total} results`)).toBeInTheDocument()
   })
 
   it.each(['hoard', 'person25@', '98765 00124', '+91-98765-00124', 'LD-000025'])(
@@ -120,7 +141,7 @@ describe('Pre-Sales queues', () => {
       fireEvent.change(screen.getByPlaceholderText('Search name, phone, or lead #'), {
         target: { value: term },
       })
-      expect(screen.getByText('Showing 1 to 1 of 1 results')).toBeInTheDocument()
+      expect(await screen.findByText('Showing 1 to 1 of 1 results')).toBeInTheDocument()
       expect(screen.getByText(/^Person25/)).toBeInTheDocument()
     },
   )
@@ -129,7 +150,7 @@ describe('Pre-Sales queues', () => {
     const { calls } = mockApi(routes())
     renderAt('/crm/presales')
     await screen.findByText('Showing 1 to 20 of 25 results')
-    const loads = () => calls.filter((c) => c.url.endsWith(`${P}/leads?limit=100`)).length
+    const loads = () => calls.filter((c) => c.url.endsWith(`${P}/leads?limit=20`)).length
     const before = loads()
     fireEvent.click(screen.getByRole('button', { name: 'Site Visit Scheduling' }))
     fireEvent.click(screen.getByRole('button', { name: 'All Leads' }))
@@ -139,7 +160,7 @@ describe('Pre-Sales queues', () => {
   it('says the leads could not be loaded, rather than that there are none', async () => {
     mockApi(
       routes({
-        [`${P}/leads?limit=100`]: {
+        [`${P}/leads?limit=20`]: {
           status: 500,
           body: { error: { code: 'internal', message: 'Something broke.' } },
         },

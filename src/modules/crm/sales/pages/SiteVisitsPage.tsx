@@ -53,17 +53,24 @@ function statusTone(status: SiteVisitStatus) {
 export function ScheduleVisitDrawer({
   onClose,
   initialLeadId,
+  initialLeadLabel,
 }: {
   onClose: () => void
   initialLeadId?: string
+  initialLeadLabel?: string
 }) {
   const db = useDb()
   const toast = useToast()
-  const leads = useMemo(
-    () =>
-      db.leads.map((l) => ({ id: l.id, label: `${leadFullName(l)} (${l.mobile || l.leadId})` })),
-    [db.leads],
-  )
+  const leads = useMemo(() => {
+    const base = db.leads.map((l) => ({
+      id: l.id,
+      label: `${leadFullName(l)} (${l.mobile || l.leadId})`,
+    }))
+    if (initialLeadId && !base.some((l) => l.id === initialLeadId)) {
+      base.unshift({ id: initialLeadId, label: initialLeadLabel || initialLeadId })
+    }
+    return base
+  }, [db.leads, initialLeadId, initialLeadLabel])
   const [leadLabel, setLeadLabel] = useState(
     () => (initialLeadId ? leads.find((l) => l.id === initialLeadId)?.label : undefined) ?? leads[0]?.label ?? '',
   )

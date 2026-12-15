@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, PhoneCall, Plus } from 'lucide-react'
 import {
@@ -14,17 +14,15 @@ import {
   Segmented,
   ToastProvider,
 } from '@shared/components'
+import { authedFetch } from '@shared/auth/authedFetch'
 import { useCan } from '@shared/auth/useCan'
 import { useAsync } from '@shared/api/useAsync'
 import { fmtDay } from '@shared/utils/format'
 import { AddLeadDrawer, BulkImportDrawer } from '../sales/components/LeadFormDrawers'
-import { CURRENT_USER_ID } from '../sales/constants'
 import { fmtDateTime } from '../sales/format'
 import { loadProjectSiteVisits } from '../sales/leadsApi'
-import { liveProjectId, reloadLive, useLiveLeads } from '../sales/liveLeads'
+import { useLiveProject } from '../sales/liveLeads'
 import SiteVisitsPage, { ScheduleVisitDrawer } from '../sales/pages/SiteVisitsPage'
-import { followUpDue, listLeadRows, type LeadRow } from '../sales/services/leadService'
-import { useDb } from '../sales/store'
 import type { SiteVisit } from '../sales/types'
 
 type PreSalesLeadRow = {
@@ -47,51 +45,6 @@ type PreSalesLeadRow = {
 
 type PreSalesTab = 'all' | 'new' | 'mine' | 'qualified' | 'followup' | 'visits'
 
-/**
- * Which leads each queue holds. The queues are cut from the leads the Leads page lists, so a count
- * here is always the count there.
- */
-const IN_QUEUE: Record<Exclude<PreSalesTab, 'visits'>, (l: LeadRow) => boolean> = {
-  all: () => true,
-  new: (l) => l.status === 'Not Contacted',
-  mine: (l) => l.leadOwnerId === CURRENT_USER_ID,
-  qualified: (l) => l.qualificationStatus === 'Qualified',
-  followup: followUpDue,
-}
-
-const toRow = (l: LeadRow): PreSalesLeadRow => ({
-  id: l.id,
-  email: l.email,
-  lead_number: l.leadId,
-  first_name: l.firstName,
-  last_name: l.lastName,
-  phone: l.mobile ? `${l.countryCode}${l.mobile}` : null,
-  source_name: l.source || null,
-  sub_source_name: l.subSource || null,
-  partner_id: l.partnerId,
-  partner_name: l.partnerName,
-  owner_name: l.ownerName || null,
-  status: l.status,
-  rating: l.rating,
-  site_visit_count: l.siteVisitCompletedCount,
-  next_follow_up_at: l.nextFollowUpAt ?? null,
-})
-
-/** The columns the search looks in: the ones it highlights, and the email. */
-const matches = (r: PreSalesLeadRow, term: string): boolean =>
-  // A phone number is found however it is spaced: "98765 00100" and "+91-98765-00100" alike.
-  (/^[\d\s()+-]{3,}$/.test(term) &&
-    (r.phone ?? '').replace(/\D/g, '').includes(term.replace(/\D/g, ''))) ||
-  [
-    r.email,
-    `${r.first_name} ${r.last_name}`,
-    r.phone,
-    r.lead_number,
-    r.source_name,
-    r.sub_source_name || r.partner_name,
-    r.owner_name,
-  ].some((text) => text?.toLowerCase().includes(term))
-
 function HighlightMatch({ text, query }: { text: string; query: string }) {
   const q = query.trim()
   if (!q) return <>{text}</>
@@ -109,9 +62,7 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
 }
 
 export default function PreSalesModule() {
-  const liveState = useLiveLeads()
-  const projectId = liveProjectId()
-  const db = useDb()
+  const { state: liveState, projectId, meId } = useLiveProject()
   const canPresalesEdit = useCan('presales:edit')
   const canSalesEdit = useCan('sales:edit')
   const canEdit = canPresalesEdit || canSalesEdit
@@ -119,19 +70,64 @@ export default function PreSalesModule() {
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const [rowsPerPage, setRowsPerPage] = useState(20)
+  const [cursors, setCursors] = useState<Record<number, string | undefined>>({})
   const [rev, setRev] = useState(0)
   const [add, setAdd] = useState<'one' | 'bulk' | null>(null)
-  const [scheduleLeadId, setScheduleLeadId] = useState<string | null>(null)
+  const [scheduleLead, setScheduleLead] = useState<{ id: string; label: string } | null>(null)
 
-  const queue = useMemo(() => {
-    if (tab === 'visits') return []
-    const term = q.trim().toLowerCase()
-    const inQueue = listLeadRows(db).filter(IN_QUEUE[tab]).map(toRow)
-    return term ? inQueue.filter((r) => matches(r, term)) : inQueue
-  }, [db, tab, q])
-  // A lead that leaves the queue can take the last page with it.
-  const shownPage = Math.min(page, Math.max(1, Math.ceil(queue.length / rowsPerPage)))
-  const rows = queue.slice((shownPage - 1) * rowsPerPage, shownPage * rowsPerPage)
+  const filterKey = `${projectId ?? 'none'}:${tab}:${q.trim()}:${rowsPerPage}:${rev}`
+  useEffect(() => {
+    setCursors({})
+  }, [filterKey])
+
+  const buildFilterParams = () => {
+    const params = new URLSearchParams()
+    if (tab === 'new') params.set('status', 'Not Contacted')
+    if (tab === 'mine' && meId) params.set('owner_id', meId)
+    if (tab === 'qualified') params.set('qualification', 'Qualified')
+    if (tab === 'followup') params.set('follow_up_due', 'true')
+    if (q.trim()) params.set('q', q.trim())
+    return params
+  }
+
+  const cursor = page > 1 ? cursors[page] : undefined
+  const leadsPage = useAsync<{ items: PreSalesLeadRow[]; next_cursor: string | null; total: number }>(
+    `presales:${filterKey}:${page}:${cursor ?? ''}`,
+    async () => {
+      if (liveState !== 'live' || !projectId || tab === 'visits') {
+        return { items: [], next_cursor: null, total: 0 }
+      }
+      const listParams = buildFilterParams()
+      listParams.set('limit', String(rowsPerPage))
+      if (cursor) listParams.set('cursor', cursor)
+      const statsParams = buildFilterParams()
+      statsParams.set('group_by', 'status')
+      const [pageData, statsData] = await Promise.all([
+        authedFetch<{ items: PreSalesLeadRow[]; next_cursor: string | null }>(
+          `/projects/${projectId}/leads?${listParams.toString()}`,
+        ),
+        authedFetch<{ total: number }>(
+          `/projects/${projectId}/leads/stats?${statsParams.toString()}`,
+        ).catch(() => ({ total: 0 })),
+      ])
+      if (pageData.next_cursor) {
+        setCursors((prev) =>
+          prev[page + 1] === pageData.next_cursor
+            ? prev
+            : { ...prev, [page + 1]: pageData.next_cursor! },
+        )
+      }
+      return {
+        items: pageData.items,
+        next_cursor: pageData.next_cursor,
+        total: statsData.total || pageData.items.length,
+      }
+    },
+  )
+
+  const rows = leadsPage.data?.items ?? []
+  const totalLeads = leadsPage.data?.total ?? 0
+  const shownPage = page
 
   const visits = useAsync<SiteVisit[]>(
     `presales-visits:${projectId ?? 'none'}:${rev}`,
@@ -189,7 +185,6 @@ export default function PreSalesModule() {
               // A visit's outcome changes its lead's rating and visits, so they are read again.
               if (tab === 'visits' && v !== 'visits') {
                 setRev((r) => r + 1)
-                reloadLive().catch(console.error)
               }
               setTab(v)
               setPage(1)
@@ -219,9 +214,9 @@ export default function PreSalesModule() {
 
         {tab === 'visits' ? (
           <SiteVisitsPage />
-        ) : liveState === 'loading' ? (
+        ) : liveState === 'loading' || (liveState === 'live' && leadsPage.loading) ? (
           <Card className="p-6 text-body text-foreground-muted">Loading pre-sales queue…</Card>
-        ) : liveState === 'error' ? (
+        ) : liveState === 'error' || leadsPage.error ? (
           <Card>
             <EmptyState
               icon={<PhoneCall size={28} />}
@@ -408,7 +403,12 @@ export default function PreSalesModule() {
                           <Button
                             size="sm"
                             variant="primary"
-                            onClick={() => setScheduleLeadId(lead.id)}
+                            onClick={() =>
+                              setScheduleLead({
+                                id: lead.id,
+                                label: `${[lead.first_name, lead.last_name].filter(Boolean).join(' ') || lead.lead_number} (${lead.phone || lead.lead_number})`,
+                              })
+                            }
                           >
                             {visit ? '+ New visit' : 'Schedule site visit'}
                           </Button>
@@ -424,7 +424,7 @@ export default function PreSalesModule() {
           <Pagination
             page={shownPage}
             rows={rowsPerPage}
-            total={queue.length}
+            total={totalLeads}
             rowOptions={[20, 50, 100]}
             onPage={setPage}
             onRows={(r) => {
@@ -449,14 +449,13 @@ export default function PreSalesModule() {
           }}
           lists={[]}
         />
-        {scheduleLeadId && (
+        {scheduleLead && (
           <ScheduleVisitDrawer
-            initialLeadId={scheduleLeadId}
+            initialLeadId={scheduleLead.id}
+            initialLeadLabel={scheduleLead.label}
             onClose={() => {
-              setScheduleLeadId(null)
+              setScheduleLead(null)
               setRev((r) => r + 1)
-              // A visit can change its lead's status and rating. If this fails the old ones stay.
-              reloadLive().catch(console.error)
             }}
           />
         )}
