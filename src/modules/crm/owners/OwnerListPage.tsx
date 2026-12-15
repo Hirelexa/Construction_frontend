@@ -20,7 +20,7 @@ import { ExportMenu, LoadError, Loading, OptionSelect } from './controls'
 import { useDebounced, useKeyset, useLoad, useTowers } from './hooks'
 import { BOOKING_STATUS_LABEL, BOOKING_STATUS_TONE, bookingRef } from './labels'
 
-const PAGE_SIZE = 50
+const PAGE_SIZE = 20
 
 type TabId = 'all' | 'booked' | 'cancelled' | 'aos' | 'deed'
 type PayFilter = 'all' | 'paid' | 'partial' | 'unpaid'

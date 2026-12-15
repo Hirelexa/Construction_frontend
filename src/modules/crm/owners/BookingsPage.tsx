@@ -36,7 +36,7 @@ import { useDebounced, useKeyset, useLoad, useTowers, type Tower } from './hooks
 import { BOOKING_STATUS_LABEL, KYC_LABEL, KYC_STATUSES, LOAN_LABEL, LOAN_STATUSES } from './labels'
 import { towerLabel } from '@shared/utils/format'
 
-const PAGE_SIZE = 50
+const PAGE_SIZE = 20
 const ALL = ''
 
 const STATUS_OPTIONS: Option[] = [

@@ -75,15 +75,15 @@ beforeEach(() => {
 describe('CommHubModule (S27 + T4)', () => {
   it('logs manual calls, sends quick WhatsApp messages, and drains the outbox', async () => {
     const { calls } = mockApi({
-      [`${P}/leads?limit=100`]: { body: { items: [leadRow], next_cursor: null } },
-      [`${P}/commhub/calls?limit=50`]: { body: { items: [], total: 0, limit: 50, offset: 0 } },
-      [`${P}/commhub/history?limit=50`]: { body: { items: [], total: 0, limit: 50, offset: 0 } },
-      [`${P}/commhub/history?channel=ai_call&limit=50`]: {
-        body: { items: [], total: 0, limit: 50, offset: 0 },
+      [`${P}/leads?limit=20`]: { body: { items: [leadRow], next_cursor: null } },
+      [`${P}/commhub/calls?limit=20`]: { body: { items: [], total: 0, limit: 20, offset: 0 } },
+      [`${P}/commhub/history?limit=20`]: { body: { items: [], total: 0, limit: 20, offset: 0 } },
+      [`${P}/commhub/history?channel=ai_call&limit=20`]: {
+        body: { items: [], total: 0, limit: 20, offset: 0 },
       },
       [`${P}/commhub/triggers`]: { body: triggerCatalog },
-      [`${P}/outbox-events?limit=50`]: {
-        body: { items: [outboxRow], total: 1, limit: 50, offset: 0 },
+      [`${P}/outbox-events?limit=20`]: {
+        body: { items: [outboxRow], total: 1, limit: 20, offset: 0 },
       },
       [`${P}/commhub/calls`]: {
         status: 201,

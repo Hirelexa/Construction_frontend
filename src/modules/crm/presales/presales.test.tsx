@@ -67,7 +67,7 @@ const routes = (over: Routes = {}): Routes => ({
   [`${P}/opportunities?view=board`]: { body: { columns: [] } },
   [`${P}/opportunities?limit=100`]: { body: { items: [], next_cursor: null } },
   [`${P}/bookings?limit=100`]: { body: { items: [], next_cursor: null } },
-  [`${P}/site-visits?limit=100`]: { body: { items: [], next_cursor: null } },
+  [`${P}/site-visits?limit=20`]: { body: { items: [], next_cursor: null } },
   ...over,
 })
 

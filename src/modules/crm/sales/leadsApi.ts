@@ -766,9 +766,12 @@ export async function loadSiteVisits(projectId: string, leadId: string): Promise
 }
 
 /** All scheduled/completed site visits in the project. */
-export async function loadProjectSiteVisits(projectId: string): Promise<SiteVisit[]> {
+export async function loadProjectSiteVisits(
+  projectId: string,
+  limit = 20,
+): Promise<SiteVisit[]> {
   const page = await authedFetch<{ items: ApiVisit[] }>(
-    `/projects/${projectId}/site-visits?limit=100`,
+    `/projects/${projectId}/site-visits?limit=${limit}`,
   )
   const now = Date.now()
   return page.items.map((v) => mapVisit(v, now))
