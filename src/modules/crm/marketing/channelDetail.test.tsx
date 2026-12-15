@@ -611,7 +611,7 @@ describe('Channel page', () => {
     expect(screen.getByText('+3 vs last quarter')).toBeInTheDocument()
   })
 
-  it('leaves the channel partners source out of physical marketing: partners have their own tab', async () => {
+  it('shows channel partners in their own section, separate from physical marketing', async () => {
     const { from, to } = rangeDates('month')
     mockApi({
       ...routes(),
@@ -630,7 +630,8 @@ describe('Channel page', () => {
     const physical = await screen.findByRole('region', { name: 'Physical marketing' })
     expect(within(physical).getByText('Hoardings')).toBeInTheDocument()
     expect(within(physical).queryByText('Channel partners')).not.toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Channel partners' })).not.toBeInTheDocument()
+    const partners = screen.getByRole('region', { name: 'Channel partners' })
+    expect(within(partners).getByRole('link', { name: 'Channel partners' })).toBeInTheDocument()
     expect(
       within(screen.getByRole('region', { name: 'Digital marketing' })).getByText('Google Ads'),
     ).toBeInTheDocument()
@@ -687,11 +688,14 @@ describe('Channel page', () => {
     expect(await screen.findByText('Source not found')).toBeInTheDocument()
   })
 
-  it('does not offer operational Add spend on the channel page (Finance owns spend entry)', async () => {
+  it('offers Add spend on the channel page for roles with spend permission', async () => {
     mockApi(routes())
     renderAt('/marketing/channels/g1')
     await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
-    expect(screen.queryByRole('button', { name: /Add spend/ })).not.toBeInTheDocument()
+    const btn = screen.getByRole('button', { name: /Add spend/ })
+    expect(btn).toBeInTheDocument()
+    fireEvent.click(btn)
+    expect(await screen.findByRole('dialog', { name: 'Add spend' })).toBeInTheDocument()
   })
 
   it("opens this channel's own assets, read-only without the asset permission", async () => {
@@ -824,7 +828,7 @@ describe('Channel page', () => {
     expect(calls.filter((c) => c.url.endsWith(`${M}/assets/asset-1`))).toHaveLength(1)
   })
 
-  it('does not offer Add spend even for roles without spend permission', async () => {
+  it('hides Add spend for roles without spend permission', async () => {
     startSession(
       {
         id: 'u1',
