@@ -6,13 +6,9 @@
  */
 @theme {
   /* ---------- Font family ---------- */
-  /* One family for the whole app: Plus Jakarta Sans (headings use its heavier weights). */
-  --font-sans:
-    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', 'Segoe UI', ui-sans-serif,
-    system-ui, sans-serif;
-  --font-heading:
-    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', 'Segoe UI', ui-sans-serif,
-    system-ui, sans-serif;
+  /* One family for the whole app: Roboto (headings use its heavier weights). */
+  --font-sans: 'Roboto Variable', 'Roboto', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Roboto Variable', 'Roboto', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
 
   /* ---------- Colours ---------- */
   /* Deep teal on a cool off-white canvas, near-black green ink, warm peach accent in the
@@ -80,64 +76,64 @@
   --spacing-page-y: 28px;
 
   /* ---------- Typography: size / line-height / weight / tracking ---------- */
-  --text-title: 26px;
-  --text-title--line-height: 30px;
+  --text-title: 24px;
+  --text-title--line-height: 28px;
   --text-title--font-weight: 700;
   --text-title--letter-spacing: -0.02em;
 
   /* page headline in the header band */
-  --text-display: 26px;
-  --text-display--line-height: 31px;
+  --text-display: 24px;
+  --text-display--line-height: 29px;
   --text-display--font-weight: 700;
   --text-display--letter-spacing: -0.02em;
 
-  --text-stat: 24px;
-  --text-stat--line-height: 28px;
+  --text-stat: 22px;
+  --text-stat--line-height: 26px;
   --text-stat--font-weight: 700;
   --text-stat--letter-spacing: -0.01em;
 
   /* secondary figures (funnel counts, ring values) */
-  --text-figure: 18px;
-  --text-figure--line-height: 22px;
+  --text-figure: 16px;
+  --text-figure--line-height: 20px;
   --text-figure--font-weight: 700;
 
-  --text-brand-name: 20px;
-  --text-brand-name--line-height: 24px;
+  --text-brand-name: 18px;
+  --text-brand-name--line-height: 22px;
   --text-brand-name--font-weight: 700;
 
-  --text-heading: 17px; /* section headings + card titles, all pages */
-  --text-heading--line-height: 21px;
+  --text-heading: 15px; /* section headings + card titles, all pages */
+  --text-heading--line-height: 19px;
   --text-heading--font-weight: 700;
 
-  --text-card-title: 16px;
-  --text-card-title--line-height: 20px;
+  --text-card-title: 14px;
+  --text-card-title--line-height: 18px;
   --text-card-title--font-weight: 700;
 
-  --text-subheading: 14px; /* tool card titles, panel titles */
-  --text-subheading--line-height: 20px;
+  --text-subheading: 13px; /* tool card titles, panel titles */
+  --text-subheading--line-height: 18px;
   --text-subheading--font-weight: 600;
 
-  --text-nav: 13.5px;
+  --text-nav: 13px;
   --text-nav--line-height: 18px;
   --text-nav--font-weight: 400;
 
-  --text-body: 14px;
-  --text-body--line-height: 22px;
+  --text-body: 13px;
+  --text-body--line-height: 20px;
 
-  --text-input: 14px;
-  --text-input--line-height: 20px;
+  --text-input: 13px;
+  --text-input--line-height: 18px;
 
-  --text-desc: 13px;
-  --text-desc--line-height: 20px;
+  --text-desc: 12px;
+  --text-desc--line-height: 18px;
 
-  --text-caption: 12px;
-  --text-caption--line-height: 19px;
+  --text-caption: 11.5px;
+  --text-caption--line-height: 17px;
 
-  --text-label: 11.5px;
-  --text-label--line-height: 16px;
+  --text-label: 11px;
+  --text-label--line-height: 15px;
 
-  --text-tag: 11px;
-  --text-tag--line-height: 14px;
+  --text-tag: 10.5px;
+  --text-tag--line-height: 13px;
   --text-tag--font-weight: 600;
 
   --text-eyebrow: 10px;
@@ -145,7 +141,7 @@
   --text-eyebrow--font-weight: 500;
   --text-eyebrow--letter-spacing: 0.09em;
 
-  --text-button: 13px;
+  --text-button: 12.5px;
   --text-button--line-height: 1;
   --text-button--font-weight: 500;
 

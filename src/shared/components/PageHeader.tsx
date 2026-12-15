@@ -48,7 +48,7 @@ export default function PageHeader({
           className={
             hideTitle
               ? 'sr-only'
-              : 'mt-1 text-[22px] leading-[27px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display'
+              : 'mt-1 text-[20px] leading-[25px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display'
           }
         >
           {title}
@@ -82,7 +82,7 @@ export default function PageHeader({
                   {k.label}
                 </dt>
                 <dd
-                  className="mt-[2px] flex items-baseline text-[22px] leading-[26px] font-bold tracking-[-0.02em] tabular-nums"
+                  className="mt-[2px] flex items-baseline text-[20px] leading-[24px] font-bold tracking-[-0.02em] tabular-nums"
                   style={{
                     color: `color-mix(in srgb, ${tone} 82%, var(--color-foreground-ink))`,
                     fontFamily: 'var(--font-heading)',
