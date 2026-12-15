@@ -688,11 +688,14 @@ describe('Channel page', () => {
     expect(await screen.findByText('Source not found')).toBeInTheDocument()
   })
 
-  it('does not offer operational Add spend on the channel page (Finance owns spend entry)', async () => {
+  it('offers Add spend on the channel page for roles with spend permission', async () => {
     mockApi(routes())
     renderAt('/marketing/channels/g1')
     await screen.findByRole('heading', { level: 1, name: 'Google Ads' })
-    expect(screen.queryByRole('button', { name: /Add spend/ })).not.toBeInTheDocument()
+    const btn = screen.getByRole('button', { name: /Add spend/ })
+    expect(btn).toBeInTheDocument()
+    fireEvent.click(btn)
+    expect(await screen.findByRole('dialog', { name: 'Add spend' })).toBeInTheDocument()
   })
 
   it("opens this channel's own assets, read-only without the asset permission", async () => {
@@ -825,7 +828,7 @@ describe('Channel page', () => {
     expect(calls.filter((c) => c.url.endsWith(`${M}/assets/asset-1`))).toHaveLength(1)
   })
 
-  it('does not offer Add spend even for roles without spend permission', async () => {
+  it('hides Add spend for roles without spend permission', async () => {
     startSession(
       {
         id: 'u1',

@@ -346,15 +346,22 @@ function ChannelView({
                 </div>
               )}
             </div>
-            <Button
-              className="h-[30px] px-[10px] text-caption"
-              aria-label="Export spend"
-              onClick={() =>
-                void exportSpend(projectId, filter).catch((e: unknown) => toast(errorMessage(e)))
-              }
-            >
-              <Download size={12} />
-            </Button>
+            <div className="flex items-center gap-2">
+              {canSpend && (
+                <Button size="sm" variant="primary" onClick={() => setAddSpend(true)}>
+                  <Plus size={12} className="mr-1" /> Add spend
+                </Button>
+              )}
+              <Button
+                className="h-[30px] px-[10px] text-caption"
+                aria-label="Export spend"
+                onClick={() =>
+                  void exportSpend(projectId, filter).catch((e: unknown) => toast(errorMessage(e)))
+                }
+              >
+                <Download size={12} />
+              </Button>
+            </div>
           </div>
           {first.error ? (
             <p role="alert" className="mt-3 text-body text-danger">
