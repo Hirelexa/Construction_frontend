@@ -96,7 +96,7 @@ export default function BookingRequestsPage() {
                     </td>
                     <td className="px-4 py-3 font-medium text-foreground-ink">{name}</td>
                     <td className="px-4 py-3">
-                      <Badge tone={o.status === 'Won' ? 'success' : 'neutral'}>{o.stage}</Badge>
+                      <Badge tone={o.status === 'Booked' ? 'success' : 'neutral'}>{o.stage}</Badge>
                     </td>
                     <td className="px-4 py-3 text-caption">{o.configuration || '—'}</td>
                     <td className="px-4 py-3 text-caption">{o.preferredBudget || '—'}</td>

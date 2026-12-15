@@ -11,7 +11,6 @@ import {
   sanitizeCountryCodeInput,
   sanitizePhoneInput,
 } from '@shared/utils/validators'
-import { statusLabel, statusValue } from '@shared/utils/leadStatus'
 import { MAX_CITY } from '@shared/utils/leadPreferences'
 import { CURRENT_USER_ID, LEAD_STATUSES, QUALIFICATIONS } from '../constants'
 import { updateLead } from '../services/leadService'
@@ -165,9 +164,9 @@ function EditLeadForm({ leadId, onClose }: { leadId: string; onClose: () => void
         </FormField>
         <FormField label="Status">
           <Select
-            options={LEAD_STATUSES.map(statusLabel)}
-            value={statusLabel(f.status)}
-            onChange={(e) => set('status', statusValue(e.target.value))}
+            options={LEAD_STATUSES}
+            value={f.status}
+            onChange={(e) => set('status', e.target.value)}
           />
         </FormField>
         <FormField label="Qualification status">

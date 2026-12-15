@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import type { LeadList } from '@shared/api/audiences'
+import { campaignFits, listCampaignChoices } from '@shared/api/campaigns'
+import { sameName } from '@shared/api/leadSources'
+import { useAsync } from '@shared/api/useAsync'
 import {
   Button,
   Checkbox,
@@ -33,8 +36,10 @@ import {
   timelineOf,
   type PropertyType,
 } from '@shared/utils/leadPreferences'
+import { GROUPS } from '../../marketing/groups'
 import { CURRENT_USER_ID } from '../constants'
-import { isLive, pushCreate, pushImport } from '../liveLeads'
+import { columnOf, type ImportIssue } from '../leadsApi'
+import { isLive, liveProjectId, pushCreate, pushImport } from '../liveLeads'
 import { useSourceOptions } from '../useSourceOptions'
 import { isPartnerSource } from '../partnerSource'
 import PartnerSelect, { type PickedPartner } from './PartnerSelect'
@@ -45,7 +50,13 @@ import { useDb } from '../store'
 export const LEADS_TEMPLATE =
   'firstName,lastName,mobile,email,channel,campaign,notes,budget,bhk,timeline,city,nri\nAsha,Rao,9876543210,asha@example.com,Hoardings,Diwali hoarding,Called about 3BHK,1.4 Cr,2/3 BHK,3 months,Pune,no\n'
 
-/** TODO(design): not in reference — minimal add-lead form. */
+/** What a lead's source can be: the groups of Marketing, without the one for "not recorded". */
+const TYPES = GROUPS.filter((g) => g.kind !== 'unknown')
+
+/**
+ * Where the lead came from is asked from broad to specific: type, source, sub-source, campaign. Each
+ * list offers only what exists under the choice before it; nothing can be typed in or is created.
+ */
 export function AddLeadDrawer({
   open,
   onClose,
@@ -88,6 +99,7 @@ function AddLeadForm({
     countryCode: '+91',
     mobile: '',
     email: '',
+    type: '',
     source: defaultSource ?? '',
     subSource: defaultSubSource ?? '',
     campaign: '',
@@ -106,23 +118,48 @@ function AddLeadForm({
   const [partner, setPartner] = useState<PickedPartner>(defaultPartner ?? null)
   const set = (k: keyof typeof f, v: string) => {
     setSubmitError(null)
-    setF({ ...f, [k]: v, ...(k === 'source' ? { subSource: '' } : {}) })
-    if (k === 'source' && !isPartnerSource(v)) setPartner(null)
+    // A choice that depends on this one no longer fits, so it is asked again.
+    if (k === 'type') setF({ ...f, type: v, source: '', subSource: '', campaign: '' })
+    else if (k === 'source') setF({ ...f, source: v, subSource: '' })
+    else setF({ ...f, [k]: v })
+    if (k === 'type' || (k === 'source' && !isPartnerSource(v))) setPartner(null)
   }
   const sources = useSourceOptions()
+  // On a channel's or partner's page the source is given. Organizations word the partner one
+  // differently ("Channel partner / Agent"), so any source for partners will do.
+  const given =
+    defaultSource === undefined
+      ? undefined
+      : (sources.sources.find((s) => sameName(s, defaultSource)) ??
+        (isPartnerSource(defaultSource) ? sources.sources.find(isPartnerSource) : undefined))
+  const source = given ?? f.source
+  const kind = defaultSource ? sources.kinds[source] : TYPES.find((g) => g.label === f.type)?.kind
+  const ofType = sources.sources.filter((s) => sources.kinds[s] === kind)
   // A source with no sub-sources is chosen on its own.
-  const subs = sources.subSources[f.source] ?? []
+  const subs = sources.subSources[source] ?? []
+  const projectId = liveProjectId()
+  const campaigns = useAsync(`campaign-choices:${projectId}`, () =>
+    projectId ? listCampaignChoices(projectId) : Promise.resolve([]),
+  )
+  const ofCampaign = (campaigns.data ?? []).filter(
+    (c) => !kind || kind === 'partners' || campaignFits(c.channels, kind === 'offline'),
+  )
+  const sourceProblem = sources.failed
+    ? 'The sources could not be loaded. Close this form and try again.'
+    : defaultSource && !sources.loading && !given
+      ? `There is no active source called ${defaultSource}. Someone who manages sources can add it or switch it on, on Marketing under Manage sources.`
+      : undefined
   const firstNameErr = requiredTextError(f.firstName, touched, FIELD_MAX.name, 'First name')
   const lastNameErr = optionalTextError(f.lastName, FIELD_MAX.name, 'Last name')
   const codeErr = countryCodeError(f.countryCode, { required: true, tried: touched })
   const mobileErr = phoneError(f.mobile, { required: true, tried: touched })
   const emailErr = emailError(f.email)
-  const campaignErr = optionalTextError(f.campaign, FIELD_MAX.campaign, 'Campaign')
   const cityErr = optionalTextError(f.city, MAX_CITY, 'City')
   const descErr = optionalTextError(f.description, FIELD_MAX.notes, 'Description')
-  const err = (k: 'firstName' | 'mobile' | 'source' | 'subSource') => {
+  const err = (k: 'firstName' | 'mobile' | 'type' | 'source' | 'subSource') => {
     if (k === 'firstName') return firstNameErr
     if (k === 'mobile') return mobileErr
+    if (k === 'source' && sourceProblem) return sourceProblem
     return touched && !f[k] && (k !== 'subSource' || subs.length > 0) ? 'Required' : undefined
   }
   const budget = parseRupees(f.budget)
@@ -133,13 +170,15 @@ function AddLeadForm({
     !codeErr &&
     !mobileErr &&
     !emailErr &&
-    !campaignErr &&
     !cityErr &&
     !descErr &&
     f.firstName.trim() !== '' &&
     f.countryCode.trim() !== '' &&
     f.mobile.trim() !== '' &&
-    f.source &&
+    !sourceProblem &&
+    !sources.loading &&
+    (f.type || defaultSource) &&
+    source &&
     (f.subSource || subs.length === 0) &&
     !budgetBad
 
@@ -163,11 +202,12 @@ function AddLeadForm({
                 countryCode: f.countryCode.trim(),
                 mobile: f.mobile.trim(),
                 email: f.email,
-                source: f.source,
+                source,
                 subSource: f.subSource,
                 partnerId: partner?.id,
                 partnerName: partner?.name,
-                campaign: f.campaign || undefined,
+                // Stored as the name the campaign finds its leads by.
+                campaign: ofCampaign.find((c) => c.name === f.campaign)?.trackingName,
                 ownerId: db.users.find((u) => u.name === f.owner)?.id,
                 description: f.description,
                 budget: budget ?? undefined,
@@ -212,16 +252,10 @@ function AddLeadForm({
           </div>
         )}
         <FormField label="First name" required error={err('firstName')}>
-          <Input
-            value={f.firstName}
-            onChange={(e) => set('firstName', e.target.value)}
-          />
+          <Input value={f.firstName} onChange={(e) => set('firstName', e.target.value)} />
         </FormField>
         <FormField label="Last name" error={lastNameErr}>
-          <Input
-            value={f.lastName}
-            onChange={(e) => set('lastName', e.target.value)}
-          />
+          <Input value={f.lastName} onChange={(e) => set('lastName', e.target.value)} />
         </FormField>
         <div className="grid grid-cols-[110px_1fr] gap-2">
           <FormField label="Code" required error={codeErr}>
@@ -251,13 +285,38 @@ function AddLeadForm({
             onChange={(e) => set('email', e.target.value)}
           />
         </FormField>
-        <FormField label="Source" required error={err('source')}>
+        <FormField
+          label="Type"
+          required={!defaultSource}
+          error={defaultSource ? undefined : err('type')}
+        >
           {defaultSource ? (
-            <Input value={defaultSource} readOnly disabled />
+            <Input value={GROUPS.find((g) => g.kind === kind)?.label ?? ''} readOnly disabled />
           ) : (
             <Select
-              options={sources.sources}
-              placeholder={sources.loading ? 'Loading sources…' : 'Select Source'}
+              options={TYPES.map((g) => g.label)}
+              placeholder="Select Type"
+              value={f.type}
+              onChange={(e) => set('type', e.target.value)}
+            />
+          )}
+        </FormField>
+        <FormField label="Source" required error={err('source')}>
+          {defaultSource ? (
+            <Input value={source} readOnly disabled />
+          ) : (
+            <Select
+              options={kind ? ofType : []}
+              placeholder={
+                !kind
+                  ? 'Choose a type first'
+                  : sources.loading
+                    ? 'Loading sources…'
+                    : ofType.length > 0
+                      ? 'Select Source'
+                      : 'No sources of this type'
+              }
+              disabled={!kind || ofType.length === 0}
               value={f.source}
               onChange={(e) => set('source', e.target.value)}
             />
@@ -274,14 +333,19 @@ function AddLeadForm({
             <Select
               options={subs}
               placeholder={
-                subs.length > 0 || !f.source ? 'Select Sub Source' : 'None for this source'
+                !source
+                  ? 'Choose a source first'
+                  : subs.length > 0
+                    ? 'Select Sub Source'
+                    : 'None for this source'
               }
+              disabled={subs.length === 0}
               value={f.subSource}
               onChange={(e) => set('subSource', e.target.value)}
             />
           )}
         </FormField>
-        {isPartnerSource(f.source) &&
+        {isPartnerSource(source) &&
           (defaultPartner ? (
             <FormField label="Channel partner">
               <Input value={defaultPartner.name} readOnly disabled />
@@ -289,9 +353,26 @@ function AddLeadForm({
           ) : (
             <PartnerSelect value={partner?.id ?? ''} onChange={setPartner} />
           ))}
-        <FormField label="Campaign" error={campaignErr}>
-          <Input
-            maxLength={FIELD_MAX.campaign}
+        <FormField
+          label="Campaign"
+          error={
+            campaigns.error
+              ? 'The campaigns could not be loaded. You can still add the lead without one.'
+              : undefined
+          }
+        >
+          <Select
+            options={kind ? ofCampaign.map((c) => c.name) : []}
+            placeholder={
+              !kind
+                ? 'Choose a type first'
+                : campaigns.loading && !campaigns.data
+                  ? 'Loading campaigns…'
+                  : ofCampaign.length > 0
+                    ? 'No campaign'
+                    : 'No campaigns of this type'
+            }
+            disabled={!kind || ofCampaign.length === 0}
             value={f.campaign}
             onChange={(e) => set('campaign', e.target.value)}
           />
@@ -393,23 +474,39 @@ function applyDefaultSource(
   let nextHeader = [...header]
   let nextBody = body.map((r) => [...r])
 
-  const setCol = (names: string[], fallbackHeader: string, val?: string) => {
+  const setCol = (column: 'channel' | 'subSource', val?: string) => {
     if (!val) return
-    const idx = nextHeader.findIndex((h) => names.includes(h.trim().toLowerCase()))
-    if (idx >= 0) {
-      nextBody = nextBody.map((r) => {
-        r[idx] = val
-        return r
-      })
-    } else {
-      nextHeader = [...nextHeader, fallbackHeader]
-      nextBody = nextBody.map((r) => [...r, val])
+    let idx = columnOf([nextHeader], column)
+    if (idx < 0) {
+      idx = nextHeader.length
+      nextHeader = [...nextHeader, column]
     }
+    // A row can be shorter than the header, so it is filled up to the column first.
+    nextBody = nextBody.map((r) =>
+      Array.from({ length: Math.max(r.length, idx + 1) }, (_, i) =>
+        i === idx ? val : (r[i] ?? ''),
+      ),
+    )
   }
 
-  setCol(['channel', 'source'], 'channel', defaultSource)
-  setCol(['subsource', 'sub_source', 'sub source'], 'subSource', defaultSubSource)
+  setCol('channel', defaultSource)
+  setCol('subSource', defaultSubSource)
   return [nextHeader, ...nextBody]
+}
+
+/** What the server refused, in plain words: the first few rows, and what to do about a channel. */
+function refusedRows(issues: readonly ImportIssue[], rows: readonly string[][]): string {
+  const column = columnOf(rows, 'channel')
+  const said = issues.slice(0, 3).map(({ row, field, message }) => {
+    const name = field === 'source' ? rows[row - 1]?.[column]?.trim() : undefined
+    const what = name ? `the channel "${name}"` : (field ?? '').replace(/_/g, ' ')
+    return `Row ${row}: ${what} ${message}.`.replace(/\s+/g, ' ')
+  })
+  if (issues.length > 3) said.push(`And ${issues.length - 3} more.`)
+  if (issues.some((i) => i.field === 'source')) {
+    said.push('Correct the file, or add the channel on Marketing, under Manage sources.')
+  }
+  return `Nothing was imported. ${said.join(' ')}`
 }
 
 export function BulkImportDrawer({
@@ -485,14 +582,11 @@ export function BulkImportDrawer({
                     return
                   }
                   if (created === 0) {
-                    const firstErr = errors?.[0]
-                    const msg =
-                      typeof firstErr === 'string'
-                        ? firstErr
-                        : firstErr?.reason
-                          ? `Row ${firstErr.row ?? '?'}: ${firstErr.reason}`
-                          : 'No valid rows found. Each row needs a first name and mobile.'
-                    setError(msg)
+                    setError(
+                      errors.length > 0
+                        ? refusedRows(errors, prepared)
+                        : 'No valid rows found. Each row needs a first name and mobile.',
+                    )
                     return
                   }
                   const base = list
@@ -532,6 +626,9 @@ export function BulkImportDrawer({
             lastName, <strong>mobile</strong> (required), email, channel, campaign, notes, budget
             (like 95 L or 1.4 Cr), bhk (like 3 BHK, 2/3 BHK or Villa), timeline (like immediately or
             3 months), city and nri (yes or no).
+            {defaultSource
+              ? ` Every row is saved under ${defaultSource}.`
+              : ' Write each channel as it is named on Marketing, so its leads are counted there.'}
           </p>
           <Button className="self-start" onClick={template}>
             <Download size={14} className="mr-2" /> Download template

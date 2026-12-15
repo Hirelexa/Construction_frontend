@@ -252,7 +252,7 @@ const routes = (over: Routes = {}): Routes => ({
         folded: 0,
       },
     },
-  [`${P}/analytics/campaigns?limit=100&offset=0`]: { body: { items: [], total: 0 } },
+  [`${P}/analytics/campaigns?limit=20&offset=0`]: { body: { items: [], total: 0 } },
   [`${P}/invoices/stats?status=all`]: {
     body: {
       invoiced: '10000000.00',
@@ -679,6 +679,21 @@ describe('Dashboard on live data: lead conversion', () => {
       expect(screen.queryByRole('region', { name: 'Inventory position' })).not.toBeInTheDocument()
     },
   )
+
+  it('does not call a file import a digital channel, and says how many have no channel', async () => {
+    const url = `${P}/marketing/summary?from=${from}&to=${to}`
+    const base = (routes()[url] as { body: { rows: unknown[] } }).body
+    const imported = channel('b1', 'Bulk Data Upload', 'digital', 20, 0, 0)
+    mockApi(routes({ [url]: { body: { ...base, rows: [...base.rows, imported] } } }))
+    renderAt('/dashboard')
+    await loaded()
+    expect(stage('Enquiries')).toHaveTextContent('76')
+    expect(screen.queryByRole('link', { name: 'Bulk Data Upload' })).not.toBeInTheDocument()
+    expect(screen.getByText('20 enquiries have no channel recorded.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /By source/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Digital marketing' }))
+    expect(stage('Enquiries')).toHaveTextContent('40')
+  })
 
   it('lists the top channels by enquiries, each linking to its own page', async () => {
     mockApi(routes())

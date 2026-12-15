@@ -8,7 +8,7 @@ export const PAGES: readonly (readonly [label: string, to: string])[] = [
   ['Marketing · Channel partners', '/crm/marketing/partners'],
   ['Marketing · Partner commission rules', '/crm/marketing/partners/commission-rules'],
   ['Sales · Leads', '/crm/sales/leads'],
-  ['Sales · Qualified Leads', '/crm/sales/qualified-leads'],
+  ['Sales · Opportunities', '/crm/sales/opportunities'],
   ['Sales · Schedule site visits', '/crm/sales/site-visits'],
   ['Sales · Targets & Receivables', '/crm/sales/targets'],
   ['Sales · Bookings', '/crm/sales/bookings'],

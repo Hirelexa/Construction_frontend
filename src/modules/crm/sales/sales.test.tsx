@@ -257,15 +257,19 @@ describe('sales ui', () => {
         name: 'Sales',
       }),
     )
-    expect(screen.getByRole('heading', { name: 'Qualified Leads' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Opportunities' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/crm/sales/opportunities')
     const salesNav = screen.getByRole('navigation', { name: 'Sales sections' })
     expect(within(salesNav).getByRole('link', { name: 'Opportunities' })).toBeInTheDocument()
-    expect(within(salesNav).getByRole('link', { name: 'Hot / Warm / Cold Leads' })).toBeInTheDocument()
+    expect(
+      within(salesNav).getByRole('link', { name: 'Hot / Warm / Cold Leads' }),
+    ).toBeInTheDocument()
     expect(within(salesNav).getByRole('link', { name: 'Negotiations' })).toBeInTheDocument()
     expect(within(salesNav).getByRole('link', { name: 'Cost Sheets' })).toBeInTheDocument()
     expect(within(salesNav).getByRole('link', { name: 'Booking Requests' })).toBeInTheDocument()
-    expect(within(salesNav).queryByRole('link', { name: 'Schedule Site Visits' })).not.toBeInTheDocument()
+    expect(
+      within(salesNav).queryByRole('link', { name: 'Schedule Site Visits' }),
+    ).not.toBeInTheDocument()
     expect(within(salesNav).queryByRole('link', { name: 'Bookings' })).not.toBeInTheDocument()
     expect(within(salesNav).queryByRole('link', { name: 'Documents' })).not.toBeInTheDocument()
   })
@@ -360,6 +364,9 @@ describe('sales ui', () => {
     const drawer = screen.getByRole('dialog', { name: 'Add lead' })
     fireEvent.change(within(drawer).getByLabelText(/First name/), { target: { value: 'Nia' } })
     fireEvent.change(within(drawer).getByLabelText(/Mobile/), { target: { value: '9876500999' } })
+    fireEvent.change(within(drawer).getByLabelText(/^Type/), {
+      target: { value: 'Physical marketing' },
+    })
     fireEvent.change(within(drawer).getByLabelText(/^Source/), { target: { value: 'Manual' } })
     const sub = within(drawer).getByLabelText(/Sub Source/) as HTMLSelectElement
     fireEvent.change(sub, { target: { value: sub.options[1]!.value } })
@@ -381,9 +388,17 @@ describe('sales ui', () => {
     })
   })
 
-  it('shows Qualified Leads under Sales', () => {
+  it('calls the page Opportunities, at its old address too, and a won deal Booked', () => {
     renderAt('/sales/qualified-leads')
-    expect(screen.getByRole('heading', { name: 'Qualified Leads' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Opportunities' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /^Booked/ })).toHaveTextContent('13')
+    expect(screen.queryByRole('tab', { name: /^Won/ })).not.toBeInTheDocument()
+  })
+
+  it('calls a converted lead converted, not visited', () => {
+    renderAt('/sales/leads')
+    expect(screen.getByRole('tab', { name: /^Converted to Opportunity/ })).toBeInTheDocument()
+    expect(screen.queryByText('Site visits done')).not.toBeInTheDocument()
   })
 
   it('lists and schedules site visits under Sales', () => {

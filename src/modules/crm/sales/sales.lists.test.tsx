@@ -87,3 +87,28 @@ describe('the lists use the new controls', () => {
     expect(headers()).toEqual(before) // ...and Apply keeps it
   })
 })
+
+describe('names that changed', () => {
+  const statusIs = (value: string) => ({ status: { condition: 'Is', values: [value] } })
+
+  it('keeps a tab saved under the old status name working', () => {
+    const tab = {
+      id: 'mine',
+      entity: 'lead',
+      label: 'Visited',
+      filters: statusIs('Site visits done'),
+    }
+    window.localStorage.setItem('sales:customTabs:lead', JSON.stringify([tab]))
+    renderAt('/sales/leads')
+    const converted = screen.getByRole('tab', { name: /^Converted to Opportunity/ }).textContent
+    const count = converted?.replace(/\D/g, '')
+    expect(Number(count)).toBeGreaterThan(0)
+    expect(screen.getByRole('tab', { name: /^Visited/ })).toHaveTextContent(`Visited${count}`)
+  })
+
+  it('keeps a link that filters by Won working', () => {
+    const filters = encodeURIComponent(JSON.stringify(statusIs('Won')))
+    renderAt(`/sales/opportunities?tab=all&filters=${filters}`)
+    expect(screen.getByText(/of 13 results/)).toBeInTheDocument()
+  })
+})

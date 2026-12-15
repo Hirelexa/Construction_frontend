@@ -139,7 +139,7 @@ export default function BookingWorkflowPage({ projectId }: { projectId: string }
       setWorkflow(wf)
       toast(
         completeHandover
-          ? 'Key Handover completed and unit marked Sold.'
+          ? 'Key handover completed.'
           : 'Registration & handover checklist saved.',
       )
     } catch (e) {
@@ -289,7 +289,7 @@ export default function BookingWorkflowPage({ projectId }: { projectId: string }
                         onClick={() => void saveRegistration(true)}
                       >
                         {workflow.handover_completed_at
-                          ? 'Handover completed (Unit Sold)'
+                          ? 'Handover completed'
                           : 'Complete key handover'}
                       </Button>
                     </div>

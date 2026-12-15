@@ -206,8 +206,7 @@ describe('SearchDialog: showing what was found', () => {
       'search-group-leads',
     ])
     expect(groups[0]).toHaveTextContent('Sales · Leads')
-    expect(groups[0]).toHaveTextContent('Sales · Qualified Leads')
-    expect(within(groups[0]).getAllByText('Page')).toHaveLength(2)
+    expect(within(groups[0]).getAllByText('Page')).toHaveLength(1)
     expect(within(groups[0]).getByText('Pages')).toBeInTheDocument()
     expect(within(groups[1]).getByText('Leads')).toBeInTheDocument()
   })
@@ -267,8 +266,8 @@ describe('SearchDialog: keyboard and mouse', () => {
 
   it('highlights the first row and moves through pages and hits with the arrow keys', async () => {
     const { input } = await withResults()
-    // Sales · Leads (page), Sales · Qualified Leads (page), Priya Sharma, Sharma Traders
-    expect(options()).toHaveLength(4)
+    // Sales · Leads (page), Priya Sharma, Sharma Traders
+    expect(options()).toHaveLength(3)
     expect(selected()).toEqual([options()[0]])
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(selected()).toEqual([options()[1]])
@@ -276,18 +275,15 @@ describe('SearchDialog: keyboard and mouse', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(selected()).toEqual([options()[2]])
     fireEvent.keyDown(input, { key: 'ArrowDown' })
-    expect(selected()).toEqual([options()[3]])
-    fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(selected()).toEqual([options()[0]])
     fireEvent.keyDown(input, { key: 'ArrowUp' })
-    expect(selected()).toEqual([options()[3]])
-    fireEvent.keyDown(input, { key: 'ArrowUp' })
     expect(selected()).toEqual([options()[2]])
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    expect(selected()).toEqual([options()[1]])
   })
 
   it('opens the highlighted row on Enter, closes and clears the text', async () => {
     const { input, onClose } = await withResults()
-    fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(where()).toBe('/crm/sales/leads/l1')

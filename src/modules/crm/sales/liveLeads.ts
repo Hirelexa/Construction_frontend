@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from 'react'
 import { ApiError } from '@shared/api/client'
+import { findProjectId } from '@shared/api/projects'
 import { useProject } from '@shared/project/project'
 import {
   addNoteApi,
@@ -115,6 +116,51 @@ export function useLiveLeads(): LiveState {
   }, [project.name])
 
   return state
+}
+
+/**
+ * Lightweight project/people binding for screens (like Pre-Sales) that paginate leads on the
+ * server (`limit=20`) instead of fetching every lead in batches of 100.
+ */
+export function useLiveProject(): { state: LiveState; projectId: string | null; meId: string | null } {
+  const project = useProject()
+  const [state, setState] = useState<LiveState>('loading')
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const [meId, setMeId] = useState<string | null>(null)
+
+  useEffect(() => {
+    let current = true
+    void (async () => {
+      try {
+        const [people, pid] = await Promise.all([loadPeople(), findProjectId(project.name)])
+        if (!current) return
+        setMeId(people.me ? (serverUser(people.me.id) ?? null) : null)
+        if (pid) {
+          live = { projectId: pid, name: project.name }
+          setProjectId(pid)
+          replaceLeads([], [...(people.me ? [people.me] : []), ...people.users])
+          setState('live')
+        } else {
+          live = null
+          setProjectId(null)
+          replaceLeads([], people.me ? [people.me] : [])
+          setState('no-project')
+        }
+      } catch {
+        if (!current) return
+        live = null
+        setProjectId(null)
+        setMeId(null)
+        replaceLeads([], [])
+        setState('error')
+      }
+    })()
+    return () => {
+      current = false
+    }
+  }, [project.name])
+
+  return { state, projectId, meId }
 }
 
 /** Send an edit of one or many leads to the server, field by field and action by action. */

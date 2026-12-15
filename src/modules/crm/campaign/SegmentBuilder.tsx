@@ -237,7 +237,7 @@ function useBuilderLookups(projectId: string, given: Lookups): Lookups {
   const extra = useAsync(`segment-choices:${projectId}`, async () => {
     const [options, campaigns] = await Promise.all([
       loadSegmentOptions(projectId).catch(() => null),
-      listCampaigns(projectId, { limit: 100 })
+      listCampaigns(projectId, { limit: 20 })
         .then((page) => page.items.map((c) => ({ id: c.id, name: c.name })))
         .catch(() => undefined),
     ])

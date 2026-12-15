@@ -15,19 +15,19 @@ import {
   ToastProvider,
 } from '@shared/components'
 import { authedFetch } from '@shared/auth/authedFetch'
-import { useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
 import { useAsync } from '@shared/api/useAsync'
 import { fmtDay } from '@shared/utils/format'
 import { AddLeadDrawer, BulkImportDrawer } from '../sales/components/LeadFormDrawers'
 import { fmtDateTime } from '../sales/format'
 import { loadProjectSiteVisits } from '../sales/leadsApi'
-import { liveProjectId, useLiveLeads } from '../sales/liveLeads'
+import { useLiveProject } from '../sales/liveLeads'
 import SiteVisitsPage, { ScheduleVisitDrawer } from '../sales/pages/SiteVisitsPage'
 import type { SiteVisit } from '../sales/types'
 
 type PreSalesLeadRow = {
   id: string
+  email: string
   lead_number: string
   first_name: string
   last_name: string
@@ -39,7 +39,6 @@ type PreSalesLeadRow = {
   owner_name: string | null
   status: string
   rating?: string | null
-  temperature_band?: string | null
   site_visit_count?: number | null
   next_follow_up_at: string | null
 }
@@ -63,9 +62,7 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
 }
 
 export default function PreSalesModule() {
-  const liveState = useLiveLeads()
-  const projectId = liveState === 'live' ? liveProjectId() : liveProjectId()
-  const user = useSession()
+  const { state: liveState, projectId, meId } = useLiveProject()
   const canPresalesEdit = useCan('presales:edit')
   const canSalesEdit = useCan('sales:edit')
   const canEdit = canPresalesEdit || canSalesEdit
@@ -74,31 +71,63 @@ export default function PreSalesModule() {
   const [page, setPage] = useState(1)
   const [rowsPerPage, setRowsPerPage] = useState(20)
   const [rev, setRev] = useState(0)
+  const filterKey = `${projectId ?? 'none'}:${tab}:${q.trim()}:${rowsPerPage}:${rev}`
+  const [cursors, setCursors] = useState<{ key: string; map: Record<number, string | undefined> }>({
+    key: filterKey,
+    map: {},
+  })
+  const cursorMap = cursors.key === filterKey ? cursors.map : {}
   const [add, setAdd] = useState<'one' | 'bulk' | null>(null)
-  const [scheduleLeadId, setScheduleLeadId] = useState<string | null>(null)
+  const [scheduleLead, setScheduleLead] = useState<{ id: string; label: string } | null>(null)
 
-  const statusFilter =
-    tab === 'new' ? 'Not Contacted' : tab === 'qualified' ? 'Qualified' : undefined
+  const buildFilterParams = () => {
+    const params = new URLSearchParams()
+    if (tab === 'new') params.set('status', 'Not Contacted')
+    if (tab === 'mine' && meId) params.set('owner_id', meId)
+    if (tab === 'qualified') params.set('qualification', 'Qualified')
+    if (tab === 'followup') params.set('follow_up_due', 'true')
+    if (q.trim()) params.set('q', q.trim())
+    return params
+  }
 
-  const leads = useAsync<{ items: PreSalesLeadRow[]; total: number }>(
-    `presales:${projectId ?? 'none'}:${tab}:${q}:${page}:${rowsPerPage}:${rev}`,
-    () => {
-      if (!projectId || tab === 'visits') return Promise.resolve({ items: [], total: 0 })
-      const params = new URLSearchParams({
-        limit: String(rowsPerPage),
-        offset: String((page - 1) * rowsPerPage),
-      })
-      if (statusFilter) params.set('status', statusFilter)
-      if (tab === 'mine' && user?.id) params.set('owner_id', user.id)
-      if (tab === 'followup') params.set('follow_up_due', 'true')
-      if (q.trim()) params.set('q', q.trim())
-      return authedFetch<{ items: PreSalesLeadRow[]; total: number }>(
-        `/projects/${projectId}/leads?${params.toString()}`,
-      )
+  const cursor = page > 1 ? cursorMap[page] : undefined
+  const leadsPage = useAsync<{ items: PreSalesLeadRow[]; next_cursor: string | null; total: number }>(
+    `presales:${filterKey}:${page}:${cursor ?? ''}`,
+    async () => {
+      if (liveState !== 'live' || !projectId || tab === 'visits') {
+        return { items: [], next_cursor: null, total: 0 }
+      }
+      const listParams = buildFilterParams()
+      listParams.set('limit', String(rowsPerPage))
+      if (cursor) listParams.set('cursor', cursor)
+      const statsParams = buildFilterParams()
+      statsParams.set('group_by', 'status')
+      const [pageData, statsData] = await Promise.all([
+        authedFetch<{ items: PreSalesLeadRow[]; next_cursor: string | null }>(
+          `/projects/${projectId}/leads?${listParams.toString()}`,
+        ),
+        authedFetch<{ total: number }>(
+          `/projects/${projectId}/leads/stats?${statsParams.toString()}`,
+        ).catch(() => ({ total: 0 })),
+      ])
+      if (pageData.next_cursor) {
+        setCursors((prev) => {
+          const base = prev.key === filterKey ? prev.map : {}
+          if (base[page + 1] === pageData.next_cursor) return prev
+          return { key: filterKey, map: { ...base, [page + 1]: pageData.next_cursor! } }
+        })
+      }
+      return {
+        items: pageData.items,
+        next_cursor: pageData.next_cursor,
+        total: statsData.total || pageData.items.length,
+      }
     },
   )
 
-  const rows = leads.data?.items ?? []
+  const rows = leadsPage.data?.items ?? []
+  const totalLeads = leadsPage.data?.total ?? 0
+  const shownPage = page
 
   const visits = useAsync<SiteVisit[]>(
     `presales-visits:${projectId ?? 'none'}:${rev}`,
@@ -153,6 +182,10 @@ export default function PreSalesModule() {
           <Segmented<PreSalesTab>
             value={tab}
             onChange={(v) => {
+              // A visit's outcome changes its lead's rating and visits, so they are read again.
+              if (tab === 'visits' && v !== 'visits') {
+                setRev((r) => r + 1)
+              }
               setTab(v)
               setPage(1)
             }}
@@ -181,6 +214,16 @@ export default function PreSalesModule() {
 
         {tab === 'visits' ? (
           <SiteVisitsPage />
+        ) : liveState === 'loading' || (liveState === 'live' && leadsPage.loading) ? (
+          <Card className="p-6 text-body text-foreground-muted">Loading pre-sales queue…</Card>
+        ) : liveState === 'error' || leadsPage.error ? (
+          <Card>
+            <EmptyState
+              icon={<PhoneCall size={28} />}
+              title="Could not load the leads"
+              description="Check the connection and reload the page."
+            />
+          </Card>
         ) : !projectId ? (
           <Card>
             <EmptyState
@@ -189,8 +232,6 @@ export default function PreSalesModule() {
               description="Pre-Sales queues load live leads for the active project."
             />
           </Card>
-        ) : leads.loading ? (
-          <Card className="p-6 text-body text-foreground-muted">Loading pre-sales queue…</Card>
         ) : rows.length === 0 ? (
           <Card>
             <EmptyState
@@ -223,7 +264,7 @@ export default function PreSalesModule() {
                   const visit = visitByLead.get(lead.id)
                   const stats = visitStatsByLead.get(lead.id)
                   const totalVisits = stats?.total ?? lead.site_visit_count ?? 0
-                  const temp = lead.temperature_band || lead.rating || 'Cold'
+                  const temp = lead.rating
                   const displayStatus =
                     visit?.status === 'Scheduled' && lead.status === 'Not Contacted'
                       ? 'Site Visit Scheduled'
@@ -322,17 +363,23 @@ export default function PreSalesModule() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <Badge
-                        tone={
-                          temp === 'Hot'
-                            ? 'danger'
-                            : temp === 'Warm'
-                              ? 'warning'
-                              : 'info'
-                        }
-                      >
-                        {temp}
-                      </Badge>
+                      {temp ? (
+                        <Badge
+                          tone={
+                            temp === 'Hot'
+                              ? 'danger'
+                              : temp === 'Warm'
+                                ? 'warning'
+                                : temp === 'Booked'
+                                  ? 'success'
+                                  : 'info'
+                          }
+                        >
+                          {temp}
+                        </Badge>
+                      ) : (
+                        '—'
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <Badge
@@ -356,7 +403,12 @@ export default function PreSalesModule() {
                           <Button
                             size="sm"
                             variant="primary"
-                            onClick={() => setScheduleLeadId(lead.id)}
+                            onClick={() =>
+                              setScheduleLead({
+                                id: lead.id,
+                                label: `${[lead.first_name, lead.last_name].filter(Boolean).join(' ') || lead.lead_number} (${lead.phone || lead.lead_number})`,
+                              })
+                            }
                           >
                             {visit ? '+ New visit' : 'Schedule site visit'}
                           </Button>
@@ -370,9 +422,9 @@ export default function PreSalesModule() {
             </table>
           </Card>
           <Pagination
-            page={page}
+            page={shownPage}
             rows={rowsPerPage}
-            total={leads.data?.total ?? rows.length}
+            total={totalLeads}
             rowOptions={[20, 50, 100]}
             onPage={setPage}
             onRows={(r) => {
@@ -397,11 +449,12 @@ export default function PreSalesModule() {
           }}
           lists={[]}
         />
-        {scheduleLeadId && (
+        {scheduleLead && (
           <ScheduleVisitDrawer
-            initialLeadId={scheduleLeadId}
+            initialLeadId={scheduleLead.id}
+            initialLeadLabel={scheduleLead.label}
             onClose={() => {
-              setScheduleLeadId(null)
+              setScheduleLead(null)
               setRev((r) => r + 1)
             }}
           />

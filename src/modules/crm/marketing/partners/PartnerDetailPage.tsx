@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Eye, EyeOff, Pencil, Phone, Plus, X } from 'lucide-react'
 import { ApiError, errorMessage } from '@shared/api/client'
@@ -16,8 +16,34 @@ import PartnerFormDrawer from './PartnerFormDrawer'
 import PartnerLeads from './PartnerLeads'
 import { PartnerCommissionsCard } from './PartnerCommissionsPage'
 import { AddLeadDrawer } from '../../sales/components/LeadFormDrawers'
+import { useLiveProject } from '../../sales/liveLeads'
 
 const when = (iso: string | null) => (iso ? fmtDayTime(toLocalMinute(iso)) : '')
+
+/**
+ * The Add lead form saves through the project's live leads, which nothing else on this page loads.
+ * Without them it would offer demo sources and save nothing, so it opens once they are there.
+ */
+function PartnerLeadDrawer({ partner, onClose }: { partner: Partner; onClose: () => void }) {
+  const { state } = useLiveProject()
+  const toast = useToast()
+  const failed = state === 'error' || state === 'no-project'
+  useEffect(() => {
+    if (!failed) return
+    toast('The project could not be loaded, so a lead cannot be added now. Try again.')
+    onClose()
+    // Once, when loading fails: the callbacks are new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failed])
+  return (
+    <AddLeadDrawer
+      open={state === 'live'}
+      defaultSource="Channel Partner"
+      defaultPartner={{ id: partner.id, name: `${partner.name} (${partner.code})` }}
+      onClose={onClose}
+    />
+  )
+}
 
 /** A last-four value with an audited "reveal" for people allowed to see the whole of it. */
 function Secret({
@@ -327,15 +353,15 @@ export default function PartnerDetailPage() {
           }}
         />
       )}
-      <AddLeadDrawer
-        open={addingLead}
-        defaultSource="Channel Partner"
-        defaultPartner={{ id: p.id, name: `${p.name} (${p.code})` }}
-        onClose={() => {
-          setAddingLead(false)
-          setLeadRev((r) => r + 1)
-        }}
-      />
+      {addingLead && (
+        <PartnerLeadDrawer
+          partner={p}
+          onClose={() => {
+            setAddingLead(false)
+            setLeadRev((r) => r + 1)
+          }}
+        />
+      )}
     </div>
   )
 }

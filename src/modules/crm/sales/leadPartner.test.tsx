@@ -74,10 +74,10 @@ const routes = (over: Record<string, unknown> = {}) => ({
   },
   '/auth/me': { body: { id: ME, name: 'Praveena K' } },
   '/admin/users?limit=100': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
-  [`${P}/leads?limit=100`]: { body: { items: [BROUGHT_LEAD, PLAIN_LEAD], next_cursor: null } },
+  [`${P}/leads?limit=20`]: { body: { items: [BROUGHT_LEAD, PLAIN_LEAD], next_cursor: null } },
   [`${P}/opportunities?view=board`]: { body: { columns: [] } },
-  [`${P}/opportunities?limit=100`]: { body: { items: [], next_cursor: null } },
-  [`${P}/bookings?limit=100`]: { body: { items: [], next_cursor: null } },
+  [`${P}/opportunities?limit=20`]: { body: { items: [], next_cursor: null } },
+  [`${P}/bookings?limit=20`]: { body: { items: [], next_cursor: null } },
   '/lead-sources': {
     body: {
       items: [
@@ -87,6 +87,7 @@ const routes = (over: Record<string, unknown> = {}) => ({
     },
   },
   '/partners?status=active&status=pending&status=suspended&page=1&rows=100': { body: PARTNERS },
+  [`${P}/lead-campaigns/options`]: { body: [] },
   ...over,
 })
 
@@ -152,12 +153,18 @@ describe('the channel partner of a lead', () => {
     fireEvent.change(within(drawer).getByLabelText(/First name/), { target: { value: 'Tara' } })
     fireEvent.change(within(drawer).getByLabelText(/Mobile/), { target: { value: '9876500777' } })
 
+    fireEvent.change(within(drawer).getByLabelText(/^Type/), {
+      target: { value: 'Digital marketing' },
+    })
     await waitFor(() =>
-      expect(within(drawer).getByLabelText(/^Source/)).toHaveTextContent('Channel Partner'),
+      expect(within(drawer).getByLabelText(/^Source/)).toHaveTextContent('Google Ads'),
     )
     fireEvent.change(within(drawer).getByLabelText(/^Source/), { target: { value: 'Google Ads' } })
     expect(within(drawer).queryByLabelText('Channel partner')).not.toBeInTheDocument()
 
+    fireEvent.change(within(drawer).getByLabelText(/^Type/), {
+      target: { value: 'Channel partners' },
+    })
     fireEvent.change(within(drawer).getByLabelText(/^Source/), {
       target: { value: 'Channel Partner' },
     })

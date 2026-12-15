@@ -524,3 +524,62 @@ describe('Commission rules', () => {
     })
   })
 })
+
+describe('adding a lead from a partner’s page', () => {
+  const live = (over: Routes = {}): Routes =>
+    routes({
+      '/partners/p1': { body: detail({ status: 'active' }) },
+      '/auth/me': { body: { id: 'u1', name: 'Praveena K' } },
+      '/projects/pid/leads?limit=20': { body: { items: [], next_cursor: null } },
+      '/projects/pid/opportunities?view=board': { body: { columns: [] } },
+      '/projects/pid/opportunities?limit=20': { body: { items: [], next_cursor: null } },
+      '/projects/pid/bookings?limit=20': { body: { items: [], next_cursor: null } },
+      '/projects/pid/lead-campaigns/options': { body: { items: [] } },
+      '/lead-sources': {
+        body: {
+          items: [
+            {
+              id: 's1',
+              name: 'Channel partners',
+              kind: 'offline',
+              is_active: true,
+              sub_sources: [],
+            },
+          ],
+        },
+      },
+      '/projects/pid/leads': {
+        status: 201,
+        body: { outcome: 'created', lead_id: 'l1', lead_number: 'LD-000001' },
+      },
+      ...over,
+    })
+
+  beforeEach(() => signInWith([...ALL, 'sales:view', 'sales:edit']))
+
+  it('saves it on the server when the page was opened directly', async () => {
+    const { calls } = mockApi(live())
+    renderAt('/partners/p1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add lead' }))
+    const drawer = within(await screen.findByRole('dialog'))
+    fireEvent.change(drawer.getByLabelText(/First name/i), { target: { value: 'Asha' } })
+    fireEvent.change(drawer.getByLabelText(/Mobile/i), { target: { value: '9876500301' } })
+    const save = drawer.getAllByRole('button', { name: /^(Add lead|Save)$/ }).at(-1)!
+    await waitFor(() => expect(save).toBeEnabled())
+    fireEvent.click(save)
+    await waitFor(() => expect(sent(calls, '/projects/pid/leads')).toHaveLength(1))
+    expect(bodyOf(sent(calls, '/projects/pid/leads')[0])).toMatchObject({
+      first_name: 'Asha',
+      source_id: 's1',
+      partner_id: 'p1',
+    })
+  })
+
+  it('says so when the project cannot be loaded, and opens no form', async () => {
+    mockApi(live({ '/projects?limit=100&offset=0': { status: 500, body: apiError('x', 'No.') } }))
+    renderAt('/partners/p1')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add lead' }))
+    expect(await screen.findByText(/so a lead cannot be added now/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})

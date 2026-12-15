@@ -35,7 +35,7 @@ import { KYC_LABEL, KYC_STATUSES, KYC_TONE } from './labels'
 import OwnerDetail from './OwnerDetail'
 import { towerLabel } from '@shared/utils/format'
 
-const PAGE_SIZE = 30
+const PAGE_SIZE = 20
 const ALL = ''
 const KYC_OPTIONS: Option[] = [
   { id: ALL, label: 'Any KYC' },

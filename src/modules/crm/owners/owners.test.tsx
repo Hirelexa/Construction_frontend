@@ -8,9 +8,9 @@ import { apiError, bodyOf, headerOf, mockApi, type Call } from '../../../test/mo
 
 const P = '/projects/pid'
 const PROJECTS = '/projects?limit=100&offset=0'
-const BOOKINGS = `${P}/owner-bookings?limit=50`
+const BOOKINGS = `${P}/owner-bookings?limit=20`
 const BOOKING_STATS = `${P}/owner-bookings/stats`
-const CUSTOMERS = '/customers?project_id=pid&limit=30'
+const CUSTOMERS = '/customers?project_id=pid&limit=20'
 const CUSTOMER_STATS = '/customers/stats?project_id=pid'
 
 const EXTENDED = {
@@ -245,7 +245,7 @@ describe('Owners bookings', () => {
     signInWith(['owners:view', 'owners:view_extended'])
     const { calls } = mockApi(
       routes(true, {
-        [`${P}/owner-bookings?loan_status=sanctioned&limit=50`]: {
+        [`${P}/owner-bookings?loan_status=sanctioned&limit=20`]: {
           body: { items: [], next_cursor: null },
         },
         [`${P}/owner-bookings/stats?loan_status=sanctioned`]: {
@@ -268,13 +268,13 @@ describe('Owners bookings', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
     expect(await screen.findByText('No bookings match')).toBeInTheDocument()
-    expect(callsTo(calls, `${P}/owner-bookings?loan_status=sanctioned&limit=50`)).toHaveLength(1)
+    expect(callsTo(calls, `${P}/owner-bookings?loan_status=sanctioned&limit=20`)).toHaveLength(1)
   })
 
   it('offers the towers seen on the bookings without Inventory, and exports to Excel', async () => {
     const { calls } = mockApi(
       routes(false, {
-        [`${P}/owner-bookings?tower_id=t1&limit=50`]: {
+        [`${P}/owner-bookings?tower_id=t1&limit=20`]: {
           body: { items: [booking(false)], next_cursor: null },
         },
         [`${P}/owner-bookings/stats?tower_id=t1`]: {
@@ -295,7 +295,7 @@ describe('Owners bookings', () => {
     fireEvent.change(tower, { target: { value: 't1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
     await waitFor(() =>
-      expect(callsTo(calls, `${P}/owner-bookings?tower_id=t1&limit=50`)).toHaveLength(1),
+      expect(callsTo(calls, `${P}/owner-bookings?tower_id=t1&limit=20`)).toHaveLength(1),
     )
     fireEvent.click(screen.getByRole('button', { name: /Export/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Excel (.xlsx)' }))

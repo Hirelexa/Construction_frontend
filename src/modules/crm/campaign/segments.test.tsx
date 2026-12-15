@@ -63,7 +63,7 @@ const routes = (over: Routes = {}): Routes => ({
       opportunity_stages: ['Negotiation', 'Agreement'],
     },
   },
-  [`${P}/lead-campaigns?limit=100&offset=0`]: {
+  [`${P}/lead-campaigns?limit=20&offset=0`]: {
     body: { items: [campaign('c1', 'Diwali offer')], total: 1 },
   },
   '/lead-sources': { body: { items: [] } },

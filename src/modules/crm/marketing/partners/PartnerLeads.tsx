@@ -5,7 +5,6 @@ import { findProjectId } from '@shared/api/projects'
 import { useCan } from '@shared/auth/useCan'
 import { useProject } from '@shared/project/project'
 import { Badge, Card } from '@shared/components'
-import { statusLabel } from '@shared/utils/leadStatus'
 import { fmtDayYear } from '@shared/utils/format'
 import { listLeadsOfPartner } from '../../sales/leadsApi'
 
@@ -61,7 +60,7 @@ export default function PartnerLeads({ partnerId }: { partnerId: string }) {
                 ) : l.siteVisitCompletedCount > 0 && l.status === 'Not Contacted' ? (
                   <Badge tone="info">Site Visit Done</Badge>
                 ) : (
-                  <Badge tone="outline">{statusLabel(l.status)}</Badge>
+                  <Badge tone="outline">{l.status}</Badge>
                 )}
               </li>
             ))}

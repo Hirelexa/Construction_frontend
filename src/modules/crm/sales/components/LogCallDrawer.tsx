@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Button, Drawer, FormField, Input, Select, Textarea, useToast } from '@shared/components'
-import { CURRENT_USER_ID, LEAD_STATUSES, RATINGS } from '../constants'
+import { CURRENT_USER_ID, LEAD_STATUSES, ratingChoices } from '../constants'
 import { nowIso } from '../format'
 import { saveCall } from '../services/liveEntityService'
 import { errorMessage } from '@shared/api/client'
 import { FIELD_MAX, optionalTextError } from '@shared/utils/validators'
-import { statusLabel, statusValue } from '@shared/utils/leadStatus'
 import { leadFullName } from '../services/leadService'
 import { useDb } from '../store'
 import type { LeadStatus, Rating } from '../types'
@@ -94,14 +93,15 @@ function Form({ leadId, onClose, onSavedAndList }: LogCallDrawerProps & { leadId
         </FormField>
         <FormField label="Change Status To">
           <Select
-            options={LEAD_STATUSES.map(statusLabel)}
-            value={statusLabel(status)}
-            onChange={(e) => setStatus(statusValue(e.target.value))}
+            options={LEAD_STATUSES}
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
           />
         </FormField>
         <FormField label="Rating">
           <Select
-            options={RATINGS}
+            options={ratingChoices(rating)}
+            disabled={rating === 'Booked'}
             placeholder="Select Rating"
             value={rating}
             onChange={(e) => setRating(e.target.value)}

@@ -57,7 +57,13 @@ export async function hydrateLead(leadId: string): Promise<void> {
     db.calls = [...others(db.calls), ...timeline.calls]
     db.tasks = [...others(db.tasks), ...timeline.tasks]
     db.emails = [...others(db.emails), ...timeline.emails]
-    if (visits) db.siteVisits = [...others(db.siteVisits), ...visits]
+    if (visits) {
+      db.siteVisits = [...others(db.siteVisits), ...visits]
+      const lead = db.leads.find((l) => l.id === leadId)
+      if (lead) {
+        lead.siteVisitCompletedCount = visits.filter((v) => v.status === 'Completed').length
+      }
+    }
     if (costSheets) db.costSheets = [...others(db.costSheets), ...costSheets]
     if (documents) db.leadDocuments = [...others(db.leadDocuments), ...documents]
   })

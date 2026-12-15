@@ -24,7 +24,7 @@ import { useDb } from '../store'
 type NegotiationRow = {
   id: string
   opportunity_id: string
-  opportunity_number: number
+  opportunity_number: string
   lead_name: string
   unit_id: string | null
   requested_discount: string
@@ -44,8 +44,8 @@ export default function NegotiationsPage() {
   const projectId = liveProjectId()
   const db = useDb()
   const canEdit = useCan('sales:edit')
-  const canManage = useCan('sales:manage')
-  const canApprove = canManage || canEdit
+  // The permission the server asks for; without it the buttons would only be refused.
+  const canApprove = useCan('sales:manage_bookings')
   const toast = useToast()
 
   const [rows, setRows] = useState<NegotiationRow[]>([])
@@ -188,7 +188,7 @@ export default function NegotiationsPage() {
                       to={`/crm/sales/opportunities/${r.opportunity_id}`}
                       className="hover:text-brand hover:underline"
                     >
-                      OPP-{r.opportunity_number} · {r.lead_name}
+                      {r.opportunity_number} · {r.lead_name}
                     </Link>
                   </td>
                   <td className="px-4 py-3 tabular-nums">{inr(Number(r.requested_discount))}</td>

@@ -8,13 +8,16 @@ import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { useProject } from '@shared/project/project'
 import { cn } from '@shared/utils/cn'
-import { addDays, fmtDay, inr } from '@shared/utils/format'
+import { inr } from '@shared/utils/format'
 import {
   exportSpend,
   loadSpend,
   loadSummary,
   parseDateRange,
+  periodLabel,
   rangeDates,
+  rangeFromParam,
+  type MarketingDateRange,
   type RangeKey,
   type Row,
   type SpendFilter,
@@ -26,9 +29,19 @@ import { AddSpendDrawer, VoidSpendModal } from './drawers'
 import { GROUPS, kindOfRow } from './groups'
 import ChannelChart from './ChannelChart'
 import ConnectChannelModal from './ConnectChannelModal'
+import DateRangeFilter from './DateRangeFilter'
 import MarketingTabs from './MarketingTabs'
 import SpendEntries from './SpendEntries'
 import { STATE_TONE } from './ui'
+
+/** The period in a sentence ("... this month") and as a heading. */
+const PERIOD: Record<RangeKey, { phrase: string; title: string }> = {
+  month: { phrase: 'this month', title: 'This month' },
+  quarter: { phrase: 'this quarter', title: 'This quarter' },
+  year: { phrase: 'in the last 12 months', title: 'Last 12 months' },
+}
+
+const leadCount = (rows: readonly Row[]): number => rows.reduce((n, r) => n + r.leads, 0)
 
 function ChannelCard({
   s,
@@ -147,10 +160,10 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
   const canConnectMarketing = useCan('marketing:connect')
   const canManageLeadSources = useCan('sales:sources')
   const canConnect = canConnectMarketing || canManageLeadSources
-  const [params] = useSearchParams()
-  // The page shows this month. A link that carries another period (the channel pages' Back link
-  // does) is still honoured, but there is no date control on this page.
-  const range: RangeKey = params.get('range') === 'quarter' ? 'quarter' : 'month'
+  const [params, setParams] = useSearchParams()
+  // This month, unless the address says otherwise: the date filter writes it there, and so do the
+  // channel pages' Back links.
+  const range = rangeFromParam(params.get('range'))
   const customRange = parseDateRange(params.get('from'), params.get('to'))
   const [spendFilter, setSpendFilter] = useState<string>('all')
   const [addSpend, setAddSpend] = useState(false)
@@ -165,6 +178,9 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
 
   const selectedRange = customRange ?? rangeDates(range)
   const { from, to } = selectedRange
+  const applyPreset = (next: RangeKey) => setParams({ range: next }, { replace: true })
+  const applyCustomRange = (next: MarketingDateRange) =>
+    setParams({ from: next.from, to: next.to }, { replace: true })
   const summaryAsync = useAsync(`summary:${projectId}:${from}:${to}:${rev}`, () =>
     loadSummary(projectId, from, to),
   )
@@ -200,17 +216,21 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
       ),
     [summary],
   )
+  // Only real channels are compared; the leads without one are counted beside them.
+  const channelRows = useMemo(() => rows.filter((r) => kindOfRow(r) !== 'unknown'), [rows])
+  const withoutChannel = leadCount(rows) - leadCount(channelRows)
   // The cards. A channel that is not connected yet and has no numbers is hidden, unless the person
-  // may connect channels: its card is where they do it.
+  // may connect channels: its card is where they do it. "Channel not recorded" shows only when
+  // there is something in it, and has no connection to show or make.
   const cardRows = useMemo(
     () =>
-      (summary?.rows ?? []).filter(
-        (r) =>
-          r.state !== 'Not connected' ||
-          r.leads > 0 ||
-          r.spend > 0 ||
-          (canConnect && r.isActive === true),
-      ),
+      (summary?.rows ?? []).flatMap((r) => {
+        const hasNumbers = r.leads > 0 || r.spend > 0
+        if (kindOfRow(r) === 'unknown')
+          return hasNumbers ? [{ ...r, state: null, lowVolume: false }] : []
+        const shown = r.state !== 'Not connected' || hasNumbers
+        return shown || (canConnect && r.isActive === true) ? [r] : []
+      }),
     [summary, canConnect],
   )
   const byKey = useMemo(() => new Map(rows.map((r) => [r.key, r])), [rows])
@@ -233,11 +253,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
   )
   const nextToConnect =
     next?.action === 'connect' ? (summary?.rows ?? []).find((r) => r.key === next.id) : undefined
-  const period = customRange
-    ? 'in the selected date range'
-    : range === 'month'
-      ? 'this month'
-      : 'this quarter'
+  const period = customRange ? 'in the selected date range' : PERIOD[range].phrase
   const filterQuery = customRange
     ? new URLSearchParams({ from, to }).toString()
     : new URLSearchParams({ range }).toString()
@@ -247,12 +263,23 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
       <Header
         project={name}
         actions={
-          // Partners are added on the Channel partners tab, not here.
-          canManageLeadSources ? (
-            <Button onClick={() => setManageSources(true)}>Manage sources</Button>
-          ) : undefined
+          <>
+            <DateRangeFilter
+              value={selectedRange}
+              onApply={applyCustomRange}
+              onPreset={applyPreset}
+            />
+            {/* Partners are added on the Channel partners tab, not here. */}
+            {canManageLeadSources && (
+              <Button onClick={() => setManageSources(true)}>Manage sources</Button>
+            )}
+          </>
         }
       />
+      <p className="-mt-2 text-caption text-foreground-muted">
+        Counting leads added {periodLabel(selectedRange)}, and the visits and bookings those leads
+        have made. Spend is counted by its own date.
+      </p>
 
       {summaryAsync.error ? (
         <EmptyState
@@ -301,14 +328,19 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
           <section className="flex flex-col gap-5" aria-label="Channels">
             {/* Channel partners have their own tab, so this one shows physical and digital only. */}
             {GROUPS.filter((g) => g.kind !== 'partners').map((g) => {
-              const inGroup = cardRows.filter((r) => r.key && kindOfRow(r) === g.kind)
+              const inGroup = cardRows.filter((r) => kindOfRow(r) === g.kind)
+              const leads = leadCount(inGroup)
               const cards = inGroup.map((s) => (
                 <ChannelCard
-                  key={s.key}
+                  key={s.key ?? 'none'}
                   s={s}
                   filterQuery={filterQuery}
                   onConnect={
-                    canConnect && s.kind === 'digital' && s.isActive && s.state !== 'Connected'
+                    canConnect &&
+                    g.kind !== 'unknown' &&
+                    s.kind === 'digital' &&
+                    s.isActive &&
+                    s.state !== 'Connected'
                       ? setConnecting
                       : undefined
                   }
@@ -320,26 +352,21 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
                   <h2 className="text-heading">
                     {g.label}{' '}
                     <span className="text-caption font-normal text-foreground-muted">
-                      {inGroup.length} {inGroup.length === 1 ? 'source' : 'sources'} ·
-                      {inGroup.reduce((n, r) => n + r.leads, 0)} leads
+                      {g.kind !== 'unknown' &&
+                        `${inGroup.length} ${inGroup.length === 1 ? 'source' : 'sources'} · `}
+                      {leads} {leads === 1 ? 'lead' : 'leads'}
                     </span>
                   </h2>
+                  {g.kind === 'unknown' && (
+                    <p className="text-caption text-foreground-muted">
+                      These leads were added without saying which channel they came from. Set a
+                      lead's source and it is counted under that channel.
+                    </p>
+                  )}
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{cards}</div>
                 </section>
               )
             })}
-            {rows.some((r) => !r.key) && (
-              <section aria-label="No channel" className="flex flex-col gap-3">
-                <h2 className="text-heading">No source</h2>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {rows
-                    .filter((r) => !r.key)
-                    .map((s) => (
-                      <ChannelCard key="none" s={s} filterQuery={filterQuery} />
-                    ))}
-                </div>
-              </section>
-            )}
           </section>
         </>
       )}
@@ -351,19 +378,18 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
               <div className="text-eyebrow uppercase text-foreground-muted">Source results</div>
               <h2 className="text-heading">How each source is doing</h2>
               <div className="text-caption text-foreground-muted" aria-live="polite">
-                {customRange
-                  ? 'Custom date range'
-                  : range === 'month'
-                    ? 'This month'
-                    : 'This quarter'}
-                {summary
-                  ? ` · ${fmtDay(summary.from)} – ${fmtDay(addDays(summary.to, -1))} ${summary.to.slice(0, 4)}`
-                  : ''}
+                {customRange ? 'Custom date range' : PERIOD[range].title}
+                {summary ? ` · ${periodLabel(summary)}` : ''}
                 {summary && summaryAsync.loading ? ' · Updating…' : ''}
               </div>
             </div>
           </div>
-          <ChannelChart rows={rows} busy={summaryAsync.loading} ready={Boolean(summary)} />
+          <ChannelChart
+            rows={channelRows}
+            withoutChannel={withoutChannel}
+            busy={summaryAsync.loading}
+            ready={Boolean(summary)}
+          />
           <div className="mt-4 thin-scroll overflow-x-auto">
             <table className="w-full min-w-[480px] text-left text-body">
               <thead>

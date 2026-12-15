@@ -225,7 +225,7 @@ export function createSeed(): Db {
   const converted = leads.filter((l) => l.status === 'Converted to Opportunity')
   const statusPool: OpportunityStatus[] = [
     ...Array<OpportunityStatus>(30).fill('Open'),
-    ...Array<OpportunityStatus>(13).fill('Won'),
+    ...Array<OpportunityStatus>(13).fill('Booked'),
     ...Array<OpportunityStatus>(278).fill('Lost'),
   ]
   const OPP_COUNT = 321
