@@ -130,7 +130,6 @@ export function useLiveProject(): { state: LiveState; projectId: string | null; 
 
   useEffect(() => {
     let current = true
-    setState('loading')
     void (async () => {
       try {
         const [people, pid] = await Promise.all([loadPeople(), findProjectId(project.name)])

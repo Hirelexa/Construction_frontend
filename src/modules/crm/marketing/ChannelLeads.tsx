@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAsync } from '@shared/api/useAsync'
 import LogCallDrawer from '../sales/components/LogCallDrawer'
@@ -32,16 +32,17 @@ export default function ChannelLeads({
   const [params] = useSearchParams()
   const page = Math.max(1, Number(params.get('page')) || 1)
   const pageRows = Number(params.get('rows')) || 20
-  const [cursors, setCursors] = useState<Record<number, string | undefined>>({})
+  const filterKey = `${projectId ?? 'none'}:${sourceId ?? 'none'}:${pageRows}:${rev}`
+  const [cursors, setCursors] = useState<{ key: string; map: Record<number, string | undefined> }>({
+    key: filterKey,
+    map: {},
+  })
+  const cursorMap = cursors.key === filterKey ? cursors.map : {}
   const [callLead, setCallLead] = useState<string | null>(null)
 
-  useEffect(() => {
-    setCursors({})
-  }, [projectId, sourceId, pageRows, rev])
-
-  const cursor = page > 1 ? cursors[page] : undefined
+  const cursor = page > 1 ? cursorMap[page] : undefined
   const serverPage = useAsync(
-    `channel-leads:${projectId ?? 'none'}:${sourceId ?? 'none'}:${page}:${pageRows}:${cursor ?? ''}:${rev}`,
+    `channel-leads:${filterKey}:${page}:${cursor ?? ''}`,
     async () => {
       if (!projectId || !sourceId) return null
       const res = await loadLiveLeadPage(projectId, {
@@ -50,9 +51,11 @@ export default function ChannelLeads({
         cursor,
       })
       if (res.nextCursor) {
-        setCursors((prev) =>
-          prev[page + 1] === res.nextCursor ? prev : { ...prev, [page + 1]: res.nextCursor! },
-        )
+        setCursors((prev) => {
+          const base = prev.key === filterKey ? prev.map : {}
+          if (base[page + 1] === res.nextCursor) return prev
+          return { key: filterKey, map: { ...base, [page + 1]: res.nextCursor! } }
+        })
       }
       replaceLeads(res.leads, [...db.users, ...res.owners])
       return res

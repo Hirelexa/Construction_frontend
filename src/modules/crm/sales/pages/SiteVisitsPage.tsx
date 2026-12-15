@@ -174,7 +174,7 @@ export default function SiteVisitsPage() {
     return () => {
       active = false
     }
-  }, [projectId])
+  }, [projectId, rowsPerPage])
 
   const rows = useMemo<VisitRow[]>(() => {
     const byLead = new Map(db.leads.map((l) => [l.id, l]))

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, PhoneCall, Plus } from 'lucide-react'
 import {
@@ -70,15 +70,15 @@ export default function PreSalesModule() {
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
   const [rowsPerPage, setRowsPerPage] = useState(20)
-  const [cursors, setCursors] = useState<Record<number, string | undefined>>({})
   const [rev, setRev] = useState(0)
+  const filterKey = `${projectId ?? 'none'}:${tab}:${q.trim()}:${rowsPerPage}:${rev}`
+  const [cursors, setCursors] = useState<{ key: string; map: Record<number, string | undefined> }>({
+    key: filterKey,
+    map: {},
+  })
+  const cursorMap = cursors.key === filterKey ? cursors.map : {}
   const [add, setAdd] = useState<'one' | 'bulk' | null>(null)
   const [scheduleLead, setScheduleLead] = useState<{ id: string; label: string } | null>(null)
-
-  const filterKey = `${projectId ?? 'none'}:${tab}:${q.trim()}:${rowsPerPage}:${rev}`
-  useEffect(() => {
-    setCursors({})
-  }, [filterKey])
 
   const buildFilterParams = () => {
     const params = new URLSearchParams()
@@ -90,7 +90,7 @@ export default function PreSalesModule() {
     return params
   }
 
-  const cursor = page > 1 ? cursors[page] : undefined
+  const cursor = page > 1 ? cursorMap[page] : undefined
   const leadsPage = useAsync<{ items: PreSalesLeadRow[]; next_cursor: string | null; total: number }>(
     `presales:${filterKey}:${page}:${cursor ?? ''}`,
     async () => {
@@ -111,11 +111,11 @@ export default function PreSalesModule() {
         ).catch(() => ({ total: 0 })),
       ])
       if (pageData.next_cursor) {
-        setCursors((prev) =>
-          prev[page + 1] === pageData.next_cursor
-            ? prev
-            : { ...prev, [page + 1]: pageData.next_cursor! },
-        )
+        setCursors((prev) => {
+          const base = prev.key === filterKey ? prev.map : {}
+          if (base[page + 1] === pageData.next_cursor) return prev
+          return { key: filterKey, map: { ...base, [page + 1]: pageData.next_cursor! } }
+        })
       }
       return {
         items: pageData.items,
