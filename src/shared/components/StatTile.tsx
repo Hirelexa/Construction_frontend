@@ -1,4 +1,8 @@
-/** Small figure card with a coloured top edge: label, big value, one-line note. */
+/**
+ * One figure: a coloured dot with the label, the big value, one-line note. Tiles placed side by
+ * side in a grid are drawn as a single divided panel (see `.stat-tile` in theme.css), not as
+ * separate cards.
+ */
 export default function StatTile({
   label,
   value,
@@ -8,15 +12,22 @@ export default function StatTile({
   label: string
   value: string
   note?: string
-  /** top edge colour (CSS colour or var) */
+  /** colour of the dot beside the label (CSS colour or var) */
   color?: string
 }) {
   return (
-    <div
-      className="rounded-card border border-line/80 bg-surface px-card py-4 shadow-[0_1px_2px_rgb(30_60_140/0.05),0_12px_30px_-16px_rgb(30_60_140/0.22)]"
-      style={{ borderTop: `3px solid ${color}` }}
-    >
-      <div className="text-caption font-medium text-foreground-muted">{label}</div>
+    <div className="stat-tile">
+      <div className="flex items-center gap-2 text-caption font-medium text-foreground-muted">
+        <span
+          aria-hidden="true"
+          className="h-[8px] w-[8px] shrink-0 rounded-full"
+          style={{
+            background: color,
+            boxShadow: `0 0 0 3px color-mix(in srgb, ${color} 18%, transparent)`,
+          }}
+        />
+        {label}
+      </div>
       <div className="mt-1 text-stat tabular-nums text-foreground-ink">{value}</div>
       {note && <div className="mt-[2px] text-caption text-foreground-muted">{note}</div>}
     </div>
