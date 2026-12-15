@@ -263,7 +263,7 @@ function ChannelView({
             <Button onClick={() => setAssetsOpen(true)}>
               <ImageIcon size={14} className="mr-2" /> Assets
             </Button>
-            {group?.kind === 'offline' && (
+            {(group?.kind === 'offline' || group?.kind === 'partners') && (
               <Popover
                 align="right"
                 trigger={({ toggle }) => (

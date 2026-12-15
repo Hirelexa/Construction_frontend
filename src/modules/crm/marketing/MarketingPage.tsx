@@ -326,8 +326,7 @@ function MarketingView({ projectId, name }: { projectId: string; name: string })
           </div>
 
           <section className="flex flex-col gap-5" aria-label="Channels">
-            {/* Channel partners have their own tab, so this one shows physical and digital only. */}
-            {GROUPS.filter((g) => g.kind !== 'partners').map((g) => {
+            {GROUPS.map((g) => {
               const inGroup = cardRows.filter((r) => kindOfRow(r) === g.kind)
               const leads = leadCount(inGroup)
               const cards = inGroup.map((s) => (
