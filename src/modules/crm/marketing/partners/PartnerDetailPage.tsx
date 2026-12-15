@@ -16,7 +16,7 @@ import PartnerFormDrawer from './PartnerFormDrawer'
 import PartnerLeads from './PartnerLeads'
 import { PartnerCommissionsCard } from './PartnerCommissionsPage'
 import { AddLeadDrawer } from '../../sales/components/LeadFormDrawers'
-import { useLiveLeads } from '../../sales/liveLeads'
+import { useLiveProject } from '../../sales/liveLeads'
 
 const when = (iso: string | null) => (iso ? fmtDayTime(toLocalMinute(iso)) : '')
 
@@ -25,7 +25,7 @@ const when = (iso: string | null) => (iso ? fmtDayTime(toLocalMinute(iso)) : '')
  * Without them it would offer demo sources and save nothing, so it opens once they are there.
  */
 function PartnerLeadDrawer({ partner, onClose }: { partner: Partner; onClose: () => void }) {
-  const state = useLiveLeads()
+  const { state } = useLiveProject()
   const toast = useToast()
   const failed = state === 'error' || state === 'no-project'
   useEffect(() => {

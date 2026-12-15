@@ -575,8 +575,8 @@ describe('adding a lead from a partner’s page', () => {
     })
   })
 
-  it('says so when the project’s leads cannot be loaded, and opens no form', async () => {
-    mockApi(live({ '/projects/pid/leads?limit=100': { status: 500, body: apiError('x', 'No.') } }))
+  it('says so when the project cannot be loaded, and opens no form', async () => {
+    mockApi(live({ '/projects?limit=100&offset=0': { status: 500, body: apiError('x', 'No.') } }))
     renderAt('/partners/p1')
     fireEvent.click(await screen.findByRole('button', { name: 'Add lead' }))
     expect(await screen.findByText(/so a lead cannot be added now/)).toBeInTheDocument()
