@@ -26,6 +26,12 @@ const seeded = (id: string, name: string, swatch: readonly [string, string, stri
 export const PALETTES: readonly Palette[] = [
   { id: 'buildaxis', name: 'BuildAxis', tone: 'light', swatch: ['#1d63ed', '#16243f', '#cfe0fd'] },
   {
+    id: 'buildaxis-dark',
+    name: 'BuildAxis Dark',
+    tone: 'dark',
+    swatch: ['#3d7bf5', '#0a1120', '#a68bf5'],
+  },
+  {
     id: 'terracotta',
     name: 'Terracotta',
     tone: 'light',
