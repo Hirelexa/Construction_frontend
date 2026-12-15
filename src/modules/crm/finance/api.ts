@@ -367,6 +367,9 @@ export type BookingPick = {
   agreementValue: number
 }
 
+/** `findBookings` answers with this many at most; the search finds the others. */
+export const BOOKINGS_SHOWN = 8
+
 export async function findBookings(projectId: string, q: string): Promise<BookingPick[]> {
   const rows = await authedFetch<
     {
@@ -377,7 +380,7 @@ export async function findBookings(projectId: string, q: string): Promise<Bookin
       status: string
       agreement_value: string
     }[]
-  >(`${base(projectId)}/finance/bookings${query({ q: q.trim(), limit: 8 })}`)
+  >(`${base(projectId)}/finance/bookings${query({ q: q.trim(), limit: BOOKINGS_SHOWN })}`)
   return rows.map((b) => ({
     id: b.id,
     number: b.booking_number,

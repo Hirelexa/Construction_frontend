@@ -222,8 +222,12 @@ describe('Finance: invoices and payments', () => {
     )
     renderAt('/finance/invoices')
     const list = await screen.findByLabelText('Invoices')
-    expect(await within(list).findByText('Flat 4B · Foundation')).toBeInTheDocument()
-    expect(within(list).getByText('Flat 9A · Ad hoc invoice')).toBeInTheDocument()
+    const first = (await within(list).findByText('Asha Rao')).closest('tr')!
+    expect(within(first).getByText('4B')).toBeInTheDocument()
+    expect(within(first).getByText('Foundation')).toBeInTheDocument()
+    const second = within(list).getByText('Vikram Shah').closest('tr')!
+    expect(within(second).getByText('9A')).toBeInTheDocument()
+    expect(within(second).getByText('Ad hoc invoice')).toBeInTheDocument()
     const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
     expect(within(invoice).getByText('Flat 4B · Booking 7')).toBeInTheDocument()
   })
@@ -233,7 +237,8 @@ describe('Finance: invoices and payments', () => {
     renderAt('/finance/invoices')
     const list = await screen.findByLabelText('Invoices')
     expect(await within(list).findAllByText('Foundation')).toHaveLength(2)
-    expect(within(list).queryByText(/Flat /)).toBeNull()
+    const first = within(list).getByText('Asha Rao').closest('tr')!
+    expect(within(first).getByText('—')).toBeInTheDocument() // the flat
     const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
     expect(within(invoice).getByText('Booking 7')).toBeInTheDocument()
   })
@@ -303,6 +308,43 @@ describe('Finance: invoices and payments', () => {
     const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
     expect(await within(invoice).findByAltText('Bonsai housing')).toBeInTheDocument()
     expect(within(invoice).queryByAltText('Demo Constructions')).not.toBeInTheDocument()
+  })
+
+  it('lists the buyer accounts, and opens an invoice from one', async () => {
+    mockApi(
+      routes({
+        [`${P}/finance/bookings?limit=8`]: { body: PICK },
+        [`${P}/bookings/b1/finance`]: { body: BOOKING },
+      }),
+    )
+    renderAt('/finance/invoices')
+    await screen.findByLabelText('Invoice INV/2026-27/0001')
+    fireEvent.click(screen.getByRole('button', { name: 'Buyer accounts' }))
+    const list = screen.getByLabelText('Buyer accounts')
+    expect(await within(list).findByRole('button', { name: '#7' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(await screen.findByText('Invoices for Asha Rao (1)')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Invoice INV/2026-27/0001')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'INV/2026-27/0001' }))
+    expect(await screen.findByLabelText('Invoice INV/2026-27/0001')).toBeInTheDocument()
+    expect(screen.getByLabelText('Invoices')).toBeInTheDocument()
+  })
+
+  it('opens on the buyer when the search finds no invoice but finds a buyer', async () => {
+    mockApi(
+      routes({
+        [`${P}/invoices?status=all&q=Asha&limit=20`]: { body: { items: [], next_cursor: null } },
+        [`${P}/invoices/stats?status=all&q=Asha`]: { body: STATS },
+        [`${P}/finance/bookings?q=Asha&limit=8`]: { body: PICK },
+        [`${P}/bookings/b1/finance`]: { body: BOOKING },
+      }),
+    )
+    renderAt('/finance/invoices?q=Asha')
+    expect(await screen.findByText('Booking #7 · Flat 4B')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Invoices' }))
+    expect(screen.getByText('No invoices match')).toBeInTheDocument()
   })
 
   it('asks the server to filter, rather than filtering what it has', async () => {

@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Badge, Button, Card, Chip, PageHeader } from '@shared/components'
+import { Badge, Button, Card, Chip, PageHeader, Segmented } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { cn } from '@shared/utils/cn'
-import { fmtDay, inr, inrShort, pct } from '@shared/utils/format'
+import { fmtDayYear, inr, inrShort, pct } from '@shared/utils/format'
 import {
+  BOOKINGS_SHOWN,
   findBookings,
   loadInvoices,
   loadInvoiceStats,
@@ -48,12 +49,119 @@ function Kpi({
   )
 }
 
-function dueNote(v: InvoiceRow): string {
-  if (v.status === 'paid') return `Paid · was due ${fmtDay(v.dueOn)}`
-  if (v.status === 'void') return 'Void'
-  if (v.status === 'overdue') return `Was due ${fmtDay(v.dueOn)}`
-  return `Due ${fmtDay(v.dueOn)}`
+type View = 'invoices' | 'buyers'
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'invoices', label: 'Invoices' },
+  { id: 'buyers', label: 'Buyer accounts' },
+]
+
+type Head = { label: string; right?: boolean }
+
+const INVOICE_HEADS: Head[] = [
+  { label: 'Invoice' },
+  { label: 'Buyer' },
+  { label: 'Flat' },
+  { label: 'Milestone' },
+  { label: 'Due' },
+  { label: 'Total', right: true },
+  { label: 'Received', right: true },
+  { label: 'Balance', right: true },
+  { label: 'Status' },
+]
+const BUYER_HEADS: Head[] = [
+  { label: 'Booking' },
+  { label: 'Buyer' },
+  { label: 'Flat' },
+  { label: 'Agreement value', right: true },
+  { label: 'Status' },
+]
+
+/** The full-width list: about six rows show, the rest scroll under a fixed heading row. */
+function ListTable({
+  label,
+  heads,
+  children,
+}: {
+  label: string
+  heads: readonly Head[]
+  children: ReactNode
+}) {
+  return (
+    <div className="thin-scroll max-h-[320px] overflow-auto border-y border-line">
+      <table aria-label={label} className="w-full min-w-[720px] text-left text-body">
+        <thead className="sticky top-0 z-10 bg-canvas text-label uppercase text-foreground-muted shadow-[inset_0_-1px_0_var(--color-line)]">
+          <tr>
+            {heads.map((h) => (
+              <th
+                key={h.label}
+                className={cn(
+                  'px-4 py-2 font-medium whitespace-nowrap first:pl-5 last:pr-5',
+                  h.right && 'text-right',
+                )}
+              >
+                {h.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  )
 }
+
+/** One row. A click anywhere on it selects it; the button in its first cell does so by keyboard. */
+function ListRow({
+  name,
+  active,
+  onSelect,
+  children,
+}: {
+  name: string
+  active: boolean
+  onSelect: () => void
+  children: ReactNode
+}) {
+  return (
+    <tr
+      onClick={onSelect}
+      className={cn(
+        'cursor-pointer border-b border-line last:border-0',
+        active ? 'bg-pale' : 'hover:bg-hover',
+      )}
+    >
+      <td
+        className={cn(
+          'py-[10px] pr-4 pl-5 whitespace-nowrap',
+          active && 'shadow-[inset_3px_0_0_var(--color-brand)]',
+        )}
+      >
+        <button
+          type="button"
+          aria-pressed={active}
+          className={cn('cursor-pointer font-medium', active && 'text-brand')}
+        >
+          {name}
+        </button>
+      </td>
+      {children}
+    </tr>
+  )
+}
+
+function EmptyRow({ span, children }: { span: number; children: ReactNode }) {
+  return (
+    <tr>
+      <td colSpan={span} className="py-10 text-center text-foreground-muted">
+        {children}
+      </td>
+    </tr>
+  )
+}
+
+const CELL = 'px-4 py-[10px]'
+const MONEY = `${CELL} text-right whitespace-nowrap tabular-nums`
 
 /** Wait until the person stops typing before the list is asked for again. */
 function useSettled(value: string, ms = 300): string {
@@ -76,6 +184,7 @@ export default function InvoicesPage() {
   const q = useSettled(text)
   const [status, setStatus] = useState<InvoiceFilter['status']>('all')
   const [rev, setRev] = useState(0)
+  const [chosenView, setChosenView] = useState<View>()
   const [selectedId, setSelectedId] = useState<string>()
   const [selectedBookingId, setSelectedBookingId] = useState<string>()
   const [more, setMore] = useState<More>()
@@ -85,6 +194,7 @@ export default function InvoicesPage() {
   const canPay = useCan('finance:payments')
   const [raiseOpen, setRaiseOpen] = useState(false)
   const [msOpen, setMsOpen] = useState(false)
+  const detailRef = useRef<HTMLDivElement>(null)
 
   const filter: InvoiceFilter = { status, q }
   const key = `${projectId}|${status}|${q}|${rev}`
@@ -98,13 +208,17 @@ export default function InvoicesPage() {
   const items = [...(first.data?.items ?? []), ...(extra?.items ?? [])]
   const bookings = bookingsRes.data ?? []
   const next = extra ? extra.next : (first.data?.next ?? null)
-  const selected = selectedBookingId ? undefined : (items.find((i) => i.id === selectedId) ?? items[0])
-  const activeBookingId =
-    selectedBookingId && bookings.some((b) => b.id === selectedBookingId)
-      ? selectedBookingId
-      : !selected && bookings[0]
-        ? bookings[0].id
-        : undefined
+  // A search that finds a buyer but no invoice opens on the buyer, until a list is chosen by hand.
+  const onlyBuyers = status === 'all' && first.data?.items.length === 0 && bookings.length > 0
+  const view = chosenView ?? (onlyBuyers ? 'buyers' : 'invoices')
+  const selected = items.find((i) => i.id === selectedId) ?? items[0]
+  const booking = bookings.find((b) => b.id === selectedBookingId) ?? bookings[0]
+  const showDetail = () =>
+    detailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+  const openInvoice = (id: string) => {
+    setChosenView('invoices')
+    setSelectedId(id)
+  }
   const changed = () => setRev((n) => n + 1)
   const s = stats.data
 
@@ -159,11 +273,7 @@ export default function InvoicesPage() {
         <Kpi
           label="Invoiced"
           value={s ? inrShort(s.invoiced) : '—'}
-          note={
-            s
-              ? `${s.count} ${s.count === 1 ? 'invoice' : 'invoices'} to buyers`
-              : 'Loading…'
-          }
+          note={s ? `${s.count} ${s.count === 1 ? 'invoice' : 'invoices'} to buyers` : 'Loading…'}
         />
         <Kpi
           label="Received"
@@ -192,158 +302,153 @@ export default function InvoicesPage() {
         />
       </Card>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <Card className="flex flex-col gap-3">
-          <label className="relative block">
+      <Card padded={false} className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3">
+          <Segmented options={VIEWS} value={view} onChange={setChosenView} label="List" />
+          {view === 'invoices' && (
+            <div className="flex flex-wrap gap-2">
+              {FILTERS.map((f) => (
+                <Chip key={f.id} active={status === f.id} onClick={() => setStatus(f.id)}>
+                  {f.label}
+                </Chip>
+              ))}
+            </div>
+          )}
+          <label className="relative block w-full sm:ml-auto sm:w-[300px]">
             <Search size={14} className="absolute top-[12px] left-3 text-foreground-muted" />
             <input
               aria-label="Search invoices"
-              placeholder="Buyer, invoice number or flat"
+              placeholder={
+                view === 'buyers'
+                  ? 'Buyer, booking number or flat'
+                  : 'Buyer, invoice number or flat'
+              }
               value={text}
               onChange={(e) => setText(e.target.value)}
               className="h-[38px] w-full rounded-control border border-line-input bg-surface pr-3 pl-8 text-input outline-none focus:border-brand"
             />
           </label>
-          <div className="flex flex-wrap gap-2">
-            {FILTERS.map((f) => (
-              <Chip key={f.id} active={status === f.id} onClick={() => setStatus(f.id)}>
-                {f.label}
-              </Chip>
-            ))}
-          </div>
-          {first.error ? (
-            <p role="alert" className="py-6 text-center text-body text-danger">
-              {errorMessage(first.error)}
-            </p>
-          ) : (
-            <ul className="flex max-h-[640px] flex-col overflow-y-auto" aria-label="Invoices">
-              {items.map((v) => (
-                <li key={v.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedBookingId(undefined)
-                      setSelectedId(v.id)
-                    }}
-                    aria-pressed={v.id === selected?.id}
-                    className={cn(
-                      'flex w-full items-start justify-between gap-3 rounded-control px-3 py-3 text-left',
-                      v.id === selected?.id ? 'bg-pale' : 'hover:bg-hover',
-                    )}
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-subheading">{v.buyer}</span>
-                      <span className="block truncate text-caption text-foreground-body">
-                        {[v.unit ? `Flat ${v.unit}` : null, v.milestone ?? 'Ad hoc invoice']
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                      <span className="block truncate text-caption text-foreground-muted">
-                        {v.number} · {dueNote(v)}
-                      </span>
-                      {v.received > 0 && v.balance > 0 && (
-                        <span className="block truncate text-caption text-success">
-                          {inr(v.received)} paid · {inr(v.balance)} left
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-subheading">{inr(v.total)}</span>
-                      <Badge tone={STATUS_TONE[v.status]}>{STATUS_LABEL[v.status]}</Badge>
-                    </span>
-                  </button>
-                </li>
-              ))}
-              {first.loading && items.length === 0 && (
-                <li role="status" className="py-6 text-center text-body text-foreground-muted">
-                  Loading invoices…
-                </li>
-              )}
-              {!first.loading && items.length === 0 && bookings.length === 0 && (
-                <li className="py-6 text-center text-body text-foreground-muted">
-                  No invoices match
-                </li>
-              )}
-            </ul>
-          )}
-          {bookings.length > 0 && (
-            <div className="border-t border-line pt-3">
-              <div className="mb-1.5 px-1 text-caption font-semibold uppercase tracking-wide text-foreground-muted">
-                Buyer accounts ({bookings.length})
-              </div>
-              <ul className="flex max-h-[280px] flex-col gap-1 overflow-y-auto" aria-label="Buyer accounts">
-                {bookings.map((b) => (
-                  <li key={b.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedBookingId(b.id)}
-                      aria-pressed={b.id === activeBookingId}
-                      className={cn(
-                        'flex w-full items-center justify-between gap-2 rounded-control px-3 py-2 text-left',
-                        b.id === activeBookingId ? 'bg-pale' : 'hover:bg-hover',
-                      )}
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate text-subheading">{b.buyer}</span>
-                        <span className="block truncate text-caption text-foreground-muted">
-                          Booking #{b.number} · Flat {b.unit}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block text-caption font-semibold tabular-nums">
-                          {inr(b.agreementValue)}
-                        </span>
-                        <Badge tone="neutral">{b.status}</Badge>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <div className="flex items-center justify-between text-caption text-foreground-muted">
-            <span>{items.length} shown</span>
-            {next && (
-              <Button
-                className="h-[30px] px-[10px] text-caption"
-                disabled={loadingMore}
-                onClick={() => void showMore()}
-              >
-                Show more
-              </Button>
-            )}
-          </div>
-          {moreError && (
-            <p role="alert" className="text-caption text-danger">
-              {moreError}
-            </p>
-          )}
-        </Card>
+        </div>
 
-        {selected ? (
-          <InvoiceDetail
-            invoiceId={selected.id}
-            rev={rev}
-            onRecordPayment={() => setPay({ invoice: selected })}
-            onChanged={changed}
-          />
-        ) : activeBookingId ? (
-          <BuyerFinancialsCard
-            projectId={projectId}
-            bookingId={activeBookingId}
-            rev={rev}
-            onSelectInvoice={(id) => {
-              setSelectedBookingId(undefined)
-              setSelectedId(id)
-            }}
-            onRaiseInvoice={canInvoice ? () => setRaiseOpen(true) : undefined}
-            onRecordPayment={canPay ? (booking) => setPay({ booking }) : undefined}
-          />
+        {view === 'buyers' ? (
+          <ListTable label="Buyer accounts" heads={BUYER_HEADS}>
+            {bookings.map((b) => (
+              <ListRow
+                key={b.id}
+                name={`#${b.number}`}
+                active={b.id === booking?.id}
+                onSelect={() => {
+                  setSelectedBookingId(b.id)
+                  showDetail()
+                }}
+              >
+                <td className={cn(CELL, 'font-semibold whitespace-nowrap')}>{b.buyer}</td>
+                <td className={cn(CELL, 'whitespace-nowrap')}>{b.unit}</td>
+                <td className={cn(MONEY, 'font-semibold')}>{inr(b.agreementValue)}</td>
+                <td className={cn(CELL, 'pr-5')}>
+                  <Badge tone="neutral">{b.status}</Badge>
+                </td>
+              </ListRow>
+            ))}
+            {bookings.length === 0 && (
+              <EmptyRow span={BUYER_HEADS.length}>
+                {bookingsRes.loading ? 'Loading buyer accounts…' : 'No buyer accounts match'}
+              </EmptyRow>
+            )}
+          </ListTable>
+        ) : first.error ? (
+          <p role="alert" className="border-y border-line py-10 text-center text-body text-danger">
+            {errorMessage(first.error)}
+          </p>
         ) : (
-          <Card className="py-16 text-center text-body text-foreground-muted">
-            Select an invoice
-          </Card>
+          <ListTable label="Invoices" heads={INVOICE_HEADS}>
+            {items.map((v) => (
+              <ListRow
+                key={v.id}
+                name={v.number}
+                active={v.id === selected?.id}
+                onSelect={() => {
+                  setSelectedId(v.id)
+                  showDetail()
+                }}
+              >
+                <td className={cn(CELL, 'font-semibold whitespace-nowrap')}>{v.buyer}</td>
+                <td className={cn(CELL, 'whitespace-nowrap')}>{v.unit ?? '—'}</td>
+                <td className={CELL}>{v.milestone ?? 'Ad hoc invoice'}</td>
+                <td
+                  className={cn(
+                    CELL,
+                    'whitespace-nowrap',
+                    v.status === 'overdue' && 'font-medium text-danger',
+                  )}
+                >
+                  {fmtDayYear(v.dueOn)}
+                </td>
+                <td className={cn(MONEY, 'font-semibold')}>{inr(v.total)}</td>
+                <td className={cn(MONEY, v.received > 0 && 'text-success')}>{inr(v.received)}</td>
+                <td className={MONEY}>{inr(v.balance)}</td>
+                <td className={cn(CELL, 'pr-5')}>
+                  <Badge tone={STATUS_TONE[v.status]}>{STATUS_LABEL[v.status]}</Badge>
+                </td>
+              </ListRow>
+            ))}
+            {items.length === 0 && (
+              <EmptyRow span={INVOICE_HEADS.length}>
+                {first.loading ? <span role="status">Loading invoices…</span> : 'No invoices match'}
+              </EmptyRow>
+            )}
+          </ListTable>
         )}
+
+        <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 px-5 py-2 text-caption text-foreground-muted">
+          {view === 'buyers' ? (
+            <span>
+              {bookings.length} shown
+              {bookings.length >= BOOKINGS_SHOWN && ' · search to find other buyers'}
+            </span>
+          ) : (
+            <>
+              <span>{items.length} shown</span>
+              {moreError && (
+                <span role="alert" className="text-danger">
+                  {moreError}
+                </span>
+              )}
+              {next && (
+                <Button
+                  className="h-[30px] px-[10px] text-caption"
+                  disabled={loadingMore}
+                  onClick={() => void showMore()}
+                >
+                  Show more
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </Card>
+
+      <div ref={detailRef} className="scroll-mt-[96px] scroll-mb-4">
+        {view === 'buyers'
+          ? booking && (
+              <BuyerFinancialsCard
+                key={booking.id}
+                projectId={projectId}
+                booking={booking}
+                rev={rev}
+                onSelectInvoice={openInvoice}
+                onRaiseInvoice={canInvoice ? () => setRaiseOpen(true) : undefined}
+                onRecordPayment={canPay ? () => setPay({ booking }) : undefined}
+              />
+            )
+          : selected && (
+              <InvoiceDetail
+                invoiceId={selected.id}
+                rev={rev}
+                onRecordPayment={() => setPay({ invoice: selected })}
+                onChanged={changed}
+              />
+            )}
       </div>
 
       <RecordPaymentDrawer
@@ -359,7 +464,7 @@ export default function InvoicesPage() {
         onClose={() => setRaiseOpen(false)}
         projectId={projectId}
         onRaised={(id) => {
-          setSelectedId(id)
+          openInvoice(id)
           changed()
         }}
       />
