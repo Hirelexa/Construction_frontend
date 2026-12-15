@@ -149,6 +149,8 @@ type ApiInvoiceDetail = ApiInvoiceRow & {
   tax_percent: string
   tax_amount: string
   void_reason: string | null
+  /** Paid by the buyer and not used by any invoice yet; older servers leave it out. */
+  advance_available?: string
   timeline: {
     allocation_id: string
     payment_id: string
@@ -169,6 +171,8 @@ export type InvoiceDetail = InvoiceRow & {
   taxPercent: number
   tax: number
   voidReason: string | null
+  /** What the buyer has paid that no invoice has used yet. */
+  advance: number
   timeline: {
     id: string
     receipt: string
@@ -189,6 +193,7 @@ const toDetail = (d: ApiInvoiceDetail): InvoiceDetail => ({
   taxPercent: n(d.tax_percent),
   tax: n(d.tax_amount),
   voidReason: d.void_reason,
+  advance: n(d.advance_available ?? '0'),
   timeline: d.timeline.map((t) => ({
     id: t.allocation_id,
     receipt: t.receipt_number,
@@ -242,6 +247,14 @@ export async function raiseInvoice(
     }),
   )
 }
+
+/** Pay the invoice from the buyer's advance, up to its balance. Raising an invoice never does. */
+export const applyAdvance = async (projectId: string, invoiceId: string): Promise<InvoiceDetail> =>
+  toDetail(
+    await authedFetch<ApiInvoiceDetail>(`${base(projectId)}/invoices/${invoiceId}/apply-advance`, {
+      method: 'POST',
+    }),
+  )
 
 type ActionResult = { action: string; changed: number; skipped: number }
 

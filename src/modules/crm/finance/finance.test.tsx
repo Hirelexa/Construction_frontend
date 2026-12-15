@@ -524,6 +524,51 @@ describe('Finance: invoices and payments', () => {
     expect(await screen.findByLabelText('Invoice INV/2026-27/0003')).toBeInTheDocument()
   })
 
+  it('applies the money a buyer already paid only when asked to', async () => {
+    let paid = false
+    const due = {
+      ...DETAIL,
+      received_amount: '0.00',
+      balance: '500000.00',
+      percent_paid: '0.00',
+      status: 'open',
+      timeline: [],
+      advance_available: '700000.00',
+    }
+    const { calls } = mockApi(
+      routes({
+        [`${P}/invoices/inv1`]: () => ({
+          body: paid ? { ...DETAIL, advance_available: '200000.00', balance: '0.00' } : due,
+        }),
+        [`${P}/invoices/inv1/apply-advance`]: () => {
+          paid = true
+          return { body: { ...due, received_amount: '500000.00', balance: '0.00', status: 'paid' } }
+        },
+      }),
+    )
+    renderAt('/finance/invoices')
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    expect(within(invoice).getByText('₹7,00,000')).toBeInTheDocument()
+    expect(posts(calls, '/apply-advance')).toHaveLength(0)
+    fireEvent.click(
+      within(invoice).getByRole('button', { name: 'Apply ₹5,00,000 to this invoice' }),
+    )
+    expect(
+      await screen.findByText('₹5,00,000 of the advance applied to INV/2026-27/0001'),
+    ).toBeInTheDocument()
+    expect(posts(calls, '/apply-advance')).toHaveLength(1)
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /to this invoice/ })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('says nothing of an advance when there is none, or the server does not send it', async () => {
+    mockApi(routes())
+    renderAt('/finance/invoices')
+    await screen.findByLabelText('Invoice INV/2026-27/0001')
+    expect(screen.queryByText(/not used on any/)).not.toBeInTheDocument()
+  })
+
   it('voids an invoice with nothing received, after a reason', async () => {
     const { calls } = mockApi(
       routes({

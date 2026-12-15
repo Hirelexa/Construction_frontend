@@ -21,6 +21,7 @@ import { cn } from '@shared/utils/cn'
 import { fmtDay, fmtDayYear, inr } from '@shared/utils/format'
 import { downloadBlob } from '@shared/utils/download'
 import {
+  applyAdvance,
   demandLetter,
   demandLetterHtml,
   loadInvoice,
@@ -117,6 +118,11 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
       const r = await sendReminder(projectId, v.id)
       return r.changed > 0 ? `Reminder logged for ${v.buyer}` : 'No reminder was needed'
     })
+  const payFromAdvance = () =>
+    run(async () => {
+      const paid = await applyAdvance(projectId, v.id)
+      return `${inr(paid.received - v.received)} of the advance applied to ${v.number}`
+    })
   const letter = async () => {
     setBusy(true)
     setError(undefined)
@@ -212,6 +218,19 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
             </Button>
           )}
         </div>
+        {live && v.balance > 0 && v.advance > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas px-6 py-3 text-body sm:px-8 print:hidden">
+            <span>
+              {v.buyer} has already paid <strong>{inr(v.advance)}</strong> that is not used on any
+              invoice.
+            </span>
+            {canPay && (
+              <Button disabled={busy} onClick={() => void payFromAdvance()}>
+                Apply {inr(Math.min(v.advance, v.balance))} to this invoice
+              </Button>
+            )}
+          </div>
+        )}
         <div className="p-6 sm:p-8">
           <div className="grid items-start gap-x-8 gap-y-6 sm:grid-cols-2">
             <div>
