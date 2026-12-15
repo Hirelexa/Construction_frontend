@@ -5,6 +5,7 @@ import { CURRENT_USER_ID, LEAD_STATUSES, RATINGS } from '../constants'
 import { nowIso } from '../format'
 import { saveCall } from '../services/liveEntityService'
 import { errorMessage } from '@shared/api/client'
+import { FIELD_MAX, optionalTextError } from '@shared/utils/validators'
 import { statusLabel, statusValue } from '@shared/utils/leadStatus'
 import { leadFullName } from '../services/leadService'
 import { useDb } from '../store'
@@ -34,6 +35,7 @@ function Form({ leadId, onClose, onSavedAndList }: LogCallDrawerProps & { leadId
   const [start, setStart] = useState(now.slice(11, 16))
   const [end, setEnd] = useState('')
   const [busy, setBusy] = useState(false)
+  const summaryErr = optionalTextError(summary, FIELD_MAX.notes, 'Call summary')
   if (!lead) return null
 
   const save = async (thenList: boolean) => {
@@ -73,7 +75,7 @@ function Form({ leadId, onClose, onSavedAndList }: LogCallDrawerProps & { leadId
           )}
           <Button
             variant="primary"
-            disabled={!summary.trim() || busy}
+            disabled={!summary.trim() || Boolean(summaryErr) || busy}
             onClick={() => void save(false)}
           >
             Save
@@ -82,8 +84,9 @@ function Form({ leadId, onClose, onSavedAndList }: LogCallDrawerProps & { leadId
       }
     >
       <div className="flex flex-col gap-4">
-        <FormField label="Summary" required>
+        <FormField label="Summary" required error={summaryErr}>
           <Textarea
+            maxLength={FIELD_MAX.notes}
             placeholder="Enter call summary here"
             value={summary}
             onChange={(e) => setSummary(e.target.value)}

@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { Button, FormField, Input, Modal, Select, Textarea, useToast } from '@shared/components'
+import { errorMessage } from '@shared/api/client'
+import { FIELD_MAX, optionalTextError } from '@shared/utils/validators'
 import { BUDGETS, CONFIGURATIONS, CURRENT_USER_ID, STAGES } from '../constants'
+import { isServerId } from '../leadsApi'
+import { isLive, liveProjectId, reloadLive } from '../liveLeads'
+import { convertLeadApi } from '../salesApi'
 import { convertLead } from '../services/leadService'
 import { useDb } from '../store'
 import type { OpportunityStage } from '../types'
@@ -26,6 +31,9 @@ function Form({ leadId, onClose, onConverted }: Props & { leadId: string }) {
   const [config, setConfig] = useState<string>(CONFIGURATIONS[0])
   const [location, setLocation] = useState('')
   const [remarks, setRemarks] = useState('')
+  const [busy, setBusy] = useState(false)
+  const locationErr = optionalTextError(location, FIELD_MAX.city, 'Preferred Location')
+  const remarksErr = optionalTextError(remarks, FIELD_MAX.notes, 'Remarks')
 
   return (
     <Modal
@@ -34,12 +42,32 @@ function Form({ leadId, onClose, onConverted }: Props & { leadId: string }) {
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
           <Button
             variant="primary"
-            onClick={() => {
+            disabled={busy || Boolean(locationErr || remarksErr)}
+            onClick={async () => {
+              const ownerId = db.users.find((u) => u.name === owner)?.id
+              const projectId = liveProjectId()
+              if (isLive() && isServerId(leadId) && projectId) {
+                setBusy(true)
+                try {
+                  const created = await convertLeadApi(projectId, leadId, { ownerId, budget })
+                  await reloadLive()
+                  toast('Lead converted to opportunity')
+                  onClose()
+                  onConverted?.(created.id)
+                } catch (err) {
+                  toast(errorMessage(err))
+                } finally {
+                  setBusy(false)
+                }
+                return
+              }
               const opp = convertLead(CURRENT_USER_ID, leadId, {
-                ownerId: db.users.find((u) => u.name === owner)!.id,
+                ownerId: ownerId!,
                 stage: stage as OpportunityStage,
                 preferredBudget: budget,
                 configuration: config,
@@ -51,7 +79,7 @@ function Form({ leadId, onClose, onConverted }: Props & { leadId: string }) {
               onConverted?.(opp.id)
             }}
           >
-            Convert
+            {busy ? 'Converting…' : 'Convert'}
           </Button>
         </>
       }
@@ -78,13 +106,21 @@ function Form({ leadId, onClose, onConverted }: Props & { leadId: string }) {
           />
         </FormField>
         <div className="sm:col-span-2">
-          <FormField label="Preferred Location">
-            <Input value={location} onChange={(e) => setLocation(e.target.value)} />
+          <FormField label="Preferred Location" error={locationErr}>
+            <Input
+              maxLength={FIELD_MAX.city}
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+            />
           </FormField>
         </div>
         <div className="sm:col-span-2">
-          <FormField label="Remarks">
-            <Textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+          <FormField label="Remarks" error={remarksErr}>
+            <Textarea
+              maxLength={FIELD_MAX.notes}
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+            />
           </FormField>
         </div>
       </div>

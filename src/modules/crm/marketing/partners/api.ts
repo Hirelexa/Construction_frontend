@@ -609,7 +609,7 @@ export async function listPeople(self: Person, canListUsers: boolean): Promise<P
   facets.managers.forEach((m) => found.set(m.id, m.name))
   if (canListUsers) {
     try {
-      const members = await allPages<ApiMember>('/admin/users', 100)
+      const members = await allPages<ApiMember>('/admin/users?module=crm', 100)
       members
         .filter((m) => m.kind === 'user' && m.status === 'active')
         .forEach((m) => found.set(m.id, m.name || m.email))

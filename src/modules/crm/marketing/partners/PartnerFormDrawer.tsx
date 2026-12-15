@@ -14,10 +14,28 @@ import {
 } from './api'
 import { FormSection, LabelsInput, PersonSelect } from './fields'
 import { PATTERNS, percentError, toE164 } from './format'
+import {
+  FIELD_MAX,
+  countryCodeError,
+  phoneError,
+  sanitizeCountryCodeInput,
+  sanitizePhoneInput,
+} from '@shared/utils/validators'
+
+function splitPhone(raw: string | null | undefined): { code: string; num: string } {
+  const s = (raw ?? '').trim()
+  if (!s) return { code: '+91', num: '' }
+  const digits = s.replace(/\D/g, '')
+  if (s.startsWith('+') && digits.length > 10) {
+    return { code: `+${digits.slice(0, digits.length - 10)}`, num: digits.slice(-10) }
+  }
+  return { code: '+91', num: digits.slice(-10) }
+}
 
 type Form = {
   name: string
   company: string
+  countryCode: string
   phone: string
   email: string
   altEmails: string[]
@@ -43,10 +61,13 @@ type Form = {
   bankName: string
 }
 
-const fromPartner = (p: Partner | null): Form => ({
-  name: p?.name ?? '',
-  company: p?.company ?? '',
-  phone: p?.phone ?? '',
+const fromPartner = (p: Partner | null): Form => {
+  const split = splitPhone(p?.phone)
+  return {
+    name: p?.name ?? '',
+    company: p?.company ?? '',
+    countryCode: split.code,
+    phone: split.num,
   email: p?.email ?? '',
   altEmails: p?.alternateEmails ?? [],
   altPhones: p?.alternatePhones ?? [],
@@ -68,18 +89,24 @@ const fromPartner = (p: Partner | null): Form => ({
   holder: p?.bank?.holder ?? '',
   account: '',
   ifsc: p?.bank?.ifsc ?? '',
-  bankName: p?.bank?.bankName ?? '',
-})
+    bankName: p?.bank?.bankName ?? '',
+  }
+}
 
 type Errors = Partial<Record<keyof Form | 'contact', string>>
 
 function check(f: Form, original: Partner | null): Errors {
   const e: Errors = {}
   if (!f.name.trim()) e.name = 'Enter the partner’s name'
-  const phone = f.phone.trim() ? toE164(f.phone) : ''
-  if (!phone && !f.email.trim()) e.contact = 'Enter a mobile number or an email'
+  if (f.name.length > FIELD_MAX.name) e.name = `Name must be at most ${FIELD_MAX.name} characters`
+  const codeErr = f.phone.trim() ? countryCodeError(f.countryCode, { required: true, tried: true }) : undefined
+  if (codeErr) e.countryCode = codeErr
+  const pErr = f.phone.trim() ? phoneError(f.phone, { required: true, tried: true }) : undefined
+  if (pErr) e.phone = pErr
+  const phone = f.phone.trim() && !codeErr && !pErr ? toE164(`${f.countryCode}${f.phone}`) : ''
+  if (!f.phone.trim() && !f.email.trim()) e.contact = 'Enter a mobile number or an email'
   if (phone && !PATTERNS.phone.test(phone))
-    e.phone = 'A 10-digit mobile, or +country code and number'
+    e.phone = 'Enter a valid 10-digit mobile number'
   if (f.email.trim() && !PATTERNS.email.test(f.email.trim())) e.email = 'Enter a valid email'
   if (f.pincode.trim() && !PATTERNS.pincode.test(f.pincode.trim())) e.pincode = 'Six digits'
   if (f.gst.trim() && !PATTERNS.gst.test(f.gst.trim())) e.gst = 'A 15-character GSTIN'
@@ -145,8 +172,9 @@ function payload(f: Form, original: Partner | null, canSetTds: boolean): Partner
     const v = f[key].trim().toUpperCase()
     if (!original || v !== before[key]) out[api] = v || null
   }
-  const phone = f.phone.trim() ? toE164(f.phone) : ''
-  if (!original || phone !== before.phone) out.phone_e164 = phone || null
+  const phone = f.phone.trim() ? toE164(`${f.countryCode.trim()}${f.phone.trim()}`) : ''
+  const beforePhone = before.phone.trim() ? toE164(`${before.countryCode}${before.phone}`) : ''
+  if (!original || phone !== beforePhone) out.phone_e164 = phone || null
   if (!original || f.email.trim() !== before.email) out.email = orNull(f.email)
   if (!original || f.labels.join('\n') !== before.labels.join('\n')) out.labels = f.labels
   const altEmails = f.altEmails.map((v) => v.trim()).filter(Boolean)
@@ -336,18 +364,37 @@ function PartnerForm({
           <FormField label="Name" required error={err('name')}>
             <Input
               aria-label="Name"
-              maxLength={200}
               value={form.name}
               onChange={(e) => set('name', e.target.value)}
             />
           </FormField>
-          {input('company', 'Company or firm', { maxLength: 200 })}
+          {input('company', 'Company or firm', { maxLength: 120 })}
         </FormSection>
 
         <FormSection title="Contact" hint="A mobile number or an email is needed.">
           <div className="grid gap-3 sm:grid-cols-2">
-            {input('phone', 'Mobile', { inputMode: 'tel', placeholder: '98765 43210' })}
-            {input('email', 'Email', { type: 'email', maxLength: 254 })}
+            <div className="grid grid-cols-[92px_1fr] gap-2">
+              <FormField label="Code" error={err('countryCode')}>
+                <Input
+                  aria-label="Country code"
+                  maxLength={4}
+                  placeholder="+91"
+                  value={form.countryCode}
+                  onChange={(e) => set('countryCode', sanitizeCountryCodeInput(e.target.value))}
+                />
+              </FormField>
+              <FormField label="Mobile" error={err('phone')}>
+                <Input
+                  aria-label="Mobile"
+                  inputMode="numeric"
+                  maxLength={10}
+                  placeholder="9876543210"
+                  value={form.phone}
+                  onChange={(e) => set('phone', sanitizePhoneInput(e.target.value))}
+                />
+              </FormField>
+            </div>
+            {input('email', 'Email', { type: 'email', maxLength: FIELD_MAX.email })}
           </div>
           {err('contact') && <p className="text-caption text-danger">{err('contact')}</p>}
         </FormSection>

@@ -16,6 +16,16 @@ import {
 } from '@shared/components'
 import { inrShort, parseRupees } from '@shared/utils/format'
 import {
+  FIELD_MAX,
+  countryCodeError,
+  emailError,
+  optionalTextError,
+  phoneError,
+  requiredTextError,
+  sanitizeCountryCodeInput,
+  sanitizePhoneInput,
+} from '@shared/utils/validators'
+import {
   MAX_CITY,
   PROPERTY_TYPES,
   PURCHASE_TIMELINES,
@@ -24,7 +34,7 @@ import {
   type PropertyType,
 } from '@shared/utils/leadPreferences'
 import { CURRENT_USER_ID } from '../constants'
-import { isLive, pushCreate } from '../liveLeads'
+import { isLive, pushCreate, pushImport } from '../liveLeads'
 import { useSourceOptions } from '../useSourceOptions'
 import { isPartnerSource } from '../partnerSource'
 import PartnerSelect, { type PickedPartner } from './PartnerSelect'
@@ -41,17 +51,20 @@ export function AddLeadDrawer({
   onClose,
   defaultSource,
   defaultSubSource,
+  defaultPartner,
 }: {
   open: boolean
   onClose: () => void
   defaultSource?: string
   defaultSubSource?: string
+  defaultPartner?: { id: string; name: string }
 }) {
   return open ? (
     <AddLeadForm
       onClose={onClose}
       defaultSource={defaultSource}
       defaultSubSource={defaultSubSource}
+      defaultPartner={defaultPartner}
     />
   ) : null
 }
@@ -60,16 +73,19 @@ function AddLeadForm({
   onClose,
   defaultSource,
   defaultSubSource,
+  defaultPartner,
 }: {
   onClose: () => void
   defaultSource?: string
   defaultSubSource?: string
+  defaultPartner?: { id: string; name: string }
 }) {
   const db = useDb()
   const toast = useToast()
   const [f, setF] = useState({
     firstName: '',
     lastName: '',
+    countryCode: '+91',
     mobile: '',
     email: '',
     source: defaultSource ?? '',
@@ -85,21 +101,47 @@ function AddLeadForm({
   const [nri, setNri] = useState(false)
   const [saving, setSaving] = useState(false)
   const [touched, setTouched] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   // Who brought the lead; asked only when the source is a channel partner.
-  const [partner, setPartner] = useState<PickedPartner>(null)
+  const [partner, setPartner] = useState<PickedPartner>(defaultPartner ?? null)
   const set = (k: keyof typeof f, v: string) => {
+    setSubmitError(null)
     setF({ ...f, [k]: v, ...(k === 'source' ? { subSource: '' } : {}) })
     if (k === 'source' && !isPartnerSource(v)) setPartner(null)
   }
   const sources = useSourceOptions()
   // A source with no sub-sources is chosen on its own.
   const subs = sources.subSources[f.source] ?? []
-  const err = (k: 'firstName' | 'mobile' | 'source' | 'subSource') =>
-    touched && !f[k] && (k !== 'subSource' || subs.length > 0) ? 'Required' : undefined
+  const firstNameErr = requiredTextError(f.firstName, touched, FIELD_MAX.name, 'First name')
+  const lastNameErr = optionalTextError(f.lastName, FIELD_MAX.name, 'Last name')
+  const codeErr = countryCodeError(f.countryCode, { required: true, tried: touched })
+  const mobileErr = phoneError(f.mobile, { required: true, tried: touched })
+  const emailErr = emailError(f.email)
+  const campaignErr = optionalTextError(f.campaign, FIELD_MAX.campaign, 'Campaign')
+  const cityErr = optionalTextError(f.city, MAX_CITY, 'City')
+  const descErr = optionalTextError(f.description, FIELD_MAX.notes, 'Description')
+  const err = (k: 'firstName' | 'mobile' | 'source' | 'subSource') => {
+    if (k === 'firstName') return firstNameErr
+    if (k === 'mobile') return mobileErr
+    return touched && !f[k] && (k !== 'subSource' || subs.length > 0) ? 'Required' : undefined
+  }
   const budget = parseRupees(f.budget)
   const budgetBad = Number.isNaN(budget)
   const valid =
-    f.firstName && f.mobile && f.source && (f.subSource || subs.length === 0) && !budgetBad
+    !firstNameErr &&
+    !lastNameErr &&
+    !codeErr &&
+    !mobileErr &&
+    !emailErr &&
+    !campaignErr &&
+    !cityErr &&
+    !descErr &&
+    f.firstName.trim() !== '' &&
+    f.countryCode.trim() !== '' &&
+    f.mobile.trim() !== '' &&
+    f.source &&
+    (f.subSource || subs.length === 0) &&
+    !budgetBad
 
   return (
     <Drawer
@@ -116,9 +158,10 @@ function AddLeadForm({
               setTouched(true)
               if (!valid) return
               const payload = {
-                firstName: f.firstName,
-                lastName: f.lastName,
-                mobile: f.mobile,
+                firstName: f.firstName.trim(),
+                lastName: f.lastName.trim(),
+                countryCode: f.countryCode.trim(),
+                mobile: f.mobile.trim(),
                 email: f.email,
                 source: f.source,
                 subSource: f.subSource,
@@ -135,12 +178,15 @@ function AddLeadForm({
               }
               if (isLive()) {
                 setSaving(true)
+                setSubmitError(null)
                 try {
                   await pushCreate(payload, true)
                   toast('Lead added')
                   onClose()
                 } catch (err) {
-                  toast(errorMessage(err))
+                  const msg = errorMessage(err)
+                  setSubmitError(msg)
+                  toast(msg)
                 } finally {
                   setSaving(false)
                 }
@@ -157,21 +203,53 @@ function AddLeadForm({
       }
     >
       <div className="flex flex-col gap-3">
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-control border border-danger/40 bg-danger/10 px-3 py-2 text-caption text-danger"
+          >
+            {submitError}
+          </div>
+        )}
         <FormField label="First name" required error={err('firstName')}>
-          <Input value={f.firstName} onChange={(e) => set('firstName', e.target.value)} />
-        </FormField>
-        <FormField label="Last name">
-          <Input value={f.lastName} onChange={(e) => set('lastName', e.target.value)} />
-        </FormField>
-        <FormField label="Mobile" required error={err('mobile')}>
           <Input
-            inputMode="numeric"
-            value={f.mobile}
-            onChange={(e) => set('mobile', e.target.value)}
+            value={f.firstName}
+            onChange={(e) => set('firstName', e.target.value)}
           />
         </FormField>
-        <FormField label="Email">
-          <Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} />
+        <FormField label="Last name" error={lastNameErr}>
+          <Input
+            value={f.lastName}
+            onChange={(e) => set('lastName', e.target.value)}
+          />
+        </FormField>
+        <div className="grid grid-cols-[110px_1fr] gap-2">
+          <FormField label="Code" required error={codeErr}>
+            <Input
+              aria-label="Country code"
+              maxLength={4}
+              placeholder="+91"
+              value={f.countryCode}
+              onChange={(e) => set('countryCode', sanitizeCountryCodeInput(e.target.value))}
+            />
+          </FormField>
+          <FormField label="Mobile" required error={err('mobile')}>
+            <Input
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="10-digit number"
+              value={f.mobile}
+              onChange={(e) => set('mobile', sanitizePhoneInput(e.target.value))}
+            />
+          </FormField>
+        </div>
+        <FormField label="Email" error={emailErr}>
+          <Input
+            type="email"
+            maxLength={FIELD_MAX.email}
+            value={f.email}
+            onChange={(e) => set('email', e.target.value)}
+          />
         </FormField>
         <FormField label="Source" required error={err('source')}>
           {defaultSource ? (
@@ -203,11 +281,20 @@ function AddLeadForm({
             />
           )}
         </FormField>
-        {isPartnerSource(f.source) && (
-          <PartnerSelect value={partner?.id ?? ''} onChange={setPartner} />
-        )}
-        <FormField label="Campaign">
-          <Input value={f.campaign} onChange={(e) => set('campaign', e.target.value)} />
+        {isPartnerSource(f.source) &&
+          (defaultPartner ? (
+            <FormField label="Channel partner">
+              <Input value={defaultPartner.name} readOnly disabled />
+            </FormField>
+          ) : (
+            <PartnerSelect value={partner?.id ?? ''} onChange={setPartner} />
+          ))}
+        <FormField label="Campaign" error={campaignErr}>
+          <Input
+            maxLength={FIELD_MAX.campaign}
+            value={f.campaign}
+            onChange={(e) => set('campaign', e.target.value)}
+          />
         </FormField>
         <FormField
           label="Budget"
@@ -252,10 +339,10 @@ function AddLeadForm({
             onChange={(e) => set('timeline', e.target.value)}
           />
         </FormField>
-        <FormField label="City they live in">
+        <FormField label="City they live in" error={cityErr}>
           <Input
-            value={f.city}
             maxLength={MAX_CITY}
+            value={f.city}
             placeholder="Pune"
             onChange={(e) => set('city', e.target.value)}
           />
@@ -273,8 +360,12 @@ function AddLeadForm({
             onChange={(e) => set('owner', e.target.value)}
           />
         </FormField>
-        <FormField label="Description">
-          <Textarea value={f.description} onChange={(e) => set('description', e.target.value)} />
+        <FormField label="Description" error={descErr}>
+          <Textarea
+            maxLength={FIELD_MAX.notes}
+            value={f.description}
+            onChange={(e) => set('description', e.target.value)}
+          />
         </FormField>
       </div>
     </Drawer>
@@ -333,6 +424,7 @@ export function BulkImportDrawer({
   const [rows, setRows] = useState<string[][]>([])
   const [fileName, setFileName] = useState('')
   const [listName, setListName] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   if (!open) return null
   const list = lists.find((l) => l.name === listName)
 
@@ -358,14 +450,68 @@ export function BulkImportDrawer({
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose} disabled={submitting}>
+            Cancel
+          </Button>
           <Button
             variant="primary"
-            disabled={rows.length === 0}
-            onClick={() => {
+            disabled={rows.length === 0 || submitting}
+            onClick={async () => {
+              setError('')
               const prepared = applyDefaultSource(rows, defaultSource, defaultSubSource)
               const problems = importProblems(prepared)
               if (problems.length > 0) return setError(problems.join(' '))
+
+              if (isLive()) {
+                setSubmitting(true)
+                try {
+                  const report = await pushImport(prepared, list?.id)
+                  if (!report) {
+                    setError('Could not complete import.')
+                    return
+                  }
+                  const { created, duplicates, errors, list_added = 0 } = report
+                  if (created === 0 && duplicates > 0) {
+                    if (list && list_added > 0) {
+                      toast(
+                        `${list_added} existing lead${list_added === 1 ? '' : 's'} added to ${list.name} (${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped)`,
+                      )
+                      onClose()
+                      return
+                    }
+                    setError(
+                      `No new leads imported — ${duplicates} duplicate lead${duplicates === 1 ? '' : 's'} already exist.`,
+                    )
+                    return
+                  }
+                  if (created === 0) {
+                    const firstErr = errors?.[0]
+                    const msg =
+                      typeof firstErr === 'string'
+                        ? firstErr
+                        : firstErr?.reason
+                          ? `Row ${firstErr.row ?? '?'}: ${firstErr.reason}`
+                          : 'No valid rows found. Each row needs a first name and mobile.'
+                    setError(msg)
+                    return
+                  }
+                  const base = list
+                    ? `${created} lead${created === 1 ? '' : 's'} imported into ${list.name}`
+                    : `${created} lead${created === 1 ? '' : 's'} imported`
+                  const dupNote =
+                    duplicates > 0
+                      ? `, ${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped`
+                      : ''
+                  toast(`${base}${dupNote}`)
+                  onClose()
+                } catch (err) {
+                  setError(errorMessage(err))
+                } finally {
+                  setSubmitting(false)
+                }
+                return
+              }
+
               const n = importLeadRows(CURRENT_USER_ID, prepared, list?.id)
               if (n === 0)
                 return setError('No valid rows found. Each row needs a first name and mobile.')
@@ -373,7 +519,7 @@ export function BulkImportDrawer({
               onClose()
             }}
           >
-            Import
+            {submitting ? 'Importing…' : 'Import'}
           </Button>
         </>
       }

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, Modal, Tabs, Textarea, useToast } from '@shared/components'
 import { ApiError } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
-import { fmtDayYear, inr, towerLabel } from '@shared/utils/format'
+import { fmtDay, fmtDayYear, inr, towerLabel } from '@shared/utils/format'
+import { loadBookingFinance, type BookingFinance } from '../finance/api'
 import {
   customerAction,
   errorMessage,
@@ -157,16 +159,115 @@ export default function OwnerDetail({ customerId, projectId, onCustomer }: Props
         </ul>
       )}
 
-      {tab === 'payments' && (
-        <p className="py-4 text-center text-body text-foreground-muted">
-          Payments are tracked per booking in Finance, which is not connected to this screen yet.
-        </p>
-      )}
+      {tab === 'payments' && <OwnerPayments owner={owner} />}
 
       {tab === 'documents' && (
         <CustomerDocuments customerId={owner.id} readOnly={owner.erased} onChanged={reload} />
       )}
     </Card>
+  )
+}
+
+function OwnerPayments({ owner }: { owner: CustomerDetail }) {
+  const res = useAsync<
+    (BookingFinance & { bookingId: string; unitNumber: string; bookingNumber: number })[]
+  >(
+    `owner-payments:${owner.id}:${owner.units.map((u) => u.booking_id).join(',')}`,
+    async () => {
+      if (owner.units.length === 0) return []
+      const settled = await Promise.all(
+        owner.units.map(async (u) => {
+          const fin = await loadBookingFinance(u.project_id, u.booking_id)
+          return {
+            ...fin,
+            bookingId: u.booking_id,
+            unitNumber: u.unit_number,
+            bookingNumber: u.booking_number,
+          }
+        }),
+      )
+      return settled
+    },
+  )
+
+  if (owner.units.length === 0) {
+    return (
+      <p className="py-4 text-center text-body text-foreground-muted">
+        Not a buyer on any booking yet
+      </p>
+    )
+  }
+  if (res.loading) {
+    return (
+      <p role="status" className="py-4 text-center text-body text-foreground-muted">
+        Loading payments…
+      </p>
+    )
+  }
+  if (res.error) {
+    return (
+      <p role="alert" className="py-4 text-center text-body text-danger">
+        {errorMessage(res.error)}
+      </p>
+    )
+  }
+
+  const list = res.data ?? []
+  return (
+    <div className="flex flex-col gap-3">
+      {list.map((fin) => {
+        const balanceLeft = Math.max(0, fin.agreementValue - fin.received)
+        return (
+          <div key={fin.bookingId} className="rounded-control border border-line bg-canvas p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-subheading font-semibold">
+                {bookingRef(fin.bookingNumber)} · {fin.unitNumber}
+              </span>
+              <Link
+                to="/crm/finance/invoices"
+                className="text-caption font-medium text-brand hover:underline"
+              >
+                Open in Finance
+              </Link>
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-2 text-caption">
+              <div>
+                <div className="text-foreground-muted">Agreement</div>
+                <div className="font-semibold tabular-nums">{inr(fin.agreementValue)}</div>
+              </div>
+              <div>
+                <div className="text-foreground-muted">Total paid</div>
+                <div className="font-semibold text-success tabular-nums">{inr(fin.received)}</div>
+              </div>
+              <div>
+                <div className="text-foreground-muted">Balance left</div>
+                <div className="font-semibold tabular-nums">{inr(balanceLeft)}</div>
+              </div>
+            </div>
+            <div className="mt-2 border-t border-line/60 pt-2">
+              <div className="mb-1 text-caption font-medium text-foreground-muted">
+                Transactions ({fin.payments.length})
+              </div>
+              {fin.payments.length === 0 ? (
+                <p className="text-caption text-foreground-muted">No payments recorded yet.</p>
+              ) : (
+                <ul className="flex flex-col gap-1 text-caption">
+                  {fin.payments.map((p) => (
+                    <li key={p.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate">
+                        <span className="font-mono font-medium">{p.receiptNumber}</span> ·{' '}
+                        {fmtDay(p.receivedOn)} · {p.mode.toUpperCase()}
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums">{inr(p.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )
+      })}
+    </div>
   )
 }
 

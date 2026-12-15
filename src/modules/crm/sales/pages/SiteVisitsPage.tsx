@@ -9,6 +9,7 @@ import {
   EmptyState,
   FormField,
   Input,
+  Pagination,
   Select,
   Tabs,
   Text,
@@ -49,7 +50,13 @@ function statusTone(status: SiteVisitStatus) {
   return 'info' as const
 }
 
-function ScheduleVisitDrawer({ onClose }: { onClose: () => void }) {
+export function ScheduleVisitDrawer({
+  onClose,
+  initialLeadId,
+}: {
+  onClose: () => void
+  initialLeadId?: string
+}) {
   const db = useDb()
   const toast = useToast()
   const leads = useMemo(
@@ -57,7 +64,9 @@ function ScheduleVisitDrawer({ onClose }: { onClose: () => void }) {
       db.leads.map((l) => ({ id: l.id, label: `${leadFullName(l)} (${l.mobile || l.leadId})` })),
     [db.leads],
   )
-  const [leadLabel, setLeadLabel] = useState(leads[0]?.label ?? '')
+  const [leadLabel, setLeadLabel] = useState(
+    () => (initialLeadId ? leads.find((l) => l.id === initialLeadId)?.label : undefined) ?? leads[0]?.label ?? '',
+  )
   const [when, setWhen] = useState('')
   const [hostName, setHostName] = useState(
     db.users.find((u) => u.id === CURRENT_USER_ID)?.name ?? db.users[0]?.name ?? '',
@@ -140,6 +149,8 @@ export default function SiteVisitsPage() {
   const canEdit = useCan('sales:edit') || (liveState !== undefined && liveState !== 'live')
   const [tab, setTab] = useState('all')
   const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const [rowsPerPage, setRowsPerPage] = useState(20)
   const [scheduling, setScheduling] = useState(false)
 
   useEffect(() => {
@@ -258,7 +269,14 @@ export default function SiteVisitsPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs items={STATUS_TABS} active={tab} onChange={setTab} />
+        <Tabs
+          items={STATUS_TABS}
+          active={tab}
+          onChange={(v) => {
+            setTab(v)
+            setPage(1)
+          }}
+        />
         <div className="relative w-full max-w-xs">
           <Search
             size={14}
@@ -268,7 +286,10 @@ export default function SiteVisitsPage() {
             aria-label="Search site visits"
             placeholder="Search lead, mobile, host..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setPage(1)
+            }}
             className="pl-8"
           />
         </div>
@@ -287,7 +308,24 @@ export default function SiteVisitsPage() {
           }
         />
       ) : (
-        <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} />
+        <>
+          <DataTable
+            columns={columns}
+            rows={rows.slice((page - 1) * rowsPerPage, page * rowsPerPage)}
+            rowKey={(r) => r.id}
+          />
+          <Pagination
+            page={page}
+            rows={rowsPerPage}
+            total={rows.length}
+            rowOptions={[20, 50, 100]}
+            onPage={setPage}
+            onRows={(r) => {
+              setRowsPerPage(r)
+              setPage(1)
+            }}
+          />
+        </>
       )}
 
       {scheduling && <ScheduleVisitDrawer onClose={() => setScheduling(false)} />}

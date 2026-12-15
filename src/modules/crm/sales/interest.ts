@@ -11,32 +11,37 @@ export const INTEREST_TONE: Record<Interest, BadgeTone> = {
   Cold: 'info',
 }
 
-const DAY = 86_400_000
-/** Contact within this many days counts as recent. */
-const RECENT_DAYS = 14
-const FRESH_DAYS = 7
-
 type Source = Pick<Opportunity, 'rating' | 'stage' | 'status' | 'activityAt'> & {
   siteVisitCompletedCount: number
+  callsCount?: number
+  notesCount?: number
+  tasksCount?: number
+  latestCall?: string
 }
 
 /**
- * Cold, Warm or Hot from what the buyer has done, so it follows them without anyone updating it:
- * - Hot: a won deal, or one in negotiation or booking, or a site visit made lately.
- * - Warm: a site visit made earlier, a follow-up under way, or the lead was in touch this week.
- * - Cold: everything else, and every lost deal.
+ * Cold, Warm or Hot from all engagement signals (calls, notes, tasks, site visits, stage):
+ * - Lost -> Cold; Won or Negotiation / Booking stage -> Hot.
+ * - Score = completed site visits (1 -> 40, 2+ -> 70) + calls (15 each, max 30) + notes/tasks (10 each, max 20).
+ * - Hot >= 70, Warm >= 40, Cold < 40 (new unengaged leads start Cold).
  * A Cold, Warm or Hot rating set by the owner on the opportunity wins over all of this.
  */
-export function opportunityInterest(o: Source, now: number = Date.now()): Interest {
+export function opportunityInterest(o: Source): Interest {
   if (o.rating === 'Cold' || o.rating === 'Warm' || o.rating === 'Hot') return o.rating
   if (o.status === 'Lost') return 'Cold'
   if (o.status === 'Won') return 'Hot'
-  const idle = (now - new Date(o.activityAt).getTime()) / DAY
-  const recent = idle <= RECENT_DAYS
   if (o.stage === 'Negotiation' || o.stage === 'Booking') return 'Hot'
-  if (o.siteVisitCompletedCount > 0) return recent ? 'Hot' : 'Warm'
-  if (o.stage === 'Site Visit' || o.stage === 'Follow Up') return recent ? 'Warm' : 'Cold'
-  return idle <= FRESH_DAYS ? 'Warm' : 'Cold'
+
+  const visits = o.siteVisitCompletedCount
+  const visitPts = visits <= 0 ? 0 : visits === 1 ? 40 : 70
+  const calls = o.callsCount ?? (o.latestCall ? 1 : 0)
+  const callPts = Math.min(30, calls * 15)
+  const otherPts = Math.min(20, ((o.notesCount ?? 0) + (o.tasksCount ?? 0)) * 10)
+  const score = visitPts + callPts + otherPts
+
+  if (score >= 70) return 'Hot'
+  if (score >= 40) return 'Warm'
+  return 'Cold'
 }
 
 /** True when the owner set the rating, false when the interest is worked out. */

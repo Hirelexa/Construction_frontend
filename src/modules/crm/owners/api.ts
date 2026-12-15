@@ -769,6 +769,7 @@ export type NewBookingBody = {
   booked_on?: string
   /** Only without a `payment` section (a role that may not record payments). */
   token_amount?: string
+  charge_lines?: { name: string; amount: string }[]
   applicants?: ApplicantBody[]
   cost?: {
     unit_cost?: string
