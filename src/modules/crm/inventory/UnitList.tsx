@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { errorMessage } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
 import { Badge, Pagination, type BadgeTone } from '@shared/components'
 import { UNIT_STATUS_LABEL } from '@shared/data/selectors'
 import type { UnitStatus } from '@shared/data/types'
 import { inr } from '@shared/utils/format'
 import { cn } from '@shared/utils/cn'
-import type { ApiTower, Unit } from './api'
+import { loadUnitsPage, type ApiTower, type ApiUnitType, type Unit } from './api'
 
 const TONE: Record<UnitStatus, BadgeTone> = {
   open: 'success',
@@ -15,20 +17,50 @@ const TONE: Record<UnitStatus, BadgeTone> = {
 }
 
 type Props = {
-  units: readonly Unit[]
+  projectId: string
   towers: readonly ApiTower[]
+  unitTypes: readonly ApiUnitType[]
+  statuses: readonly UnitStatus[]
+  typeIds: readonly string[]
+  facings: readonly string[]
   /** Bays allotted to each flat, by flat id. */
   parking: ReadonlyMap<string, string[]>
   selectedId: string
+  rev: number
   onSelect: (u: Unit) => void
 }
 
-/** Flat list view: the same filters as the elevation, one row per flat. */
-export default function UnitList({ units, towers, parking, selectedId, onSelect }: Props) {
+/** Flat list view: server-paged (20 per page) with the same filters as the elevation grid. */
+export default function UnitList({
+  projectId,
+  towers,
+  unitTypes,
+  statuses,
+  typeIds,
+  facings,
+  parking,
+  selectedId,
+  rev,
+  onSelect,
+}: Props) {
   const [page, setPage] = useState(1)
-  const [rows, setRows] = useState(10)
-  const towerName = new Map(towers.map((t) => [t.id, t.name]))
-  const slice = units.slice((page - 1) * rows, page * rows)
+  const [rows, setRows] = useState(20)
+  const filterKey = JSON.stringify({ statuses, typeIds, facings })
+  const [pagedFor, setPagedFor] = useState(filterKey)
+  if (pagedFor !== filterKey) {
+    setPagedFor(filterKey)
+    setPage(1)
+  }
+
+  const towerName = useMemo(() => new Map(towers.map((t) => [t.id, t.name])), [towers])
+  const typeNames = useMemo(() => new Map(unitTypes.map((t) => [t.id, t.name])), [unitTypes])
+  const result = useAsync(
+    `unit-list:${projectId}:${filterKey}:${page}:${rows}:${rev}`,
+    () => loadUnitsPage(projectId, { statuses, typeIds, facings, page, limit: rows, typeNames }),
+  )
+  const slice = result.data?.items ?? []
+  const total = result.data?.total ?? 0
+
   return (
     <div>
       <div className="thin-scroll overflow-x-auto">
@@ -53,6 +85,20 @@ export default function UnitList({ units, towers, parking, selectedId, onSelect 
             </tr>
           </thead>
           <tbody>
+            {result.loading && !result.data && (
+              <tr>
+                <td colSpan={9} className="px-2 py-6 text-center text-foreground-muted">
+                  Loading flats…
+                </td>
+              </tr>
+            )}
+            {result.error ? (
+              <tr>
+                <td colSpan={9} className="px-2 py-6 text-center text-red-600">
+                  {errorMessage(result.error)}
+                </td>
+              </tr>
+            ) : null}
             {slice.map((u) => (
               <tr
                 key={u.id}
@@ -75,7 +121,7 @@ export default function UnitList({ units, towers, parking, selectedId, onSelect 
                 </td>
               </tr>
             ))}
-            {slice.length === 0 && (
+            {!result.loading && !result.error && slice.length === 0 && (
               <tr>
                 <td colSpan={9} className="px-2 py-6 text-center text-foreground-muted">
                   No flats match the filters
@@ -89,10 +135,10 @@ export default function UnitList({ units, towers, parking, selectedId, onSelect 
         <Pagination
           page={page}
           rows={rows}
-          total={units.length}
+          total={total}
           onPage={setPage}
           onRows={(n) => (setRows(n), setPage(1))}
-          rowOptions={[10, 20, 50]}
+          rowOptions={[20, 50, 100]}
         />
       </div>
     </div>

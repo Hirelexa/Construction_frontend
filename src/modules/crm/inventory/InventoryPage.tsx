@@ -180,7 +180,6 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
       statuses.includes(u.status) && types.includes(u.typeId) && facings.includes(u.facing),
     [statuses, types, facings],
   )
-  const visible = useMemo(() => units.filter(matches), [units, matches])
   const parkingByUnit = useMemo(() => {
     const map = new Map<string, string[]>()
     for (const s of slots) {
@@ -247,10 +246,15 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
               />
             ) : (
               <UnitList
-                units={visible}
+                projectId={projectId}
                 towers={structure.towers}
+                unitTypes={structure.unit_types}
+                statuses={statuses}
+                typeIds={types}
+                facings={facings}
                 parking={parkingByUnit}
                 selectedId={selected.id}
+                rev={rev}
                 onSelect={select}
               />
             )}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Building2, CheckCircle2, ExternalLink, Search } from 'lucide-react'
+import { authedFetch } from '@shared/auth/authedFetch'
 import { useAsync } from '@shared/api/useAsync'
 import {
   Badge,
@@ -13,7 +14,8 @@ import {
   Select,
 } from '@shared/components'
 import { inr, towerLabel } from '@shared/utils/format'
-import { findBookableUnits, type BookableUnit } from '../../owners/api'
+import { loadStructure } from '../../inventory/extension'
+import type { BookableUnit } from '../../owners/api'
 import type { Lead } from '../types'
 
 function matchesLead(u: BookableUnit, lead: Lead): { budget: boolean; type: boolean } {
@@ -45,51 +47,67 @@ export default function AvailableFlatsTab({
   onBookUnit?: (unit: { id: string; number: string }) => void
 }) {
   const [q, setQ] = useState('')
-  const [tower, setTower] = useState('')
-  const [config, setConfig] = useState('')
+  const [towerId, setTowerId] = useState('')
+  const [typeId, setTypeId] = useState('')
   const [floor, setFloor] = useState('')
   const [onlyMatching, setOnlyMatching] = useState(false)
   const [page, setPage] = useState(1)
   const [rowsPerPage, setRowsPerPage] = useState(20)
 
-  const unitsAsync = useAsync<BookableUnit[]>(
-    `lead-available-units:${projectId ?? 'none'}`,
-    () => (projectId ? findBookableUnits(projectId, '', 100) : Promise.resolve([])),
+  const structureAsync = useAsync(
+    `lead-available-structure:${projectId ?? 'none'}`,
+    () => (projectId ? loadStructure(projectId) : Promise.resolve(null)),
   )
-
-  const allUnits = useMemo(() => unitsAsync.data ?? [], [unitsAsync.data])
-  const towers = useMemo(
-    () => [...new Set(allUnits.map((u) => u.tower_name))].sort(),
-    [allUnits],
-  )
-  const configs = useMemo(
-    () => [...new Set(allUnits.map((u) => u.unit_type_name))].sort(),
-    [allUnits],
-  )
-  const floors = useMemo(
-    () => [...new Set(allUnits.map((u) => u.floor))].sort((a, b) => a - b),
-    [allUnits],
-  )
+  const towers = useMemo(() => structureAsync.data?.towers ?? [], [structureAsync.data])
+  const unitTypes = useMemo(() => structureAsync.data?.unit_types ?? [], [structureAsync.data])
+  const floors = useMemo(() => {
+    const maxFloor = Math.max(0, ...towers.map((t) => t.floors))
+    return Array.from({ length: maxFloor + 1 }, (_, i) => i)
+  }, [towers])
 
   const hasPrefs = Boolean((lead.budget && lead.budget > 0) || (lead.propertyTypes?.length ?? 0) > 0)
+  const prefTypeIds = useMemo(() => {
+    const prefs = lead.propertyTypes ?? []
+    if (!prefs.length) return []
+    return unitTypes
+      .filter(
+        (t) =>
+          prefs.some((p) => t.name.toLowerCase().includes(p.toLowerCase().replace(/\s+/g, ''))) ||
+          prefs.some((p) => t.name.toLowerCase().includes(p.toLowerCase())),
+      )
+      .map((t) => t.id)
+  }, [lead.propertyTypes, unitTypes])
 
-  const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase()
-    return allUnits.filter((u) => {
-      if (tower && u.tower_name !== tower) return false
-      if (config && u.unit_type_name !== config) return false
-      if (floor && String(u.floor) !== floor) return false
-      if (term) {
-        const hay = `${u.number} ${u.tower_name} ${u.unit_type_name}`.toLowerCase()
-        if (!hay.includes(term)) return false
-      }
+  const filterKey = JSON.stringify({ q, towerId, typeId, floor, onlyMatching })
+  const unitsAsync = useAsync<{ items: BookableUnit[]; total: number }>(
+    `lead-available-units:${projectId ?? 'none'}:${filterKey}:${page}:${rowsPerPage}`,
+    () => {
+      if (!projectId) return Promise.resolve({ items: [], total: 0 })
+      const params = new URLSearchParams({
+        status: 'open',
+        limit: String(rowsPerPage),
+        offset: String((page - 1) * rowsPerPage),
+      })
+      if (q.trim()) params.set('q', q.trim())
+      if (towerId) params.set('tower_id', towerId)
+      if (typeId) params.set('unit_type_id', typeId)
+      if (floor) params.set('floor', floor)
       if (onlyMatching && hasPrefs) {
-        const m = matchesLead(u, lead)
-        if (!m.budget && !m.type) return false
+        if (lead.budget && lead.budget > 0) {
+          params.set('price_max', String(Math.round(lead.budget * 1.1)))
+        }
+        if (!typeId && prefTypeIds.length > 0) {
+          for (const id of prefTypeIds) params.append('unit_type_id', id)
+        }
       }
-      return true
-    })
-  }, [allUnits, tower, config, floor, q, onlyMatching, hasPrefs, lead])
+      return authedFetch<{ items: BookableUnit[]; total: number }>(
+        `/projects/${projectId}/units?${params}`,
+      )
+    },
+  )
+
+  const units = unitsAsync.data?.items ?? []
+  const total = unitsAsync.data?.total ?? 0
 
   if (!projectId) {
     return (
@@ -127,25 +145,26 @@ export default function AvailableFlatsTab({
             <Select
               aria-label="Filter by tower"
               placeholder="All towers"
-              options={towers.map((t) => towerLabel(t))}
-              value={tower ? towerLabel(tower) : ''}
+              options={towers.map((t) => towerLabel(t.name))}
+              value={towerId ? towerLabel(towers.find((t) => t.id === towerId)?.name ?? '') : ''}
               onChange={(e) => {
-                const chosen = towers.find((t) => towerLabel(t) === e.target.value) ?? ''
-                setTower(chosen)
+                const chosen = towers.find((t) => towerLabel(t.name) === e.target.value)?.id ?? ''
+                setTowerId(chosen)
                 setPage(1)
               }}
             />
           </div>
         )}
-        {configs.length > 0 && (
+        {unitTypes.length > 0 && (
           <div className="w-[140px]">
             <Select
               aria-label="Filter by configuration"
               placeholder="All configs"
-              options={configs}
-              value={config}
+              options={unitTypes.map((t) => t.name)}
+              value={unitTypes.find((t) => t.id === typeId)?.name ?? ''}
               onChange={(e) => {
-                setConfig(e.target.value)
+                const chosen = unitTypes.find((t) => t.name === e.target.value)?.id ?? ''
+                setTypeId(chosen)
                 setPage(1)
               }}
             />
@@ -179,7 +198,7 @@ export default function AvailableFlatsTab({
 
       {unitsAsync.loading ? (
         <Card className="p-6 text-body text-foreground-muted">Loading available flats…</Card>
-      ) : filtered.length === 0 ? (
+      ) : units.length === 0 ? (
         <Card>
           <EmptyState
             icon={<Building2 size={24} />}
@@ -202,7 +221,7 @@ export default function AvailableFlatsTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {filtered.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((u) => {
+                {units.map((u) => {
                   const match = hasPrefs ? matchesLead(u, lead) : { budget: false, type: false }
                   return (
                     <tr key={u.id} className="hover:bg-canvas/40">
@@ -259,7 +278,7 @@ export default function AvailableFlatsTab({
           <Pagination
             page={page}
             rows={rowsPerPage}
-            total={filtered.length}
+            total={total}
             rowOptions={[20, 50, 100]}
             onPage={setPage}
             onRows={(r) => {

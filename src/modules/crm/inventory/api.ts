@@ -135,6 +135,20 @@ const EMPTY_COUNTS: Record<UnitStatus, number> = {
   registered: 0,
 }
 
+const mapGridUnit = (u: ApiUnitGrid, typeName: ReadonlyMap<string, string>): Unit => ({
+  id: u.id,
+  number: u.number,
+  towerId: u.tower_id,
+  typeId: u.unit_type_id,
+  type: typeName.get(u.unit_type_id) ?? '',
+  floor: u.floor,
+  position: u.position,
+  facing: u.facing,
+  status: u.status,
+  saleable: num(u.saleable_area),
+  price: num(u.price),
+})
+
 export async function loadInventory(projectId: string): Promise<Inventory> {
   const base = `/projects/${projectId}`
   const [structure, grid, slots, stats] = await Promise.all([
@@ -152,21 +166,40 @@ export async function loadInventory(projectId: string): Promise<Inventory> {
     projectId,
     structure,
     counts,
-    units: grid.map((u) => ({
-      id: u.id,
-      number: u.number,
-      towerId: u.tower_id,
-      typeId: u.unit_type_id,
-      type: typeName.get(u.unit_type_id) ?? '',
-      floor: u.floor,
-      position: u.position,
-      facing: u.facing,
-      status: u.status,
-      saleable: num(u.saleable_area),
-      price: num(u.price),
-    })),
+    units: grid.map((u) => mapGridUnit(u, typeName)),
     slots: slots.map(toSlot),
   }
+}
+
+export type UnitsPageQuery = {
+  statuses: readonly UnitStatus[]
+  typeIds: readonly string[]
+  facings: readonly string[]
+  page: number
+  limit: number
+  typeNames: ReadonlyMap<string, string>
+}
+
+/** Server-paged units slice for the Inventory List view, filtered by status, type and facing. */
+export async function loadUnitsPage(
+  projectId: string,
+  opts: UnitsPageQuery,
+): Promise<{ items: Unit[]; total: number }> {
+  if (opts.statuses.length === 0 || opts.typeIds.length === 0 || opts.facings.length === 0) {
+    return { items: [], total: 0 }
+  }
+  const params = new URLSearchParams({
+    view: 'grid',
+    limit: String(opts.limit),
+    offset: String((opts.page - 1) * opts.limit),
+  })
+  for (const s of opts.statuses) params.append('status', s)
+  for (const id of opts.typeIds) params.append('unit_type_id', id)
+  for (const f of opts.facings) params.append('facing', f)
+  const res = await authedFetch<{ items: ApiUnitGrid[]; total: number }>(
+    `/projects/${projectId}/units?${params}`,
+  )
+  return { items: res.items.map((u) => mapGridUnit(u, opts.typeNames)), total: res.total }
 }
 
 const toSlot = (s: ApiSlot): Slot => ({

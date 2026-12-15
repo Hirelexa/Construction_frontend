@@ -104,6 +104,8 @@ const routes = (over: Routes = {}): Routes => ({
     },
   },
   [`${P}/units?view=grid&limit=1000&offset=0`]: () => ({ body: grid() }),
+  [`${P}/units?view=grid&limit=20&offset=0&status=open&status=not_released&status=hold&status=booked&status=registered&unit_type_id=k1&unit_type_id=k2&unit_type_id=k3&facing=East`]:
+    () => ({ body: { ...grid(), limit: 20, offset: 0 } }),
   // The full list: the pricing the side panel shows while a flat is only hovered.
   [`${P}/units?view=full&limit=100&offset=0`]: () => ({
     body: {
@@ -207,6 +209,7 @@ describe('Inventory page', () => {
     renderAt('/inventory?unit=A-0101')
     expect(await screen.findByRole('heading', { name: 'A-0101' })).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: 'List' })[0])
+    expect(await within(screen.getByRole('table')).findByText('A-0102')).toBeInTheDocument()
     for (const number of ['A-0102', 'A-0201', 'A-0101', 'A-0102']) {
       fireEvent.click(within(screen.getByRole('table')).getByText(number))
       expect(await screen.findByRole('heading', { name: number })).toBeInTheDocument()
@@ -495,12 +498,13 @@ describe('Inventory page', () => {
   })
 
   it('lists the flats with their parking in the list view', async () => {
-    mockApi(routes())
+    const { calls } = mockApi(routes())
     renderAt('/inventory')
     await screen.findByRole('heading', { name: 'Tower elevations' })
     fireEvent.click(screen.getAllByRole('button', { name: 'List' })[0])
     expect(screen.getByRole('columnheader', { name: 'Parking' })).toBeInTheDocument()
-    expect(screen.getByText('Basement 1 · 1')).toBeInTheDocument()
+    expect(await screen.findByText('Basement 1 · 1')).toBeInTheDocument()
+    expect(calls.some((c) => c.url.includes('/units?view=grid&limit=20&offset=0'))).toBe(true)
   })
 
   it('sends you to setup when the organization has no project', async () => {
