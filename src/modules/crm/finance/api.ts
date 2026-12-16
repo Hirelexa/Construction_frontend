@@ -6,6 +6,7 @@
  * works them out.
  */
 import { authedFetch } from '@shared/auth/authedFetch'
+import { downloadBlob } from '@shared/utils/download'
 
 const n = (value: string): number => Number(value)
 const base = (projectId: string) => `/projects/${projectId}`
@@ -149,6 +150,8 @@ type ApiInvoiceDetail = ApiInvoiceRow & {
   tax_percent: string
   tax_amount: string
   void_reason: string | null
+  /** Paid by the buyer and not used by any invoice yet; older servers leave it out. */
+  advance_available?: string
   timeline: {
     allocation_id: string
     payment_id: string
@@ -169,8 +172,11 @@ export type InvoiceDetail = InvoiceRow & {
   taxPercent: number
   tax: number
   voidReason: string | null
+  /** What the buyer has paid that no invoice has used yet. */
+  advance: number
   timeline: {
     id: string
+    paymentId: string
     receipt: string
     amount: number
     mode: PaymentMode
@@ -189,8 +195,10 @@ const toDetail = (d: ApiInvoiceDetail): InvoiceDetail => ({
   taxPercent: n(d.tax_percent),
   tax: n(d.tax_amount),
   voidReason: d.void_reason,
+  advance: n(d.advance_available ?? '0'),
   timeline: d.timeline.map((t) => ({
     id: t.allocation_id,
+    paymentId: t.payment_id,
     receipt: t.receipt_number,
     amount: n(t.amount),
     mode: t.mode,
@@ -243,6 +251,14 @@ export async function raiseInvoice(
   )
 }
 
+/** Pay the invoice from the buyer's advance, up to its balance. Raising an invoice never does. */
+export const applyAdvance = async (projectId: string, invoiceId: string): Promise<InvoiceDetail> =>
+  toDetail(
+    await authedFetch<ApiInvoiceDetail>(`${base(projectId)}/invoices/${invoiceId}/apply-advance`, {
+      method: 'POST',
+    }),
+  )
+
 type ActionResult = { action: string; changed: number; skipped: number }
 
 export async function voidInvoice(
@@ -264,6 +280,17 @@ export const demandLetter = (projectId: string, invoiceId: string) =>
   authedFetch<Blob>(`${base(projectId)}/invoices/${invoiceId}/demand-letter`, {
     responseAs: 'blob',
   })
+
+/** Download the buyer's receipt for one payment (a PDF the server makes). */
+export async function downloadReceipt(
+  projectId: string,
+  payment: { id: string; receipt: string },
+): Promise<void> {
+  const pdf = await authedFetch<Blob>(`${base(projectId)}/payments/${payment.id}/receipt`, {
+    responseAs: 'blob',
+  })
+  downloadBlob(`Receipt ${payment.receipt.replace(/\//g, '-')}.pdf`, pdf)
+}
 
 export type DemandLetterHtmlOut = {
   html: string
@@ -367,6 +394,9 @@ export type BookingPick = {
   agreementValue: number
 }
 
+/** `findBookings` answers with this many at most; the search finds the others. */
+export const BOOKINGS_SHOWN = 8
+
 export async function findBookings(projectId: string, q: string): Promise<BookingPick[]> {
   const rows = await authedFetch<
     {
@@ -377,7 +407,7 @@ export async function findBookings(projectId: string, q: string): Promise<Bookin
       status: string
       agreement_value: string
     }[]
-  >(`${base(projectId)}/finance/bookings${query({ q: q.trim(), limit: 8 })}`)
+  >(`${base(projectId)}/finance/bookings${query({ q: q.trim(), limit: BOOKINGS_SHOWN })}`)
   return rows.map((b) => ({
     id: b.id,
     number: b.booking_number,
@@ -427,6 +457,14 @@ const toMilestone = (m: ApiMilestone): BookingMilestone => ({
   expectedOn: m.expected_on ?? null,
 })
 
+/** What one payment paid of one invoice. */
+export type PaidInvoice = {
+  invoiceId: string
+  number: string
+  milestone: string | null
+  amount: number
+}
+
 export type BookingPaymentRow = {
   id: string
   receiptNumber: string
@@ -438,6 +476,8 @@ export type BookingPaymentRow = {
   reference: string | null
   receivedOn: string
   status: string
+  /** The invoices this payment paid; empty while it is all an advance. */
+  paid: PaidInvoice[]
 }
 
 export type BookingFinance = {
@@ -484,6 +524,13 @@ export async function loadBookingFinance(
       reference: string | null
       received_on: string
       status: string
+      /** Older servers leave it out. */
+      paid?: {
+        invoice_id: string
+        invoice_number: string
+        milestone_name: string | null
+        amount: string
+      }[]
     }[]
   }>(`${base(projectId)}/bookings/${bookingId}/finance`)
   return {
@@ -510,6 +557,12 @@ export async function loadBookingFinance(
       reference: p.reference,
       receivedOn: p.received_on,
       status: p.status,
+      paid: (p.paid ?? []).map((i) => ({
+        invoiceId: i.invoice_id,
+        number: i.invoice_number,
+        milestone: i.milestone_name,
+        amount: n(i.amount),
+      })),
     })),
   }
 }

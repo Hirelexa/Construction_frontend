@@ -98,6 +98,13 @@ function RecordForm({
   const accounts = useAsync(`accounts:${projectId}`, () => loadBankAccounts(projectId))
   const owing = (book.data?.invoices ?? []).filter((i) => i.balance > 0 && i.status !== 'void')
   const chosen = owing.find((i) => i.id === invoiceId)
+  // What "Fill balance" enters: the chosen invoice's balance, or all that is invoiced and unpaid.
+  // Only with nothing invoiced is it the rest of the agreement, which then waits as an advance.
+  const toFill = chosen
+    ? chosen.balance
+    : owing.length > 0
+      ? Math.round(owing.reduce((sum, i) => sum + i.balance, 0) * 100) / 100
+      : Math.max(0, (book.data?.agreementValue ?? 0) - (book.data?.received ?? 0))
 
   const dated = mode === 'cheque' || mode === 'demand_draft'
   const problem =
@@ -233,14 +240,12 @@ function RecordForm({
                 placeholder={chosen ? String(chosen.balance) : ''}
                 onChange={(e) => setAmount(e.target.value)}
               />
-              {book.data && book.data.agreementValue - book.data.received > 0 && (
+              {toFill > 0 && (
                 <Button
                   type="button"
                   size="sm"
                   className="shrink-0"
-                  onClick={() =>
-                    setAmount(String(Math.max(0, book.data!.agreementValue - book.data!.received)))
-                  }
+                  onClick={() => setAmount(String(toFill))}
                 >
                   Fill balance
                 </Button>
@@ -339,7 +344,7 @@ export function RaiseInvoiceDrawer({
   onClose,
   projectId,
   onRaised,
-}: Common & { onRaised: (id: string) => void }) {
+}: Common & { onRaised: (invoice: InvoiceRow) => void }) {
   if (!open) return null
   return <RaiseForm onClose={onClose} projectId={projectId} onRaised={onRaised} />
 }
@@ -348,7 +353,7 @@ function RaiseForm({
   onClose,
   projectId,
   onRaised,
-}: Omit<Common, 'open'> & { onRaised: (id: string) => void }) {
+}: Omit<Common, 'open'> & { onRaised: (invoice: InvoiceRow) => void }) {
   const toast = useToast()
   const keyFor = useAttemptKey()
   const canManage = useCan('finance:manage')
@@ -393,7 +398,7 @@ function RaiseForm({
     try {
       const invoice = await raiseInvoice(projectId, input, keyFor(input))
       toast(`Invoice ${invoice.number} raised for ${invoice.buyer}`)
-      onRaised(invoice.id)
+      onRaised(invoice)
       onClose()
     } catch (e) {
       setError(errorMessage(e))
