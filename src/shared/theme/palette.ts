@@ -24,6 +24,13 @@ const seeded = (id: string, name: string, swatch: readonly [string, string, stri
 })
 
 export const PALETTES: readonly Palette[] = [
+  { id: 'buildaxis', name: 'BuildAxis', tone: 'light', swatch: ['#1d63ed', '#16243f', '#cfe0fd'] },
+  {
+    id: 'buildaxis-dark',
+    name: 'BuildAxis Dark',
+    tone: 'dark',
+    swatch: ['#3d7bf5', '#0a1120', '#a68bf5'],
+  },
   {
     id: 'terracotta',
     name: 'Terracotta',
@@ -80,7 +87,7 @@ export type PaletteId = string
 
 const KEY = 'ui:palette:v3'
 /** The theme everyone starts with, until they choose another. */
-export const DEFAULT_PALETTE: PaletteId = 'terracotta'
+export const DEFAULT_PALETTE: PaletteId = 'buildaxis'
 const DEFAULT = DEFAULT_PALETTE
 const listeners = new Set<() => void>()
 

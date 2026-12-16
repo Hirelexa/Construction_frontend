@@ -1,5 +1,5 @@
 import { useEffect, useState, type PropsWithChildren } from 'react'
-import { ChevronDown, Search } from 'lucide-react'
+import { ChevronDown, LayoutDashboard, Menu, Search, Users, Building2, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { onAccessReloaded } from '../auth/access'
 import { useSession } from '../auth/session'
@@ -10,13 +10,13 @@ import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
 import { PORTAL_ONLY, PORTAL_SECTIONS, portalFor } from '@modules/hrms/portals/portalFor'
 import { hrmsItems, railItems } from './navigation'
-import CompanyMark from '../branding/CompanyMark'
-import HrmsNav from './HrmsNav'
+import BrandMark, { PRODUCT_NAME } from './BrandMark'
 import ModuleSwitcher from './ModuleSwitcher'
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
+import SideNav from './SideNav'
+import ThemeToggle from './ThemeToggle'
 import UserMenu from './UserMenu'
-import { BAR_BUTTON } from './barStyles'
 
 /** Loads the organization's projects once, so the switcher lists what exists on the server. */
 function useLoadProjects(): void {
@@ -29,8 +29,8 @@ function useLoadProjects(): void {
 }
 
 /**
- * Page frame for every module: a top bar with the project switcher, the main navigation as a row
- * of pills, search, notifications and the account menu. The page sits under it on a soft wash.
+ * Page frame for every module: a left sidebar with the module's sections and a top bar with search, the project
+ * switcher, notifications and the account menu. On phones the sidebar opens as a drawer.
  */
 export default function ProjectShell({ children }: PropsWithChildren) {
   const { pathname } = useLocation()
@@ -43,6 +43,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const pending = !useProjectsLoaded() && !project.id
   useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const session = useSession()
   const allowed = (i: { permission?: string; anyPermission?: readonly string[] }) =>
     (!i.permission || hasPermission(session, i.permission)) &&
@@ -65,17 +66,122 @@ export default function ProjectShell({ children }: PropsWithChildren) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  const modules = [
+    {
+      to: '/overview',
+      match: '/overview',
+      label: 'Control center',
+      icon: LayoutDashboard,
+      on: !inCrm && !inHrms,
+    },
+    ...(railItems.some(allowed)
+      ? [{ to: '/crm/dashboard', match: '/crm', label: 'CRM', icon: Building2, on: inCrm }]
+      : []),
+    ...(hrmsItems.some(allowed)
+      ? [{ to: '/hrms', match: '/hrms', label: 'HRMS', icon: Users, on: inHrms }]
+      : []),
+  ]
+  const showRail =
+    inCrm || (inHrms && !(portal === 'site' || portal === 'employee' || portal === 'contractor'))
+  const closeMenu = () => setMenuOpen(false)
+
   return (
-    <div className="relative isolate min-h-screen bg-canvas font-sans">
-      <div
-        aria-hidden="true"
-        className="page-wash pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px]"
-      />
-      <header className="sticky top-0 z-40 border-b border-white/60 bg-canvas/70 backdrop-blur-xl">
-        <div className="mx-auto grid max-w-[1600px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <CompanyMark to="/overview" compact />
-            <ModuleSwitcher />
+    <div className="relative min-h-screen bg-canvas font-sans lg:flex">
+      {menuOpen && (
+        <div
+          aria-hidden="true"
+          onClick={closeMenu}
+          className="fixed inset-0 z-40 bg-overlay lg:hidden"
+        />
+      )}
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 flex w-[248px] shrink-0 flex-col border-r border-line bg-gradient-to-b from-surface via-surface to-pale transition-transform duration-200 lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:w-[236px] lg:translate-x-0',
+          menuOpen ? 'translate-x-0' : '-translate-x-full',
+        )}
+      >
+        <div className="flex h-[64px] shrink-0 items-center justify-between px-5">
+          <Link to="/overview" aria-label={PRODUCT_NAME}>
+            <BrandMark />
+          </Link>
+          <button
+            type="button"
+            aria-label="Hide navigation"
+            onClick={closeMenu}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-control text-foreground-muted hover:bg-hover lg:hidden"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        {showRail ? (
+          <SideNav
+            items={rail}
+            pathname={pathname}
+            label={inHrms ? 'HRMS navigation' : 'Main navigation'}
+            onNavigate={closeMenu}
+          />
+        ) : (
+          // Outside CRM and HRMS the sidebar lists the modules themselves, so it is never empty.
+          <SideNav
+            items={modules.map((m) => ({
+              id: m.to,
+              label: m.label,
+              to: m.to,
+              match: m.match,
+              icon: m.icon,
+            }))}
+            pathname={pathname}
+            label="Workspace navigation"
+            onNavigate={closeMenu}
+          />
+        )}
+        {showRail && (
+          <nav aria-label="Workspace" className="shrink-0 border-t border-line px-3 py-3">
+            <div className="px-3 pb-1 text-eyebrow tracking-[0.09em] text-foreground-off uppercase">
+              Workspace
+            </div>
+            <ul className="flex flex-col gap-[2px]">
+              {modules.map((m) => (
+                <li key={m.to}>
+                  <Link
+                    to={m.to}
+                    onClick={closeMenu}
+                    aria-current={m.on ? 'location' : undefined}
+                    className={cn(
+                      'flex items-center gap-3 rounded-control px-3 py-[8px] text-nav font-medium transition-colors',
+                      m.on
+                        ? 'bg-pale text-brand'
+                        : 'text-foreground-body hover:bg-hover hover:text-foreground-ink',
+                    )}
+                  >
+                    <m.icon size={17} strokeWidth={1.9} aria-hidden="true" className="shrink-0" />
+                    {m.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+      </aside>
+
+      <div className="relative isolate min-w-0 flex-1">
+        <div
+          aria-hidden="true"
+          className="page-wash pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px]"
+        />
+        <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur-xl">
+          <div className="flex h-[64px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+            <button
+              type="button"
+              aria-label="Show navigation"
+              onClick={() => setMenuOpen(true)}
+              className="flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-control text-foreground-body ring-1 ring-line hover:bg-hover lg:hidden"
+            >
+              <Menu size={18} />
+            </button>
+            <div className="hidden min-w-0 shrink-0 items-center gap-3 sm:flex">
+              <ModuleSwitcher />
+            </div>
             {inCrm && (
               <Popover
                 trigger={({ toggle }) => (
@@ -83,33 +189,33 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                     type="button"
                     aria-label="Project switcher"
                     onClick={toggle}
-                    className="flex cursor-pointer items-center gap-2 rounded-full bg-white/70 py-1 pr-3 pl-1 text-left ring-1 ring-line transition-colors hover:bg-white"
+                    className="flex min-w-0 cursor-pointer items-center gap-2 rounded-control bg-surface py-1 pr-3 pl-1 text-left ring-1 ring-line transition-colors hover:bg-hover"
                   >
                     {pending ? (
                       // The list is on its way and this browser has no project to show yet: a
                       // placeholder of the same size, never a misleading "No project".
                       <>
-                        <span className="h-[28px] w-[28px] animate-pulse rounded-full bg-line" />
+                        <span className="h-[28px] w-[28px] animate-pulse rounded-[6px] bg-line" />
                         <span className="hidden sm:block">
                           <span className="block h-[12px] w-[88px] animate-pulse rounded bg-line" />
                         </span>
                       </>
                     ) : (
                       <>
-                        <span className="flex h-[28px] w-[28px] items-center justify-center rounded-full bg-brand-dark text-tag text-white">
+                        <span className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[6px] bg-brand text-tag text-white">
                           {project.name.slice(0, 2).toUpperCase()}
                         </span>
-                        <span className="hidden sm:block">
-                          <span className="block text-subheading leading-[16px]">
+                        <span className="hidden min-w-0 sm:block">
+                          <span className="block truncate text-subheading leading-[16px]">
                             {project.name}
                           </span>
-                          <span className="hidden text-tag font-normal text-foreground-muted xl:block">
+                          <span className="hidden truncate text-tag font-normal text-foreground-muted xl:block">
                             {project.subtitle}
                           </span>
                         </span>
                       </>
                     )}
-                    <ChevronDown size={14} className="text-foreground-muted" />
+                    <ChevronDown size={14} className="shrink-0 text-foreground-muted" />
                   </button>
                 )}
               >
@@ -127,83 +233,34 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                 }
               </Popover>
             )}
-          </div>
 
-          {inHrms && (portal === 'site' || portal === 'employee' || portal === 'contractor') ? (
-            <div aria-hidden="true" />
-          ) : inHrms ? (
-            <HrmsNav items={rail} pathname={pathname} />
-          ) : inCrm ? (
-            /* Its own row under the bar at every width, so no item ever hides behind the project
-               switcher or the search button. Centred while it fits; scrolls sideways when it does not. */
-            <nav
-              aria-label="Main navigation"
-              className="no-scroll order-last col-span-3 -mx-4 min-w-0 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:order-none lg:col-span-1 lg:mx-0 lg:max-w-full lg:justify-self-center lg:px-0"
-            >
-              <div className="mx-auto flex w-max gap-1 rounded-full bg-white/75 p-1 shadow-[0_4px_16px_-8px_rgb(16_40_34/0.25)] ring-1 ring-line">
-                {rail.map((item) => {
-                  const on = pathname.startsWith(item.match)
-                  const Icon = item.icon
-                  return (
-                    <Link
-                      key={item.id}
-                      to={item.to}
-                      aria-current={on ? 'page' : undefined}
-                      title={item.label}
-                      className={cn(
-                        'nav-link flex items-center gap-2 rounded-full py-[6px] pl-[10px] text-body whitespace-nowrap transition-colors duration-150',
-                        on
-                          ? 'bg-surface pr-4 font-semibold text-foreground-ink shadow-[0_6px_16px_-8px_rgb(0_0_0/0.4)] ring-1 ring-brand/25'
-                          : 'pr-[10px] font-medium text-foreground-body hover:bg-white hover:text-foreground-ink max-lg:pr-4',
-                      )}
-                    >
-                      <Icon
-                        size={18}
-                        strokeWidth={1.9}
-                        aria-hidden="true"
-                        className={cn(
-                          'shrink-0 transition-colors',
-                          on ? 'text-brand' : 'text-foreground-muted',
-                        )}
-                      />
-                      {/* On a laptop-width screen only the open page shows its name, so the whole
-                          row fits; the others keep theirs for screen readers and as a tooltip. */}
-                      <span className={on ? undefined : 'sr-only max-lg:not-sr-only'}>
-                        {item.label}
-                      </span>
-                      {on && (
-                        <span
-                          aria-hidden="true"
-                          className="h-[6px] w-[6px] rounded-full bg-brand"
-                        />
-                      )}
-                    </Link>
-                  )
-                })}
-              </div>
-            </nav>
-          ) : (
-            <div aria-hidden="true" />
-          )}
-
-          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search or jump to"
               title="Search (Ctrl K)"
-              className={BAR_BUTTON}
+              className="ml-auto flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control bg-canvas text-left text-desc text-foreground-off ring-1 ring-line transition-colors hover:ring-brand/40 md:mx-auto md:ml-auto md:h-[40px] md:w-full md:max-w-[460px] md:justify-start md:px-3"
             >
-              <Search size={16} />
+              <Search size={16} className="shrink-0" />
+              <span className="hidden min-w-0 flex-1 truncate md:block">
+                Search projects, leads, documents...
+              </span>
+              <kbd className="hidden rounded-[5px] bg-surface px-[6px] py-[1px] text-tag font-medium text-foreground-muted ring-1 ring-line md:block">
+                Ctrl K
+              </kbd>
             </button>
-            <Notifications projectId={project.id} />
-            <UserMenu variant="bar" />
+
+            <div className="flex items-center justify-end gap-2">
+              <ThemeToggle />
+              <Notifications projectId={project.id} />
+              <UserMenu variant="bar" />
+            </div>
           </div>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-[1600px] px-4 pt-5 pb-12 sm:px-6 sm:pt-6 lg:px-8">
-        {children}
-      </main>
+        </header>
+        <main className="mx-auto w-full max-w-[1600px] px-4 pt-5 pb-12 sm:px-6 sm:pt-6 lg:px-8">
+          {children}
+        </main>
+      </div>
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   )

@@ -48,7 +48,7 @@ export default function PageHeader({
           className={
             hideTitle
               ? 'sr-only'
-              : 'mt-1 text-[22px] leading-[27px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display'
+              : 'mt-1 text-[20px] leading-[25px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display'
           }
         >
           {title}
@@ -62,7 +62,7 @@ export default function PageHeader({
       </div>
       {hasKpis ? (
         <dl
-          className="grid w-fit max-w-full shrink-0 grid-cols-1 gap-x-10 gap-y-3 rounded-card border border-line bg-surface px-5 py-[10px] shadow-[0_1px_2px_rgb(16_40_34/0.04),0_10px_28px_-16px_rgb(16_40_34/0.14)] sm:[grid-template-columns:repeat(var(--kpi-cols),minmax(120px,max-content))]"
+          className="grid w-fit max-w-full shrink-0 grid-cols-1 gap-x-10 gap-y-3 rounded-card border border-line bg-surface px-5 py-[10px] shadow-[0_1px_2px_rgb(30_60_140/0.05),0_12px_30px_-16px_rgb(30_60_140/0.22)] sm:[grid-template-columns:repeat(var(--kpi-cols),minmax(120px,max-content))]"
           style={{ ['--kpi-cols' as string]: kpis.length }}
         >
           {kpis.map((k) => {
@@ -82,7 +82,7 @@ export default function PageHeader({
                   {k.label}
                 </dt>
                 <dd
-                  className="mt-[2px] flex items-baseline text-[22px] leading-[26px] font-bold tracking-[-0.02em] tabular-nums"
+                  className="mt-[2px] flex items-baseline text-[20px] leading-[24px] font-bold tracking-[-0.02em] tabular-nums"
                   style={{
                     color: `color-mix(in srgb, ${tone} 82%, var(--color-foreground-ink))`,
                     fontFamily: 'var(--font-heading)',

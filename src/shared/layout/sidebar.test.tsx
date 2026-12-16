@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
@@ -31,7 +31,7 @@ function renderApp(path: string) {
 
 const nav = () => screen.getByRole('navigation', { name: 'Main navigation' })
 
-describe('main navigation in the top bar', () => {
+describe('main navigation in the left sidebar', () => {
   it('shows each item as one link with its icon first and its name beside it', () => {
     signInWith([
       'dashboard:view',
@@ -71,7 +71,7 @@ describe('main navigation in the top bar', () => {
       const text = within(link).getByText(label)
       expect(icon?.getAttribute('aria-hidden')).toBe('true')
       // Icon comes first, the name after it, both inside the same link.
-      expect(link.firstElementChild).toBe(icon)
+      expect(link.firstElementChild).toContainElement(icon as SVGElement | null)
       expect(icon?.compareDocumentPosition(text)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })
   })
@@ -99,7 +99,7 @@ describe('main navigation in the top bar', () => {
     )
   })
 
-  it('has the project switcher, search, notifications and the account menu on the same bar', () => {
+  it('has the project switcher, search, notifications and the account menu on the top bar', () => {
     signInWith(['dashboard:view'])
     renderApp('/dashboard')
     const bar = screen.getAllByRole('banner')[0]
@@ -112,23 +112,21 @@ describe('main navigation in the top bar', () => {
     expect(account).toHaveTextContent('Administrator')
   })
 
-  it('has no side rail and no button to hide one', () => {
+  it('keeps the navigation in a sidebar, outside the top bar', () => {
     signInWith(['dashboard:view'])
     renderApp('/dashboard')
-    expect(document.querySelector('aside')).toBeNull()
-    expect(screen.queryByRole('button', { name: /sidebar/i })).toBeNull()
+    const side = document.querySelector('aside')
+    expect(side).not.toBeNull()
+    expect(side).toContainElement(nav())
+    expect(screen.getAllByRole('banner')[0]).not.toContainElement(nav())
   })
 
-  it('keeps every page name for screen readers and as a tooltip, but shows only the open one on a laptop', () => {
+  it('shows every page name in full, with the name as a tooltip too', () => {
     signInWith(['dashboard:view', 'sales:view', 'finance:view', 'partners:view'])
     renderApp('/sales/leads')
-    const open = within(nav()).getByRole('link', { name: 'Sales' })
-    expect(open.querySelector('span')?.className ?? '').not.toContain('sr-only')
     const other = within(nav()).getByRole('link', { name: 'Finance & Collections' })
     expect(other).toHaveAttribute('title', 'Finance & Collections')
-    // Visually tucked away between laptop widths, still read out and still in the link's text.
-    expect(other.querySelector('span')?.className).toContain('sr-only')
-    expect(other).toHaveTextContent('Finance')
+    expect(other.querySelector('span')?.className ?? '').not.toContain('sr-only')
   })
 
   it('shows the active module as plain text in the header across CRM, HRMS, and Control center', () => {
@@ -143,5 +141,19 @@ describe('main navigation in the top bar', () => {
 
     renderApp('/overview')
     expect(screen.getByLabelText('Active module')).toHaveTextContent('/Control center')
+  })
+})
+
+describe('light and dark mode', () => {
+  it('flips between the light and dark BuildAxis themes from the top bar', () => {
+    signInWith(['dashboard:view'])
+    renderApp('/dashboard')
+    const root = document.documentElement
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }))
+    expect(root.dataset.palette).toBe('buildaxis-dark')
+    expect(root.dataset.tone).toBe('dark')
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }))
+    expect(root.dataset.palette).toBe('buildaxis')
+    expect(root.dataset.tone).toBe('light')
   })
 })
