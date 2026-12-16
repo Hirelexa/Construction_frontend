@@ -310,4 +310,31 @@ describe('Part C: activity grouping, progress, productivity, handovers', () => {
     expect(screen.getByText('0.900 hrs/m3')).toBeInTheDocument()
     expect(screen.queryByText('Total wage')).not.toBeInTheDocument()
   })
+
+  it('shows HR productivity from the project list without asking for a site scope', async () => {
+    startSession(
+      {
+        id: 'acc-hr',
+        name: 'HR Manager',
+        email: 'hr@acme.test',
+        organization: 'Acme Builders',
+        roleLabel: 'Member',
+        projects: 'All projects',
+        permissions: [],
+        modules: ['hrms'],
+        modulePermissions: { crm: [], hrms: ['hrms:view', 'hrms:manage', 'hrms:wage_rate_view'] },
+      },
+      'tok',
+      600,
+    )
+    const api = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      [`/hrms/labour-productivity?from=${MONTH_START}&to=${TODAY}`]: { body: [] },
+    })
+
+    renderAt('/hrms/productivity')
+
+    expect(await screen.findByRole('option', { name: 'Cedar' })).toBeInTheDocument()
+    expect(api.calls.filter((call) => call.url.includes('/hrms/site/me/scope'))).toHaveLength(0)
+  })
 })

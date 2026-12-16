@@ -1,12 +1,15 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
+import { Badge } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 
-export type SearchOption = { value: string; label: string; hint?: string }
+/** ``badge`` is a short code shown beside the label, such as an employee code. */
+export type SearchOption = { value: string; label: string; hint?: string; badge?: string }
 
 /**
  * A pick-list you can type into: the options narrow to those whose label or hint contains what
  * was typed. Arrow keys move, Enter picks, Escape closes. For lists too long to scroll through.
+ * With ``onQueryChange`` the caller can also fetch matches from the server as the person types.
  */
 export default function SearchSelect({
   options,
@@ -15,6 +18,7 @@ export default function SearchSelect({
   ariaLabel,
   placeholder = 'Type to search…',
   emptyText = 'No matches',
+  onQueryChange,
 }: {
   options: readonly SearchOption[]
   value: string
@@ -22,6 +26,7 @@ export default function SearchSelect({
   ariaLabel: string
   placeholder?: string
   emptyText?: string
+  onQueryChange?: (query: string) => void
 }) {
   const listId = useId()
   const box = useRef<HTMLDivElement>(null)
@@ -32,7 +37,7 @@ export default function SearchSelect({
   const selected = options.find((o) => o.value === value)
   const q = query.trim().toLowerCase()
   const shown = q
-    ? options.filter((o) => `${o.label} ${o.hint ?? ''}`.toLowerCase().includes(q))
+    ? options.filter((o) => `${o.label} ${o.badge ?? ''} ${o.hint ?? ''}`.toLowerCase().includes(q))
     : options
 
   useEffect(() => {
@@ -48,10 +53,17 @@ export default function SearchSelect({
     list.current?.children[active]?.scrollIntoView?.({ block: 'nearest' })
   }, [active])
 
+  const typed = (text: string) => {
+    setQuery(text)
+    onQueryChange?.(text)
+  }
+  const shownText = (option: SearchOption) =>
+    option.badge ? `${option.label} · ${option.badge}` : option.label
+
   const choose = (option: SearchOption) => {
     onChange(option.value)
     setOpen(false)
-    setQuery('')
+    typed('')
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -70,7 +82,7 @@ export default function SearchSelect({
     } else if (event.key === 'Escape' && open) {
       event.stopPropagation()
       setOpen(false)
-      setQuery('')
+      typed('')
     }
   }
 
@@ -89,11 +101,11 @@ export default function SearchSelect({
         aria-autocomplete="list"
         autoComplete="off"
         className="h-[38px] w-full rounded-control border border-line-input bg-surface pr-9 pl-9 text-input text-foreground-ink shadow-xs outline-none placeholder:text-foreground-muted hover:border-brand-light focus:border-brand focus:ring-3 focus:ring-brand/15"
-        placeholder={selected ? selected.label : placeholder}
-        value={open ? query : (selected?.label ?? '')}
+        placeholder={selected ? shownText(selected) : placeholder}
+        value={open ? query : selected ? shownText(selected) : ''}
         onFocus={() => {
           setOpen(true)
-          setQuery('')
+          typed('')
           setActive(
             Math.max(
               0,
@@ -103,7 +115,7 @@ export default function SearchSelect({
         }}
         onClick={() => setOpen(true)}
         onChange={(event) => {
-          setQuery(event.target.value)
+          typed(event.target.value)
           setOpen(true)
           setActive(0)
         }}
@@ -141,7 +153,10 @@ export default function SearchSelect({
                   option.value === value && 'font-medium text-brand',
                 )}
               >
-                <span>{option.label}</span>
+                <span className="flex items-center gap-2">
+                  {option.label}
+                  {option.badge && <Badge tone="neutral">{option.badge}</Badge>}
+                </span>
                 {option.hint && (
                   <span className="text-caption text-foreground-muted">{option.hint}</span>
                 )}

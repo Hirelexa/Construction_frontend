@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, HardHat, Plus } from 'lucide-react'
+import { HardHat, Plus } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import {
@@ -233,12 +233,6 @@ export default function LabourPage({
         subtitle="Manage labour contractors, project rate-card deployments, and daily muster rolls."
         actions={
           <>
-            <Link to="/hrms">
-              <Button>
-                <ArrowLeft size={15} className="mr-1.5" />
-                HRMS overview
-              </Button>
-            </Link>
             <Link to="/hrms/workforce">
               <Button>
                 <HardHat size={15} className="mr-1.5" />

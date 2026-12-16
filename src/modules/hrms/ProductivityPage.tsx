@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { Card, EmptyState, FormField, Input, PageHeader, Text } from '@shared/components'
 import { loadLabourProductivity, loadSiteScope } from './portals/site/api'
@@ -17,7 +18,9 @@ export default function ProductivityPage({
   const [from, setFrom] = useState(monthStart)
   const [to, setTo] = useState(localDate)
 
-  const scope = useAsync('hrms:productivity:scope', loadSiteScope)
+  // The site scope belongs to people who record attendance; HR reads the project list instead.
+  const canRecord = useCan('hrms:attendance_record')
+  const scope = useAsync('hrms:productivity:scope', loadSiteScope, { enabled: canRecord })
   const scopeProjects = [
     ...new Map(
       (scope.data?.assignments ?? []).map((item) => [
