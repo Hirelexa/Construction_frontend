@@ -4,13 +4,13 @@ import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
 import { startSession } from '../auth/session'
 
-function signInWith(permissions: string[]) {
+function signInWith(permissions: string[], roleLabel = 'Administrator') {
   startSession(
     {
       id: 'u1',
       name: 'Praveena K',
       email: 'praveena@example.com',
-      roleLabel: 'Administrator',
+      roleLabel,
       organization: 'Demo Constructions',
       projects: 'All projects',
       permissions,
@@ -129,18 +129,49 @@ describe('main navigation in the left sidebar', () => {
     expect(other.querySelector('span')?.className ?? '').not.toContain('sr-only')
   })
 
-  it('shows the active module as plain text in the header across CRM, HRMS, and Control center', () => {
+  it('does not show the redundant active module breadcrumb in the top header', () => {
     signInWith(['dashboard:view', 'hrms:view'])
     const crmView = renderApp('/crm/dashboard')
-    expect(screen.getByLabelText('Active module')).toHaveTextContent('/CRM')
+    expect(screen.queryByLabelText('Active module')).not.toBeInTheDocument()
     crmView.unmount()
 
     const hrmsView = renderApp('/hrms')
-    expect(screen.getByLabelText('Active module')).toHaveTextContent('/HRMS')
+    expect(screen.queryByLabelText('Active module')).not.toBeInTheDocument()
     hrmsView.unmount()
 
     renderApp('/overview')
-    expect(screen.getByLabelText('Active module')).toHaveTextContent('/Control center')
+    expect(screen.queryByLabelText('Active module')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['Employee', ['hrms:leave_own'], '/hrms/me/home', 'HRMS'],
+    ['Site Manager', ['hrms:attendance_record'], '/hrms/site/home', 'Daily attendance'],
+    ['Contractor', ['hrms:invoice_submit'], '/hrms/contractor/home', 'My workers'],
+  ] as const)(
+    'hides Control center from the sidebar and brand link for %s',
+    (roleLabel, permissions, homePath, expectedLink) => {
+      signInWith([...permissions], roleLabel)
+      renderApp(homePath)
+      expect(screen.queryByRole('link', { name: 'Control center' })).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: expectedLink })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Construction OS' })).toHaveAttribute(
+        'href',
+        homePath,
+      )
+    },
+  )
+
+  it('collapses and expands the desktop sidebar', () => {
+    window.localStorage.removeItem('sidebar.collapsed')
+    signInWith(['dashboard:view'])
+    renderApp('/crm/dashboard')
+    const collapseBtn = screen.getByRole('button', { name: 'Collapse sidebar' })
+    fireEvent.click(collapseBtn)
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
+    expect(window.localStorage.getItem('sidebar.collapsed')).toBe('1')
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument()
+    expect(window.localStorage.getItem('sidebar.collapsed')).toBe('0')
   })
 })
 

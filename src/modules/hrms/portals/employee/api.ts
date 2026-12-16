@@ -141,6 +141,8 @@ export const requestMyLeave = (body: {
 }) => authedFetch<LeaveRequest>('/hrms/me/leave', { method: 'POST', body })
 export const loadMyPayslips = () => authedFetch<Page<Payslip>>('/hrms/me/payslips')
 export const loadMyPayslipDetail = (id: string) => authedFetch<Payslip>(`/hrms/me/payslips/${id}`)
+export type EmployeeProject = { id: string; name: string; status: string }
+export const loadMyProjects = () => authedFetch<EmployeeProject[]>('/hrms/me/projects')
 export const loadMyTimesheets = () => authedFetch<Page<Timesheet>>('/hrms/me/timesheets')
 export const createMyTimesheet = (body: {
   project_id: string

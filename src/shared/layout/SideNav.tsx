@@ -7,11 +7,13 @@ function NavRow({
   item,
   on,
   hue,
+  collapsed = false,
   onNavigate,
 }: {
   item: RailItem
   on: boolean
   hue: number
+  collapsed?: boolean
   onNavigate: () => void
 }) {
   const Icon = item.icon
@@ -19,10 +21,12 @@ function NavRow({
     <Link
       to={item.to}
       aria-current={on ? 'page' : undefined}
+      aria-label={item.label}
       title={item.label}
       onClick={onNavigate}
       className={cn(
         'nav-link flex items-center gap-3 rounded-control px-3 py-[9px] text-nav font-medium transition-colors duration-150',
+        collapsed && 'lg:justify-center lg:px-2',
         on
           ? 'bg-gradient-to-r from-brand to-brand-dark text-white shadow-[0_8px_18px_-8px_color-mix(in_srgb,var(--color-brand)_80%,transparent)]'
           : 'text-foreground-body hover:bg-hover hover:text-foreground-ink',
@@ -40,7 +44,7 @@ function NavRow({
       >
         <Icon size={16} strokeWidth={2} aria-hidden="true" />
       </span>
-      <span className="min-w-0 truncate">{item.label}</span>
+      <span className={cn('min-w-0 truncate', collapsed && 'lg:hidden')}>{item.label}</span>
     </Link>
   )
 }
@@ -53,11 +57,13 @@ export default function SideNav({
   items,
   pathname,
   label,
+  collapsed = false,
   onNavigate,
 }: {
   items: readonly RailItem[]
   pathname: string
   label: string
+  collapsed?: boolean
   onNavigate: () => void
 }) {
   return (
@@ -69,6 +75,7 @@ export default function SideNav({
               item={item}
               on={pathname.startsWith(item.match)}
               hue={(i % 6) + 1}
+              collapsed={collapsed}
               onNavigate={onNavigate}
             />
           </li>
