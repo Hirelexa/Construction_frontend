@@ -1103,3 +1103,34 @@ describe('Finance: reconciliation', () => {
     expect(within(dialog).getByRole('button', { name: 'Add lines' })).toBeDisabled()
   })
 })
+
+describe('Finance: collections automation', () => {
+  const automation = (): Routes =>
+    routes({
+      [`${P}/demand-letters`]: { body: [] },
+      [`${P}/payment-reminders/rules`]: { body: [] },
+      [`${P}/inflow-projections`]: {
+        body: {
+          total_open_receivables: '0',
+          total_pending_demands: '0',
+          total_upcoming_milestones: '0',
+          buckets: [],
+        },
+      },
+    })
+
+  it('lets someone who records payments add and run reminder rules', async () => {
+    mockApi(automation())
+    renderAt('/finance/automation')
+    expect(await screen.findByRole('button', { name: /Add rule/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Run reminder check/ })).toBeInTheDocument()
+  })
+
+  it('shows a viewer the rules without the buttons to change them', async () => {
+    signInWith(['finance:view'])
+    mockApi(automation())
+    renderAt('/finance/automation')
+    expect(await screen.findByText('Multi-Stage Payment Reminder Rules')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add rule/ })).not.toBeInTheDocument()
+  })
+})

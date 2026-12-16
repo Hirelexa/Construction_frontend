@@ -145,7 +145,7 @@ export default function ContractorPortal() {
         <Route path="invoices" element={<ContractorInvoicesPage />} />
         <Route path="gate-passes" element={<ContractorGatePassesPage />} />
         <Route path="safety" element={<ContractorSafetyPage />} />
-        <Route path="*" element={<Navigate to="home" replace />} />
+        <Route path="*" element={<Navigate to="/hrms/contractor/home" replace />} />
       </Routes>
     </div>
   )

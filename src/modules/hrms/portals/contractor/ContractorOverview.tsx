@@ -13,13 +13,13 @@ function attention(s: WorkspaceSummary): Attention[] {
   const items: Attention[] = []
   if (s.billable_musters > 0) {
     items.push({
-      to: 'invoices',
+      to: '/hrms/contractor/invoices',
       text: `${s.billable_musters} locked muster roll${s.billable_musters === 1 ? '' : 's'} ready to invoice (${money(s.billable_amount)})`,
     })
   }
   if (s.documents_to_renew > 0) {
     items.push({
-      to: 'documents',
+      to: '/hrms/contractor/documents',
       text: `${s.documents_to_renew} worker document${s.documents_to_renew === 1 ? ' is' : 's are'} expired or expiring within 30 days`,
     })
   }
@@ -31,13 +31,13 @@ function attention(s: WorkspaceSummary): Attention[] {
   }
   if (s.open_replacements > 0) {
     items.push({
-      to: 'replacements',
+      to: '/hrms/contractor/replacements',
       text: `${s.open_replacements} replacement request${s.open_replacements === 1 ? '' : 's'} waiting for HR`,
     })
   }
   if (s.open_disputes > 0) {
     items.push({
-      to: 'disputes',
+      to: '/hrms/contractor/disputes',
       text: `${s.open_disputes} attendance dispute${s.open_disputes === 1 ? '' : 's'} waiting for a decision`,
     })
   }

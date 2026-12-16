@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarClock, Plus, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { CalendarClock, Plus, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import {
@@ -233,12 +232,6 @@ export default function ShiftsPage({
         subtitle="Define site shift timings, break rules, and overlap-checked employee roster schedules."
         actions={
           <>
-            <Link to="/hrms">
-              <Button>
-                <ArrowLeft size={15} className="mr-1.5" />
-                HRMS overview
-              </Button>
-            </Link>
             {canManage && (
               <>
                 <Button onClick={() => setShiftModal(true)}>

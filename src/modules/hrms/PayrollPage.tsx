@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, BadgeIndianRupee, Plus } from 'lucide-react'
+import { BadgeIndianRupee, Plus } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import {
@@ -336,12 +335,6 @@ export default function PayrollPage({
         subtitle="Manage salary structures, compute payslips with approved overtime and unpaid leave LOP, and run employee appraisals."
         actions={
           <>
-            <Link to="/hrms">
-              <Button>
-                <ArrowLeft size={15} className="mr-1.5" />
-                HRMS overview
-              </Button>
-            </Link>
             {canManagePayroll && (
               <>
                 <Button disabled={loading || error !== null} onClick={() => setSalModal(true)}>
