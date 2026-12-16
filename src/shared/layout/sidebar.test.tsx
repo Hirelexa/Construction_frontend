@@ -129,18 +129,18 @@ describe('main navigation in the left sidebar', () => {
     expect(other.querySelector('span')?.className ?? '').not.toContain('sr-only')
   })
 
-  it('shows the active module as plain text in the header across CRM, HRMS, and Control center', () => {
+  it('does not show the redundant active module breadcrumb in the top header', () => {
     signInWith(['dashboard:view', 'hrms:view'])
     const crmView = renderApp('/crm/dashboard')
-    expect(screen.getByLabelText('Active module')).toHaveTextContent('/CRM')
+    expect(screen.queryByLabelText('Active module')).not.toBeInTheDocument()
     crmView.unmount()
 
     const hrmsView = renderApp('/hrms')
-    expect(screen.getByLabelText('Active module')).toHaveTextContent('/HRMS')
+    expect(screen.queryByLabelText('Active module')).not.toBeInTheDocument()
     hrmsView.unmount()
 
     renderApp('/overview')
-    expect(screen.getByLabelText('Active module')).toHaveTextContent('/Control center')
+    expect(screen.queryByLabelText('Active module')).not.toBeInTheDocument()
   })
 
   it.each([

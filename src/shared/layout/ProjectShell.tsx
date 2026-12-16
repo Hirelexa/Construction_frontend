@@ -26,7 +26,6 @@ import {
 } from '@modules/hrms/portals/portalFor'
 import CompanyMark from '../branding/CompanyMark'
 import { contractorPortalItems, hrmsItems, railItems, sitePortalItems } from './navigation'
-import ModuleSwitcher from './ModuleSwitcher'
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
 import SideNav from './SideNav'
@@ -247,9 +246,6 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             >
               <Menu size={18} />
             </button>
-            <div className="hidden min-w-0 shrink-0 items-center gap-3 sm:flex">
-              <ModuleSwitcher />
-            </div>
             {inCrm && (
               <Popover
                 trigger={({ toggle }) => (
