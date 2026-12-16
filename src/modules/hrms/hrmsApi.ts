@@ -360,6 +360,7 @@ type LeaveRequestDatesInput = {
 }
 
 export type LeaveRequestCreateInput = LeaveRequestDatesInput & {
+  employee_id?: string
   employee_code: string
   employee_name: string
 }

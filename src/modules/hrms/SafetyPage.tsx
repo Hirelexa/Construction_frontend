@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, Plus, ShieldCheck } from 'lucide-react'
+import { Plus, ShieldCheck } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import {
@@ -278,12 +277,6 @@ export default function SafetyPage({
         subtitle="Manage site work permits, daily toolbox briefings, inspections, and incident resolution."
         actions={
           <>
-            <Link to="/hrms">
-              <Button>
-                <ArrowLeft size={15} className="mr-1.5" />
-                HRMS overview
-              </Button>
-            </Link>
             {canManage && (
               <>
                 <Button

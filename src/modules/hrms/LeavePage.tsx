@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarCheck2, Plus, Trash2 } from 'lucide-react'
+import { CalendarCheck2, Plus, Trash2 } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import {
@@ -38,7 +37,9 @@ import {
   type LeaveRequest,
   type LeaveStatus,
 } from './hrmsApi'
+import { loadEmployees, type EmployeeRow } from './api'
 import OptionField from './OptionField'
+import SearchSelect, { type SearchOption } from './SearchSelect'
 
 type LeaveTab = 'requests' | 'team' | 'policies' | 'holidays' | 'balances'
 
@@ -81,8 +82,9 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
 
   const [reqModal, setReqModal] = useState(false)
   const [rPolicy, setRPolicy] = useState('')
-  const [rEmpCode, setREmpCode] = useState('')
-  const [rEmpName, setREmpName] = useState('')
+  const [rEmployee, setREmployee] = useState<EmployeeRow | null>(null)
+  const [empQuery, setEmpQuery] = useState('')
+  const [empMatches, setEmpMatches] = useState<EmployeeRow[]>([])
   const [rFrom, setRFrom] = useState(todayIso)
   const [rTo, setRTo] = useState(todayIso)
   const [rDays, setRDays] = useState('')
@@ -100,6 +102,40 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
   const [adjTarget, setAdjTarget] = useState<LeaveBalanceRow | null>(null)
   const [adjDays, setAdjDays] = useState('1.0')
   const [adjReason, setAdjReason] = useState('')
+
+  // The employee picker searches active employees on the server as the person types, so it works
+  // however many employees there are (the list endpoint returns at most 100 at a time).
+  useEffect(() => {
+    if (!reqModal || !canManage) return
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      loadEmployees(
+        { q: empQuery.trim(), status: 'active', department_id: '', worker_kind: '' },
+        20,
+        0,
+      )
+        .then((page) => {
+          if (!cancelled) setEmpMatches(page.items)
+        })
+        .catch(() => {
+          if (!cancelled) setEmpMatches([])
+        })
+    }, 250)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [reqModal, canManage, empQuery])
+
+  const employeeOptions: SearchOption[] = [
+    ...(rEmployee && !empMatches.some((e) => e.id === rEmployee.id) ? [rEmployee] : []),
+    ...empMatches,
+  ].map((e) => ({
+    value: e.id,
+    label: e.full_name,
+    badge: e.employee_code,
+    hint: [e.designation, e.department_name].filter(Boolean).join(' · ') || undefined,
+  }))
 
   useEffect(() => {
     if (!canView) return
@@ -189,16 +225,16 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
       if (canManage) {
         await createLeaveRequest({
           ...request,
-          employee_code: rEmpCode,
-          employee_name: rEmpName,
+          employee_id: rEmployee?.id,
+          employee_code: rEmployee?.employee_code ?? '',
+          employee_name: rEmployee?.full_name ?? '',
         })
       } else {
         await createMyLeaveRequest(request)
       }
       toast('Leave request submitted')
       setReqModal(false)
-      setREmpCode('')
-      setREmpName('')
+      setREmployee(null)
       setRDays('')
       setRHalfDay(false)
       setRHandover('')
@@ -278,12 +314,6 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
         }
         actions={
           <>
-            <Link to="/hrms">
-              <Button>
-                <ArrowLeft size={15} className="mr-1.5" />
-                HRMS overview
-              </Button>
-            </Link>
             {canManage && (
               <>
                 <Button onClick={() => setPolicyModal(true)}>
@@ -615,7 +645,7 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
             <Button onClick={() => setReqModal(false)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={busy || !rPolicy || (canManage && (!rEmpCode.trim() || !rEmpName.trim()))}
+              disabled={busy || !rPolicy || (canManage && !rEmployee)}
               onClick={() => void submitRequest()}
             >
               Submit request
@@ -636,24 +666,17 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
             />
           </FormField>
           {canManage ? (
-            <div className="grid grid-cols-2 gap-3">
-              <FormField label="Employee code" required>
-                <Input
-                  aria-label="Leave employee code"
-                  placeholder="e.g. EMP-202"
-                  value={rEmpCode}
-                  onChange={(e) => setREmpCode(e.target.value)}
-                />
-              </FormField>
-              <FormField label="Employee name" required>
-                <Input
-                  aria-label="Leave employee name"
-                  placeholder="Full name"
-                  value={rEmpName}
-                  onChange={(e) => setREmpName(e.target.value)}
-                />
-              </FormField>
-            </div>
+            <FormField label="Employee" required>
+              <SearchSelect
+                ariaLabel="Leave employee"
+                placeholder="Type a name or employee code"
+                emptyText={empQuery.trim() ? 'No employee matches' : 'No active employees'}
+                options={employeeOptions}
+                value={rEmployee?.id ?? ''}
+                onChange={(id) => setREmployee(empMatches.find((e) => e.id === id) ?? rEmployee)}
+                onQueryChange={setEmpQuery}
+              />
+            </FormField>
           ) : (
             <p className="text-caption text-foreground-muted">
               This request will be linked to your employee record.
@@ -757,7 +780,11 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
               onChange={(e) => setHName(e.target.value)}
             />
           </FormField>
-          <Checkbox label="Optional holiday" checked={hOptional} onChange={(e) => setHOptional(e.target.checked)} />
+          <Checkbox
+            label="Optional holiday"
+            checked={hOptional}
+            onChange={(e) => setHOptional(e.target.checked)}
+          />
         </div>
       </Modal>
 

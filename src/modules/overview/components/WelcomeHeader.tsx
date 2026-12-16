@@ -21,7 +21,7 @@ export default function WelcomeHeader({
         <h1 className="sr-only">Control center</h1>
         {name ? (
           <>
-            <p className="text-[22px] leading-[27px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display">
+            <p className="text-[20px] leading-[25px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display">
               {greeting()}, {name}
             </p>
             <Text variant="body" tone="body" className="mt-1 max-w-[620px]">
@@ -31,7 +31,7 @@ export default function WelcomeHeader({
           </>
         ) : (
           <>
-            <p className="text-[22px] leading-[27px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display">
+            <p className="text-[20px] leading-[25px] font-semibold tracking-[-0.025em] text-foreground-ink sm:text-display">
               Control center
             </p>
             <Text variant="body" tone="muted" className="mt-1">

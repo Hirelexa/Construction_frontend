@@ -117,6 +117,33 @@ describe('Contractor workspace', () => {
     expect(window.location.pathname).toBe('/hrms/contractor/home')
   })
 
+  it('links every dashboard alert to its own page and sends unknown paths home', async () => {
+    // Relative links here used to stack up (/home/documents/home/...) until React gave up.
+    signInAs('Member', CONTRACTOR)
+    mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/contractor/summary': {
+        body: { ...SUMMARY, open_replacements: 1, open_disputes: 1 },
+      },
+      '/hrms/contractor/profile': { body: PROFILE },
+    })
+    renderAt('/hrms/contractor/no-such-page')
+
+    expect(await screen.findByText('Apex Masonry')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/hrms/contractor/home')
+    const hrefs = screen
+      .getAllByRole('link', { name: 'Open' })
+      .map((link) => link.getAttribute('href'))
+    expect(hrefs).toEqual(
+      expect.arrayContaining([
+        '/hrms/contractor/invoices',
+        '/hrms/contractor/documents',
+        '/hrms/contractor/replacements',
+        '/hrms/contractor/disputes',
+      ]),
+    )
+  })
+
   it('registers a custom trade for HR review and lists workers in a table', async () => {
     signInAs('Member', CONTRACTOR)
     const worker = {

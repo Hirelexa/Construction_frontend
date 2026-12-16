@@ -32,12 +32,12 @@ function signInWith(logoVersion: number | null | undefined, permissions = ['dash
   )
 }
 
-/** Any page of the project app shows the header; this one needs no data. */
+/** The sidebar shows the product mark, not the organization's logo, so the mark is rendered on its own. */
 function renderHeader(extra?: ReactNode) {
   window.history.pushState({}, '', '/nowhere')
   return render(
     <AppProviders>
-      <App />
+      <CompanyMark to="/overview" />
       {extra}
     </AppProviders>,
   )

@@ -230,8 +230,9 @@ describe('HRMS operations UI', () => {
     renderHrms('/hrms/leave')
     fireEvent.click(await screen.findByRole('button', { name: 'Request leave' }))
     const dialog = await screen.findByRole('dialog', { name: 'Request leave' })
-    expect(within(dialog).queryByLabelText('Leave employee code')).not.toBeInTheDocument()
-    expect(within(dialog).queryByLabelText('Leave employee name')).not.toBeInTheDocument()
+    expect(
+      within(dialog).queryByRole('combobox', { name: 'Leave employee' }),
+    ).not.toBeInTheDocument()
     fireEvent.change(within(dialog).getByLabelText('Leave start date'), {
       target: { value: '2026-12-10' },
     })
@@ -250,6 +251,71 @@ describe('HRMS operations UI', () => {
       reason: 'Personal leave',
     })
     expect(screen.queryByRole('button', { name: 'New policy' })).not.toBeInTheDocument()
+  })
+
+  it('lets HR pick the employee by name or code when requesting leave', async () => {
+    signIn(['hrms:view', 'hrms:leave'])
+    const policy = {
+      id: 'lp1',
+      name: 'Casual Leave',
+      code: 'CL',
+      annual_quota_days: '12.0',
+      is_paid: true,
+      status: 'active',
+      created_at: '2026-12-01T00:00:00Z',
+    }
+    const employee = (id: string, name: string, code: string) => ({
+      id,
+      employee_code: code,
+      full_name: name,
+      designation: 'Safety Officer',
+      department_name: 'Safety & Quality',
+      status: 'active',
+    })
+    const sandeep = employee('e10', 'Sandeep Singh', 'EMP-0010')
+    const page = (items: unknown[]) => ({
+      body: { items, total: items.length, limit: 20, offset: 0, counts: {} },
+    })
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/leave/policies?limit=100': {
+        body: { items: [policy], total: 1, limit: 100, offset: 0 },
+      },
+      '/hrms/leave/requests?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+      '/hrms/employees?status=active&limit=20&offset=0': page([
+        employee('e7', 'Neha Gupta', 'EMP-0007'),
+        sandeep,
+      ]),
+      '/hrms/employees?q=san&status=active&limit=20&offset=0': page([sandeep]),
+      '/hrms/leave/requests': { status: 201, body: { id: 'lr1' } },
+    })
+
+    renderHrms('/hrms/leave')
+    fireEvent.click(await screen.findByRole('button', { name: 'Request leave' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Request leave' })
+    // One picker replaces the separate code and name boxes.
+    expect(within(dialog).queryByPlaceholderText('e.g. EMP-202')).not.toBeInTheDocument()
+    const picker = within(dialog).getByRole('combobox', { name: 'Leave employee' })
+    fireEvent.focus(picker)
+    fireEvent.change(picker, { target: { value: 'san' } })
+    const option = await within(dialog).findByRole('option', { name: /Sandeep Singh/ })
+    expect(within(option).getByText('EMP-0010')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(within(dialog).queryByRole('option', { name: /Neha Gupta/ })).not.toBeInTheDocument(),
+    )
+    fireEvent.mouseDown(option)
+    expect(picker).toHaveValue('Sandeep Singh · EMP-0010')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit request' }))
+    await waitFor(() => expect(sent(calls, '/hrms/leave/requests', 'POST')).toHaveLength(1))
+    expect(bodyOf(sent(calls, '/hrms/leave/requests', 'POST')[0])).toMatchObject({
+      policy_id: 'lp1',
+      employee_id: 'e10',
+      employee_code: 'EMP-0010',
+      employee_name: 'Sandeep Singh',
+    })
   })
 
   it('creates shifts and manages rosters in Shifts & rosters', async () => {
@@ -645,8 +711,12 @@ describe('HRMS operations UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Set salary' }))
     const dialog = await screen.findByRole('dialog', { name: 'Set employee salary structure' })
     const employee = within(dialog).getByLabelText('Salary employee')
-    expect(within(employee).getByRole('option', { name: 'EMP-0001 · Asha Rao' })).toBeInTheDocument()
-    expect(within(employee).getByRole('option', { name: 'EMP-0002 · Ravi Kumar' })).toBeInTheDocument()
+    expect(
+      within(employee).getByRole('option', { name: 'EMP-0001 · Asha Rao' }),
+    ).toBeInTheDocument()
+    expect(
+      within(employee).getByRole('option', { name: 'EMP-0002 · Ravi Kumar' }),
+    ).toBeInTheDocument()
     fireEvent.change(employee, { target: { value: 'e2' } })
     fireEvent.change(within(dialog).getByLabelText('Basic pay'), {
       target: { value: '42000.00' },

@@ -53,6 +53,18 @@ const MOVES: Exclude<CandidateStage, 'hired' | 'rejected'>[] = [
   'offer',
 ]
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** "1 of 2 hired · 1 seat left · 2 candidates in progress" */
+function positionProgress(p: Position) {
+  const left = Math.max(p.openings - p.hired, 0)
+  return [
+    `${p.hired} of ${p.openings} hired`,
+    left > 0 ? `${plural(left, 'seat', 'seats')} left` : 'all seats filled',
+    `${plural(p.in_pipeline, 'candidate', 'candidates')} in progress`,
+  ].join(' · ')
+}
+
 function Recruitment() {
   const canRecruit = useCan('hrms:recruit')
   const [revision, bump] = useRevision()
@@ -69,9 +81,12 @@ function Recruitment() {
   const list = positions.data ?? []
   const current = list.find((p) => p.id === selectedId) ?? list[0]
 
-  const open = list.filter((p) => p.status === 'open')
-  const vacancies = open.reduce((sum, p) => sum + Math.max(p.openings - p.hired, 0), 0)
-  const inPipeline = list.reduce((sum, p) => sum + p.in_pipeline, 0)
+  // The cards always describe the roles open for hiring, whichever tab filters the list below.
+  // On the Open tab this shares the list's request (same key).
+  const openPositions = useAsync(`hrms:positions:open:${revision}`, () => loadPositions('open'))
+  const open = openPositions.data ?? []
+  const seatsLeft = open.reduce((sum, p) => sum + Math.max(p.openings - p.hired, 0), 0)
+  const inProgress = open.reduce((sum, p) => sum + p.in_pipeline, 0)
 
   return (
     <div className="flex flex-col gap-4">
@@ -81,9 +96,17 @@ function Recruitment() {
         hideTitle
         subtitle="Positions by department and the candidates moving through hiring."
         kpis={[
-          { label: 'Open positions', value: String(open.length) },
-          { label: 'Vacancies', value: String(vacancies), note: 'Openings not yet filled' },
-          { label: 'In the pipeline', value: String(inPipeline) },
+          { label: 'Open roles', value: String(open.length), note: 'Jobs accepting candidates' },
+          {
+            label: 'People to hire',
+            value: String(seatsLeft),
+            note: 'Seats still empty in those roles',
+          },
+          {
+            label: 'Candidates in progress',
+            value: String(inProgress),
+            note: 'Applied, screening, interview or offer',
+          },
         ]}
         actions={
           canRecruit && (
@@ -143,7 +166,7 @@ function Recruitment() {
                     {p.department_name} · {EMPLOYMENT_LABEL[p.employment_type]}
                   </span>
                   <span className="mt-2 block text-caption text-foreground-body">
-                    {p.hired} of {p.openings} filled · {p.in_pipeline} in the pipeline
+                    {positionProgress(p)}
                   </span>
                 </button>
               </li>

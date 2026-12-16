@@ -104,7 +104,7 @@ export default function SitePortal({ projects }: { projects: readonly ProjectDet
         <Route path="manpower" element={<ManpowerRequestsPage />} />
         <Route path="transfers" element={<TransfersPage />} />
         <Route path="setup" element={<SiteSetupPage />} />
-        <Route path="*" element={<Navigate to="home" replace />} />
+        <Route path="*" element={<Navigate to="/hrms/site/home" replace />} />
       </Routes>
     </div>
   )

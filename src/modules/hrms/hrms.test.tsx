@@ -390,44 +390,11 @@ describe('HRMS shell', () => {
     expect(screen.queryByText(/Demo data only/)).toBeNull()
   })
 
-  it('scrolls the section bar with arrows when there are more sections than fit', async () => {
-    // jsdom has no layout: say the row is wider than the space it has.
-    let left = 0
-    const size = (name: string, value: number) =>
-      Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value })
-    size('scrollWidth', 1000)
-    size('clientWidth', 400)
-    Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
-      configurable: true,
-      get: () => left,
-      set: (v: number) => {
-        left = v
-      },
-    })
-    try {
-      mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
-      renderAt('/hrms/dashboard')
-      await screen.findByRole('heading', { name: 'HRMS dashboard' })
-      const earlier = await screen.findByRole('button', { name: 'Show earlier sections' })
-      const later = screen.getByRole('button', { name: 'Show later sections' })
-      expect(earlier).toBeDisabled() // at the start
-      expect(later).toBeEnabled()
-      fireEvent.click(later)
-      expect(left).toBeGreaterThan(0)
-      await waitFor(() => expect(earlier).toBeEnabled())
-      fireEvent.click(earlier)
-      expect(left).toBe(0)
-    } finally {
-      for (const name of ['scrollWidth', 'clientWidth', 'scrollLeft']) {
-        Reflect.deleteProperty(HTMLElement.prototype, name)
-      }
-    }
-  })
-
-  it('shows no arrows when every section fits', async () => {
+  it('lists every section in the sidebar, with no scroll arrows', async () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms/dashboard')
     await screen.findByRole('heading', { name: 'HRMS dashboard' })
+    expect(screen.getByRole('navigation', { name: 'HRMS navigation' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show later sections' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Show earlier sections' })).toBeNull()
   })
@@ -1230,12 +1197,40 @@ describe('HRMS recruitment', () => {
     mockApi(recruiting())
     renderAt('/hrms/recruitment')
     const positions = await screen.findByLabelText('Positions')
-    expect(within(positions).getByText('1 of 2 filled · 2 in the pipeline')).toBeInTheDocument()
+    expect(
+      within(positions).getByText('1 of 2 hired · 1 seat left · 2 candidates in progress'),
+    ).toBeInTheDocument()
     const people = await screen.findByLabelText('Candidates')
     expect(within(people).getByText('Ravi Kumar')).toBeInTheDocument()
     expect(within(people).getByText('Sita Rao')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Offer (1)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'All (2)' })).toBeInTheDocument()
+  })
+
+  it('keeps the hiring totals on open roles when another tab is chosen', async () => {
+    const closed = {
+      ...POSITION,
+      id: 'p9',
+      title: 'Old Role',
+      status: 'closed',
+      openings: 5,
+      hired: 0,
+    }
+    mockApi(
+      recruiting({
+        '/hrms/positions?status=closed': { body: [closed] },
+        '/hrms/candidates?position_id=p9&limit=100': { body: { ...CANDIDATES, items: [] } },
+      }),
+    )
+    renderAt('/hrms/recruitment')
+    await screen.findByLabelText('Positions')
+    const totals = () => screen.getByText('People to hire').parentElement as HTMLElement
+    expect(within(totals()).getByText('1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Closed' }))
+    expect((await screen.findAllByText('Old Role')).length).toBeGreaterThan(0)
+    expect(screen.getByText('Open roles').parentElement).toHaveTextContent('1')
+    expect(within(totals()).getByText('1')).toBeInTheDocument()
   })
 
   it('moves a candidate to another stage', async () => {

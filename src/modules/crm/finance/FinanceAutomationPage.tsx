@@ -57,7 +57,7 @@ type InflowProjection = {
 
 export default function FinanceAutomationPage() {
   const { projectId } = useFinance()
-  const canRecord = useCan('finance:record')
+  const canRecord = useCan('finance:payments')
   const toast = useToast()
 
   const [letters, setLetters] = useState<DemandLetter[]>([])

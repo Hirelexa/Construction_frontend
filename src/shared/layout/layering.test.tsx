@@ -19,8 +19,9 @@ describe('page layers', () => {
     const header = screen.getAllByRole('banner')[0]
     const page = screen.getByRole('main')
     expect(layer(header)).toBeGreaterThan(layer(page))
-    // The main navigation lives in the top bar; there is no side rail any more.
-    expect(header).toContainElement(screen.getByRole('navigation', { name: 'Main navigation' }))
-    expect(document.querySelector('aside')).toBeNull()
+    // The main navigation lives in the left sidebar, beside the top bar.
+    const side = document.querySelector('aside')
+    expect(side).toContainElement(screen.getByRole('navigation', { name: 'Main navigation' }))
+    expect(header).not.toContainElement(side)
   })
 })

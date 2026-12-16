@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, Clock, Plus } from 'lucide-react'
+import { Clock, Plus } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import {
@@ -163,12 +162,6 @@ export default function TimesheetsPage({
         subtitle="Track daily site hours by task category and feed approved overtime into monthly payroll."
         actions={
           <>
-            <Link to="/hrms">
-              <Button>
-                <ArrowLeft size={15} className="mr-1.5" />
-                HRMS overview
-              </Button>
-            </Link>
             {canManage && (
               <Button variant="primary" disabled={projects.length === 0} onClick={openModal}>
                 <Plus size={15} className="mr-1.5" />

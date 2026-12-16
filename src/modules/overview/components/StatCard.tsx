@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Activity, Bell, Building2, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
-import { Card, IconTile, Text } from '@shared/components'
+import { Card, Text } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import type { Kpi } from '../data'
 import Skeleton from './Skeleton'
@@ -12,6 +12,9 @@ const ICONS: Record<Kpi['key'], LucideIcon> = {
   roles: ShieldCheck,
   alerts: Bell,
 }
+
+/** Each figure has its own hue (see --hue-1..6 in theme.css, lifted on dark pages). */
+const HUE: Record<Kpi['key'], number> = { projects: 1, sites: 3, users: 2, roles: 4, alerts: 5 }
 
 /** One organization figure: icon, number, and a line of real context when there is one. */
 export default function StatCard({
@@ -25,17 +28,33 @@ export default function StatCard({
   loading?: boolean
 }) {
   const waiting = loading && kpi.value === '—'
+  const hue = `var(--hue-${HUE[kpi.key]})`
   const card = (
     <Card
       padded={false}
       className={cn(
         'flex h-full min-h-[104px] flex-col gap-2 p-[14px] sm:p-card',
         to && 'transition-colors hover:border-brand focus-visible:border-brand',
-        kpi.key === 'alerts' && kpi.tone === 'amber' && 'border-warning/30 bg-warning-soft/40',
       )}
+      style={{
+        background: `linear-gradient(145deg, color-mix(in srgb, ${hue} 16%, var(--color-surface)) 0%, var(--color-surface) 75%)`,
+        borderColor: `color-mix(in srgb, ${hue} 28%, var(--color-line))`,
+      }}
     >
       <div className="flex items-center gap-2">
-        <IconTile icon={ICONS[kpi.key]} size="sm" tone={kpi.tone} />
+        <span
+          aria-hidden="true"
+          className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[8px] text-white"
+          style={{
+            background: `linear-gradient(135deg, ${hue}, color-mix(in srgb, ${hue} 70%, black))`,
+            boxShadow: `0 6px 12px -6px ${hue}`,
+          }}
+        >
+          {(() => {
+            const Icon = ICONS[kpi.key]
+            return <Icon size={15} strokeWidth={2.1} />
+          })()}
+        </span>
         <Text variant="caption" tone="muted" className="truncate font-medium">
           {kpi.label}
         </Text>

@@ -109,7 +109,7 @@ export default function EmployeePortal() {
         <Route path="timesheets" element={<EmployeeTimesheets />} />
         <Route path="performance" element={<EmployeePerformance />} />
         <Route path="regularisation" element={<EmployeeRegularisation />} />
-        <Route path="*" element={<Navigate to="home" replace />} />
+        <Route path="*" element={<Navigate to="/hrms/me/home" replace />} />
       </Routes>
     </div>
   )
