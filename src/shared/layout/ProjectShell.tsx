@@ -19,6 +19,11 @@ import { setProject, useProject, useProjects, useProjectsLoaded } from '../proje
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
 import {
+  CRM_PORTAL_SECTIONS,
+  crmLandingFor,
+  crmPortalFor,
+} from '@modules/crm/portals/portalFor'
+import {
   hrmsLandingFor,
   PORTAL_ONLY,
   PORTAL_SECTIONS,
@@ -80,7 +85,12 @@ export default function ProjectShell({ children }: PropsWithChildren) {
     (!i.permission || hasPermission(session, i.permission)) &&
     (!i.anyPermission || i.anyPermission.some((p) => hasPermission(session, p)))
   const portal = portalFor(session)
-  const portalSections = inHrms ? PORTAL_SECTIONS[portal] : null
+  const crmPortal = crmPortalFor(session)
+  const portalSections = inHrms
+    ? PORTAL_SECTIONS[portal]
+    : inCrm
+      ? CRM_PORTAL_SECTIONS[crmPortal]
+      : null
   const rail =
     inHrms && portal === 'site'
       ? sitePortalItems
@@ -104,7 +114,10 @@ export default function ProjectShell({ children }: PropsWithChildren) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const isPortalOnly = portal === 'site' || portal === 'employee' || portal === 'contractor'
+  const isHrmsPortalOnly = portal === 'site' || portal === 'employee' || portal === 'contractor'
+  const isCrmPortalOnly = !inHrms && crmPortal !== 'admin'
+  const isPortalOnly = isHrmsPortalOnly || isCrmPortalOnly
+  const portalHome = inCrm ? crmLandingFor(session) : hrmsLandingFor(session)
   const modules = [
     ...(!isPortalOnly
       ? [
@@ -117,14 +130,14 @@ export default function ProjectShell({ children }: PropsWithChildren) {
           },
         ]
       : []),
-    ...(railItems.some(allowed)
-      ? [{ to: '/crm/dashboard', match: '/crm', label: 'CRM', icon: Building2, on: inCrm }]
+    ...(railItems.some(allowed) || crmPortal === 'partner'
+      ? [{ to: crmLandingFor(session), match: '/crm', label: 'CRM', icon: Building2, on: inCrm }]
       : []),
     ...(hrmsItems.some(allowed)
       ? [{ to: '/hrms', match: '/hrms', label: 'HRMS', icon: Users, on: inHrms }]
       : []),
   ]
-  const showRail = inCrm || (inHrms && portal !== 'employee')
+  const showRail = (inCrm && crmPortal !== 'partner') || (inHrms && portal !== 'employee')
   const closeMenu = () => setMenuOpen(false)
 
   return (
@@ -150,7 +163,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
           )}
         >
           <div className={cn('min-w-0', collapsed && 'lg:hidden')}>
-            <CompanyMark to={isPortalOnly ? hrmsLandingFor(session) : '/overview'} />
+            <CompanyMark to={isPortalOnly ? portalHome : '/overview'} />
           </div>
           <button
             type="button"
@@ -194,7 +207,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             onNavigate={closeMenu}
           />
         )}
-        {showRail && !isPortalOnly && (
+        {showRail && (!isPortalOnly || modules.length > 1) && (
           <nav aria-label="Workspace" className="shrink-0 border-t border-line px-3 py-3">
             <div
               className={cn(

@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { crmLandingFor, restrictedCrmPortalRedirect } from '@modules/crm/portals/portalFor'
 import ModuleGate from '@shared/auth/ModuleGate'
 import RequireAuth from '@shared/auth/RequireAuth'
 import { isModuleEnabled, resolveLandingPath } from '@shared/auth/access'
@@ -16,6 +17,7 @@ import {
   CampaignModule,
   CaptureFormPage,
   ChannelDetailPage,
+  ChannelPartnerPortal,
   CommHubModule,
   DashboardPage,
   FinanceModule,
@@ -78,6 +80,18 @@ function OverviewRoute() {
   return destination === '/overview' ? <OverviewPage /> : <Navigate to={destination} replace />
 }
 
+function CrmIndexRedirect() {
+  const user = useSession()
+  return <Navigate to={crmLandingFor(user)} replace />
+}
+
+function CrmPortalGuard() {
+  const user = useSession()
+  const { pathname } = useLocation()
+  const redirect = restrictedCrmPortalRedirect(user, pathname)
+  return redirect ? <Navigate to={redirect} replace /> : <Outlet />
+}
+
 function AccessDeniedPage() {
   return (
     <section className="rounded-card border border-line bg-surface p-card">
@@ -103,26 +117,29 @@ function ProjectApp() {
             <Route path="/setup" element={<SetupPage />} />
             {/* Every CRM page sits behind the gate: no CRM access means a "no access" page. */}
             <Route element={<ModuleGate module="crm" />}>
-              <Route path="/crm" element={<Navigate to="/crm/dashboard" replace />} />
-              <Route path="/crm/dashboard" element={<DashboardPage />} />
-              <Route path="/crm/marketing" element={<MarketingPage />} />
-              <Route path="/crm/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
-              <Route path="/crm/campaign/*" element={<CampaignModule />} />
-              <Route path="/crm/bookings/*" element={<BookingsModule />} />
-              <Route path="/crm/inventory/*" element={<InventoryModule />} />
-              <Route path="/crm/finance/*" element={<FinanceModule />} />
-              <Route path="/crm/owners/*" element={<OwnersModule />} />
-              {/* Channel partners promoted to top-level /crm/partners/* with legacy redirect. */}
-              <Route path="/crm/partners/*" element={<PartnersModule />} />
-              <Route
-                path="/crm/marketing/partners/*"
-                element={<Navigate to="/crm/partners" replace />}
-              />
-              <Route path="/crm/presales/*" element={<PreSalesModule />} />
-              <Route path="/crm/milestones/*" element={<MilestonesModule />} />
-              <Route path="/crm/commhub/*" element={<CommHubModule />} />
-              <Route path="/crm/reports/*" element={<ReportsModule />} />
-              <Route path="/crm/sales/*" element={<SalesModule />} />
+              <Route element={<CrmPortalGuard />}>
+                <Route path="/crm" element={<CrmIndexRedirect />} />
+                <Route path="/crm/partner/*" element={<ChannelPartnerPortal />} />
+                <Route path="/crm/dashboard" element={<DashboardPage />} />
+                <Route path="/crm/marketing" element={<MarketingPage />} />
+                <Route path="/crm/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
+                <Route path="/crm/campaign/*" element={<CampaignModule />} />
+                <Route path="/crm/bookings/*" element={<BookingsModule />} />
+                <Route path="/crm/inventory/*" element={<InventoryModule />} />
+                <Route path="/crm/finance/*" element={<FinanceModule />} />
+                <Route path="/crm/owners/*" element={<OwnersModule />} />
+                {/* Channel partners promoted to top-level /crm/partners/* with legacy redirect. */}
+                <Route path="/crm/partners/*" element={<PartnersModule />} />
+                <Route
+                  path="/crm/marketing/partners/*"
+                  element={<Navigate to="/crm/partners" replace />}
+                />
+                <Route path="/crm/presales/*" element={<PreSalesModule />} />
+                <Route path="/crm/milestones/*" element={<MilestonesModule />} />
+                <Route path="/crm/commhub/*" element={<CommHubModule />} />
+                <Route path="/crm/reports/*" element={<ReportsModule />} />
+                <Route path="/crm/sales/*" element={<SalesModule />} />
+              </Route>
             </Route>
             <Route path="/dashboard" element={<RedirectToCrm />} />
             <Route path="/marketing/*" element={<RedirectToCrm />} />

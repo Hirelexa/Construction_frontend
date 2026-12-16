@@ -161,6 +161,70 @@ describe('main navigation in the left sidebar', () => {
     },
   )
 
+  it('scopes CRM sidebar and hides Control center for Sales executive and Accounts', () => {
+    signInWith(
+      [
+        'dashboard:view',
+        'marketing:view',
+        'presales:view',
+        'sales:view',
+        'inventory:view',
+        'postsales:view',
+        'milestones:view',
+        'finance:view',
+        'commhub:view',
+      ],
+      'Sales executive',
+    )
+    const salesView = renderApp('/crm/sales/opportunities')
+    expect(screen.queryByRole('link', { name: 'Control center' })).not.toBeInTheDocument()
+    const navigation = nav()
+    expect(within(navigation).getByRole('link', { name: 'Sales' })).toBeInTheDocument()
+    expect(within(navigation).getByRole('link', { name: 'Inventory' })).toBeInTheDocument()
+    expect(within(navigation).queryByRole('link', { name: 'Marketing' })).not.toBeInTheDocument()
+    expect(
+      within(navigation).queryByRole('link', { name: 'Finance & Collections' }),
+    ).not.toBeInTheDocument()
+    salesView.unmount()
+
+    signInWith(['dashboard:view', 'finance:view', 'postsales:view', 'milestones:view'], 'Accounts')
+    renderApp('/crm/finance/invoices')
+    expect(screen.queryByRole('link', { name: 'Control center' })).not.toBeInTheDocument()
+    const accountsNav = nav()
+    expect(
+      within(accountsNav).getByRole('link', { name: 'Finance & Collections' }),
+    ).toBeInTheDocument()
+    expect(within(accountsNav).getByRole('link', { name: 'Post-Sales CRM' })).toBeInTheDocument()
+    expect(within(accountsNav).queryByRole('link', { name: 'Sales' })).not.toBeInTheDocument()
+  })
+
+  it('shows CRM and HRMS in Workspace switcher for dual-module non-admin users without Control center', () => {
+    startSession(
+      {
+        id: 'u-dual',
+        name: 'crm employee1',
+        email: 'crm@mailinator.com',
+        roleLabel: 'Member',
+        organization: 'Demo Constructions',
+        projects: 'my home',
+        permissions: ['sales:view', 'presales:view', 'inventory:view', 'hrms:leave_own'],
+        modules: ['crm', 'hrms'],
+        moduleRoles: { crm: 'Sales executive', hrms: 'Employee' },
+        modulePermissions: {
+          crm: ['sales:view', 'presales:view', 'inventory:view'],
+          hrms: ['hrms:leave_own'],
+        },
+      },
+      'test-access-token',
+      900,
+    )
+    renderApp('/crm/sales/opportunities')
+    const workspace = screen.getByRole('navigation', { name: 'Workspace' })
+    expect(within(workspace).getByRole('link', { name: 'CRM' })).toBeInTheDocument()
+    expect(within(workspace).getByRole('link', { name: 'HRMS' })).toBeInTheDocument()
+    expect(within(workspace).queryByRole('link', { name: 'Control center' })).not.toBeInTheDocument()
+  })
+
   it('collapses and expands the desktop sidebar', () => {
     window.localStorage.removeItem('sidebar.collapsed')
     signInWith(['dashboard:view'])
