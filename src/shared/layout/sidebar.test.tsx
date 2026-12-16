@@ -185,6 +185,17 @@ describe('main navigation in the left sidebar', () => {
     expect(within(accountsNav).queryByRole('link', { name: 'Sales' })).not.toBeInTheDocument()
   })
 
+  it('locks Viewer sidebar to Dashboards and Reports & Admin', () => {
+    signInWith(['dashboard:view', 'marketing:view', 'sales:view', 'reports:view'], 'Viewer')
+    renderApp('/crm/dashboard')
+    expect(screen.queryByRole('link', { name: 'Control center' })).not.toBeInTheDocument()
+    const viewerNav = nav()
+    expect(within(viewerNav).getByRole('link', { name: 'Dashboards' })).toBeInTheDocument()
+    expect(within(viewerNav).getByRole('link', { name: 'Reports & Admin' })).toBeInTheDocument()
+    expect(within(viewerNav).queryByRole('link', { name: 'Marketing' })).not.toBeInTheDocument()
+    expect(within(viewerNav).queryByRole('link', { name: 'Sales' })).not.toBeInTheDocument()
+  })
+
   it('shows CRM and HRMS in Workspace switcher for dual-module non-admin users without Control center', () => {
     startSession(
       {

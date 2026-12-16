@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import { BarChart3, Building2, Handshake, TrendingUp, Wallet } from 'lucide-react'
 import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
+import { useSession } from '@shared/auth/session'
+import { hasAdminPermission } from '@shared/auth/useCan'
 import { Button, Card, PageHeader } from '@shared/components'
 import { useProject } from '@shared/project/project'
 import CommandCentreStrip from '../dashboard/CommandCentreStrip'
@@ -40,6 +42,8 @@ const REPORT_CARDS = [
 ] as const
 
 export default function ReportsModule() {
+  const session = useSession()
+  const canAdminister = hasAdminPermission(session?.permissions)
   const project = useProject()
   const resolved = useAsync(`reports:project:${project.name}`, () => findProjectId(project.name))
 
@@ -50,9 +54,11 @@ export default function ReportsModule() {
         title="Reports & Admin"
         subtitle="Cross-module analytics, partner performance, collections, and organization controls."
         actions={
-          <Link to="/admin">
-            <Button>Open Admin Settings</Button>
-          </Link>
+          canAdminister ? (
+            <Link to="/admin">
+              <Button>Open Admin Settings</Button>
+            </Link>
+          ) : undefined
         }
       />
 

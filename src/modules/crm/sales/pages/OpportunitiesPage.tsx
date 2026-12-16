@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { LayoutGrid, List } from 'lucide-react'
+import { useCan } from '@shared/auth/useCan'
 import { Badge, Button } from '@shared/components'
 import { CURRENT_USER_ID, STAGES } from '../constants'
 import LogCallDrawer from '../components/LogCallDrawer'
@@ -11,7 +12,7 @@ import { oppBulkActions, oppColumns, oppFilters, oppSourceBulkAction, oppTabs } 
 import { useSourceOptions } from '../useSourceOptions'
 import type { OpportunityStage } from '../types'
 
-function Board({ rows }: { rows: OppRow[] }) {
+function Board({ rows, canEdit }: { rows: OppRow[]; canEdit: boolean }) {
   const [dragging, setDragging] = useState<string | null>(null)
   return (
     <div className="thin-scroll flex gap-3 overflow-x-auto pb-2">
@@ -21,9 +22,9 @@ function Board({ rows }: { rows: OppRow[] }) {
           <section
             key={stage}
             aria-label={stage}
-            onDragOver={(e) => e.preventDefault()}
+            onDragOver={(e) => canEdit && e.preventDefault()}
             onDrop={() => {
-              if (dragging) moveStage(CURRENT_USER_ID, dragging, stage as OpportunityStage)
+              if (canEdit && dragging) moveStage(CURRENT_USER_ID, dragging, stage as OpportunityStage)
               setDragging(null)
             }}
             className="w-[260px] shrink-0 rounded-card border border-line bg-surface p-2"
@@ -35,28 +36,30 @@ function Board({ rows }: { rows: OppRow[] }) {
               {items.slice(0, 50).map((r) => (
                 <li
                   key={r.id}
-                  draggable
-                  onDragStart={() => setDragging(r.id)}
+                  draggable={canEdit}
+                  onDragStart={() => canEdit && setDragging(r.id)}
                   className="rounded-control border border-line bg-canvas p-2 text-body"
                 >
                   <div className="font-medium">{r.name}</div>
                   <div className="text-caption text-foreground-muted">
                     {r.opportunityId} · {r.configuration} · {r.preferredBudget}
                   </div>
-                  <label className="text-caption">
-                    <span className="sr-only">Move {r.name} to stage</span>
-                    <select
-                      className="mt-1 w-full rounded-control border border-line-input bg-surface"
-                      value={r.stage}
-                      onChange={(e) =>
-                        moveStage(CURRENT_USER_ID, r.id, e.target.value as OpportunityStage)
-                      }
-                    >
-                      {STAGES.map((s) => (
-                        <option key={s}>{s}</option>
-                      ))}
-                    </select>
-                  </label>
+                  {canEdit && (
+                    <label className="text-caption">
+                      <span className="sr-only">Move {r.name} to stage</span>
+                      <select
+                        className="mt-1 w-full rounded-control border border-line-input bg-surface"
+                        value={r.stage}
+                        onChange={(e) =>
+                          moveStage(CURRENT_USER_ID, r.id, e.target.value as OpportunityStage)
+                        }
+                      >
+                        {STAGES.map((s) => (
+                          <option key={s}>{s}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                 </li>
               ))}
             </ul>
@@ -69,6 +72,7 @@ function Board({ rows }: { rows: OppRow[] }) {
 
 export default function OpportunitiesPage() {
   const db = useDb()
+  const canEdit = useCan('sales:edit')
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'board' ? 'board' : 'list'
   const rows = useMemo(() => listOpportunityRows(db), [db])
@@ -77,8 +81,11 @@ export default function OpportunitiesPage() {
   const sourceOptions = useSourceOptions()
   const filters = useMemo(() => oppFilters(sourceOptions), [sourceOptions])
   const bulkActions = useMemo(
-    () => oppBulkActions.map((a) => (a.id === 'source' ? oppSourceBulkAction(sourceOptions) : a)),
-    [sourceOptions],
+    () =>
+      canEdit
+        ? oppBulkActions.map((a) => (a.id === 'source' ? oppSourceBulkAction(sourceOptions) : a))
+        : [],
+    [canEdit, sourceOptions],
   )
   const setView = (v: 'list' | 'board') => {
     const next = new URLSearchParams(params)
@@ -98,7 +105,7 @@ export default function OpportunitiesPage() {
         columns={columns}
         filters={filters}
         bulkActions={bulkActions}
-        board={view === 'board' ? (filtered) => <Board rows={filtered} /> : undefined}
+        board={view === 'board' ? (filtered) => <Board rows={filtered} canEdit={canEdit} /> : undefined}
         headerActions={
           <div role="group" aria-label="View" className="flex gap-1">
             <Button
