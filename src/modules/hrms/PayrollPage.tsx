@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
 import { BadgeIndianRupee, Plus } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import {
   Badge,
   Button,
   Card,
+  DataTable,
   EmptyState,
   FormField,
   Input,
+  MenuItem,
   Modal,
   PageHeader,
   Tabs,
@@ -16,15 +19,17 @@ import {
   Textarea,
   useToast,
   type BadgeTone,
+  type Column,
 } from '@shared/components'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { fmtDayYear, inr } from '@shared/utils/format'
 import {
+  capitalizeStatus,
   createAppraisal,
   createPayRun,
+  formatPayMonth,
   listAppraisals,
   listPayRuns,
-  listPayslips,
   listSalaryStructures,
   updateAppraisal,
   updatePayRunStatus,
@@ -33,14 +38,15 @@ import {
   type AppraisalStatus,
   type PayRun,
   type PayRunStatus,
-  type Payslip,
   type SalaryStructure,
 } from './hrmsApi'
 import { loadEmployees, type EmployeeFilter, type EmployeeRow } from './api'
+import RowActionMenu from './RowActionMenu'
+import { ListShimmer, TableShimmer, type ShimmerColumn } from './TableShimmer'
 import { useDepartmentOptions } from './helpers'
 import OptionField from './OptionField'
 
-type PayrollTab = 'runs' | 'structures' | 'appraisals'
+type PayrollTab = 'runs' | 'appraisals'
 
 const PAYRUN_TONE: Record<PayRunStatus, BadgeTone> = {
   draft: 'warning',
@@ -70,6 +76,17 @@ async function loadAllEmployees(): Promise<EmployeeRow[]> {
   return [...firstPage.items, ...remainingPages.flatMap((page) => page.items)]
 }
 
+const PAYRUN_SHIMMER_COLUMNS: readonly ShimmerColumn[] = [
+  { id: 'month', header: 'Month', width: 128, variant: 'bar' },
+  { id: 'status', header: 'Payroll status', width: 106, variant: 'pill' },
+  { id: 'employees', header: 'Employees', width: 88, variant: 'bar' },
+  { id: 'gross', header: 'Gross pay', width: 84, variant: 'bar' },
+  { id: 'deductions', header: 'Deductions', width: 84, variant: 'bar' },
+  { id: 'net', header: 'Net pay', width: 88, variant: 'bar' },
+  { id: 'updated', header: 'Updated', width: 105, variant: 'bar' },
+  { id: 'actions', header: 'Actions', width: 56, variant: 'icon' },
+]
+
 export default function PayrollPage({
   projects,
   projectId,
@@ -79,10 +96,12 @@ export default function PayrollPage({
 }) {
   const canView = useCan('hrms:view')
   const canManagePayroll = useCan('hrms:payroll')
+  const navigate = useNavigate()
   const toast = useToast()
   const departmentOptions = useDepartmentOptions()
 
   const [tab, setTab] = useState<PayrollTab>('runs')
+  const [yearFilter, setYearFilter] = useState('')
   const [structures, setStructures] = useState<SalaryStructure[]>([])
   const [payRuns, setPayRuns] = useState<PayRun[]>([])
   const [appraisals, setAppraisals] = useState<Appraisal[]>([])
@@ -93,14 +112,11 @@ export default function PayrollPage({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const [selectedRun, setSelectedRun] = useState<PayRun | null>(null)
-  const [payslips, setPayslips] = useState<Payslip[]>([])
-  const [loadingSlips, setLoadingSlips] = useState(false)
-
   const [runModal, setRunModal] = useState(false)
   const [payMonth, setPayMonth] = useState(currentMonth)
 
   const [salModal, setSalModal] = useState(false)
+  const [editingSalary, setEditingSalary] = useState<SalaryStructure | null>(null)
   const [salaryFilterBy, setSalaryFilterBy] = useState<
     'all' | 'without_salary' | 'department' | 'project' | 'status'
   >('all')
@@ -226,18 +242,123 @@ export default function PayrollPage({
     }
   }
 
-  const openPayslips = async (run: PayRun) => {
-    setSelectedRun(run)
-    setLoadingSlips(true)
-    try {
-      const res = await listPayslips(run.id)
-      setPayslips(res.items)
-    } catch (err) {
-      toast(errorMessage(err))
-    } finally {
-      setLoadingSlips(false)
-    }
-  }
+  const availableYears = Array.from(
+    new Set(payRuns.map((run) => run.pay_month.slice(0, 4))),
+  ).sort((a, b) => b.localeCompare(a))
+
+  const visibleRuns = yearFilter
+    ? payRuns.filter((run) => run.pay_month.slice(0, 4) === yearFilter)
+    : payRuns
+
+  const payRunColumns: Column<PayRun>[] = [
+    {
+      id: 'month',
+      header: 'Month',
+      width: 128,
+      render: (run) => (
+        <span className="font-medium text-foreground-ink">{formatPayMonth(run.pay_month)}</span>
+      ),
+    },
+    {
+      id: 'status',
+      header: 'Payroll status',
+      width: 106,
+      render: (run) => <Badge tone={PAYRUN_TONE[run.status]}>{capitalizeStatus(run.status)}</Badge>,
+    },
+    {
+      id: 'employees',
+      header: 'Employees',
+      width: 88,
+      render: (run) => (
+        <span className="text-foreground-body">
+          {run.employee_count} {run.employee_count === 1 ? 'employee' : 'employees'}
+        </span>
+      ),
+    },
+    {
+      id: 'gross',
+      header: 'Gross pay',
+      width: 84,
+      render: (run) => <span className="font-medium">{inr(Number(run.total_gross))}</span>,
+    },
+    {
+      id: 'deductions',
+      header: 'Deductions',
+      width: 84,
+      render: (run) => <span className="text-foreground-body">{inr(Number(run.total_deductions))}</span>,
+    },
+    {
+      id: 'net',
+      header: 'Net pay',
+      width: 88,
+      render: (run) => (
+        <span className="font-semibold text-foreground-ink">{inr(Number(run.total_net))}</span>
+      ),
+    },
+    {
+      id: 'updated',
+      header: 'Updated',
+      width: 105,
+      render: (run) => (
+        <span className="text-caption text-foreground-muted">
+          {run.paid_at
+            ? `Paid ${fmtDayYear(run.paid_at)}`
+            : run.approved_at
+              ? `Approved ${fmtDayYear(run.approved_at)}`
+              : fmtDayYear(run.created_at)}
+        </span>
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      width: 56,
+      render: (run) => (
+        <RowActionMenu ariaLabel={`Actions for ${formatPayMonth(run.pay_month)}`}>
+          {(close) => (
+            <>
+              <MenuItem
+                onClick={() => {
+                  close()
+                  navigate(`/hrms/payroll/runs/${run.id}`)
+                }}
+              >
+                View payslips
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  close()
+                  openEditSalaryFromRuns()
+                }}
+              >
+                Edit salary structure
+              </MenuItem>
+              {run.status === 'draft' && (
+                <MenuItem
+                  onClick={() => {
+                    close()
+                    void setRunStatus(run.id, 'approved')
+                  }}
+                >
+                  Approve
+                </MenuItem>
+              )}
+              {run.status === 'approved' && (
+                <MenuItem
+                  onClick={() => {
+                    close()
+                    void setRunStatus(run.id, 'paid')
+                  }}
+                >
+                  Mark paid
+                </MenuItem>
+              )}
+            </>
+          )}
+        </RowActionMenu>
+      ),
+    },
+  ]
 
   const submitPayRun = async () => {
     setBusy(true)
@@ -263,25 +384,72 @@ export default function PayrollPage({
     }
   }
 
+  const openNewSalary = () => {
+    setEditingSalary(null)
+    setSalaryEmployeeId('')
+    setEBasic('30000.00')
+    setEAllow('5000.00')
+    setEDed('1000.00')
+    setEOtRate('200.00')
+    setEFrom(todayIso())
+    setSalModal(true)
+  }
+
+  const openEditSalaryFromRuns = () => {
+    const first = activeStructures[0] ?? structures[0] ?? null
+    setSalaryFilterBy('all')
+    setSalaryFilterValue('')
+    setSalarySearch('')
+    if (first) {
+      const matched = employees.find((e) => e.employee_code === first.employee_code)
+      setEditingSalary(matched ? null : first)
+      setSalaryEmployeeId(matched?.id ?? '')
+      setEBasic(first.basic_pay)
+      setEAllow(first.allowances)
+      setEDed(first.deductions)
+      setEOtRate(first.overtime_hourly_rate)
+      setEFrom(first.effective_from)
+    } else {
+      setEditingSalary(null)
+      setSalaryEmployeeId('')
+      setEBasic('30000.00')
+      setEAllow('5000.00')
+      setEDed('1000.00')
+      setEOtRate('200.00')
+      setEFrom(todayIso())
+    }
+    setSalModal(true)
+  }
+
   const submitSalary = async () => {
-    if (!selectedSalaryEmployee) {
+    const targetEmployee =
+      selectedSalaryEmployee ??
+      (editingSalary
+        ? {
+            id: undefined,
+            employee_code: editingSalary.employee_code,
+            full_name: editingSalary.employee_name,
+          }
+        : null)
+    if (!targetEmployee) {
       toast('Select an employee before saving the salary structure.')
       return
     }
     setBusy(true)
     try {
       await upsertSalaryStructure({
-        employee_id: selectedSalaryEmployee.id,
-        employee_code: selectedSalaryEmployee.employee_code,
-        employee_name: selectedSalaryEmployee.full_name,
+        employee_id: targetEmployee.id,
+        employee_code: targetEmployee.employee_code,
+        employee_name: targetEmployee.full_name,
         basic_pay: eBasic,
         allowances: eAllow || '0',
         deductions: eDed || '0',
         overtime_hourly_rate: eOtRate || '0',
         effective_from: eFrom,
       })
-      toast('Salary structure saved')
+      toast(editingSalary ? 'Salary structure updated' : 'Salary structure saved')
       setSalModal(false)
+      setEditingSalary(null)
       setSalaryEmployeeId('')
       reload()
     } catch (err) {
@@ -329,7 +497,6 @@ export default function PayrollPage({
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="HRMS · Payroll & performance"
         title="Payroll & performance"
         hideTitle
         subtitle="Manage salary structures, compute payslips with approved overtime and unpaid leave LOP, and run employee appraisals."
@@ -337,7 +504,7 @@ export default function PayrollPage({
           <>
             {canManagePayroll && (
               <>
-                <Button disabled={loading || error !== null} onClick={() => setSalModal(true)}>
+                <Button disabled={loading || error !== null} onClick={openNewSalary}>
                   <Plus size={15} className="mr-1.5" />
                   Set salary
                 </Button>
@@ -382,14 +549,15 @@ export default function PayrollPage({
       />
 
       <Tabs
+        variant="line"
+        label="Payroll and performance sections"
         items={
           canManagePayroll
             ? [
-                { id: 'runs', label: 'Pay runs & payslips', count: payRuns.length },
-                { id: 'structures', label: 'Salary structures', count: structures.length },
-                { id: 'appraisals', label: 'Appraisals', count: appraisals.length },
+                { id: 'runs', label: 'Pay runs & payslips' },
+                { id: 'appraisals', label: 'Appraisals' },
               ]
-            : [{ id: 'appraisals', label: 'Appraisals', count: appraisals.length }]
+            : [{ id: 'appraisals', label: 'Appraisals' }]
         }
         active={activeTab}
         onChange={(id) => setTab(id as PayrollTab)}
@@ -404,93 +572,51 @@ export default function PayrollPage({
       )}
 
       {loading ? (
-        <Card>
-          <Text variant="body" tone="muted">
-            Loading payroll and performance…
-          </Text>
-        </Card>
+        activeTab === 'runs' ? (
+          <TableShimmer columns={PAYRUN_SHIMMER_COLUMNS} label="Loading payroll and payslips" />
+        ) : (
+          <ListShimmer label="Loading appraisals" />
+        )
       ) : activeTab === 'runs' ? (
-        payRuns.length === 0 ? (
-          <EmptyState
-            icon={<BadgeIndianRupee size={28} />}
-            title="No pay runs computed yet"
-            description="Set at least one employee salary structure, then compute a monthly pay run."
-          />
-        ) : (
-          <Card padded={false}>
-            <ul className="divide-y divide-line">
-              {payRuns.map((run) => (
-                <li
-                  key={run.id}
-                  className="flex flex-col justify-between gap-3 p-card sm:flex-row sm:items-center"
+        <div className="space-y-3">
+          {payRuns.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Text variant="caption" tone="muted">
+                Select a month to inspect all employee payslips on a full page.
+              </Text>
+              <label className="flex items-center gap-2 text-caption font-medium text-foreground-body">
+                <span>Year</span>
+                <select
+                  aria-label="Filter pay runs by year"
+                  value={yearFilter}
+                  onChange={(e) => setYearFilter(e.target.value)}
+                  className="h-[34px] rounded-control border border-line-input bg-surface px-3 text-caption text-foreground-ink shadow-xs outline-none transition-[border-color,box-shadow] hover:border-brand-light focus:border-brand focus:ring-3 focus:ring-brand/15"
                 >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Text variant="cardTitle">{run.pay_month.slice(0, 7)}</Text>
-                      <Badge tone={PAYRUN_TONE[run.status]}>{run.status}</Badge>
-                      <Badge tone="neutral">{run.employee_count} employees</Badge>
-                    </div>
-                    <Text variant="caption" tone="muted">
-                      Gross {inr(Number(run.total_gross))} · Deductions{' '}
-                      {inr(Number(run.total_deductions))} · Net {inr(Number(run.total_net))}
-                    </Text>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button size="sm" onClick={() => void openPayslips(run)}>
-                      View payslips
-                    </Button>
-                    {run.status === 'draft' && (
-                      <Button size="sm" onClick={() => void setRunStatus(run.id, 'approved')}>
-                        Approve
-                      </Button>
-                    )}
-                    {run.status === 'approved' && (
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => void setRunStatus(run.id, 'paid')}
-                      >
-                        Mark paid
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )
-      ) : activeTab === 'structures' ? (
-        structures.length === 0 ? (
-          <EmptyState
-            icon={<BadgeIndianRupee size={28} />}
-            title="No salary structures yet"
-            description="Select an employee and assign monthly basic, allowances, deductions, and overtime rates."
-          />
-        ) : (
-          <Card padded={false}>
-            <ul className="divide-y divide-line">
-              {structures.map((s) => (
-                <li
-                  key={s.id}
-                  className="flex flex-col justify-between gap-2 p-card sm:flex-row sm:items-center"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Text variant="cardTitle">{s.employee_name}</Text>
-                      <Badge tone="neutral">{s.employee_code}</Badge>
-                      <Badge tone={s.status === 'active' ? 'success' : 'neutral'}>{s.status}</Badge>
-                    </div>
-                    <Text variant="caption" tone="muted">
-                      Basic {inr(Number(s.basic_pay))} + Allowances {inr(Number(s.allowances))} ·
-                      Deductions {inr(Number(s.deductions))} · OT{' '}
-                      {inr(Number(s.overtime_hourly_rate))}/hr · Eff. {fmtDayYear(s.effective_from)}
-                    </Text>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )
+                  <option value="">All years</option>
+                  {availableYears.map((year) => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {payRuns.length === 0 ? (
+            <EmptyState
+              icon={<BadgeIndianRupee size={28} />}
+              title="No pay runs computed yet"
+              description="Set at least one employee salary structure, then compute a monthly pay run."
+            />
+          ) : (
+            <DataTable
+              columns={payRunColumns}
+              rows={visibleRuns}
+              rowKey={(run) => run.id}
+              emptyMessage="No pay runs found for the selected year"
+            />
+          )}
+        </div>
       ) : appraisals.length === 0 ? (
         <EmptyState
           icon={<BadgeIndianRupee size={28} />}
@@ -510,7 +636,7 @@ export default function PayrollPage({
                     <Text variant="cardTitle">{a.employee_name}</Text>
                     <Badge tone="neutral">{a.employee_code}</Badge>
                     <Badge tone="info">{a.cycle_name}</Badge>
-                    <Badge tone={APPRAISAL_TONE[a.status]}>{a.status.replace('_', ' ')}</Badge>
+                    <Badge tone={APPRAISAL_TONE[a.status]}>{capitalizeStatus(a.status)}</Badge>
                   </div>
                   <Text variant="caption" tone="muted">
                     Reviewer: {a.reviewer_name}
@@ -528,41 +654,6 @@ export default function PayrollPage({
           </ul>
         </Card>
       )}
-
-      <Modal
-        open={selectedRun !== null}
-        onClose={() => setSelectedRun(null)}
-        title={selectedRun ? `Payslips · ${selectedRun.pay_month.slice(0, 7)}` : 'Payslips'}
-        footer={<Button onClick={() => setSelectedRun(null)}>Close</Button>}
-      >
-        {loadingSlips ? (
-          <Text variant="body" tone="muted">
-            Loading payslips…
-          </Text>
-        ) : payslips.length === 0 ? (
-          <Text variant="body" tone="muted">
-            No payslips generated for this pay run.
-          </Text>
-        ) : (
-          <ul className="divide-y divide-line">
-            {payslips.map((slip) => (
-              <li key={slip.id} className="space-y-1 py-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Text variant="cardTitle">
-                    {slip.employee_name} ({slip.employee_code})
-                  </Text>
-                  <Badge tone="success">Net {inr(Number(slip.net_pay))}</Badge>
-                </div>
-                <Text variant="caption" tone="muted">
-                  Gross {inr(Number(slip.gross_pay))} (incl. {slip.overtime_hours} OT hrs ={' '}
-                  {inr(Number(slip.overtime_pay))}) · LOP {slip.unpaid_leave_days}d (
-                  {inr(Number(slip.lop_deduction))}) + Fixed {inr(Number(slip.other_deductions))}
-                </Text>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Modal>
 
       <Modal
         open={runModal}
@@ -599,14 +690,28 @@ export default function PayrollPage({
 
       <Modal
         open={salModal}
-        onClose={() => setSalModal(false)}
-        title="Set employee salary structure"
+        onClose={() => {
+          setSalModal(false)
+          setEditingSalary(null)
+        }}
+        title={
+          editingSalary
+            ? `Edit salary · ${editingSalary.employee_name}`
+            : 'Set employee salary structure'
+        }
         footer={
           <>
-            <Button onClick={() => setSalModal(false)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                setSalModal(false)
+                setEditingSalary(null)
+              }}
+            >
+              Cancel
+            </Button>
             <Button
               variant="primary"
-              disabled={busy || !selectedSalaryEmployee}
+              disabled={busy || (!selectedSalaryEmployee && !editingSalary)}
               onClick={() => void submitSalary()}
             >
               Save salary
@@ -615,106 +720,117 @@ export default function PayrollPage({
         }
       >
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField label="Filter employees by">
-              <OptionField
-                aria-label="Filter employees by"
-                value={salaryFilterBy}
-                onChange={(event) => {
-                  const next = event.target.value as typeof salaryFilterBy
-                  setSalaryFilterBy(next)
-                  setSalaryFilterValue('')
-                }}
-                options={[
-                  { value: 'all', label: 'All employees' },
-                  { value: 'without_salary', label: 'Without active salary' },
-                  { value: 'department', label: 'Department' },
-                  { value: 'project', label: 'Project' },
-                  { value: 'status', label: 'Status' },
-                ]}
-              />
-            </FormField>
-            {salaryFilterBy === 'department' ? (
-              <FormField label="Department">
+          {editingSalary ? (
+            <div className="rounded-control border border-line bg-canvas px-3 py-2 text-caption text-foreground-body">
+              <span className="font-medium text-foreground-ink">{editingSalary.employee_name}</span>{' '}
+              ({editingSalary.employee_code})
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <FormField label="Filter employees by">
+                  <OptionField
+                    aria-label="Filter employees by"
+                    value={salaryFilterBy}
+                    onChange={(event) => {
+                      const next = event.target.value as typeof salaryFilterBy
+                      setSalaryFilterBy(next)
+                      setSalaryFilterValue('')
+                    }}
+                    options={[
+                      { value: 'all', label: 'All employees' },
+                      { value: 'without_salary', label: 'Without active salary' },
+                      { value: 'department', label: 'Department' },
+                      { value: 'project', label: 'Project' },
+                      { value: 'status', label: 'Status' },
+                    ]}
+                  />
+                </FormField>
+                {salaryFilterBy === 'department' ? (
+                  <FormField label="Department">
+                    <OptionField
+                      aria-label="Filter department"
+                      value={salaryFilterValue}
+                      onChange={(event) => setSalaryFilterValue(event.target.value)}
+                      placeholder="All departments"
+                      options={salaryDepartments.map((d) => ({ value: d, label: d }))}
+                    />
+                  </FormField>
+                ) : salaryFilterBy === 'project' ? (
+                  <FormField label="Project">
+                    <OptionField
+                      aria-label="Filter project"
+                      value={salaryFilterValue}
+                      onChange={(event) => setSalaryFilterValue(event.target.value)}
+                      placeholder="All projects"
+                      options={salaryProjects.map(([id, name]) => ({ value: id, label: name }))}
+                    />
+                  </FormField>
+                ) : salaryFilterBy === 'status' ? (
+                  <FormField label="Status">
+                    <OptionField
+                      aria-label="Filter status"
+                      value={salaryFilterValue}
+                      onChange={(event) => setSalaryFilterValue(event.target.value)}
+                      placeholder="All statuses"
+                      options={salaryStatuses.map((s) => ({ value: s, label: s }))}
+                    />
+                  </FormField>
+                ) : (
+                  <FormField label="Search employee">
+                    <Input
+                      aria-label="Search employee"
+                      placeholder="Name or code (e.g. EMP-)"
+                      value={salarySearch}
+                      onChange={(e) => setSalarySearch(e.target.value)}
+                    />
+                  </FormField>
+                )}
+              </div>
+              {salaryFilterBy !== 'all' && salaryFilterBy !== 'without_salary' && (
+                <FormField label="Search employee">
+                  <Input
+                    aria-label="Search employee"
+                    placeholder="Name or code (e.g. EMP-)"
+                    value={salarySearch}
+                    onChange={(e) => setSalarySearch(e.target.value)}
+                  />
+                </FormField>
+              )}
+              <FormField label="Employee" required>
                 <OptionField
-                  aria-label="Filter department"
-                  value={salaryFilterValue}
-                  onChange={(event) => setSalaryFilterValue(event.target.value)}
-                  placeholder="All departments"
-                  options={salaryDepartments.map((d) => ({ value: d, label: d }))}
+                  aria-label="Salary employee"
+                  value={salaryEmployeeId}
+                  onChange={(event) => handleSelectSalaryEmployee(event.target.value)}
+                  placeholder={
+                    filteredSalaryEmployees.length === 0
+                      ? 'No matching employees'
+                      : `Select an employee (${filteredSalaryEmployees.length})`
+                  }
+                  options={filteredSalaryEmployees.map((employee) => ({
+                    value: employee.id,
+                    label: [
+                      `${employee.employee_code} · ${employee.full_name}`,
+                      employee.department_name,
+                      employee.designation,
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+                  }))}
                 />
               </FormField>
-            ) : salaryFilterBy === 'project' ? (
-              <FormField label="Project">
-                <OptionField
-                  aria-label="Filter project"
-                  value={salaryFilterValue}
-                  onChange={(event) => setSalaryFilterValue(event.target.value)}
-                  placeholder="All projects"
-                  options={salaryProjects.map(([id, name]) => ({ value: id, label: name }))}
-                />
-              </FormField>
-            ) : salaryFilterBy === 'status' ? (
-              <FormField label="Status">
-                <OptionField
-                  aria-label="Filter status"
-                  value={salaryFilterValue}
-                  onChange={(event) => setSalaryFilterValue(event.target.value)}
-                  placeholder="All statuses"
-                  options={salaryStatuses.map((s) => ({ value: s, label: s }))}
-                />
-              </FormField>
-            ) : (
-              <FormField label="Search employee">
-                <Input
-                  aria-label="Search employee"
-                  placeholder="Name or code (e.g. EMP-)"
-                  value={salarySearch}
-                  onChange={(e) => setSalarySearch(e.target.value)}
-                />
-              </FormField>
-            )}
-          </div>
-          {salaryFilterBy !== 'all' && salaryFilterBy !== 'without_salary' && (
-            <FormField label="Search employee">
-              <Input
-                aria-label="Search employee"
-                placeholder="Name or code (e.g. EMP-)"
-                value={salarySearch}
-                onChange={(e) => setSalarySearch(e.target.value)}
-              />
-            </FormField>
-          )}
-          <FormField label="Employee" required>
-            <OptionField
-              aria-label="Salary employee"
-              value={salaryEmployeeId}
-              onChange={(event) => handleSelectSalaryEmployee(event.target.value)}
-              placeholder={
-                filteredSalaryEmployees.length === 0
-                  ? 'No matching employees'
-                  : `Select an employee (${filteredSalaryEmployees.length})`
-              }
-              options={filteredSalaryEmployees.map((employee) => ({
-                value: employee.id,
-                label: [
-                  `${employee.employee_code} · ${employee.full_name}`,
-                  employee.department_name,
-                  employee.designation,
-                ]
-                  .filter(Boolean)
-                  .join(' · '),
-              }))}
-            />
-          </FormField>
-          {selectedSalaryEmployee && (
-            <Text variant="caption" tone="muted">
-              {selectedSalaryEmployee.department_name ?? 'No department'}
-              {selectedSalaryEmployee.designation ? ` · ${selectedSalaryEmployee.designation}` : ''}
-              {activeSalaryCodes.has(selectedSalaryEmployee.employee_code)
-                ? ' · Existing active salary pre-filled'
-                : ' · No active salary yet'}
-            </Text>
+              {selectedSalaryEmployee && (
+                <Text variant="caption" tone="muted">
+                  {selectedSalaryEmployee.department_name ?? 'No department'}
+                  {selectedSalaryEmployee.designation
+                    ? ` · ${selectedSalaryEmployee.designation}`
+                    : ''}
+                  {activeSalaryCodes.has(selectedSalaryEmployee.employee_code)
+                    ? ' · Existing active salary pre-filled'
+                    : ' · No active salary yet'}
+                </Text>
+              )}
+            </>
           )}
           <div className="grid grid-cols-2 gap-3">
             <FormField label="Basic pay (₹)" required>

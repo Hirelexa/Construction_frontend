@@ -28,7 +28,7 @@ export default function Tabs({
         'flex gap-2',
         pill
           ? 'no-scroll -mx-4 overflow-x-auto px-4 pb-[2px] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0'
-          : 'thin-scroll overflow-x-auto border-b border-line',
+          : 'no-scroll overflow-x-auto overflow-y-hidden border-b border-line',
       )}
     >
       {items.map((t) => {
@@ -51,7 +51,7 @@ export default function Tabs({
                       : 'border-line-button bg-surface text-foreground-body hover:border-foreground-off hover:text-foreground-ink',
                   )
                 : cn(
-                    '-mb-px h-[40px] border-b-2 px-[12px]',
+                    'h-[40px] border-b-2 px-[12px]',
                     on
                       ? 'border-brand font-semibold text-brand'
                       : 'border-transparent text-foreground-muted hover:text-foreground-ink',

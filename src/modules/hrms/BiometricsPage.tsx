@@ -171,12 +171,16 @@ function Biometrics() {
         hideTitle
         subtitle="Fingerprint and face devices at your sites. Their punches land in the same attendance as QR check-ins."
         kpis={[
-          { label: 'Devices', value: String(list.length), note: `${online} online (24h)` },
-          { label: 'People enrolled', value: String(enrolled) },
+          { label: 'Devices', value: String(list.length), info: `${online} online (24h)` },
+          {
+            label: 'People enrolled',
+            value: String(enrolled),
+            info: 'Total employee and worker mappings across devices',
+          },
           {
             label: 'Sync batches',
             value: `${totalProcessed} / ${totalReceived}`,
-            note: `${totalFailed} failed punches`,
+            info: `Processed / received punches · ${totalFailed} failed punches`,
           },
         ]}
         actions={

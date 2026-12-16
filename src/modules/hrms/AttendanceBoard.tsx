@@ -32,6 +32,7 @@ import {
   type DailyRow,
 } from './api'
 import { IdSelect, Problem } from './ui'
+import { TableShimmer } from './TableShimmer'
 import {
   ATTENDANCE_LABEL,
   ATTENDANCE_TONE,
@@ -72,8 +73,23 @@ export default function AttendanceBoard() {
 
   const selectionColumn: Column<DailyRow> = {
     id: 'select',
-    header: 'Select',
-    width: 70,
+    headerLabel: 'Select unmarked',
+    header: (
+      <Checkbox
+        aria-label={`Select unmarked (${unmarkedRows.length})`}
+        title={`Select unmarked (${unmarkedRows.length})`}
+        disabled={unmarkedRows.length === 0}
+        checked={allUnmarkedSelected}
+        onChange={(event) =>
+          setSelectedEmployeeIds(
+            event.target.checked
+              ? new Set(unmarkedRows.map((row) => row.employee_id))
+              : new Set(),
+          )
+        }
+      />
+    ),
+    width: 48,
     render: (row) => (
       <Checkbox
         aria-label={`Select ${row.full_name} for bulk attendance`}
@@ -96,7 +112,7 @@ export default function AttendanceBoard() {
     {
       id: 'name',
       header: 'Employee',
-      width: 240,
+      width: 185,
       render: (r) => (
         <span>
           <span className="block text-subheading">{r.full_name}</span>
@@ -107,20 +123,20 @@ export default function AttendanceBoard() {
         </span>
       ),
     },
-    { id: 'dept', header: 'Department', width: 150, render: (r) => r.department_name ?? '—' },
+    { id: 'dept', header: 'Department', width: 120, render: (r) => r.department_name ?? '—' },
     {
       id: 'status',
       header: 'Status',
-      width: 110,
+      width: 88,
       render: (r) => <Badge tone={ATTENDANCE_TONE[r.status]}>{ATTENDANCE_LABEL[r.status]}</Badge>,
     },
-    { id: 'in', header: 'In', width: 90, render: (r) => timeOf(r.check_in_at) },
-    { id: 'out', header: 'Out', width: 90, render: (r) => timeOf(r.check_out_at) },
-    { id: 'hours', header: 'Hours', width: 80, render: (r) => hoursText(r.hours) },
+    { id: 'in', header: 'In', width: 64, render: (r) => timeOf(r.check_in_at) },
+    { id: 'out', header: 'Out', width: 64, render: (r) => timeOf(r.check_out_at) },
+    { id: 'hours', header: 'Hours', width: 64, render: (r) => hoursText(r.hours) },
     {
       id: 'where',
       header: 'Where',
-      width: 170,
+      width: 120,
       render: (r) =>
         r.source ? (
           <span>
@@ -134,108 +150,35 @@ export default function AttendanceBoard() {
           '—'
         ),
     },
-    {
-      id: 'edit',
-      header: '',
-      width: 150,
-      render: (r) =>
-        canEdit ? (
-          <Button
-            size="sm"
-            aria-label={`${r.record_id ? 'Correct attendance for' : 'Add attendance for'} ${
-              r.full_name
-            }`}
-            onClick={() => setEntry(r)}
-          >
-            {r.record_id ? <Pencil size={14} /> : <Plus size={14} />}
-            <span className="ml-1.5">{r.record_id ? 'Correct' : 'Add attendance'}</span>
-          </Button>
-        ) : null,
-    },
+    ...(canEdit
+      ? [
+          {
+            id: 'edit',
+            header: 'Actions',
+            width: 96,
+            render: (r: DailyRow) => (
+              <Button
+                size="sm"
+                aria-label={`${r.record_id ? 'Correct attendance for' : 'Add attendance for'} ${
+                  r.full_name
+                }`}
+                onClick={() => setEntry(r)}
+              >
+                {r.record_id ? <Pencil size={14} /> : <Plus size={14} />}
+                <span className="ml-1.5">{r.record_id ? 'Correct' : 'Mark'}</span>
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <FormField label="Day">
-          <Input
-            type="date"
-            value={day}
-            max={todayIso()}
-            onChange={(event) => {
-              if (!event.target.value) return
-              setDay(event.target.value)
-              setSelectedEmployeeIds(new Set())
-            }}
-          />
-        </FormField>
-        <div className="w-[200px]">
-          <FormField label="Department">
-            <IdSelect
-              label="Department"
-              value={departmentId}
-              onChange={(id) => {
-                setDepartmentId(id)
-                setSelectedEmployeeIds(new Set())
-              }}
-              options={departments}
-              empty="All departments"
-            />
-          </FormField>
-        </div>
-        <SearchField
-          aria-label="Search people"
-          placeholder="Search by name or code"
-          className="w-full sm:w-[260px]"
-          value={q}
-          onChange={(event) => {
-            setQ(event.target.value)
-            setSelectedEmployeeIds(new Set())
-          }}
-          onClear={() => {
-            setQ('')
-            setSelectedEmployeeIds(new Set())
-          }}
-        />
-        {canEdit && unmarkedRows.length > 0 && (
-          <Checkbox
-            label={`Select unmarked (${unmarkedRows.length})`}
-            checked={allUnmarkedSelected}
-            onChange={(event) =>
-              setSelectedEmployeeIds(
-                event.target.checked
-                  ? new Set(unmarkedRows.map((row) => row.employee_id))
-                  : new Set(),
-              )
-            }
-          />
-        )}
-        {canEdit && (
-          <Button
-            disabled={selectedRows.length === 0 || selectedRows.length > MAX_BULK_ATTENDANCE}
-            onClick={() => setBulkOpen(true)}
-          >
-            <ClipboardCheck size={15} className="mr-1.5" />
-            Bulk attendance{selectedRows.length > 0 ? ` (${selectedRows.length})` : ''}
-          </Button>
-        )}
-        {selectedRows.length > MAX_BULK_ATTENDANCE && (
-          <p role="alert" className="text-caption text-danger">
-            Select no more than {MAX_BULK_ATTENDANCE} employees at a time.
-          </p>
-        )}
-        {canEdit && (
-          <Button className="ml-auto" variant="primary" onClick={() => setEntry('new')}>
-            <Plus size={15} className="mr-1.5" />
-            Add entry
-          </Button>
-        )}
-      </div>
-
       <div
         aria-label="Attendance totals"
         role="group"
-        className="grid grid-cols-2 gap-3 md:grid-cols-5"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
       >
         <StatTile label="People" value={String(summary?.total ?? 0)} />
         <StatTile
@@ -252,33 +195,139 @@ export default function AttendanceBoard() {
         <StatTile label="Hours worked" value={`${Number(summary?.total_hours ?? 0)} h`} />
       </div>
 
-      <Segmented
-        label="Show"
-        options={[
-          { id: '' as const, label: 'Everyone' },
-          { id: 'present' as const, label: 'Present' },
-          { id: 'working' as const, label: 'Working' },
-          { id: 'absent' as const, label: 'Absent' },
-        ]}
-        value={status}
-        onChange={(nextStatus) => {
-          setStatus(nextStatus)
-          setSelectedEmployeeIds(new Set())
-        }}
-      />
+      <Card className="overflow-hidden" padded={false}>
+        <div className="flex flex-col gap-3 px-4 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Segmented
+              label="Show"
+              options={[
+                { id: '' as const, label: 'Everyone' },
+                { id: 'present' as const, label: 'Present' },
+                { id: 'working' as const, label: 'Working' },
+                { id: 'absent' as const, label: 'Absent' },
+              ]}
+              value={status}
+              onChange={(nextStatus) => {
+                setStatus(nextStatus)
+                setSelectedEmployeeIds(new Set())
+              }}
+            />
+            {canEdit && (
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedRows.length > MAX_BULK_ATTENDANCE && (
+                  <p role="alert" className="text-caption text-danger">
+                    Select no more than {MAX_BULK_ATTENDANCE} employees at a time.
+                  </p>
+                )}
+                <Button
+                  disabled={selectedRows.length === 0 || selectedRows.length > MAX_BULK_ATTENDANCE}
+                  onClick={() => setBulkOpen(true)}
+                >
+                  <ClipboardCheck size={15} className="mr-1.5" />
+                  Bulk attendance{selectedRows.length > 0 ? ` (${selectedRows.length})` : ''}
+                </Button>
+                <Button variant="primary" onClick={() => setEntry('new')}>
+                  <Plus size={15} className="mr-1.5" />
+                  Add entry
+                </Button>
+              </div>
+            )}
+          </div>
 
-      {board.error !== undefined && <Problem>{errorMessage(board.error)}</Problem>}
-      {data && data.items.length === 0 && board.error === undefined ? (
-        <EmptyState
-          icon={<ClipboardCheck size={28} />}
-          title="No one to show"
-          description="No employee was on the payroll on this day, or the filters match no one."
-        />
-      ) : (
-        <Card padded={false}>
-          <DataTable columns={columns} rows={data?.items ?? []} rowKey={(r) => r.employee_id} />
-        </Card>
-      )}
+          <div className="flex flex-wrap items-end gap-3 border-t border-line/60 pt-3">
+            <div className="min-w-[220px] flex-1">
+              <FormField label="Search">
+                <SearchField
+                  aria-label="Search people"
+                  placeholder="Search by name or code"
+                  className="sm:w-full"
+                  value={q}
+                  onChange={(event) => {
+                    setQ(event.target.value)
+                    setSelectedEmployeeIds(new Set())
+                  }}
+                  onClear={() => {
+                    setQ('')
+                    setSelectedEmployeeIds(new Set())
+                  }}
+                />
+              </FormField>
+            </div>
+            <div className="w-[155px]">
+              <FormField label="Day">
+                <Input
+                  type="date"
+                  value={day}
+                  max={todayIso()}
+                  onChange={(event) => {
+                    if (!event.target.value) return
+                    setDay(event.target.value)
+                    setSelectedEmployeeIds(new Set())
+                  }}
+                />
+              </FormField>
+            </div>
+            <div className="w-full sm:w-[190px]">
+              <FormField label="Department">
+                <IdSelect
+                  label="Department"
+                  value={departmentId}
+                  onChange={(id) => {
+                    setDepartmentId(id)
+                    setSelectedEmployeeIds(new Set())
+                  }}
+                  options={departments}
+                  empty="All departments"
+                />
+              </FormField>
+            </div>
+          </div>
+        </div>
+
+        {board.error !== undefined && (
+          <div className="border-t border-line px-4 py-3">
+            <Problem>{errorMessage(board.error)}</Problem>
+          </div>
+        )}
+        {board.loading && !data ? (
+          <div className="border-t border-line p-3">
+            <TableShimmer
+              label="Loading attendance"
+              rows={5}
+              columns={[
+                ...(canEdit
+                  ? [{ id: 'select', header: 'Select', width: 52, variant: 'icon' as const }]
+                  : []),
+                { id: 'name', header: 'Employee', width: 185, variant: 'double' },
+                { id: 'dept', header: 'Department', width: 120 },
+                { id: 'status', header: 'Status', width: 88, variant: 'pill' },
+                { id: 'in', header: 'In', width: 64 },
+                { id: 'out', header: 'Out', width: 64 },
+                { id: 'hours', header: 'Hours', width: 64 },
+                { id: 'where', header: 'Where', width: 120, variant: 'double' },
+                ...(canEdit
+                  ? [{ id: 'edit', header: 'Actions', width: 96, variant: 'pill' as const }]
+                  : []),
+              ]}
+            />
+          </div>
+        ) : data && data.items.length === 0 && board.error === undefined ? (
+          <div className="border-t border-line p-4">
+            <EmptyState
+              icon={<ClipboardCheck size={28} />}
+              title="No one to show"
+              description="No employee was on the payroll on this day, or the filters match no one."
+            />
+          </div>
+        ) : (
+          <DataTable
+            embedded
+            columns={columns}
+            rows={data?.items ?? []}
+            rowKey={(r) => r.employee_id}
+          />
+        )}
+      </Card>
 
       {bulkOpen && (
         <BulkAttendanceDrawer
@@ -331,8 +380,7 @@ function BulkAttendanceDrawer({
     reason.trim().length >= 3 &&
     checkIn !== '' &&
     (checkOut === '' || checkOut >= checkIn)
-  const employeeNames = employees.slice(0, 4).map((employee) => employee.full_name)
-  const otherCount = employees.length - employeeNames.length
+  const countLabel = `${employees.length} ${employees.length === 1 ? 'employee' : 'employees'}`
 
   const save = async () => {
     setSaving(true)
@@ -345,7 +393,7 @@ function BulkAttendanceDrawer({
         ...(checkOut ? { check_out_at: fromInputTime(checkOut) } : {}),
         reason: reason.trim(),
       })
-      toast(`Attendance added for ${employees.length} employees`)
+      toast(`Attendance added for ${countLabel}`)
       onDone()
       onClose()
     } catch (e) {
@@ -359,14 +407,14 @@ function BulkAttendanceDrawer({
     <Drawer
       open
       onClose={onClose}
-      title={`Bulk attendance for ${employees.length} employees`}
+      title={`Bulk attendance for ${countLabel}`}
       subtitle="This marks the selected employees present. Existing records are not changed."
       closeOnBackdrop={!saving}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" disabled={!valid || saving} onClick={save}>
-            {saving ? 'Saving…' : `Save for ${employees.length} employees`}
+            {saving ? 'Saving…' : `Save for ${countLabel}`}
           </Button>
         </>
       }
@@ -374,12 +422,24 @@ function BulkAttendanceDrawer({
       <div className="flex flex-col gap-4">
         {error && <Problem>{error}</Problem>}
         {sites.error !== undefined && <Problem>{errorMessage(sites.error)}</Problem>}
-        <div>
-          <p className="text-label font-medium text-foreground-body">Selected employees</p>
-          <p className="text-sm text-foreground-muted">
-            {employeeNames.join(', ')}
-            {otherCount > 0 ? `, and ${otherCount} more` : ''}
-          </p>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-label font-medium text-foreground-ink">Selected employees</p>
+            <span className="text-caption text-foreground-muted">
+              {employees.length} {employees.length === 1 ? 'person' : 'people'}
+            </span>
+          </div>
+          <div className="thin-scroll flex max-h-[140px] flex-wrap gap-1.5 overflow-y-auto rounded-control border border-line bg-canvas p-2.5">
+            {employees.map((employee) => (
+              <span
+                key={employee.employee_id}
+                className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-2.5 py-1 text-caption font-medium text-foreground-ink"
+              >
+                <span>{employee.full_name}</span>
+                <span className="text-foreground-muted">{employee.employee_code}</span>
+              </span>
+            ))}
+          </div>
         </div>
         <FormField label="Site">
           <IdSelect

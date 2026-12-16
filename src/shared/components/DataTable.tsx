@@ -4,7 +4,8 @@ import { Checkbox } from './Field'
 
 export type Column<T> = {
   id: string
-  header: string
+  header: ReactNode
+  headerLabel?: string
   width?: number
   render: (row: T) => ReactNode
 }
@@ -16,6 +17,7 @@ type DataTableProps<T> = {
   selected?: ReadonlySet<string>
   onSelectedChange?: (next: Set<string>) => void
   emptyMessage?: string
+  embedded?: boolean
 }
 
 /** Scrolls horizontally inside its container; header, checkbox and first column stay sticky. */
@@ -26,6 +28,7 @@ export default function DataTable<T>({
   selected,
   onSelectedChange,
   emptyMessage = 'No data available',
+  embedded = false,
 }: DataTableProps<T>) {
   const selectable = !!selected && !!onSelectedChange
   const keys = rows.map(rowKey)
@@ -52,7 +55,12 @@ export default function DataTable<T>({
   const stickyBg = 'sticky bg-surface group-hover:bg-hover'
 
   return (
-    <div className="thin-scroll max-h-[70vh] overflow-auto rounded-card border border-line bg-surface">
+    <div
+      className={cn(
+        'thin-scroll max-h-[70vh] overflow-auto bg-surface',
+        embedded ? 'border-t border-line' : 'rounded-card border border-line',
+      )}
+    >
       <table className="w-full border-collapse text-body">
         <thead className="sticky top-0 z-20 bg-canvas text-left text-label text-foreground-muted shadow-[inset_0_-1px_0_var(--color-line)]">
           <tr>
@@ -75,7 +83,7 @@ export default function DataTable<T>({
                 <span
                   role="separator"
                   aria-orientation="vertical"
-                  aria-label={`Resize ${c.header}`}
+                  aria-label={`Resize ${c.headerLabel ?? (typeof c.header === 'string' ? c.header : c.id)}`}
                   title="Drag to resize"
                   onMouseDown={(e) => startResize(c.id, widths[c.id] ?? c.width ?? 140, e)}
                   className="absolute top-[25%] right-0 h-1/2 w-[5px] cursor-col-resize rounded-full transition-colors hover:bg-brand-light"

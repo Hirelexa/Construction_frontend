@@ -34,7 +34,6 @@ import {
 import { IdSelect, MultiIdSelect, Problem } from './ui'
 import {
   blank,
-  EMPLOYEE_TONE,
   todayIso,
   useDepartmentOptions,
   useEmployeeOptions,
@@ -186,6 +185,54 @@ function EmployeeForm({
     !emailBad &&
     !inviteMissingEmail &&
     !inviteMissingRole
+  const sameProjects =
+    employee !== null &&
+    projectIds.slice().sort().join(',') ===
+      employee.projects
+        .map((p) => p.id)
+        .slice()
+        .sort()
+        .join(',')
+  const hasChanges =
+    employee === null ||
+    fullName.trim() !== employee.full_name.trim() ||
+    blank(phone) !== blank(employee.phone ?? '') ||
+    blank(email) !== blank(employee.email ?? '') ||
+    blank(designation) !== blank(employee.designation ?? '') ||
+    (departmentId || null) !== (employee.department_id ?? null) ||
+    (managerId || null) !== (employee.manager_id ?? null) ||
+    !sameProjects ||
+    (userId || null) !== (employee.user_id ?? null) ||
+    Boolean(
+      userId &&
+        canManageUsers &&
+        !isSelfUser &&
+        portalRoleId &&
+        portalRoleId !== currentLinkedRoleId,
+    ) ||
+    Boolean(canOfferInvite && (inviteChoice === true || inviteRoleId !== '')) ||
+    kind !== employee.worker_kind ||
+    type !== employee.employment_type ||
+    joinedOn !== employee.joined_on ||
+    blank(address) !== blank(employee.address ?? '') ||
+    blank(contactName) !== blank(employee.emergency_contact_name ?? '') ||
+    blank(contactPhone) !== blank(employee.emergency_contact_phone ?? '') ||
+    blank(notes) !== blank(employee.notes ?? '') ||
+    blank(dateOfBirth) !== blank(employee.date_of_birth ?? '') ||
+    blank(gender) !== blank(employee.gender ?? '') ||
+    blank(bloodGroup) !== blank(employee.blood_group ?? '') ||
+    blank(personalEmail) !== blank(employee.personal_email ?? '') ||
+    blank(alternatePhone) !== blank(employee.alternate_phone ?? '') ||
+    blank(permanentAddress) !== blank(employee.permanent_address ?? '') ||
+    blank(probationEndDate) !== blank(employee.probation_end_date ?? '') ||
+    blank(grade) !== blank(employee.grade ?? '') ||
+    blank(statutoryUan) !== blank(employee.statutory_uan ?? '') ||
+    blank(pfNo) !== blank(employee.pf_no ?? '') ||
+    blank(esicNo) !== blank(employee.esic_no ?? '') ||
+    blank(bankName) !== blank(employee.bank_name ?? '') ||
+    blank(bankIfsc) !== blank(employee.bank_ifsc ?? '') ||
+    pan.trim() !== '' ||
+    bankAccount.trim() !== ''
   const readOnly = !canManage
 
   const linkable = [
@@ -292,7 +339,7 @@ function EmployeeForm({
         <>
           <Button onClick={onClose}>{readOnly ? 'Close' : 'Cancel'}</Button>
           {!readOnly && (
-            <Button variant="primary" disabled={!valid || saving} onClick={save}>
+            <Button variant="primary" disabled={!valid || !hasChanges || saving} onClick={save}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           )}
@@ -303,18 +350,31 @@ function EmployeeForm({
         {error && <Problem>{error}</Problem>}
 
         {employee && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={EMPLOYEE_TONE[employee.status]}>
-              {EMPLOYEE_STATUS_LABEL[employee.status]}
-            </Badge>
-            {employee.user_role_name && <Badge tone="neutral">{employee.user_role_name}</Badge>}
-            {employee.exited_on && (
-              <span className="text-caption text-foreground-muted">
-                Left on {fmtDayYear(employee.exited_on)}
-              </span>
-            )}
+          <div className="space-y-3 rounded-control border border-line bg-canvas p-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField label="Employee status">
+                <Input
+                  readOnly
+                  disabled
+                  aria-label="Employee status"
+                  value={
+                    employee.exited_on
+                      ? `${EMPLOYEE_STATUS_LABEL[employee.status]} · Left on ${fmtDayYear(employee.exited_on)}`
+                      : EMPLOYEE_STATUS_LABEL[employee.status]
+                  }
+                />
+              </FormField>
+              <FormField label="Platform role">
+                <Input
+                  readOnly
+                  disabled
+                  aria-label="Platform role"
+                  value={employee.user_role_name ?? 'No platform role'}
+                />
+              </FormField>
+            </div>
             {canManage && !exiting && (
-              <span className="ml-auto flex gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 {employee.status === 'active' && (
                   <Button size="sm" disabled={saving} onClick={() => setStatus('on_notice')}>
                     Put on notice
@@ -339,7 +399,7 @@ function EmployeeForm({
                     Bring back
                   </Button>
                 )}
-              </span>
+              </div>
             )}
           </div>
         )}

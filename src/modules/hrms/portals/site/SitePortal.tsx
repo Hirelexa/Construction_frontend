@@ -20,12 +20,14 @@ import ProductivityPage from '../../ProductivityPage'
 import SiteAttendancePage from '../../SiteAttendancePage'
 import WorkforcePage from '../../WorkforcePage'
 import LeavePage from '../../LeavePage'
+import { EmployeePayslips } from '../employee/EmployeePortal'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 
 const links = [
   { to: '/hrms/site/home', label: 'Home' },
   { to: '/hrms/site/leave', label: 'Leave' },
   { to: '/hrms/site/timesheets', label: 'Timesheets' },
+  { to: '/hrms/site/payslips', label: 'My payslips' },
   { to: '/hrms/site/attendance', label: 'Daily attendance' },
   { to: '/hrms/site/bulk-attendance', label: 'Bulk attendance' },
   { to: '/hrms/site/progress', label: 'Daily progress' },
@@ -77,6 +79,7 @@ export default function SitePortal({ projects }: { projects: readonly ProjectDet
         <Route path="home" element={<SiteHome />} />
         <Route path="leave" element={<LeavePage siteMode />} />
         <Route path="timesheets" element={<SiteTimesheetsPage />} />
+        <Route path="payslips" element={<EmployeePayslips />} />
         <Route path="attendance" element={<DailyAttendancePage />} />
         <Route path="bulk-attendance" element={<BulkAttendancePage />} />
         <Route path="progress" element={<DailyProgressPage />} />

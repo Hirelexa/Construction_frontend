@@ -96,16 +96,16 @@ function Recruitment() {
         hideTitle
         subtitle="Positions by department and the candidates moving through hiring."
         kpis={[
-          { label: 'Open roles', value: String(open.length), note: 'Jobs accepting candidates' },
+          { label: 'Open roles', value: String(open.length), info: 'Jobs accepting candidates' },
           {
             label: 'People to hire',
             value: String(seatsLeft),
-            note: 'Seats still empty in those roles',
+            info: 'Seats still empty in those roles',
           },
           {
             label: 'Candidates in progress',
             value: String(inProgress),
-            note: 'Applied, screening, interview or offer',
+            info: 'Applied, screening, interview or offer',
           },
         ]}
         actions={
