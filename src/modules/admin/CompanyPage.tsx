@@ -16,6 +16,7 @@ import { setLogoVersion, setOrganizationName, useSession } from '@shared/auth/se
 import { useCan } from '@shared/auth/useCan'
 import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
 import { PRODUCT_NAME } from '@shared/layout/BrandMark'
+import SignatureCard from './SignatureCard'
 
 const ACCEPT = 'image/png,image/jpeg'
 const MAX_BYTES = 2 * 1024 * 1024
@@ -235,6 +236,8 @@ export default function CompanyPage() {
           </p>
         )}
       </Card>
+
+      {canManage && <SignatureCard />}
 
       <Modal
         closeOnBackdrop={false}

@@ -123,6 +123,7 @@ export default function InvoicesPage() {
   const [chosenView, setChosenView] = useState<View>()
   const [selectedId, setSelectedId] = useState<string>()
   // An invoice opened from a link or just raised: it may not be among the ones the list has loaded.
+  const [deletedId, setDeletedId] = useState<string>()
   const [linked, setLinked] = useState<{ filter: string; invoice: InvoiceRow }>()
   const [selectedBookingId, setSelectedBookingId] = useState<string>()
   const [more, setMore] = useState<More>()
@@ -143,7 +144,10 @@ export default function InvoicesPage() {
   )
 
   const extra = more?.key === key ? more : undefined
-  const items = [...(first.data?.items ?? []), ...(extra?.items ?? [])]
+  // The list still shows its last answer while it is asked for again, so a deleted one is left out.
+  const items = [...(first.data?.items ?? []), ...(extra?.items ?? [])].filter(
+    (i) => i.id !== deletedId,
+  )
   const bookings = bookingsRes.data ?? []
   const next = extra ? extra.next : (first.data?.next ?? null)
   // A search that finds a buyer but no invoice opens on the buyer, until a list is chosen by hand.
@@ -169,6 +173,12 @@ export default function InvoicesPage() {
     setLinked({ filter: `${status}|${q}`, invoice })
   }
   const changed = () => setRev((n) => n + 1)
+  const deleted = (id: string) => {
+    setDeletedId(id)
+    setSelectedId(undefined)
+    setLinked(undefined)
+    changed()
+  }
   const s = stats.data
 
   const showMore = async () => {
@@ -396,6 +406,8 @@ export default function InvoicesPage() {
                   onSelectInvoice={openInvoice}
                   onRaiseInvoice={canInvoice ? () => setRaiseOpen(true) : undefined}
                   onRecordPayment={canPay ? () => setPay({ booking }) : undefined}
+                  onInvoiceChanged={changed}
+                  onInvoiceDeleted={deleted}
                 />
               )
             : selected && (
@@ -404,6 +416,7 @@ export default function InvoicesPage() {
                   rev={rev}
                   onRecordPayment={() => setPay({ invoice: selected })}
                   onChanged={changed}
+                  onDeleted={deleted}
                 />
               )}
         </div>
