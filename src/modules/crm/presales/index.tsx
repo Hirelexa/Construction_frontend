@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ChevronDown, PhoneCall, Plus } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ChevronDown, MoreVertical, PhoneCall, Plus } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -62,6 +62,7 @@ function HighlightMatch({ text, query }: { text: string; query: string }) {
 }
 
 export default function PreSalesModule() {
+  const navigate = useNavigate()
   const { state: liveState, projectId, meId } = useLiveProject()
   const canPresalesEdit = useCan('presales:edit')
   const canSalesEdit = useCan('sales:edit')
@@ -91,51 +92,56 @@ export default function PreSalesModule() {
   }
 
   const cursor = page > 1 ? cursorMap[page] : undefined
-  const leadsPage = useAsync<{ items: PreSalesLeadRow[]; next_cursor: string | null; total: number }>(
-    `presales:${filterKey}:${page}:${cursor ?? ''}`,
-    async () => {
-      if (liveState !== 'live' || !projectId || tab === 'visits') {
-        return { items: [], next_cursor: null, total: 0 }
-      }
-      const listParams = buildFilterParams()
-      listParams.set('limit', String(rowsPerPage))
-      if (cursor) listParams.set('cursor', cursor)
-      const statsParams = buildFilterParams()
-      statsParams.set('group_by', 'status')
-      const [pageData, statsData] = await Promise.all([
-        authedFetch<{ items: PreSalesLeadRow[]; next_cursor: string | null }>(
-          `/projects/${projectId}/leads?${listParams.toString()}`,
-        ),
-        authedFetch<{ total: number }>(
-          `/projects/${projectId}/leads/stats?${statsParams.toString()}`,
-        ).catch(() => ({ total: 0 })),
-      ])
-      if (pageData.next_cursor) {
-        setCursors((prev) => {
-          const base = prev.key === filterKey ? prev.map : {}
-          if (base[page + 1] === pageData.next_cursor) return prev
-          return { key: filterKey, map: { ...base, [page + 1]: pageData.next_cursor! } }
-        })
-      }
-      return {
-        items: pageData.items,
-        next_cursor: pageData.next_cursor,
-        total: statsData.total || pageData.items.length,
-      }
-    },
-  )
+  const leadsPage = useAsync<{
+    items: PreSalesLeadRow[]
+    next_cursor: string | null
+    total: number
+  }>(`presales:${filterKey}:${page}:${cursor ?? ''}`, async () => {
+    if (liveState !== 'live' || !projectId || tab === 'visits') {
+      return { items: [], next_cursor: null, total: 0 }
+    }
+    const listParams = buildFilterParams()
+    listParams.set('limit', String(rowsPerPage))
+    if (cursor) listParams.set('cursor', cursor)
+    const statsParams = buildFilterParams()
+    statsParams.set('group_by', 'status')
+    const [pageData, statsData] = await Promise.all([
+      authedFetch<{ items: PreSalesLeadRow[]; next_cursor: string | null }>(
+        `/projects/${projectId}/leads?${listParams.toString()}`,
+      ),
+      authedFetch<{ total: number }>(
+        `/projects/${projectId}/leads/stats?${statsParams.toString()}`,
+      ).catch(() => ({ total: 0 })),
+    ])
+    if (pageData.next_cursor) {
+      setCursors((prev) => {
+        const base = prev.key === filterKey ? prev.map : {}
+        if (base[page + 1] === pageData.next_cursor) return prev
+        return { key: filterKey, map: { ...base, [page + 1]: pageData.next_cursor! } }
+      })
+    }
+    return {
+      items: pageData.items,
+      next_cursor: pageData.next_cursor,
+      total: statsData.total || pageData.items.length,
+    }
+  })
 
   const rows = leadsPage.data?.items ?? []
   const totalLeads = leadsPage.data?.total ?? 0
   const shownPage = page
 
-  const visits = useAsync<SiteVisit[]>(
-    `presales-visits:${projectId ?? 'none'}:${rev}`,
-    () => (projectId && tab !== 'visits' ? loadProjectSiteVisits(projectId).catch(() => []) : Promise.resolve([])),
+  const visits = useAsync<SiteVisit[]>(`presales-visits:${projectId ?? 'none'}:${rev}`, () =>
+    projectId && tab !== 'visits'
+      ? loadProjectSiteVisits(projectId).catch(() => [])
+      : Promise.resolve([]),
   )
 
   const visitByLead = new Map<string, SiteVisit>()
-  const visitStatsByLead = new Map<string, { total: number; completed: number; scheduled: number }>()
+  const visitStatsByLead = new Map<
+    string,
+    { total: number; completed: number; scheduled: number }
+  >()
   for (const v of visits.data ?? []) {
     const stats = visitStatsByLead.get(v.entityId) ?? { total: 0, completed: 0, scheduled: 0 }
     stats.total += 1
@@ -243,196 +249,220 @@ export default function PreSalesModule() {
         ) : (
           <>
             <Card className="overflow-x-auto p-0">
-            <table className="w-full text-left text-body">
-              <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
-                <tr>
-                  <th className="px-4 py-3">Lead #</th>
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Phone</th>
-                  <th className="px-4 py-3">Source</th>
-                  <th className="px-4 py-3">Sub Source</th>
-                  <th className="px-4 py-3">Pre-Sales Owner</th>
-                  <th className="px-4 py-3">Next Follow-Up</th>
-                  <th className="px-4 py-3">Site Visit</th>
-                  <th className="px-4 py-3">Temperature</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((lead) => {
-                  const visit = visitByLead.get(lead.id)
-                  const stats = visitStatsByLead.get(lead.id)
-                  const totalVisits = stats?.total ?? lead.site_visit_count ?? 0
-                  const temp = lead.rating
-                  const displayStatus =
-                    visit?.status === 'Scheduled' && lead.status === 'Not Contacted'
-                      ? 'Site Visit Scheduled'
-                      : lead.status
-                  const fullName = `${lead.first_name} ${lead.last_name}`.trim() || 'Unnamed'
-                  const subSourceText = lead.sub_source_name || lead.partner_name || ''
-                  const ownerText = lead.owner_name ?? 'Unassigned'
-                  const term = q.trim().toLowerCase()
-                  const matchedOn = term
-                    ? ([
-                        ['Name', fullName],
-                        ['Phone', lead.phone ?? ''],
-                        ['Lead #', lead.lead_number],
-                        ['Source', lead.source_name ?? ''],
-                        ['Sub Source', subSourceText],
-                        ['Owner', ownerText],
-                      ] as const)
-                        .filter(([, val]) => val.toLowerCase().includes(term))
-                        .map(([label]) => label)
-                    : []
-                  return (
-                  <tr key={lead.id} className="hover:bg-canvas/40">
-                    <td className="px-4 py-3 font-mono text-caption text-foreground-muted">
-                      <HighlightMatch text={lead.lead_number} query={q} />
-                    </td>
-                    <td className="px-4 py-3 font-medium text-foreground-ink">
-                      <Link
-                        to={`/crm/sales/leads/${lead.id}`}
-                        className="hover:text-brand hover:underline"
-                      >
-                        <HighlightMatch text={fullName} query={q} />
-                      </Link>
-                      {matchedOn.length > 0 && (
-                        <div className="mt-0.5 text-[11px] font-normal text-foreground-muted">
-                          Matched: <span className="font-medium text-brand">{matchedOn.join(', ')}</span>
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-caption">
-                      <HighlightMatch text={lead.phone ?? '—'} query={q} />
-                    </td>
-                    <td className="px-4 py-3 text-caption">
-                      <HighlightMatch text={lead.source_name ?? '—'} query={q} />
-                    </td>
-                    <td className="px-4 py-3 text-caption">
-                      {lead.sub_source_name ? (
-                        <HighlightMatch text={lead.sub_source_name} query={q} />
-                      ) : lead.partner_name ? (
-                        lead.partner_id ? (
-                          <Link
-                            to={`/crm/partners/${lead.partner_id}`}
-                            className="text-brand hover:underline"
-                          >
-                            <HighlightMatch text={lead.partner_name} query={q} />
-                          </Link>
-                        ) : (
-                          <HighlightMatch text={lead.partner_name} query={q} />
+              <table className="w-full text-left text-body">
+                <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
+                  <tr>
+                    <th className="px-4 py-3">Lead #</th>
+                    <th className="px-4 py-3">Name</th>
+                    <th className="px-4 py-3">Phone</th>
+                    <th className="px-4 py-3">Source</th>
+                    <th className="px-4 py-3">Sub Source</th>
+                    <th className="px-4 py-3">Pre-Sales Owner</th>
+                    <th className="px-4 py-3">Next Follow-Up</th>
+                    <th className="px-4 py-3">Site Visit</th>
+                    <th className="px-4 py-3">Temperature</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((lead) => {
+                    const visit = visitByLead.get(lead.id)
+                    const stats = visitStatsByLead.get(lead.id)
+                    const totalVisits = stats?.total ?? lead.site_visit_count ?? 0
+                    const temp = lead.rating
+                    const displayStatus =
+                      visit?.status === 'Scheduled' && lead.status === 'Not Contacted'
+                        ? 'Site Visit Scheduled'
+                        : lead.status
+                    const fullName = `${lead.first_name} ${lead.last_name}`.trim() || 'Unnamed'
+                    const subSourceText = lead.sub_source_name || lead.partner_name || ''
+                    const ownerText = lead.owner_name ?? 'Unassigned'
+                    const term = q.trim().toLowerCase()
+                    const matchedOn = term
+                      ? (
+                          [
+                            ['Name', fullName],
+                            ['Phone', lead.phone ?? ''],
+                            ['Lead #', lead.lead_number],
+                            ['Source', lead.source_name ?? ''],
+                            ['Sub Source', subSourceText],
+                            ['Owner', ownerText],
+                          ] as const
                         )
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-caption">
-                      <HighlightMatch text={ownerText} query={q} />
-                    </td>
-                    <td className="px-4 py-3 text-caption">
-                      {lead.next_follow_up_at ? fmtDay(lead.next_follow_up_at) : '—'}
-                    </td>
-                    <td className="px-4 py-3 text-caption">
-                      {visit ? (
-                        <button
-                          type="button"
-                          onClick={() => setTab('visits')}
-                          className="flex flex-col items-start gap-0.5 text-left hover:underline"
-                        >
+                          .filter(([, val]) => val.toLowerCase().includes(term))
+                          .map(([label]) => label)
+                      : []
+                    return (
+                      <tr key={lead.id} className="hover:bg-canvas/40">
+                        <td className="px-4 py-3 font-mono text-caption text-foreground-muted">
+                          <HighlightMatch text={lead.lead_number} query={q} />
+                        </td>
+                        <td className="px-4 py-3 font-medium text-foreground-ink">
+                          <Link
+                            to={`/crm/sales/leads/${lead.id}`}
+                            className="hover:text-brand hover:underline"
+                          >
+                            <HighlightMatch text={fullName} query={q} />
+                          </Link>
+                          {matchedOn.length > 0 && (
+                            <div className="mt-0.5 text-[11px] font-normal text-foreground-muted">
+                              Matched:{' '}
+                              <span className="font-medium text-brand">{matchedOn.join(', ')}</span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-caption">
+                          <HighlightMatch text={lead.phone ?? '—'} query={q} />
+                        </td>
+                        <td className="px-4 py-3 text-caption">
+                          <HighlightMatch text={lead.source_name ?? '—'} query={q} />
+                        </td>
+                        <td className="px-4 py-3 text-caption">
+                          {lead.sub_source_name ? (
+                            <HighlightMatch text={lead.sub_source_name} query={q} />
+                          ) : lead.partner_name ? (
+                            lead.partner_id ? (
+                              <Link
+                                to={`/crm/partners/${lead.partner_id}`}
+                                className="text-brand hover:underline"
+                              >
+                                <HighlightMatch text={lead.partner_name} query={q} />
+                              </Link>
+                            ) : (
+                              <HighlightMatch text={lead.partner_name} query={q} />
+                            )
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-caption">
+                          <HighlightMatch text={ownerText} query={q} />
+                        </td>
+                        <td className="px-4 py-3 text-caption">
+                          {lead.next_follow_up_at ? fmtDay(lead.next_follow_up_at) : '—'}
+                        </td>
+                        <td className="px-4 py-3 text-caption">
+                          {visit ? (
+                            <button
+                              type="button"
+                              onClick={() => setTab('visits')}
+                              className="flex flex-col items-start gap-0.5 text-left hover:underline"
+                            >
+                              <Badge
+                                tone={
+                                  visit.status === 'Completed'
+                                    ? 'success'
+                                    : visit.status === 'Overdue'
+                                      ? 'danger'
+                                      : visit.status === 'Scheduled'
+                                        ? 'info'
+                                        : 'neutral'
+                                }
+                              >
+                                {visit.status} · {fmtDateTime(visit.scheduledAt)}
+                              </Badge>
+                              <span className="text-[11px] text-foreground-muted">
+                                {totalVisits} {totalVisits === 1 ? 'visit' : 'visits'}
+                                {stats && stats.completed > 0
+                                  ? ` (${stats.completed} completed)`
+                                  : ''}
+                              </span>
+                            </button>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          {temp ? (
+                            <Badge
+                              tone={
+                                temp === 'Hot'
+                                  ? 'danger'
+                                  : temp === 'Warm'
+                                    ? 'warning'
+                                    : temp === 'Booked'
+                                      ? 'success'
+                                      : 'info'
+                              }
+                            >
+                              {temp}
+                            </Badge>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
                           <Badge
                             tone={
-                              visit.status === 'Completed'
+                              displayStatus === 'Qualified'
                                 ? 'success'
-                                : visit.status === 'Overdue'
-                                  ? 'danger'
-                                  : visit.status === 'Scheduled'
-                                    ? 'info'
-                                    : 'neutral'
+                                : displayStatus === 'Site Visit Scheduled'
+                                  ? 'info'
+                                  : 'neutral'
                             }
                           >
-                            {visit.status} · {fmtDateTime(visit.scheduledAt)}
+                            {displayStatus}
                           </Badge>
-                          <span className="text-[11px] text-foreground-muted">
-                            {totalVisits} {totalVisits === 1 ? 'visit' : 'visits'}
-                            {stats && stats.completed > 0 ? ` (${stats.completed} completed)` : ''}
-                          </span>
-                        </button>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      {temp ? (
-                        <Badge
-                          tone={
-                            temp === 'Hot'
-                              ? 'danger'
-                              : temp === 'Warm'
-                                ? 'warning'
-                                : temp === 'Booked'
-                                  ? 'success'
-                                  : 'info'
-                          }
-                        >
-                          {temp}
-                        </Badge>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge
-                        tone={
-                          displayStatus === 'Qualified'
-                            ? 'success'
-                            : displayStatus === 'Site Visit Scheduled'
-                              ? 'info'
-                              : 'neutral'
-                        }
-                      >
-                        {displayStatus}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center justify-end gap-2">
-                        <Link to={`/crm/sales/leads/${lead.id}`}>
-                          <Button size="sm">Engage</Button>
-                        </Link>
-                        {canEdit && (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            onClick={() =>
-                              setScheduleLead({
-                                id: lead.id,
-                                label: `${[lead.first_name, lead.last_name].filter(Boolean).join(' ') || lead.lead_number} (${lead.phone || lead.lead_number})`,
-                              })
-                            }
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Popover
+                            align="right"
+                            trigger={({ toggle }) => (
+                              <Button
+                                size="sm"
+                                aria-label={`Actions for ${lead.lead_number}`}
+                                onClick={toggle}
+                              >
+                                <MoreVertical size={14} aria-hidden="true" />
+                              </Button>
+                            )}
                           >
-                            {visit ? '+ New visit' : 'Schedule site visit'}
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </Card>
-          <Pagination
-            page={shownPage}
-            rows={rowsPerPage}
-            total={totalLeads}
-            rowOptions={[20, 50, 100]}
-            onPage={setPage}
-            onRows={(r) => {
-              setRowsPerPage(r)
-              setPage(1)
-            }}
-          />
-        </>
+                            {(close) => (
+                              <>
+                                <MenuItem
+                                  onClick={() => {
+                                    close()
+                                    navigate(`/crm/sales/leads/${lead.id}`)
+                                  }}
+                                >
+                                  Engage
+                                </MenuItem>
+                                {canEdit && (
+                                  <MenuItem
+                                    onClick={() => {
+                                      close()
+                                      setScheduleLead({
+                                        id: lead.id,
+                                        label: `${[lead.first_name, lead.last_name].filter(Boolean).join(' ') || lead.lead_number} (${lead.phone || lead.lead_number})`,
+                                      })
+                                    }}
+                                  >
+                                    {visit ? '+ New visit' : 'Schedule site visit'}
+                                  </MenuItem>
+                                )}
+                              </>
+                            )}
+                          </Popover>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </Card>
+            <Pagination
+              page={shownPage}
+              rows={rowsPerPage}
+              total={totalLeads}
+              rowOptions={[20, 50, 100]}
+              onPage={setPage}
+              onRows={(r) => {
+                setRowsPerPage(r)
+                setPage(1)
+              }}
+            />
+          </>
         )}
         <AddLeadDrawer
           open={add === 'one'}

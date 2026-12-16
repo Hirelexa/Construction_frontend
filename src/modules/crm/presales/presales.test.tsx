@@ -45,13 +45,19 @@ const routes = (over: Routes = {}): Routes => ({
   [`${P}/leads?limit=20`]: { body: { items: LEADS.slice(0, 20), next_cursor: 'page2' } },
   [`${P}/leads?limit=20&cursor=page2`]: { body: { items: LEADS.slice(20), next_cursor: null } },
   [`${P}/leads/stats?group_by=status`]: { body: { total: 25 } },
-  [`${P}/leads?status=Not+Contacted&limit=20`]: { body: { items: LEADS.slice(0, 10), next_cursor: null } },
+  [`${P}/leads?status=Not+Contacted&limit=20`]: {
+    body: { items: LEADS.slice(0, 10), next_cursor: null },
+  },
   [`${P}/leads/stats?status=Not+Contacted&group_by=status`]: { body: { total: 10 } },
   [`${P}/leads?owner_id=${ME}&limit=20`]: { body: { items: LEADS.slice(0, 3), next_cursor: null } },
   [`${P}/leads/stats?owner_id=${ME}&group_by=status`]: { body: { total: 3 } },
-  [`${P}/leads?qualification=Qualified&limit=20`]: { body: { items: LEADS.filter((_, i) => i % 5 === 0), next_cursor: null } },
+  [`${P}/leads?qualification=Qualified&limit=20`]: {
+    body: { items: LEADS.filter((_, i) => i % 5 === 0), next_cursor: null },
+  },
   [`${P}/leads/stats?qualification=Qualified&group_by=status`]: { body: { total: 5 } },
-  [`${P}/leads?follow_up_due=true&limit=20`]: { body: { items: LEADS.slice(0, 2), next_cursor: null } },
+  [`${P}/leads?follow_up_due=true&limit=20`]: {
+    body: { items: LEADS.slice(0, 2), next_cursor: null },
+  },
   [`${P}/leads/stats?follow_up_due=true&group_by=status`]: { body: { total: 2 } },
   [`${P}/leads?q=hoard&limit=20`]: { body: { items: [LEADS[24]], next_cursor: null } },
   [`${P}/leads/stats?q=hoard&group_by=status`]: { body: { total: 1 } },
@@ -168,5 +174,14 @@ describe('Pre-Sales queues', () => {
     renderAt('/crm/presales')
     expect(await screen.findByText('Could not load the leads')).toBeInTheDocument()
     expect(screen.queryByText('No leads in this Pre-Sales queue')).not.toBeInTheDocument()
+  })
+
+  it('opens the three-dots menu with Engage and Schedule site visit actions', async () => {
+    mockApi(routes())
+    renderAt('/crm/presales')
+    await screen.findByText('Showing 1 to 20 of 25 results')
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for LD-000001' }))
+    expect(screen.getByRole('button', { name: 'Engage' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Schedule site visit' })).toBeInTheDocument()
   })
 })
