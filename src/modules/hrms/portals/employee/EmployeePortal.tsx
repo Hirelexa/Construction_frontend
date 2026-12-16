@@ -357,9 +357,9 @@ function EmployeeAttendance() {
       })
       const response = await punchMyAttendance({
         qr_token: token,
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        accuracy_m: position.coords.accuracy,
+        latitude: Number(position.coords.latitude.toFixed(6)),
+        longitude: Number(position.coords.longitude.toFixed(6)),
+        accuracy_m: Number(position.coords.accuracy.toFixed(1)),
       })
       setQrToken('')
       setRevision((value) => value + 1)
