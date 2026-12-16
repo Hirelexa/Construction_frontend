@@ -8,9 +8,14 @@ import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
-import { PORTAL_ONLY, PORTAL_SECTIONS, portalFor } from '@modules/hrms/portals/portalFor'
-import { hrmsItems, railItems } from './navigation'
-import BrandMark, { PRODUCT_NAME } from './BrandMark'
+import {
+  hrmsLandingFor,
+  PORTAL_ONLY,
+  PORTAL_SECTIONS,
+  portalFor,
+} from '@modules/hrms/portals/portalFor'
+import CompanyMark from '../branding/CompanyMark'
+import { contractorPortalItems, hrmsItems, railItems, sitePortalItems } from './navigation'
 import ModuleSwitcher from './ModuleSwitcher'
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
@@ -50,10 +55,17 @@ export default function ProjectShell({ children }: PropsWithChildren) {
     (!i.anyPermission || i.anyPermission.some((p) => hasPermission(session, p)))
   const portal = portalFor(session)
   const portalSections = inHrms ? PORTAL_SECTIONS[portal] : null
-  const rail = (inHrms ? hrmsItems : railItems)
-    .filter(allowed)
-    .filter((i) => !portalSections || portalSections.includes(i.id))
-    .filter((i) => !inHrms || PORTAL_ONLY[i.id] === undefined || PORTAL_ONLY[i.id] === portal)
+  const rail =
+    inHrms && portal === 'site'
+      ? sitePortalItems
+      : inHrms && portal === 'contractor'
+        ? contractorPortalItems
+        : (inHrms ? hrmsItems : railItems)
+            .filter(allowed)
+            .filter((i) => !portalSections || portalSections.includes(i.id))
+            .filter(
+              (i) => !inHrms || PORTAL_ONLY[i.id] === undefined || PORTAL_ONLY[i.id] === portal,
+            )
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,14 +78,19 @@ export default function ProjectShell({ children }: PropsWithChildren) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  const isPortalOnly = portal === 'site' || portal === 'employee' || portal === 'contractor'
   const modules = [
-    {
-      to: '/overview',
-      match: '/overview',
-      label: 'Control center',
-      icon: LayoutDashboard,
-      on: !inCrm && !inHrms,
-    },
+    ...(!isPortalOnly
+      ? [
+          {
+            to: '/overview',
+            match: '/overview',
+            label: 'Control center',
+            icon: LayoutDashboard,
+            on: !inCrm && !inHrms,
+          },
+        ]
+      : []),
     ...(railItems.some(allowed)
       ? [{ to: '/crm/dashboard', match: '/crm', label: 'CRM', icon: Building2, on: inCrm }]
       : []),
@@ -81,8 +98,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
       ? [{ to: '/hrms', match: '/hrms', label: 'HRMS', icon: Users, on: inHrms }]
       : []),
   ]
-  const showRail =
-    inCrm || (inHrms && !(portal === 'site' || portal === 'employee' || portal === 'contractor'))
+  const showRail = inCrm || (inHrms && portal !== 'employee')
   const closeMenu = () => setMenuOpen(false)
 
   return (
@@ -101,9 +117,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
         )}
       >
         <div className="flex h-[64px] shrink-0 items-center justify-between px-5">
-          <Link to="/overview" aria-label={PRODUCT_NAME}>
-            <BrandMark />
-          </Link>
+          <CompanyMark to={isPortalOnly ? hrmsLandingFor(session) : '/overview'} />
           <button
             type="button"
             aria-label="Hide navigation"
@@ -135,7 +149,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             onNavigate={closeMenu}
           />
         )}
-        {showRail && (
+        {showRail && !isPortalOnly && (
           <nav aria-label="Workspace" className="shrink-0 border-t border-line px-3 py-3">
             <div className="px-3 pb-1 text-eyebrow tracking-[0.09em] text-foreground-off uppercase">
               Workspace

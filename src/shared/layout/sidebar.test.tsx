@@ -4,13 +4,13 @@ import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
 import { startSession } from '../auth/session'
 
-function signInWith(permissions: string[]) {
+function signInWith(permissions: string[], roleLabel = 'Administrator') {
   startSession(
     {
       id: 'u1',
       name: 'Praveena K',
       email: 'praveena@example.com',
-      roleLabel: 'Administrator',
+      roleLabel,
       organization: 'Demo Constructions',
       projects: 'All projects',
       permissions,
@@ -142,6 +142,24 @@ describe('main navigation in the left sidebar', () => {
     renderApp('/overview')
     expect(screen.getByLabelText('Active module')).toHaveTextContent('/Control center')
   })
+
+  it.each([
+    ['Employee', ['hrms:leave_own'], '/hrms/me/home', 'HRMS'],
+    ['Site Manager', ['hrms:attendance_record'], '/hrms/site/home', 'Daily attendance'],
+    ['Contractor', ['hrms:invoice_submit'], '/hrms/contractor/home', 'My workers'],
+  ] as const)(
+    'hides Control center from the sidebar and brand link for %s',
+    (roleLabel, permissions, homePath, expectedLink) => {
+      signInWith([...permissions], roleLabel)
+      renderApp(homePath)
+      expect(screen.queryByRole('link', { name: 'Control center' })).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: expectedLink })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Construction OS' })).toHaveAttribute(
+        'href',
+        homePath,
+      )
+    },
+  )
 })
 
 describe('light and dark mode', () => {
