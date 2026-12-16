@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { onAccessReloaded } from '../auth/access'
+import { onAccessReloaded, reloadAccess } from '../auth/access'
 import { useSession } from '../auth/session'
 import { hasPermission } from '../auth/useCan'
 import { MenuItem, Popover } from '../components'
@@ -111,7 +111,17 @@ export default function ProjectShell({ children }: PropsWithChildren) {
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    const syncAccess = () => {
+      if (document.visibilityState === 'visible') void reloadAccess()
+    }
+    const onFocus = () => void reloadAccess()
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', syncAccess)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', syncAccess)
+    }
   }, [])
 
   const isHrmsPortalOnly = portal === 'site' || portal === 'employee' || portal === 'contractor'
