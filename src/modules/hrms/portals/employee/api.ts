@@ -1,5 +1,13 @@
 import { authedFetch } from '@shared/auth/authedFetch'
-import type { Appraisal, HolidayRow, LeaveBalanceRow, Timesheet } from '../../hrmsApi'
+import { downloadBlob } from '@shared/utils/download'
+import {
+  payslipPdfFilename,
+  type Appraisal,
+  type HolidayRow,
+  type LeaveBalanceRow,
+  type Payslip,
+  type Timesheet,
+} from '../../hrmsApi'
 
 export type EmployeeProfile = {
   id: string
@@ -91,21 +99,7 @@ export type EmployeeLeave = {
   holidays?: HolidayRow[]
 }
 
-export type Payslip = {
-  id: string
-  pay_run_id: string
-  employee_code: string
-  employee_name: string
-  basic_pay: string
-  allowances: string
-  overtime_hours: string
-  overtime_pay: string
-  gross_pay: string
-  unpaid_leave_days: string
-  lop_deduction: string
-  other_deductions: string
-  net_pay: string
-}
+export type { Payslip }
 
 export type Page<T> = { items: T[]; total: number; limit: number; offset: number }
 
@@ -141,6 +135,16 @@ export const requestMyLeave = (body: {
 }) => authedFetch<LeaveRequest>('/hrms/me/leave', { method: 'POST', body })
 export const loadMyPayslips = () => authedFetch<Page<Payslip>>('/hrms/me/payslips')
 export const loadMyPayslipDetail = (id: string) => authedFetch<Payslip>(`/hrms/me/payslips/${id}`)
+export async function downloadMyPayslipPdf(
+  slip: Pick<Payslip, 'id' | 'employee_code' | 'pay_month'>,
+): Promise<void> {
+  const pdf = await authedFetch<Blob>(`/hrms/me/payslips/${slip.id}/pdf`, {
+    responseAs: 'blob',
+  })
+  downloadBlob(payslipPdfFilename(slip), pdf)
+}
+export type EmployeeProject = { id: string; name: string; status: string }
+export const loadMyProjects = () => authedFetch<EmployeeProject[]>('/hrms/me/projects')
 export const loadMyTimesheets = () => authedFetch<Page<Timesheet>>('/hrms/me/timesheets')
 export const createMyTimesheet = (body: {
   project_id: string

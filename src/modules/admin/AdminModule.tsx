@@ -5,7 +5,6 @@ import {
   FolderKanban,
   KeyRound,
   Layers,
-  Palette,
   UsersRound,
   Settings2,
   Users,
@@ -18,7 +17,6 @@ import UserMenu from '@shared/layout/UserMenu'
 import { cn } from '@shared/utils/cn'
 import ModuleAccessPage from './access/ModuleAccessPage'
 import ProjectMembersPage from './access/ProjectMembersPage'
-import AppearancePage from './AppearancePage'
 import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
 import PlanPage from './PlanPage'
@@ -48,13 +46,6 @@ const NAV = [
   ['Project members', '/admin/project-members', UsersRound, ['users:manage', 'users:invite']],
   ['Your plan', '/admin/plan', Layers, ['users:manage', 'users:invite', 'roles:manage']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
-  // A personal preference for this device: anyone who can open Settings can choose a theme.
-  [
-    'Appearance',
-    '/admin/appearance',
-    Palette,
-    ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
-  ],
   // Anyone who administers the portal can see the logo; only `roles:manage` can change it.
   [
     'Organization',
@@ -159,9 +150,6 @@ export default function AdminModule() {
                 )}
                 {sections.some(([, to]) => to.endsWith('audit-log')) && (
                   <Route path="audit-log" element={<AuditLogPage />} />
-                )}
-                {sections.some(([, to]) => to.endsWith('appearance')) && (
-                  <Route path="appearance" element={<AppearancePage />} />
                 )}
                 {sections.some(([, to]) => to.endsWith('organization')) && (
                   <>

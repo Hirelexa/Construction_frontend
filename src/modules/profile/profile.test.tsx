@@ -69,7 +69,7 @@ describe('the profile layout', () => {
     expect(within(left).getAllByText('Ada Admin').length).toBeGreaterThan(0)
     expect(within(left).getByRole('heading', { name: 'Change password' })).toBeInTheDocument()
     expect(within(right).getByText('Where you are signed in')).toBeInTheDocument()
-    expect(within(right).getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
+    expect(within(right).queryByRole('heading', { name: 'Appearance' })).toBeNull()
     expect(within(right).getByText('End your session on this device')).toBeInTheDocument()
   })
 })

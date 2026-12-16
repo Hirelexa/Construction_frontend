@@ -1,4 +1,5 @@
 import { authedFetch } from '@shared/auth/authedFetch'
+import { downloadBlob } from '@shared/utils/download'
 
 export type PageResponse<T> = {
   items: T[]
@@ -295,6 +296,7 @@ export type Roster = {
 export type RosterCreateInput = {
   project_id: string
   shift_id: string
+  employee_id?: string | null
   employee_code: string
   employee_name: string
   role_title?: string | null
@@ -438,8 +440,23 @@ export type PayRun = {
 export type Payslip = {
   id: string
   pay_run_id: string
+  employee_id?: string | null
   employee_code: string
   employee_name: string
+  pay_month?: string | null
+  pay_run_status?: string | null
+  paid_at?: string | null
+  designation?: string | null
+  department_name?: string | null
+  employment_type?: string | null
+  joined_on?: string | null
+  statutory_uan?: string | null
+  pf_no?: string | null
+  esic_no?: string | null
+  pan_last4?: string | null
+  bank_name?: string | null
+  bank_ifsc?: string | null
+  bank_account_last4?: string | null
   basic_pay: string
   allowances: string
   overtime_hours: string
@@ -448,7 +465,66 @@ export type Payslip = {
   unpaid_leave_days: string
   lop_deduction: string
   other_deductions: string
+  total_deductions?: string | null
   net_pay: string
+}
+
+export function payslipPdfFilename(
+  slip: Pick<Payslip, 'employee_code' | 'pay_month'>,
+  fallbackMonth?: string,
+): string {
+  const code =
+    slip.employee_code.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'employee'
+  const rawMonth = slip.pay_month ?? fallbackMonth ?? ''
+  const period = rawMonth ? rawMonth.slice(0, 7) : 'payslip'
+  return `Payslip-${code}-${period}.pdf`
+}
+
+const FULL_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+
+export function formatPayMonth(iso?: string | null): string {
+  if (!iso || iso.length < 7) return 'Salary period'
+  const year = iso.slice(0, 4)
+  const monthIdx = Number(iso.slice(5, 7)) - 1
+  const name = FULL_MONTHS[monthIdx]
+  return name ? `${name} ${year}` : iso.slice(0, 7)
+}
+
+export function payslipTotalDeductions(slip: Payslip): number {
+  if (slip.total_deductions !== undefined && slip.total_deductions !== null) {
+    return Number(slip.total_deductions)
+  }
+  return Number(slip.lop_deduction) + Number(slip.other_deductions)
+}
+
+export function payslipStatusTone(status?: string | null): 'success' | 'info' | 'neutral' {
+  if (status === 'paid') return 'success'
+  if (status === 'approved') return 'info'
+  return 'neutral'
+}
+
+export function formatEmploymentType(value?: string | null): string | null {
+  if (!value) return null
+  return value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+export function capitalizeStatus(value?: string | null): string {
+  if (!value) return ''
+  const spaced = value.replace(/_/g, ' ')
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
 export type Appraisal = {
@@ -482,8 +558,10 @@ export const listShifts = (status?: SimpleStatus) =>
 export const createShift = (body: ShiftCreateInput) =>
   authedFetch<Shift>('/hrms/shifts', { method: 'POST', body })
 
-export const updateShift = (id: string, body: { status?: SimpleStatus; break_minutes?: number }) =>
-  authedFetch<Shift>(`/hrms/shifts/${id}`, { method: 'PATCH', body })
+export const updateShift = (
+  id: string,
+  body: Partial<ShiftCreateInput> & { status?: SimpleStatus },
+) => authedFetch<Shift>(`/hrms/shifts/${id}`, { method: 'PATCH', body })
 
 export const listRosters = (projectId?: string, status?: RosterStatus) =>
   authedFetch<PageResponse<Roster>>(
@@ -493,8 +571,20 @@ export const listRosters = (projectId?: string, status?: RosterStatus) =>
 export const createRoster = (body: RosterCreateInput) =>
   authedFetch<Roster>('/hrms/rosters', { method: 'POST', body })
 
-export const updateRoster = (id: string, body: { status: RosterStatus }) =>
-  authedFetch<Roster>(`/hrms/rosters/${id}`, { method: 'PATCH', body })
+export const updateRoster = (
+  id: string,
+  body: {
+    status?: RosterStatus
+    project_id?: string
+    shift_id?: string
+    role_title?: string | null
+    supervisor_name?: string | null
+    allocation_pct?: number
+    start_date?: string
+    end_date?: string
+    notes?: string | null
+  },
+) => authedFetch<Roster>(`/hrms/rosters/${id}`, { method: 'PATCH', body })
 
 export const listLeavePolicies = () =>
   authedFetch<PageResponse<LeavePolicy>>('/hrms/leave/policies?limit=100')
@@ -546,6 +636,28 @@ export const createPayRun = (payMonth: string) =>
 
 export const listPayslips = (payRunId: string) =>
   authedFetch<PageResponse<Payslip>>(`/hrms/payroll/runs/${payRunId}/payslips?limit=100`)
+
+export async function downloadPayrollPayslipPdf(
+  payRunId: string,
+  slip: Pick<Payslip, 'id' | 'employee_code' | 'pay_month'>,
+  fallbackMonth?: string,
+): Promise<void> {
+  const pdf = await authedFetch<Blob>(
+    `/hrms/payroll/runs/${payRunId}/payslips/${slip.id}/pdf`,
+    { responseAs: 'blob' },
+  )
+  downloadBlob(payslipPdfFilename(slip, fallbackMonth), pdf)
+}
+
+export async function downloadPayRunPayslipsZip(
+  payRunId: string,
+  payMonth: string,
+): Promise<void> {
+  const archive = await authedFetch<Blob>(`/hrms/payroll/runs/${payRunId}/payslips/zip`, {
+    responseAs: 'blob',
+  })
+  downloadBlob(`Payslips-${payMonth.slice(0, 7)}.zip`, archive)
+}
 
 export const updatePayRunStatus = (id: string, status: 'approved' | 'paid') =>
   authedFetch<PayRun>(`/hrms/payroll/runs/${id}`, { method: 'PATCH', body: { status } })

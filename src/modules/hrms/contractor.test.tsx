@@ -105,7 +105,8 @@ describe('Contractor workspace', () => {
     })
     renderAt('/hrms')
 
-    expect(screen.queryByRole('navigation', { name: 'HRMS navigation' })).not.toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'HRMS navigation' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Contractor portal' })).not.toBeInTheDocument()
     expect(await screen.findByText('Apex Masonry')).toBeInTheDocument()
     expect(screen.getByText(/2 locked muster rolls ready to invoice/)).toBeInTheDocument()
     expect(screen.getByText(/2 worker documents are expired or expiring/)).toBeInTheDocument()

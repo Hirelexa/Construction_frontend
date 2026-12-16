@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   Checkbox,
+  DataTable,
   EmptyState,
   FormField,
   Input,
@@ -17,9 +18,11 @@ import {
   Textarea,
   useToast,
   type BadgeTone,
+  type Column,
 } from '@shared/components'
 import { fmtDayYear } from '@shared/utils/format'
 import {
+  capitalizeStatus,
   createHoliday,
   createLeaveAdjustment,
   createLeavePolicy,
@@ -40,6 +43,7 @@ import {
 import { loadEmployees, type EmployeeRow } from './api'
 import OptionField from './OptionField'
 import SearchSelect, { type SearchOption } from './SearchSelect'
+import { TableShimmer } from './TableShimmer'
 
 type LeaveTab = 'requests' | 'team' | 'policies' | 'holidays' | 'balances'
 
@@ -301,10 +305,229 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
     }
   }
 
+  const requestColumns: Column<LeaveRequest>[] = [
+    {
+      id: 'employee',
+      header: 'Employee',
+      width: 155,
+      render: (r) => (
+        <span>
+          <span className="block font-medium text-foreground-ink">{r.employee_name}</span>
+          <span className="block text-caption text-foreground-muted">{r.employee_code}</span>
+        </span>
+      ),
+    },
+    {
+      id: 'type',
+      header: 'Leave type',
+      width: 140,
+      render: (r) => {
+        const policy = policyById.get(r.policy_id)
+        return policy ? (
+          <span>
+            <span className="block font-medium text-foreground-ink">{policy.name}</span>
+            <span className="block text-caption text-foreground-muted">
+              {policy.code} · {policy.is_paid ? 'Paid' : 'Unpaid LOP'}
+            </span>
+          </span>
+        ) : (
+          '—'
+        )
+      },
+    },
+    {
+      id: 'dates',
+      header: 'Dates',
+      width: 175,
+      render: (r) => `${fmtDayYear(r.start_date)} → ${fmtDayYear(r.end_date)}`,
+    },
+    {
+      id: 'days',
+      header: 'Days',
+      width: 72,
+      render: (r) => `${r.days_count} d`,
+    },
+    {
+      id: 'reason',
+      header: 'Reason',
+      width: 150,
+      render: (r) => r.reason || '—',
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      width: 96,
+      render: (r) => <Badge tone={LEAVE_TONE[r.status]}>{capitalizeStatus(r.status)}</Badge>,
+    },
+    ...(canReview
+      ? [
+          {
+            id: 'actions',
+            header: 'Actions',
+            width: 150,
+            render: (r: LeaveRequest) =>
+              r.status === 'pending' ? (
+                <div className="flex flex-wrap gap-1.5">
+                  <Button size="sm" onClick={() => void handleReview(r.id, 'approved')}>
+                    Approve
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => void handleReview(r.id, 'rejected')}
+                  >
+                    Reject
+                  </Button>
+                  {canManage && (
+                    <Button size="sm" onClick={() => void handleReview(r.id, 'cancelled')}>
+                      Cancel
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                '—'
+              ),
+          },
+        ]
+      : []),
+  ]
+
+  const holidayColumns: Column<HolidayRow>[] = [
+    {
+      id: 'name',
+      header: 'Holiday',
+      width: 240,
+      render: (h) => <span className="font-medium text-foreground-ink">{h.name}</span>,
+    },
+    {
+      id: 'date',
+      header: 'Date',
+      width: 160,
+      render: (h) => fmtDayYear(h.holiday_date),
+    },
+    {
+      id: 'type',
+      header: 'Type',
+      width: 120,
+      render: (h) => (
+        <Badge tone={h.is_optional ? 'neutral' : 'info'}>
+          {h.is_optional ? 'Optional' : 'Mandatory'}
+        </Badge>
+      ),
+    },
+    ...(canManage
+      ? [
+          {
+            id: 'actions',
+            header: 'Actions',
+            width: 80,
+            render: (h: HolidayRow) => (
+              <Button
+                size="sm"
+                aria-label={`Delete ${h.name}`}
+                onClick={() =>
+                  void deleteHoliday(h.id)
+                    .then(() => {
+                      toast('Holiday removed')
+                      reload()
+                    })
+                    .catch((err) => toast(errorMessage(err)))
+                }
+              >
+                <Trash2 size={14} />
+              </Button>
+            ),
+          },
+        ]
+      : []),
+  ]
+
+  const balanceColumns: Column<LeaveBalanceRow>[] = [
+    {
+      id: 'employee',
+      header: 'Employee',
+      width: 180,
+      render: (b) => (
+        <span>
+          <span className="block font-medium text-foreground-ink">{b.employee_name}</span>
+          <span className="block text-caption text-foreground-muted">{b.employee_code}</span>
+        </span>
+      ),
+    },
+    {
+      id: 'policy',
+      header: 'Leave type',
+      width: 150,
+      render: (b) => b.policy_name,
+    },
+    { id: 'opening', header: 'Opening', width: 85, render: (b) => b.opening_balance },
+    { id: 'adjusted', header: 'Adjusted', width: 85, render: (b) => b.adjusted_days },
+    { id: 'used', header: 'Used', width: 80, render: (b) => b.used_days },
+    { id: 'pending', header: 'Pending', width: 85, render: (b) => b.pending_days },
+    {
+      id: 'available',
+      header: 'Available',
+      width: 90,
+      render: (b) => <span className="font-semibold text-foreground-ink">{b.available_days}</span>,
+    },
+    ...(canManage
+      ? [
+          {
+            id: 'actions',
+            header: 'Actions',
+            width: 130,
+            render: (b: LeaveBalanceRow) => (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setAdjTarget(b)
+                  setAdjDays('1.0')
+                  setAdjReason('')
+                  setAdjModal(true)
+                }}
+              >
+                Adjust balance
+              </Button>
+            ),
+          },
+        ]
+      : []),
+  ]
+
+  const policyColumns: Column<LeavePolicy>[] = [
+    {
+      id: 'name',
+      header: 'Policy',
+      width: 220,
+      render: (p) => <span className="font-medium text-foreground-ink">{p.name}</span>,
+    },
+    {
+      id: 'code',
+      header: 'Code',
+      width: 100,
+      render: (p) => <Badge tone="neutral">{p.code}</Badge>,
+    },
+    {
+      id: 'paid',
+      header: 'Pay treatment',
+      width: 140,
+      render: (p) => (
+        <Badge tone={p.is_paid ? 'success' : 'warning'}>
+          {p.is_paid ? 'Paid leave' : 'Unpaid (LOP)'}
+        </Badge>
+      ),
+    },
+    {
+      id: 'quota',
+      header: 'Annual quota',
+      width: 150,
+      render: (p) => `${p.annual_quota_days} days / year`,
+    },
+  ]
+
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="HRMS · Leave"
         title="Leave management"
         hideTitle
         subtitle={
@@ -335,37 +558,36 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
           </>
         }
         kpis={[
-          { label: 'Leave policies', value: String(policies.length), note: 'Paid & unpaid types' },
+          { label: 'Leave policies', value: String(policies.length), info: 'Paid & unpaid types' },
           {
             label: 'Pending approvals',
             value: String(pendingCount),
-            note: 'Awaiting manager review',
+            info: 'Awaiting manager review',
           },
           {
             label: 'Approved requests',
             value: String(approvedCount),
-            note: 'Synced with payroll LOP',
+            info: 'Synced with payroll LOP',
           },
         ]}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs
-          items={[
-            ...(siteMode && canTeamApprove
-              ? [{ id: 'team', label: 'Team leave approvals', count: requests.length }]
-              : []),
-            { id: 'requests', label: 'Leave requests', count: requests.length },
-            { id: 'policies', label: 'Leave policies', count: policies.length },
-            { id: 'holidays', label: 'Holidays', count: holidays.length },
-            ...(holdsView
-              ? [{ id: 'balances', label: 'Leave balances', count: balances.length }]
-              : []),
-          ]}
-          active={tab}
-          onChange={(id) => setTab(id as LeaveTab)}
-        />
-        {(tab === 'requests' || tab === 'team') && (
+      <Tabs
+        variant="line"
+        label="Leave sections"
+        items={[
+          ...(siteMode && canTeamApprove ? [{ id: 'team', label: 'Team leave approvals' }] : []),
+          { id: 'requests', label: 'Leave requests' },
+          { id: 'policies', label: 'Leave policies' },
+          { id: 'holidays', label: 'Holidays' },
+          ...(holdsView ? [{ id: 'balances', label: 'Leave balances' }] : []),
+        ]}
+        active={tab}
+        onChange={(id) => setTab(id as LeaveTab)}
+      />
+
+      {(tab === 'requests' || tab === 'team') && (
+        <div className="flex justify-end">
           <div className="w-[200px]">
             <OptionField
               aria-label="Filter leave status"
@@ -380,8 +602,8 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
               ]}
             />
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {error && (
         <Card role="alert" className="border-danger/40 bg-danger-soft/40">
@@ -392,11 +614,19 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
       )}
 
       {loading ? (
-        <Card>
-          <Text variant="body" tone="muted">
-            Loading leave records…
-          </Text>
-        </Card>
+        <TableShimmer
+          label="Loading leave records"
+          rows={4}
+          columns={[
+            { id: 'employee', header: 'Employee', width: 155, variant: 'double' },
+            { id: 'type', header: 'Leave type', width: 140, variant: 'double' },
+            { id: 'dates', header: 'Dates', width: 175 },
+            { id: 'days', header: 'Days', width: 72 },
+            { id: 'reason', header: 'Reason', width: 150 },
+            { id: 'status', header: 'Status', width: 96, variant: 'pill' },
+            ...(canReview ? [{ id: 'actions', header: 'Actions', width: 150, variant: 'pill' as const }] : []),
+          ]}
+        />
       ) : tab === 'requests' || tab === 'team' ? (
         requests.length === 0 ? (
           <EmptyState
@@ -410,57 +640,7 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
           />
         ) : (
           <Card padded={false}>
-            <ul className="divide-y divide-line">
-              {requests.map((r) => {
-                const policy = policyById.get(r.policy_id)
-                return (
-                  <li
-                    key={r.id}
-                    className="flex flex-col justify-between gap-3 p-card sm:flex-row sm:items-center"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Text variant="cardTitle">{r.employee_name}</Text>
-                        <Badge tone="neutral">{r.employee_code}</Badge>
-                        {policy && (
-                          <Badge tone={policy.is_paid ? 'info' : 'warning'}>
-                            {policy.code} · {policy.is_paid ? 'Paid' : 'Unpaid LOP'}
-                          </Badge>
-                        )}
-                        <Badge tone={LEAVE_TONE[r.status]}>{r.status}</Badge>
-                      </div>
-                      <Text variant="caption" tone="muted">
-                        {fmtDayYear(r.start_date)} → {fmtDayYear(r.end_date)} · {r.days_count} days
-                        {r.reason ? ` · ${r.reason}` : ''}
-                      </Text>
-                    </div>
-                    {canReview && (r.status === 'pending' || r.status === 'approved') && (
-                      <div className="flex shrink-0 gap-2">
-                        {r.status === 'pending' && (
-                          <>
-                            <Button size="sm" onClick={() => void handleReview(r.id, 'approved')}>
-                              Approve
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              onClick={() => void handleReview(r.id, 'rejected')}
-                            >
-                              Reject
-                            </Button>
-                          </>
-                        )}
-                        {canManage && (
-                          <Button size="sm" onClick={() => void handleReview(r.id, 'cancelled')}>
-                            Cancel
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
+            <DataTable columns={requestColumns} rows={requests} rowKey={(r) => r.id} />
           </Card>
         )
       ) : tab === 'holidays' ? (
@@ -480,34 +660,7 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
             />
           ) : (
             <Card padded={false}>
-              <ul className="divide-y divide-line">
-                {holidays.map((h) => (
-                  <li key={h.id} className="flex items-center justify-between gap-3 p-card">
-                    <div>
-                      <Text variant="cardTitle">{h.name}</Text>
-                      <Text variant="caption" tone="muted">
-                        {fmtDayYear(h.holiday_date)} · {h.is_optional ? 'Optional' : 'Mandatory'}
-                      </Text>
-                    </div>
-                    {canManage && (
-                      <Button
-                        size="sm"
-                        aria-label={`Delete ${h.name}`}
-                        onClick={() =>
-                          void deleteHoliday(h.id)
-                            .then(() => {
-                              toast('Holiday removed')
-                              reload()
-                            })
-                            .catch((err) => toast(errorMessage(err)))
-                        }
-                      >
-                        <Trash2 size={14} />
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <DataTable columns={holidayColumns} rows={holidays} rowKey={(h) => h.id} />
             </Card>
           )}
         </div>
@@ -520,37 +673,11 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
           />
         ) : (
           <Card padded={false}>
-            <ul className="divide-y divide-line">
-              {balances.map((b) => (
-                <li
-                  key={`${b.employee_id}-${b.policy_id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 p-card"
-                >
-                  <div>
-                    <Text variant="cardTitle">
-                      {b.employee_name} ({b.employee_code}) · {b.policy_name}
-                    </Text>
-                    <Text variant="caption" tone="muted">
-                      Opening: {b.opening_balance} · Adj: {b.adjusted_days} · Used: {b.used_days} ·
-                      Pending: {b.pending_days} · Available: {b.available_days}
-                    </Text>
-                  </div>
-                  {canManage && (
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setAdjTarget(b)
-                        setAdjDays('1.0')
-                        setAdjReason('')
-                        setAdjModal(true)
-                      }}
-                    >
-                      Adjust balance
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <DataTable
+              columns={balanceColumns}
+              rows={balances}
+              rowKey={(b) => `${b.employee_id}-${b.policy_id}`}
+            />
           </Card>
         )
       ) : policies.length === 0 ? (
@@ -561,27 +688,7 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
         />
       ) : (
         <Card padded={false}>
-          <ul className="divide-y divide-line">
-            {policies.map((p) => (
-              <li
-                key={p.id}
-                className="flex flex-col justify-between gap-2 p-card sm:flex-row sm:items-center"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Text variant="cardTitle">{p.name}</Text>
-                    <Badge tone="neutral">{p.code}</Badge>
-                    <Badge tone={p.is_paid ? 'success' : 'warning'}>
-                      {p.is_paid ? 'Paid leave' : 'Unpaid (LOP)'}
-                    </Badge>
-                  </div>
-                  <Text variant="caption" tone="muted">
-                    Annual quota: {p.annual_quota_days} days / year
-                  </Text>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <DataTable columns={policyColumns} rows={policies} rowKey={(p) => p.id} />
         </Card>
       )}
 

@@ -4,8 +4,10 @@ import {
   ArrowUpRight,
   Award,
   CalendarDays,
+  Camera,
   ClipboardCheck,
   Clock,
+  Download,
   FileText,
   Info,
   MapPin,
@@ -20,23 +22,32 @@ import {
   EmptyState,
   FormField,
   Input,
-  Modal,
   PageHeader,
   Text,
   Textarea,
   useToast,
 } from '@shared/components'
 import { useAsync } from '@shared/api/useAsync'
-import { loadAllProjects } from '@shared/projects/projectsApi'
-import { fmtDay, fmtDayYear } from '@shared/utils/format'
+import { fmtDay, fmtDayYear, inr } from '@shared/utils/format'
+import PayslipBreakdownModal from '../../PayslipBreakdownModal'
+import {
+  capitalizeStatus,
+  formatPayMonth,
+  payslipStatusTone,
+  payslipTotalDeductions,
+} from '../../hrmsApi'
+import QrScannerModal from './QrScannerModal'
+import { extractQrToken } from './qrToken'
 import {
   createMyTimesheet,
+  downloadMyPayslipPdf,
   loadMyAppraisals,
   loadMyAttendance,
   loadMyLeave,
   loadMyPayslipDetail,
   loadMyPayslips,
   loadMyProfile,
+  loadMyProjects,
   loadMyRegularisations,
   loadMyTimesheets,
   punchMyAttendance,
@@ -329,14 +340,16 @@ function EmployeeAttendance() {
   const toast = useToast()
   const [revision, setRevision] = useState(0)
   const [qrToken, setQrToken] = useState('')
+  const [scanning, setScanning] = useState(false)
   const [busy, setBusy] = useState(false)
   const result = useAsync(`hrms:me:attendance:${revision}`, loadMyAttendance)
   if (result.error !== undefined) return <ErrorState error={result.error} />
   if (!result.data) return <p className="text-body text-foreground-muted">Loading attendance…</p>
   const { open_record: open, recent } = result.data
 
-  const submitPunch = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const punchWithToken = async (rawToken: string) => {
+    const token = extractQrToken(rawToken)
+    if (!token) return
     if (!navigator.geolocation) {
       toast('Location access is required to record attendance.')
       return
@@ -351,10 +364,10 @@ function EmployeeAttendance() {
         })
       })
       const response = await punchMyAttendance({
-        qr_token: qrToken.trim(),
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        accuracy_m: position.coords.accuracy,
+        qr_token: token,
+        latitude: Number(position.coords.latitude.toFixed(6)),
+        longitude: Number(position.coords.longitude.toFixed(6)),
+        accuracy_m: Number(position.coords.accuracy.toFixed(1)),
       })
       setQrToken('')
       setRevision((value) => value + 1)
@@ -366,6 +379,11 @@ function EmployeeAttendance() {
     } finally {
       setBusy(false)
     }
+  }
+
+  const submitPunch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void punchWithToken(qrToken)
   }
 
   return (
@@ -413,17 +431,35 @@ function EmployeeAttendance() {
               required
             />
           </FormField>
-          <div className="self-end">
+          <div className="flex flex-wrap gap-2 self-end">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setScanning(true)}
+              className="w-full sm:w-auto"
+            >
+              <Camera size={14} className="mr-1.5" aria-hidden="true" />
+              Scan QR
+            </Button>
             <Button
               type="submit"
               variant={open ? 'outline' : 'primary'}
               disabled={busy || !qrToken.trim()}
-              className="w-full md:w-auto md:min-w-[120px]"
+              className="w-full sm:w-auto md:min-w-[120px]"
             >
               {busy ? 'Checking location…' : open ? 'Check out' : 'Check in'}
             </Button>
           </div>
         </form>
+        <QrScannerModal
+          open={scanning}
+          onClose={() => setScanning(false)}
+          onDetected={(token) => {
+            setQrToken(token)
+            void punchWithToken(token)
+          }}
+        />
 
         <div className="mt-3 flex items-center gap-2 rounded-control bg-canvas px-3 py-2 text-caption text-foreground-muted">
           <MapPin size={14} aria-hidden="true" className="shrink-0 text-brand" />
@@ -831,10 +867,11 @@ function EmployeeLeave() {
   )
 }
 
-function EmployeePayslips() {
+export function EmployeePayslips() {
   const toast = useToast()
   const result = useAsync('hrms:me:payslips', loadMyPayslips)
   const [detail, setDetail] = useState<Payslip | null>(null)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
   if (result.error !== undefined) return <ErrorState error={result.error} />
   if (!result.data) return <p className="text-body text-foreground-muted">Loading payslips…</p>
 
@@ -846,6 +883,17 @@ function EmployeePayslips() {
     }
   }
 
+  const downloadSlip = async (slip: Payslip) => {
+    setDownloadingId(slip.id)
+    try {
+      await downloadMyPayslipPdf(slip)
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setDownloadingId(null)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">Payslips</h1>
@@ -853,66 +901,70 @@ function EmployeePayslips() {
         <EmptyState title="No payslips available" />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
-          {result.data.items.map((slip) => (
-            <Card key={slip.id}>
-              <div className="flex justify-between gap-3">
-                <Text as="h2" variant="subheading">
-                  {slip.employee_name}
-                </Text>
-                <Badge tone="success">Net {slip.net_pay}</Badge>
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 text-caption">
-                <span>Basic pay</span>
-                <span>{slip.basic_pay}</span>
-                <span>Allowances</span>
-                <span>{slip.allowances}</span>
-                <span>Overtime</span>
-                <span>{slip.overtime_pay}</span>
-                <span>Deductions</span>
-                <span>{slip.lop_deduction}</span>
-                <span>Gross pay</span>
-                <span>{slip.gross_pay}</span>
-              </div>
-              <div className="mt-3 flex justify-end">
-                <Button size="sm" onClick={() => void openDetail(slip.id)}>
-                  View breakdown
-                </Button>
-              </div>
-            </Card>
-          ))}
+          {result.data.items.map((slip) => {
+            const totalDeductions = payslipTotalDeductions(slip)
+            return (
+              <Card key={slip.id}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <Text as="h2" variant="subheading">
+                      {slip.pay_month ? formatPayMonth(slip.pay_month) : slip.employee_name}
+                    </Text>
+                    <Text variant="caption" tone="muted">
+                      {slip.employee_name} ({slip.employee_code})
+                      {slip.designation ? ` · ${slip.designation}` : ''}
+                    </Text>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {slip.pay_run_status && (
+                      <Badge tone={payslipStatusTone(slip.pay_run_status)}>
+                        {capitalizeStatus(slip.pay_run_status)}
+                      </Badge>
+                    )}
+                    <Badge tone="success">Net {inr(Number(slip.net_pay))}</Badge>
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-caption">
+                  <span className="text-foreground-muted">Basic pay</span>
+                  <span className="text-right font-medium">{inr(Number(slip.basic_pay))}</span>
+                  <span className="text-foreground-muted">Allowances</span>
+                  <span className="text-right font-medium">{inr(Number(slip.allowances))}</span>
+                  <span className="text-foreground-muted">
+                    Overtime ({slip.overtime_hours} hrs)
+                  </span>
+                  <span className="text-right font-medium">{inr(Number(slip.overtime_pay))}</span>
+                  <span className="text-foreground-muted">Gross pay</span>
+                  <span className="text-right font-medium">{inr(Number(slip.gross_pay))}</span>
+                  <span className="text-foreground-muted">
+                    Deductions (LOP + Fixed)
+                  </span>
+                  <span className="text-right font-medium">{inr(totalDeductions)}</span>
+                </div>
+                <div className="mt-4 flex flex-wrap justify-end gap-2">
+                  <Button size="sm" onClick={() => void openDetail(slip.id)}>
+                    View breakdown
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={downloadingId === slip.id}
+                    onClick={() => void downloadSlip(slip)}
+                  >
+                    <Download size={14} className="mr-1.5" aria-hidden="true" />
+                    {downloadingId === slip.id ? 'Downloading…' : 'Download PDF'}
+                  </Button>
+                </div>
+              </Card>
+            )
+          })}
         </div>
       )}
-      <Modal
-        open={detail !== null}
+      <PayslipBreakdownModal
+        slip={detail}
         onClose={() => setDetail(null)}
-        title="Payslip breakdown"
-        footer={<Button onClick={() => setDetail(null)}>Close</Button>}
-      >
-        {detail && (
-          <div className="grid grid-cols-2 gap-2 text-body">
-            <span className="text-foreground-muted">Employee</span>
-            <span>
-              {detail.employee_name} ({detail.employee_code})
-            </span>
-            <span className="text-foreground-muted">Basic pay</span>
-            <span>₹{detail.basic_pay}</span>
-            <span className="text-foreground-muted">Allowances</span>
-            <span>₹{detail.allowances}</span>
-            <span className="text-foreground-muted">Overtime ({detail.overtime_hours} hrs)</span>
-            <span>₹{detail.overtime_pay}</span>
-            <span className="text-foreground-muted">Gross pay</span>
-            <span>₹{detail.gross_pay}</span>
-            <span className="text-foreground-muted">
-              Unpaid leave ({detail.unpaid_leave_days} days)
-            </span>
-            <span>-₹{detail.lop_deduction}</span>
-            <span className="text-foreground-muted">Other deductions</span>
-            <span>-₹{detail.other_deductions}</span>
-            <span className="font-semibold">Net pay</span>
-            <span className="font-semibold">₹{detail.net_pay}</span>
-          </div>
-        )}
-      </Modal>
+        onDownload={(s) => void downloadSlip(s)}
+        downloading={detail !== null && downloadingId === detail.id}
+      />
     </div>
   )
 }
@@ -921,7 +973,7 @@ function EmployeeTimesheets() {
   const toast = useToast()
   const [revision, setRevision] = useState(0)
   const ts = useAsync(`hrms:me:timesheets:${revision}`, loadMyTimesheets)
-  const projects = useAsync('hrms:me:projects', loadAllProjects)
+  const projects = useAsync('hrms:me:projects', loadMyProjects)
   const [projectId, setProjectId] = useState('')
   const [workDate, setWorkDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [taskCategory, setTaskCategory] = useState('Site supervision')
@@ -1021,7 +1073,10 @@ function EmployeeTimesheets() {
       <Card padded={false}>
         <ul className="divide-y divide-line">
           {ts.data.items.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <li
+              key={item.id}
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+            >
               <div>
                 <p className="font-medium text-foreground-ink">
                   {fmtDay(item.work_date)} · {item.task_category}

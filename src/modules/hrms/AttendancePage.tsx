@@ -39,7 +39,9 @@ export default function AttendancePage() {
         hideTitle
         subtitle="Check in and out by scanning a site's QR code; the server confirms the person is on site."
       />
-      <Segmented label="Attendance view" options={tabs} value={tab} onChange={setTab} />
+      <div className="flex items-center">
+        <Segmented label="Attendance view" options={tabs} value={tab} onChange={setTab} />
+      </div>
       {tab === 'board' && canView && <AttendanceBoard />}
       {tab === 'sites' && canView && <SitesPanel />}
       {tab === 'corrections' && canDecide && (

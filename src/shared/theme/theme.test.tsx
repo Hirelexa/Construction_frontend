@@ -2,9 +2,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
-import { startSession } from '../auth/session'
+import { startSession, signOutEverywhere } from '../auth/session'
 import { mockApi } from '../../test/mockApi'
 import { DEFAULT_PALETTE, PALETTES, setPalette } from './palette'
+import ThemePicker from './ThemePicker'
 
 const KEY = 'ui:palette:v3'
 const root = document.documentElement
@@ -51,12 +52,34 @@ describe('the colour theme', () => {
   })
 
   it('puts the saved theme on the page when the app starts', async () => {
-    window.localStorage.setItem(KEY, 'slate-copper')
+    window.localStorage.setItem(KEY, 'buildaxis-dark')
     vi.resetModules()
     const fresh = await import('./palette')
     fresh.applyStoredPalette()
-    expect(root.dataset.palette).toBe('slate-copper')
+    expect(root.dataset.palette).toBe('buildaxis-dark')
     expect(root.dataset.tone).toBe('dark')
+  })
+
+  it('resets legacy custom palettes like terracotta back to BuildAxis default', async () => {
+    window.localStorage.setItem(KEY, 'terracotta')
+    vi.resetModules()
+    const fresh = await import('./palette')
+    fresh.applyStoredPalette()
+    expect(root.dataset.palette).toBe('buildaxis')
+    expect(root.dataset.tone).toBe('light')
+    expect(window.localStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('clears localStorage and resets theme to BuildAxis on logout', async () => {
+    mockApi({ '/auth/logout': { status: 204 } })
+    window.localStorage.setItem('sidebar.collapsed', '1')
+    setPalette('buildaxis-dark')
+    expect(root.dataset.palette).toBe('buildaxis-dark')
+
+    await signOutEverywhere()
+    expect(window.localStorage.length).toBe(0)
+    expect(root.dataset.palette).toBe('buildaxis')
+    expect(root.dataset.tone).toBe('light')
   })
 
   it('ignores a saved theme that no longer exists', async () => {
@@ -78,58 +101,29 @@ describe('the colour theme', () => {
   })
 })
 
-describe('Settings > Appearance', () => {
-  it('is in the Settings menu and lists every theme, with the default marked', async () => {
+describe('Appearance removal', () => {
+  it('removes Appearance from the Admin navigation and hides it on Profile', async () => {
     signIn(['roles:manage'])
-    mockApi({})
-    renderAt('/admin/appearance')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Appearance' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Appearance/ })).toBeInTheDocument()
+    mockApi({ '/auth/sessions': { body: [] }, '/admin/roles': { body: [] } })
+    renderAt('/admin')
+    expect(await screen.findByRole('navigation', { name: 'Admin sections' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Appearance/ })).toBeNull()
+
+    renderAt('/profile')
+    expect(await screen.findByText('Where you are signed in')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Appearance' })).toBeNull()
+  })
+
+  it('keeps ThemePicker working cleanly in isolation', () => {
+    render(<ThemePicker />)
     const group = screen.getByRole('radiogroup', { name: 'Colour theme' })
     expect(within(group).getAllByRole('radio')).toHaveLength(PALETTES.length)
     expect(within(group).getByRole('radio', { name: /^BuildAxis(?! Dark)/ })).toHaveAttribute(
       'aria-checked',
       'true',
     )
-    expect(within(group).getByText('Default')).toBeInTheDocument()
-    expect(screen.getByText(/Saved in this browser only/)).toBeInTheDocument()
-  })
-
-  it('changes the theme when one is picked, and the choice survives a reload', async () => {
-    signIn(['roles:manage'])
-    mockApi({})
-    renderAt('/admin/appearance')
-    const dark = await screen.findByRole('radio', { name: /Slate & Copper/ })
-    fireEvent.click(dark)
-    expect(dark).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('radio', { name: /^BuildAxis(?! Dark)/ })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    )
-    expect(root.dataset.palette).toBe('slate-copper')
-    expect(root.dataset.tone).toBe('dark')
-    expect(window.localStorage.getItem(KEY)).toBe('slate-copper')
-  })
-
-  it('groups the themes into light and dark', async () => {
-    signIn(['roles:manage'])
-    mockApi({})
-    renderAt('/admin/appearance')
-    const light = await screen.findByRole('region', { name: 'Light themes' })
-    const dark = screen.getByRole('region', { name: 'Dark themes' })
-    expect(within(light).getByRole('radio', { name: /^BuildAxis(?! Dark)/ })).toBeInTheDocument()
-    expect(within(dark).getByRole('radio', { name: /Slate & Copper/ })).toBeInTheDocument()
-    expect(within(dark).queryByRole('radio', { name: /^BuildAxis(?! Dark)/ })).toBeNull()
-  })
-})
-
-describe('Profile > Appearance', () => {
-  it('lets anyone pick a theme from their profile', async () => {
-    signIn([])
-    mockApi({ '/auth/sessions': { body: [] } })
-    renderAt('/profile')
-    const group = await screen.findByRole('radiogroup', { name: 'Colour theme' })
     fireEvent.click(within(group).getByRole('radio', { name: /Bone & Ink/ }))
     expect(root.dataset.palette).toBe('bone-ink')
+    expect(window.localStorage.getItem(KEY)).toBe('bone-ink')
   })
 })

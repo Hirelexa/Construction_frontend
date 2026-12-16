@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { displayRole, useSession } from '@shared/auth/session'
 import { useSignOut } from '@shared/auth/useSignOut'
 import { Avatar, Card, PageHeader } from '@shared/components'
-import ThemePicker from '@shared/theme/ThemePicker'
+// import ThemePicker from '@shared/theme/ThemePicker'
 import OrganizationsCard from './OrganizationsCard'
 import { ChangePasswordCard, SessionsCard } from './SecuritySection'
 
@@ -51,11 +51,11 @@ export default function ProfilePage() {
         </div>
         <div className="flex flex-col gap-4">
           <SessionsCard />
-          <Card>
+          {/* <Card>
             <h2 className="text-heading">Appearance</h2>
             <p className="mb-3 text-caption text-foreground-muted">The colour theme of this app.</p>
             <ThemePicker />
-          </Card>
+          </Card> */}
           {session.permissions.some((p) =>
             ['roles:manage', 'users:manage', 'users:invite', 'audit:view'].includes(p),
           ) && (

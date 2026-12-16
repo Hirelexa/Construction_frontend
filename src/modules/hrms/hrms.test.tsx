@@ -606,6 +606,10 @@ describe('HRMS dashboard', () => {
     mockApi(routes({ '/hrms/dashboard': { body: DASHBOARD } }))
     renderAt('/hrms/dashboard')
     const totals = await screen.findByLabelText('HRMS totals')
+    expect(screen.getByRole('img', { name: 'Headcount: 2 on notice' })).toHaveAttribute(
+      'title',
+      '2 on notice',
+    )
     expect(tile(totals, 'Active')).toHaveTextContent('10')
     expect(tile(totals, 'Left this month')).toHaveTextContent('1')
     expect(tile(totals, 'Working now')).toHaveTextContent('3')
@@ -674,7 +678,10 @@ describe('HRMS employees', () => {
   it('lists the directory with counts by status', async () => {
     mockApi(list())
     renderAt('/hrms/employees')
-    expect(await screen.findByLabelText('Open Asha Rao')).toHaveTextContent('EMP-0001 · Engineer')
+    expect(await screen.findByLabelText('Open Asha Rao')).toHaveTextContent('EMP-0001')
+    expect(screen.getByLabelText('Open Asha Rao')).not.toHaveTextContent('Engineer')
+    expect(screen.getByRole('columnheader', { name: /^Designation/ })).toBeInTheDocument()
+    expect(screen.getByText('Engineer')).toBeInTheDocument()
     expect(screen.getByLabelText('Open Ravi Kumar')).toBeInTheDocument()
     for (const name of ['All (2)', 'Active (1)', 'On notice (1)', 'Left (0)']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
@@ -1004,18 +1011,59 @@ describe('HRMS employees', () => {
     )
     renderAt('/hrms/employees')
     await screen.findByLabelText('Open Asha Rao')
-    expect(screen.getByRole('button', { name: 'Edit Ravi Kumar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Actions for Ravi Kumar' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Asha Rao' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Asha Rao' }))
+    expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     const dialog = await screen.findByRole('dialog', { name: 'Asha Rao' })
-    fireEvent.change(await within(dialog).findByLabelText(/Designation/), {
+    const save = within(dialog).getByRole('button', { name: 'Save' })
+    expect(save).toBeDisabled()
+    expect(await within(dialog).findByLabelText('Employee status')).toHaveValue('Active')
+    expect(within(dialog).getByLabelText('Platform role')).toBeInTheDocument()
+
+    const designationInput = within(dialog).getByLabelText(/Designation/)
+    fireEvent.change(designationInput, {
       target: { value: 'Lead engineer' },
     })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(save).toBeEnabled()
+    fireEvent.click(save)
     await waitFor(() => expect(posts(calls, '/hrms/employees/e1', 'PATCH')).toHaveLength(1))
     expect(bodyOf(posts(calls, '/hrms/employees/e1', 'PATCH')[0])).toMatchObject({
       designation: 'Lead engineer',
     })
+  })
+
+  it('shows Employee status and Platform role fields and keeps Save disabled on invalid changes', async () => {
+    mockApi(
+      list({
+        '/hrms/employees/e1': {
+          body: detail({
+            status: 'exited',
+            exited_on: '2026-12-10',
+            user_role_name: 'Contractor',
+          }),
+        },
+      }),
+    )
+    renderAt('/hrms/employees')
+    fireEvent.click(await screen.findByLabelText('Open Asha Rao'))
+    const dialog = await screen.findByRole('dialog', { name: 'Asha Rao' })
+    expect(await within(dialog).findByLabelText('Employee status')).toHaveValue(
+      'Left · Left on 10 Dec 2026',
+    )
+    expect(within(dialog).getByLabelText('Platform role')).toHaveValue('Contractor')
+
+    const save = within(dialog).getByRole('button', { name: 'Save' })
+    expect(save).toBeDisabled()
+
+    // Invalid phone edit must keep Save disabled even though a field changed
+    fireEvent.change(within(dialog).getByLabelText(/^Phone/), { target: { value: 'bad' } })
+    expect(save).toBeDisabled()
+
+    // Valid phone edit enables Save
+    fireEvent.change(within(dialog).getByLabelText(/^Phone/), { target: { value: '9876543210' } })
+    expect(save).toBeEnabled()
   })
 
   it('offers no Edit button to a role that cannot manage employees', async () => {
@@ -1023,7 +1071,7 @@ describe('HRMS employees', () => {
     mockApi(list())
     renderAt('/hrms/employees')
     await screen.findByLabelText('Open Asha Rao')
-    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Actions for / })).toBeNull()
   })
 
   it('shows the server message when saving fails', async () => {
@@ -1082,6 +1130,9 @@ describe('HRMS departments', () => {
     expect(screen.getByText('ENG')).toBeInTheDocument() // its code, under the name
     expect(screen.getAllByText('Asha Rao').length).toBeGreaterThan(0)
     expect(screen.getAllByText('7').length).toBeGreaterThan(0) // the people column and the header
+    expect(
+      screen.getByRole('img', { name: 'People: Not including those who left' }),
+    ).toHaveAttribute('title', 'Not including those who left')
   })
 
   it('adds a department and keeps what the server says when the name is taken', async () => {
@@ -1127,11 +1178,40 @@ describe('HRMS departments', () => {
       }),
     )
     renderAt('/hrms/departments')
-    fireEvent.click(await screen.findByLabelText('Edit Engineering'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Engineering' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit Engineering' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close department' }))
     await waitFor(() => expect(posts(calls, '/hrms/departments/d1', 'PATCH')).toHaveLength(1))
     expect(bodyOf(posts(calls, '/hrms/departments/d1', 'PATCH')[0])).toEqual({ is_active: false })
+  })
+
+  it('blocks deleting a department with mapped employees and deletes an empty one via Actions menu', async () => {
+    const emptyDept = { ...DEPARTMENT, id: 'd2', name: 'HR', code: 'HR', headcount: 0 }
+    const { calls } = mockApi(
+      routes({
+        '/hrms/departments?include_inactive=false': { body: [DEPARTMENT, emptyDept] },
+        '/hrms/departments/d2': { status: 204, body: null },
+      }),
+    )
+    renderAt('/hrms/departments')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Engineering' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const blockedDialog = await screen.findByRole('dialog', { name: 'Delete Engineering' })
+    expect(
+      within(blockedDialog).getByText(/Cannot delete Engineering because 7 employees are still mapped/i),
+    ).toBeInTheDocument()
+    expect(
+      within(blockedDialog).getByRole('button', { name: 'Delete department' }),
+    ).toBeDisabled()
+    fireEvent.click(within(blockedDialog).getByRole('button', { name: 'Cancel' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for HR' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const confirmDialog = await screen.findByRole('dialog', { name: 'Delete HR' })
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Delete department' }))
+    await waitFor(() => expect(posts(calls, '/hrms/departments/d2', 'DELETE')).toHaveLength(1))
   })
 
   it('does not offer to add or edit without the permission', async () => {
@@ -1140,7 +1220,7 @@ describe('HRMS departments', () => {
     renderAt('/hrms/departments')
     await screen.findByText('Engineering')
     expect(screen.queryByRole('button', { name: /Add department/ })).toBeNull()
-    expect(screen.queryByLabelText('Edit Engineering')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Actions for / })).toBeNull()
   })
 })
 
@@ -1205,6 +1285,17 @@ describe('HRMS recruitment', () => {
     expect(within(people).getByText('Sita Rao')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Offer (1)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'All (2)' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: 'Open roles: Jobs accepting candidates' }),
+    ).toHaveAttribute('title', 'Jobs accepting candidates')
+    expect(
+      screen.getByRole('img', { name: 'People to hire: Seats still empty in those roles' }),
+    ).toHaveAttribute('title', 'Seats still empty in those roles')
+    expect(
+      screen.getByRole('img', {
+        name: 'Candidates in progress: Applied, screening, interview or offer',
+      }),
+    ).toHaveAttribute('title', 'Applied, screening, interview or offer')
   })
 
   it('keeps the hiring totals on open roles when another tab is chosen', async () => {
@@ -1474,6 +1565,10 @@ describe('HRMS attendance', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Bulk attendance (2)' }))
 
     const dialog = await screen.findByRole('dialog', { name: 'Bulk attendance for 2 employees' })
+    expect(within(dialog).getByText('Ravi Kumar')).toBeInTheDocument()
+    expect(within(dialog).getByText('EMP-0002')).toBeInTheDocument()
+    expect(within(dialog).getByText('Sita Rao')).toBeInTheDocument()
+    expect(within(dialog).getByText('EMP-0003')).toBeInTheDocument()
     fireEvent.change(within(dialog).getByLabelText(/Reason/), {
       target: { value: 'Phones unavailable' },
     })
@@ -1749,6 +1844,20 @@ describe('HRMS biometrics', () => {
     mockApi(devices())
     renderAt('/hrms/biometrics')
     expect(await screen.findByText('Gate reader')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Devices: 0 online (24h)' })).toHaveAttribute(
+      'title',
+      '0 online (24h)',
+    )
+    expect(
+      screen.getByRole('img', {
+        name: 'People enrolled: Total employee and worker mappings across devices',
+      }),
+    ).toHaveAttribute('title', 'Total employee and worker mappings across devices')
+    expect(
+      screen.getByRole('img', {
+        name: 'Sync batches: Processed / received punches · 0 failed punches',
+      }),
+    ).toHaveAttribute('title', 'Processed / received punches · 0 failed punches')
     expect(screen.getByText('ZK · SN-0001')).toBeInTheDocument()
     expect(screen.getByText('No signal')).toBeInTheDocument()
     expect(screen.getByText('Never')).toBeInTheDocument()

@@ -1,5 +1,6 @@
 import { ApiError, apiFetch } from '../api/client'
 import { createStore } from '../data/createStore'
+import { resetPalette } from '../theme/palette'
 
 /** The signed-in person, as the app uses them. Built from the backend's `GET /auth/me` shape. */
 export type SessionUser = {
@@ -244,6 +245,12 @@ export async function restoreSession(): Promise<void> {
 /** Sign out on the server (best effort) and forget the session here straight away. */
 export async function signOutEverywhere(): Promise<void> {
   endSession()
+  try {
+    window.localStorage.clear()
+  } catch {
+    /* storage unavailable */
+  }
+  resetPalette()
   try {
     await apiFetch<void>('/auth/logout', { method: 'POST' })
   } catch {

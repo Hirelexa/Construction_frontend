@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Eye, Pencil, Plus, Users } from 'lucide-react'
 import {
   Badge,
@@ -7,6 +7,7 @@ import {
   Card,
   DataTable,
   EmptyState,
+  MenuItem,
   PageHeader,
   Pagination,
   SearchField,
@@ -28,6 +29,7 @@ import {
   type WorkerKind,
 } from './api'
 import EmployeeDrawer from './EmployeeDrawer'
+import RowActionMenu from './RowActionMenu'
 import { Gate, IdSelect, Problem } from './ui'
 import { EMPLOYEE_TONE, useDepartmentOptions, useRevision } from './helpers'
 
@@ -43,6 +45,7 @@ const EMPTY: EmployeeFilter = { q: '', status: '', department_id: '', worker_kin
 
 function Employees() {
   const canManage = useCan('hrms:manage')
+  const navigate = useNavigate()
   const [revision, bump] = useRevision()
   const [filter, setFilter] = useState<EmployeeFilter>(EMPTY)
   const [page, setPage] = useState(1)
@@ -66,7 +69,7 @@ function Employees() {
     {
       id: 'name',
       header: 'Employee',
-      width: 260,
+      width: 170,
       render: (e) => (
         <button
           type="button"
@@ -75,32 +78,30 @@ function Employees() {
           aria-label={`Open ${e.full_name}`}
         >
           <span className="block text-subheading text-brand">{e.full_name}</span>
-          <span className="block text-caption text-foreground-muted">
-            {e.employee_code}
-            {e.designation ? ` · ${e.designation}` : ''}
-          </span>
+          <span className="block text-caption text-foreground-muted">{e.employee_code}</span>
         </button>
       ),
     },
-    { id: 'dept', header: 'Department', width: 160, render: (e) => e.department_name ?? '—' },
+    { id: 'designation', header: 'Designation', width: 150, render: (e) => e.designation ?? '—' },
+    { id: 'dept', header: 'Department', width: 130, render: (e) => e.department_name ?? '—' },
     {
       id: 'type',
       header: 'Type',
-      width: 150,
+      width: 130,
       render: (e) => `${KIND_LABEL[e.worker_kind]} · ${EMPLOYMENT_LABEL[e.employment_type]}`,
     },
-    { id: 'manager', header: 'Reports to', width: 150, render: (e) => e.manager_name ?? '—' },
-    { id: 'joined', header: 'Joined', width: 110, render: (e) => fmtDayYear(e.joined_on) },
+    { id: 'manager', header: 'Reports to', width: 115, render: (e) => e.manager_name ?? '—' },
+    { id: 'joined', header: 'Joined', width: 105, render: (e) => fmtDayYear(e.joined_on) },
     {
       id: 'login',
       header: 'Login',
-      width: 90,
+      width: 68,
       render: (e) => (e.has_login ? 'Yes' : <span className="text-foreground-muted">No</span>),
     },
     {
       id: 'status',
-      header: 'Status',
-      width: 110,
+      header: 'Employee status',
+      width: 118,
       render: (e) => (
         <Badge tone={EMPLOYEE_TONE[e.status]}>{EMPLOYEE_STATUS_LABEL[e.status]}</Badge>
       ),
@@ -112,20 +113,32 @@ function Employees() {
           {
             id: 'edit',
             header: 'Actions',
-            width: 170,
+            width: 60,
             render: (e: EmployeeRow) => (
-              <div className="flex items-center gap-1.5">
-                <Link to={`/hrms/employees/${e.id}`}>
-                  <Button size="sm" aria-label={`View profile ${e.full_name}`}>
-                    <Eye size={13} className="mr-1" />
-                    View
-                  </Button>
-                </Link>
-                <Button size="sm" aria-label={`Edit ${e.full_name}`} onClick={() => setOpen(e.id)}>
-                  <Pencil size={13} className="mr-1" />
-                  Edit
-                </Button>
-              </div>
+              <RowActionMenu ariaLabel={`Actions for ${e.full_name}`}>
+                {(close) => (
+                  <>
+                    <MenuItem
+                      onClick={() => {
+                        close()
+                        navigate(`/hrms/employees/${e.id}`)
+                      }}
+                    >
+                      <Eye size={14} aria-hidden="true" />
+                      View
+                    </MenuItem>
+                    <MenuItem
+                      onClick={() => {
+                        close()
+                        setOpen(e.id)
+                      }}
+                    >
+                      <Pencil size={14} aria-hidden="true" />
+                      Edit
+                    </MenuItem>
+                  </>
+                )}
+              </RowActionMenu>
             ),
           },
         ]

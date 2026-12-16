@@ -89,12 +89,15 @@ const KEY = 'ui:palette:v3'
 /** The theme everyone starts with, until they choose another. */
 export const DEFAULT_PALETTE: PaletteId = 'buildaxis'
 const DEFAULT = DEFAULT_PALETTE
+const ALLOWED_PALETTES = new Set<PaletteId>([DEFAULT_PALETTE, 'buildaxis-dark'])
 const listeners = new Set<() => void>()
 
 function read(): PaletteId {
   try {
     const v = window.localStorage.getItem(KEY)
-    return PALETTES.some((p) => p.id === v) ? (v as PaletteId) : DEFAULT
+    if (v && ALLOWED_PALETTES.has(v)) return v
+    if (v) window.localStorage.removeItem(KEY)
+    return DEFAULT
   } catch {
     return DEFAULT
   }
@@ -124,6 +127,17 @@ export function setPalette(id: PaletteId) {
     window.localStorage.setItem(KEY, id)
   } catch {
     /* storage unavailable: the choice lasts for this session only */
+  }
+  listeners.forEach((l) => l())
+}
+
+export function resetPalette() {
+  current = DEFAULT
+  apply(DEFAULT)
+  try {
+    window.localStorage.removeItem(KEY)
+  } catch {
+    /* storage unavailable */
   }
   listeners.forEach((l) => l())
 }
