@@ -160,6 +160,19 @@ describe('main navigation in the left sidebar', () => {
       )
     },
   )
+
+  it('collapses and expands the desktop sidebar', () => {
+    window.localStorage.removeItem('sidebar.collapsed')
+    signInWith(['dashboard:view'])
+    renderApp('/crm/dashboard')
+    const collapseBtn = screen.getByRole('button', { name: 'Collapse sidebar' })
+    fireEvent.click(collapseBtn)
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
+    expect(window.localStorage.getItem('sidebar.collapsed')).toBe('1')
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument()
+    expect(window.localStorage.getItem('sidebar.collapsed')).toBe('0')
+  })
 })
 
 describe('light and dark mode', () => {

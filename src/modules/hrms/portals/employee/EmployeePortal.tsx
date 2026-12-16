@@ -28,7 +28,6 @@ import {
   useToast,
 } from '@shared/components'
 import { useAsync } from '@shared/api/useAsync'
-import { loadAllProjects } from '@shared/projects/projectsApi'
 import { fmtDay, fmtDayYear } from '@shared/utils/format'
 import QrScannerModal from './QrScannerModal'
 import { extractQrToken } from './qrToken'
@@ -40,6 +39,7 @@ import {
   loadMyPayslipDetail,
   loadMyPayslips,
   loadMyProfile,
+  loadMyProjects,
   loadMyRegularisations,
   loadMyTimesheets,
   punchMyAttendance,
@@ -949,7 +949,7 @@ function EmployeeTimesheets() {
   const toast = useToast()
   const [revision, setRevision] = useState(0)
   const ts = useAsync(`hrms:me:timesheets:${revision}`, loadMyTimesheets)
-  const projects = useAsync('hrms:me:projects', loadAllProjects)
+  const projects = useAsync('hrms:me:projects', loadMyProjects)
   const [projectId, setProjectId] = useState('')
   const [workDate, setWorkDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [taskCategory, setTaskCategory] = useState('Site supervision')
