@@ -143,6 +143,8 @@ export async function downloadMyPayslipPdf(
   })
   downloadBlob(payslipPdfFilename(slip), pdf)
 }
+export type EmployeeProject = { id: string; name: string; status: string }
+export const loadMyProjects = () => authedFetch<EmployeeProject[]>('/hrms/me/projects')
 export const loadMyTimesheets = () => authedFetch<Page<Timesheet>>('/hrms/me/timesheets')
 export const createMyTimesheet = (body: {
   project_id: string

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, NavLink, Route, Routes, useSearchParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import { useAsync } from '@shared/api/useAsync'
 import { errorMessage } from '@shared/api/client'
 import {
@@ -39,21 +39,6 @@ import ContractorReplacementsPage from './ContractorReplacementsPage'
 import ContractorSafetyPage from './ContractorSafetyPage'
 import ContractorWagePage from './ContractorWagePage'
 import ContractorWorkPage from './ContractorWorkPage'
-
-const links = [
-  { to: 'home', label: 'Dashboard' },
-  { to: 'workers', label: 'My workers' },
-  { to: 'documents', label: 'Documents' },
-  { to: 'work', label: 'Work orders' },
-  { to: 'replacements', label: 'Replacements' },
-  { to: 'attendance', label: 'Attendance' },
-  { to: 'musters', label: 'Muster rolls' },
-  { to: 'disputes', label: 'Disputes' },
-  { to: 'wages', label: 'Wage register' },
-  { to: 'invoices', label: 'Invoices' },
-  { to: 'gate-passes', label: 'Gate passes & clearance' },
-  { to: 'safety', label: 'Safety & contacts' },
-]
 
 const CUSTOM_TRADE = '__custom_trade__'
 const SKILL_LEVELS = [
@@ -109,28 +94,6 @@ const workerColumns: Column<ContractorWorker>[] = [
 export default function ContractorPortal() {
   return (
     <div className="flex flex-col gap-4">
-      <nav
-        aria-label="Contractor portal"
-        className="no-scroll -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0"
-      >
-        <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-          {links.map((item) => (
-            <NavLink
-              key={item.to}
-              to={`/hrms/contractor/${item.to}`}
-              className={({ isActive }) =>
-                `flex min-h-10 shrink-0 items-center rounded-full border px-3 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                  isActive
-                    ? 'border-brand bg-brand text-white shadow-sm'
-                    : 'border-line bg-surface text-foreground-body hover:border-brand/40 hover:text-foreground-ink'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
       <Routes>
         <Route index element={<ContractorOverview />} />
         <Route path="home" element={<ContractorOverview />} />

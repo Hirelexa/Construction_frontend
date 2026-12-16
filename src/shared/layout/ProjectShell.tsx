@@ -1,5 +1,15 @@
 import { useEffect, useState, type PropsWithChildren } from 'react'
-import { ChevronDown, LayoutDashboard, Menu, Search, Users, Building2, X } from 'lucide-react'
+import {
+  ChevronDown,
+  LayoutDashboard,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  Users,
+  Building2,
+  X,
+} from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { onAccessReloaded } from '../auth/access'
 import { useSession } from '../auth/session'
@@ -8,10 +18,14 @@ import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
-import { PORTAL_ONLY, PORTAL_SECTIONS, portalFor } from '@modules/hrms/portals/portalFor'
-import { hrmsItems, railItems } from './navigation'
-import BrandMark, { PRODUCT_NAME } from './BrandMark'
-import ModuleSwitcher from './ModuleSwitcher'
+import {
+  hrmsLandingFor,
+  PORTAL_ONLY,
+  PORTAL_SECTIONS,
+  portalFor,
+} from '@modules/hrms/portals/portalFor'
+import CompanyMark from '../branding/CompanyMark'
+import { contractorPortalItems, hrmsItems, railItems, sitePortalItems } from './navigation'
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
 import SideNav from './SideNav'
@@ -44,16 +58,40 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   useLoadProjects()
   const [searchOpen, setSearchOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('sidebar.collapsed') === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggleCollapsed = () =>
+    setCollapsed((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem('sidebar.collapsed', next ? '1' : '0')
+      } catch {
+        /* ignore storage errors */
+      }
+      return next
+    })
   const session = useSession()
   const allowed = (i: { permission?: string; anyPermission?: readonly string[] }) =>
     (!i.permission || hasPermission(session, i.permission)) &&
     (!i.anyPermission || i.anyPermission.some((p) => hasPermission(session, p)))
   const portal = portalFor(session)
   const portalSections = inHrms ? PORTAL_SECTIONS[portal] : null
-  const rail = (inHrms ? hrmsItems : railItems)
-    .filter(allowed)
-    .filter((i) => !portalSections || portalSections.includes(i.id))
-    .filter((i) => !inHrms || PORTAL_ONLY[i.id] === undefined || PORTAL_ONLY[i.id] === portal)
+  const rail =
+    inHrms && portal === 'site'
+      ? sitePortalItems
+      : inHrms && portal === 'contractor'
+        ? contractorPortalItems
+        : (inHrms ? hrmsItems : railItems)
+            .filter(allowed)
+            .filter((i) => !portalSections || portalSections.includes(i.id))
+            .filter(
+              (i) => !inHrms || PORTAL_ONLY[i.id] === undefined || PORTAL_ONLY[i.id] === portal,
+            )
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,14 +104,19 @@ export default function ProjectShell({ children }: PropsWithChildren) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  const isPortalOnly = portal === 'site' || portal === 'employee' || portal === 'contractor'
   const modules = [
-    {
-      to: '/overview',
-      match: '/overview',
-      label: 'Control center',
-      icon: LayoutDashboard,
-      on: !inCrm && !inHrms,
-    },
+    ...(!isPortalOnly
+      ? [
+          {
+            to: '/overview',
+            match: '/overview',
+            label: 'Control center',
+            icon: LayoutDashboard,
+            on: !inCrm && !inHrms,
+          },
+        ]
+      : []),
     ...(railItems.some(allowed)
       ? [{ to: '/crm/dashboard', match: '/crm', label: 'CRM', icon: Building2, on: inCrm }]
       : []),
@@ -81,8 +124,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
       ? [{ to: '/hrms', match: '/hrms', label: 'HRMS', icon: Users, on: inHrms }]
       : []),
   ]
-  const showRail =
-    inCrm || (inHrms && !(portal === 'site' || portal === 'employee' || portal === 'contractor'))
+  const showRail = inCrm || (inHrms && portal !== 'employee')
   const closeMenu = () => setMenuOpen(false)
 
   return (
@@ -96,14 +138,29 @@ export default function ProjectShell({ children }: PropsWithChildren) {
       )}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-[248px] shrink-0 flex-col border-r border-line bg-gradient-to-b from-surface via-surface to-pale transition-transform duration-200 lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:w-[236px] lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 flex w-[248px] shrink-0 flex-col border-r border-line bg-gradient-to-b from-surface via-surface to-pale transition-[transform,width] duration-200 lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:translate-x-0',
+          collapsed ? 'lg:w-[72px]' : 'lg:w-[236px]',
           menuOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <div className="flex h-[64px] shrink-0 items-center justify-between px-5">
-          <Link to="/overview" aria-label={PRODUCT_NAME}>
-            <BrandMark />
-          </Link>
+        <div
+          className={cn(
+            'flex h-[64px] shrink-0 items-center justify-between gap-2 px-5',
+            collapsed && 'lg:justify-center lg:px-2',
+          )}
+        >
+          <div className={cn('min-w-0', collapsed && 'lg:hidden')}>
+            <CompanyMark to={isPortalOnly ? hrmsLandingFor(session) : '/overview'} />
+          </div>
+          <button
+            type="button"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={toggleCollapsed}
+            className="hidden h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-foreground-muted hover:bg-hover hover:text-foreground-ink lg:flex"
+          >
+            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
           <button
             type="button"
             aria-label="Hide navigation"
@@ -118,6 +175,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             items={rail}
             pathname={pathname}
             label={inHrms ? 'HRMS navigation' : 'Main navigation'}
+            collapsed={collapsed}
             onNavigate={closeMenu}
           />
         ) : (
@@ -132,12 +190,18 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             }))}
             pathname={pathname}
             label="Workspace navigation"
+            collapsed={collapsed}
             onNavigate={closeMenu}
           />
         )}
-        {showRail && (
+        {showRail && !isPortalOnly && (
           <nav aria-label="Workspace" className="shrink-0 border-t border-line px-3 py-3">
-            <div className="px-3 pb-1 text-eyebrow tracking-[0.09em] text-foreground-off uppercase">
+            <div
+              className={cn(
+                'px-3 pb-1 text-eyebrow tracking-[0.09em] text-foreground-off uppercase',
+                collapsed && 'lg:hidden',
+              )}
+            >
               Workspace
             </div>
             <ul className="flex flex-col gap-[2px]">
@@ -147,15 +211,18 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                     to={m.to}
                     onClick={closeMenu}
                     aria-current={m.on ? 'location' : undefined}
+                    aria-label={m.label}
+                    title={m.label}
                     className={cn(
                       'flex items-center gap-3 rounded-control px-3 py-[8px] text-nav font-medium transition-colors',
+                      collapsed && 'lg:justify-center lg:px-2',
                       m.on
                         ? 'bg-pale text-brand'
                         : 'text-foreground-body hover:bg-hover hover:text-foreground-ink',
                     )}
                   >
                     <m.icon size={17} strokeWidth={1.9} aria-hidden="true" className="shrink-0" />
-                    {m.label}
+                    <span className={cn(collapsed && 'lg:hidden')}>{m.label}</span>
                   </Link>
                 </li>
               ))}
@@ -179,9 +246,6 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             >
               <Menu size={18} />
             </button>
-            <div className="hidden min-w-0 shrink-0 items-center gap-3 sm:flex">
-              <ModuleSwitcher />
-            </div>
             {inCrm && (
               <Popover
                 trigger={({ toggle }) => (

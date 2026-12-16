@@ -8,6 +8,8 @@ export type Kpi = {
   value: string
   /** A line of real context under the figure, when the data has one. */
   hint?: string
+  /** Optional tooltip text shown via an `i` icon beside the label. */
+  info?: string
   tone: KpiTone
 }
 export type ModuleStatusTag = 'Module on' | 'Module off'
@@ -277,37 +279,41 @@ export function buildKpis(params: {
       key: 'projects',
       label: 'Projects',
       value: some(projects?.length),
-      hint: planning ? `${planning} in planning` : undefined,
+      info: projects ? `${planning ?? 0} in planning` : 'Organization projects',
       tone: 'brand',
     },
     {
       key: 'sites',
       label: 'Live sites',
       value: some(liveSites),
-      hint: projects ? `of ${projects.length} project(s)` : undefined,
+      info: projects ? `of ${projects.length} project(s)` : 'Active projects on site',
       tone: 'brand',
     },
     {
       key: 'users',
       label: 'Active users',
       value: some(activeUsers),
-      hint: invited ? `${invited} invited, not yet joined` : undefined,
+      info: users
+        ? invited
+          ? `${invited} invited, not yet joined`
+          : 'Active workspace members'
+        : 'Workspace users',
       tone: 'slate',
     },
     {
       key: 'roles',
       label: 'Roles',
       value: some(roles?.length),
-      hint: assigned ? `${assigned} people assigned` : undefined,
+      info: roles ? `${assigned ?? 0} people assigned` : 'Configured access roles',
       tone: 'slate',
     },
     {
       key: 'alerts',
       label: 'Unread alerts',
       value: some(unreadCount),
-      hint:
+      info:
         unreadCount === undefined
-          ? undefined
+          ? 'Workspace notifications'
           : unreadCount > 0
             ? 'Waiting for you'
             : 'All caught up',
