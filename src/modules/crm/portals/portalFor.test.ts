@@ -65,16 +65,16 @@ describe('CRM portalFor', () => {
     const viewer = userWith('Viewer')
     expect(restrictedCrmPortalRedirect(viewer, '/crm/dashboard')).toBeNull()
     expect(restrictedCrmPortalRedirect(viewer, '/crm/reports')).toBeNull()
-    expect(restrictedCrmPortalRedirect(viewer, '/crm/sales/opportunities')).toBe('/crm/dashboard')
+    expect(restrictedCrmPortalRedirect(viewer, '/crm/marketing')).toBeNull()
 
     const pm = userWith('Project manager')
     expect(restrictedCrmPortalRedirect(pm, '/crm/marketing')).toBeNull()
   })
 
-  it('uses permission-driven sidebar sections for internal CRM roles and locks Viewer & Channel Partner', () => {
+  it('uses permission-driven sidebar sections for internal CRM roles and locks Channel Partner', () => {
     expect(CRM_PORTAL_SECTIONS.sales).toBeNull()
     expect(CRM_PORTAL_SECTIONS.accounts).toBeNull()
-    expect(CRM_PORTAL_SECTIONS.viewer).toEqual(['dashboard', 'reports'])
+    expect(CRM_PORTAL_SECTIONS.viewer).toBeNull()
     expect(CRM_PORTAL_SECTIONS.partner).toEqual([])
     expect(CRM_PORTAL_SECTIONS.admin).toBeNull()
   })

@@ -41,7 +41,6 @@ export const crmLandingFor = (user: SessionUser | null): string =>
   CRM_PORTAL_LANDING[crmPortalFor(user)]
 
 const CRM_PORTAL_PREFIXES: Partial<Record<CrmPortal, readonly string[]>> = {
-  viewer: ['/crm/dashboard', '/crm/reports'],
   partner: ['/crm/partner'],
 }
 
@@ -67,6 +66,6 @@ export const CRM_PORTAL_SECTIONS: Record<CrmPortal, readonly string[] | null> = 
   pm: null,
   sales: null,
   accounts: null,
-  viewer: ['dashboard', 'reports'],
+  viewer: null,
   partner: [],
 }

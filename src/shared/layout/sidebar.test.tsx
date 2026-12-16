@@ -36,6 +36,7 @@ describe('main navigation in the left sidebar', () => {
     signInWith([
       'dashboard:view',
       'marketing:view',
+      'marketing:campaign',
       'presales:view',
       'sales:view',
       'partners:view',
@@ -185,8 +186,8 @@ describe('main navigation in the left sidebar', () => {
     expect(within(accountsNav).queryByRole('link', { name: 'Sales' })).not.toBeInTheDocument()
   })
 
-  it('locks Viewer sidebar to Dashboards and Reports & Admin', () => {
-    signInWith(['dashboard:view', 'marketing:view', 'sales:view', 'reports:view'], 'Viewer')
+  it('shows exact 1-to-1 CRM sections matching granted permissions for Viewer', () => {
+    signInWith(['dashboard:view', 'reports:view'], 'Viewer')
     renderApp('/crm/dashboard')
     expect(screen.queryByRole('link', { name: 'Control center' })).not.toBeInTheDocument()
     const viewerNav = nav()
