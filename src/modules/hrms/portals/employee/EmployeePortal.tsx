@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Award,
   CalendarDays,
+  Camera,
   ClipboardCheck,
   Clock,
   FileText,
@@ -29,6 +30,8 @@ import {
 import { useAsync } from '@shared/api/useAsync'
 import { loadAllProjects } from '@shared/projects/projectsApi'
 import { fmtDay, fmtDayYear } from '@shared/utils/format'
+import QrScannerModal from './QrScannerModal'
+import { extractQrToken } from './qrToken'
 import {
   createMyTimesheet,
   loadMyAppraisals,
@@ -329,14 +332,16 @@ function EmployeeAttendance() {
   const toast = useToast()
   const [revision, setRevision] = useState(0)
   const [qrToken, setQrToken] = useState('')
+  const [scanning, setScanning] = useState(false)
   const [busy, setBusy] = useState(false)
   const result = useAsync(`hrms:me:attendance:${revision}`, loadMyAttendance)
   if (result.error !== undefined) return <ErrorState error={result.error} />
   if (!result.data) return <p className="text-body text-foreground-muted">Loading attendance…</p>
   const { open_record: open, recent } = result.data
 
-  const submitPunch = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const punchWithToken = async (rawToken: string) => {
+    const token = extractQrToken(rawToken)
+    if (!token) return
     if (!navigator.geolocation) {
       toast('Location access is required to record attendance.')
       return
@@ -351,7 +356,7 @@ function EmployeeAttendance() {
         })
       })
       const response = await punchMyAttendance({
-        qr_token: qrToken.trim(),
+        qr_token: token,
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
         accuracy_m: position.coords.accuracy,
@@ -366,6 +371,11 @@ function EmployeeAttendance() {
     } finally {
       setBusy(false)
     }
+  }
+
+  const submitPunch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void punchWithToken(qrToken)
   }
 
   return (
@@ -413,17 +423,35 @@ function EmployeeAttendance() {
               required
             />
           </FormField>
-          <div className="self-end">
+          <div className="flex flex-wrap gap-2 self-end">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setScanning(true)}
+              className="w-full sm:w-auto"
+            >
+              <Camera size={14} className="mr-1.5" aria-hidden="true" />
+              Scan QR
+            </Button>
             <Button
               type="submit"
               variant={open ? 'outline' : 'primary'}
               disabled={busy || !qrToken.trim()}
-              className="w-full md:w-auto md:min-w-[120px]"
+              className="w-full sm:w-auto md:min-w-[120px]"
             >
               {busy ? 'Checking location…' : open ? 'Check out' : 'Check in'}
             </Button>
           </div>
         </form>
+        <QrScannerModal
+          open={scanning}
+          onClose={() => setScanning(false)}
+          onDetected={(token) => {
+            setQrToken(token)
+            void punchWithToken(token)
+          }}
+        />
 
         <div className="mt-3 flex items-center gap-2 rounded-control bg-canvas px-3 py-2 text-caption text-foreground-muted">
           <MapPin size={14} aria-hidden="true" className="shrink-0 text-brand" />
@@ -1021,7 +1049,10 @@ function EmployeeTimesheets() {
       <Card padded={false}>
         <ul className="divide-y divide-line">
           {ts.data.items.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <li
+              key={item.id}
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+            >
               <div>
                 <p className="font-medium text-foreground-ink">
                   {fmtDay(item.work_date)} · {item.task_category}
