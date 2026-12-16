@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../app/App'
 import AppProviders from '../../app/AppProviders'
 import { endSession, startSession } from '../../shared/auth/session'
@@ -370,6 +370,35 @@ describe('HRMS operations UI', () => {
           open_appraisals: 0,
         },
       },
+      '/hrms/employees?status=active&limit=20&offset=0': {
+        body: {
+          items: [
+            {
+              id: 'e10',
+              employee_code: 'EMP-0010',
+              full_name: 'Sandeep Singh',
+              email: null,
+              phone: null,
+              designation: 'Site Engineer',
+              department_id: null,
+              department_name: 'Civil',
+              manager_id: null,
+              manager_name: null,
+              projects: [],
+              employment_type: 'full_time',
+              worker_kind: 'site',
+              status: 'active',
+              joined_on: '2026-01-01',
+              exited_on: null,
+              has_login: false,
+            },
+          ],
+          total: 1,
+          limit: 20,
+          offset: 0,
+          counts: {},
+        },
+      },
       '/hrms/shifts?limit=100': {
         body: { items: shifts, total: shifts.length, limit: 100, offset: 0 },
       },
@@ -407,26 +436,83 @@ describe('HRMS operations UI', () => {
           },
         }
       },
+      '/hrms/shifts/sh1': (init) => {
+        const payload = JSON.parse(String(init.body)) as Record<string, unknown>
+        return { body: { ...shifts[0], ...payload } }
+      },
       '/hrms/rosters?limit=100': () => ({
         body: { items: rosters, total: rosters.length, limit: 100, offset: 0 },
       }),
+      '/hrms/rosters': (init) => {
+        const payload = JSON.parse(String(init.body)) as Record<string, unknown>
+        return {
+          status: 201,
+          body: {
+            id: 'ro2',
+            project_id: payload.project_id,
+            shift_id: payload.shift_id,
+            employee_code: payload.employee_code,
+            employee_name: payload.employee_name,
+            employee_id: payload.employee_id ?? null,
+            user_id: null,
+            role_title: payload.role_title ?? null,
+            supervisor_name: payload.supervisor_name ?? null,
+            allocation_pct: payload.allocation_pct ?? 100,
+            start_date: payload.start_date,
+            end_date: payload.end_date,
+            notes: payload.notes ?? null,
+            status: 'scheduled',
+            created_at: '2026-12-03T00:00:00Z',
+          },
+        }
+      },
       '/hrms/rosters/ro1': (init) => {
-        const payload = JSON.parse(String(init.body)) as { status: string }
-        rosters = [{ ...rosters[0], status: payload.status }]
+        const payload = JSON.parse(String(init.body)) as Record<string, unknown>
+        rosters = [{ ...rosters[0], ...payload }] as typeof rosters
         return { body: rosters[0] }
       },
     })
 
     renderHrms('/hrms/shifts')
+    expect(await screen.findByText('Day Shift A')).toBeInTheDocument()
+    expect(screen.queryByText('Ghost-labor Verification')).toBeNull()
+    expect(screen.queryByLabelText('Filter by site')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Day Shift A' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const editShiftDialog = screen.getByRole('dialog', { name: 'Edit shift template' })
+    fireEvent.change(within(editShiftDialog).getByLabelText('Shift name'), {
+      target: { value: 'Day Shift B' },
+    })
+    fireEvent.click(within(editShiftDialog).getByRole('button', { name: 'Save shift' }))
+    await waitFor(() => expect(sent(calls, '/hrms/shifts/sh1', 'PATCH')).toHaveLength(1))
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Site rosters' }))
     expect(await screen.findByText('Arjun Mehta')).toBeInTheDocument()
     expect(screen.getByText('75% alloc')).toBeInTheDocument()
     expect(screen.getByText(/Role: Structural Lead/)).toBeInTheDocument()
     expect(screen.getByText('Ghost-labor Verification')).toBeInTheDocument()
     expect(screen.getByText(/Arjun Mehta \(EMP-101\)/)).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Arjun Mehta roster' }))
     fireEvent.click(screen.getByRole('button', { name: 'Activate' }))
     await waitFor(() => expect(sent(calls, '/hrms/rosters/ro1', 'PATCH')).toHaveLength(1))
-    expect(await screen.findByText('active')).toBeInTheDocument()
+    expect(await screen.findByText('Active')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Assign roster/ }))
+    const assignDialog = await screen.findByRole('dialog', { name: 'Assign site roster' })
+    expect(within(assignDialog).queryByPlaceholderText('e.g. EMP-101')).not.toBeInTheDocument()
+    const picker = within(assignDialog).getByRole('combobox', { name: 'Roster employee' })
+    fireEvent.focus(picker)
+    const option = await within(assignDialog).findByRole('option', { name: /Sandeep Singh/ })
+    fireEvent.mouseDown(option)
+    fireEvent.click(within(assignDialog).getByRole('button', { name: 'Create roster' }))
+    await waitFor(() => expect(sent(calls, '/hrms/rosters', 'POST')).toHaveLength(1))
+    expect(bodyOf(sent(calls, '/hrms/rosters', 'POST')[0])).toMatchObject({
+      employee_id: 'e10',
+      employee_code: 'EMP-0010',
+      employee_name: 'Sandeep Singh',
+    })
 
     fireEvent.click(screen.getByRole('button', { name: /New shift/ }))
     const dialog = screen.getByRole('dialog', { name: 'New shift template' })
@@ -522,6 +608,7 @@ describe('HRMS operations UI', () => {
     expect(await screen.findByText('Priya Nair')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(sent(calls, '/hrms/leave/requests/lr1', 'PATCH')).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull())
 
     fireEvent.click(screen.getByRole('link', { name: 'Timesheets' }))
     expect(await screen.findByText('Arjun Mehta')).toBeInTheDocument()
@@ -625,18 +712,44 @@ describe('HRMS operations UI', () => {
     })
 
     const view = renderHrms('/hrms/payroll')
-    expect(await screen.findByText('2026-12')).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Loading payroll and payslips' })).toBeInTheDocument()
+    expect(screen.queryByText('Loading payroll and performance…')).toBeNull()
+    expect(await screen.findByText('December 2026')).toBeInTheDocument()
+    expect(screen.queryByText('HRMS · Payroll & performance')).toBeNull()
+    const tablist = screen.getByRole('tablist', { name: 'Payroll and performance sections' })
+    expect(tablist.className).toContain('border-b')
+    const runsTab = within(tablist).getByRole('tab', { name: 'Pay runs & payslips' })
+    const appraisalsTab = within(tablist).getByRole('tab', { name: 'Appraisals' })
+    expect(runsTab).toHaveAttribute('aria-selected', 'true')
+    expect(appraisalsTab).toHaveTextContent('Appraisals')
+    expect(within(tablist).getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Pay runs & payslips',
+      'Appraisals',
+    ])
+
+    expect(screen.getByText('Draft')).toBeInTheDocument()
+    expect(screen.getByLabelText('Filter pay runs by year')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /^Gross pay/ })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /^Net pay/ })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for December 2026' }))
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit salary structure' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'View payslips' }))
-    const payslipDialog = await screen.findByRole('dialog', { name: 'Payslips · 2026-12' })
-    expect(within(payslipDialog).getByText('Vikram Singh (EMP-301)')).toBeInTheDocument()
-    expect(within(payslipDialog).getByText(/Net ₹33,050/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Payslips · December 2026' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Payroll / view' })).toHaveAttribute(
+      'href',
+      '/hrms/payroll',
+    )
+    expect(within(screen.getByRole('table')).getByText('Vikram Singh (EMP-301)')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('₹33,050')).toBeInTheDocument()
     view.unmount()
 
     // Viewer sees only Appraisals tab, without pay run or salary tabs
     signIn(['hrms:view'])
     renderHrms('/hrms/payroll')
     expect(await screen.findByText('Vikram Singh')).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: /Pay runs/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Pay runs & payslips/ })).not.toBeInTheDocument()
   })
 
   it('sets a salary structure for the employee selected from the directory', async () => {
@@ -729,6 +842,109 @@ describe('HRMS operations UI', () => {
       employee_code: 'EMP-0002',
       employee_name: 'Ravi Kumar',
       basic_pay: '42000.00',
+    })
+  })
+
+  it('edits an existing salary structure from Pay runs & payslips Actions menu', async () => {
+    signIn(['hrms:view', 'hrms:payroll'])
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/employees?limit=100&offset=0': {
+        body: {
+          items: [
+            {
+              id: 'e4',
+              employee_code: 'EMP-0004',
+              full_name: 'Mahesh P',
+              status: 'active',
+              worker_kind: 'office',
+              employment_type: 'full_time',
+              joined_on: '2026-10-01',
+              projects: [],
+            },
+          ],
+          total: 1,
+          limit: 100,
+          offset: 0,
+          counts: {},
+        },
+      },
+      '/hrms/payroll/structures?limit=100': {
+        body: {
+          items: [
+            {
+              id: 'sal-4',
+              employee_code: 'EMP-0004',
+              employee_name: 'Mahesh P',
+              basic_pay: '30000.00',
+              allowances: '5000.00',
+              deductions: '1000.00',
+              overtime_hourly_rate: '200.00',
+              effective_from: '2026-11-01',
+              status: 'active',
+              created_at: '2026-11-01T00:00:00Z',
+            },
+          ],
+          total: 1,
+          limit: 100,
+          offset: 0,
+        },
+      },
+      '/hrms/payroll/structures': {
+        body: {
+          id: 'sal-4',
+          employee_code: 'EMP-0004',
+          employee_name: 'Mahesh P',
+          basic_pay: '36000.00',
+          allowances: '5000.00',
+          deductions: '1000.00',
+          overtime_hourly_rate: '200.00',
+          effective_from: '2026-11-01',
+          status: 'active',
+          created_at: '2026-11-01T00:00:00Z',
+        },
+      },
+      '/hrms/payroll/runs?limit=100': {
+        body: {
+          items: [
+            {
+              id: 'pr-nov',
+              pay_month: '2026-11-01',
+              status: 'paid',
+              employee_count: 1,
+              total_gross: '35000.00',
+              total_deductions: '1000.00',
+              total_net: '34000.00',
+              approved_at: '2026-11-28T00:00:00Z',
+              paid_at: '2026-11-30T00:00:00Z',
+              created_at: '2026-11-28T00:00:00Z',
+            },
+          ],
+          total: 1,
+          limit: 100,
+          offset: 0,
+        },
+      },
+      '/hrms/performance/appraisals?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+    })
+
+    renderHrms('/hrms/payroll')
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for November 2026' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit salary structure' }))
+    const editDialog = await screen.findByRole('dialog', { name: 'Set employee salary structure' })
+    expect(within(editDialog).getByLabelText('Basic pay')).toHaveValue('30000.00')
+    fireEvent.change(within(editDialog).getByLabelText('Basic pay'), {
+      target: { value: '36000.00' },
+    })
+    fireEvent.click(within(editDialog).getByRole('button', { name: 'Save salary' }))
+
+    await waitFor(() => expect(sent(calls, '/hrms/payroll/structures', 'POST')).toHaveLength(1))
+    expect(bodyOf(sent(calls, '/hrms/payroll/structures', 'POST')[0])).toMatchObject({
+      employee_code: 'EMP-0004',
+      employee_name: 'Mahesh P',
+      basic_pay: '36000.00',
     })
   })
 
@@ -832,5 +1048,199 @@ describe('HRMS operations UI', () => {
     expect(
       within(screen.getByLabelText('Project workforce')).getByText('Cedar · Hyderabad'),
     ).toBeInTheDocument()
+  })
+
+  it('shows complete payslip breakdown and downloads PDF / ZIP for Payroll & Admin', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:payslip')
+    URL.revokeObjectURL = vi.fn()
+    signIn(['hrms:view', 'hrms:payroll'])
+    const { calls } = mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/employees?limit=100&offset=0': {
+        body: { items: [], total: 0, limit: 100, offset: 0, counts: {} },
+      },
+      '/hrms/payroll/structures?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+      '/hrms/payroll/runs?limit=100': {
+        body: {
+          items: [
+            {
+              id: 'pr1',
+              pay_month: '2026-12-01',
+              status: 'paid',
+              employee_count: 1,
+              total_gross: '35800.00',
+              total_deductions: '2750.00',
+              total_net: '33050.00',
+              approved_at: '2026-12-28T00:00:00Z',
+              paid_at: '2026-12-30T00:00:00Z',
+              created_at: '2026-12-03T00:00:00Z',
+            },
+          ],
+          total: 1,
+          limit: 100,
+          offset: 0,
+        },
+      },
+      '/hrms/payroll/runs/pr1/payslips?limit=100': {
+        body: {
+          items: [
+            {
+              id: 'ps1',
+              pay_run_id: 'pr1',
+              employee_code: 'EMP-301',
+              employee_name: 'Vikram Singh',
+              pay_month: '2026-12-01',
+              pay_run_status: 'paid',
+              paid_at: '2026-12-30T00:00:00Z',
+              designation: 'Senior Site Engineer',
+              department_name: 'Engineering',
+              employment_type: 'full_time',
+              joined_on: '2025-02-01',
+              statutory_uan: '100987654321',
+              bank_name: 'HDFC Bank',
+              bank_ifsc: 'HDFC0000123',
+              bank_account_last4: '4321',
+              pan_last4: '987K',
+              basic_pay: '30000.00',
+              allowances: '5000.00',
+              overtime_hours: '4.00',
+              overtime_pay: '800.00',
+              gross_pay: '35800.00',
+              unpaid_leave_days: '1.5',
+              lop_deduction: '1750.00',
+              other_deductions: '1000.00',
+              total_deductions: '2750.00',
+              net_pay: '33050.00',
+            },
+          ],
+          total: 1,
+          limit: 100,
+          offset: 0,
+        },
+      },
+      '/hrms/payroll/runs/pr1/payslips/ps1/pdf': { body: new Blob(['%PDF-1.5']) },
+      '/hrms/payroll/runs/pr1/payslips/zip': { body: new Blob(['PK']) },
+      '/hrms/performance/appraisals?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+    })
+
+    renderHrms('/hrms/payroll')
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for December 2026' }))
+    fireEvent.click(screen.getByRole('button', { name: 'View payslips' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Payslips · December 2026' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Senior Site Engineer · Engineering')).toBeInTheDocument()
+    expect(screen.getByLabelText('Pay month')).toHaveValue('pr1')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Vikram Singh' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
+    await waitFor(() =>
+      expect(sent(calls, '/hrms/payroll/runs/pr1/payslips/ps1/pdf', 'GET')).toHaveLength(1),
+    )
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download all (ZIP)' }))
+    await waitFor(() =>
+      expect(sent(calls, '/hrms/payroll/runs/pr1/payslips/zip', 'GET')).toHaveLength(1),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Vikram Singh' }))
+    fireEvent.click(screen.getByRole('button', { name: 'View breakdown' }))
+    const breakdown = await screen.findByRole('dialog', { name: 'Payslip · December 2026' })
+    expect(within(breakdown).getByText('HDFC Bank (••••4321)')).toBeInTheDocument()
+    expect(within(breakdown).getByText('100987654321')).toBeInTheDocument()
+    expect(within(breakdown).getByText('₹2,750')).toBeInTheDocument()
+    fireEvent.click(within(breakdown).getAllByRole('button', { name: 'Close' })[0])
+
+    fireEvent.click(screen.getByRole('link', { name: 'Payroll / view' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Payroll & performance' }),
+    ).toBeInTheDocument()
+  })
+
+  it('lets employees and site managers inspect complete payslips and download PDFs', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:my-payslip')
+    URL.revokeObjectURL = vi.fn()
+    const slip = {
+      id: 'ps1',
+      pay_run_id: 'pr1',
+      employee_code: 'EMP-0001',
+      employee_name: 'Mahesh P',
+      pay_month: '2026-11-01',
+      pay_run_status: 'paid',
+      paid_at: '2026-11-30T00:00:00Z',
+      designation: 'Project Engineer',
+      department_name: 'Civil',
+      bank_name: 'ICICI Bank',
+      bank_account_last4: '1234',
+      basic_pay: '30000.00',
+      allowances: '5000.00',
+      overtime_hours: '0.00',
+      overtime_pay: '0.00',
+      gross_pay: '35000.00',
+      unpaid_leave_days: '0.0',
+      lop_deduction: '0.00',
+      other_deductions: '1000.00',
+      total_deductions: '1000.00',
+      net_pay: '34000.00',
+    }
+    const handlers = {
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/me/payslips': { body: { items: [slip], total: 1, limit: 100, offset: 0 } },
+      '/hrms/me/payslips/ps1': { body: slip },
+      '/hrms/me/payslips/ps1/pdf': { body: new Blob(['%PDF-1.5']) },
+    }
+
+    startSession(
+      {
+        id: 'u-emp',
+        name: 'Mahesh P',
+        email: 'mahesh@acme.test',
+        organization: 'Acme Builders',
+        roleLabel: 'Member',
+        projects: 'All projects',
+        permissions: [],
+        modules: ['hrms'],
+        modulePermissions: { crm: [], hrms: ['hrms:attendance_view_own'] },
+      },
+      'tok',
+      600,
+    )
+    const { calls } = mockApi(handlers)
+    const empView = renderHrms('/hrms/me/payslips')
+    expect(await screen.findByText('November 2026')).toBeInTheDocument()
+    expect(screen.getByText('₹1,000')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => expect(sent(calls, '/hrms/me/payslips/ps1/pdf', 'GET')).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: 'View breakdown' }))
+    expect(await screen.findByRole('dialog', { name: 'Payslip · November 2026' })).toBeInTheDocument()
+    empView.unmount()
+
+    startSession(
+      {
+        id: 'u-site',
+        name: 'Site Manager',
+        email: 'manager@acme.test',
+        organization: 'Acme Builders',
+        roleLabel: 'Member',
+        projects: 'All projects',
+        permissions: [],
+        modules: ['hrms'],
+        modulePermissions: { crm: [], hrms: ['hrms:attendance_record', 'hrms:leave_own'] },
+      },
+      'tok',
+      600,
+    )
+    mockApi(handlers)
+    renderHrms('/hrms/site/payslips')
+    expect(screen.getByRole('link', { name: 'My payslips' })).toHaveAttribute(
+      'href',
+      '/hrms/site/payslips',
+    )
+    expect(await screen.findByText('November 2026')).toBeInTheDocument()
   })
 })

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Building2, Pencil, Plus } from 'lucide-react'
+import { Building2, Pencil, Plus, Trash2 } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -10,6 +10,8 @@ import {
   EmptyState,
   FormField,
   Input,
+  MenuItem,
+  Modal,
   PageHeader,
   Textarea,
   useToast,
@@ -20,11 +22,13 @@ import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import {
   createDepartment,
+  deleteDepartment,
   loadDepartments,
   updateDepartment,
   type Department,
   type DepartmentInput,
 } from './api'
+import RowActionMenu from './RowActionMenu'
 import { Gate, IdSelect, Problem } from './ui'
 import { blank, useEmployeeOptions, useRevision } from './helpers'
 
@@ -38,14 +42,34 @@ export default function DepartmentsPage() {
 
 function Departments() {
   const canManage = useCan('hrms:manage')
+  const toast = useToast()
   const [revision, bump] = useRevision()
   const [showClosed, setShowClosed] = useState(false)
   const [editing, setEditing] = useState<Department | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<Department | null>(null)
+  const [deletingBusy, setDeletingBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<string>()
   const list = useAsync(`hrms:departments:${showClosed}:${revision}`, () =>
     loadDepartments(showClosed),
   )
   const rows = list.data ?? []
   const people = rows.reduce((sum, d) => sum + d.headcount, 0)
+
+  const confirmDelete = async () => {
+    if (!deleting || deleting.headcount > 0) return
+    setDeletingBusy(true)
+    setDeleteError(undefined)
+    try {
+      await deleteDepartment(deleting.id)
+      toast('Department deleted')
+      setDeleting(null)
+      bump()
+    } catch (e) {
+      setDeleteError(errorMessage(e))
+    } finally {
+      setDeletingBusy(false)
+    }
+  }
 
   const columns: Column<Department>[] = [
     {
@@ -76,17 +100,43 @@ function Departments() {
         </Badge>
       ),
     },
-    {
-      id: 'edit',
-      header: '',
-      width: 70,
-      render: (d) =>
-        canManage ? (
-          <Button size="sm" aria-label={`Edit ${d.name}`} onClick={() => setEditing(d)}>
-            <Pencil size={14} />
-          </Button>
-        ) : null,
-    },
+    ...(canManage
+      ? [
+          {
+            id: 'actions',
+            header: 'Actions',
+            width: 60,
+            render: (d: Department) => (
+              <RowActionMenu ariaLabel={`Actions for ${d.name}`}>
+                {(close) => (
+                  <>
+                    <MenuItem
+                      onClick={() => {
+                        close()
+                        setEditing(d)
+                      }}
+                    >
+                      <Pencil size={14} aria-hidden="true" />
+                      Edit
+                    </MenuItem>
+                    <MenuItem
+                      danger
+                      onClick={() => {
+                        close()
+                        setDeleteError(undefined)
+                        setDeleting(d)
+                      }}
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                      Delete
+                    </MenuItem>
+                  </>
+                )}
+              </RowActionMenu>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -98,7 +148,7 @@ function Departments() {
         subtitle="Structure, reporting lines and who heads each department."
         kpis={[
           { label: 'Departments', value: String(rows.filter((d) => d.is_active).length) },
-          { label: 'People', value: String(people), note: 'Not including those who left' },
+          { label: 'People', value: String(people), info: 'Not including those who left' },
         ]}
         actions={
           canManage && (
@@ -136,6 +186,44 @@ function Departments() {
           onClose={() => setEditing(null)}
           onDone={bump}
         />
+      )}
+      {deleting && (
+        <Modal
+          open
+          onClose={() => {
+            if (!deletingBusy) setDeleting(null)
+          }}
+          title={`Delete ${deleting.name}`}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button disabled={deletingBusy} onClick={() => setDeleting(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                disabled={deletingBusy || deleting.headcount > 0}
+                onClick={() => void confirmDelete()}
+              >
+                {deletingBusy ? 'Deleting…' : 'Delete department'}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-3 text-body">
+            {deleting.headcount > 0 ? (
+              <Problem>
+                Cannot delete {deleting.name} because {deleting.headcount}{' '}
+                {deleting.headcount === 1 ? 'employee is' : 'employees are'} still mapped to it.
+                Reassign or unassign them first.
+              </Problem>
+            ) : (
+              <p className="text-foreground-body">
+                Permanently delete <strong>{deleting.name}</strong>? This action cannot be undone.
+              </p>
+            )}
+            {deleteError && <Problem>{deleteError}</Problem>}
+          </div>
+        </Modal>
       )}
     </div>
   )

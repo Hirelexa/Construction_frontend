@@ -147,7 +147,7 @@ function Dashboard() {
         hideTitle
         subtitle="Headcount, today's attendance, hiring and devices at a glance."
         kpis={[
-          { label: 'Headcount', value: String(d.headcount), note: `${d.on_notice} on notice` },
+          { label: 'Headcount', value: String(d.headcount), info: `${d.on_notice} on notice` },
           {
             label: 'Present today',
             value: String(d.attendance.present + d.attendance.working),

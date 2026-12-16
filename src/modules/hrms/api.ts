@@ -21,6 +21,7 @@ function query(params: Params): string {
 const get = <T>(path: string, params: Params = {}) => authedFetch<T>(`/hrms${path}${query(params)}`)
 const send = <T>(method: 'POST' | 'PATCH', path: string, body?: unknown) =>
   authedFetch<T>(`/hrms${path}`, { method, body: body ?? {} })
+const del = <T = void>(path: string) => authedFetch<T>(`/hrms${path}`, { method: 'DELETE' })
 
 // --- shared vocabulary -------------------------------------------------------------------------
 
@@ -112,6 +113,7 @@ export const createDepartment = (body: DepartmentInput) =>
   send<Department>('POST', '/departments', body)
 export const updateDepartment = (id: string, body: DepartmentInput) =>
   send<Department>('PATCH', `/departments/${id}`, body)
+export const deleteDepartment = (id: string) => del(`/departments/${id}`)
 
 // --- employees ---------------------------------------------------------------------------------
 

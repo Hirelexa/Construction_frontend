@@ -20,6 +20,7 @@ import ProductivityPage from '../../ProductivityPage'
 import SiteAttendancePage from '../../SiteAttendancePage'
 import WorkforcePage from '../../WorkforcePage'
 import LeavePage from '../../LeavePage'
+import { EmployeePayslips } from '../employee/EmployeePortal'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 
 export default function SitePortal({ projects }: { projects: readonly ProjectDetail[] }) {
@@ -31,6 +32,7 @@ export default function SitePortal({ projects }: { projects: readonly ProjectDet
         <Route path="home" element={<SiteHome />} />
         <Route path="leave" element={<LeavePage siteMode />} />
         <Route path="timesheets" element={<SiteTimesheetsPage />} />
+        <Route path="payslips" element={<EmployeePayslips />} />
         <Route path="attendance" element={<DailyAttendancePage />} />
         <Route path="bulk-attendance" element={<BulkAttendancePage />} />
         <Route path="progress" element={<DailyProgressPage />} />

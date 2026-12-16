@@ -191,6 +191,25 @@ describe('OverviewPage', () => {
       'href',
       '/notifications',
     )
+    expect(screen.getByRole('img', { name: 'Projects: 1 in planning' })).toHaveAttribute(
+      'title',
+      '1 in planning',
+    )
+    expect(screen.getByRole('img', { name: 'Live sites: of 2 project(s)' })).toHaveAttribute(
+      'title',
+      'of 2 project(s)',
+    )
+    expect(
+      screen.getByRole('img', { name: 'Active users: 1 invited, not yet joined' }),
+    ).toHaveAttribute('title', '1 invited, not yet joined')
+    expect(screen.getByRole('img', { name: 'Roles: 2 people assigned' })).toHaveAttribute(
+      'title',
+      '2 people assigned',
+    )
+    expect(screen.getByRole('img', { name: 'Unread alerts: Waiting for you' })).toHaveAttribute(
+      'title',
+      'Waiting for you',
+    )
 
     const crmCard = screen.getByRole('link', { name: 'CRM' })
     fireEvent.click(within(crmCard).getByRole('button', { name: 'Configure' }))

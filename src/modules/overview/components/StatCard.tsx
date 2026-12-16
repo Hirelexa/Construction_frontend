@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Activity, Bell, Building2, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
+import { Activity, Bell, Building2, Info, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
 import { Card, Text } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import type { Kpi } from '../data'
@@ -58,6 +58,25 @@ export default function StatCard({
         <Text variant="caption" tone="muted" className="truncate font-medium">
           {kpi.label}
         </Text>
+        {kpi.info && !waiting && (
+          <span className="group relative ml-auto inline-flex items-center">
+            <span
+              role="img"
+              tabIndex={0}
+              aria-label={`${kpi.label}: ${kpi.info}`}
+              title={kpi.info}
+              className="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full text-foreground-muted hover:text-foreground-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            >
+              <Info size={14} aria-hidden="true" />
+            </span>
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute top-full right-0 z-20 mt-1.5 hidden w-max max-w-[200px] rounded-control border border-line bg-surface px-2.5 py-1.5 text-caption font-normal text-foreground-body shadow-popover group-hover:block group-focus-within:block"
+            >
+              {kpi.info}
+            </span>
+          </span>
+        )}
       </div>
       {waiting ? (
         <Skeleton className="mt-1 h-[28px] w-[56px]" />

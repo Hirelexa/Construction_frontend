@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { LucideIcon } from 'lucide-react'
+import { Info, type LucideIcon } from 'lucide-react'
 
 export type HeaderKpi = {
   label: string
@@ -7,6 +7,8 @@ export type HeaderKpi = {
   /** smaller text after the value, e.g. "/ 240" */
   suffix?: string
   note?: string
+  /** optional info tooltip text shown via an `i` icon beside the label */
+  info?: string
   /** small icon shown before the label */
   icon?: LucideIcon
   /** 0-100: draws a progress bar under the figure */
@@ -65,9 +67,10 @@ export default function PageHeader({
           className="grid w-fit max-w-full shrink-0 grid-cols-1 gap-x-10 gap-y-3 rounded-card border border-line bg-surface px-5 py-[10px] shadow-[0_1px_2px_rgb(30_60_140/0.05),0_12px_30px_-16px_rgb(30_60_140/0.22)] sm:[grid-template-columns:repeat(var(--kpi-cols),minmax(120px,max-content))]"
           style={{ ['--kpi-cols' as string]: kpis.length }}
         >
-          {kpis.map((k) => {
+          {kpis.map((k, idx) => {
             const tone = k.tone ?? 'var(--color-brand)'
             const Icon = k.icon
+            const tooltipAlign = idx === kpis.length - 1 ? 'right-0' : 'left-0'
             return (
               <div key={k.label} className="flex min-w-0 flex-col">
                 <dt className="flex items-center gap-2 text-body text-foreground-body">
@@ -80,6 +83,25 @@ export default function PageHeader({
                     />
                   )}
                   {k.label}
+                  {k.info && (
+                    <span className="group relative inline-flex items-center">
+                      <span
+                        role="img"
+                        tabIndex={0}
+                        aria-label={`${k.label}: ${k.info}`}
+                        title={k.info}
+                        className="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full text-foreground-muted hover:text-foreground-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                      >
+                        <Info size={14} aria-hidden="true" />
+                      </span>
+                      <span
+                        role="tooltip"
+                        className={`pointer-events-none absolute top-full ${tooltipAlign} z-20 mt-1.5 hidden w-max max-w-[220px] rounded-control border border-line bg-surface px-2.5 py-1.5 text-caption font-normal text-foreground-body shadow-popover group-hover:block group-focus-within:block`}
+                      >
+                        {k.info}
+                      </span>
+                    </span>
+                  )}
                 </dt>
                 <dd
                   className="mt-[2px] flex items-baseline text-[20px] leading-[24px] font-bold tracking-[-0.02em] tabular-nums"

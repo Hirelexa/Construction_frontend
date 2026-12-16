@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CalendarClock, Plus, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { CalendarClock, Pencil, Plus, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import {
@@ -7,9 +7,11 @@ import {
   Button,
   Card,
   Checkbox,
+  DataTable,
   EmptyState,
   FormField,
   Input,
+  MenuItem,
   Modal,
   PageHeader,
   Tabs,
@@ -17,10 +19,12 @@ import {
   Textarea,
   useToast,
   type BadgeTone,
+  type Column,
 } from '@shared/components'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { fmtDayYear } from '@shared/utils/format'
 import {
+  capitalizeStatus,
   createRoster,
   createShift,
   listGhostSignals,
@@ -34,6 +38,10 @@ import {
   type Shift,
 } from './hrmsApi'
 import OptionField from './OptionField'
+import RowActionMenu from './RowActionMenu'
+import SearchSelect, { type SearchOption } from './SearchSelect'
+import { TableShimmer } from './TableShimmer'
+import { loadEmployees, type EmployeeRow } from './api'
 
 type ShiftsTab = 'rosters' | 'shifts'
 
@@ -59,7 +67,7 @@ export default function ShiftsPage({
   const canManage = useCan('hrms:shifts')
   const toast = useToast()
 
-  const [tab, setTab] = useState<ShiftsTab>('rosters')
+  const [tab, setTab] = useState<ShiftsTab>('shifts')
   const [shifts, setShifts] = useState<Shift[]>([])
   const [rosters, setRosters] = useState<Roster[]>([])
   const [signals, setSignals] = useState<GhostSignal[]>([])
@@ -73,6 +81,7 @@ export default function ShiftsPage({
   const [busy, setBusy] = useState(false)
 
   const [shiftModal, setShiftModal] = useState(false)
+  const [editingShift, setEditingShift] = useState<Shift | null>(null)
   const [sName, setSName] = useState('')
   const [sStart, setSStart] = useState('08:00')
   const [sEnd, setSEnd] = useState('17:00')
@@ -81,16 +90,50 @@ export default function ShiftsPage({
   const [sNight, setSNight] = useState(false)
 
   const [rosterModal, setRosterModal] = useState(false)
+  const [editingRoster, setEditingRoster] = useState<Roster | null>(null)
   const [rProject, setRProject] = useState('')
   const [rShift, setRShift] = useState('')
-  const [rCode, setRCode] = useState('')
-  const [rEmpName, setREmpName] = useState('')
+  const [rEmployee, setREmployee] = useState<EmployeeRow | null>(null)
+  const [empQuery, setEmpQuery] = useState('')
+  const [empMatches, setEmpMatches] = useState<EmployeeRow[]>([])
   const [rRole, setRRole] = useState('')
   const [rSupervisor, setRSupervisor] = useState('')
   const [rAlloc, setRAlloc] = useState('100')
   const [rFrom, setRFrom] = useState(todayIso)
   const [rTo, setRTo] = useState(todayIso)
   const [rNotes, setRNotes] = useState('')
+
+  useEffect(() => {
+    if (!rosterModal || editingRoster || !canManage) return
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      loadEmployees(
+        { q: empQuery.trim(), status: 'active', department_id: '', worker_kind: '' },
+        20,
+        0,
+      )
+        .then((page) => {
+          if (!cancelled) setEmpMatches(page.items)
+        })
+        .catch(() => {
+          if (!cancelled) setEmpMatches([])
+        })
+    }, 250)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [rosterModal, editingRoster, canManage, empQuery])
+
+  const employeeOptions: SearchOption[] = [
+    ...(rEmployee && !empMatches.some((e) => e.id === rEmployee.id) ? [rEmployee] : []),
+    ...empMatches,
+  ].map((e) => ({
+    value: e.id,
+    label: e.full_name,
+    badge: e.employee_code,
+    hint: [e.designation, e.department_name].filter(Boolean).join(' · ') || undefined,
+  }))
 
   useEffect(() => {
     if (!canView) return
@@ -142,25 +185,78 @@ export default function ShiftsPage({
   const activeShifts = shifts.filter((s) => s.status === 'active')
   const openRosters = rosters.filter((r) => r.status === 'scheduled' || r.status === 'active')
 
+  const openNewShiftModal = () => {
+    setEditingShift(null)
+    setSName('')
+    setSStart('08:00')
+    setSEnd('17:00')
+    setSBreak('60')
+    setSOtThreshold('8.00')
+    setSNight(false)
+    setShiftModal(true)
+  }
+
+  const openEditShiftModal = (s: Shift) => {
+    setEditingShift(s)
+    setSName(s.name)
+    setSStart(s.start_time)
+    setSEnd(s.end_time)
+    setSBreak(String(s.break_minutes))
+    setSOtThreshold(String(s.overtime_threshold_hours))
+    setSNight(s.is_night_shift)
+    setShiftModal(true)
+  }
+
   const openRosterModal = () => {
+    setEditingRoster(null)
     setRProject(projectId || projects[0]?.id || '')
     setRShift(activeShifts[0]?.id ?? '')
+    setREmployee(null)
+    setEmpQuery('')
+    setRRole('')
+    setRSupervisor('')
+    setRAlloc('100')
+    setRFrom(todayIso())
+    setRTo(todayIso())
+    setRNotes('')
+    setRosterModal(true)
+  }
+
+  const openEditRosterModal = (r: Roster) => {
+    setEditingRoster(r)
+    setRProject(r.project_id)
+    setRShift(r.shift_id)
+    setREmployee(null)
+    setEmpQuery('')
+    setRRole(r.role_title ?? '')
+    setRSupervisor(r.supervisor_name ?? '')
+    setRAlloc(String(r.allocation_pct ?? 100))
+    setRFrom(r.start_date)
+    setRTo(r.end_date)
+    setRNotes(r.notes ?? '')
     setRosterModal(true)
   }
 
   const submitShift = async () => {
     setBusy(true)
+    const payload = {
+      name: sName.trim(),
+      start_time: sStart,
+      end_time: sEnd,
+      break_minutes: Number(sBreak || '0'),
+      overtime_threshold_hours: sOtThreshold || '8.00',
+      is_night_shift: sNight,
+    }
     try {
-      await createShift({
-        name: sName,
-        start_time: sStart,
-        end_time: sEnd,
-        break_minutes: Number(sBreak || '0'),
-        overtime_threshold_hours: sOtThreshold || '8.00',
-        is_night_shift: sNight,
-      })
-      toast('Shift template created')
+      if (editingShift) {
+        await updateShift(editingShift.id, payload)
+        toast('Shift template updated')
+      } else {
+        await createShift(payload)
+        toast('Shift template created')
+      }
       setShiftModal(false)
+      setEditingShift(null)
       setSName('')
       setSNight(false)
       reload()
@@ -174,22 +270,39 @@ export default function ShiftsPage({
   const submitRoster = async () => {
     setBusy(true)
     try {
-      await createRoster({
-        project_id: rProject,
-        shift_id: rShift,
-        employee_code: rCode,
-        employee_name: rEmpName,
-        role_title: rRole || null,
-        supervisor_name: rSupervisor || null,
-        allocation_pct: Number(rAlloc || '100'),
-        start_date: rFrom,
-        end_date: rTo,
-        notes: rNotes || null,
-      })
-      toast('Roster assignment created')
+      if (editingRoster) {
+        await updateRoster(editingRoster.id, {
+          project_id: rProject,
+          shift_id: rShift,
+          role_title: rRole || null,
+          supervisor_name: rSupervisor || null,
+          allocation_pct: Number(rAlloc || '100'),
+          start_date: rFrom,
+          end_date: rTo,
+          notes: rNotes || null,
+        })
+        toast('Roster assignment updated')
+      } else {
+        if (!rEmployee) return
+        await createRoster({
+          project_id: rProject,
+          shift_id: rShift,
+          employee_id: rEmployee.id,
+          employee_code: rEmployee.employee_code,
+          employee_name: rEmployee.full_name,
+          role_title: rRole || null,
+          supervisor_name: rSupervisor || null,
+          allocation_pct: Number(rAlloc || '100'),
+          start_date: rFrom,
+          end_date: rTo,
+          notes: rNotes || null,
+        })
+        toast('Roster assignment created')
+      }
       setRosterModal(false)
-      setRCode('')
-      setREmpName('')
+      setEditingRoster(null)
+      setREmployee(null)
+      setEmpQuery('')
       setRRole('')
       setRSupervisor('')
       setRAlloc('100')
@@ -223,10 +336,215 @@ export default function ShiftsPage({
     }
   }
 
+  const shiftColumns: Column<Shift>[] = [
+    {
+      id: 'name',
+      header: 'Shift',
+      width: 190,
+      render: (s) => <span className="font-medium text-foreground-ink">{s.name}</span>,
+    },
+    {
+      id: 'timing',
+      header: 'Timing',
+      width: 140,
+      render: (s) => `${s.start_time} – ${s.end_time}`,
+    },
+    {
+      id: 'break',
+      header: 'Break',
+      width: 90,
+      render: (s) => `${s.break_minutes} min`,
+    },
+    {
+      id: 'ot',
+      header: 'OT threshold',
+      width: 115,
+      render: (s) => `${s.overtime_threshold_hours} hrs`,
+    },
+    {
+      id: 'type',
+      header: 'Type',
+      width: 110,
+      render: (s) => (
+        <Badge tone={s.is_night_shift ? 'info' : 'neutral'}>
+          {s.is_night_shift ? 'Night shift' : 'Day shift'}
+        </Badge>
+      ),
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      width: 100,
+      render: (s) => (
+        <Badge tone={s.status === 'active' ? 'success' : 'neutral'}>
+          {capitalizeStatus(s.status)}
+        </Badge>
+      ),
+    },
+    ...(canManage
+      ? [
+          {
+            id: 'actions',
+            header: 'Actions',
+            width: 72,
+            render: (s: Shift) => (
+              <RowActionMenu ariaLabel={`Actions for ${s.name}`}>
+                {(close) => (
+                  <>
+                    <MenuItem
+                      onClick={() => {
+                        close()
+                        openEditShiftModal(s)
+                      }}
+                    >
+                      <Pencil size={14} aria-hidden="true" />
+                      Edit
+                    </MenuItem>
+                    <MenuItem
+                      onClick={() => {
+                        close()
+                        void toggleShiftStatus(s)
+                      }}
+                    >
+                      {s.status === 'active' ? 'Deactivate' : 'Activate'}
+                    </MenuItem>
+                  </>
+                )}
+              </RowActionMenu>
+            ),
+          },
+        ]
+      : []),
+  ]
+
+  const rosterColumns: Column<Roster>[] = [
+    {
+      id: 'employee',
+      header: 'Employee',
+      width: 165,
+      render: (r) => (
+        <span>
+          <span className="block font-medium text-foreground-ink">{r.employee_name}</span>
+          <span className="block text-caption text-foreground-muted">{r.employee_code}</span>
+        </span>
+      ),
+    },
+    {
+      id: 'site_shift',
+      header: 'Site & shift',
+      width: 185,
+      render: (r) => {
+        const shift = shiftById.get(r.shift_id)
+        return (
+          <span>
+            <span className="block font-medium text-foreground-ink">
+              {projectNames.get(r.project_id) ?? 'Site'}
+            </span>
+            <span className="block text-caption text-foreground-muted">
+              {shift ? `${shift.name} (${shift.start_time}–${shift.end_time})` : 'Shift'}
+            </span>
+          </span>
+        )
+      },
+    },
+    {
+      id: 'role',
+      header: 'Role / supervisor',
+      width: 160,
+      render: (r) =>
+        r.role_title || r.supervisor_name ? (
+          <span>
+            <span className="block">{r.role_title ? `Role: ${r.role_title}` : '—'}</span>
+            {r.supervisor_name && (
+              <span className="block text-caption text-foreground-muted">
+                Sup: {r.supervisor_name}
+              </span>
+            )}
+          </span>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      id: 'alloc',
+      header: 'Allocation',
+      width: 90,
+      render: (r) => `${r.allocation_pct ?? 100}% alloc`,
+    },
+    {
+      id: 'dates',
+      header: 'Dates',
+      width: 175,
+      render: (r) => `${fmtDayYear(r.start_date)} → ${fmtDayYear(r.end_date)}`,
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      width: 96,
+      render: (r) => <Badge tone={ROSTER_TONE[r.status]}>{capitalizeStatus(r.status)}</Badge>,
+    },
+    ...(canManage
+      ? [
+          {
+            id: 'actions',
+            header: 'Actions',
+            width: 72,
+            render: (r: Roster) =>
+              r.status === 'scheduled' || r.status === 'active' ? (
+                <RowActionMenu ariaLabel={`Actions for ${r.employee_name} roster`}>
+                  {(close) => (
+                    <>
+                      <MenuItem
+                        onClick={() => {
+                          close()
+                          openEditRosterModal(r)
+                        }}
+                      >
+                        <Pencil size={14} aria-hidden="true" />
+                        Edit
+                      </MenuItem>
+                      {r.status === 'scheduled' && (
+                        <MenuItem
+                          onClick={() => {
+                            close()
+                            void setRosterStatus(r.id, 'active')
+                          }}
+                        >
+                          Activate
+                        </MenuItem>
+                      )}
+                      <MenuItem
+                        onClick={() => {
+                          close()
+                          void setRosterStatus(r.id, 'completed')
+                        }}
+                      >
+                        Complete
+                      </MenuItem>
+                      <MenuItem
+                        danger
+                        onClick={() => {
+                          close()
+                          void setRosterStatus(r.id, 'cancelled')
+                        }}
+                      >
+                        Cancel
+                      </MenuItem>
+                    </>
+                  )}
+                </RowActionMenu>
+              ) : (
+                '—'
+              ),
+          },
+        ]
+      : []),
+  ]
+
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="HRMS · Shifts & rosters"
+        eyebrow="Shifts & rosters"
         title="Shifts & rosters"
         hideTitle
         subtitle="Define site shift timings, break rules, and overlap-checked employee roster schedules."
@@ -234,7 +552,7 @@ export default function ShiftsPage({
           <>
             {canManage && (
               <>
-                <Button onClick={() => setShiftModal(true)}>
+                <Button onClick={openNewShiftModal}>
                   <Plus size={15} className="mr-1.5" />
                   New shift
                 </Button>
@@ -254,36 +572,41 @@ export default function ShiftsPage({
           {
             label: 'Shift templates',
             value: String(activeShifts.length),
-            note: 'Active definitions',
+            info: 'Active definitions',
           },
-          { label: 'Total rosters', value: String(rosters.length), note: 'Site allocations' },
+          { label: 'Total rosters', value: String(rosters.length), info: 'Site allocations' },
           {
             label: 'Active / scheduled',
             value: String(openRosters.length),
-            note: 'Current shift plans',
+            info: 'Current shift plans',
           },
         ]}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs
-          items={[
-            { id: 'rosters', label: 'Site rosters', count: rosters.length },
-            { id: 'shifts', label: 'Shift templates', count: shifts.length },
-          ]}
-          active={tab}
-          onChange={(id) => setTab(id as ShiftsTab)}
-        />
-        <div className="w-[220px]">
-          <OptionField
-            aria-label="Filter by site"
-            value={projectId}
-            placeholder="All sites"
-            onChange={(e) => onProjectChange(e.target.value)}
-            options={projects.map((p) => ({ value: p.id, label: p.name }))}
-          />
+      <Tabs
+        variant="line"
+        label="Shifts and rosters sections"
+        items={[
+          { id: 'shifts', label: 'Shift templates' },
+          { id: 'rosters', label: 'Site rosters' },
+        ]}
+        active={tab}
+        onChange={(id) => setTab(id as ShiftsTab)}
+      />
+
+      {tab === 'rosters' && (
+        <div className="flex justify-end">
+          <div className="w-[220px]">
+            <OptionField
+              aria-label="Filter by site"
+              value={projectId}
+              placeholder="All sites"
+              onChange={(e) => onProjectChange(e.target.value)}
+              options={projects.map((p) => ({ value: p.id, label: p.name }))}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {error && (
         <Card role="alert" className="border-danger/40 bg-danger-soft/40">
@@ -294,11 +617,31 @@ export default function ShiftsPage({
       )}
 
       {loading ? (
-        <Card>
-          <Text variant="body" tone="muted">
-            Loading shifts and rosters…
-          </Text>
-        </Card>
+        <TableShimmer
+          label="Loading shifts and rosters"
+          rows={4}
+          columns={
+            tab === 'shifts'
+              ? [
+                  { id: 'name', header: 'Shift', width: 190 },
+                  { id: 'timing', header: 'Timing', width: 140 },
+                  { id: 'break', header: 'Break', width: 90 },
+                  { id: 'ot', header: 'OT threshold', width: 115 },
+                  { id: 'type', header: 'Type', width: 110, variant: 'pill' },
+                  { id: 'status', header: 'Status', width: 100, variant: 'pill' },
+                  ...(canManage ? [{ id: 'actions', header: 'Actions', width: 72, variant: 'icon' as const }] : []),
+                ]
+              : [
+                  { id: 'employee', header: 'Employee', width: 165, variant: 'double' },
+                  { id: 'site_shift', header: 'Site & shift', width: 185, variant: 'double' },
+                  { id: 'role', header: 'Role / supervisor', width: 160, variant: 'double' },
+                  { id: 'alloc', header: 'Allocation', width: 90 },
+                  { id: 'dates', header: 'Dates', width: 175 },
+                  { id: 'status', header: 'Status', width: 96, variant: 'pill' },
+                  ...(canManage ? [{ id: 'actions', header: 'Actions', width: 72, variant: 'icon' as const }] : []),
+                ]
+          }
+        />
       ) : tab === 'rosters' ? (
         rosters.length === 0 ? (
           <EmptyState
@@ -308,53 +651,7 @@ export default function ShiftsPage({
           />
         ) : (
           <Card padded={false}>
-            <ul className="divide-y divide-line">
-              {rosters.map((r) => {
-                const shift = shiftById.get(r.shift_id)
-                return (
-                  <li
-                    key={r.id}
-                    className="flex flex-col justify-between gap-3 p-card sm:flex-row sm:items-center"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Text variant="cardTitle">{r.employee_name}</Text>
-                        <Badge tone="neutral">{r.employee_code}</Badge>
-                        <Badge tone="info">{r.allocation_pct ?? 100}% alloc</Badge>
-                        <Badge tone={ROSTER_TONE[r.status]}>{r.status}</Badge>
-                      </div>
-                      <Text variant="caption" tone="muted">
-                        {projectNames.get(r.project_id) ?? 'Site'} ·{' '}
-                        {shift ? `${shift.name} (${shift.start_time}–${shift.end_time})` : 'Shift'}
-                        {r.role_title ? ` · Role: ${r.role_title}` : ''}
-                        {r.supervisor_name ? ` · Sup: ${r.supervisor_name}` : ''} ·{' '}
-                        {fmtDayYear(r.start_date)} → {fmtDayYear(r.end_date)}
-                        {r.notes ? ` · ${r.notes}` : ''}
-                      </Text>
-                    </div>
-                    {canManage && (r.status === 'scheduled' || r.status === 'active') && (
-                      <div className="flex shrink-0 gap-2">
-                        {r.status === 'scheduled' && (
-                          <Button size="sm" onClick={() => void setRosterStatus(r.id, 'active')}>
-                            Activate
-                          </Button>
-                        )}
-                        <Button size="sm" onClick={() => void setRosterStatus(r.id, 'completed')}>
-                          Complete
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          onClick={() => void setRosterStatus(r.id, 'cancelled')}
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
+            <DataTable columns={rosterColumns} rows={rosters} rowKey={(r) => r.id} />
           </Card>
         )
       ) : shifts.length === 0 ? (
@@ -365,41 +662,27 @@ export default function ShiftsPage({
         />
       ) : (
         <Card padded={false}>
-          <ul className="divide-y divide-line">
-            {shifts.map((s) => (
-              <li
-                key={s.id}
-                className="flex flex-col justify-between gap-3 p-card sm:flex-row sm:items-center"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Text variant="cardTitle">{s.name}</Text>
-                    {s.is_night_shift && <Badge tone="info">Night shift</Badge>}
-                    <Badge tone={s.status === 'active' ? 'success' : 'neutral'}>{s.status}</Badge>
-                  </div>
-                  <Text variant="caption" tone="muted">
-                    {s.start_time} – {s.end_time} · Break {s.break_minutes}m · OT after{' '}
-                    {s.overtime_threshold_hours} hrs
-                  </Text>
-                </div>
-                {canManage && (
-                  <Button size="sm" onClick={() => void toggleShiftStatus(s)}>
-                    {s.status === 'active' ? 'Deactivate' : 'Activate'}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <DataTable columns={shiftColumns} rows={shifts} rowKey={(s) => s.id} />
         </Card>
       )}
 
       <Modal
         open={shiftModal}
-        onClose={() => setShiftModal(false)}
-        title="New shift template"
+        onClose={() => {
+          setShiftModal(false)
+          setEditingShift(null)
+        }}
+        title={editingShift ? 'Edit shift template' : 'New shift template'}
         footer={
           <>
-            <Button onClick={() => setShiftModal(false)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                setShiftModal(false)
+                setEditingShift(null)
+              }}
+            >
+              Cancel
+            </Button>
             <Button
               variant="primary"
               disabled={busy || !sName.trim()}
@@ -464,17 +747,27 @@ export default function ShiftsPage({
 
       <Modal
         open={rosterModal}
-        onClose={() => setRosterModal(false)}
-        title="Assign site roster"
+        onClose={() => {
+          setRosterModal(false)
+          setEditingRoster(null)
+        }}
+        title={editingRoster ? 'Edit site roster' : 'Assign site roster'}
         footer={
           <>
-            <Button onClick={() => setRosterModal(false)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                setRosterModal(false)
+                setEditingRoster(null)
+              }}
+            >
+              Cancel
+            </Button>
             <Button
               variant="primary"
-              disabled={busy || !rProject || !rShift || !rCode.trim() || !rEmpName.trim()}
+              disabled={busy || !rProject || !rShift || (!editingRoster && !rEmployee)}
               onClick={() => void submitRoster()}
             >
-              Create roster
+              {editingRoster ? 'Save changes' : 'Create roster'}
             </Button>
           </>
         }
@@ -499,24 +792,31 @@ export default function ShiftsPage({
               }))}
             />
           </FormField>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Employee code" required>
+          {editingRoster ? (
+            <FormField label="Employee">
               <Input
-                aria-label="Employee code"
-                placeholder="e.g. EMP-101"
-                value={rCode}
-                onChange={(e) => setRCode(e.target.value)}
+                aria-label="Employee"
+                value={`${editingRoster.employee_name} (${editingRoster.employee_code})`}
+                disabled
+                readOnly
               />
             </FormField>
-            <FormField label="Employee name" required>
-              <Input
-                aria-label="Employee name"
-                placeholder="Full name"
-                value={rEmpName}
-                onChange={(e) => setREmpName(e.target.value)}
+          ) : (
+            <FormField label="Employee" required>
+              <SearchSelect
+                ariaLabel="Roster employee"
+                options={employeeOptions}
+                value={rEmployee?.id ?? ''}
+                placeholder="Search by employee name or code…"
+                emptyText="No active employee matches"
+                onQueryChange={setEmpQuery}
+                onChange={(id) => {
+                  const picked = empMatches.find((e) => e.id === id) ?? null
+                  setREmployee(picked)
+                }}
               />
             </FormField>
-          </div>
+          )}
           <div className="grid grid-cols-3 gap-3">
             <FormField label="Site role">
               <Input
@@ -572,48 +872,50 @@ export default function ShiftsPage({
           </FormField>
         </div>
       </Modal>
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldAlert size={16} className="text-warning" aria-hidden="true" />
-            <Text variant="cardTitle">Ghost-labor Verification</Text>
-            <Badge tone="warning">Advisory</Badge>
-          </div>
-          <Text variant="caption" tone="muted">
-            {signals.length} signal(s) flagged
-          </Text>
-        </div>
-        <Text variant="caption" tone="muted" className="mt-1">
-          {advisoryNote}
-        </Text>
-        {signals.length === 0 ? (
-          <div className="mt-4 flex flex-col items-center justify-center rounded-control border border-dashed border-line py-5 text-center">
-            <ShieldCheck size={20} className="text-success" aria-hidden="true" />
-            <Text variant="body" className="mt-1.5 font-medium">
-              No verification anomalies detected
+      {tab === 'rosters' && !loading && (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldAlert size={16} className="text-warning" aria-hidden="true" />
+              <Text variant="cardTitle">Ghost-labor Verification</Text>
+              <Badge tone="warning">Advisory</Badge>
+            </div>
+            <Text variant="caption" tone="muted">
+              {signals.length} signal(s) flagged
             </Text>
           </div>
-        ) : (
-          <ul className="mt-3 divide-y divide-line">
-            {signals.map((s) => (
-              <li
-                key={`${s.signal_type}:${s.employee_code}`}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-              >
-                <div>
-                  <Text variant="subheading">
-                    {s.employee_name} ({s.employee_code})
-                  </Text>
-                  <Text variant="caption" tone="muted">
-                    {s.detail}
-                  </Text>
-                </div>
-                <Badge tone="warning">{s.signal_type.replace('_', ' ')}</Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+          <Text variant="caption" tone="muted" className="mt-1">
+            {advisoryNote}
+          </Text>
+          {signals.length === 0 ? (
+            <div className="mt-4 flex flex-col items-center justify-center rounded-control border border-dashed border-line py-5 text-center">
+              <ShieldCheck size={20} className="text-success" aria-hidden="true" />
+              <Text variant="body" className="mt-1.5 font-medium">
+                No verification anomalies detected
+              </Text>
+            </div>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {signals.map((s) => (
+                <li
+                  key={`${s.signal_type}:${s.employee_code}`}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                >
+                  <div>
+                    <Text variant="subheading">
+                      {s.employee_name} ({s.employee_code})
+                    </Text>
+                    <Text variant="caption" tone="muted">
+                      {s.detail}
+                    </Text>
+                  </div>
+                  <Badge tone="warning">{s.signal_type.replace('_', ' ')}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
     </div>
   )
 }

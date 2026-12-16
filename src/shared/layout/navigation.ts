@@ -351,6 +351,13 @@ export const sitePortalItems: readonly RailItem[] = [
     icon: Timer,
   },
   {
+    id: 'site-payslips',
+    label: 'My payslips',
+    to: '/hrms/site/payslips',
+    match: '/hrms/site/payslips',
+    icon: Wallet,
+  },
+  {
     id: 'site-attendance',
     label: 'Daily attendance',
     to: '/hrms/site/attendance',
