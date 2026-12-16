@@ -49,18 +49,14 @@ describe('CRM portalFor', () => {
     expect(crmLandingFor(dualUser)).toBe('/crm/dashboard')
   })
 
-  it('restricts scoped portals to their own CRM routes', () => {
+  it('locks Channel Partner strictly to partner routes while allowing permission-driven CRM routes for internal roles', () => {
     const sales = userWith('Sales executive')
     expect(restrictedCrmPortalRedirect(sales, '/crm/sales/opportunities')).toBeNull()
     expect(restrictedCrmPortalRedirect(sales, '/crm/inventory')).toBeNull()
-    expect(restrictedCrmPortalRedirect(sales, '/crm/finance/invoices')).toBe(
-      '/crm/sales/opportunities',
-    )
 
     const accounts = userWith('Accounts')
     expect(restrictedCrmPortalRedirect(accounts, '/crm/finance/invoices')).toBeNull()
     expect(restrictedCrmPortalRedirect(accounts, '/crm/bookings')).toBeNull()
-    expect(restrictedCrmPortalRedirect(accounts, '/crm/marketing')).toBe('/crm/finance/invoices')
 
     const partner = userWith('Channel Partner')
     expect(restrictedCrmPortalRedirect(partner, '/crm/partner/home')).toBeNull()
@@ -70,9 +66,9 @@ describe('CRM portalFor', () => {
     expect(restrictedCrmPortalRedirect(pm, '/crm/marketing')).toBeNull()
   })
 
-  it('defines focused sidebar sections for Sales and Accounts', () => {
-    expect(CRM_PORTAL_SECTIONS.sales).toEqual(['presales', 'sales', 'inventory', 'commhub'])
-    expect(CRM_PORTAL_SECTIONS.accounts).toEqual(['finance', 'postsales', 'milestones'])
+  it('uses permission-driven sidebar sections for internal CRM roles and hides them for Channel Partner', () => {
+    expect(CRM_PORTAL_SECTIONS.sales).toBeNull()
+    expect(CRM_PORTAL_SECTIONS.accounts).toBeNull()
     expect(CRM_PORTAL_SECTIONS.partner).toEqual([])
     expect(CRM_PORTAL_SECTIONS.admin).toBeNull()
   })

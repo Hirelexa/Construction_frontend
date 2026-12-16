@@ -161,21 +161,8 @@ describe('main navigation in the left sidebar', () => {
     },
   )
 
-  it('scopes CRM sidebar and hides Control center for Sales executive and Accounts', () => {
-    signInWith(
-      [
-        'dashboard:view',
-        'marketing:view',
-        'presales:view',
-        'sales:view',
-        'inventory:view',
-        'postsales:view',
-        'milestones:view',
-        'finance:view',
-        'commhub:view',
-      ],
-      'Sales executive',
-    )
+  it('shows permission-granted CRM sections and hides Control center for Sales executive and Accounts', () => {
+    signInWith(['presales:view', 'sales:view', 'inventory:view', 'commhub:view'], 'Sales executive')
     const salesView = renderApp('/crm/sales/opportunities')
     expect(screen.queryByRole('link', { name: 'Control center' })).not.toBeInTheDocument()
     const navigation = nav()
@@ -187,7 +174,7 @@ describe('main navigation in the left sidebar', () => {
     ).not.toBeInTheDocument()
     salesView.unmount()
 
-    signInWith(['dashboard:view', 'finance:view', 'postsales:view', 'milestones:view'], 'Accounts')
+    signInWith(['finance:view', 'postsales:view', 'milestones:view'], 'Accounts')
     renderApp('/crm/finance/invoices')
     expect(screen.queryByRole('link', { name: 'Control center' })).not.toBeInTheDocument()
     const accountsNav = nav()

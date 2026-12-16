@@ -41,8 +41,6 @@ export const crmLandingFor = (user: SessionUser | null): string =>
   CRM_PORTAL_LANDING[crmPortalFor(user)]
 
 const CRM_PORTAL_PREFIXES: Partial<Record<CrmPortal, readonly string[]>> = {
-  sales: ['/crm/sales', '/crm/presales', '/crm/inventory', '/crm/commhub'],
-  accounts: ['/crm/finance', '/crm/bookings', '/crm/owners', '/crm/milestones'],
   partner: ['/crm/partner'],
 }
 
@@ -61,13 +59,13 @@ export function restrictedCrmPortalRedirect(
 
 /**
  * The left-sidebar sections each CRM portal shows (`railItems` ids in `navigation.ts`).
- * `null` means every section the person's permissions allow.
+ * `null` means every section the person's permissions allow (controlled from Site configuration).
  */
 export const CRM_PORTAL_SECTIONS: Record<CrmPortal, readonly string[] | null> = {
   admin: null,
   pm: null,
-  sales: ['presales', 'sales', 'inventory', 'commhub'],
-  accounts: ['finance', 'postsales', 'milestones'],
+  sales: null,
+  accounts: null,
   viewer: null,
   partner: [],
 }
