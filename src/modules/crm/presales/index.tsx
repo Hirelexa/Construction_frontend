@@ -438,7 +438,7 @@ export default function PreSalesModule() {
                                       })
                                     }}
                                   >
-                                    {visit ? '+ New visit' : 'Schedule site visit'}
+                                    {visit ? '+ Site visit' : 'Schedule site visit'}
                                   </MenuItem>
                                 )}
                               </>
