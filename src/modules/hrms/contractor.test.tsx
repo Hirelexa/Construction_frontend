@@ -195,9 +195,9 @@ describe('Contractor workspace', () => {
     })
   })
 
-  it('lists contractor worker documents clearly in a table', async () => {
+  it('lists contractor worker documents clearly across all workers in a table with Add document modal', async () => {
     signInAs('Member', CONTRACTOR)
-    mockApi({
+    const { calls } = mockApi({
       '/projects?limit=100&offset=0': { body: PROJECTS },
       '/hrms/contractor/workers?limit=100': {
         body: page([
@@ -213,6 +213,19 @@ describe('Contractor workspace', () => {
             experience_years: null,
             status: 'active',
             created_at: '2026-12-01T00:00:00Z',
+          },
+          {
+            id: 'w2',
+            worker_code: 'CW-BB000002',
+            contractor_id: 'c1',
+            full_name: 'Sita',
+            mobile: null,
+            trade_id: null,
+            trade_name: 'Masonry',
+            skill_level: 'skilled',
+            experience_years: null,
+            status: 'active',
+            created_at: '2026-12-02T00:00:00Z',
           },
         ]),
       },
@@ -232,11 +245,28 @@ describe('Contractor workspace', () => {
           },
         ],
       },
+      '/hrms/workforce/workers/w2/documents': {
+        body: [
+          {
+            id: 'd2',
+            worker_id: 'w2',
+            document_type: 'Medical fitness',
+            document_number: 'MED-99',
+            issue_date: null,
+            expiry_date: null,
+            file_key: null,
+            verification_status: 'pending',
+            verified_at: null,
+            expired: false,
+          },
+        ],
+      },
     })
 
     renderAt('/hrms/contractor/documents')
     const table = await screen.findByRole('table')
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Worker',
       'Document',
       'Document number',
       'Issued on',
@@ -244,9 +274,19 @@ describe('Contractor workspace', () => {
       'Status',
       'File',
     ])
-    expect(within(table).getByText('Identity proof')).toBeInTheDocument()
+    expect(within(table).getByText('Raju')).toBeInTheDocument()
+    expect(within(table).getByText('Sita')).toBeInTheDocument()
     expect(within(table).getByText('288414382842')).toBeInTheDocument()
+    expect(within(table).getByText('MED-99')).toBeInTheDocument()
     expect(within(table).getByText('Verified')).toBeInTheDocument()
+    expect(within(table).getByText('Pending')).toBeInTheDocument()
+
+    // Inline form is moved into a modal opened by the top-right Add document button.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add document' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add worker document' })
+    expect(within(dialog).getByLabelText('Worker')).toBeInTheDocument()
+    expect(calls.some((c) => c.url.endsWith('/hrms/workforce/workers/w2/documents'))).toBe(true)
   })
 
   it('totals the chosen muster rolls, blocks a negative net, and sends the declared amount', async () => {
