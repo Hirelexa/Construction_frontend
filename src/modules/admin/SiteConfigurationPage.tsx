@@ -281,7 +281,8 @@ export default function SiteConfigurationPage() {
                         {r.system && <Lock size={12} className="text-foreground-muted" />}
                       </span>
                       <span className="block text-caption text-foreground-muted">
-                        {counts[r.id] ?? 0} members · {countGranted(r)} of {ALL_KEYS.length}
+                        {r.userCount ?? counts[r.id] ?? 0} members · {countGranted(r)} of{' '}
+                        {ALL_KEYS.length}
                       </span>
                     </span>
                   </button>

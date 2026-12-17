@@ -227,7 +227,6 @@ export default function LabourPage({
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="HRMS · Contract labour"
         title="Contract labour"
         hideTitle
         subtitle="Manage labour contractors, project rate-card deployments, and daily muster rolls."
@@ -265,13 +264,13 @@ export default function LabourPage({
           </>
         }
         kpis={[
-          { label: 'Contractors', value: String(contractors.length), note: 'Registered firms' },
+          { label: 'Contractors', value: String(contractors.length), info: 'Registered firms' },
           {
             label: 'Active deployments',
             value: String(activeDeployments.length),
-            note: 'Assigned to sites',
+            info: 'Assigned to sites',
           },
-          { label: 'Muster entries', value: String(musterRolls.length), note: 'Daily roll logs' },
+          { label: 'Muster entries', value: String(musterRolls.length), info: 'Daily roll logs' },
         ]}
       />
 

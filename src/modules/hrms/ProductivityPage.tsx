@@ -3,7 +3,7 @@ import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
-import { Card, EmptyState, FormField, Input, PageHeader, Text } from '@shared/components'
+import { Card, EmptyState, FormField, Input, PageHeader } from '@shared/components'
 import { loadLabourProductivity, loadSiteScope } from './portals/site/api'
 import { localDate } from './portals/site/today'
 
@@ -51,9 +51,26 @@ export default function ProductivityPage({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        eyebrow="HRMS · Site performance"
         title="Labour productivity"
         subtitle="Compare WBS physical output against recorded worker-days, hours, and wage cost per unit."
+        kpis={[
+          {
+            label: 'Activities tracked',
+            value: String(list.length),
+            info: 'WBS activities with logged progress or attendance',
+          },
+          {
+            label: 'Total worker-days',
+            value: String(totalWorkerDays),
+            info: 'Recorded worker attendance days in window',
+          },
+          {
+            label: 'Hours / output',
+            value: `${totalHours.toFixed(2)} hrs`,
+            suffix: `· ${totalCompleted.toFixed(3)} units`,
+            info: 'Total logged hours against completed physical output',
+          },
+        ]}
       />
 
       <Card>
@@ -80,35 +97,6 @@ export default function ProductivityPage({
           </FormField>
         </div>
       </Card>
-
-      {list.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          <Card>
-            <Text variant="caption" tone="muted">
-              Activities tracked
-            </Text>
-            <Text as="p" variant="heading">
-              {list.length}
-            </Text>
-          </Card>
-          <Card>
-            <Text variant="caption" tone="muted">
-              Total worker-days
-            </Text>
-            <Text as="p" variant="heading">
-              {totalWorkerDays}
-            </Text>
-          </Card>
-          <Card>
-            <Text variant="caption" tone="muted">
-              Total hours / output
-            </Text>
-            <Text as="p" variant="heading">
-              {totalHours.toFixed(2)} hrs · {totalCompleted.toFixed(3)} units
-            </Text>
-          </Card>
-        </div>
-      )}
 
       {rows.error !== undefined ? (
         <p

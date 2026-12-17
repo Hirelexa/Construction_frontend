@@ -304,7 +304,6 @@ export default function SiteAttendancePage({ musterOnly = false }: { musterOnly?
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="HRMS · Site attendance"
         title="Site attendance"
         hideTitle
         subtitle="Record the day for each contract worker, build the muster roll, and take it through HR verification."
@@ -348,17 +347,17 @@ export default function SiteAttendancePage({ musterOnly = false }: { musterOnly?
           {
             label: 'Recorded on the day',
             value: String(attendanceRows.length),
-            note: fmtDayYear(date),
+            info: fmtDayYear(date),
           },
           {
             label: 'Awaiting HR',
             value: String(musterRows.filter((m) => m.status === 'submitted').length),
-            note: 'Submitted rolls',
+            info: 'Submitted rolls',
           },
           {
             label: 'Locked rolls',
             value: String(musterRows.filter((m) => m.status === 'locked').length),
-            note: 'Ready to bill',
+            info: 'Ready to bill',
           },
         ]}
       />

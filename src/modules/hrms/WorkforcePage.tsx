@@ -564,7 +564,6 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="HRMS · Contract workforce"
         title="Contract workforce"
         hideTitle
         subtitle="Register contract workers, verify them, manage work orders and rates, and allocate workers to sites."
@@ -623,16 +622,16 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
           </>
         }
         kpis={[
-          { label: 'Workers', value: String(workers.data?.total ?? 0), note: 'Registered' },
+          { label: 'Workers', value: String(workers.data?.total ?? 0), info: 'Registered' },
           {
             label: 'Awaiting verification',
             value: String(workerRows.filter((w) => w.status === 'pending_verification').length),
-            note: 'HR to verify',
+            info: 'HR to verify',
           },
           {
             label: 'Active work orders',
             value: String(activeOrders.length),
-            note: 'Open for work',
+            info: 'Open for work',
           },
         ]}
       />

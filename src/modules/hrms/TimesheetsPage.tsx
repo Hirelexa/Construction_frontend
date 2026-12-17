@@ -156,7 +156,6 @@ export default function TimesheetsPage({
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="HRMS · Timesheets"
         title="Timesheets"
         hideTitle
         subtitle="Track daily site hours by task category and feed approved overtime into monthly payroll."
@@ -171,12 +170,12 @@ export default function TimesheetsPage({
           </>
         }
         kpis={[
-          { label: 'Entries logged', value: String(timesheets.length), note: 'Daily site logs' },
-          { label: 'Pending approval', value: String(pendingCount), note: 'Submitted for review' },
+          { label: 'Entries logged', value: String(timesheets.length), info: 'Daily site logs' },
+          { label: 'Pending approval', value: String(pendingCount), info: 'Submitted for review' },
           {
             label: 'Approved OT hrs',
             value: approvedOvertime.toFixed(2),
-            note: 'Eligible for payroll run',
+            info: 'Eligible for payroll run',
           },
         ]}
       />

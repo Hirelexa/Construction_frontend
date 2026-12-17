@@ -6,6 +6,7 @@
  * works them out.
  */
 import { authedFetch } from '@shared/auth/authedFetch'
+import type { Signature } from '@shared/branding/signature'
 import { downloadBlob } from '@shared/utils/download'
 
 const n = (value: string): number => Number(value)
@@ -143,6 +144,7 @@ export const MODE_LABEL: Record<PaymentMode, string> = {
 }
 
 type ApiInvoiceDetail = ApiInvoiceRow & {
+  milestone_id?: string | null
   billed_to_address: string | null
   agreement_value: string
   share_percent: string | null
@@ -165,6 +167,8 @@ type ApiInvoiceDetail = ApiInvoiceRow & {
   reminders: { id: string; channel: string; sent_at: string; note: string | null }[]
 }
 export type InvoiceDetail = InvoiceRow & {
+  /** Empty for an invoice raised by hand. */
+  milestoneId: string | null
   address: string | null
   agreementValue: number
   sharePercent: number | null
@@ -188,6 +192,7 @@ export type InvoiceDetail = InvoiceRow & {
 }
 const toDetail = (d: ApiInvoiceDetail): InvoiceDetail => ({
   ...toInvoice(d),
+  milestoneId: d.milestone_id ?? null,
   address: d.billed_to_address,
   agreementValue: n(d.agreement_value),
   sharePercent: d.share_percent === null ? null : n(d.share_percent),
@@ -251,6 +256,37 @@ export async function raiseInvoice(
   )
 }
 
+/** What an administrator may correct on an invoice, as typed. */
+export type InvoiceEdit = {
+  buyer?: string
+  address?: string
+  /** Only on an invoice raised by hand. */
+  description?: string
+  amount?: string
+  taxPercent?: string
+  dueOn?: string
+}
+
+/** Correct an invoice. Only what is given changes. Administrators only. */
+export const updateInvoice = (projectId: string, invoiceId: string, edit: InvoiceEdit) =>
+  authedFetch<void>(`${base(projectId)}/invoices/${invoiceId}`, {
+    method: 'PATCH',
+    body: {
+      billed_to_name: edit.buyer?.trim(),
+      billed_to_address: edit.address?.trim(),
+      description: edit.description?.trim(),
+      amount: edit.amount?.trim(),
+      tax_percent: edit.taxPercent?.trim(),
+      due_date: edit.dueOn,
+    },
+  })
+
+/** Delete an invoice that never had a payment. Administrators only. */
+export const deleteInvoice = (projectId: string, invoiceId: string, reason: string) =>
+  authedFetch<void>(`${base(projectId)}/invoices/${invoiceId}${query({ reason: reason.trim() })}`, {
+    method: 'DELETE',
+  })
+
 /** Pay the invoice from the buyer's advance, up to its balance. Raising an invoice never does. */
 export const applyAdvance = async (projectId: string, invoiceId: string): Promise<InvoiceDetail> =>
   toDetail(
@@ -301,6 +337,10 @@ export type DemandLetterHtmlOut = {
 
 export const demandLetterHtml = (projectId: string, invoiceId: string) =>
   authedFetch<DemandLetterHtmlOut>(`${base(projectId)}/invoices/${invoiceId}/demand-letter/html`)
+
+/** The signature for demand letters and invoices. A document is never refused for its signature. */
+export const loadSignature = (projectId: string): Promise<Signature | null> =>
+  authedFetch<Signature | null>(`${base(projectId)}/signature`).catch(() => null)
 
 export const sendDemandLetterEmail = (
   projectId: string,

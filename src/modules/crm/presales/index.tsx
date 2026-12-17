@@ -262,7 +262,7 @@ export default function PreSalesModule() {
                     <th className="px-4 py-3">Site Visit</th>
                     <th className="px-4 py-3">Temperature</th>
                     <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Action</th>
+                    {canEdit && <th className="px-4 py-3 text-right">Action</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -405,30 +405,30 @@ export default function PreSalesModule() {
                             {displayStatus}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3 text-right">
-                          <Popover
-                            align="right"
-                            trigger={({ toggle }) => (
-                              <Button
-                                size="sm"
-                                aria-label={`Actions for ${lead.lead_number}`}
-                                onClick={toggle}
-                              >
-                                <MoreVertical size={14} aria-hidden="true" />
-                              </Button>
-                            )}
-                          >
-                            {(close) => (
-                              <>
-                                <MenuItem
-                                  onClick={() => {
-                                    close()
-                                    navigate(`/crm/sales/leads/${lead.id}`)
-                                  }}
+                        {canEdit && (
+                          <td className="px-4 py-3 text-right">
+                            <Popover
+                              align="right"
+                              trigger={({ toggle }) => (
+                                <Button
+                                  size="sm"
+                                  aria-label={`Actions for ${lead.lead_number}`}
+                                  onClick={toggle}
                                 >
-                                  Engage
-                                </MenuItem>
-                                {canEdit && (
+                                  <MoreVertical size={14} aria-hidden="true" />
+                                </Button>
+                              )}
+                            >
+                              {(close) => (
+                                <>
+                                  <MenuItem
+                                    onClick={() => {
+                                      close()
+                                      navigate(`/crm/sales/leads/${lead.id}`)
+                                    }}
+                                  >
+                                    Engage
+                                  </MenuItem>
                                   <MenuItem
                                     onClick={() => {
                                       close()
@@ -440,11 +440,11 @@ export default function PreSalesModule() {
                                   >
                                     {visit ? '+ Site visit' : 'Schedule site visit'}
                                   </MenuItem>
-                                )}
-                              </>
-                            )}
-                          </Popover>
-                        </td>
+                                </>
+                              )}
+                            </Popover>
+                          </td>
+                        )}
                       </tr>
                     )
                   })}

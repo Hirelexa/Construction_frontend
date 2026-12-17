@@ -142,6 +142,10 @@ export default function PayslipBreakdownModal({
               Deductions
             </Text>
             <div className="grid grid-cols-[1fr_auto] gap-y-1.5 text-caption">
+              <span>EPF contribution</span>
+              <span className="font-medium">{inr(Number(slip.epf_contribution ?? 0))}</span>
+              <span>Professional tax</span>
+              <span className="font-medium">{inr(Number(slip.professional_tax ?? 0))}</span>
               <span>Unpaid leave LOP ({slip.unpaid_leave_days} days)</span>
               <span className="font-medium">{inr(Number(slip.lop_deduction))}</span>
               <span>Fixed / other deductions</span>

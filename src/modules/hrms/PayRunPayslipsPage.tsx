@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Download, Search } from 'lucide-react'
+import { ArrowLeft, Download, RefreshCw, Search } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
@@ -26,6 +26,7 @@ import {
   listPayRuns,
   listPayslips,
   payslipTotalDeductions,
+  recalculatePayRun,
   type PayRun,
   type Payslip,
 } from './hrmsApi'
@@ -49,14 +50,17 @@ export default function PayRunPayslipsPage() {
 
   const [runs, setRuns] = useState<PayRun[]>([])
   const [payslips, setPayslips] = useState<Payslip[]>([])
-  const [settledId, setSettledId] = useState<string | null>(null)
+  const [rev, setRev] = useState(0)
+  const loadKey = `${payRunId}:${rev}`
+  const [settledKey, setSettledKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [detailSlip, setDetailSlip] = useState<Payslip | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [downloadingZip, setDownloadingZip] = useState(false)
+  const [recalculating, setRecalculating] = useState(false)
 
-  const loading = Boolean(canManagePayroll && payRunId) && settledId !== payRunId
+  const loading = Boolean(canManagePayroll && payRunId) && settledKey !== loadKey
 
   useEffect(() => {
     if (!canManagePayroll || !payRunId) return
@@ -72,12 +76,12 @@ export default function PayRunPayslipsPage() {
         if (!cancelled) setError(errorMessage(err))
       })
       .finally(() => {
-        if (!cancelled) setSettledId(payRunId)
+        if (!cancelled) setSettledKey(loadKey)
       })
     return () => {
       cancelled = true
     }
-  }, [canManagePayroll, payRunId])
+  }, [canManagePayroll, payRunId, loadKey])
 
   const selectedRun = runs.find((r) => r.id === payRunId) ?? null
   const activeMonthIso = selectedRun?.pay_month ?? payslips[0]?.pay_month ?? ''
@@ -121,6 +125,20 @@ export default function PayRunPayslipsPage() {
       toast(errorMessage(err))
     } finally {
       setDownloadingZip(false)
+    }
+  }
+
+  const recalculateRun = async () => {
+    if (!payRunId) return
+    setRecalculating(true)
+    try {
+      await recalculatePayRun(payRunId)
+      toast('Payroll recalculated cleanly')
+      setRev((n) => n + 1)
+    } catch (err) {
+      toast(errorMessage(err))
+    } finally {
+      setRecalculating(false)
     }
   }
 
@@ -182,18 +200,27 @@ export default function PayRunPayslipsPage() {
     {
       id: 'deductions',
       header: 'Deductions',
-      width: 140,
-      render: (slip) => (
-        <div className="space-y-0.5 text-caption">
-          <div className="font-medium text-foreground-ink">
-            {inr(payslipTotalDeductions(slip))}
+      width: 170,
+      render: (slip) => {
+        const epf = Number(slip.epf_contribution ?? 0)
+        const pt = Number(slip.professional_tax ?? 0)
+        const lop = Number(slip.lop_deduction)
+        const fixed = Number(slip.other_deductions)
+        const breakdown = [
+          ...(epf > 0 ? [`EPF ${inr(epf)}`] : []),
+          ...(pt > 0 ? [`PT ${inr(pt)}`] : []),
+          ...(lop > 0 ? [`LOP ${slip.unpaid_leave_days}d (${inr(lop)})`] : []),
+          ...(fixed > 0 || (epf === 0 && pt === 0 && lop === 0) ? [`Fixed ${inr(fixed)}`] : []),
+        ].join(' · ')
+        return (
+          <div className="space-y-0.5 text-caption">
+            <div className="font-medium text-foreground-ink">
+              {inr(payslipTotalDeductions(slip))}
+            </div>
+            <div className="text-foreground-muted">{breakdown}</div>
           </div>
-          <div className="text-foreground-muted">
-            LOP {slip.unpaid_leave_days}d ({inr(Number(slip.lop_deduction))}) + Fixed{' '}
-            {inr(Number(slip.other_deductions))}
-          </div>
-        </div>
-      ),
+        )
+      },
     },
     {
       id: 'net',
@@ -270,10 +297,22 @@ export default function PayRunPayslipsPage() {
           <PageHeader
             title={`Payslips · ${activeMonthLabel}`}
             kpis={[
-              { label: 'Employees', value: String(payslips.length) },
-              { label: 'Gross pay', value: inr(totalGross) },
-              { label: 'Deductions', value: inr(totalDeductions) },
-              { label: 'Net payable', value: inr(totalNet) },
+              { label: 'Employees', value: String(payslips.length), info: 'Generated payslips' },
+              {
+                label: 'Gross pay',
+                value: inr(totalGross),
+                info: 'Basic, allowances, and approved overtime',
+              },
+              {
+                label: 'Deductions',
+                value: inr(totalDeductions),
+                info: 'EPF, PT, LOP, and fixed deductions',
+              },
+              {
+                label: 'Net payable',
+                value: inr(totalNet),
+                info: 'Total payout for this run',
+              },
             ]}
           />
 
@@ -312,6 +351,16 @@ export default function PayRunPayslipsPage() {
                   className="pl-9"
                 />
               </div>
+              {selectedRun?.status === 'draft' && (
+                <Button disabled={recalculating} onClick={() => void recalculateRun()}>
+                  <RefreshCw
+                    size={15}
+                    className={`mr-1.5 ${recalculating ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  {recalculating ? 'Recalculating…' : 'Recalculate'}
+                </Button>
+              )}
               {payslips.length > 0 && activeMonthIso && (
                 <Button
                   variant="primary"

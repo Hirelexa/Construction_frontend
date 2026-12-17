@@ -566,6 +566,7 @@ export type Role = {
   description: string
   /** System roles are locked: they always have every permission. */
   system?: boolean
+  userCount?: number
   grants: Record<string, boolean>
 }
 
@@ -581,6 +582,7 @@ const fromApiRole = (r: ApiRole): Role => {
     name: r.name,
     description: r.description,
     system: r.is_system,
+    userCount: r.user_count,
     grants: grantsFrom((k) => held.has(k)),
   }
 }

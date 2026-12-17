@@ -1,3 +1,4 @@
+import { crmLandingFor } from '@modules/crm/portals/portalFor'
 import { apiFetch } from '../api/client'
 import {
   getAccessToken,
@@ -30,7 +31,7 @@ export function defaultLandingPath(user: SessionUser | null): string {
   // `/hrms` sends each person to their own portal page (HR to the dashboard, an employee to their
   // attendance), so a role without the HRMS view permission never lands on a page it cannot open.
   if (hrms) return '/hrms'
-  if (crm) return '/crm/dashboard'
+  if (crm) return crmLandingFor(user)
   return '/access-denied'
 }
 

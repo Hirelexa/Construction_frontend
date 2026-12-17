@@ -1,0 +1,104 @@
+import { useRef, useState } from 'react'
+import { Download } from 'lucide-react'
+import { Button, Modal } from '@shared/components'
+import { errorMessage } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
+import { useSession } from '@shared/auth/session'
+import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
+import { imageUrlToEmbeddedLogo } from '@shared/branding/logoDataUrl'
+import { escapeHtml, withSignature } from '@shared/branding/signature'
+import { downloadBlob } from '@shared/utils/download'
+import logo from '../../../assets/bonsai-logo.png'
+import { loadInvoice, loadSignature } from './api'
+import { invoiceHtml } from './invoiceHtml'
+import SignatureToggle from './SignatureToggle'
+import { useFinance } from './useFinance'
+
+type Props = { invoiceId: string; onClose: () => void }
+
+/** The formatted invoice to look at, then save as PDF or Word. Works like the demand letter's. */
+export default function InvoicePdfModal({ invoiceId, onClose }: Props) {
+  const { projectId, name } = useFinance()
+  const organization = useSession()?.organization ?? ''
+  const { url: logoUrl, loading: logoLoading } = useOrganizationLogo()
+  const [signed, setSigned] = useState(true)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const found = useAsync(
+    `invoice-pdf:${projectId}:${invoiceId}:${logoUrl ?? ''}`,
+    async () => {
+      const [invoice, image, signature] = await Promise.all([
+        loadInvoice(projectId, invoiceId),
+        imageUrlToEmbeddedLogo(logoUrl ?? logo),
+        loadSignature(projectId),
+      ])
+      const logoTag = image
+        ? `<img src="${image.dataUrl}" width="${image.width}" height="${image.height}" alt="${escapeHtml(organization || 'Company logo')}" style="width:${image.width}px;height:${image.height}px;display:block;" />`
+        : ''
+      return {
+        html: invoiceHtml(invoice, { project: name, company: organization, logoTag }),
+        signature,
+        filename: `Invoice-${invoice.number.replace(/\//g, '-')}`,
+      }
+    },
+    { enabled: !logoLoading },
+  )
+  // Only the answer to this request: an earlier one may miss a payment recorded since.
+  const doc = found.loading ? undefined : found.data
+  const html = doc && withSignature(doc.html, signed ? doc.signature : null)
+
+  const downloadWord = () => {
+    if (!doc || !html) return
+    downloadBlob(
+      `${doc.filename}.doc`,
+      new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' }),
+    )
+  }
+  const downloadPdf = () => {
+    const win = frame.current?.contentWindow
+    win?.focus()
+    win?.print()
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Demand invoice"
+      subtitle="Preview this formatted invoice, then download it as Word or PDF."
+      className="max-w-[820px]"
+      footer={
+        <>
+          {doc && (
+            <div className="mr-auto flex items-center">
+              <SignatureToggle signature={doc.signature} checked={signed} onChange={setSigned} />
+            </div>
+          )}
+          <Button disabled={!doc} onClick={downloadWord}>
+            <Download size={13} className="mr-1.5" /> Word
+          </Button>
+          <Button disabled={!doc} onClick={downloadPdf}>
+            <Download size={13} className="mr-1.5" /> PDF
+          </Button>
+          <Button onClick={onClose}>Close</Button>
+        </>
+      }
+    >
+      {doc ? (
+        <iframe
+          ref={frame}
+          title="Invoice preview"
+          srcDoc={html}
+          className="h-[520px] w-full rounded-control border border-line bg-white"
+        />
+      ) : found.error ? (
+        <p role="alert" className="py-16 text-center text-body text-danger">
+          {errorMessage(found.error)}
+        </p>
+      ) : (
+        <p role="status" className="py-16 text-center text-body text-foreground-muted">
+          Preparing invoice…
+        </p>
+      )}
+    </Modal>
+  )
+}

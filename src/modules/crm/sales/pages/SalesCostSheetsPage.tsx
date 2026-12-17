@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Calculator, FileSpreadsheet } from 'lucide-react'
+import { useCan } from '@shared/auth/useCan'
 import { errorMessage } from '@shared/api/client'
 import {
   Button,
@@ -16,6 +17,7 @@ import { loadCostSheetsApi, type ApiCostSheetRow } from '../salesApi'
 
 export default function SalesCostSheetsPage() {
   const projectId = liveProjectId()
+  const canEdit = useCan('sales:edit')
   const toast = useToast()
   const [rows, setRows] = useState<ApiCostSheetRow[]>([])
   const [loading, setLoading] = useState(Boolean(projectId))
@@ -47,11 +49,13 @@ export default function SalesCostSheetsPage() {
         title="Cost Sheets"
         subtitle="Saved unit quotations and interactive price configurations for active prospects."
         actions={
-          <Link to="/crm/inventory/pricing">
-            <Button variant="primary">
-              <Calculator size={14} className="mr-1.5" /> Open Cost Sheet Calculator
-            </Button>
-          </Link>
+          canEdit ? (
+            <Link to="/crm/inventory/pricing">
+              <Button variant="primary">
+                <Calculator size={14} className="mr-1.5" /> Open Cost Sheet Calculator
+              </Button>
+            </Link>
+          ) : undefined
         }
       />
 
