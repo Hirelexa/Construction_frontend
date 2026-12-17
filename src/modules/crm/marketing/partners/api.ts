@@ -49,6 +49,7 @@ type ApiPartner = {
   labels: string[]
   source_manager: Person | null
   portal_user?: Person | null
+  portal_invitation?: { email: string; expires_at: string } | null
   commission_percent: string | null
   existing_cp_code: string | null
   date_of_birth: string | null
@@ -131,6 +132,8 @@ export type Partner = {
   manager: Person | null
   /** The login that uses the partner portal as this partner, if one is linked. */
   portalUser: Person | null
+  /** A portal invitation that was sent and not yet accepted. */
+  portalInvitation: { email: string; expiresAt: string } | null
   /** What the partner earns by default when no commission rule of a project says otherwise. */
   commissionPercent: string | null
   existingCpCode: string | null
@@ -202,6 +205,9 @@ const toPartner = (p: ApiPartner): Partner => ({
   labels: p.labels,
   manager: p.source_manager,
   portalUser: p.portal_user ?? null,
+  portalInvitation: p.portal_invitation
+    ? { email: p.portal_invitation.email, expiresAt: p.portal_invitation.expires_at }
+    : null,
   commissionPercent: p.commission_percent ?? null,
   existingCpCode: p.existing_cp_code ?? null,
   dateOfBirth: p.date_of_birth ?? null,
@@ -641,4 +647,25 @@ export async function listPortalCandidates(): Promise<(Person & { email: string 
     .filter((m) => m.kind === 'user' && m.status === 'active')
     .map((m) => ({ id: m.id, name: m.name || m.email, email: m.email }))
     .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/**
+ * Email the partner a link to set a password and open the portal. The new login is linked to this
+ * partner when they accept, so there is no second step. Sending again replaces the earlier link.
+ */
+export async function invitePartnerToPortal(
+  partnerId: string,
+  email: string,
+  name: string,
+): Promise<void> {
+  await authedFetch('/admin/invitations', {
+    method: 'POST',
+    body: {
+      email,
+      name,
+      target_type: 'module',
+      target_module_id: 'crm',
+      partner_id: partnerId,
+    },
+  })
 }
