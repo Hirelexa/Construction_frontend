@@ -183,6 +183,11 @@ export const MODULES: ModuleDef[] = [
       },
       { id: 'commission_pay', label: 'Pay commissions', hint: 'Record commission payouts' },
       { id: 'reveal_bank', label: 'Reveal PAN and bank', hint: 'Full values, audited each time' },
+      {
+        id: 'portal',
+        label: 'Use the partner portal',
+        hint: 'Own leads, bookings and commission only',
+      },
     ],
   },
   {
