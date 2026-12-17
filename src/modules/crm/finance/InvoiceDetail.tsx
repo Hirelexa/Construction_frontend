@@ -16,6 +16,7 @@ import { useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
 import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
 import { imageUrlToEmbeddedLogo } from '@shared/branding/logoDataUrl'
+import { withSignature, type Signature } from '@shared/branding/signature'
 import logo from '../../../assets/bonsai-logo.png'
 import { cn } from '@shared/utils/cn'
 import { fmtDay, fmtDayYear, inr } from '@shared/utils/format'
@@ -26,11 +27,15 @@ import {
   demandLetterHtml,
   downloadReceipt,
   loadInvoice,
+  loadSignature,
   sendDemandLetterEmail,
   sendReminder,
   voidInvoice,
   type DemandLetterHtmlOut,
 } from './api'
+import InvoiceAdminActions from './InvoiceAdminActions'
+import InvoicePdfModal from './InvoicePdfModal'
+import SignatureToggle from './SignatureToggle'
 import { useFinance } from './useFinance'
 import { RECON_LABEL, RECON_TONE, STATUS_LABEL, STATUS_TONE } from './status'
 
@@ -40,6 +45,7 @@ type Props = {
   rev: number
   onRecordPayment: () => void
   onChanged: () => void
+  onDeleted: (id: string) => void
 }
 
 /**
@@ -66,7 +72,13 @@ function InvoiceLogo() {
 }
 
 /** A printable demand invoice with its payments, as the server has it. */
-export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChanged }: Props) {
+export default function InvoiceDetail({
+  invoiceId,
+  rev,
+  onRecordPayment,
+  onChanged,
+  onDeleted,
+}: Props) {
   const { projectId, name } = useFinance()
   const toast = useToast()
   const canInvoice = useCan('finance:invoice')
@@ -76,7 +88,11 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
-  const [letterModal, setLetterModal] = useState<DemandLetterHtmlOut | null>(null)
+  const [letterModal, setLetterModal] = useState<
+    (DemandLetterHtmlOut & { signature: Signature | null }) | null
+  >(null)
+  const [signed, setSigned] = useState(true)
+  const [pdfOpen, setPdfOpen] = useState(false)
   const letterFrameRef = useRef<HTMLIFrameElement>(null)
   const [emailTo, setEmailTo] = useState('')
   const [emailSending, setEmailSending] = useState(false)
@@ -128,13 +144,17 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
     setBusy(true)
     setError(undefined)
     try {
-      const preview = await demandLetterHtml(projectId, v.id)
+      const [preview, signature] = await Promise.all([
+        demandLetterHtml(projectId, v.id),
+        loadSignature(projectId),
+      ])
       const embedded = await imageUrlToEmbeddedLogo(orgLogoUrl ?? logo, 42)
       const logoTag = embedded
         ? `<img src="${embedded.dataUrl}" width="${embedded.width}" height="${embedded.height}" alt="${organization || 'Company logo'}" style="width:${embedded.width}px;height:${embedded.height}px;display:block;" />`
         : ''
       setLetterModal({
         ...preview,
+        signature,
         html: preview.html.replace('<!--COMPANY_LOGO-->', logoTag),
       })
       setEmailTo(preview.buyer_email ?? '')
@@ -169,11 +189,13 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
       setBusy(false)
     }
   }
+  const letterHtml =
+    letterModal && withSignature(letterModal.html, signed ? letterModal.signature : null)
   const downloadLetterWord = () => {
-    if (!letterModal) return
+    if (!letterModal || !letterHtml) return
     downloadBlob(
       letterModal.word_filename,
-      new Blob(['\ufeff', letterModal.html], { type: 'application/msword;charset=utf-8' }),
+      new Blob(['\ufeff', letterHtml], { type: 'application/msword;charset=utf-8' }),
     )
   }
   const sendLetterEmail = async () => {
@@ -211,6 +233,7 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
               <Send size={13} className="mr-2" /> Send reminder
             </Button>
           )}
+          <InvoiceAdminActions invoice={v} onChanged={onChanged} onDeleted={onDeleted} />
           {canInvoice && live && v.received === 0 && (
             <Button disabled={busy} onClick={() => setVoiding(true)}>
               <Ban size={13} className="mr-2" /> Void
@@ -221,7 +244,7 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
               <FileText size={13} className="mr-2" /> Demand letter
             </Button>
           )}
-          <Button onClick={() => window.print()}>
+          <Button onClick={() => setPdfOpen(true)}>
             <Download size={13} className="mr-2" /> PDF
           </Button>
           {canPay && (
@@ -420,6 +443,7 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
           </p>
         )}
       </Modal>
+      {pdfOpen && <InvoicePdfModal invoiceId={v.id} onClose={() => setPdfOpen(false)} />}
       <Modal
         open={letterModal !== null}
         onClose={() => setLetterModal(null)}
@@ -428,6 +452,15 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
         className="max-w-[820px]"
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            {letterModal && (
+              <div className="w-full">
+                <SignatureToggle
+                  signature={letterModal.signature}
+                  checked={signed}
+                  onChange={setSigned}
+                />
+              </div>
+            )}
             <div className="flex flex-1 items-center gap-2 min-w-[220px]">
               <Input
                 type="email"
@@ -473,7 +506,7 @@ export default function InvoiceDetail({ invoiceId, rev, onRecordPayment, onChang
           <iframe
             ref={letterFrameRef}
             title="Demand letter preview"
-            srcDoc={letterModal.html}
+            srcDoc={letterHtml ?? ''}
             className="h-[520px] w-full rounded-control border border-line bg-white"
           />
         )}

@@ -6,11 +6,11 @@ import { useAsync } from '@shared/api/useAsync'
 import { useSession } from '@shared/auth/session'
 import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
 import { imageUrlToEmbeddedLogo } from '@shared/branding/logoDataUrl'
+import { escapeHtml } from '@shared/branding/signature'
 import logo from '../../../assets/bonsai-logo.png'
 import { downloadBlob } from '@shared/utils/download'
 import { fmtDay, inr } from '@shared/utils/format'
 import {
-  demandLetter,
   downloadReceipt,
   loadBookingFinance,
   MODE_LABEL,
@@ -20,6 +20,8 @@ import {
   type InvoiceRow,
   type PaymentMode,
 } from './api'
+import InvoiceAdminActions from './InvoiceAdminActions'
+import InvoicePdfModal from './InvoicePdfModal'
 import { STATUS_LABEL, STATUS_TONE } from './status'
 
 type Props = {
@@ -29,14 +31,8 @@ type Props = {
   onSelectInvoice?: (invoice: InvoiceRow) => void
   onRaiseInvoice?: () => void
   onRecordPayment?: () => void
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
+  onInvoiceChanged: () => void
+  onInvoiceDeleted: (id: string) => void
 }
 
 /** What a payment went to, in words: for the downloaded statement. */
@@ -180,9 +176,12 @@ export default function BuyerFinancialsCard({
   onSelectInvoice,
   onRaiseInvoice,
   onRecordPayment,
+  onInvoiceChanged,
+  onInvoiceDeleted,
 }: Props) {
   const toast = useToast()
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [previewId, setPreviewId] = useState<string | null>(null)
 
   const account = useAsync(`buyer-fin-detail:${projectId}:${booking.id}:${rev}`, () =>
     loadBookingFinance(projectId, booking.id),
@@ -192,16 +191,6 @@ export default function BuyerFinancialsCard({
   const organization = useSession()?.organization ?? ''
 
   const balanceLeft = detail ? Math.max(0, detail.agreementValue - detail.received) : 0
-
-  const handleDownloadInvoice = async (invoiceId: string, invoiceNumber: string) => {
-    setDownloadingId(invoiceId)
-    try {
-      const blob = await demandLetter(projectId, invoiceId)
-      downloadBlob(`invoice-${invoiceNumber.replace(/\//g, '-')}.pdf`, blob)
-    } finally {
-      setDownloadingId(null)
-    }
-  }
 
   const handleDownloadReceipt = async (p: BookingPaymentRow) => {
     setDownloadingId(p.id)
@@ -323,14 +312,20 @@ export default function BuyerFinancialsCard({
                     <Badge tone={STATUS_TONE[inv.status]}>{STATUS_LABEL[inv.status]}</Badge>
                     <button
                       type="button"
-                      disabled={downloadingId === inv.id}
-                      onClick={() => void handleDownloadInvoice(inv.id, inv.number)}
-                      className="inline-flex items-center gap-1 rounded border border-line px-2 py-0.5 text-[11px] hover:bg-hover disabled:opacity-50"
-                      title="Download invoice PDF"
+                      aria-label={`Preview PDF of ${inv.number}`}
+                      onClick={() => setPreviewId(inv.id)}
+                      className="inline-flex items-center gap-1 rounded border border-line px-2 py-0.5 text-[11px] hover:bg-hover"
+                      title="Preview and download invoice PDF"
                     >
                       <FileText size={12} />
-                      {downloadingId === inv.id ? 'Downloading…' : 'PDF'}
+                      PDF
                     </button>
+                    <InvoiceAdminActions
+                      compact
+                      invoice={inv}
+                      onChanged={onInvoiceChanged}
+                      onDeleted={onInvoiceDeleted}
+                    />
                   </div>
                 ))}
               </div>
@@ -433,6 +428,7 @@ export default function BuyerFinancialsCard({
           </div>
         </>
       )}
+      {previewId && <InvoicePdfModal invoiceId={previewId} onClose={() => setPreviewId(null)} />}
     </Card>
   )
 }

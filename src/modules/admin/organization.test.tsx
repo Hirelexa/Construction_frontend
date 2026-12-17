@@ -38,7 +38,7 @@ function renderCompany(path = '/admin/organization') {
 const png = (name = 'logo.png', bytes = 2048, type = 'image/png') =>
   new File([new Uint8Array(bytes)], name, { type })
 const choose = (file: File) =>
-  fireEvent.change(screen.getByTestId('file-input'), { target: { files: [file] } })
+  fireEvent.change(screen.getAllByTestId('file-input')[0], { target: { files: [file] } }) // the logo's
 const MB = 1024 * 1024
 
 let urls = 0
@@ -79,8 +79,107 @@ describe('Organization page', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Upload logo' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Remove logo' })).not.toBeInTheDocument()
-    expect(screen.getByTestId('file-input')).toHaveAttribute('accept', 'image/png,image/jpeg')
-    expect(calls).toHaveLength(0)
+    for (const input of screen.getAllByTestId('file-input')) {
+      expect(input).toHaveAttribute('accept', 'image/png,image/jpeg')
+    }
+    expect(calls.filter((c) => c.url.includes('/organization/logo'))).toHaveLength(0)
+  })
+
+  it('saves the authorized signature with its signatory, and removes it', async () => {
+    signInWith(['roles:manage'])
+    let saved: unknown = null
+    const { calls } = mockApi({
+      '/organization/signature': (init) => {
+        if (method(init) === 'GET') return { body: saved }
+        const body = init.body as FormData | undefined
+        saved = body
+          ? {
+              data_url: 'data:image/png;base64,AAAA',
+              width: 40,
+              height: 20,
+              name: body.get('name'),
+              title: body.get('title'),
+            }
+          : null
+        return { status: 204 }
+      },
+    })
+    renderCompany()
+    const card = await screen.findByLabelText('Authorized signature')
+    expect(await within(card).findByText('No signature yet')).toBeInTheDocument()
+    const save = within(card).getByRole('button', { name: 'Save signature' })
+    fireEvent.change(within(card).getByLabelText(/Signatory name/), {
+      target: { value: ' Ravi Kumar ' },
+    })
+    fireEvent.change(within(card).getByLabelText('Designation'), { target: { value: 'Director' } })
+    expect(save).toBeDisabled() // no picture yet
+
+    const picture = within(card).getByTestId('file-input')
+    fireEvent.change(picture, { target: { files: [png('sign.gif', 10, 'image/gif')] } })
+    expect(within(card).getByRole('alert')).toHaveTextContent('not a PNG or JPEG')
+    expect(save).toBeDisabled()
+    const file = png('sign.png')
+    fireEvent.change(picture, { target: { files: [file] } })
+    expect(within(card).getByAltText('Chosen signature')).toBeInTheDocument()
+    fireEvent.click(save)
+
+    expect(await within(card).findByAltText('Signature of Ravi Kumar')).toBeInTheDocument()
+    const sent = calls.find((c) => method(c.init) === 'PUT')?.init.body as FormData
+    expect([sent.get('name'), sent.get('title')]).toEqual(['Ravi Kumar', 'Director'])
+    expect(sent.get('file')).toBe(file)
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Remove signature' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove signature' }),
+    )
+    expect(await within(card).findByText('No signature yet')).toBeInTheDocument()
+  })
+
+  it('takes a drawn signature, and forgets it when cleared', async () => {
+    signInWith(['roles:manage'])
+    const ink = { stroke: vi.fn(), drawImage: vi.fn(), clearRect: vi.fn() }
+    const pen = { ...ink, beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn() }
+    const canvas = HTMLCanvasElement.prototype
+    const spies = [
+      vi.spyOn(canvas, 'getContext').mockReturnValue(pen as never),
+      vi.spyOn(canvas, 'toBlob').mockImplementation((done) => done(new Blob(['png']))),
+      vi
+        .spyOn(canvas, 'getBoundingClientRect')
+        .mockReturnValue({ left: 0, top: 0, width: 520, height: 160 } as DOMRect),
+    ]
+    const { calls } = mockApi({
+      '/organization/signature': (init) =>
+        method(init) === 'GET' ? { body: null } : { status: 204 },
+    })
+    renderCompany()
+    const card = await screen.findByLabelText('Authorized signature')
+    fireEvent.change(within(card).getByLabelText(/Signatory name/), { target: { value: 'Manoj' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Draw it' }))
+    const pad = within(card).getByRole('img', { name: 'Draw your signature here' })
+    const save = within(card).getByRole('button', { name: 'Save signature' })
+    const sign = () => {
+      fireEvent.pointerDown(pad, { clientX: 50, clientY: 40, button: 0 })
+      fireEvent.pointerMove(pad, { clientX: 250, clientY: 90 })
+      fireEvent.pointerUp(pad)
+    }
+    fireEvent.pointerMove(pad, { clientX: 5, clientY: 5 }) // not pressed: nothing is drawn
+    expect(ink.stroke).not.toHaveBeenCalled()
+    sign()
+    expect(within(card).getByAltText('Chosen signature')).toBeInTheDocument()
+    // Cropped to the ink: 100..500 by 80..180 on the pad, with a margin of 12 around it.
+    expect(ink.drawImage).toHaveBeenLastCalledWith(pad, 88, 68, 424, 124, 0, 0, 424, 124)
+    expect(save).toBeEnabled()
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Clear' }))
+    expect(within(card).queryByAltText('Chosen signature')).not.toBeInTheDocument()
+    expect(save).toBeDisabled()
+
+    sign()
+    fireEvent.click(save)
+    expect(await screen.findByText('Signature saved')).toBeInTheDocument()
+    const sent = calls.find((c) => method(c.init) === 'PUT')?.init.body as FormData
+    expect((sent.get('file') as File).type).toBe('image/png')
+    spies.forEach((spy) => spy.mockRestore())
   })
 
   it('shows the current logo and offers Replace and Remove', async () => {
@@ -132,7 +231,7 @@ describe('Organization page', () => {
     choose(png('big.png', 2 * MB + 1))
     expect(screen.getByRole('alert')).toHaveTextContent('larger than 2 MB')
     expect(screen.getByRole('button', { name: 'Upload logo' })).toBeDisabled()
-    expect(calls).toHaveLength(0)
+    expect(hits(calls, 'PUT')).toHaveLength(0)
   })
 
   it('accepts a file of exactly 2 MB', () => {
@@ -155,7 +254,7 @@ describe('Organization page', () => {
     choose(png('logo.jpg', 1024, 'image/jpeg'))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Upload logo' })).toBeEnabled()
-    expect(calls).toHaveLength(0)
+    expect(hits(calls, 'PUT')).toHaveLength(0)
   })
 
   it.each([

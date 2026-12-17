@@ -144,6 +144,7 @@ const routes = (over: Routes = {}): Routes => ({
     body: { ...DETAIL, ...LIST.items[1], timeline: [], reminders: [] },
   },
   [`${P}/bank-accounts`]: { body: [] },
+  [`${P}/signature`]: { body: null },
   ...over,
 })
 
@@ -262,17 +263,149 @@ describe('Finance: invoices and payments', () => {
     expect(calls.some((c) => c.url.includes('/organization/logo'))).toBe(false)
   })
 
-  it('prints the selected invoice without the surrounding page', async () => {
-    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined)
-    mockApi(routes())
+  it('previews the formatted invoice, and prints only that document', async () => {
+    const pagePrint = vi.spyOn(window, 'print').mockImplementation(() => undefined)
+    mockApi(routes({ [`${P}/invoices/inv1`]: { body: { ...DETAIL, billed_to_name: 'Asha <b>' } } }))
     renderAt('/finance/invoices')
     const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
-
     expect(invoice.parentElement).toHaveClass('invoice-print-page')
-    fireEvent.click(screen.getByRole('button', { name: 'PDF' }))
-    expect(print).toHaveBeenCalledOnce()
+    fireEvent.click(within(invoice).getByRole('button', { name: 'PDF' }))
 
-    print.mockRestore()
+    const frame = await screen.findByTitle<HTMLIFrameElement>('Invoice preview')
+    const html = frame.getAttribute('srcdoc') ?? ''
+    expect(html).toContain('INV/2026-27/0001')
+    expect(html).toContain('Asha &lt;b&gt;')
+    expect(html).toContain('Rs. 3,00,000/-') // the balance
+    expect(html).toContain('RC/2026-27/0001')
+    expect(html).toContain('DUE DATE FOR PAYMENT: 15/11/2026')
+    expect(screen.getByText(/No signature yet/)).toBeInTheDocument()
+
+    const framePrint = vi.fn()
+    Object.assign(frame.contentWindow!, { print: framePrint, focus: vi.fn() })
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'PDF' }))
+    expect(framePrint).toHaveBeenCalledOnce()
+    expect(pagePrint).not.toHaveBeenCalled()
+
+    pagePrint.mockRestore()
+  })
+
+  it('signs the invoice and the demand letter, unless the box is unticked', async () => {
+    const gap = '<!--SIGNATURE--><div style="line-height:34px;">&nbsp;</div><!--/SIGNATURE-->'
+    mockApi(
+      routes({
+        [`${P}/signature`]: {
+          body: {
+            data_url: 'data:image/png;base64,AAAA',
+            width: 400,
+            height: 100,
+            name: 'Ravi $& <Kumar>',
+            title: 'Director',
+          },
+        },
+        [`${P}/invoices/inv1/demand-letter/html`]: {
+          body: {
+            html: `<p>Letter</p>${gap}`,
+            word_filename: 'l.doc',
+            buyer_email: null,
+            subject: 's',
+          },
+        },
+      }),
+    )
+    renderAt('/finance/invoices')
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    for (const [button, title] of [
+      ['PDF', 'Invoice preview'],
+      ['Demand letter', 'Demand letter preview'],
+    ]) {
+      fireEvent.click(within(invoice).getByRole('button', { name: button }))
+      const html = async () => (await screen.findByTitle(title)).getAttribute('srcdoc') ?? ''
+      expect(await html()).toContain('src="data:image/png;base64,AAAA" width="200" height="50"')
+      expect(await html()).toContain('Ravi $&amp; &lt;Kumar&gt;, Director')
+      expect(await html()).not.toContain(gap)
+
+      fireEvent.click(screen.getByLabelText('Add signature to Word and PDF'))
+      expect(await html()).not.toContain('data:image/png;base64,AAAA')
+      expect(await html()).toContain(gap)
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' }).at(-1)!,
+      )
+    }
+  })
+
+  it('offers edit and delete only to an administrator', async () => {
+    mockApi(
+      routes({
+        [`${P}/finance/bookings?limit=8`]: { body: PICK },
+        [`${P}/bookings/b1/finance`]: { body: BOOKING },
+      }),
+    )
+    renderAt('/finance/invoices')
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    expect(within(invoice).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(within(invoice).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Buyer accounts' }))
+    await screen.findByText('Invoices for Asha Rao (1)')
+    expect(screen.queryByRole('button', { name: /^(Edit|Delete) INV/ })).not.toBeInTheDocument()
+  })
+
+  it('lets an administrator correct an invoice, sending only what changed', async () => {
+    signInWith([...ALL, 'roles:manage'])
+    const { calls } = mockApi(routes())
+    renderAt('/finance/invoices')
+    const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    fireEvent.click(within(invoice).getByRole('button', { name: 'Edit' }))
+    const save = await screen.findByRole('button', { name: 'Save changes' })
+    const dialog = screen.getByRole('dialog')
+    expect(save).toBeDisabled() // nothing changed yet
+    expect(within(dialog).getByText(/₹2,00,000 is already received/)).toBeInTheDocument()
+
+    const amount = within(dialog).getByLabelText(/Amount before tax/)
+    fireEvent.change(amount, { target: { value: 'abc' } })
+    expect(save).toBeDisabled()
+    fireEvent.change(amount, { target: { value: '450000.50' } })
+    fireEvent.change(within(dialog).getByLabelText(/Billed to/), { target: { value: 'Asha R ' } })
+    fireEvent.click(save)
+    expect(await screen.findByText('INV/2026-27/0001 updated')).toBeInTheDocument()
+    const sent = calls.find((c) => c.init.method === 'PATCH')!
+    expect(sent.url).toMatch(/\/invoices\/inv1$/)
+    expect(bodyOf(sent)).toEqual({ billed_to_name: 'Asha R', amount: '450000.50' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('deletes an unpaid invoice with a reason, and never a paid one', async () => {
+    signInWith([...ALL, 'roles:manage'])
+    let list = LIST
+    const { calls } = mockApi(
+      routes({
+        [`${P}/invoices?status=all&limit=20`]: () => ({ body: list }),
+        [`${P}/invoices/inv2?reason=Raised+twice`]: () => {
+          list = { ...LIST, items: [LIST.items[0]] }
+          return { status: 204 }
+        },
+      }),
+    )
+    renderAt('/finance/invoices')
+    const first = await screen.findByLabelText('Invoice INV/2026-27/0001')
+    fireEvent.click(within(first).getByRole('button', { name: 'Delete' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('cannot be deleted')
+    expect(screen.queryByRole('button', { name: 'Delete invoice' })).not.toBeInTheDocument()
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' }).at(-1)!,
+    )
+
+    fireEvent.click(within(screen.getByLabelText('Invoices')).getByText('Vikram Shah'))
+    const second = await screen.findByLabelText('Invoice INV/2026-27/0002')
+    fireEvent.click(within(second).getByRole('button', { name: 'Delete' }))
+    const confirm = screen.getByRole('button', { name: 'Delete invoice' })
+    expect(confirm).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Raised twice' } })
+    fireEvent.click(confirm)
+    expect(await screen.findByText('INV/2026-27/0002 deleted')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Invoice INV/2026-27/0001')).toBeInTheDocument()
+    expect(screen.queryByText('Vikram Shah')).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.init.method === 'DELETE')).toHaveLength(1)
   })
 
   it('prints the company logo on the invoice, and the default one if it cannot be loaded', async () => {
@@ -321,6 +454,11 @@ describe('Finance: invoices and payments', () => {
     ).toHaveAttribute('aria-pressed', 'true')
     expect(await screen.findByText('Invoices for Asha Rao (1)')).toBeInTheDocument()
     expect(screen.queryByLabelText('Invoice INV/2026-27/0001')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview PDF of INV/2026-27/0001' }))
+    expect(await screen.findByTitle('Invoice preview')).toBeInTheDocument()
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' }).at(-1)!,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'INV/2026-27/0001' }))
     expect(await screen.findByLabelText('Invoice INV/2026-27/0001')).toBeInTheDocument()
     expect(screen.getByLabelText('Invoices')).toBeInTheDocument()
