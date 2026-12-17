@@ -1,6 +1,7 @@
 import { authedFetch } from '@shared/auth/authedFetch'
 import { downloadBlob } from '@shared/utils/download'
 import {
+  asPdf,
   payslipPdfFilename,
   type Appraisal,
   type HolidayRow,
@@ -135,13 +136,15 @@ export const requestMyLeave = (body: {
 }) => authedFetch<LeaveRequest>('/hrms/me/leave', { method: 'POST', body })
 export const loadMyPayslips = () => authedFetch<Page<Payslip>>('/hrms/me/payslips')
 export const loadMyPayslipDetail = (id: string) => authedFetch<Payslip>(`/hrms/me/payslips/${id}`)
+/** The signed-in employee's own payslip PDF, for preview or download. */
+export async function fetchMyPayslipPdf(slipId: string): Promise<Blob> {
+  return asPdf(await authedFetch<Blob>(`/hrms/me/payslips/${slipId}/pdf`, { responseAs: 'blob' }))
+}
+
 export async function downloadMyPayslipPdf(
   slip: Pick<Payslip, 'id' | 'employee_code' | 'pay_month'>,
 ): Promise<void> {
-  const pdf = await authedFetch<Blob>(`/hrms/me/payslips/${slip.id}/pdf`, {
-    responseAs: 'blob',
-  })
-  downloadBlob(payslipPdfFilename(slip), pdf)
+  downloadBlob(payslipPdfFilename(slip), await fetchMyPayslipPdf(slip.id))
 }
 export type EmployeeProject = { id: string; name: string; status: string }
 export const loadMyProjects = () => authedFetch<EmployeeProject[]>('/hrms/me/projects')

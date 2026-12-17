@@ -19,12 +19,15 @@ export default function FilePreviewDialog({
   cacheKey,
   load,
   onClose,
+  wide = false,
 }: {
   title: string
   subtitle?: string
   cacheKey: string
   load: () => Promise<FileSource>
   onClose: () => void
+  /** A document to read, such as a payslip: a wider dialog, a taller frame, a PDF fitted to it. */
+  wide?: boolean
 }) {
   const file = useAsync(`file-preview:${cacheKey}`, load)
   // This dialog often opens on top of another one (a drawer, a library). Escape closes this one
@@ -45,6 +48,7 @@ export default function FilePreviewDialog({
       title={title}
       subtitle={subtitle}
       onClose={onClose}
+      className={wide ? 'max-w-[min(1100px,95vw)]' : undefined}
       footer={<>{ready && <Button onClick={() => saveFile(title, ready)}>Download</Button>}</>}
     >
       {file.error ? (
@@ -55,6 +59,8 @@ export default function FilePreviewDialog({
         <FilePreview
           file={ready}
           name={title}
+          fitWidth={wide}
+          height={wide ? '75vh' : undefined}
           fallback={<Button onClick={() => saveFile(title, ready)}>Download it instead</Button>}
         />
       ) : (

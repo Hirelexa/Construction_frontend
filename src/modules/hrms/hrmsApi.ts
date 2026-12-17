@@ -637,22 +637,29 @@ export const createPayRun = (payMonth: string) =>
 export const listPayslips = (payRunId: string) =>
   authedFetch<PageResponse<Payslip>>(`/hrms/payroll/runs/${payRunId}/payslips?limit=100`)
 
+/** The payslip as a PDF the browser can show (typed as a PDF even if the server sends no type). */
+export const asPdf = (file: Blob): Blob =>
+  file.type === 'application/pdf' ? file : new Blob([file], { type: 'application/pdf' })
+
+/** One employee's payslip PDF from a pay run, for preview or download. */
+export async function fetchPayrollPayslipPdf(payRunId: string, slipId: string): Promise<Blob> {
+  return asPdf(
+    await authedFetch<Blob>(`/hrms/payroll/runs/${payRunId}/payslips/${slipId}/pdf`, {
+      responseAs: 'blob',
+    }),
+  )
+}
+
 export async function downloadPayrollPayslipPdf(
   payRunId: string,
   slip: Pick<Payslip, 'id' | 'employee_code' | 'pay_month'>,
   fallbackMonth?: string,
 ): Promise<void> {
-  const pdf = await authedFetch<Blob>(
-    `/hrms/payroll/runs/${payRunId}/payslips/${slip.id}/pdf`,
-    { responseAs: 'blob' },
-  )
+  const pdf = await fetchPayrollPayslipPdf(payRunId, slip.id)
   downloadBlob(payslipPdfFilename(slip, fallbackMonth), pdf)
 }
 
-export async function downloadPayRunPayslipsZip(
-  payRunId: string,
-  payMonth: string,
-): Promise<void> {
+export async function downloadPayRunPayslipsZip(payRunId: string, payMonth: string): Promise<void> {
   const archive = await authedFetch<Blob>(`/hrms/payroll/runs/${payRunId}/payslips/zip`, {
     responseAs: 'blob',
   })

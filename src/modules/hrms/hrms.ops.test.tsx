@@ -722,10 +722,11 @@ describe('HRMS operations UI', () => {
     const appraisalsTab = within(tablist).getByRole('tab', { name: 'Appraisals' })
     expect(runsTab).toHaveAttribute('aria-selected', 'true')
     expect(appraisalsTab).toHaveTextContent('Appraisals')
-    expect(within(tablist).getAllByRole('tab').map((t) => t.textContent)).toEqual([
-      'Pay runs & payslips',
-      'Appraisals',
-    ])
+    expect(
+      within(tablist)
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['Pay runs & payslips', 'Appraisals'])
 
     expect(screen.getByText('Draft')).toBeInTheDocument()
     expect(screen.getByLabelText('Filter pay runs by year')).toBeInTheDocument()
@@ -736,12 +737,16 @@ describe('HRMS operations UI', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit salary structure' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'View payslips' }))
-    expect(await screen.findByRole('heading', { name: 'Payslips · December 2026' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Payslips · December 2026' }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Payroll / view' })).toHaveAttribute(
       'href',
       '/hrms/payroll',
     )
-    expect(within(screen.getByRole('table')).getByText('Vikram Singh (EMP-301)')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('table')).getByText('Vikram Singh (EMP-301)'),
+    ).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByText('₹33,050')).toBeInTheDocument()
     view.unmount()
 
@@ -1128,8 +1133,8 @@ describe('HRMS operations UI', () => {
     })
 
     renderHrms('/hrms/payroll')
-    fireEvent.click(await screen.findByRole('button', { name: 'Actions for December 2026' }))
-    fireEvent.click(screen.getByRole('button', { name: 'View payslips' }))
+    // Each month has a View button beside its Updated column.
+    fireEvent.click(await screen.findByRole('button', { name: 'View payslips for December 2026' }))
     expect(
       await screen.findByRole('heading', { name: 'Payslips · December 2026' }),
     ).toBeInTheDocument()
@@ -1154,12 +1159,103 @@ describe('HRMS operations UI', () => {
     expect(within(breakdown).getByText('HDFC Bank (••••4321)')).toBeInTheDocument()
     expect(within(breakdown).getByText('100987654321')).toBeInTheDocument()
     expect(within(breakdown).getByText('₹2,750')).toBeInTheDocument()
+
+    // The payslip itself, as it downloads, on top of the breakdown.
+    fireEvent.click(within(breakdown).getByRole('button', { name: 'Preview PDF' }))
+    const preview = await screen.findByRole('dialog', { name: 'Payslip-EMP-301-2026-12.pdf' })
+    expect(within(preview).getByText('Vikram Singh (EMP-301) · December 2026')).toBeInTheDocument()
+    // Fitted to the frame's width, without the thumbnail panel, so the page is readable.
+    expect(
+      await within(preview).findByTitle('Preview of Payslip-EMP-301-2026-12.pdf'),
+    ).toHaveAttribute('src', 'blob:payslip#view=FitH&navpanes=0')
+    expect(within(preview).getByRole('button', { name: 'Download' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Payslip-EMP-301-2026-12.pdf' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('dialog', { name: 'Payslip · December 2026' })).toBeInTheDocument()
     fireEvent.click(within(breakdown).getAllByRole('button', { name: 'Close' })[0])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Vikram Singh' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Preview PDF' }))
+    expect(await screen.findByTitle('Preview of Payslip-EMP-301-2026-12.pdf')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
 
     fireEvent.click(screen.getByRole('link', { name: 'Payroll / view' }))
     expect(
       await screen.findByRole('heading', { name: 'Payroll & performance' }),
     ).toBeInTheDocument()
+  })
+
+  describe('My timesheets', () => {
+    const signInEmployee = () =>
+      startSession(
+        {
+          id: 'u-emp',
+          name: 'emp',
+          email: 'emp1@acme.test',
+          organization: 'Acme Builders',
+          roleLabel: 'Member',
+          projects: 'All projects',
+          permissions: [],
+          modules: ['hrms'],
+          modulePermissions: { crm: [], hrms: ['hrms:attendance_view_own', 'hrms:timesheet_own'] },
+        },
+        'tok',
+        600,
+      )
+    const base = {
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/me/timesheets': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+    }
+
+    it('offers the projects on the employee record and submits to the chosen one', async () => {
+      signInEmployee()
+      const { calls } = mockApi({
+        ...base,
+        '/hrms/me/projects': { body: [{ id: 'p-h', name: 'Hirelexa', status: 'active' }] },
+        '/hrms/me/timesheets': (init) =>
+          init.method === 'POST'
+            ? { status: 201, body: {} }
+            : { body: { items: [], total: 0, limit: 100, offset: 0 } },
+      })
+      renderHrms('/hrms/me/timesheets')
+      const select = await screen.findByLabelText('Timesheet project')
+      expect(await within(select).findByRole('option', { name: 'Hirelexa' })).toBeInTheDocument()
+      fireEvent.change(select, { target: { value: 'p-h' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Submit timesheet' }))
+      await waitFor(() => expect(sent(calls, '/hrms/me/timesheets', 'POST')).toHaveLength(1))
+      expect(bodyOf(sent(calls, '/hrms/me/timesheets', 'POST')[0])).toMatchObject({
+        project_id: 'p-h',
+      })
+    })
+
+    it('says so when the project list cannot be loaded, instead of an empty list', async () => {
+      signInEmployee()
+      mockApi({
+        ...base,
+        '/hrms/me/projects': {
+          status: 404,
+          body: { error: { code: 'not_found', message: 'Not Found' } },
+        },
+      })
+      renderHrms('/hrms/me/timesheets')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Could not load your projects: Not Found',
+      )
+      expect(screen.getByRole('button', { name: 'Submit timesheet' })).toBeDisabled()
+    })
+
+    it('explains an empty project list', async () => {
+      signInEmployee()
+      mockApi({ ...base, '/hrms/me/projects': { body: [] } })
+      renderHrms('/hrms/me/timesheets')
+      expect(
+        await screen.findByText(/No project is open for timesheets on your record/),
+      ).toBeInTheDocument()
+    })
   })
 
   it('lets employees and site managers inspect complete payslips and download PDFs', async () => {
@@ -1217,7 +1313,12 @@ describe('HRMS operations UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
     await waitFor(() => expect(sent(calls, '/hrms/me/payslips/ps1/pdf', 'GET')).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: 'View breakdown' }))
-    expect(await screen.findByRole('dialog', { name: 'Payslip · November 2026' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('dialog', { name: 'Payslip · November 2026' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Preview PDF' }))
+    expect(await screen.findByTitle('Preview of Payslip-EMP-0001-2026-11.pdf')).toBeInTheDocument()
     empView.unmount()
 
     startSession(

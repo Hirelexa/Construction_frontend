@@ -8,6 +8,7 @@ import {
   Card,
   DataTable,
   EmptyState,
+  FilePreviewDialog,
   Input,
   MenuItem,
   PageHeader,
@@ -22,9 +23,11 @@ import { TableShimmer, type ShimmerColumn } from './TableShimmer'
 import {
   downloadPayRunPayslipsZip,
   downloadPayrollPayslipPdf,
+  fetchPayrollPayslipPdf,
   formatPayMonth,
   listPayRuns,
   listPayslips,
+  payslipPdfFilename,
   payslipTotalDeductions,
   type PayRun,
   type Payslip,
@@ -53,6 +56,7 @@ export default function PayRunPayslipsPage() {
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [detailSlip, setDetailSlip] = useState<Payslip | null>(null)
+  const [previewSlip, setPreviewSlip] = useState<Payslip | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [downloadingZip, setDownloadingZip] = useState(false)
 
@@ -151,12 +155,8 @@ export default function PayRunPayslipsPage() {
       width: 120,
       render: (slip) => (
         <div className="space-y-0.5 text-caption">
-          <div className="font-medium text-foreground-ink">
-            Basic {inr(Number(slip.basic_pay))}
-          </div>
-          <div className="text-foreground-muted">
-            Allowances {inr(Number(slip.allowances))}
-          </div>
+          <div className="font-medium text-foreground-ink">Basic {inr(Number(slip.basic_pay))}</div>
+          <div className="text-foreground-muted">Allowances {inr(Number(slip.allowances))}</div>
         </div>
       ),
     },
@@ -185,9 +185,7 @@ export default function PayRunPayslipsPage() {
       width: 140,
       render: (slip) => (
         <div className="space-y-0.5 text-caption">
-          <div className="font-medium text-foreground-ink">
-            {inr(payslipTotalDeductions(slip))}
-          </div>
+          <div className="font-medium text-foreground-ink">{inr(payslipTotalDeductions(slip))}</div>
           <div className="text-foreground-muted">
             LOP {slip.unpaid_leave_days}d ({inr(Number(slip.lop_deduction))}) + Fixed{' '}
             {inr(Number(slip.other_deductions))}
@@ -231,6 +229,14 @@ export default function PayRunPayslipsPage() {
                 }}
               >
                 View breakdown
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  close()
+                  setPreviewSlip(slip)
+                }}
+              >
+                Preview PDF
               </MenuItem>
               <MenuItem
                 onClick={() => {
@@ -349,11 +355,7 @@ export default function PayRunPayslipsPage() {
               }
             />
           ) : (
-            <DataTable
-              columns={columns}
-              rows={filteredPayslips}
-              rowKey={(slip) => slip.id}
-            />
+            <DataTable columns={columns} rows={filteredPayslips} rowKey={(slip) => slip.id} />
           )}
 
           <PayslipBreakdownModal
@@ -361,8 +363,19 @@ export default function PayRunPayslipsPage() {
             fallbackMonth={activeMonthIso}
             onClose={() => setDetailSlip(null)}
             onDownload={(s) => void downloadSlipPdf(s)}
+            onPreview={setPreviewSlip}
             downloading={detailSlip !== null && downloadingId === detailSlip.id}
           />
+          {previewSlip && (
+            <FilePreviewDialog
+              wide
+              title={payslipPdfFilename(previewSlip, activeMonthIso || undefined)}
+              subtitle={`${previewSlip.employee_name} (${previewSlip.employee_code}) · ${formatPayMonth(previewSlip.pay_month ?? activeMonthIso)}`}
+              cacheKey={`payslip:${previewSlip.pay_run_id}:${previewSlip.id}`}
+              load={() => fetchPayrollPayslipPdf(previewSlip.pay_run_id, previewSlip.id)}
+              onClose={() => setPreviewSlip(null)}
+            />
+          )}
         </>
       )}
     </div>

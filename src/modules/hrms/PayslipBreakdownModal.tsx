@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react'
+import { Download, Eye } from 'lucide-react'
 import { Badge, Button, Modal, Text } from '@shared/components'
 import { fmtDayYear, inr } from '@shared/utils/format'
 import {
@@ -14,6 +14,8 @@ type Props = {
   slip: Payslip | null
   onClose: () => void
   onDownload?: (slip: Payslip) => void
+  /** Show the payslip PDF itself, as it downloads. */
+  onPreview?: (slip: Payslip) => void
   downloading?: boolean
   fallbackMonth?: string
 }
@@ -22,6 +24,7 @@ export default function PayslipBreakdownModal({
   slip,
   onClose,
   onDownload,
+  onPreview,
   downloading = false,
   fallbackMonth,
 }: Props) {
@@ -60,12 +63,14 @@ export default function PayslipBreakdownModal({
       footer={
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>Close</Button>
+          {onPreview && (
+            <Button onClick={() => onPreview(slip)}>
+              <Eye size={14} className="mr-1.5" aria-hidden="true" />
+              Preview PDF
+            </Button>
+          )}
           {onDownload && (
-            <Button
-              variant="primary"
-              disabled={downloading}
-              onClick={() => onDownload(slip)}
-            >
+            <Button variant="primary" disabled={downloading} onClick={() => onDownload(slip)}>
               <Download size={14} className="mr-1.5" aria-hidden="true" />
               {downloading ? 'Downloading…' : 'Download PDF'}
             </Button>

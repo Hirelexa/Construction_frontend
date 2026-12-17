@@ -20,6 +20,7 @@ import {
   Button,
   Card,
   EmptyState,
+  FilePreviewDialog,
   FormField,
   Input,
   PageHeader,
@@ -33,6 +34,7 @@ import PayslipBreakdownModal from '../../PayslipBreakdownModal'
 import {
   capitalizeStatus,
   formatPayMonth,
+  payslipPdfFilename,
   payslipStatusTone,
   payslipTotalDeductions,
 } from '../../hrmsApi'
@@ -41,6 +43,7 @@ import { extractQrToken } from './qrToken'
 import {
   createMyTimesheet,
   downloadMyPayslipPdf,
+  fetchMyPayslipPdf,
   loadMyAppraisals,
   loadMyAttendance,
   loadMyLeave,
@@ -871,6 +874,7 @@ export function EmployeePayslips() {
   const toast = useToast()
   const result = useAsync('hrms:me:payslips', loadMyPayslips)
   const [detail, setDetail] = useState<Payslip | null>(null)
+  const [preview, setPreview] = useState<Payslip | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   if (result.error !== undefined) return <ErrorState error={result.error} />
   if (!result.data) return <p className="text-body text-foreground-muted">Loading payslips…</p>
@@ -935,14 +939,15 @@ export function EmployeePayslips() {
                   <span className="text-right font-medium">{inr(Number(slip.overtime_pay))}</span>
                   <span className="text-foreground-muted">Gross pay</span>
                   <span className="text-right font-medium">{inr(Number(slip.gross_pay))}</span>
-                  <span className="text-foreground-muted">
-                    Deductions (LOP + Fixed)
-                  </span>
+                  <span className="text-foreground-muted">Deductions (LOP + Fixed)</span>
                   <span className="text-right font-medium">{inr(totalDeductions)}</span>
                 </div>
                 <div className="mt-4 flex flex-wrap justify-end gap-2">
                   <Button size="sm" onClick={() => void openDetail(slip.id)}>
                     View breakdown
+                  </Button>
+                  <Button size="sm" onClick={() => setPreview(slip)}>
+                    Preview PDF
                   </Button>
                   <Button
                     size="sm"
@@ -963,8 +968,19 @@ export function EmployeePayslips() {
         slip={detail}
         onClose={() => setDetail(null)}
         onDownload={(s) => void downloadSlip(s)}
+        onPreview={setPreview}
         downloading={detail !== null && downloadingId === detail.id}
       />
+      {preview && (
+        <FilePreviewDialog
+          wide
+          title={payslipPdfFilename(preview)}
+          subtitle={formatPayMonth(preview.pay_month)}
+          cacheKey={`my-payslip:${preview.id}`}
+          load={() => fetchMyPayslipPdf(preview.id)}
+          onClose={() => setPreview(null)}
+        />
+      )}
     </div>
   )
 }
@@ -1034,6 +1050,17 @@ function EmployeeTimesheets() {
                 </option>
               ))}
             </select>
+            {/* An empty list must say why: a failed request looked the same as having no projects. */}
+            {projects.error !== undefined ? (
+              <p role="alert" className="mt-1 text-caption text-danger">
+                Could not load your projects: {errorMessage(projects.error)}
+              </p>
+            ) : projects.data && activeProjects.length === 0 ? (
+              <p className="mt-1 text-caption text-foreground-muted">
+                No project is open for timesheets on your record. Ask HR to link your login to your
+                employee record and add you to a project.
+              </p>
+            ) : null}
           </FormField>
           <FormField label="Work date" required>
             <Input

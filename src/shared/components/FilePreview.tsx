@@ -17,9 +17,12 @@ export function FilePreview({
   height = '70vh',
   className,
   fallback,
+  fitWidth = false,
 }: {
   file: FileSource
   name: string
+  /** Open a PDF fitted to the frame's width, without the page thumbnails beside it. */
+  fitWidth?: boolean
   /** A CSS length: the tallest an image gets, and the height of a PDF's frame. */
   height?: string
   className?: string
@@ -51,7 +54,7 @@ export function FilePreview({
     />
   ) : (
     <iframe
-      src={url}
+      src={fitWidth ? `${url}#view=FitH&navpanes=0` : url}
       title={`Preview of ${name}`}
       style={{ height }}
       className={cn('w-full rounded-control border border-line', className)}
