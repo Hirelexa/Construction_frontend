@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Bell, CheckCheck, Trash2 } from 'lucide-react'
 import {
   Badge,
@@ -46,36 +46,19 @@ export default function NotificationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={project.name ? `Control center · ${project.name}` : 'Control center'}
         title="Notification centre"
         hideTitle
         subtitle="Live unread alerts, workspace notifications, and operational follow-ups."
         actions={
-          <>
-            <Link to="/overview">
-              <Button>
-                <ArrowLeft size={15} className="mr-1.5" />
-                Back to Control center
-              </Button>
-            </Link>
-            <Button disabled={n.unread === 0} onClick={() => void n.markAllRead()}>
-              <CheckCheck size={15} className="mr-1.5" />
-              Mark all read
-            </Button>
-            <Button
-              variant="danger"
-              disabled={n.items.length === 0 || confirmClearAll}
-              onClick={() => setConfirmClearAll(true)}
-            >
-              <Trash2 size={15} className="mr-1.5" />
-              Clear all
-            </Button>
-          </>
+          <Button onClick={() => navigate(-1)}>
+            <ArrowLeft size={15} className="mr-1.5" />
+            Back
+          </Button>
         }
         kpis={[
-          { label: 'Unread', value: String(n.unread), note: 'Unread notifications' },
-          { label: 'Loaded', value: String(n.items.length), note: 'Recent feed items' },
-          { label: 'Attention', value: String(alerts.length), note: 'Project action items' },
+          { label: 'Unread', value: String(n.unread), info: 'Unread notifications' },
+          { label: 'Loaded', value: String(n.items.length), info: 'Recent feed items' },
+          { label: 'Attention', value: String(alerts.length), info: 'Project action items' },
         ]}
       />
 
@@ -139,9 +122,24 @@ export default function NotificationsPage() {
             Unread ({n.unread})
           </Button>
         </div>
-        <Button size="sm" onClick={() => void n.refresh()}>
-          Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" disabled={n.unread === 0} onClick={() => void n.markAllRead()}>
+            <CheckCheck size={14} className="mr-1.5" />
+            Mark all read
+          </Button>
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={n.items.length === 0 || confirmClearAll}
+            onClick={() => setConfirmClearAll(true)}
+          >
+            <Trash2 size={14} className="mr-1.5" />
+            Clear all
+          </Button>
+          <Button size="sm" onClick={() => void n.refresh()}>
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {n.error && (
