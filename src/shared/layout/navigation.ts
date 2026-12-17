@@ -67,7 +67,7 @@ export const railItems: readonly RailItem[] = [
     to: '/crm/campaign',
     match: '/crm/campaign',
     icon: Flag,
-    anyPermission: ['marketing:view', 'marketing:campaign'],
+    permission: 'marketing:campaign',
   },
   {
     id: 'presales',
@@ -75,7 +75,7 @@ export const railItems: readonly RailItem[] = [
     to: '/crm/presales',
     match: '/crm/presales',
     icon: PhoneCall,
-    anyPermission: ['presales:view', 'sales:view'],
+    permission: 'presales:view',
   },
   {
     id: 'sales',
@@ -107,7 +107,7 @@ export const railItems: readonly RailItem[] = [
     to: '/crm/bookings',
     match: '/crm/bookings',
     icon: Building2,
-    anyPermission: ['postsales:view', 'owners:view'],
+    permission: 'postsales:view',
   },
   {
     id: 'milestones',
@@ -115,7 +115,7 @@ export const railItems: readonly RailItem[] = [
     to: '/crm/milestones',
     match: '/crm/milestones',
     icon: CheckCircle2,
-    anyPermission: ['milestones:view', 'inventory:view'],
+    permission: 'milestones:view',
   },
   {
     id: 'finance',
@@ -131,7 +131,7 @@ export const railItems: readonly RailItem[] = [
     to: '/crm/commhub',
     match: '/crm/commhub',
     icon: MessageSquare,
-    anyPermission: ['commhub:view', 'marketing:campaign', 'sales:view'],
+    permission: 'commhub:view',
   },
   {
     id: 'reports',
@@ -139,7 +139,7 @@ export const railItems: readonly RailItem[] = [
     to: '/crm/reports',
     match: '/crm/reports',
     icon: BarChart3,
-    anyPermission: ['reports:view', 'dashboard:view'],
+    permission: 'reports:view',
   },
 ]
 

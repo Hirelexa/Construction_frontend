@@ -174,4 +174,35 @@ describe('changing your password', () => {
     )
     expect(screen.getByLabelText('Current password')).toHaveValue('not my password')
   })
+
+  it('shows assigned CRM and HRMS roles and responsibilities on Profile', async () => {
+    startSession(
+      {
+        id: 'u-dual',
+        name: 'crm employee1',
+        email: 'crm@mailinator.com',
+        roleLabel: 'Member',
+        organization: 'Acme',
+        projects: 'my home',
+        permissions: ['sales:view', 'hrms:leave_own'],
+        modules: ['crm', 'hrms'],
+        moduleRoles: { crm: 'Sales executive', hrms: 'Employee' },
+      },
+      'token',
+      900,
+    )
+    mockApi({ '/auth/sessions': { body: SESSIONS } })
+    renderProfile()
+    await screen.findByText('Assigned work & access')
+    expect(screen.getByText('Sales executive')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Works leads, follow-ups, site visits, inventory holds, and booking requests.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Employee')).toBeInTheDocument()
+    expect(
+      screen.getByText('Self-service attendance check-in/out, leave requests, and payslips.'),
+    ).toBeInTheDocument()
+  })
 })

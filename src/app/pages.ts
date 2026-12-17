@@ -43,6 +43,10 @@ export const OverviewPage = page(() => import('@modules/overview'), 'OverviewPag
 export const ModuleConfigPage = page(() => import('@modules/overview'), 'ModuleConfigPage')
 export const NotificationsPage = page(() => import('@modules/overview'), 'NotificationsPage')
 export const PartnersModule = page(() => import('@modules/crm/marketing'), 'PartnersModule')
+export const ChannelPartnerPortal = page(
+  () => import('@modules/crm/portals/ChannelPartnerPortal'),
+  'default',
+)
 export const HrmsModule = page(() => import('@modules/hrms'), 'HrmsModule')
 export const LinkRedirectPage = page(() => import('@modules/links'), 'LinkRedirectPage')
 export const UnsubscribePage = page(() => import('@modules/unsubscribe'), 'UnsubscribePage')
