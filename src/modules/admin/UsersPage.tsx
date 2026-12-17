@@ -85,7 +85,6 @@ export default function UsersPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        eyebrow="Admin"
         title="Users"
         subtitle={`${users.length} people across ${roles.length} roles. Changes here are recorded in the audit log.`}
         actions={
@@ -170,7 +169,8 @@ export default function UsersPage() {
                                   from: current,
                                   to: next.name,
                                   where: 'the organization',
-                                  apply: () => void run(() => setUserRole(u, next.id), 'Role changed'),
+                                  apply: () =>
+                                    void run(() => setUserRole(u, next.id), 'Role changed'),
                                 })
                             }}
                           />

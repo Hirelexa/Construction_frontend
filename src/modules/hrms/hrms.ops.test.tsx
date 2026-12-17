@@ -599,6 +599,43 @@ describe('HRMS operations UI', () => {
       '/hrms/timesheets?limit=100': {
         body: { items: timesheets, total: 1, limit: 100, offset: 0 },
       },
+      '/hrms/timesheets': (init) => ({
+        status: 201,
+        body: {
+          ...timesheets[0],
+          id: 'ts2',
+          ...(JSON.parse(String(init.body)) as Record<string, unknown>),
+        },
+      }),
+      '/hrms/employees?status=active&limit=20&offset=0': {
+        body: {
+          items: [
+            {
+              id: 'e10',
+              employee_code: 'EMP-0010',
+              full_name: 'Sandeep Singh',
+              email: null,
+              phone: null,
+              designation: 'Site Engineer',
+              department_id: null,
+              department_name: 'Civil',
+              manager_id: null,
+              manager_name: null,
+              projects: [],
+              employment_type: 'full_time',
+              worker_kind: 'site',
+              status: 'active',
+              joined_on: '2026-01-01',
+              exited_on: null,
+              has_login: false,
+            },
+          ],
+          total: 1,
+          limit: 20,
+          offset: 0,
+          counts: {},
+        },
+      },
       '/hrms/timesheets/ts1': () => ({
         body: { ...timesheets[0], status: 'approved', approved_at: '2026-12-03T10:00:00Z' },
       }),
@@ -614,6 +651,19 @@ describe('HRMS operations UI', () => {
     expect(await screen.findByText('Arjun Mehta')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(sent(calls, '/hrms/timesheets/ts1', 'PATCH')).toHaveLength(1))
+
+    fireEvent.click(screen.getByRole('button', { name: /Log timesheet/ }))
+    const tsDialog = await screen.findByRole('dialog', { name: 'Log daily timesheet' })
+    expect(within(tsDialog).queryByPlaceholderText('e.g. EMP-101')).not.toBeInTheDocument()
+    const picker = within(tsDialog).getByRole('combobox', { name: 'Timesheet employee' })
+    fireEvent.focus(picker)
+    const option = await within(tsDialog).findByRole('option', { name: /Sandeep Singh/ })
+    fireEvent.mouseDown(option)
+    fireEvent.click(within(tsDialog).getByRole('button', { name: 'Save entry' }))
+    await waitFor(() => expect(sent(calls, '/hrms/timesheets', 'POST')).toHaveLength(1))
+    const postedTs = JSON.parse(String(sent(calls, '/hrms/timesheets', 'POST')[0].init.body))
+    expect(postedTs.employee_code).toBe('EMP-0010')
+    expect(postedTs.employee_name).toBe('Sandeep Singh')
   })
 
   it('displays payroll runs & payslips for Payroll role and hides pay tabs for Viewer', async () => {
@@ -722,13 +772,16 @@ describe('HRMS operations UI', () => {
     const appraisalsTab = within(tablist).getByRole('tab', { name: 'Appraisals' })
     expect(runsTab).toHaveAttribute('aria-selected', 'true')
     expect(appraisalsTab).toHaveTextContent('Appraisals')
-    expect(within(tablist).getAllByRole('tab').map((t) => t.textContent)).toEqual([
-      'Pay runs & payslips',
-      'Appraisals',
-    ])
+    expect(
+      within(tablist)
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['Pay runs & payslips', 'Appraisals'])
 
     expect(screen.getByText('Draft')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Pay runs: Monthly payroll batches' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: 'Pay runs: Monthly payroll batches' }),
+    ).toBeInTheDocument()
     expect(screen.getByLabelText('Filter pay runs by year')).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /^Gross pay/ })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /^Net pay/ })).toBeInTheDocument()
@@ -737,12 +790,16 @@ describe('HRMS operations UI', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit salary structure' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'View payslips' }))
-    expect(await screen.findByRole('heading', { name: 'Payslips · December 2026' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Payslips · December 2026' }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Payroll / view' })).toHaveAttribute(
       'href',
       '/hrms/payroll',
     )
-    expect(within(screen.getByRole('table')).getByText('Vikram Singh (EMP-301)')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('table')).getByText('Vikram Singh (EMP-301)'),
+    ).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByText('₹33,050')).toBeInTheDocument()
     view.unmount()
 
@@ -1319,7 +1376,9 @@ describe('HRMS operations UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
     await waitFor(() => expect(sent(calls, '/hrms/me/payslips/ps1/pdf', 'GET')).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: 'View breakdown' }))
-    expect(await screen.findByRole('dialog', { name: 'Payslip · November 2026' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('dialog', { name: 'Payslip · November 2026' }),
+    ).toBeInTheDocument()
     empView.unmount()
 
     startSession(

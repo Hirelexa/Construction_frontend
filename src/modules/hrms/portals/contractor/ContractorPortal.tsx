@@ -278,13 +278,10 @@ function ContractorWorkers() {
         </Card>
       ) : (
         <Card padded={false}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+          <div className="border-b border-line px-4 py-3">
             <Text as="h2" variant="subheading">
               Registered workers
             </Text>
-            <Badge tone="neutral">
-              {workers.data.items.length} {workers.data.items.length === 1 ? 'worker' : 'workers'}
-            </Badge>
           </div>
           <DataTable
             columns={workerColumns}

@@ -249,7 +249,6 @@ export default function SiteConfigurationPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        eyebrow="Site configuration"
         title="Roles & permissions"
         subtitle="Create roles and switch each permission, or a whole module, on or off for a role. Changes apply once you save."
       />

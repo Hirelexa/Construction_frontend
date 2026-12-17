@@ -129,7 +129,6 @@ export default function SourcesSettingsPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow="Settings"
         title="Lead sources, API keys & QR forms"
         subtitle="Manage per-source intake API keys for external webhooks and generate QR codes or capture forms for websites, newspapers, and hoardings."
         actions={

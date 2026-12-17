@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { type BadgeTone } from '@shared/components'
 import { useAsync } from '@shared/api/useAsync'
 import { listProjects } from '@shared/api/projects'
@@ -7,8 +7,10 @@ import {
   loadEmployees,
   type AttendanceStatus,
   type CandidateStage,
+  type EmployeeRow,
   type EmployeeStatus,
 } from './api'
+import type { SearchOption } from './SearchSelect'
 
 export const SELECT =
   'h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input text-foreground-ink outline-none focus:border-brand focus:ring-3 focus:ring-brand/15 disabled:opacity-60'
@@ -85,6 +87,55 @@ export function useEmployeeOptions(revision = 0): Option[] {
   return (people.data?.items ?? [])
     .filter((e) => e.status !== 'exited')
     .map((e) => ({ id: e.id, label: `${e.full_name} · ${e.employee_code}` }))
+}
+
+/** Debounced search over active employees for HRMS search-and-select pickers. */
+export function useEmployeeSearch(enabled: boolean) {
+  const [selected, setSelected] = useState<EmployeeRow | null>(null)
+  const [query, setQuery] = useState('')
+  const [matches, setMatches] = useState<EmployeeRow[]>([])
+
+  useEffect(() => {
+    if (!enabled) return
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      loadEmployees(
+        { q: query.trim(), status: 'active', department_id: '', worker_kind: '' },
+        20,
+        0,
+      )
+        .then((page) => {
+          if (!cancelled) setMatches(page.items)
+        })
+        .catch(() => {
+          if (!cancelled) setMatches([])
+        })
+    }, 250)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [enabled, query])
+
+  const options: SearchOption[] = [
+    ...(selected && !matches.some((e) => e.id === selected.id) ? [selected] : []),
+    ...matches,
+  ].map((e) => ({
+    value: e.id,
+    label: e.full_name,
+    badge: e.employee_code,
+    hint: [e.designation, e.department_name].filter(Boolean).join(' · ') || undefined,
+  }))
+
+  const selectById = (id: string) =>
+    setSelected(matches.find((e) => e.id === id) ?? (selected?.id === id ? selected : null))
+
+  const reset = () => {
+    setSelected(null)
+    setQuery('')
+  }
+
+  return { selected, options, setQuery, selectById, reset }
 }
 
 /** The departments in use, by name. */
