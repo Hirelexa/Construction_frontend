@@ -7,7 +7,11 @@ import {
   restrictedCrmPortalRedirect,
 } from './portalFor'
 
-function userWith(roleLabel: string, permissions: string[] = [], isSystemRole = false): SessionUser {
+function userWith(
+  roleLabel: string,
+  permissions: string[] = [],
+  isSystemRole = false,
+): SessionUser {
   return {
     id: 'u1',
     name: 'Test User',

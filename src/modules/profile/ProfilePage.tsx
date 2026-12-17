@@ -9,12 +9,10 @@ import { ChangePasswordCard, SessionsCard } from './SecuritySection'
 
 const ROLE_RESPONSIBILITIES: Record<string, string> = {
   administrator: 'Full organization access, user and role management, and site configuration.',
-  'project manager':
-    'Runs CRM projects end-to-end across leads, sales, inventory, and post-sales.',
+  'project manager': 'Runs CRM projects end-to-end across leads, sales, inventory, and post-sales.',
   'crm / project manager':
     'Runs CRM projects end-to-end across leads, sales, inventory, and post-sales.',
-  'sales executive':
-    'Works leads, follow-ups, site visits, inventory holds, and booking requests.',
+  'sales executive': 'Works leads, follow-ups, site visits, inventory holds, and booking requests.',
   sales: 'Works leads, follow-ups, site visits, inventory holds, and booking requests.',
   accounts: 'Manages customer invoices, payment receipts, milestones, and reconciliation.',
   finance: 'Manages customer invoices, payment receipts, milestones, and reconciliation.',

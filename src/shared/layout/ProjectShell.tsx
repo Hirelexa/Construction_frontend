@@ -18,11 +18,7 @@ import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
 import { refreshProjects } from '../project/refreshProjects'
 import { cn } from '../utils/cn'
-import {
-  CRM_PORTAL_SECTIONS,
-  crmLandingFor,
-  crmPortalFor,
-} from '@modules/crm/portals/portalFor'
+import { CRM_PORTAL_SECTIONS, crmLandingFor, crmPortalFor } from '@modules/crm/portals/portalFor'
 import {
   hrmsLandingFor,
   PORTAL_ONLY,

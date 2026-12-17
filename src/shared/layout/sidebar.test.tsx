@@ -221,7 +221,9 @@ describe('main navigation in the left sidebar', () => {
     const workspace = screen.getByRole('navigation', { name: 'Workspace' })
     expect(within(workspace).getByRole('link', { name: 'CRM' })).toBeInTheDocument()
     expect(within(workspace).getByRole('link', { name: 'HRMS' })).toBeInTheDocument()
-    expect(within(workspace).queryByRole('link', { name: 'Control center' })).not.toBeInTheDocument()
+    expect(
+      within(workspace).queryByRole('link', { name: 'Control center' }),
+    ).not.toBeInTheDocument()
   })
 
   it('collapses and expands the desktop sidebar', () => {
