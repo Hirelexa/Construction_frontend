@@ -13,7 +13,10 @@ export function crmPortalFor(user: SessionUser | null): CrmPortal {
   const holds = (permission: string) => hasPermission(user, permission)
 
   if (user.isSystemRole || role === 'administrator') return 'admin'
-  if (role === 'channel partner') return 'partner'
+  // The role's name, or a role whose only CRM power is the partner's own portal.
+  if (role === 'channel partner' || (holds('partners:portal') && !holds('partners:view'))) {
+    return 'partner'
+  }
   if (role === 'project manager' || role === 'crm / project manager') return 'pm'
   if (role === 'accounts' || role === 'post-sales & finance' || role === 'finance') {
     return 'accounts'
