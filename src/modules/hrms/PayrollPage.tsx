@@ -27,10 +27,12 @@ import {
   capitalizeStatus,
   createAppraisal,
   createPayRun,
+  deletePayRun,
   formatPayMonth,
   listAppraisals,
   listPayRuns,
   listSalaryStructures,
+  recalculatePayRun,
   updateAppraisal,
   updatePayRunStatus,
   upsertSalaryStructure,
@@ -114,6 +116,10 @@ export default function PayrollPage({
 
   const [runModal, setRunModal] = useState(false)
   const [payMonth, setPayMonth] = useState(currentMonth)
+  const [recalculatingId, setRecalculatingId] = useState<string | null>(null)
+  const [deletingRun, setDeletingRun] = useState<PayRun | null>(null)
+  const [deletingRunBusy, setDeletingRunBusy] = useState(false)
+  const [deleteRunError, setDeleteRunError] = useState<string | null>(null)
 
   const [salModal, setSalModal] = useState(false)
   const [editingSalary, setEditingSalary] = useState<SalaryStructure | null>(null)
@@ -125,6 +131,8 @@ export default function PayrollPage({
   const [salaryEmployeeId, setSalaryEmployeeId] = useState('')
   const [eBasic, setEBasic] = useState('30000.00')
   const [eAllow, setEAllow] = useState('5000.00')
+  const [eEpf, setEEpf] = useState('0.00')
+  const [ePt, setEPt] = useState('0.00')
   const [eDed, setEDed] = useState('1000.00')
   const [eOtRate, setEOtRate] = useState('200.00')
   const [eFrom, setEFrom] = useState(todayIso)
@@ -236,9 +244,15 @@ export default function PayrollPage({
     if (existing) {
       setEBasic(existing.basic_pay)
       setEAllow(existing.allowances)
+      setEEpf(existing.epf_contribution ?? '0.00')
+      setEPt(existing.professional_tax ?? '0.00')
       setEDed(existing.deductions)
       setEOtRate(existing.overtime_hourly_rate)
       setEFrom(existing.effective_from)
+    } else {
+      setEEpf('0.00')
+      setEPt('0.00')
+      setEFrom(emp.joined_on || todayIso())
     }
   }
 
@@ -334,14 +348,34 @@ export default function PayrollPage({
                 Edit salary structure
               </MenuItem>
               {run.status === 'draft' && (
-                <MenuItem
-                  onClick={() => {
-                    close()
-                    void setRunStatus(run.id, 'approved')
-                  }}
-                >
-                  Approve
-                </MenuItem>
+                <>
+                  <MenuItem
+                    onClick={() => {
+                      close()
+                      if (recalculatingId !== run.id) void recalculateRun(run.id)
+                    }}
+                  >
+                    {recalculatingId === run.id ? 'Recalculating…' : 'Recalculate'}
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      close()
+                      void setRunStatus(run.id, 'approved')
+                    }}
+                  >
+                    Approve
+                  </MenuItem>
+                  <MenuItem
+                    danger
+                    onClick={() => {
+                      close()
+                      setDeleteRunError(null)
+                      setDeletingRun(run)
+                    }}
+                  >
+                    Delete
+                  </MenuItem>
+                </>
               )}
               {run.status === 'approved' && (
                 <MenuItem
@@ -384,11 +418,42 @@ export default function PayrollPage({
     }
   }
 
+  const recalculateRun = async (id: string) => {
+    setRecalculatingId(id)
+    try {
+      await recalculatePayRun(id)
+      toast('Payroll recalculated cleanly')
+      reload()
+    } catch (err) {
+      toast(errorMessage(err))
+    } finally {
+      setRecalculatingId(null)
+    }
+  }
+
+  const confirmDeleteRun = async () => {
+    if (!deletingRun) return
+    setDeletingRunBusy(true)
+    setDeleteRunError(null)
+    try {
+      await deletePayRun(deletingRun.id)
+      toast('Draft pay run deleted')
+      setDeletingRun(null)
+      reload()
+    } catch (err) {
+      setDeleteRunError(errorMessage(err))
+    } finally {
+      setDeletingRunBusy(false)
+    }
+  }
+
   const openNewSalary = () => {
     setEditingSalary(null)
     setSalaryEmployeeId('')
     setEBasic('30000.00')
     setEAllow('5000.00')
+    setEEpf('0.00')
+    setEPt('0.00')
     setEDed('1000.00')
     setEOtRate('200.00')
     setEFrom(todayIso())
@@ -406,6 +471,8 @@ export default function PayrollPage({
       setSalaryEmployeeId(matched?.id ?? '')
       setEBasic(first.basic_pay)
       setEAllow(first.allowances)
+      setEEpf(first.epf_contribution ?? '0.00')
+      setEPt(first.professional_tax ?? '0.00')
       setEDed(first.deductions)
       setEOtRate(first.overtime_hourly_rate)
       setEFrom(first.effective_from)
@@ -414,6 +481,8 @@ export default function PayrollPage({
       setSalaryEmployeeId('')
       setEBasic('30000.00')
       setEAllow('5000.00')
+      setEEpf('0.00')
+      setEPt('0.00')
       setEDed('1000.00')
       setEOtRate('200.00')
       setEFrom(todayIso())
@@ -443,6 +512,8 @@ export default function PayrollPage({
         employee_name: targetEmployee.full_name,
         basic_pay: eBasic,
         allowances: eAllow || '0',
+        epf_contribution: eEpf || '0',
+        professional_tax: ePt || '0',
         deductions: eDed || '0',
         overtime_hourly_rate: eOtRate || '0',
         effective_from: eFrom,
@@ -533,17 +604,17 @@ export default function PayrollPage({
           {
             label: 'Pay runs',
             value: canManagePayroll ? String(payRuns.length) : 'Restricted',
-            note: 'Monthly payroll batches',
+            info: 'Monthly payroll batches',
           },
           {
             label: 'Salary structures',
             value: canManagePayroll ? String(activeStructures.length) : 'Restricted',
-            note: 'Active pay cards',
+            info: 'Active pay cards',
           },
           {
             label: 'Open appraisals',
             value: String(openAppraisals.length),
-            note: 'Reviews in progress',
+            info: 'Reviews in progress',
           },
         ]}
       />
@@ -686,6 +757,44 @@ export default function PayrollPage({
             unpaid leave LOP deductions for the selected month.
           </Text>
         </div>
+      </Modal>
+
+      <Modal
+        open={deletingRun !== null}
+        onClose={() => {
+          if (!deletingRunBusy) setDeletingRun(null)
+        }}
+        title={deletingRun ? `Delete ${formatPayMonth(deletingRun.pay_month)} pay run` : ''}
+        footer={
+          <>
+            <Button disabled={deletingRunBusy} onClick={() => setDeletingRun(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={deletingRunBusy}
+              onClick={() => void confirmDeleteRun()}
+            >
+              {deletingRunBusy ? 'Deleting…' : 'Delete pay run'}
+            </Button>
+          </>
+        }
+      >
+        {deletingRun && (
+          <div className="space-y-3">
+            <Text variant="body">
+              Permanently delete the draft pay run and its {deletingRun.employee_count}{' '}
+              {deletingRun.employee_count === 1 ? 'payslip' : 'payslips'} for{' '}
+              <strong>{formatPayMonth(deletingRun.pay_month)}</strong>? You can run payroll for
+              this month again anytime.
+            </Text>
+            {deleteRunError && (
+              <Text variant="caption" tone="danger" role="alert">
+                {deleteRunError}
+              </Text>
+            )}
+          </div>
+        )}
       </Modal>
 
       <Modal
@@ -848,8 +957,24 @@ export default function PayrollPage({
               />
             </FormField>
           </div>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="EPF contribution (₹)">
+              <Input
+                aria-label="EPF contribution"
+                value={eEpf}
+                onChange={(e) => setEEpf(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Professional tax (₹)">
+              <Input
+                aria-label="Professional tax"
+                value={ePt}
+                onChange={(e) => setEPt(e.target.value)}
+              />
+            </FormField>
+          </div>
           <div className="grid grid-cols-3 gap-3">
-            <FormField label="Fixed deductions">
+            <FormField label="Fixed deductions (₹)">
               <Input
                 aria-label="Fixed deductions"
                 value={eDed}
