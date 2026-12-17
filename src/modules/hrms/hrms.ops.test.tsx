@@ -728,6 +728,7 @@ describe('HRMS operations UI', () => {
     ])
 
     expect(screen.getByText('Draft')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Pay runs: Monthly payroll batches' })).toBeInTheDocument()
     expect(screen.getByLabelText('Filter pay runs by year')).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /^Gross pay/ })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /^Net pay/ })).toBeInTheDocument()
@@ -767,6 +768,7 @@ describe('HRMS operations UI', () => {
           employee_code: 'EMP-0002',
           full_name: 'Ravi Kumar',
           status: 'on_notice',
+          joined_on: '2025-01-01',
         },
       ],
       total: 2,
@@ -810,9 +812,11 @@ describe('HRMS operations UI', () => {
           employee_name: 'Ravi Kumar',
           basic_pay: '42000.00',
           allowances: '5000.00',
+          epf_contribution: '1800.00',
+          professional_tax: '200.00',
           deductions: '1000.00',
           overtime_hourly_rate: '200.00',
-          effective_from: '2026-12-09',
+          effective_from: '2025-01-01',
           status: 'active',
           created_at: '2026-12-09T08:00:00Z',
         },
@@ -831,8 +835,15 @@ describe('HRMS operations UI', () => {
       within(employee).getByRole('option', { name: 'EMP-0002 · Ravi Kumar' }),
     ).toBeInTheDocument()
     fireEvent.change(employee, { target: { value: 'e2' } })
+    expect(within(dialog).getByLabelText('Effective from')).toHaveValue('2025-01-01')
     fireEvent.change(within(dialog).getByLabelText('Basic pay'), {
       target: { value: '42000.00' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('EPF contribution'), {
+      target: { value: '1800.00' },
+    })
+    fireEvent.change(within(dialog).getByLabelText('Professional tax'), {
+      target: { value: '200.00' },
     })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save salary' }))
 
@@ -842,6 +853,9 @@ describe('HRMS operations UI', () => {
       employee_code: 'EMP-0002',
       employee_name: 'Ravi Kumar',
       basic_pay: '42000.00',
+      epf_contribution: '1800.00',
+      professional_tax: '200.00',
+      effective_from: '2025-01-01',
     })
   })
 
@@ -1110,9 +1124,11 @@ describe('HRMS operations UI', () => {
               gross_pay: '35800.00',
               unpaid_leave_days: '1.5',
               lop_deduction: '1750.00',
+              epf_contribution: '1800.00',
+              professional_tax: '200.00',
               other_deductions: '1000.00',
-              total_deductions: '2750.00',
-              net_pay: '33050.00',
+              total_deductions: '4750.00',
+              net_pay: '31050.00',
             },
           ],
           total: 1,
@@ -1153,13 +1169,99 @@ describe('HRMS operations UI', () => {
     const breakdown = await screen.findByRole('dialog', { name: 'Payslip · December 2026' })
     expect(within(breakdown).getByText('HDFC Bank (••••4321)')).toBeInTheDocument()
     expect(within(breakdown).getByText('100987654321')).toBeInTheDocument()
-    expect(within(breakdown).getByText('₹2,750')).toBeInTheDocument()
+    expect(within(breakdown).getByText('EPF contribution')).toBeInTheDocument()
+    expect(within(breakdown).getByText('₹1,800')).toBeInTheDocument()
+    expect(within(breakdown).getByText('Professional tax')).toBeInTheDocument()
+    expect(within(breakdown).getByText('₹200')).toBeInTheDocument()
+    expect(within(breakdown).getByText('₹4,750')).toBeInTheDocument()
     fireEvent.click(within(breakdown).getAllByRole('button', { name: 'Close' })[0])
 
     fireEvent.click(screen.getByRole('link', { name: 'Payroll / view' }))
     expect(
       await screen.findByRole('heading', { name: 'Payroll & performance' }),
     ).toBeInTheDocument()
+  })
+
+  it('recalculates and deletes draft pay runs from payroll and payslips views', async () => {
+    signIn(['hrms:view', 'hrms:payroll'])
+    const handlers = {
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/employees?limit=100&offset=0': {
+        body: { items: [], total: 0, limit: 100, offset: 0, counts: {} },
+      },
+      '/hrms/departments?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+      '/hrms/payroll/structures?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+      '/hrms/payroll/runs?limit=100': {
+        body: {
+          items: [
+            {
+              id: 'pr-draft',
+              pay_month: '2025-01-01',
+              status: 'draft',
+              employee_count: 3,
+              total_gross: '441000.00',
+              total_deductions: '52800.00',
+              total_net: '400200.00',
+              approved_at: null,
+              paid_at: null,
+              created_at: '2026-12-17T00:00:00Z',
+            },
+          ],
+          total: 1,
+          limit: 100,
+          offset: 0,
+        },
+      },
+      '/hrms/payroll/runs/pr-draft/recalculate': {
+        body: {
+          id: 'pr-draft',
+          pay_month: '2025-01-01',
+          status: 'draft',
+          employee_count: 1,
+          total_gross: '35000.00',
+          total_deductions: '1000.00',
+          total_net: '34000.00',
+          approved_at: null,
+          paid_at: null,
+          created_at: '2026-12-17T00:00:00Z',
+        },
+      },
+      '/hrms/payroll/runs/pr-draft': { status: 204, body: undefined },
+      '/hrms/payroll/runs/pr-draft/payslips?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+      '/hrms/performance/appraisals?limit=100': {
+        body: { items: [], total: 0, limit: 100, offset: 0 },
+      },
+    }
+    const { calls } = mockApi(handlers)
+
+    const view = renderHrms('/hrms/payroll')
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for January 2025' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Recalculate' }))
+    await waitFor(() =>
+      expect(sent(calls, '/hrms/payroll/runs/pr-draft/recalculate', 'POST')).toHaveLength(1),
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for January 2025' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const deleteDialog = await screen.findByRole('dialog', { name: 'Delete January 2025 pay run' })
+    fireEvent.click(within(deleteDialog).getByRole('button', { name: 'Delete pay run' }))
+    await waitFor(() =>
+      expect(sent(calls, '/hrms/payroll/runs/pr-draft', 'DELETE')).toHaveLength(1),
+    )
+    view.unmount()
+
+    // Also verifies Recalculate action button on PayRunPayslipsPage for draft runs
+    renderHrms('/hrms/payroll/runs/pr-draft')
+    fireEvent.click(await screen.findByRole('button', { name: 'Recalculate' }))
+    await waitFor(() =>
+      expect(sent(calls, '/hrms/payroll/runs/pr-draft/recalculate', 'POST')).toHaveLength(2),
+    )
   })
 
   it('lets employees and site managers inspect complete payslips and download PDFs', async () => {

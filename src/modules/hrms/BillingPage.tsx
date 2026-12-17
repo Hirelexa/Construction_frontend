@@ -374,7 +374,6 @@ export default function BillingPage({ projects }: { projects: readonly ProjectDe
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="HRMS · Contractor billing"
         title="Contractor billing"
         hideTitle
         subtitle="Invoices built from locked muster rolls, checked and approved, then paid and reconciled."
@@ -415,9 +414,9 @@ export default function BillingPage({ projects }: { projects: readonly ProjectDe
           </>
         }
         kpis={[
-          { label: 'Invoices', value: String(invoices.data?.total ?? 0), note: 'All statuses' },
-          { label: 'In review', value: String(awaiting), note: 'Awaiting checks' },
-          { label: 'Approved, unpaid', value: money(outstanding), note: 'Balance to pay' },
+          { label: 'Invoices', value: String(invoices.data?.total ?? 0), info: 'All statuses' },
+          { label: 'In review', value: String(awaiting), info: 'Awaiting checks' },
+          { label: 'Approved, unpaid', value: money(outstanding), info: 'Balance to pay' },
         ]}
       />
 

@@ -406,6 +406,8 @@ export type SalaryStructure = {
   employee_name: string
   basic_pay: string
   allowances: string
+  epf_contribution: string
+  professional_tax: string
   deductions: string
   overtime_hourly_rate: string
   effective_from: string
@@ -419,6 +421,8 @@ export type SalaryStructureCreateInput = {
   employee_name: string
   basic_pay: string
   allowances?: string
+  epf_contribution?: string
+  professional_tax?: string
   deductions?: string
   overtime_hourly_rate?: string
   effective_from: string
@@ -464,6 +468,8 @@ export type Payslip = {
   gross_pay: string
   unpaid_leave_days: string
   lop_deduction: string
+  epf_contribution?: string
+  professional_tax?: string
   other_deductions: string
   total_deductions?: string | null
   net_pay: string
@@ -507,7 +513,12 @@ export function payslipTotalDeductions(slip: Payslip): number {
   if (slip.total_deductions !== undefined && slip.total_deductions !== null) {
     return Number(slip.total_deductions)
   }
-  return Number(slip.lop_deduction) + Number(slip.other_deductions)
+  return (
+    Number(slip.lop_deduction) +
+    Number(slip.epf_contribution ?? 0) +
+    Number(slip.professional_tax ?? 0) +
+    Number(slip.other_deductions)
+  )
 }
 
 export function payslipStatusTone(status?: string | null): 'success' | 'info' | 'neutral' {
@@ -661,6 +672,12 @@ export async function downloadPayRunPayslipsZip(
 
 export const updatePayRunStatus = (id: string, status: 'approved' | 'paid') =>
   authedFetch<PayRun>(`/hrms/payroll/runs/${id}`, { method: 'PATCH', body: { status } })
+
+export const recalculatePayRun = (id: string) =>
+  authedFetch<PayRun>(`/hrms/payroll/runs/${id}/recalculate`, { method: 'POST' })
+
+export const deletePayRun = (id: string) =>
+  authedFetch<void>(`/hrms/payroll/runs/${id}`, { method: 'DELETE' })
 
 export const listAppraisals = (status?: AppraisalStatus) =>
   authedFetch<PageResponse<Appraisal>>(

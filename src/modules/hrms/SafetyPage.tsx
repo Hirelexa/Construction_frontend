@@ -271,7 +271,6 @@ export default function SafetyPage({
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="HRMS · Safety & compliance"
         title="Safety & compliance"
         hideTitle
         subtitle="Manage site work permits, daily toolbox briefings, inspections, and incident resolution."
@@ -315,12 +314,12 @@ export default function SafetyPage({
           </>
         }
         kpis={[
-          { label: 'Active permits', value: String(activePermits.length), note: 'Live site PTWs' },
-          { label: 'Toolbox talks', value: String(talks.length), note: 'Briefings logged' },
+          { label: 'Active permits', value: String(activePermits.length), info: 'Live site PTWs' },
+          { label: 'Toolbox talks', value: String(talks.length), info: 'Briefings logged' },
           {
             label: 'Open findings',
             value: String(openFindings.length),
-            note: 'Awaiting closure',
+            info: 'Awaiting closure',
           },
         ]}
       />
