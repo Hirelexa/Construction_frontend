@@ -2,6 +2,12 @@ import { Link } from 'react-router-dom'
 import { cn } from '../utils/cn'
 import type { RailItem } from './navigation'
 
+function matchesRoute(pathname: string, match: string): boolean {
+  const normalized = match.endsWith('/') ? match.slice(0, -1) : match
+  if (!normalized) return pathname === '/'
+  return pathname === normalized || pathname.startsWith(`${normalized}/`)
+}
+
 /** One row of the sidebar: icon first, full name beside it. The open page is filled with the brand colour. */
 function NavRow({
   item,
@@ -73,7 +79,7 @@ export default function SideNav({
           <li key={item.id}>
             <NavRow
               item={item}
-              on={pathname.startsWith(item.match)}
+              on={matchesRoute(pathname, item.match)}
               hue={(i % 6) + 1}
               collapsed={collapsed}
               onNavigate={onNavigate}

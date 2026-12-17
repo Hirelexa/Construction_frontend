@@ -5,14 +5,17 @@ import {
   Badge,
   Button,
   Card,
+  DataTable,
   EmptyState,
   FormField,
   Input,
   PageHeader,
   Text,
   useToast,
+  type Column,
 } from '@shared/components'
 import { fmtDayYear } from '@shared/utils/format'
+import { capitalizeStatus } from '../../hrmsApi'
 import DocumentFileActions from '../../DocumentFileActions'
 import {
   addWorkerDocument,
@@ -90,6 +93,79 @@ export default function ContractorDocumentsPage() {
       setBusy(false)
     }
   }
+
+  const documentColumns: Column<WorkerDocument>[] = [
+    {
+      id: 'document_type',
+      header: 'Document',
+      render: (doc) => (
+        <span className="font-medium text-foreground-ink">{doc.document_type}</span>
+      ),
+    },
+    {
+      id: 'document_number',
+      header: 'Document number',
+      render: (doc) => (
+        <span className="text-foreground-body">{doc.document_number ?? '—'}</span>
+      ),
+    },
+    {
+      id: 'issue_date',
+      header: 'Issued on',
+      render: (doc) => (
+        <span className="text-foreground-muted">
+          {doc.issue_date ? fmtDayYear(doc.issue_date) : '—'}
+        </span>
+      ),
+    },
+    {
+      id: 'expiry_date',
+      header: 'Expires on',
+      render: (doc) => {
+        const flag = renewal(doc)
+        return (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-foreground-muted">
+              {doc.expiry_date ? fmtDayYear(doc.expiry_date) : 'No expiry date'}
+            </span>
+            {flag === 'expired' && <Badge tone="danger">Expired</Badge>}
+            {flag === 'soon' && <Badge tone="warning">Renew soon</Badge>}
+          </div>
+        )
+      },
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      render: (doc) => (
+        <Badge
+          tone={
+            doc.verification_status === 'verified'
+              ? 'success'
+              : doc.verification_status === 'rejected'
+                ? 'danger'
+                : 'warning'
+          }
+        >
+          {capitalizeStatus(doc.verification_status)}
+        </Badge>
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'File',
+      render: (doc) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <DocumentFileActions
+            workerId={activeId}
+            document={doc}
+            canUpload
+            onChanged={() => setRevision((n) => n + 1)}
+          />
+        </div>
+      ),
+    },
+  ]
 
   return (
     <div className="flex flex-col gap-4">
@@ -169,67 +245,27 @@ export default function ContractorDocumentsPage() {
         </form>
       </Card>
 
-      <Card padded={false}>
-        <div className="px-4 py-3">
-          <Text as="h2" variant="subheading">
-            {worker ? worker.full_name : 'Documents'}
-          </Text>
-        </div>
+      <section aria-label={worker ? worker.full_name : 'Documents'} className="flex flex-col gap-2">
+        <Text as="h2" variant="subheading">
+          {worker ? worker.full_name : 'Documents'}
+        </Text>
         {documents.error !== undefined ? (
-          <div className="px-4 pb-4">
+          <Card>
             <ErrorState error={documents.error} />
-          </div>
+          </Card>
         ) : !documents.data ? (
-          <p className="px-4 pb-4 text-foreground-muted">Loading documents…</p>
+          <Card>
+            <p className="text-foreground-muted">Loading documents…</p>
+          </Card>
         ) : documents.data.length === 0 ? (
-          <p className="px-4 pb-4 text-foreground-muted">No documents added for this worker.</p>
+          <EmptyState
+            title="No documents added for this worker"
+            description="Use the form above to add and upload documents for HR verification."
+          />
         ) : (
-          <ul className="divide-y divide-line">
-            {documents.data.map((doc) => {
-              const flag = renewal(doc)
-              return (
-                <li
-                  key={doc.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                >
-                  <div>
-                    <div>
-                      {doc.document_type}
-                      {doc.document_number ? ` · ${doc.document_number}` : ''}
-                    </div>
-                    <Text variant="caption" tone="muted">
-                      {doc.expiry_date
-                        ? `Valid to ${fmtDayYear(doc.expiry_date)}`
-                        : 'No expiry date'}
-                    </Text>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <DocumentFileActions
-                      workerId={activeId}
-                      document={doc}
-                      canUpload
-                      onChanged={() => setRevision((n) => n + 1)}
-                    />
-                    {flag === 'expired' && <Badge tone="danger">Expired</Badge>}
-                    {flag === 'soon' && <Badge tone="warning">Renew soon</Badge>}
-                    <Badge
-                      tone={
-                        doc.verification_status === 'verified'
-                          ? 'success'
-                          : doc.verification_status === 'rejected'
-                            ? 'danger'
-                            : 'warning'
-                      }
-                    >
-                      {doc.verification_status}
-                    </Badge>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+          <DataTable columns={documentColumns} rows={documents.data} rowKey={(doc) => doc.id} />
         )}
-      </Card>
+      </section>
     </div>
   )
 }

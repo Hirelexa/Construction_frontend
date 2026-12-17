@@ -226,6 +226,44 @@ describe('main navigation in the left sidebar', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('highlights only My workers and not Work orders on /hrms/contractor/workers', () => {
+    startSession(
+      {
+        id: 'u-contractor',
+        name: 'Contractor1',
+        email: 'contractor@acme.test',
+        roleLabel: 'Member',
+        organization: 'Acme Builders',
+        projects: 'All projects',
+        permissions: [],
+        modules: ['hrms'],
+        moduleRoles: { hrms: 'Contractor' },
+        modulePermissions: {
+          crm: [],
+          hrms: [
+            'hrms:worker_submit',
+            'hrms:invoice_submit',
+            'hrms:payment_track',
+            'hrms:wage_view',
+            'hrms:muster_view',
+          ],
+        },
+      },
+      'test-access-token',
+      900,
+    )
+    renderApp('/hrms/contractor/workers')
+    const hrmsNav = screen.getByRole('navigation', { name: 'HRMS navigation' })
+    const active = within(hrmsNav)
+      .getAllByRole('link')
+      .filter((a) => a.getAttribute('aria-current') === 'page')
+    expect(active).toHaveLength(1)
+    expect(active[0]).toHaveAccessibleName('My workers')
+    expect(within(hrmsNav).getByRole('link', { name: 'Work orders' })).not.toHaveAttribute(
+      'aria-current',
+    )
+  })
+
   it('collapses and expands the desktop sidebar', () => {
     window.localStorage.removeItem('sidebar.collapsed')
     signInWith(['dashboard:view'])

@@ -96,7 +96,7 @@ describe('Contractor workspace', () => {
     window.localStorage.clear()
   })
 
-  it('opens a contractor on their dashboard and says what needs doing', async () => {
+  it('opens a contractor on their dashboard with KPIs and linked accounts table', async () => {
     signInAs('Member', CONTRACTOR)
     mockApi({
       '/projects?limit=100&offset=0': { body: PROJECTS },
@@ -107,18 +107,17 @@ describe('Contractor workspace', () => {
 
     expect(screen.getByRole('navigation', { name: 'HRMS navigation' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Contractor portal' })).not.toBeInTheDocument()
-    expect(await screen.findByText('Apex Masonry')).toBeInTheDocument()
-    expect(screen.getByText(/2 locked muster rolls ready to invoice/)).toBeInTheDocument()
-    expect(screen.getByText(/2 worker documents are expired or expiring/)).toBeInTheDocument()
-    const pendingWorkers = screen.getByText(/1 worker is waiting for HR verification/).closest('li')
-    expect(pendingWorkers).not.toBeNull()
-    expect(
-      within(pendingWorkers as HTMLElement).getByRole('link', { name: 'Open' }),
-    ).toHaveAttribute('href', '/hrms/contractor/workers')
+    const accountsRegion = await screen.findByRole('region', { name: 'Linked contractor accounts' })
+    const accountsTable = within(accountsRegion).getByRole('table')
+    expect(within(accountsTable).getByText('Apex Masonry')).toBeInTheDocument()
+    expect(within(accountsTable).getByText('Masonry')).toBeInTheDocument()
+    expect(within(accountsTable).getByText('Active')).toBeInTheDocument()
+    expect(screen.queryByText('Needs your attention')).not.toBeInTheDocument()
+    expect(screen.queryByText('Labour contractor')).not.toBeInTheDocument()
     expect(window.location.pathname).toBe('/hrms/contractor/home')
   })
 
-  it('links every dashboard alert to its own page and sends unknown paths home', async () => {
+  it('sends unknown contractor paths back to the dashboard', async () => {
     // Relative links here used to stack up (/home/documents/home/...) until React gave up.
     signInAs('Member', CONTRACTOR)
     mockApi({
@@ -130,19 +129,9 @@ describe('Contractor workspace', () => {
     })
     renderAt('/hrms/contractor/no-such-page')
 
-    expect(await screen.findByText('Apex Masonry')).toBeInTheDocument()
+    const accountsRegion = await screen.findByRole('region', { name: 'Linked contractor accounts' })
+    expect(within(accountsRegion).getByText('Apex Masonry')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/hrms/contractor/home')
-    const hrefs = screen
-      .getAllByRole('link', { name: 'Open' })
-      .map((link) => link.getAttribute('href'))
-    expect(hrefs).toEqual(
-      expect.arrayContaining([
-        '/hrms/contractor/invoices',
-        '/hrms/contractor/documents',
-        '/hrms/contractor/replacements',
-        '/hrms/contractor/disputes',
-      ]),
-    )
   })
 
   it('registers a custom trade for HR review and lists workers in a table', async () => {
@@ -191,6 +180,7 @@ describe('Contractor workspace', () => {
     fireEvent.change(skill, { target: { value: 'semi-skilled' } })
 
     const table = await screen.findByRole('table')
+    expect(screen.queryByText('1 worker')).not.toBeInTheDocument()
     expect(within(table).getByText('Mina Thomas')).toBeInTheDocument()
     expect(within(table).getByText('Tile setter')).toBeInTheDocument()
     expect(within(table).getByText('Semi-skilled')).toBeInTheDocument()
@@ -203,6 +193,60 @@ describe('Contractor workspace', () => {
       custom_trade_name: 'Tile setter',
       skill_level: 'semi-skilled',
     })
+  })
+
+  it('lists contractor worker documents clearly in a table', async () => {
+    signInAs('Member', CONTRACTOR)
+    mockApi({
+      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/hrms/contractor/workers?limit=100': {
+        body: page([
+          {
+            id: 'w1',
+            worker_code: 'CW-AAB3ACC59893',
+            contractor_id: 'c1',
+            full_name: 'Raju',
+            mobile: null,
+            trade_id: null,
+            trade_name: 'Steel Work',
+            skill_level: 'skilled',
+            experience_years: null,
+            status: 'active',
+            created_at: '2026-12-01T00:00:00Z',
+          },
+        ]),
+      },
+      '/hrms/workforce/workers/w1/documents': {
+        body: [
+          {
+            id: 'd1',
+            worker_id: 'w1',
+            document_type: 'Identity proof',
+            document_number: '288414382842',
+            issue_date: null,
+            expiry_date: null,
+            file_key: 'k1',
+            verification_status: 'verified',
+            verified_at: '2026-12-02T00:00:00Z',
+            expired: false,
+          },
+        ],
+      },
+    })
+
+    renderAt('/hrms/contractor/documents')
+    const table = await screen.findByRole('table')
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Document',
+      'Document number',
+      'Issued on',
+      'Expires on',
+      'Status',
+      'File',
+    ])
+    expect(within(table).getByText('Identity proof')).toBeInTheDocument()
+    expect(within(table).getByText('288414382842')).toBeInTheDocument()
+    expect(within(table).getByText('Verified')).toBeInTheDocument()
   })
 
   it('totals the chosen muster rolls, blocks a negative net, and sends the declared amount', async () => {
