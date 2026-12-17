@@ -124,7 +124,7 @@ const routes = (over: Routes = {}): Routes => ({
       })),
     },
   }),
-  [`${P}/parking-slots?limit=100&offset=0`]: {
+  [`${P}/parking-slots?limit=20&offset=0`]: {
     body: {
       items: [slot('s1', 1, 'A-0101'), slot('s2', 2, null)],
       total: 2,

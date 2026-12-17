@@ -80,12 +80,20 @@ export async function listMedia(
   kind: MediaKind,
   unitId?: string,
 ): Promise<Media[]> {
-  const query = new URLSearchParams({ kind, limit: '100' })
-  if (unitId) query.set('unit_id', unitId)
-  const page = await authedFetch<{ items: ApiMedia[] }>(
-    `/projects/${projectId}/inventory-media?${query.toString()}`,
-  )
-  return page.items.map(toMedia)
+  const items: ApiMedia[] = []
+  let cursor: string | null = null
+  // 20 a request; the list pages by cursor until the server says there is no more.
+  do {
+    const query = new URLSearchParams({ kind, limit: '20' })
+    if (unitId) query.set('unit_id', unitId)
+    if (cursor) query.set('cursor', cursor)
+    const page: { items: ApiMedia[]; next_cursor?: string | null } = await authedFetch(
+      `/projects/${projectId}/inventory-media?${query.toString()}`,
+    )
+    items.push(...page.items)
+    cursor = page.items.length > 0 ? (page.next_cursor ?? null) : null
+  } while (cursor)
+  return items.map(toMedia)
 }
 
 /** Upload the files one by one. Returns the names that failed with the reason for each. */

@@ -154,7 +154,7 @@ export async function loadInventory(projectId: string): Promise<Inventory> {
   const [structure, grid, slots, stats] = await Promise.all([
     authedFetch<ApiStructure>(`${base}/structure`),
     allPages<ApiUnitGrid>(`${base}/units?view=grid`, 1000),
-    allPages<ApiSlot>(`${base}/parking-slots`, 100),
+    allPages<ApiSlot>(`${base}/parking-slots`, 20),
     authedFetch<ApiStats>(`${base}/units/stats?group_by=status`),
   ])
   const typeName = new Map(structure.unit_types.map((t) => [t.id, t.name]))
