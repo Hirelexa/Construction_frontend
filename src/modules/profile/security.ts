@@ -49,16 +49,45 @@ export function describeDevice(userAgent: string | null): string {
   return system ? `${browser} on ${system}` : browser
 }
 
-export async function loadSessions(): Promise<DeviceSession[]> {
-  const rows = await authedFetch<ApiDeviceSession[]>('/auth/sessions')
-  return rows.map((r) => ({
-    id: r.id,
-    startedAt: r.started_at,
-    lastUsedAt: r.last_used_at,
-    device: describeDevice(r.user_agent),
-    ip: r.ip,
-    current: r.current,
-  }))
+export type DeviceSessionPage = {
+  items: DeviceSession[]
+  total: number
+  limit: number
+  offset: number
+}
+
+const mapSession = (r: ApiDeviceSession): DeviceSession => ({
+  id: r.id,
+  startedAt: r.started_at,
+  lastUsedAt: r.last_used_at,
+  device: describeDevice(r.user_agent),
+  ip: r.ip,
+  current: r.current,
+})
+
+export async function loadSessions(
+  params: { limit?: number; offset?: number } = {},
+): Promise<DeviceSessionPage> {
+  const limit = params.limit ?? 5
+  const offset = params.offset ?? 0
+  const query = new URLSearchParams()
+  if (limit !== 5 || offset !== 0) {
+    query.set('limit', String(limit))
+    query.set('offset', String(offset))
+  }
+  const qs = query.toString()
+  const raw = await authedFetch<
+    { items: ApiDeviceSession[]; total: number; limit: number; offset: number } | ApiDeviceSession[]
+  >(qs ? `/auth/sessions?${qs}` : '/auth/sessions')
+  if (Array.isArray(raw)) {
+    return { items: raw.map(mapSession), total: raw.length, limit, offset }
+  }
+  return {
+    items: raw.items.map(mapSession),
+    total: raw.total,
+    limit: raw.limit,
+    offset: raw.offset,
+  }
 }
 
 export const revokeSession = (id: string) =>

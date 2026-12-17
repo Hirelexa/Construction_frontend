@@ -118,7 +118,6 @@ export default function ProjectsPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        eyebrow="Admin"
         title="Projects"
         subtitle="The projects of your organization. Archiving a project hides it from the project switcher; nothing is deleted."
         actions={

@@ -130,7 +130,6 @@ export default function CompanyPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        eyebrow="Admin"
         title="Organization"
         subtitle="Your organization details and logo. Everyone in it sees the logo at the top left of every screen."
       />

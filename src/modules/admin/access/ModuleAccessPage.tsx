@@ -45,7 +45,6 @@ export default function ModuleAccessPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        eyebrow="Admin"
         title="Module access"
         subtitle="Choose who can open CRM and HRMS and what they can do there. Removing access takes effect on their next request."
         actions={

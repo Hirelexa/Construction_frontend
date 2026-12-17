@@ -50,7 +50,6 @@ export default function PlanPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Admin"
         title="Your plan"
         subtitle="The modules your company has. To switch a module on or off, contact support."
       />

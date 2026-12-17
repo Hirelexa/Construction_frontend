@@ -129,7 +129,7 @@ export default function ProfilePage() {
             >
               <Settings2 size={18} className="text-brand" />
               <span className="flex-1">
-                <span className="block text-subheading">Site configuration</span>
+                <span className="block text-subheading">Roles & permissions</span>
                 <span className="block text-caption text-foreground-muted">
                   Roles, permissions, users and audit log
                 </span>

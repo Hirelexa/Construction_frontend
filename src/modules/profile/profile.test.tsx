@@ -205,4 +205,20 @@ describe('changing your password', () => {
       screen.getByText('Self-service attendance check-in/out, leave requests, and payslips.'),
     ).toBeInTheDocument()
   })
+
+  it('paginates active sessions through the server', async () => {
+    const { calls } = mockApi({
+      '/auth/sessions': {
+        body: { items: [SESSIONS[0]], total: 7, limit: 5, offset: 0 },
+      },
+      '/auth/sessions?limit=5&offset=5': {
+        body: { items: [SESSIONS[1]], total: 7, limit: 5, offset: 5 },
+      },
+    })
+    renderProfile()
+    expect(await screen.findByText('Showing 1 to 5 of 7 results')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(await screen.findByText('Safari on iOS')).toBeInTheDocument()
+    expect(calls.some((c) => c.url.endsWith('/auth/sessions?limit=5&offset=5'))).toBe(true)
+  })
 })

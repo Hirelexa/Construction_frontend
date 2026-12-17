@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { AlertCircle } from 'lucide-react'
-import { Badge, Button, Card, SectionHeading, useToast } from '@shared/components'
+import { Badge, Button, Card, Pagination, SectionHeading, useToast } from '@shared/components'
 import { fmtDayTime } from '@shared/utils/format'
 import { toLocalMinute } from '../admin/api'
 import PasswordInput from '../auth/PasswordInput'
@@ -89,17 +89,26 @@ export function ChangePasswordCard() {
 export function SessionsCard() {
   const toast = useToast()
   const [sessions, setSessions] = useState<DeviceSession[] | null>(null)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [rowsPerPage, setRowsPerPage] = useState(5)
   const [failed, setFailed] = useState(false)
 
   const load = useCallback(() => {
-    loadSessions().then(
-      (rows) => {
-        setSessions(rows)
+    const offset = (page - 1) * rowsPerPage
+    loadSessions({ limit: rowsPerPage, offset }).then(
+      (res) => {
+        if (page > 1 && res.items.length === 0 && res.total > 0) {
+          setPage((p) => p - 1)
+          return
+        }
+        setSessions(res.items)
+        setTotal(res.total)
         setFailed(false)
       },
       () => setFailed(true),
     )
-  }, [])
+  }, [page, rowsPerPage])
   useEffect(load, [load])
 
   async function end(session: DeviceSession) {
@@ -136,6 +145,21 @@ export function SessionsCard() {
           </li>
         ))}
       </ul>
+      {total > 0 && (
+        <div className="mt-3 border-t border-line pt-3">
+          <Pagination
+            page={page}
+            rows={rowsPerPage}
+            total={total}
+            onPage={setPage}
+            onRows={(nextRows) => {
+              setRowsPerPage(nextRows)
+              setPage(1)
+            }}
+            rowOptions={[5, 10, 20]}
+          />
+        </div>
+      )}
     </Card>
   )
 }
