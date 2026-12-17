@@ -27,7 +27,13 @@ import UsersPage from './UsersPage'
 
 /** Each section and the permission(s) that open it; the server enforces the same rules. */
 const NAV = [
-  ['Site configuration', '/admin/site-configuration', Settings2, ['roles:manage']],
+  // Anyone who administers the portal can see organization details; only `roles:manage` can change them.
+  [
+    'Organization',
+    '/admin/organization',
+    Building2,
+    ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
+  ],
   // Anyone who administers the portal can see the projects; only `roles:manage` can change them.
   [
     'Projects',
@@ -35,24 +41,18 @@ const NAV = [
     FolderKanban,
     ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
   ],
+  ['Project members', '/admin/project-members', UsersRound, ['users:manage', 'users:invite']],
+  ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
+  ['Module access', '/admin/module-access', Layers, ['users:manage', 'users:invite']],
+  ['Roles & permissions', '/admin/site-configuration', Settings2, ['roles:manage']],
   [
     'Lead sources & keys',
     '/admin/sources',
     KeyRound,
     ['roles:manage', 'sales:sources', 'marketing:connect'],
   ],
-  ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
-  ['Module access', '/admin/module-access', Layers, ['users:manage', 'users:invite']],
-  ['Project members', '/admin/project-members', UsersRound, ['users:manage', 'users:invite']],
   ['Your plan', '/admin/plan', Layers, ['users:manage', 'users:invite', 'roles:manage']],
   ['Audit log', '/admin/audit-log', ClipboardList, ['audit:view']],
-  // Anyone who administers the portal can see the logo; only `roles:manage` can change it.
-  [
-    'Organization',
-    '/admin/organization',
-    Building2,
-    ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
-  ],
 ] as const
 
 /** Admin portal, mounted at /admin/*. It has its own frame, separate from the project app. */
@@ -71,8 +71,10 @@ export default function AdminModule() {
       </ToastProvider>
     )
   }
-  // /admin opens the first section as before; the Projects list is not the landing page.
-  const landing = sections.find(([, to]) => to !== '/admin/projects') ?? sections[0]
+  // /admin skips read-only Organization/Projects views so landing reaches actionable admin tools first.
+  const landing =
+    sections.find(([, to]) => to !== '/admin/projects' && to !== '/admin/organization') ??
+    sections[0]
   const first = landing[1].replace('/admin/', '')
   return (
     <ToastProvider>

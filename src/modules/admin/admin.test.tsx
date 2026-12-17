@@ -528,7 +528,25 @@ describe('access to the portal', () => {
     const nav = screen.getByRole('navigation', { name: 'Admin sections' })
     expect(within(nav).getByRole('link', { name: /Audit log/ })).toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: /Users/ })).not.toBeInTheDocument()
-    expect(within(nav).queryByRole('link', { name: /Site configuration/ })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: /Roles & permissions/ })).not.toBeInTheDocument()
+  })
+
+  it('orders Admin sections cleanly with Organization first and Roles & permissions renamed', () => {
+    signInWith(ALL)
+    api()
+    renderAdmin()
+    const nav = screen.getByRole('navigation', { name: 'Admin sections' })
+    const labels = within(nav)
+      .getAllByRole('link')
+      .map((link) => link.textContent?.trim())
+    expect(labels.slice(0, 6)).toEqual([
+      'Organization',
+      'Projects',
+      'Project members',
+      'Users',
+      'Module access',
+      'Roles & permissions',
+    ])
   })
 
   it('turns away someone with no administration permission', () => {
@@ -540,7 +558,7 @@ describe('access to the portal', () => {
   it('shows the admin link on the profile only to administrators', () => {
     signInWith(['dashboard:view'])
     renderAdmin('/profile')
-    expect(screen.queryByRole('link', { name: /Site configuration/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Roles & permissions/ })).not.toBeInTheDocument()
   })
 
   it('filters site configuration modules by group and sends HRMS roles to Module access', async () => {

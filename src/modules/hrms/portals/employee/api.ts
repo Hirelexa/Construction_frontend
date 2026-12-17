@@ -58,6 +58,9 @@ export type EmployeeAttendance = {
   employee_name: string | null
   open_record: EmployeeAttendanceRecord | null
   recent: EmployeeAttendanceRecord[]
+  total?: number
+  limit?: number
+  offset?: number
 }
 
 export type AttendancePunchResult = {
@@ -115,7 +118,18 @@ export type Regularisation = {
 }
 
 export const loadMyProfile = () => authedFetch<EmployeeProfile>('/hrms/me/profile')
-export const loadMyAttendance = () => authedFetch<EmployeeAttendance>('/hrms/me/attendance')
+export const loadMyAttendance = (params: { limit?: number; offset?: number } = {}) => {
+  const query = new URLSearchParams()
+  const isDefaultFirstPage =
+    (params.limit === undefined || params.limit === 20) &&
+    (params.offset === undefined || params.offset === 0)
+  if (!isDefaultFirstPage) {
+    if (params.limit !== undefined) query.set('limit', String(params.limit))
+    if (params.offset !== undefined) query.set('offset', String(params.offset))
+  }
+  const qs = query.toString()
+  return authedFetch<EmployeeAttendance>(qs ? `/hrms/me/attendance?${qs}` : '/hrms/me/attendance')
+}
 export const punchMyAttendance = (body: {
   qr_token: string
   latitude: number

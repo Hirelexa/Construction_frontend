@@ -3,6 +3,10 @@ import { Checkbox, EmptyState, Input } from '@shared/components'
 import { useCan } from '@shared/auth/useCan'
 import { SELECT, type Option } from './helpers'
 
+/** Bright, opaque header styling for card-embedded HRMS tables. */
+export const BRIGHT_TABLE_CLASS =
+  '[&_thead]:bg-pale [&_thead_th]:bg-pale [&_thead_th]:text-[11px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wider [&_thead_th]:text-foreground-ink'
+
 /** An inline problem from the server, shown inside a form. */
 export function Problem({ children }: { children: ReactNode }) {
   return (

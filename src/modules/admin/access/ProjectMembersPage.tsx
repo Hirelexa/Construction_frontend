@@ -32,7 +32,6 @@ export default function ProjectMembersPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        eyebrow="Admin"
         title="Project members"
         subtitle="Only people who are members of a project can see it. Pick a project to see who belongs to it."
         actions={

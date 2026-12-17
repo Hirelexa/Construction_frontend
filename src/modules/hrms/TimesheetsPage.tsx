@@ -26,7 +26,9 @@ import {
   type Timesheet,
   type TimesheetStatus,
 } from './hrmsApi'
+import { useEmployeeSearch } from './helpers'
 import OptionField from './OptionField'
+import SearchSelect from './SearchSelect'
 
 const TS_TONE: Record<TimesheetStatus, BadgeTone> = {
   draft: 'neutral',
@@ -60,8 +62,7 @@ export default function TimesheetsPage({
 
   const [modal, setModal] = useState(false)
   const [tProject, setTProject] = useState('')
-  const [tCode, setTCode] = useState('')
-  const [tEmpName, setTEmpName] = useState('')
+  const empSearch = useEmployeeSearch(modal && canManage)
   const [tDate, setTDate] = useState(todayIso)
   const [tTask, setTTask] = useState('Structural concrete')
   const [tRegular, setTRegular] = useState('8.00')
@@ -117,12 +118,13 @@ export default function TimesheetsPage({
   }
 
   const submitEntry = async () => {
+    if (!empSearch.selected) return
     setBusy(true)
     try {
       await createTimesheet({
         project_id: tProject,
-        employee_code: tCode,
-        employee_name: tEmpName,
+        employee_code: empSearch.selected.employee_code,
+        employee_name: empSearch.selected.full_name,
         work_date: tDate,
         task_category: tTask,
         regular_hours: tRegular || '0',
@@ -132,8 +134,7 @@ export default function TimesheetsPage({
       })
       toast('Timesheet recorded')
       setModal(false)
-      setTCode('')
-      setTEmpName('')
+      empSearch.reset()
       setTNotes('')
       reload()
     } catch (err) {
@@ -280,7 +281,7 @@ export default function TimesheetsPage({
             <Button onClick={() => setModal(false)}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={busy || !tProject || !tCode.trim() || !tEmpName.trim() || !tTask.trim()}
+              disabled={busy || !tProject || !empSearch.selected || !tTask.trim()}
               onClick={() => void submitEntry()}
             >
               Save entry
@@ -307,24 +308,17 @@ export default function TimesheetsPage({
               />
             </FormField>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Employee code" required>
-              <Input
-                aria-label="Timesheet employee code"
-                placeholder="e.g. EMP-101"
-                value={tCode}
-                onChange={(e) => setTCode(e.target.value)}
-              />
-            </FormField>
-            <FormField label="Employee name" required>
-              <Input
-                aria-label="Timesheet employee name"
-                placeholder="Full name"
-                value={tEmpName}
-                onChange={(e) => setTEmpName(e.target.value)}
-              />
-            </FormField>
-          </div>
+          <FormField label="Employee" required>
+            <SearchSelect
+              ariaLabel="Timesheet employee"
+              placeholder="Search employee by name or code…"
+              emptyText="No active employees match"
+              options={empSearch.options}
+              value={empSearch.selected?.id ?? ''}
+              onQueryChange={empSearch.setQuery}
+              onChange={empSearch.selectById}
+            />
+          </FormField>
           <FormField label="Task category" required>
             <Input
               aria-label="Task category"

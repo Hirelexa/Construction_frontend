@@ -105,7 +105,6 @@ export default function AuditLogPage() {
         </p>
       )}
       <PageHeader
-        eyebrow="Admin"
         title="Audit log"
         subtitle="Who changed what, and when. Role and user changes made in this portal appear here."
         actions={
