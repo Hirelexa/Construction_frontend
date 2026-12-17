@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Filter, Plus } from 'lucide-react'
-import { listSegments, type Segment } from '@shared/api/audiences'
+import { listSegmentsPage, type Segment } from '@shared/api/audiences'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -17,6 +17,7 @@ import {
 import { fmtDay } from '@shared/utils/format'
 import SegmentBuilder from './SegmentBuilder'
 import { count, describeRules, type Lookups } from './rules'
+import { useDebounced } from './useDebounced'
 import { useLookups } from './useLookups'
 
 type Props = { projectId: string; projectName: string }
@@ -29,11 +30,27 @@ export default function SegmentsPage({ projectId, projectName }: Props) {
   const navigate = useNavigate()
   const lookups = useLookups(projectId)
   const [creating, setCreating] = useState(false)
-  const [q, setQ] = useState('')
-  const loaded = useAsync(`segments:${projectId}`, () => listSegments(projectId))
-  const all = loaded.data ?? []
-  const needle = q.trim().toLowerCase()
-  const shown = needle ? all.filter((s) => s.name.toLowerCase().includes(needle)) : all
+  const [text, setText] = useState('')
+  const q = useDebounced(text.trim(), 300)
+  const key = `segments:${projectId}:${q}`
+  const loaded = useAsync(key, () => listSegmentsPage(projectId, { q }))
+  const [more, setMore] = useState<{ key: string; items: Segment[] } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const shown = [...(loaded.data?.items ?? []), ...(more?.key === key ? more.items : [])]
+  const total = loaded.data?.total ?? 0
+  const filtered = !!q
+
+  const loadMore = async () => {
+    setBusy(true)
+    try {
+      const page = await listSegmentsPage(projectId, { q, offset: shown.length })
+      setMore({ key, items: [...(more?.key === key ? more.items : []), ...page.items] })
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const create = canEdit ? (
     <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
@@ -47,7 +64,7 @@ export default function SegmentsPage({ projectId, projectName }: Props) {
         eyebrow={`Campaign · ${projectName}`}
         title="Segments"
         subtitle="Groups built from rules, such as hot leads with no site visit yet. Leads join and leave on their own as they change."
-        actions={loaded.data && all.length > 0 ? create : undefined}
+        actions={loaded.data && (filtered || total > 0) ? create : undefined}
       />
       {loaded.error ? (
         <EmptyState title="Could not load the segments" description={errorMessage(loaded.error)} />
@@ -57,7 +74,7 @@ export default function SegmentsPage({ projectId, projectName }: Props) {
             Loading segments…
           </p>
         </Card>
-      ) : all.length === 0 ? (
+      ) : !filtered && total === 0 && !loaded.loading ? (
         <EmptyState
           icon={<Filter size={28} aria-hidden="true" />}
           title="No segments yet"
@@ -69,8 +86,8 @@ export default function SegmentsPage({ projectId, projectName }: Props) {
           <SearchField
             aria-label="Search segments"
             placeholder="Search segments"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
             className="max-w-[360px]"
           />
           <section aria-label="Segments" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -78,8 +95,13 @@ export default function SegmentsPage({ projectId, projectName }: Props) {
               <SegmentCard key={segment.id} segment={segment} lookups={lookups} />
             ))}
           </section>
-          {shown.length === 0 && (
-            <p className="text-body text-foreground-muted">No segment matches “{q.trim()}”.</p>
+          {shown.length === 0 && !loaded.loading && (
+            <p className="text-body text-foreground-muted">No segment matches “{q}”.</p>
+          )}
+          {shown.length < total && (
+            <Button className="self-center" disabled={busy} onClick={() => void loadMore()}>
+              {busy ? 'Loading…' : 'Load more'}
+            </Button>
           )}
         </>
       )}

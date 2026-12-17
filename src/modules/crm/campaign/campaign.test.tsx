@@ -64,20 +64,33 @@ const page = (items: unknown[]) => ({ items, total: items.length, limit: 100, of
 const leads = (items: unknown[]) => ({ items, next_cursor: null })
 
 type Routes = NonNullable<Parameters<typeof mockApi>[0]>
-const routes = (over: Routes = {}): Routes => ({
-  [PROJECTS]: { body: page([{ id: 'pid', name: 'Cedar' }]) },
-  [`${P}/lead-lists${ALL}`]: { body: page([list()]) },
-  [`${P}/lead-lists/l1`]: { body: list() },
-  [`${P}/leads?list_id=l1&limit=25`]: {
-    body: leads([lead('a1', 'Rahul', 'LD-000001')]),
-  },
-  [`${P}/lead-segments${ALL}`]: { body: page([segment()]) },
-  '/lead-sources': {
-    body: { items: [{ id: 's1', name: 'Google Ads', is_active: true, sub_sources: [] }] },
-  },
-  '/admin/users?limit=100': { body: { items: [{ id: 'u9', name: 'Ravi Kumar' }] } },
-  ...over,
-})
+// The Lists and Segments screens read a page of 50; pickers and lookups read every list (100 a page).
+const PAGE = '?limit=50&offset=0'
+const withPages = (r: Routes): Routes => {
+  const out = { ...r }
+  for (const [path, reply] of Object.entries(r)) {
+    if (path.endsWith(`lead-lists${ALL}`) || path.endsWith(`lead-segments${ALL}`)) {
+      out[path.replace(ALL, PAGE)] ??= reply
+    }
+  }
+  return out
+}
+
+const routes = (over: Routes = {}): Routes =>
+  withPages({
+    [PROJECTS]: { body: page([{ id: 'pid', name: 'Cedar' }]) },
+    [`${P}/lead-lists${ALL}`]: { body: page([list()]) },
+    [`${P}/lead-lists/l1`]: { body: list() },
+    [`${P}/leads?list_id=l1&limit=25`]: {
+      body: leads([lead('a1', 'Rahul', 'LD-000001')]),
+    },
+    [`${P}/lead-segments${ALL}`]: { body: page([segment()]) },
+    '/lead-sources': {
+      body: { items: [{ id: 's1', name: 'Google Ads', is_active: true, sub_sources: [] }] },
+    },
+    '/admin/users?limit=100': { body: { items: [{ id: 'u9', name: 'Ravi Kumar' }] } },
+    ...over,
+  })
 
 const sent = (all: Call[], suffix: string, method = 'POST') =>
   all.filter((c) => c.url.endsWith(suffix) && (c.init.method ?? 'GET') === method)
@@ -125,6 +138,40 @@ describe('Campaign lists', () => {
     expect(within(cards).getByText('Event')).toBeInTheDocument()
     expect(within(cards).getByText('500')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/crm/campaign/lists')
+  })
+
+  it('loads lists a page at a time and searches them on the server', async () => {
+    const { calls } = mockApi(
+      routes({
+        [`${P}/lead-lists${PAGE}`]: { body: { ...page([list()]), total: 2, limit: 50 } },
+        [`${P}/lead-lists?limit=50&offset=1`]: {
+          body: { items: [list({ id: 'l2', name: 'Diwali walk-ins' })], total: 2 },
+        },
+        [`${P}/lead-lists?q=diwali&limit=50&offset=0`]: {
+          body: { items: [list({ id: 'l2', name: 'Diwali walk-ins' })], total: 1 },
+        },
+      }),
+    )
+    renderAt('/campaign/lists')
+    const cards = await screen.findByRole('region', { name: 'Lists' })
+    expect(within(cards).getAllByRole('link')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(await within(cards).findByRole('link', { name: 'Diwali walk-ins' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Search lists'), {
+      target: { value: 'diwali' },
+    })
+    await waitFor(() =>
+      expect(calls.some((c) => c.url.endsWith('/lead-lists?q=diwali&limit=50&offset=0'))).toBe(
+        true,
+      ),
+    )
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('region', { name: 'Lists' })).getAllByRole('link'),
+      ).toHaveLength(1),
+    )
   })
 
   it('shows only the empty-state action when there are no lists', async () => {
@@ -263,6 +310,23 @@ describe('Campaign segments', () => {
 
     expect(await screen.findByText('No segments yet')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /Create segment/ })).toHaveLength(1)
+  })
+
+  it('loads segments a page at a time', async () => {
+    mockApi(
+      routes({
+        [`${P}/lead-segments${PAGE}`]: { body: { ...page([segment()]), total: 2, limit: 50 } },
+        [`${P}/lead-segments?limit=50&offset=1`]: {
+          body: { items: [segment({ id: 'g2', name: 'NRI enquiries' })], total: 2 },
+        },
+      }),
+    )
+    renderAt('/campaign/segments')
+    const cards = await screen.findByRole('region', { name: 'Segments' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+    expect(await within(cards).findByRole('link', { name: 'NRI enquiries' })).toBeInTheDocument()
+    expect(within(cards).getByRole('link', { name: 'Hot Google leads' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
   })
 
   it('spells out each segment’s conditions on its card', async () => {

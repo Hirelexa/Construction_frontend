@@ -269,6 +269,9 @@ describe('Score conditions in segments', () => {
       },
       [`${P}/lead-lists${ALL}`]: { body: { items: [], total: 0, limit: 100, offset: 0 } },
       [`${P}/lead-segments${ALL}`]: { body: { items: [], total: 0, limit: 100, offset: 0 } },
+      [`${P}/lead-segments?limit=50&offset=0`]: {
+        body: { items: [], total: 0, limit: 50, offset: 0 },
+      },
       '/lead-sources': { body: { items: [] } },
       '/admin/users?limit=100': { body: { items: [] } },
       [`${P}/lead-segments/preview`]: (init) => {

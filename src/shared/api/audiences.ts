@@ -99,6 +99,29 @@ export async function listLists(projectId: string): Promise<LeadList[]> {
   return (await allPages<ApiList>(lists(projectId), 100)).map(mapList)
 }
 
+/** A search and a page of a list or segment screen, like the Campaigns screen. */
+export type AudienceQuery = { q?: string; limit?: number; offset?: number }
+
+function pageParams(query: AudienceQuery): string {
+  const params = new URLSearchParams()
+  const q = query.q?.trim()
+  if (q) params.set('q', q)
+  params.set('limit', String(query.limit ?? 50))
+  params.set('offset', String(query.offset ?? 0))
+  return params.toString()
+}
+
+/** One page of the project's lists, sorted by name, matching `q` by name. */
+export async function listListsPage(
+  projectId: string,
+  query: AudienceQuery = {},
+): Promise<{ items: LeadList[]; total: number }> {
+  const page = await authedFetch<{ items: ApiList[]; total: number }>(
+    `${lists(projectId)}?${pageParams(query)}`,
+  )
+  return { items: page.items.map(mapList), total: page.total }
+}
+
 export async function getList(projectId: string, listId: string): Promise<LeadList> {
   return mapList(await authedFetch<ApiList>(`${lists(projectId)}/${listId}`))
 }
@@ -451,6 +474,17 @@ const segments = (projectId: string) => `/projects/${projectId}/lead-segments`
 
 export async function listSegments(projectId: string): Promise<Segment[]> {
   return (await allPages<ApiSegment>(segments(projectId), 100)).map(mapSegment)
+}
+
+/** One page of the project's segments, matching `q` by name. */
+export async function listSegmentsPage(
+  projectId: string,
+  query: AudienceQuery = {},
+): Promise<{ items: Segment[]; total: number }> {
+  const page = await authedFetch<{ items: ApiSegment[]; total: number }>(
+    `${segments(projectId)}?${pageParams(query)}`,
+  )
+  return { items: page.items.map(mapSegment), total: page.total }
 }
 
 export async function getSegment(projectId: string, segmentId: string): Promise<Segment> {

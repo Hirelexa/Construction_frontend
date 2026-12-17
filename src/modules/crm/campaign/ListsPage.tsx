@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Filter, ListPlus, Plus } from 'lucide-react'
-import { categoryLabel, listLists, type LeadList } from '@shared/api/audiences'
+import { categoryLabel, listListsPage, type LeadList } from '@shared/api/audiences'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -18,6 +18,7 @@ import { fmtDay } from '@shared/utils/format'
 import ListFormDrawer from './ListFormDrawer'
 import { count } from './rules'
 import SegmentBuilder from './SegmentBuilder'
+import { useDebounced } from './useDebounced'
 import { useLookups } from './useLookups'
 
 type Props = { projectId: string; projectName: string }
@@ -29,11 +30,28 @@ export default function ListsPage({ projectId, projectName }: Props) {
   const lookups = useLookups(projectId)
   const [creating, setCreating] = useState(false)
   const [combining, setCombining] = useState(false)
-  const [q, setQ] = useState('')
-  const loaded = useAsync(`lists:${projectId}`, () => listLists(projectId))
-  const all = loaded.data ?? []
-  const needle = q.trim().toLowerCase()
-  const shown = needle ? all.filter((l) => l.name.toLowerCase().includes(needle)) : all
+  const [text, setText] = useState('')
+  const q = useDebounced(text.trim(), 300)
+  const key = `lists:${projectId}:${q}`
+  const loaded = useAsync(key, () => listListsPage(projectId, { q }))
+  const [more, setMore] = useState<{ key: string; items: LeadList[] } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const shown = [...(loaded.data?.items ?? []), ...(more?.key === key ? more.items : [])]
+  const total = loaded.data?.total ?? 0
+  const filtered = !!q
+  const hasLists = filtered || total > 0
+
+  const loadMore = async () => {
+    setBusy(true)
+    try {
+      const page = await listListsPage(projectId, { q, offset: shown.length })
+      setMore({ key, items: [...(more?.key === key ? more.items : []), ...page.items] })
+    } catch (error) {
+      toast(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const create = canEdit ? (
     <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
@@ -42,16 +60,16 @@ export default function ListsPage({ projectId, projectName }: Props) {
   ) : undefined
 
   const actions =
-    loaded.data && all.length > 0 && canEdit ? (
+    loaded.data && hasLists && canEdit ? (
       <>
-        {all.length > 1 && (
+        {(filtered || total > 1) && (
           <Button variant="outline" size="lg" onClick={() => setCombining(true)}>
             <Filter size={14} className="mr-2" /> Combine into segment
           </Button>
         )}
         {create}
       </>
-    ) : loaded.data && all.length > 0 ? (
+    ) : loaded.data && hasLists ? (
       create
     ) : undefined
 
@@ -71,7 +89,7 @@ export default function ListsPage({ projectId, projectName }: Props) {
             Loading lists…
           </p>
         </Card>
-      ) : all.length === 0 ? (
+      ) : !filtered && total === 0 && !loaded.loading ? (
         <EmptyState
           icon={<ListPlus size={28} aria-hidden="true" />}
           title="No lists yet"
@@ -83,8 +101,8 @@ export default function ListsPage({ projectId, projectName }: Props) {
           <SearchField
             aria-label="Search lists"
             placeholder="Search lists"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
             className="max-w-[360px]"
           />
           <section aria-label="Lists" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -92,8 +110,13 @@ export default function ListsPage({ projectId, projectName }: Props) {
               <ListCard key={list.id} list={list} />
             ))}
           </section>
-          {shown.length === 0 && (
-            <p className="text-body text-foreground-muted">No list matches “{q.trim()}”.</p>
+          {shown.length === 0 && !loaded.loading && (
+            <p className="text-body text-foreground-muted">No list matches “{q}”.</p>
+          )}
+          {shown.length < total && (
+            <Button className="self-center" disabled={busy} onClick={() => void loadMore()}>
+              {busy ? 'Loading…' : 'Load more'}
+            </Button>
           )}
         </>
       )}

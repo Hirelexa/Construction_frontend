@@ -50,26 +50,39 @@ const campaign = (id: string, name: string) => ({
 const page = (items: unknown[]) => ({ items, total: items.length, limit: 100, offset: 0 })
 
 type Routes = NonNullable<Parameters<typeof mockApi>[0]>
-const routes = (over: Routes = {}): Routes => ({
-  [PROJECTS]: { body: page([{ id: 'pid', name: 'Cedar' }]) },
-  [`${P}/lead-lists${ALL}`]: { body: page([]) },
-  [`${P}/lead-segments${ALL}`]: { body: page([]) },
-  [`${P}/lead-segments/options`]: {
-    body: {
-      labels: [
-        { label: 'Hot', leads: 40 },
-        { label: 'Expo walk-in', leads: 12 },
-      ],
-      opportunity_stages: ['Negotiation', 'Agreement'],
+// The Lists and Segments screens read a page of 50; pickers and lookups read every list (100 a page).
+const PAGE = '?limit=50&offset=0'
+const withPages = (r: Routes): Routes => {
+  const out = { ...r }
+  for (const [path, reply] of Object.entries(r)) {
+    if (path.endsWith(`lead-lists${ALL}`) || path.endsWith(`lead-segments${ALL}`)) {
+      out[path.replace(ALL, PAGE)] ??= reply
+    }
+  }
+  return out
+}
+
+const routes = (over: Routes = {}): Routes =>
+  withPages({
+    [PROJECTS]: { body: page([{ id: 'pid', name: 'Cedar' }]) },
+    [`${P}/lead-lists${ALL}`]: { body: page([]) },
+    [`${P}/lead-segments${ALL}`]: { body: page([]) },
+    [`${P}/lead-segments/options`]: {
+      body: {
+        labels: [
+          { label: 'Hot', leads: 40 },
+          { label: 'Expo walk-in', leads: 12 },
+        ],
+        opportunity_stages: ['Negotiation', 'Agreement'],
+      },
     },
-  },
-  [`${P}/lead-campaigns?limit=20&offset=0`]: {
-    body: { items: [campaign('c1', 'Diwali offer')], total: 1 },
-  },
-  '/lead-sources': { body: { items: [] } },
-  '/admin/users?limit=100': { body: { items: [] } },
-  ...over,
-})
+    [`${P}/lead-campaigns?limit=20&offset=0`]: {
+      body: { items: [campaign('c1', 'Diwali offer')], total: 1 },
+    },
+    '/lead-sources': { body: { items: [] } },
+    '/admin/users?limit=100': { body: { items: [] } },
+    ...over,
+  })
 
 const sent = (all: Call[], suffix: string, method = 'POST') =>
   all.filter((c) => c.url.endsWith(suffix) && (c.init.method ?? 'GET') === method)
