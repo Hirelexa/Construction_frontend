@@ -10,6 +10,7 @@ import { fmtDayTime, fmtDayYear, toLocalMinute } from '@shared/utils/format'
 import { getPartner, reveal, type Partner, type StatusAction } from './api'
 import { StatusActionModal } from './actions'
 import EmpanelmentCard from './EmpanelmentCard'
+import PortalAccessCard from './PortalAccessCard'
 import { Field } from './fields'
 import { ACTION_LABEL, NEXT_ACTIONS, STATUS_LABEL, STATUS_TONE, phoneText, pctText } from './format'
 import PartnerFormDrawer from './PartnerFormDrawer'
@@ -314,6 +315,7 @@ export default function PartnerDetailPage() {
 
         <div className="flex flex-col gap-4">
           <EmpanelmentCard partner={p} onSaved={saved} />
+          <PortalAccessCard partner={p} onSaved={saved} />
           <PartnerLeads key={leadRev} partnerId={p.id} />
           <PartnerCommissionsCard partnerId={p.id} title="Commissions" />
           <Card className="flex flex-col gap-3">

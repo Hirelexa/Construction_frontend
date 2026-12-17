@@ -87,3 +87,13 @@ describe('CRM portalFor', () => {
     expect(CRM_PORTAL_SECTIONS.admin).toBeNull()
   })
 })
+
+describe('CRM portalFor: the partner portal permission', () => {
+  it('sends a role that only holds partners:portal to the partner portal', () => {
+    expect(crmPortalFor(userWith('Our brokers', ['partners:portal']))).toBe('partner')
+    // Staff who manage partners as well are not confined to it.
+    expect(crmPortalFor(userWith('Partner desk', ['partners:portal', 'partners:view']))).not.toBe(
+      'partner',
+    )
+  })
+})

@@ -1,6 +1,10 @@
 import { Suspense } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import { crmLandingFor, restrictedCrmPortalRedirect } from '@modules/crm/portals/portalFor'
+import {
+  crmLandingFor,
+  crmPortalFor,
+  restrictedCrmPortalRedirect,
+} from '@modules/crm/portals/portalFor'
 import ModuleGate from '@shared/auth/ModuleGate'
 import RequireAuth from '@shared/auth/RequireAuth'
 import { isModuleEnabled, resolveLandingPath } from '@shared/auth/access'
@@ -64,7 +68,9 @@ function NeedsProject() {
   const { pathname } = useLocation()
   const user = useSession()
   const isCrmRoute = pathname === '/crm' || pathname.startsWith('/crm/')
-  return useNoProjects() && isCrmRoute && isModuleEnabled(user, 'crm') ? (
+  // A channel partner belongs to no project: their portal reads their own business, not a project's.
+  const isPartner = crmPortalFor(user) === 'partner'
+  return useNoProjects() && isCrmRoute && isModuleEnabled(user, 'crm') && !isPartner ? (
     <Navigate to="/setup" replace />
   ) : null
 }
