@@ -37,8 +37,28 @@ export const CRM_PORTAL_LANDING: Record<CrmPortal, string> = {
   partner: '/crm/partner/home',
 }
 
-export const crmLandingFor = (user: SessionUser | null): string =>
-  CRM_PORTAL_LANDING[crmPortalFor(user)]
+const CRM_LANDING_FALLBACKS: readonly (readonly [string, string])[] = [
+  ['dashboard:view', '/crm/dashboard'],
+  ['marketing:view', '/crm/marketing'],
+  ['marketing:campaign', '/crm/campaign'],
+  ['presales:view', '/crm/presales'],
+  ['sales:view', '/crm/sales/opportunities'],
+  ['partners:view', '/crm/partners'],
+  ['inventory:view', '/crm/inventory'],
+  ['postsales:view', '/crm/bookings'],
+  ['milestones:view', '/crm/milestones'],
+  ['finance:view', '/crm/finance/invoices'],
+  ['commhub:view', '/crm/commhub'],
+  ['reports:view', '/crm/reports'],
+]
+
+export function crmLandingFor(user: SessionUser | null): string {
+  const portal = crmPortalFor(user)
+  if (portal !== 'viewer') return CRM_PORTAL_LANDING[portal]
+  if (!user) return '/crm/dashboard'
+  const match = CRM_LANDING_FALLBACKS.find(([permission]) => hasPermission(user, permission))
+  return match?.[1] ?? '/crm/dashboard'
+}
 
 const CRM_PORTAL_PREFIXES: Partial<Record<CrmPortal, readonly string[]>> = {
   partner: ['/crm/partner'],

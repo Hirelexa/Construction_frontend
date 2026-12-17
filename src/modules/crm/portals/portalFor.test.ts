@@ -47,6 +47,10 @@ describe('CRM portalFor', () => {
     }
     expect(crmPortalFor(dualUser)).toBe('pm')
     expect(crmLandingFor(dualUser)).toBe('/crm/dashboard')
+
+    // A custom role without dashboard:view lands on its first permitted CRM page.
+    const marketingLead = userWith('Marketing Lead', ['marketing:view', 'marketing:campaign'])
+    expect(crmLandingFor(marketingLead)).toBe('/crm/marketing')
   })
 
   it('locks Channel Partner strictly to partner routes while allowing permission-driven CRM routes for internal roles', () => {
