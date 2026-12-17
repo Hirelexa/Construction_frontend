@@ -11,8 +11,8 @@ import {
   X,
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { onAccessReloaded, reloadAccess } from '../auth/access'
-import { useSession } from '../auth/session'
+import { isModuleEnabled, onAccessReloaded, reloadAccess } from '../auth/access'
+import { useSession, type ModuleId } from '../auth/session'
 import { hasPermission } from '../auth/useCan'
 import { MenuItem, Popover } from '../components'
 import { setProject, useProject, useProjects, useProjectsLoaded } from '../project/project'
@@ -80,6 +80,10 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const allowed = (i: { permission?: string; anyPermission?: readonly string[] }) =>
     (!i.permission || hasPermission(session, i.permission)) &&
     (!i.anyPermission || i.anyPermission.some((p) => hasPermission(session, p)))
+  // A person's modules decide which module links they see; a session without the list (an old
+  // one) keeps the permission-only behavior.
+  const hasModule = (module: ModuleId) =>
+    !Array.isArray(session?.modules) || isModuleEnabled(session, module)
   const portal = portalFor(session)
   const crmPortal = crmPortalFor(session)
   const portalSections = inHrms
@@ -136,10 +140,10 @@ export default function ProjectShell({ children }: PropsWithChildren) {
           },
         ]
       : []),
-    ...(railItems.some(allowed) || crmPortal === 'partner'
+    ...((railItems.some(allowed) || crmPortal === 'partner') && hasModule('crm')
       ? [{ to: crmLandingFor(session), match: '/crm', label: 'CRM', icon: Building2, on: inCrm }]
       : []),
-    ...(hrmsItems.some(allowed)
+    ...(hrmsItems.some(allowed) && hasModule('hrms')
       ? [{ to: '/hrms', match: '/hrms', label: 'HRMS', icon: Users, on: inHrms }]
       : []),
   ]

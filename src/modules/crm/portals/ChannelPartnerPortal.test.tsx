@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../../../app/App'
 import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
-import { resetProject } from '../../../shared/project/project'
+import { resetProject, setProjects } from '../../../shared/project/project'
 import { apiError, bodyOf, mockApi } from '../../../test/mockApi'
 
 const ME = {
@@ -72,6 +72,19 @@ describe('Channel Partner portal', () => {
     expect(screen.getByText('₹10,000 still to be paid')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'My leads' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Partners' })).not.toBeInTheDocument()
+  })
+
+  it('keeps a partner in the portal although they belong to no project, and shows no HRMS', async () => {
+    setProjects([])
+    mockApi({
+      '/partner-portal/me': { body: ME },
+      '/partner-portal/summary': { body: SUMMARY },
+    })
+    renderAt('/crm/partner/home')
+    expect(await screen.findByText('Welcome, Ravi Kumar')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/crm/partner/home')
+    expect(screen.getByRole('link', { name: 'CRM' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'HRMS' })).not.toBeInTheDocument()
   })
 
   it('lists leads with the phone number masked', async () => {
