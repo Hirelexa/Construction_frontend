@@ -7,11 +7,12 @@ import { useSession } from '@shared/auth/session'
 import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
 import { imageUrlToEmbeddedLogo } from '@shared/branding/logoDataUrl'
 import { escapeHtml, withSignature } from '@shared/branding/signature'
+import SignatureToggle from '@shared/branding/SignatureToggle'
 import { downloadBlob } from '@shared/utils/download'
 import logo from '../../../assets/bonsai-logo.png'
 import { loadInvoice, loadSignature } from './api'
 import { invoiceHtml } from './invoiceHtml'
-import SignatureToggle from './SignatureToggle'
+import { withPrintStyle, withWordStyle } from './printStyle'
 import { useFinance } from './useFinance'
 
 type Props = { invoiceId: string; onClose: () => void }
@@ -50,7 +51,7 @@ export default function InvoicePdfModal({ invoiceId, onClose }: Props) {
     if (!doc || !html) return
     downloadBlob(
       `${doc.filename}.doc`,
-      new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' }),
+      new Blob(['\ufeff', withWordStyle(html)], { type: 'application/msword;charset=utf-8' }),
     )
   }
   const downloadPdf = () => {
@@ -87,7 +88,7 @@ export default function InvoicePdfModal({ invoiceId, onClose }: Props) {
         <iframe
           ref={frame}
           title="Invoice preview"
-          srcDoc={html}
+          srcDoc={withPrintStyle(html ?? '')}
           className="h-[520px] w-full rounded-control border border-line bg-white"
         />
       ) : found.error ? (

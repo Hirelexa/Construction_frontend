@@ -17,6 +17,7 @@ import { useCan } from '@shared/auth/useCan'
 import { useOrganizationLogo } from '@shared/branding/useOrganizationLogo'
 import { imageUrlToEmbeddedLogo } from '@shared/branding/logoDataUrl'
 import { withSignature, type Signature } from '@shared/branding/signature'
+import SignatureToggle from '@shared/branding/SignatureToggle'
 import logo from '../../../assets/bonsai-logo.png'
 import { cn } from '@shared/utils/cn'
 import { fmtDay, fmtDayYear, inr } from '@shared/utils/format'
@@ -35,7 +36,7 @@ import {
 } from './api'
 import InvoiceAdminActions from './InvoiceAdminActions'
 import InvoicePdfModal from './InvoicePdfModal'
-import SignatureToggle from './SignatureToggle'
+import { withPrintStyle, withWordStyle } from './printStyle'
 import { useFinance } from './useFinance'
 import { RECON_LABEL, RECON_TONE, STATUS_LABEL, STATUS_TONE } from './status'
 
@@ -195,7 +196,7 @@ export default function InvoiceDetail({
     if (!letterModal || !letterHtml) return
     downloadBlob(
       letterModal.word_filename,
-      new Blob(['\ufeff', letterHtml], { type: 'application/msword;charset=utf-8' }),
+      new Blob(['\ufeff', withWordStyle(letterHtml)], { type: 'application/msword;charset=utf-8' }),
     )
   }
   const sendLetterEmail = async () => {
@@ -506,7 +507,7 @@ export default function InvoiceDetail({
           <iframe
             ref={letterFrameRef}
             title="Demand letter preview"
-            srcDoc={letterHtml ?? ''}
+            srcDoc={withPrintStyle(letterHtml ?? '')}
             className="h-[520px] w-full rounded-control border border-line bg-white"
           />
         )}

@@ -5,6 +5,7 @@ import AppProviders from '../../../app/AppProviders'
 import { startSession } from '../../../shared/auth/session'
 import { resetProject } from '../../../shared/project/project'
 import { apiError, bodyOf, headerOf, mockApi, type Call } from '../../../test/mockApi'
+import { withWordStyle } from './printStyle'
 
 const P = '/projects/pid'
 const PROJECTS = '/projects?limit=100&offset=0'
@@ -278,6 +279,7 @@ describe('Finance: invoices and payments', () => {
     expect(html).toContain('Rs. 3,00,000/-') // the balance
     expect(html).toContain('RC/2026-27/0001')
     expect(html).toContain('DUE DATE FOR PAYMENT: 15/11/2026')
+    expect(withWordStyle(html)).toMatch(/@page Sheet .*<body[^>]*>\s*<div class="sheet" style=/s)
     expect(screen.getByText(/No signature yet/)).toBeInTheDocument()
 
     const framePrint = vi.fn()
@@ -305,7 +307,7 @@ describe('Finance: invoices and payments', () => {
         },
         [`${P}/invoices/inv1/demand-letter/html`]: {
           body: {
-            html: `<p>Letter</p>${gap}`,
+            html: `<head></head><p>Letter</p>${gap}`,
             word_filename: 'l.doc',
             buyer_email: null,
             subject: 's',
@@ -321,7 +323,8 @@ describe('Finance: invoices and payments', () => {
     ]) {
       fireEvent.click(within(invoice).getByRole('button', { name: button }))
       const html = async () => (await screen.findByTitle(title)).getAttribute('srcdoc') ?? ''
-      expect(await html()).toContain('src="data:image/png;base64,AAAA" width="200" height="50"')
+      expect(await html()).toContain('src="data:image/png;base64,AAAA" width="140" height="35"')
+      expect(await html()).toContain('@media print')
       expect(await html()).toContain('Ravi $&amp; &lt;Kumar&gt;, Director')
       expect(await html()).not.toContain(gap)
 
