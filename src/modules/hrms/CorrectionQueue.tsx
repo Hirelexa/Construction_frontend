@@ -1,9 +1,19 @@
 import { useState } from 'react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
-import { Badge, Button, Card, EmptyState, Input, Text, useToast, type BadgeTone } from '@shared/components'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  Text,
+  useToast,
+  type BadgeTone,
+} from '@shared/components'
 import { fmtDayYear } from '@shared/utils/format'
 import { decideCorrection, loadCorrections, RAISED_BY, type Correction } from './correctionsApi'
+import { ListShimmer } from './TableShimmer'
 
 const TONE: Record<Correction['status'], BadgeTone> = {
   pending: 'warning',
@@ -13,7 +23,12 @@ const TONE: Record<Correction['status'], BadgeTone> = {
 
 const clock = (iso: string | null | undefined) =>
   iso
-    ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    ? new Date(iso).toLocaleString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
     : 'none'
 
 /**
@@ -35,7 +50,7 @@ export default function CorrectionQueue() {
       </p>
     )
   }
-  if (!queue.data) return <p className="text-body text-foreground-muted">Loading corrections…</p>
+  if (!queue.data) return <ListShimmer label="Loading corrections" rows={3} />
   if (queue.data.items.length === 0) {
     return (
       <EmptyState
@@ -72,28 +87,42 @@ export default function CorrectionQueue() {
                   <span className="text-foreground-muted"> · {RAISED_BY[row.raised_as]}</span>
                 </div>
                 <Text variant="caption" tone="muted">
-                  {row.work_date ? fmtDayYear(row.work_date) : ''} · now {clock(row.current_check_in_at)} →{' '}
-                  {clock(row.current_check_out_at)}
+                  {row.work_date ? fmtDayYear(row.work_date) : ''} · now{' '}
+                  {clock(row.current_check_in_at)} → {clock(row.current_check_out_at)}
                 </Text>
                 <Text variant="caption" tone="muted">
                   Asked for:{' '}
                   {Object.entries(row.proposed_changes)
-                    .map(([field, value]) => `${field === 'check_in_at' ? 'check-in' : 'check-out'} ${clock(String(value))}`)
+                    .map(
+                      ([field, value]) =>
+                        `${field === 'check_in_at' ? 'check-in' : 'check-out'} ${clock(String(value))}`,
+                    )
                     .join(', ')}
                 </Text>
                 <p className="mt-1 text-caption">Reason: {row.reason}</p>
                 {row.decision_note && (
-                  <p className="mt-1 text-caption text-foreground-muted">Note: {row.decision_note}</p>
+                  <p className="mt-1 text-caption text-foreground-muted">
+                    Note: {row.decision_note}
+                  </p>
                 )}
               </div>
               <div className="flex items-center gap-2">
                 <Badge tone={TONE[row.status]}>{row.status}</Badge>
                 {row.status === 'pending' && (
                   <>
-                    <Button size="sm" variant="primary" disabled={busyId === row.id} onClick={() => decide(row, true)}>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={busyId === row.id}
+                      onClick={() => decide(row, true)}
+                    >
                       Approve
                     </Button>
-                    <Button size="sm" disabled={busyId === row.id} onClick={() => setRejecting(row.id)}>
+                    <Button
+                      size="sm"
+                      disabled={busyId === row.id}
+                      onClick={() => setRejecting(row.id)}
+                    >
                       Reject
                     </Button>
                   </>

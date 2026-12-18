@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { Briefcase, Building2, CheckCircle2, FileText, MapPin, Upload } from 'lucide-react'
 import { Badge, Button, Card, FormField, Input, Text, Textarea } from '@shared/components'
+import { PanelShimmer } from './TableShimmer'
 import {
   applyPublicPosition,
   EMPLOYMENT_LABEL,
@@ -54,10 +55,7 @@ export default function PublicApplyPage() {
     return Boolean(answers[q.id]?.trim())
   })
   const valid =
-    fullName.trim().length > 0 &&
-    EMAIL.test(email.trim()) &&
-    PHONE.test(phone.trim()) &&
-    requiredOk
+    fullName.trim().length > 0 && EMAIL.test(email.trim()) && PHONE.test(phone.trim()) && requiredOk
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -91,7 +89,7 @@ export default function PublicApplyPage() {
     <div className="min-h-screen bg-canvas px-4 py-10">
       <div className="mx-auto max-w-2xl space-y-5">
         {loading ? (
-          <Card className="p-6 text-body text-foreground-muted">Loading job details…</Card>
+          <PanelShimmer label="Loading job details" lines={6} />
         ) : loadError || !position ? (
           <Card className="space-y-2 p-6">
             <Text as="h1" variant="heading">
@@ -241,7 +239,11 @@ export default function PublicApplyPage() {
 
                 {questions.length > 0 && (
                   <div className="space-y-4 border-t border-line pt-4">
-                    <Text as="h3" variant="caption" className="font-semibold uppercase tracking-wide">
+                    <Text
+                      as="h3"
+                      variant="caption"
+                      className="font-semibold uppercase tracking-wide"
+                    >
                       Role-specific questions
                     </Text>
                     {questions.map((q) => {

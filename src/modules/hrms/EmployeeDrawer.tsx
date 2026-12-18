@@ -14,6 +14,7 @@ import { useAsync } from '@shared/api/useAsync'
 import { useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
 import { fmtDayYear } from '@shared/utils/format'
+import { PanelShimmer } from './TableShimmer'
 import {
   changeEmployeeStatus,
   createEmployee,
@@ -68,7 +69,7 @@ export default function EmployeeDrawer({
   if (employeeId && !detail.data) {
     return (
       <Drawer open onClose={onClose} title="Employee">
-        <p className="text-body text-foreground-muted">Loading…</p>
+        <PanelShimmer label="Loading employee details" lines={6} bordered={false} />
       </Drawer>
     )
   }
@@ -205,10 +206,10 @@ function EmployeeForm({
     (userId || null) !== (employee.user_id ?? null) ||
     Boolean(
       userId &&
-        canManageUsers &&
-        !isSelfUser &&
-        portalRoleId &&
-        portalRoleId !== currentLinkedRoleId,
+      canManageUsers &&
+      !isSelfUser &&
+      portalRoleId &&
+      portalRoleId !== currentLinkedRoleId,
     ) ||
     Boolean(canOfferInvite && (inviteChoice === true || inviteRoleId !== '')) ||
     kind !== employee.worker_kind ||
@@ -761,7 +762,9 @@ function EmployeeForm({
                 >
                   <Input
                     placeholder={
-                      employee?.bank_account_last4 ? 'Enter new account to replace' : 'Account number'
+                      employee?.bank_account_last4
+                        ? 'Enter new account to replace'
+                        : 'Account number'
                     }
                     value={bankAccount}
                     maxLength={40}

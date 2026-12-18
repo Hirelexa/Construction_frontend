@@ -17,6 +17,7 @@ import {
   type Column,
 } from '@shared/components'
 import { fmtDay, fmtDayYear } from '@shared/utils/format'
+import { PageShimmer } from '../../TableShimmer'
 import {
   createContractorDispute,
   contractorDisplayName,
@@ -136,7 +137,7 @@ function ContractorWorkers() {
   if (trades.error !== undefined) return <ErrorState error={trades.error} />
   if (workers.error !== undefined) return <ErrorState error={workers.error} />
   if (!profiles.data || !trades.data || !workers.data) {
-    return <p className="text-body text-foreground-muted">Loading workers…</p>
+    return <PageShimmer label="Loading workers" header rows={5} variant="list" />
   }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -297,7 +298,7 @@ function ContractorWorkers() {
 function ContractorAttendancePage() {
   const result = useAsync('hrms:contractor:attendance', loadContractorAttendance)
   if (result.error !== undefined) return <ErrorState error={result.error} />
-  if (!result.data) return <p className="text-body text-foreground-muted">Loading attendance…</p>
+  if (!result.data) return <PageShimmer label="Loading attendance" header rows={5} variant="list" />
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -348,7 +349,7 @@ function ContractorDisputes() {
   if (attendance.error !== undefined) return <ErrorState error={attendance.error} />
   if (disputes.error !== undefined) return <ErrorState error={disputes.error} />
   if (!attendance.data || !disputes.data) {
-    return <p className="text-body text-foreground-muted">Loading disputes…</p>
+    return <PageShimmer label="Loading disputes" header rows={4} variant="form" />
   }
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

@@ -17,6 +17,7 @@ import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { fmtDayTime, fmtDayYear } from '@shared/utils/format'
+import { ListShimmer, PageShimmer } from './TableShimmer'
 import {
   EMPLOYEE_STATUS_LABEL,
   EMPLOYMENT_LABEL,
@@ -165,7 +166,7 @@ function DetailBody() {
     return (
       <div className="space-y-4">
         <PageHeader eyebrow="People" title="Employee profile" />
-        <Card className="p-6 text-sm text-[var(--ink-soft)]">Loading employee profile…</Card>
+        <PageShimmer label="Loading employee profile" variant="form" rows={6} />
       </div>
     )
   }
@@ -289,14 +290,18 @@ function DetailBody() {
                 <Input
                   disabled={!canManage}
                   value={form.emergency_contact_name ?? ''}
-                  onChange={(e) => setForm((f) => ({ ...f, emergency_contact_name: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, emergency_contact_name: e.target.value }))
+                  }
                 />
               </FormField>
               <FormField label="Emergency contact phone">
                 <Input
                   disabled={!canManage}
                   value={form.emergency_contact_phone ?? ''}
-                  onChange={(e) => setForm((f) => ({ ...f, emergency_contact_phone: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, emergency_contact_phone: e.target.value }))
+                  }
                 />
               </FormField>
             </div>
@@ -514,7 +519,7 @@ function DetailBody() {
       {tab === 'history' && (
         <Card className="p-5">
           {history.loading ? (
-            <p className="text-sm text-[var(--ink-soft)]">Loading audit history…</p>
+            <ListShimmer label="Loading audit history" rows={4} />
           ) : history.error ? (
             <Problem>{errorMessage(history.error)}</Problem>
           ) : (history.data?.length ?? 0) === 0 ? (
@@ -525,7 +530,10 @@ function DetailBody() {
           ) : (
             <div className="divide-y divide-[var(--line)]">
               {history.data!.map((h) => (
-                <div key={h.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div
+                  key={h.id}
+                  className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
                   <div>
                     <div className="flex items-center gap-2">
                       <Badge tone="neutral">{h.event_type}</Badge>
@@ -568,7 +576,11 @@ function DetailBody() {
             <Button type="button" onClick={() => setRevealField(null)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={revealing || revealReason.trim().length < 3}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={revealing || revealReason.trim().length < 3}
+            >
               {revealing ? 'Revealing…' : 'Confirm reveal'}
             </Button>
           </div>

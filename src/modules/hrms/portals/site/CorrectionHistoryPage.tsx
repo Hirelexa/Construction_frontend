@@ -23,6 +23,7 @@ import {
   updateSiteAttendance,
   type SiteAttendance,
 } from './api'
+import { PageShimmer, PanelShimmer } from '../../TableShimmer'
 
 const localDate = () => {
   const date = new Date()
@@ -43,14 +44,13 @@ export default function CorrectionHistoryPage() {
   const [attendanceId, setAttendanceId] = useState(() => searchParams.get('attendance') || '')
 
   const scope = useAsync('hrms:site:scope', loadSiteScope)
-  const attendance = useAsync(
-    `hrms:site:corrections:attendance:${revision}:${workDate}`,
-    () => loadSiteAttendance(workDate),
+  const attendance = useAsync(`hrms:site:corrections:attendance:${revision}:${workDate}`, () =>
+    loadSiteAttendance(workDate),
   )
   const records = attendance.data?.items ?? []
   const selectedId = records.some((record) => record.id === attendanceId)
     ? attendanceId
-    : records[0]?.id ?? ''
+    : (records[0]?.id ?? '')
   const selected = records.find((record) => record.id === selectedId)
   const history = useAsync(
     `hrms:site:attendance-changes:${revision}:${selectedId}`,
@@ -59,10 +59,10 @@ export default function CorrectionHistoryPage() {
   )
 
   if (scope.error !== undefined) return <ErrorState error={scope.error} />
-  if (!scope.data) return <p className="text-body text-foreground-muted">Loading site access…</p>
+  if (!scope.data) return <PageShimmer label="Loading site access" header rows={4} />
   if (attendance.error !== undefined) return <ErrorState error={attendance.error} />
   if (attendance.loading || !attendance.data) {
-    return <p className="text-body text-foreground-muted">Loading attendance records…</p>
+    return <PageShimmer label="Loading attendance records" header variant="form" rows={4} />
   }
 
   return (
@@ -109,7 +109,9 @@ export default function CorrectionHistoryPage() {
           <Card>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <Text as="h2" variant="subheading">Edit attendance</Text>
+                <Text as="h2" variant="subheading">
+                  Edit attendance
+                </Text>
                 <Text variant="caption" tone="muted">
                   {fmtDayYear(selected.work_date)} · {selected.attendance_code}
                 </Text>
@@ -120,7 +122,8 @@ export default function CorrectionHistoryPage() {
             </div>
             {selected.state !== 'recorded' && (
               <p role="status" className="mb-3 text-caption text-foreground-muted">
-                This record is submitted or locked. Raise a correction request through the HR workflow.
+                This record is submitted or locked. Raise a correction request through the HR
+                workflow.
               </p>
             )}
             <CorrectionEditor
@@ -137,11 +140,13 @@ export default function CorrectionHistoryPage() {
             )}
           </Card>
           <Card>
-            <Text as="h2" variant="subheading">Change history</Text>
+            <Text as="h2" variant="subheading">
+              Change history
+            </Text>
             {history.error !== undefined ? (
               <ErrorState error={history.error} />
             ) : history.loading || !history.data ? (
-              <p className="mt-3 text-caption text-foreground-muted">Loading history…</p>
+              <PanelShimmer label="Loading history" lines={4} bordered={false} />
             ) : history.data.length === 0 ? (
               <p className="mt-3 text-caption text-foreground-muted">No changes recorded.</p>
             ) : (
@@ -208,7 +213,9 @@ function CorrectionRequestEditor({
 
   return (
     <div className="mt-4 border-t border-line pt-4">
-      <Text as="h3" variant="subheading">Request an HR correction</Text>
+      <Text as="h3" variant="subheading">
+        Request an HR correction
+      </Text>
       <form className="mt-3 grid gap-3 md:grid-cols-2" onSubmit={submit}>
         <FormField label="Field to correct">
           <select
@@ -224,7 +231,7 @@ function CorrectionRequestEditor({
                     ? toLocalInput(selected.check_in_at)
                     : next === 'check_out_at'
                       ? toLocalInput(selected.check_out_at)
-                      : selected.remarks ?? '',
+                      : (selected.remarks ?? ''),
               )
             }}
             disabled={busy}
@@ -248,7 +255,11 @@ function CorrectionRequestEditor({
               <option value="absent">Absent</option>
             </select>
           ) : field === 'remarks' ? (
-            <Textarea value={value} onChange={(event) => setValue(event.target.value)} disabled={busy} />
+            <Textarea
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              disabled={busy}
+            />
           ) : (
             <Input
               type="datetime-local"
@@ -314,10 +325,8 @@ function CorrectionEditor({
     try {
       await updateSiteAttendance(selected.id, {
         status: draft.status,
-        check_in_at:
-          draft.status === 'absent' ? null : new Date(draft.checkIn).toISOString(),
-        check_out_at:
-          draft.status === 'absent' ? null : new Date(draft.checkOut).toISOString(),
+        check_in_at: draft.status === 'absent' ? null : new Date(draft.checkIn).toISOString(),
+        check_out_at: draft.status === 'absent' ? null : new Date(draft.checkOut).toISOString(),
         break_minutes: Number(draft.breakMinutes),
         overtime_hours: draft.status === 'absent' ? '0' : draft.overtimeHours || '0',
         remarks: draft.remarks.trim() || null,
@@ -340,7 +349,10 @@ function CorrectionEditor({
           className="input"
           value={draft.status}
           onChange={(event) =>
-            setDraft((current) => ({ ...current, status: event.target.value as SiteAttendance['status'] }))
+            setDraft((current) => ({
+              ...current,
+              status: event.target.value as SiteAttendance['status'],
+            }))
           }
           disabled={disabled}
         >
@@ -355,7 +367,9 @@ function CorrectionEditor({
             <Input
               type="datetime-local"
               value={draft.checkIn}
-              onChange={(event) => setDraft((current) => ({ ...current, checkIn: event.target.value }))}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, checkIn: event.target.value }))
+              }
               required
               disabled={disabled}
             />
@@ -364,7 +378,9 @@ function CorrectionEditor({
             <Input
               type="datetime-local"
               value={draft.checkOut}
-              onChange={(event) => setDraft((current) => ({ ...current, checkOut: event.target.value }))}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, checkOut: event.target.value }))
+              }
               required
               disabled={disabled}
             />
