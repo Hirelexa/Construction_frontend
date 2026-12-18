@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ApiError, errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
-import { Button, Card, Input } from '@shared/components'
+import { Button, Card, Checkbox, Input } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import {
   LIMITS,
@@ -20,6 +20,7 @@ import {
   plural,
   previewRow,
   suggestName,
+  toMixed,
   totalFlats,
   validateRows,
   toPayload,
@@ -29,6 +30,8 @@ import {
   type TowerRow,
 } from './structureForm'
 import { towerLabel } from '@shared/utils/format'
+import MixedFlats from './MixedFlats'
+import { FACILITY_KINDS } from '../crm/inventory/facilities'
 
 type StructureStepProps = {
   projectId: string
@@ -118,7 +121,8 @@ function ExistingTowers({ towers }: { towers: readonly SetupTower[] }) {
             key={t.id}
             className="rounded-full border border-line bg-surface px-[10px] py-[2px] text-caption text-foreground-body"
           >
-            {towerLabel(t.name)} · {plural(t.floors, 'floor')}
+            {(t.kind ?? 'tower') === 'tower' ? towerLabel(t.name) : t.name} ·{' '}
+            {plural(t.floors, 'floor')}
           </li>
         ))}
       </ul>
@@ -253,8 +257,18 @@ function TowerForm({ projectId, existing, types, onCreated }: TowerFormProps) {
   const [success, setSuccess] = useState<string | null>(null)
 
   // With a single flat type there is nothing to choose, so a row that has none yet uses it.
+  const only = types.length === 1 ? types[0].id : ''
   const view = rows.map((r) =>
-    r.unitTypeId === '' && types.length === 1 ? { ...r, unitTypeId: types[0].id } : r,
+    only === ''
+      ? r
+      : {
+          ...r,
+          unitTypeId: r.unitTypeId === '' ? only : r.unitTypeId,
+          groups: r.groups.map((g) => ({
+            ...g,
+            flats: g.flats.map((id) => (id === '' ? only : id)),
+          })),
+        },
   )
   const errors = validateRows(
     view,
@@ -302,9 +316,10 @@ function TowerForm({ projectId, existing, types, onCreated }: TowerFormProps) {
     <Card>
       <h3 className="text-subheading text-foreground-ink">Towers</h3>
       <p className="mt-1 text-desc text-foreground-muted">
-        Tell us about each tower and we create every flat for you. Flat numbers look like A-0101:
-        the tower, the floor, then the flat on that floor. All new flats start as not released, so
-        nobody can book them until you open them for sale.
+        Tell us about each tower and we create every flat for you. A tower can mix flat types:
+        choose which flats are on which floors. You can also add a clubhouse, which has floors but
+        no flats. Flat numbers look like A-0101: the tower, the floor, then the flat on that floor.
+        All new flats start as not released, so nobody can book them until you open them for sale.
       </p>
       {types.length === 0 && (
         <p role="note" className="mt-3 text-body text-warning">
@@ -335,6 +350,11 @@ function TowerForm({ projectId, existing, types, onCreated }: TowerFormProps) {
             : `${plural(view.length, 'tower')}, fill in the floors to see the flat count`}
         </p>
       </div>
+      {showErrors && Object.keys(errors).length > 0 && (
+        <p role="alert" className="mt-2 text-caption text-danger">
+          Some details need fixing before the towers can be created. They are marked above.
+        </p>
+      )}
       {problem && (showErrors || total > LIMITS.flats) && (
         <p role="alert" className="mt-2 text-caption text-danger">
           {problem}
@@ -359,6 +379,65 @@ function TowerForm({ projectId, existing, types, onCreated }: TowerFormProps) {
   )
 }
 
+/** What each floor of a clubhouse or other building is, from the top floor down. */
+function FloorNames({
+  row,
+  floors,
+  error,
+  onChange,
+}: {
+  row: TowerRow
+  floors: number
+  error?: string
+  onChange: (facilities: TowerRow['facilities']) => void
+}) {
+  const at = (i: number) => row.facilities[i] ?? { name: '', kind: 'other' }
+  const set = (i: number, patch: Partial<{ name: string; kind: string }>) => {
+    const next = Array.from({ length: Math.max(row.facilities.length, i + 1) }, (_, n) => at(n))
+    next[i] = { ...next[i], ...patch }
+    onChange(next)
+  }
+  return (
+    <div className="mt-3">
+      <h5 className="text-label font-medium text-foreground-ink">What is on each floor</h5>
+      <p className="text-desc text-foreground-muted">
+        Optional. You can also name a floor later from the building in Inventory.
+      </p>
+      <div className="mt-2 flex flex-col gap-2">
+        {Array.from({ length: floors }, (_, n) => floors - 1 - n).map((i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2">
+            <span className="w-[64px] text-label text-foreground-muted">Floor {i + 1}</span>
+            <Input
+              aria-label={`Floor ${i + 1} name`}
+              className="w-[220px]"
+              maxLength={60}
+              placeholder="Swimming pool"
+              value={at(i).name}
+              onChange={(e) => set(i, { name: e.target.value })}
+            />
+            <select
+              aria-label={`Floor ${i + 1} type`}
+              className={`${selectClass} w-[170px]`}
+              value={at(i).kind}
+              onChange={(e) => set(i, { kind: e.target.value })}
+            >
+              {FACILITY_KINDS.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
+      {error && <p className="mt-1 text-caption text-danger">{error}</p>}
+    </div>
+  )
+}
+
+const KIND_NAME = { tower: 'A', clubhouse: 'Clubhouse', other: 'Building' } as const
+const isKindName = (name: string) => name === KIND_NAME.clubhouse || name === KIND_NAME.other
+
 type RowEditorProps = {
   row: TowerRow
   index: number
@@ -381,6 +460,7 @@ function TowerRowEditor({
   const preview = previewRow(row)
   const floors = wholeNumber(row.floors)
   const per = wholeNumber(row.flatsPerFloor)
+  const isTower = row.kind === 'tower'
 
   const field = (
     id: RowField,
@@ -432,34 +512,106 @@ function TowerRowEditor({
           </Button>
         )}
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {text('name', 'Tower name', row.name, { maxLength: LIMITS.nameLength, placeholder: 'A' })}
-        {text('floors', 'Floors', row.floors, { inputMode: 'numeric' })}
-        {text('flatsPerFloor', 'Flats per floor', row.flatsPerFloor, { inputMode: 'numeric' })}
-        {field('unitTypeId', 'Flat type', (props) => (
-          <select
-            {...props}
-            className={selectClass}
-            value={row.unitTypeId}
-            disabled={types.length === 0}
-            onChange={(e) => onChange({ unitTypeId: e.target.value })}
-          >
-            <option value="">{types.length === 0 ? 'Add a flat type first' : 'Choose…'}</option>
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        ))}
-        {text('carpet', 'Carpet area (sq ft)', row.carpet, { inputMode: 'decimal' })}
-        {text('saleable', 'Saleable area (sq ft)', row.saleable, { inputMode: 'decimal' })}
-        {text('rate', 'Rate per sq ft (₹)', row.rate, { inputMode: 'decimal' })}
+      <div className="mb-3 max-w-[260px]">
+        <label htmlFor={`${row.key}-kind`} className="text-label text-foreground-muted">
+          Building
+        </label>
+        <select
+          id={`${row.key}-kind`}
+          className={selectClass}
+          value={row.kind}
+          onChange={(e) => {
+            const kind = e.target.value as TowerRow['kind']
+            // A suggested name ("A") or the other kind's name gives way to the new kind's name.
+            const name = row.name.trim()
+            const placeholder = name === '' || /^([A-Z]|T\d+)$/.test(name) || isKindName(name)
+            onChange({
+              kind,
+              ...(kind !== 'tower' && placeholder ? { name: KIND_NAME[kind] } : {}),
+              ...(kind === 'tower' && isKindName(name) ? { name: '' } : {}),
+            })
+          }}
+        >
+          <option value="tower">Tower (flats for sale)</option>
+          <option value="clubhouse">Clubhouse</option>
+          <option value="other">Other building</option>
+        </select>
       </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {text('name', isTower ? 'Tower name' : 'Name', row.name, {
+          maxLength: LIMITS.nameLength,
+          placeholder: isTower ? 'A' : KIND_NAME[row.kind],
+        })}
+        {text('floors', 'Floors', row.floors, { inputMode: 'numeric' })}
+        {isTower &&
+          !row.mixed &&
+          text('flatsPerFloor', 'Flats per floor', row.flatsPerFloor, { inputMode: 'numeric' })}
+        {isTower &&
+          !row.mixed &&
+          field('unitTypeId', 'Flat type', (props) => (
+            <select
+              {...props}
+              className={selectClass}
+              value={row.unitTypeId}
+              disabled={types.length === 0}
+              onChange={(e) => onChange({ unitTypeId: e.target.value })}
+            >
+              <option value="">{types.length === 0 ? 'Add a flat type first' : 'Choose…'}</option>
+              {types.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          ))}
+        {isTower &&
+          !row.mixed &&
+          text('carpet', 'Carpet area (sq ft)', row.carpet, { inputMode: 'decimal' })}
+        {isTower &&
+          !row.mixed &&
+          text('saleable', 'Saleable area (sq ft)', row.saleable, { inputMode: 'decimal' })}
+        {isTower &&
+          !row.mixed &&
+          text('rate', 'Rate per sq ft (₹)', row.rate, { inputMode: 'decimal' })}
+        {isTower &&
+          text('parkingLevels', 'Parking levels (B1 to Bn)', row.parkingLevels, {
+            inputMode: 'numeric',
+            placeholder: '0',
+          })}
+        {isTower &&
+          text('baysPerLevel', 'Car bays per level', row.baysPerLevel, {
+            inputMode: 'numeric',
+            placeholder: '0',
+          })}
+      </div>
+      {isTower && (
+        <div className="mt-3">
+          <Checkbox
+            checked={row.mixed}
+            onChange={(e) => onChange(e.target.checked ? toMixed(row) : { mixed: false })}
+            label="This tower mixes flat types (for example 2 BHK and 3 BHK on different floors)"
+          />
+          {row.mixed && <MixedFlats row={row} types={types} errors={errors} onChange={onChange} />}
+        </div>
+      )}
+      {!isTower && floors !== null && floors >= 1 && floors <= LIMITS.floors && (
+        <FloorNames
+          row={row}
+          floors={floors}
+          error={errors.facilities}
+          onChange={(facilities) => onChange({ facilities })}
+        />
+      )}
       <p className="mt-2 text-desc text-foreground-muted">
-        {preview && floors !== null && per !== null
-          ? `${towerLabel(row.name)}: ${plural(floors, 'floor')} × ${plural(per, 'flat')} = ${plural(preview.flats, 'flat')}, first flat ${preview.first}, last ${preview.last}`
-          : 'Fill in the name, floors and flats per floor to see the flats.'}
+        {!isTower
+          ? `${row.name.trim() || KIND_NAME[row.kind]}: ${floors !== null ? plural(floors, 'floor') : 'fill in the floors'}, no flats for sale.`
+          : preview && floors !== null && !row.mixed && per !== null
+            ? `${towerLabel(row.name)}: ${plural(floors, 'floor')} × ${plural(per, 'flat')} = ${plural(preview.flats, 'flat')}, first flat ${preview.first}, last ${preview.last}`
+            : preview && row.mixed
+              ? `${towerLabel(row.name)}: ${plural(preview.flats, 'flat')} in all, first flat ${preview.first}, last ${preview.last}`
+              : row.mixed
+                ? 'Fill in the name, floors and the flats on each floor to see the flats.'
+                : 'Fill in the name, floors and flats per floor to see the flats.'}
       </p>
     </div>
   )

@@ -27,6 +27,7 @@ import { TransferQueue } from '../../ManpowerQueues'
 import OptionField from '../../OptionField'
 import { Problem } from '../../ui'
 import { localDate } from './today'
+import { TableShimmer } from '../../TableShimmer'
 
 /**
  * SITE-007: move a worker deployed on one of the manager's sites to another site or work order of
@@ -140,9 +141,16 @@ export default function TransfersPage() {
           {deployed.error !== undefined && deployed.error !== null ? (
             <Problem>{errorMessage(deployed.error)}</Problem>
           ) : !deployed.data ? (
-            <Text variant="body" tone="muted">
-              Loading deployed workers…
-            </Text>
+            <TableShimmer
+              label="Loading deployed workers"
+              columns={[
+                { id: 'worker', header: 'Worker', width: 160, variant: 'double' },
+                { id: 'site', header: 'Site', width: 140 },
+                { id: 'order', header: 'Work order', width: 140 },
+                { id: 'action', header: 'Action', width: 100 },
+              ]}
+              rows={4}
+            />
           ) : rows.length === 0 ? (
             <EmptyState
               title="No deployed workers"

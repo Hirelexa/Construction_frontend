@@ -7,6 +7,7 @@ import { fileSize, fmtDayYear } from '@shared/utils/format'
 import DocumentFileActions from './DocumentFileActions'
 import { DOCUMENT_FILE_ACCEPT, DOCUMENT_FILE_MAX_BYTES, DOCUMENT_TYPES } from './documentTypes'
 import OptionField from './OptionField'
+import { PanelShimmer } from './TableShimmer'
 import {
   addWorkerDocument,
   decideWorkerDocument,
@@ -126,7 +127,7 @@ export default function WorkerDocumentsDialog({
         {docs.error !== undefined ? (
           <Text tone="danger">{errorMessage(docs.error)}</Text>
         ) : !docs.data ? (
-          <Text tone="muted">Loading documents…</Text>
+          <PanelShimmer label="Loading documents" lines={4} bordered={false} />
         ) : rows.length === 0 ? (
           <Text tone="muted">No documents yet.</Text>
         ) : (

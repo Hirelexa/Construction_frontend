@@ -17,6 +17,7 @@ import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { OptionSelect } from '../owners/controls'
+import ParkingPricesCard from './ParkingPricesCard'
 import {
   allotBay,
   createParkingArea,
@@ -101,6 +102,7 @@ export default function CarParkingPage({ projectId }: { projectId: string }) {
           </>
         }
       />
+      <ParkingPricesCard projectId={projectId} canManage={canManage} />
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-[150px]">
           <OptionSelect

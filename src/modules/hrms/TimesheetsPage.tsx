@@ -19,6 +19,7 @@ import {
 } from '@shared/components'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { fmtDayYear } from '@shared/utils/format'
+import { ListShimmer } from './TableShimmer'
 import {
   createTimesheet,
   listTimesheets,
@@ -216,11 +217,7 @@ export default function TimesheetsPage({
       )}
 
       {loading ? (
-        <Card>
-          <Text variant="body" tone="muted">
-            Loading timesheets…
-          </Text>
-        </Card>
+        <ListShimmer label="Loading timesheets" rows={4} />
       ) : timesheets.length === 0 ? (
         <EmptyState
           icon={<Clock size={28} />}

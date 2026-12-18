@@ -18,6 +18,7 @@ import {
 } from '@shared/components'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { fmtDayYear, inr } from '@shared/utils/format'
+import { PageShimmer } from './TableShimmer'
 import {
   createContractor,
   createDeployment,
@@ -304,11 +305,7 @@ export default function LabourPage({
       )}
 
       {loading ? (
-        <Card>
-          <Text variant="body" tone="muted">
-            Loading contract labour…
-          </Text>
-        </Card>
+        <PageShimmer label="Loading contract labour" kpis={3} variant="cards" rows={4} />
       ) : tab === 'contractors' ? (
         contractors.length === 0 ? (
           <EmptyState

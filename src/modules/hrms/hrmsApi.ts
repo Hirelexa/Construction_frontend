@@ -653,17 +653,13 @@ export async function downloadPayrollPayslipPdf(
   slip: Pick<Payslip, 'id' | 'employee_code' | 'pay_month'>,
   fallbackMonth?: string,
 ): Promise<void> {
-  const pdf = await authedFetch<Blob>(
-    `/hrms/payroll/runs/${payRunId}/payslips/${slip.id}/pdf`,
-    { responseAs: 'blob' },
-  )
+  const pdf = await authedFetch<Blob>(`/hrms/payroll/runs/${payRunId}/payslips/${slip.id}/pdf`, {
+    responseAs: 'blob',
+  })
   downloadBlob(payslipPdfFilename(slip, fallbackMonth), pdf)
 }
 
-export async function downloadPayRunPayslipsZip(
-  payRunId: string,
-  payMonth: string,
-): Promise<void> {
+export async function downloadPayRunPayslipsZip(payRunId: string, payMonth: string): Promise<void> {
   const archive = await authedFetch<Blob>(`/hrms/payroll/runs/${payRunId}/payslips/zip`, {
     responseAs: 'blob',
   })

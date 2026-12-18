@@ -277,6 +277,7 @@ function FormSection({
 }
 
 const BAY: Record<string, string> = {
+  package: 'package',
   side_by_side: 'side by side',
   back_to_back: 'back to back',
   open: 'open',
@@ -285,6 +286,9 @@ const BAY: Record<string, string> = {
 
 function parkingLabel(b: SalesBooking): string {
   if (!b.parking_type) return 'None'
+  if (b.parking_type === 'package' && b.parking_level) {
+    return b.parking_level.replace(/\+/g, ' + ')
+  }
   const kind = BAY[b.parking_type] ?? b.parking_type
   return b.parking_level ? `${b.parking_level}, ${kind}` : kind
 }

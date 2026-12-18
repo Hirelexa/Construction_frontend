@@ -20,6 +20,7 @@ import { Problem } from '../../ui'
 import { listTrades } from '../../workforceApi'
 import { loadSiteScope } from './api'
 import { localDate } from './today'
+import { TableShimmer } from '../../TableShimmer'
 
 const SKILLS = [
   { value: 'skilled', label: 'Skilled' },
@@ -136,9 +137,16 @@ export default function ManpowerRequestsPage() {
             emptyText="HR has not planned any headcount for your sites yet."
           />
         ) : (
-          <Text variant="body" tone="muted">
-            Loading shortages…
-          </Text>
+          <TableShimmer
+            label="Loading shortages"
+            columns={[
+              { id: 'trade', header: 'Trade', width: 150 },
+              { id: 'planned', header: 'Planned', width: 100 },
+              { id: 'deployed', header: 'Deployed', width: 100 },
+              { id: 'gap', header: 'Shortage', width: 110, variant: 'pill' },
+            ]}
+            rows={4}
+          />
         )}
       </section>
 

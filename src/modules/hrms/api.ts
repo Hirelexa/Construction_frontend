@@ -386,9 +386,7 @@ export async function applyPublicPosition(
       detail?: string
       error?: { message?: string }
     } | null
-    throw new Error(
-      errBody?.error?.message ?? errBody?.detail ?? 'Could not submit application.',
-    )
+    throw new Error(errBody?.error?.message ?? errBody?.detail ?? 'Could not submit application.')
   }
   return (await res.json()) as PublicApplyResult
 }

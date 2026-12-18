@@ -169,12 +169,8 @@ export default function PayRunPayslipsPage() {
       width: 120,
       render: (slip) => (
         <div className="space-y-0.5 text-caption">
-          <div className="font-medium text-foreground-ink">
-            Basic {inr(Number(slip.basic_pay))}
-          </div>
-          <div className="text-foreground-muted">
-            Allowances {inr(Number(slip.allowances))}
-          </div>
+          <div className="font-medium text-foreground-ink">Basic {inr(Number(slip.basic_pay))}</div>
+          <div className="text-foreground-muted">Allowances {inr(Number(slip.allowances))}</div>
         </div>
       ),
     },
@@ -398,11 +394,7 @@ export default function PayRunPayslipsPage() {
               }
             />
           ) : (
-            <DataTable
-              columns={columns}
-              rows={filteredPayslips}
-              rowKey={(slip) => slip.id}
-            />
+            <DataTable columns={columns} rows={filteredPayslips} rowKey={(slip) => slip.id} />
           )}
 
           <PayslipBreakdownModal
