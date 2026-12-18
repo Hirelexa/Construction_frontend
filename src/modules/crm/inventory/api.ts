@@ -7,13 +7,55 @@ import { allPages, findProjectId } from '@shared/api/projects'
 import { authedFetch } from '@shared/auth/authedFetch'
 import type { UnitStatus } from '@shared/data/types'
 
-export type ApiTower = { id: string; name: string; floors: number; sort_order: number }
+export type ApiTower = {
+  id: string
+  name: string
+  floors: number
+  /** A tower of flats, or a clubhouse or other building with no flats. Missing: a tower. */
+  kind?: 'tower' | 'clubhouse' | 'other'
+  /** Basement levels B1 .. Bn under the tower. */
+  parking_levels?: number
+  sort_order: number
+}
 export type ApiUnitType = { id: string; name: string; bedrooms: number | null; sort_order: number }
-export type ApiArea = { id: string; name: string; sort_order: number }
+/** How one basement level is drawn: bays fill rows of this length, with a driveway between. */
+export type LevelLayout = { bays_per_row: number; driveway_after: number }
+export type ApiArea = {
+  id: string
+  name: string
+  tower_id?: string | null
+  sort_order: number
+  /** By level code ("B1"); a level with no entry is drawn in two rows round a driveway. */
+  layout?: Record<string, LevelLayout>
+}
+/** A parking package the project sells (B1, B1+B2 ...) and its price, a string with 2 decimals. */
+export type ApiParkingPrice = { id: string; code: string; price: string; sort_order: number }
+/** The bays on one basement level of a tower, by status. */
+export type ApiParkingLevel = {
+  area_id: string
+  tower_id: string | null
+  level_code: string
+  total: number
+  free: number
+  allotted: number
+  separate_sale: number
+}
+/** What one floor of a clubhouse or other building is. */
+export type ApiFloorFacility = {
+  tower_id: string
+  floor: number
+  name: string
+  kind: string
+  notes: string | null
+}
+
 export type ApiStructure = {
   towers: ApiTower[]
   unit_types: ApiUnitType[]
   parking_areas: ApiArea[]
+  parking_prices?: ApiParkingPrice[]
+  parking_summary?: ApiParkingLevel[]
+  floor_facilities?: ApiFloorFacility[]
 }
 
 type ApiUnitGrid = {
@@ -45,6 +87,9 @@ type ApiSlot = {
   area_id: string
   area_name: string
   bay_number: number
+  vehicle_type?: 'car' | 'bike'
+  level_code?: string
+  size_label?: string | null
   status: 'free' | 'allotted' | 'separate_sale'
   unit_id: string | null
   unit_number: string | null
@@ -92,9 +137,15 @@ export type Slot = {
   areaId: string
   area: string
   bay: number
+  /** The basement level the bay is on: B1, B2 ... */
+  level: string
+  vehicle: 'car' | 'bike'
+  size: string | null
   status: ApiSlot['status']
   unitId: string | null
   unitNumber: string | null
+  price: string | null
+  version: number
 }
 
 export type UnitDetail = {
@@ -207,9 +258,14 @@ const toSlot = (s: ApiSlot): Slot => ({
   areaId: s.area_id,
   area: s.area_name,
   bay: s.bay_number,
+  level: s.level_code ?? 'B1',
+  vehicle: s.vehicle_type ?? 'car',
+  size: s.size_label ?? null,
   status: s.status,
   unitId: s.unit_id,
   unitNumber: s.unit_number,
+  price: s.sale_price,
+  version: s.version,
 })
 
 /**

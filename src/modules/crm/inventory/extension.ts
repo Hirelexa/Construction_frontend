@@ -130,13 +130,40 @@ export const bulkLabels = (projectId: string, ids: string[], add: string[], remo
   })
 
 export type Structure = {
-  towers: { id: string; name: string; floors: number }[]
+  towers: { id: string; name: string; floors: number; parking_levels?: number }[]
   unit_types: { id: string; name: string; bedrooms: number | null }[]
   parking_areas: { id: string; name: string }[]
+  parking_prices?: { id: string; code: string; price: string; sort_order: number }[]
 }
 
 export const loadStructure = (projectId: string) =>
   authedFetch<Structure>(`${base(projectId)}/structure`)
+
+// --- the parking price list: one price for each package (B1, B1+B2, B2+B2 ...) -----------------
+
+export type ParkingPrice = { id: string; code: string; price: string; sort_order: number }
+
+export const createParkingPrice = (projectId: string, code: string, price: string) =>
+  authedFetch<ParkingPrice>(`${base(projectId)}/parking-prices`, {
+    method: 'POST',
+    body: { code, price },
+  })
+
+export const updateParkingPrice = (projectId: string, id: string, price: string) =>
+  authedFetch<ParkingPrice>(`${base(projectId)}/parking-prices/${id}`, {
+    method: 'PATCH',
+    body: { price },
+  })
+
+/** Bring a tower's parking up to this many car bays on each level, B1 first. Only ever adds. */
+export const setTowerParking = (projectId: string, towerId: string, levels: number[]) =>
+  authedFetch<{ tower: { id: string; parking_levels: number }; bays_added: number }>(
+    `${base(projectId)}/towers/${towerId}/parking`,
+    { method: 'PUT', body: { levels } },
+  )
+
+export const deleteParkingPrice = (projectId: string, id: string) =>
+  authedFetch(`${base(projectId)}/parking-prices/${id}`, { method: 'DELETE' })
 
 // --- car parking ---------------------------------------------------------------------------------
 
@@ -295,6 +322,74 @@ export const createParkingArea = (
     body: { name: body.name, sort_order: body.sort_order ?? 0 },
   })
 
+/** Say what a floor of a clubhouse or other building is. */
+export const setFloorFacility = (
+  projectId: string,
+  towerId: string,
+  floor: number,
+  body: { name: string; kind: string; notes: string | null },
+) =>
+  authedFetch(`${base(projectId)}/towers/${towerId}/floors/${floor}`, { method: 'PUT', body })
+
+/** Take the name off a floor again. */
+export const clearFloorFacility = (projectId: string, towerId: string, floor: number) =>
+  authedFetch(`${base(projectId)}/towers/${towerId}/floors/${floor}`, { method: 'DELETE' })
+
+/** Save how one basement level is drawn (bays per row, where the driveway runs). */
+export const saveLevelLayout = (
+  projectId: string,
+  areaId: string,
+  level: string,
+  layout: { bays_per_row: number; driveway_after: number },
+) =>
+  authedFetch(`${base(projectId)}/parking-areas/${areaId}/levels/${level}/layout`, {
+    method: 'PUT',
+    body: layout,
+  })
+
+/** Add free bays at the end of one basement level. */
+export const addLevelBays = (
+  projectId: string,
+  areaId: string,
+  level: string,
+  body: { count: number; vehicle_type: 'car' | 'bike' },
+) =>
+  authedFetch<{ added: number }>(
+    `${base(projectId)}/parking-areas/${areaId}/levels/${level}/bays`,
+    {
+      method: 'POST',
+      body,
+    },
+  )
+
+/** Change what a bay is: car or bike, and its size (null clears it). */
+export const saveBayDetails = (
+  projectId: string,
+  bayId: string,
+  body: { version: number; vehicle_type?: 'car' | 'bike'; size_label?: string | null },
+) =>
+  authedFetch<{ version: number }>(`${base(projectId)}/parking-slots/${bayId}/details`, {
+    method: 'PATCH',
+    body,
+  })
+
+/** Free a bay, or offer it for separate sale at a price. */
+export const setBaySale = (
+  projectId: string,
+  bayId: string,
+  body:
+    | { version: number; status: 'free' }
+    | { version: number; status: 'separate_sale'; sale_price: string },
+) =>
+  authedFetch<{ version: number }>(`${base(projectId)}/parking-slots/${bayId}`, {
+    method: 'PATCH',
+    body,
+  })
+
+/** Remove a free bay. */
+export const removeBay = (projectId: string, bayId: string) =>
+  authedFetch(`${base(projectId)}/parking-slots/${bayId}`, { method: 'DELETE' })
+
 export const createParkingSlot = (
   projectId: string,
   body: {
@@ -310,3 +405,20 @@ export const createParkingSlot = (
     method: 'POST',
     body,
   })
+
+// --- parking packages a flat can be booked with ------------------------------------------------
+
+export type ParkingOption = {
+  id: string
+  code: string
+  price: string
+  /** False when a level the package names has fewer free bays than it needs. */
+  available: boolean
+  needs: { level: string; needed: number; free: number }[]
+  /** Why it is unavailable ("B1: needs 2, 1 free"), or null. */
+  reason: string | null
+}
+
+/** The project's packages for this flat, with what is free now in the flat's own tower. */
+export const loadParkingOptions = (projectId: string, unitId: string) =>
+  authedFetch<ParkingOption[]>(`${base(projectId)}/units/${unitId}/parking-options`)
