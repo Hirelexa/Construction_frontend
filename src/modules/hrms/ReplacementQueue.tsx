@@ -12,6 +12,7 @@ import {
 import { replacementTone } from './portals/contractor/format'
 import ListSearch from './ListSearch'
 import { matchesQuery } from './search'
+import { ListShimmer } from './TableShimmer'
 
 /**
  * Contractors' requests to replace a deployed worker. HR approves or rejects; approving ends the old
@@ -39,8 +40,7 @@ export default function ReplacementQueue({
       </p>
     )
   }
-  if (!queue.data)
-    return <p className="text-body text-foreground-muted">Loading replacement requests…</p>
+  if (!queue.data) return <ListShimmer label="Loading replacement requests" rows={3} />
   if (queue.data.items.length === 0) {
     return (
       <EmptyState

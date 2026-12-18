@@ -48,7 +48,9 @@ export default function ContractorInvoicesPage() {
       <InvoiceBuilder musters={billable.data} onSent={() => setRevision((n) => n + 1)} />
       <Card padded={false}>
         <div className="px-4 py-3">
-          <Text as="h2" variant="subheading">Your invoices</Text>
+          <Text as="h2" variant="subheading">
+            Your invoices
+          </Text>
         </div>
         {invoices.data.items.length === 0 ? (
           <p className="px-4 pb-4 text-foreground-muted">You have not submitted an invoice yet.</p>
@@ -103,7 +105,9 @@ function InvoiceBuilder({ musters, onSent }: { musters: BillableMuster[]; onSent
       : null
 
   const toggle = (id: string) =>
-    setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))
+    setSelected((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
+    )
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -145,7 +149,9 @@ function InvoiceBuilder({ musters, onSent }: { musters: BillableMuster[]; onSent
 
   return (
     <Card>
-      <Text as="h2" variant="subheading">Ready to invoice</Text>
+      <Text as="h2" variant="subheading">
+        Ready to invoice
+      </Text>
       <form className="mt-3 flex flex-col gap-4" onSubmit={submit}>
         {groups.map(([workOrderId, group]) => {
           const locked = orderId !== null && orderId !== workOrderId
@@ -165,7 +171,10 @@ function InvoiceBuilder({ musters, onSent }: { musters: BillableMuster[]; onSent
                           onChange={() => toggle(row.id)}
                           aria-label={`Muster roll ${fmtDayYear(row.work_date)}`}
                         />
-                        <span>{fmtDayYear(row.work_date)} · {row.worker_count} worker{row.worker_count === 1 ? '' : 's'}</span>
+                        <span>
+                          {fmtDayYear(row.work_date)} · {row.worker_count} worker
+                          {row.worker_count === 1 ? '' : 's'}
+                        </span>
                       </span>
                       <span>{money(row.total_wage)}</span>
                     </label>
@@ -181,16 +190,36 @@ function InvoiceBuilder({ musters, onSent }: { musters: BillableMuster[]; onSent
 
         <div className="grid gap-3 md:grid-cols-4">
           <FormField label="Invoice number" required>
-            <Input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} required maxLength={60} />
+            <Input
+              value={invoiceNo}
+              onChange={(e) => setInvoiceNo(e.target.value)}
+              required
+              maxLength={60}
+            />
           </FormField>
           <FormField label="Tax (GST)">
-            <Input inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} placeholder="0.00" />
+            <Input
+              inputMode="decimal"
+              value={tax}
+              onChange={(e) => setTax(e.target.value)}
+              placeholder="0.00"
+            />
           </FormField>
           <FormField label="Retention">
-            <Input inputMode="decimal" value={retention} onChange={(e) => setRetention(e.target.value)} placeholder="0.00" />
+            <Input
+              inputMode="decimal"
+              value={retention}
+              onChange={(e) => setRetention(e.target.value)}
+              placeholder="0.00"
+            />
           </FormField>
           <FormField label="Other deductions">
-            <Input inputMode="decimal" value={deductions} onChange={(e) => setDeductions(e.target.value)} placeholder="0.00" />
+            <Input
+              inputMode="decimal"
+              value={deductions}
+              onChange={(e) => setDeductions(e.target.value)}
+              placeholder="0.00"
+            />
           </FormField>
         </div>
 
@@ -209,7 +238,9 @@ function InvoiceBuilder({ musters, onSent }: { musters: BillableMuster[]; onSent
           </div>
         </dl>
         {problem && chosen.length > 0 && (
-          <p role="alert" className="text-caption text-danger">{problem}</p>
+          <p role="alert" className="text-caption text-danger">
+            {problem}
+          </p>
         )}
         <div>
           <Button
@@ -230,7 +261,14 @@ function InvoiceRow({
   payments,
 }: {
   invoice: Invoice
-  payments: { id: string; amount: string; paid_on: string | null; mode: string; reference: string | null; status: string }[]
+  payments: {
+    id: string
+    amount: string
+    paid_on: string | null
+    mode: string
+    reference: string | null
+    status: string
+  }[]
 }) {
   return (
     <li className="px-4 py-3">
@@ -238,7 +276,8 @@ function InvoiceRow({
         <div>
           <div className="font-medium">{invoice.invoice_no}</div>
           <Text variant="caption" tone="muted">
-            {fmtDayYear(invoice.period_start)} to {fmtDayYear(invoice.period_end)} · {invoice.muster_roll_ids.length} muster roll
+            {fmtDayYear(invoice.period_start)} to {fmtDayYear(invoice.period_end)} ·{' '}
+            {invoice.muster_roll_ids.length} muster roll
             {invoice.muster_roll_ids.length === 1 ? '' : 's'}
           </Text>
         </div>
@@ -258,7 +297,10 @@ function InvoiceRow({
       {payments.length > 0 && (
         <ul className="mt-2 divide-y divide-line rounded-control bg-canvas px-3">
           {payments.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-1 text-caption">
+            <li
+              key={p.id}
+              className="flex flex-wrap items-center justify-between gap-2 py-1 text-caption"
+            >
               <span>
                 {money(p.amount)} · {label(p.mode)}
                 {p.reference ? ` · ${p.reference}` : ''}

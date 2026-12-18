@@ -16,6 +16,7 @@ import {
 } from '@shared/components'
 import { fmtDayYear } from '@shared/utils/format'
 import ManpowerCoverage from './ManpowerCoverage'
+import { TableShimmer } from './TableShimmer'
 import {
   createPlan,
   loadCoverage,
@@ -203,9 +204,16 @@ export default function ManpowerPlanView() {
           emptyText="Add a plan line to compare the headcount you need with the workers deployed."
         />
       ) : (
-        <Text variant="body" tone="muted">
-          Loading manpower plan…
-        </Text>
+        <TableShimmer
+          label="Loading manpower plan"
+          columns={[
+            { id: 'trade', header: 'Trade', width: 160 },
+            { id: 'planned', header: 'Planned', width: 100 },
+            { id: 'deployed', header: 'Deployed', width: 100 },
+            { id: 'variance', header: 'Variance', width: 110, variant: 'pill' },
+          ]}
+          rows={4}
+        />
       )}
 
       {(plans.data?.items.length ?? 0) > 0 && (

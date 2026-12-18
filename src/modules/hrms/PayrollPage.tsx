@@ -156,12 +156,12 @@ export default function PayrollPage({
           listAppraisals(),
           loadAllEmployees(),
         ]).then(([sRes, rRes, aRes, employeeRows]) => {
-            if (cancelled) return
-            setStructures(sRes.items)
-            setPayRuns(rRes.items)
-            setAppraisals(aRes.items)
-            setEmployees(employeeRows)
-          })
+          if (cancelled) return
+          setStructures(sRes.items)
+          setPayRuns(rRes.items)
+          setAppraisals(aRes.items)
+          setEmployees(employeeRows)
+        })
       : listAppraisals().then((aRes) => {
           if (cancelled) return
           setAppraisals(aRes.items)
@@ -204,9 +204,7 @@ export default function PayrollPage({
   const salaryDepartments = Array.from(
     new Set([
       ...departmentOptions.map((d) => d.label),
-      ...employees
-        .map((e) => e.department_name)
-        .filter((d): d is string => Boolean(d && d.trim())),
+      ...employees.map((e) => e.department_name).filter((d): d is string => Boolean(d && d.trim())),
     ]),
   ).sort()
   const salaryProjects = Array.from(
@@ -218,7 +216,11 @@ export default function PayrollPage({
   const salaryStatuses = Array.from(new Set(employees.map((e) => e.status))).sort()
   const filteredSalaryEmployees = employees.filter((e) => {
     if (salaryFilterBy === 'without_salary' && activeSalaryCodes.has(e.employee_code)) return false
-    if (salaryFilterBy === 'department' && salaryFilterValue && e.department_name !== salaryFilterValue)
+    if (
+      salaryFilterBy === 'department' &&
+      salaryFilterValue &&
+      e.department_name !== salaryFilterValue
+    )
       return false
     if (
       salaryFilterBy === 'project' &&
@@ -230,7 +232,8 @@ export default function PayrollPage({
       return false
     const q = salarySearch.trim().toLowerCase()
     if (q) {
-      const hay = `${e.employee_code} ${e.full_name} ${e.department_name ?? ''} ${e.designation ?? ''}`.toLowerCase()
+      const hay =
+        `${e.employee_code} ${e.full_name} ${e.department_name ?? ''} ${e.designation ?? ''}`.toLowerCase()
       if (!hay.includes(q)) return false
     }
     return true
@@ -256,9 +259,9 @@ export default function PayrollPage({
     }
   }
 
-  const availableYears = Array.from(
-    new Set(payRuns.map((run) => run.pay_month.slice(0, 4))),
-  ).sort((a, b) => b.localeCompare(a))
+  const availableYears = Array.from(new Set(payRuns.map((run) => run.pay_month.slice(0, 4)))).sort(
+    (a, b) => b.localeCompare(a),
+  )
 
   const visibleRuns = yearFilter
     ? payRuns.filter((run) => run.pay_month.slice(0, 4) === yearFilter)
@@ -299,7 +302,9 @@ export default function PayrollPage({
       id: 'deductions',
       header: 'Deductions',
       width: 84,
-      render: (run) => <span className="text-foreground-body">{inr(Number(run.total_deductions))}</span>,
+      render: (run) => (
+        <span className="text-foreground-body">{inr(Number(run.total_deductions))}</span>
+      ),
     },
     {
       id: 'net',
@@ -785,8 +790,8 @@ export default function PayrollPage({
             <Text variant="body">
               Permanently delete the draft pay run and its {deletingRun.employee_count}{' '}
               {deletingRun.employee_count === 1 ? 'payslip' : 'payslips'} for{' '}
-              <strong>{formatPayMonth(deletingRun.pay_month)}</strong>? You can run payroll for
-              this month again anytime.
+              <strong>{formatPayMonth(deletingRun.pay_month)}</strong>? You can run payroll for this
+              month again anytime.
             </Text>
             {deleteRunError && (
               <Text variant="caption" tone="danger" role="alert">

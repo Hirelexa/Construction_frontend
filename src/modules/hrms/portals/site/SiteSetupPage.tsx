@@ -22,6 +22,7 @@ import {
   loadSiteScope,
   updateAllocationDefaults,
 } from './api'
+import { PageShimmer } from '../../TableShimmer'
 
 const localDate = () => {
   const date = new Date()
@@ -72,7 +73,7 @@ export default function SiteSetupPage() {
   )
 
   if (scope.error !== undefined) return <ErrorState error={scope.error} />
-  if (!scope.data) return <p className="text-body text-foreground-muted">Loading site access…</p>
+  if (!scope.data) return <PageShimmer label="Loading site access" header variant="form" rows={4} />
   if (!assignments.length) {
     return (
       <EmptyState

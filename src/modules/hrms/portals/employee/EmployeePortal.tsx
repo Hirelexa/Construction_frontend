@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
+import { PageShimmer } from '../../TableShimmer'
 import {
   Badge,
   Button,
@@ -135,7 +136,8 @@ function EmployeeHome() {
   const leave = useAsync('hrms:me:leave', loadMyLeave)
   const payslips = useAsync('hrms:me:payslips', loadMyPayslips)
   if (profile.error !== undefined) return <ErrorState error={profile.error} />
-  if (!profile.data) return <p className="text-body text-foreground-muted">Loading your space…</p>
+  if (!profile.data)
+    return <PageShimmer label="Loading your space" header kpis={3} variant="cards" rows={4} />
 
   const actions = [
     {
@@ -241,7 +243,7 @@ function EmployeeHome() {
 function EmployeeProfile() {
   const result = useAsync('hrms:me:profile', loadMyProfile)
   if (result.error !== undefined) return <ErrorState error={result.error} />
-  if (!result.data) return <p className="text-body text-foreground-muted">Loading profile…</p>
+  if (!result.data) return <PageShimmer label="Loading profile" variant="form" rows={6} />
   const p = result.data
   return (
     <div className="flex flex-col gap-4">
@@ -343,7 +345,7 @@ function EmployeeAttendance() {
     loadMyAttendance({ limit: rowsPerPage, offset }),
   )
   if (result.error !== undefined) return <ErrorState error={result.error} />
-  if (!result.data) return <p className="text-body text-foreground-muted">Loading attendance…</p>
+  if (!result.data) return <PageShimmer label="Loading attendance" kpis={2} rows={5} />
   const { open_record: open, recent } = result.data
   const totalRecords = result.data.total ?? recent.length
 
@@ -587,7 +589,7 @@ function EmployeeLeave() {
   const [leaveRows, setLeaveRows] = useState(10)
   const [busy, setBusy] = useState(false)
   if (data.error !== undefined) return <ErrorState error={data.error} />
-  if (!data.data) return <p className="text-body text-foreground-muted">Loading leave…</p>
+  if (!data.data) return <PageShimmer label="Loading leave" kpis={3} rows={4} />
 
   const { policies, requests, balances: serverBalances = [], holidays = [] } = data.data
   const policyNames = new Map(policies.map((policy) => [policy.id, policy.name]))
@@ -978,7 +980,7 @@ export function EmployeePayslips() {
   const [detail, setDetail] = useState<Payslip | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   if (result.error !== undefined) return <ErrorState error={result.error} />
-  if (!result.data) return <p className="text-body text-foreground-muted">Loading payslips…</p>
+  if (!result.data) return <PageShimmer label="Loading payslips" header rows={4} />
 
   const openDetail = async (id: string) => {
     try {
@@ -1092,7 +1094,7 @@ function EmployeeTimesheets() {
   const [busy, setBusy] = useState(false)
 
   if (ts.error !== undefined) return <ErrorState error={ts.error} />
-  if (!ts.data) return <p className="text-body text-foreground-muted">Loading timesheets…</p>
+  if (!ts.data) return <PageShimmer label="Loading timesheets" header variant="form" rows={4} />
 
   const activeProjects = (projects.data ?? []).filter((p) => p.status !== 'archived')
   const projectNames = new Map((projects.data ?? []).map((p) => [p.id, p.name]))
@@ -1306,7 +1308,7 @@ function EmployeePerformance() {
   const [busy, setBusy] = useState(false)
 
   if (result.error !== undefined) return <ErrorState error={result.error} />
-  if (!result.data) return <p className="text-body text-foreground-muted">Loading appraisals…</p>
+  if (!result.data) return <PageShimmer label="Loading appraisals" header rows={3} />
 
   const submitReview = async (id: string) => {
     setBusy(true)
@@ -1417,7 +1419,7 @@ function EmployeeRegularisation() {
   if (attendance.error !== undefined) return <ErrorState error={attendance.error} />
   if (requests.error !== undefined) return <ErrorState error={requests.error} />
   if (!attendance.data || !requests.data)
-    return <p className="text-body text-foreground-muted">Loading requests…</p>
+    return <PageShimmer label="Loading requests" header variant="form" rows={4} />
 
   const records = attendance.data.recent
   const selected: EmployeeAttendanceRecord | undefined = records.find(
