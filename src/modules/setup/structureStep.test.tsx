@@ -435,3 +435,155 @@ describe('Towers and flats step: flat types', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add flat type' })).toBeEnabled())
   })
 })
+
+describe('Towers and flats step: mixed flat types and clubhouse', () => {
+  const TWO = [type('k1', '2 BHK', 2), type('k2', '3 BHK', 3)]
+
+  it('lets a tower mix flat types by floor, each with its own areas, and sends the pattern', async () => {
+    const { calls } = mockApi({
+      [STRUCTURE]: structure([], TWO),
+      [GENERATE]: { status: 201, body: { towers: 1, flats: 6 } },
+    })
+    renderStep()
+    await screen.findByRole('heading', { name: 'Towers' })
+    fill(1, { Floors: '3' })
+    fireEvent.click(within(tower(1)).getByLabelText(/mixes flat types/))
+    // Fields the mix replaces are gone.
+    expect(within(tower(1)).queryByLabelText('Flats per floor')).not.toBeInTheDocument()
+    expect(within(tower(1)).queryByLabelText('Flat type')).not.toBeInTheDocument()
+
+    const group = within(tower(1)).getByRole('group', { name: 'Floor group 1' })
+    fireEvent.change(within(group).getByLabelText('Group 1 last floor'), { target: { value: '2' } })
+    fireEvent.change(within(group).getByLabelText('Group 1 flat 1'), { target: { value: 'k2' } })
+    fireEvent.change(within(group).getByLabelText('Group 1 flat 2'), { target: { value: 'k1' } })
+    fireEvent.click(within(tower(1)).getByRole('button', { name: 'Add more floors' }))
+    const second = within(tower(1)).getByRole('group', { name: 'Floor group 2' })
+    expect(within(second).getByLabelText('Group 2 first floor')).toHaveValue('3')
+    expect(within(second).getByLabelText('Group 2 last floor')).toHaveValue('3')
+    fireEvent.click(
+      within(tower(1)).getByRole('button', { name: 'Remove the last flat of group 2' }),
+    )
+    fireEvent.change(within(second).getByLabelText('Group 2 flat 1'), { target: { value: 'k2' } })
+
+    expect(
+      within(tower(1)).getByText(/Tower A: 5 flats in all, first flat A-0101, last A-0301/),
+    ).toBeInTheDocument()
+    for (const [name, areas] of [
+      ['3 BHK', ['1200', '1500', '6500']],
+      ['2 BHK', ['800', '1000', '6000']],
+    ] as const) {
+      fireEvent.change(within(tower(1)).getByLabelText(`${name} carpet area (sq ft)`), {
+        target: { value: areas[0] },
+      })
+      fireEvent.change(within(tower(1)).getByLabelText(`${name} saleable area (sq ft)`), {
+        target: { value: areas[1] },
+      })
+      fireEvent.change(within(tower(1)).getByLabelText(`${name} rate per sq ft (₹)`), {
+        target: { value: areas[2] },
+      })
+    }
+    fireEvent.click(create())
+    await waitFor(() => expect(generates(calls)).toHaveLength(1))
+    const sent = (bodyOf(generates(calls)[0]) as { towers: unknown[] }).towers[0] as {
+      floor_groups: {
+        from_floor: number
+        to_floor: number
+        flats: { unit_type_id: string; carpet_area: string }[]
+      }[]
+    }
+    expect(sent).not.toHaveProperty('flats_per_floor')
+    expect(sent.floor_groups.map((g) => [g.from_floor, g.to_floor])).toEqual([
+      [1, 2],
+      [3, 3],
+    ])
+    expect(sent.floor_groups[0].flats.map((f) => [f.unit_type_id, f.carpet_area])).toEqual([
+      ['k2', '1200.00'],
+      ['k1', '800.00'],
+    ])
+    expect(sent.floor_groups[1].flats.map((f) => f.unit_type_id)).toEqual(['k2'])
+  })
+
+  it('says which floor is missing and sends nothing', async () => {
+    const { calls } = mockApi({ [STRUCTURE]: structure([], TWO) })
+    renderStep()
+    await screen.findByRole('heading', { name: 'Towers' })
+    fill(1, { Floors: '3' })
+    fireEvent.click(within(tower(1)).getByLabelText(/mixes flat types/))
+    fireEvent.change(within(tower(1)).getByLabelText('Group 1 last floor'), {
+      target: { value: '2' },
+    })
+    for (const n of [1, 2])
+      fireEvent.change(within(tower(1)).getByLabelText(`Group 1 flat ${n}`), {
+        target: { value: 'k1' },
+      })
+    fireEvent.click(create())
+    expect(await within(tower(1)).findByText(/Floor 3 is not in any group/)).toBeInTheDocument()
+    expect(generates(calls)).toHaveLength(0)
+  })
+
+  it('adds a clubhouse that needs only a name and floors', async () => {
+    const { calls } = mockApi({
+      [STRUCTURE]: structure(),
+      [GENERATE]: { status: 201, body: { towers: 1, flats: 0 } },
+    })
+    renderStep()
+    await screen.findByRole('heading', { name: 'Towers' })
+    fireEvent.change(within(tower(1)).getByLabelText('Building'), {
+      target: { value: 'clubhouse' },
+    })
+    expect(within(tower(1)).getByLabelText('Name')).toHaveValue('Clubhouse')
+    expect(within(tower(1)).queryByLabelText('Flats per floor')).not.toBeInTheDocument()
+    expect(within(tower(1)).queryByLabelText('Parking levels (B1 to Bn)')).not.toBeInTheDocument()
+    fill(1, { Floors: '2' })
+    expect(within(tower(1)).getByText(/Clubhouse: 2 floors, no flats for sale/)).toBeInTheDocument()
+    fireEvent.click(create())
+    await waitFor(() => expect(generates(calls)).toHaveLength(1))
+    expect(bodyOf(generates(calls)[0])).toEqual({
+      towers: [{ name: 'Clubhouse', floors: 2, kind: 'clubhouse' }],
+    })
+  })
+})
+
+describe('Towers and flats step: naming clubhouse floors', () => {
+  it('lists the floors of a clubhouse from the top down and sends the names', async () => {
+    const { calls } = mockApi({
+      [STRUCTURE]: structure(),
+      [GENERATE]: { status: 201, body: { towers: 1, flats: 0 } },
+    })
+    renderStep()
+    await screen.findByRole('heading', { name: 'Towers' })
+    fireEvent.change(within(tower(1)).getByLabelText('Building'), {
+      target: { value: 'clubhouse' },
+    })
+    expect(within(tower(1)).queryByLabelText('Floor 1 name')).not.toBeInTheDocument()
+    fill(1, { Floors: '2' })
+    const names = within(tower(1)).getAllByLabelText(/^Floor \d name$/)
+    expect(names.map((n) => n.getAttribute('aria-label'))).toEqual(['Floor 2 name', 'Floor 1 name'])
+    fireEvent.change(within(tower(1)).getByLabelText('Floor 1 name'), {
+      target: { value: 'Swimming pool' },
+    })
+    fireEvent.change(within(tower(1)).getByLabelText('Floor 1 type'), {
+      target: { value: 'swimming_pool' },
+    })
+    fireEvent.click(create())
+    await waitFor(() => expect(generates(calls)).toHaveLength(1))
+    expect(bodyOf(generates(calls)[0])).toEqual({
+      towers: [
+        {
+          name: 'Clubhouse',
+          floors: 2,
+          kind: 'clubhouse',
+          facilities: [{ floor: 1, name: 'Swimming pool', kind: 'swimming_pool' }],
+        },
+      ],
+    })
+  })
+
+  it('has no floor names for a tower of flats', async () => {
+    mockApi({ [STRUCTURE]: structure() })
+    renderStep()
+    await screen.findByRole('heading', { name: 'Towers' })
+    fill(1, { Floors: '2' })
+    expect(within(tower(1)).queryByLabelText('Floor 1 name')).not.toBeInTheDocument()
+  })
+})
