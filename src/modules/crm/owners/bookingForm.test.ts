@@ -443,3 +443,40 @@ describe('drafts', () => {
     expect(odd.form.amount).toBe('')
   })
 })
+
+describe('a parking package from the project price list', () => {
+  const packaged = (over: Partial<BookingForm> = {}) =>
+    base({
+      parking: 'Package',
+      parkingOptionId: 'opt-1',
+      parkingAmount: '300000.00',
+      slots: '2',
+      ...over,
+    })
+
+  it('adds the package price to the cost sheet', () => {
+    expect(costSheet(packaged()).parking).toBe(300_000)
+  })
+
+  it('sends the package id and never an amount or a bay type', () => {
+    const cost = bookingRequest(packaged()).cost
+    expect(cost?.parking_option_id).toBe('opt-1')
+    expect(cost?.parking).toBeUndefined()
+  })
+
+  it('needs a chosen package, not a typed amount', () => {
+    expect(validate(packaged()).cost.parkingAmount).toBeUndefined()
+    expect(validate(packaged({ parkingOptionId: '', parkingAmount: '' })).cost.parkingAmount).toBe(
+      'Choose a parking package',
+    )
+  })
+
+  it('keeps a package through a saved draft', () => {
+    const back = readDraft(
+      { form: draftPayload(packaged(), null, null), lead_id: 'l1', unit_id: 'u1' } as BookingDraft,
+      'p1',
+    )
+    expect(back.form.parking).toBe('Package')
+    expect(back.form.parkingOptionId).toBe('opt-1')
+  })
+})
