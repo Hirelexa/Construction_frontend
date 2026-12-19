@@ -252,3 +252,12 @@ export const saveAllocation = (
     method: 'PUT',
     body: { landowner_share_percent: share },
   })
+
+export type GeneratedFloors = { created: number; skipped: number; rows: Row[] }
+
+/** Give a building a record for each floor from its design; floors already there stay as they are. */
+export const generateFloors = (projectId: string, towerId: string): Promise<GeneratedFloors> =>
+  authedFetch<GeneratedFloors>(`/projects/${projectId}/floor-configuration/generate`, {
+    method: 'POST',
+    body: { tower_id: towerId },
+  })

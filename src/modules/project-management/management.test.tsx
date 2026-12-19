@@ -215,6 +215,22 @@ function server(
         if (refuse) return send(refuse.status, apiError('unprocessable', refuse.message))
         return send(200, { ...towers[0], ...(body as object) })
       }
+      if (path === '/projects/p1/floor-configuration/generate' && method === 'POST') {
+        const towerId = (body as { tower_id: string }).tower_id
+        const made = Array.from({ length: towers[0].floors }, (_, i) => ({
+          id: `g${i + 1}`,
+          code: `FL-${String(i + 1).padStart(3, '0')}`,
+          tower_id: towerId,
+          name: `Floor ${i + 1}`,
+          floor_type: 'residential',
+          area_sqm: null,
+          height_m: '3.15',
+          unit_count: null,
+          status: 'draft',
+        }))
+        floors.push(...made)
+        return send(200, { created: made.length, skipped: 0, rows: made })
+      }
       if (path === '/projects/p1/floor-configuration') {
         if (method === 'POST') {
           const row = { id: 'fl1', code: 'FL-001', ...(body as object) }
@@ -529,6 +545,23 @@ describe('Project management: the set-up overview', () => {
     expect(within(nav).getAllByRole('link')[0]).toHaveAccessibleName('Project setup')
   })
 
+  it('lists the design and engineering steps under a heading, each with a dot for where it stands', async () => {
+    server([tower()], undefined, SUMMARY)
+    renderAt('/project-management/area')
+    const nav = await screen.findByRole('navigation', { name: 'Project management navigation' })
+    expect(within(nav).getByText('Design & engineering')).toBeInTheDocument()
+    // Area & Building Configuration is in progress in the summary; the pages to come are not started.
+    const area = within(nav).getByRole('link', { name: 'Area & Building Configuration' })
+    await waitFor(() =>
+      expect(within(area).getByRole('img', { name: 'In progress' })).toBeInTheDocument(),
+    )
+    const design = within(nav).getByRole('link', { name: 'Design & Product Planning' })
+    expect(within(design).getByRole('img', { name: 'Not started' })).toBeInTheDocument()
+    expect(
+      within(nav).getByRole('link', { name: 'Project setup' }).querySelector('[role="img"][title]'),
+    ).toBeNull()
+  })
+
   it('is left out for people who only manage inventory, who open the Area page', async () => {
     signInWith(['inventory:manage'])
     server([tower()])
@@ -572,6 +605,66 @@ describe('Project management: the floors', () => {
       unit_count: '8',
       status: 'draft',
     })
+  })
+
+  it('lists every floor of a building from its design, set up or not', async () => {
+    server(
+      [
+        tower({
+          floors: 4,
+          podium_levels: 1,
+          commercial_floors: 0,
+          service_floors: 1,
+          refuge_floors: 0,
+        }),
+      ],
+      undefined,
+      SUMMARY,
+      [
+        {
+          id: 'f2',
+          code: 'FL-001',
+          tower_id: 't1',
+          name: 'Floor 2',
+          floor_type: 'residential',
+          area_sqm: '1450.00',
+          height_m: null,
+          unit_count: 5,
+          status: 'approved',
+        },
+      ],
+      [flat(1, 2, 'open'), flat(2, 2, 'open')],
+    )
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Floor configuration' }))
+    expect(await screen.findByText('Floor 4')).toBeInTheDocument()
+    // Floors with no record say what the design makes of them; the one entered shows its record.
+    expect(screen.getByText('Podium (from the design)')).toBeInTheDocument()
+    expect(screen.getByText('Service (from the design)')).toBeInTheDocument()
+    expect(screen.getAllByText('Not set up')).toHaveLength(3)
+    expect(screen.getByTestId('floor-summary')).toHaveTextContent(
+      '1 of 4 floors set up · 1 approved',
+    )
+    // What does not add up: 5 flats recorded, 2 in the inventory; an area with no height.
+    const notes = await screen.findByLabelText('What does not add up')
+    expect(notes).toHaveTextContent(
+      'Floor 2: the flats recorded differ from the flats in the inventory',
+    )
+    expect(notes).toHaveTextContent('1 floor has an area but no height')
+  })
+
+  it('makes the floors of a building from its design', async () => {
+    const calls = server([tower({ floors: 3 })])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Floor configuration' }))
+    expect(await screen.findAllByText('Not set up')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Make the floors' }))
+    expect(await screen.findByText('3 floors made from the design of Tower A.')).toBeInTheDocument()
+    expect(where(calls, 'POST', '/projects/p1/floor-configuration/generate')[0].body).toEqual({
+      tower_id: 't1',
+    })
+    await waitFor(() => expect(screen.queryAllByText('Not set up')).toHaveLength(0))
+    expect(screen.getByRole('button', { name: 'Make the missing floors' })).toBeDisabled()
   })
 
   it('shows the built-up area and the residential floors among the figures', async () => {

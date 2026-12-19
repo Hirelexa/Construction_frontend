@@ -177,7 +177,7 @@ const APPROVAL_STATUS: readonly Option[] = [
   ['approved', 'Approved'],
   ['correction_required', 'Correction required'],
 ]
-const AREA_STATUS: readonly Option[] = [
+export const AREA_STATUS: readonly Option[] = [
   ['draft', 'Draft'],
   ['under_review', 'Under review'],
   ['approved', 'Approved'],
@@ -568,7 +568,7 @@ const variance = (text: string): string => {
   return value > 0 ? `+${number(text)}` : number(text)
 }
 
-const FLOOR_TYPES: readonly Option[] = [
+export const FLOOR_TYPES: readonly Option[] = [
   ['residential', 'Residential'],
   ['parking', 'Parking'],
   ['podium', 'Podium'],
