@@ -1238,9 +1238,9 @@ describe('HRMS operations UI', () => {
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Download all (ZIP)' }))
     await waitFor(() =>
-      expect(
-        sent(calls, '/hrms/payroll/runs/pr1/payslips/zip?signed=false', 'GET'),
-      ).toHaveLength(1),
+      expect(sent(calls, '/hrms/payroll/runs/pr1/payslips/zip?signed=false', 'GET')).toHaveLength(
+        1,
+      ),
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Vikram Singh' }))
@@ -1338,8 +1338,7 @@ describe('HRMS operations UI', () => {
 
     // Also verifies Recalculate action button on PayRunPayslipsPage for draft runs
     renderHrms('/hrms/payroll/runs/pr-draft')
-    expect(await screen.findByText(/signed once this pay run is approved/)).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: /Add signature/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('checkbox', { name: 'Add signature to payslips' })).toBeChecked()
     fireEvent.click(await screen.findByRole('button', { name: 'Recalculate' }))
     await waitFor(() =>
       expect(sent(calls, '/hrms/payroll/runs/pr-draft/recalculate', 'POST')).toHaveLength(2),

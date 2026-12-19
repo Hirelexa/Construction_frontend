@@ -338,20 +338,13 @@ export default function PayRunPayslipsPage() {
                   </select>
                 </label>
               )}
-              {selectedRun?.status === 'draft' ? (
-                <Text variant="caption" tone="muted">
-                  Payslips are signed once this pay run is approved.
-                </Text>
-              ) : (
-                selectedRun &&
-                signatory !== undefined && (
-                  <SignatureToggle
-                    label="Add signature to payslips"
-                    signature={signatory}
-                    checked={signed}
-                    onChange={setSigned}
-                  />
-                )
+              {selectedRun && signatory !== undefined && (
+                <SignatureToggle
+                  label="Add signature to payslips"
+                  signature={signatory}
+                  checked={signed}
+                  onChange={setSigned}
+                />
               )}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">

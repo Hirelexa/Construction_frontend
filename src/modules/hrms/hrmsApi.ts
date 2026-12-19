@@ -652,7 +652,7 @@ export const listPayslips = (payRunId: string) =>
 export const loadPayslipSignatory = () =>
   authedFetch<{ name: string; title: string | null } | null>('/hrms/payroll/signatory')
 
-/** Payslips are signed unless told otherwise; the server never signs a draft. */
+/** Payslips are signed unless told otherwise. */
 const unsigned = (signed: boolean) => (signed ? '' : '?signed=false')
 
 export async function downloadPayrollPayslipPdf(
