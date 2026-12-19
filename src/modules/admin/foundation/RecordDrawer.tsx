@@ -32,7 +32,9 @@ function problems(spec: Register, values: Values): Values {
           field.type === 'select' ||
           field.type === 'parcel' ||
           field.type === 'approval' ||
-          field.type === 'tower'
+          field.type === 'tower' ||
+          field.type === 'unitType' ||
+          field.type === 'spec'
             ? `Select ${field.label.toLowerCase()}.`
             : `Enter ${field.label.toLowerCase()}.`
       }
@@ -138,17 +140,27 @@ export default function RecordDrawer({
         />
       )
     }
-    if (field.type === 'parcel' || field.type === 'approval' || field.type === 'tower') {
+    if (
+      field.type === 'parcel' ||
+      field.type === 'approval' ||
+      field.type === 'tower' ||
+      field.type === 'unitType' ||
+      field.type === 'spec'
+    ) {
       const rows =
         field.type === 'parcel'
           ? ctx.parcels
           : field.type === 'tower'
             ? (ctx.towers ?? [])
-            : ctx.approvals
+            : field.type === 'unitType'
+              ? (ctx.unitTypes ?? [])
+              : field.type === 'spec'
+                ? (ctx.specs ?? [])
+                : ctx.approvals
       const label = (r: Row) =>
         field.type === 'parcel'
           ? parcelLabel(r)
-          : field.type === 'tower'
+          : field.type === 'tower' || field.type === 'unitType'
             ? String(r.name)
             : `${String(r.code)} • ${String(r.name)}`
       const labels = rows.map(label)

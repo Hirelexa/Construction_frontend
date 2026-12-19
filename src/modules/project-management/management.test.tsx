@@ -55,6 +55,34 @@ const SUMMARY: FoundationSummary = {
     building_approvals: 2,
     building_approvals_approved: 1,
   },
+  design: {
+    status: 'not_started',
+    deliverables: 0,
+    approved_deliverables: 0,
+    freezes: 0,
+    approved_freezes: 0,
+    unit_types: 0,
+    flats: 0,
+  },
+  specifications: {
+    status: 'not_started',
+    groups: 0,
+    items: 0,
+    approved_items: 0,
+    items_for_review: 0,
+    mappings: 0,
+    linked_mappings: 0,
+  },
+  schedules: {
+    status: 'not_started',
+    unit_types: 0,
+    unit_types_with_rooms: 0,
+    rooms: 0,
+    approved_rooms: 0,
+    openings: 0,
+    approved_openings: 0,
+    flats: 0,
+  },
 }
 
 const tower = (over: Partial<Tower> = {}): Tower => ({
@@ -150,6 +178,16 @@ vi.mock('./TowerScene3D', () => ({
 
 type Call = { method: string; path: string; body: unknown }
 
+const REGISTERS_OF_DESIGN = [
+  'design-deliverables',
+  'design-freezes',
+  'specification-groups',
+  'specification-items',
+  'boq-mappings',
+  'room-schedules',
+  'opening-schedules',
+]
+
 /** A server for Project management: the project, the structure and the area statement. */
 function server(
   towers: Tower[],
@@ -157,7 +195,11 @@ function server(
   summary: FoundationSummary = SUMMARY,
   floorRows: Record<string, unknown>[] = [],
   gridUnits: Record<string, unknown>[] = [],
-  more: { structure?: Record<string, unknown>; slots?: Record<string, unknown>[] } = {},
+  more: {
+    structure?: Record<string, unknown>
+    slots?: Record<string, unknown>[]
+    registers?: Record<string, Record<string, unknown>[]>
+  } = {},
 ) {
   const calls: Call[] = []
   const lines: Record<string, unknown>[] = []
@@ -247,6 +289,10 @@ function server(
         }
         return page(lines)
       }
+      const register = /^\/projects\/p1\/([a-z-]+)$/.exec(path)?.[1]
+      if (register && REGISTERS_OF_DESIGN.includes(register) && method === 'GET') {
+        return page(more.registers?.[register] ?? [])
+      }
       throw new Error(`Unexpected request: ${method} ${url.pathname}`)
     }),
   )
@@ -326,7 +372,9 @@ describe('Project management: the module', () => {
     expect(window.location.pathname).toBe('/project-management/area')
 
     fireEvent.click(within(nav).getByRole('link', { name: 'Technical Specifications' }))
-    expect(await screen.findByText(/coming next/)).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Technical Specifications' }),
+    ).toBeInTheDocument()
     expect(window.location.pathname).toBe('/project-management/technical-specifications')
   })
 
@@ -483,6 +531,83 @@ const FOUNDATION: FoundationSummary = {
   approvals: { ...SUMMARY.approvals, status: 'in_progress', applicable: 4, approved: 1 },
 }
 
+describe('Project management: the design and engineering pages', () => {
+  const flat = (id: string, typeId: string, saleable: string) => ({
+    id,
+    number: id,
+    tower_id: 't1',
+    unit_type_id: typeId,
+    floor: 1,
+    position: 1,
+    facing: 'east',
+    status: 'open',
+    saleable_area: saleable,
+    price: '5000000',
+  })
+
+  it('shows the product mix counted from the flats of the project', async () => {
+    server(
+      [tower()],
+      undefined,
+      FOUNDATION,
+      [],
+      [flat('f1', 'u1', '1100'), flat('f2', 'u1', '1200'), flat('f3', 'u2', '1500')],
+      {
+        structure: {
+          unit_types: [
+            { id: 'u1', name: '2 BHK', bedrooms: 2, sort_order: 1 },
+            { id: 'u2', name: '3 BHK', bedrooms: 3, sort_order: 2 },
+          ],
+        },
+      },
+    )
+    renderAt('/project-management/design-planning')
+    expect(
+      await screen.findByRole('heading', { name: 'Design & Product Planning' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Product mix' }))
+    const row = (await screen.findByText('2 BHK')).closest('tr')!
+    expect(within(row).getByText('67%')).toBeInTheDocument()
+    expect(within(row).getByText('1,100 – 1,200')).toBeInTheDocument()
+  })
+
+  it('works out how many openings the project needs from the flats of each type', async () => {
+    server(
+      [tower()],
+      undefined,
+      FOUNDATION,
+      [],
+      [flat('f1', 'u1', '1100'), flat('f2', 'u1', '1200')],
+      {
+        structure: { unit_types: [{ id: 'u1', name: '2 BHK', bedrooms: 2, sort_order: 1 }] },
+        registers: {
+          'opening-schedules': [
+            {
+              id: 'o1',
+              code: 'OP-001',
+              unit_type_id: 'u1',
+              name: 'D1',
+              opening_type: 'door',
+              quantity_per_unit: 3,
+              width_mm: 900,
+              height_mm: 2100,
+              status: 'draft',
+            },
+          ],
+        },
+      },
+    )
+    renderAt('/project-management/unit-schedules')
+    expect(
+      await screen.findByRole('heading', { name: 'Unit & Opening Schedules' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Opening quantities' }))
+    const row = (await screen.findByText('D1')).closest('tr')!
+    expect(within(row).getByText('900 × 2100')).toBeInTheDocument()
+    expect(within(row).getByText('6')).toBeInTheDocument()
+  })
+})
+
 describe('Project management: the set-up overview', () => {
   it('is where Project management opens, and lists the steps in order with where each stands', async () => {
     server([tower()], undefined, FOUNDATION)
@@ -506,10 +631,9 @@ describe('Project management: the set-up overview', () => {
 
     const design = screen.getByRole('region', { name: 'Design & engineering' })
     expect(within(design).getByText('Area & Building Configuration')).toBeInTheDocument()
-    expect(within(design).getAllByText('Coming next').length).toBeGreaterThanOrEqual(3)
-    // Only the five steps that are built count.
-    expect(screen.getByText('2 of 5 steps complete')).toBeInTheDocument()
-    expect(screen.getByText('3 more steps are coming next.')).toBeInTheDocument()
+    expect(within(design).getByText('Unit & Opening Schedules')).toBeInTheDocument()
+    expect(within(design).getByText('Add the specifications of the project.')).toBeInTheDocument()
+    expect(screen.getByText('2 of 8 steps complete')).toBeInTheDocument()
   })
 
   it('points to the next step that is not finished and opens it', async () => {
@@ -550,7 +674,7 @@ describe('Project management: the set-up overview', () => {
     renderAt('/project-management/area')
     const nav = await screen.findByRole('navigation', { name: 'Project management navigation' })
     expect(within(nav).getByText('Design & engineering')).toBeInTheDocument()
-    // Area & Building Configuration is in progress in the summary; the pages to come are not started.
+    // Area & Building Configuration is in progress in the summary; the other pages are not started.
     const area = within(nav).getByRole('link', { name: 'Area & Building Configuration' })
     await waitFor(() =>
       expect(within(area).getByRole('img', { name: 'In progress' })).toBeInTheDocument(),

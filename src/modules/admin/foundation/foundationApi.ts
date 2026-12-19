@@ -177,6 +177,34 @@ export type FoundationSummary = {
     building_approvals: number
     building_approvals_approved: number
   }
+  design: {
+    status: PageStatus
+    deliverables: number
+    approved_deliverables: number
+    freezes: number
+    approved_freezes: number
+    unit_types: number
+    flats: number
+  }
+  specifications: {
+    status: PageStatus
+    groups: number
+    items: number
+    approved_items: number
+    items_for_review: number
+    mappings: number
+    linked_mappings: number
+  }
+  schedules: {
+    status: PageStatus
+    unit_types: number
+    unit_types_with_rooms: number
+    rooms: number
+    approved_rooms: number
+    openings: number
+    approved_openings: number
+    flats: number
+  }
 }
 
 export const loadSummary = (projectId: string): Promise<FoundationSummary> =>

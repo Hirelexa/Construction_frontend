@@ -5,17 +5,19 @@ import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { EmptyState } from '@shared/components'
-import { projectManagementItems } from '@shared/layout/navigation'
 import { useProject } from '@shared/project/project'
 import { loadSummary, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import AreaBuildingPage from './AreaBuildingPage'
+import DesignPlanningPage from './DesignPlanningPage'
 import SetupOverview from './SetupOverview'
+import TechnicalSpecsPage from './TechnicalSpecsPage'
+import UnitSchedulesPage from './UnitSchedulesPage'
 
 /**
  * Project management, mounted at /project-management/*: the set-up of the project chosen in the
  * top bar, step by step. For the people who manage projects or inventory (the server checks too).
- * The set-up overview and Area & Building Configuration are built; the other pages of Design &
- * engineering come next.
+ * The set-up overview and the pages of Design & engineering: Area & Building Configuration, Design &
+ * Product Planning, Technical Specifications and Unit & Opening Schedules.
  */
 export default function ProjectManagementModule() {
   const project = useProject()
@@ -61,20 +63,55 @@ export default function ProjectManagementModule() {
           </ForProject>
         }
       />
-      {projectManagementItems
-        .filter((item) => item.id !== 'area' && item.id !== 'setup')
-        .map((item) => (
+      {canManage && (
+        <>
           <Route
-            key={item.id}
-            path={item.id}
+            path="design-planning"
             element={
-              <EmptyState
-                title={item.label}
-                description="This page of Design & engineering is coming next."
-              />
+              <ForProject key={project.id} name={project.name}>
+                {(projectId, summary, changed) => (
+                  <DesignPlanningPage
+                    key={projectId}
+                    projectId={projectId}
+                    summary={summary}
+                    onChanged={changed}
+                  />
+                )}
+              </ForProject>
             }
           />
-        ))}
+          <Route
+            path="technical-specifications"
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId, summary, changed) => (
+                  <TechnicalSpecsPage
+                    key={projectId}
+                    projectId={projectId}
+                    summary={summary}
+                    onChanged={changed}
+                  />
+                )}
+              </ForProject>
+            }
+          />
+          <Route
+            path="unit-schedules"
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId, summary, changed) => (
+                  <UnitSchedulesPage
+                    key={projectId}
+                    projectId={projectId}
+                    summary={summary}
+                    onChanged={changed}
+                  />
+                )}
+              </ForProject>
+            }
+          />
+        </>
+      )}
       <Route path="*" element={<Navigate to={`/project-management/${landing}`} replace />} />
     </Routes>
   )

@@ -54,6 +54,34 @@ const SUMMARY: FoundationSummary = {
     building_approvals: 2,
     building_approvals_approved: 1,
   },
+  design: {
+    status: 'not_started',
+    deliverables: 0,
+    approved_deliverables: 0,
+    freezes: 0,
+    approved_freezes: 0,
+    unit_types: 0,
+    flats: 0,
+  },
+  specifications: {
+    status: 'not_started',
+    groups: 0,
+    items: 0,
+    approved_items: 0,
+    items_for_review: 0,
+    mappings: 0,
+    linked_mappings: 0,
+  },
+  schedules: {
+    status: 'not_started',
+    unit_types: 0,
+    unit_types_with_rooms: 0,
+    rooms: 0,
+    approved_rooms: 0,
+    openings: 0,
+    approved_openings: 0,
+    flats: 0,
+  },
 }
 
 type Fields = Record<string, unknown>

@@ -50,16 +50,8 @@ function areaDetail(a: FoundationSummary['area']): string {
  * wording comes from the figures the server counts; nothing here is a guess.
  */
 export function setupSteps(summary: FoundationSummary, projectId: string): SetupStep[] {
-  const { general, land, legal, approvals, area } = summary
+  const { general, land, legal, approvals, area, design, specifications, schedules } = summary
   const foundation = `/admin/projects/${projectId}`
-  const coming = (id: string, title: string, description: string): SetupStep => ({
-    id,
-    group: 'Design & engineering',
-    title,
-    description,
-    status: 'coming',
-    detail: 'Coming next.',
-  })
   return [
     {
       id: 'general',
@@ -124,13 +116,42 @@ export function setupSteps(summary: FoundationSummary, projectId: string): Setup
       detail: areaDetail(area),
       to: '/project-management/area',
     },
-    coming(
-      'design',
-      'Design & Product Planning',
-      'Design deliverables, product mix and design freeze',
-    ),
-    coming('tech', 'Technical Specifications', 'Specification groups, standards and BOQ links'),
-    coming('units', 'Unit & Opening Schedules', 'Unit types, room schedules, doors and windows'),
+    {
+      id: 'design',
+      group: 'Design & engineering',
+      title: 'Design & Product Planning',
+      description: 'Design deliverables, product mix and design freeze',
+      status: design.status,
+      detail:
+        design.deliverables + design.freezes === 0
+          ? 'Add the design deliverables and the design freeze baselines.'
+          : `${design.approved_deliverables} of ${plural(design.deliverables, 'deliverable', 'deliverables')} approved · ${design.approved_freezes} of ${plural(design.freezes, 'freeze', 'freezes')} approved.`,
+      to: '/project-management/design-planning',
+    },
+    {
+      id: 'tech',
+      group: 'Design & engineering',
+      title: 'Technical Specifications',
+      description: 'Specification groups, standards and BOQ links',
+      status: specifications.status,
+      detail:
+        specifications.items === 0
+          ? 'Add the specifications of the project.'
+          : `${specifications.approved_items} of ${plural(specifications.items, 'specification', 'specifications')} approved · ${specifications.linked_mappings} of ${plural(specifications.mappings, 'BOQ link', 'BOQ links')} linked.`,
+      to: '/project-management/technical-specifications',
+    },
+    {
+      id: 'units',
+      group: 'Design & engineering',
+      title: 'Unit & Opening Schedules',
+      description: 'Unit types, room schedules, doors and windows',
+      status: schedules.status,
+      detail:
+        schedules.rooms + schedules.openings === 0
+          ? 'Add the rooms and the doors and windows of the flat types.'
+          : `${plural(schedules.rooms, 'room', 'rooms')} in ${schedules.unit_types_with_rooms} of ${plural(schedules.unit_types, 'flat type', 'flat types')} · ${plural(schedules.openings, 'opening', 'openings')}.`,
+      to: '/project-management/unit-schedules',
+    },
   ]
 }
 

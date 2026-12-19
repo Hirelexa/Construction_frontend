@@ -12,8 +12,8 @@ const dotOf = (status: AreaStatus): RailDot =>
 
 /**
  * The dots beside the Project management steps: Area & Building Configuration follows how far its
- * page is (green once complete); the pages still to come show as not started. Read again each time
- * a page is opened, so a step turns green as soon as its page is finished. `readSummary` is false
+ * page is (green once complete), and so does each of the other pages. Read again each time a page
+ * is opened, so a step turns green as soon as its page is finished. `readSummary` is false
  * for people who cannot read the foundation summary; they see no dot on a page they cannot measure.
  */
 export function useSetupDots(enabled: boolean, readSummary: boolean): Record<string, RailDot> {
@@ -21,18 +21,25 @@ export function useSetupDots(enabled: boolean, readSummary: boolean): Record<str
   const name = useProject().name
   const found = useAsync(`rail-project:${name}`, () => findProjectId(name), { enabled })
   const id = found.data ?? undefined
-  const area = useAsync(
-    `rail-area:${id ?? ''}:${pathname}`,
+  const statuses = useAsync(
+    `rail-steps:${id ?? ''}:${pathname}`,
     () =>
-      authedFetch<{ area: { status: AreaStatus } }>(`/projects/${id}/foundation-summary`).then(
-        (summary) => summary.area.status,
-      ),
+      authedFetch<
+        Record<'area' | 'design' | 'specifications' | 'schedules', { status: AreaStatus }>
+      >(`/projects/${id}/foundation-summary`).then((summary) => ({
+        area: summary.area.status,
+        design: summary.design.status,
+        specifications: summary.specifications.status,
+        schedules: summary.schedules.status,
+      })),
     { enabled: enabled && readSummary && Boolean(id) },
   ).data
-  return {
-    ...(area ? { area: dotOf(area) } : {}),
-    'design-planning': 'todo',
-    'technical-specifications': 'todo',
-    'unit-schedules': 'todo',
-  }
+  return statuses
+    ? {
+        area: dotOf(statuses.area),
+        'design-planning': dotOf(statuses.design),
+        'technical-specifications': dotOf(statuses.specifications),
+        'unit-schedules': dotOf(statuses.schedules),
+      }
+    : {}
 }
