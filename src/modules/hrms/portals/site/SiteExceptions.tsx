@@ -4,6 +4,7 @@ import { useAsync } from '@shared/api/useAsync'
 import { Badge, Card, EmptyState, PageHeader, Text, type BadgeTone } from '@shared/components'
 import { loadSiteExceptions, type SiteException } from './api'
 import { localDate } from './today'
+import { PageShimmer } from '../../TableShimmer'
 
 const KIND: Record<SiteException['kind'], { label: string; tone: BadgeTone; fix: string }> = {
   not_marked: { label: 'Not marked', tone: 'danger', fix: 'Mark attendance' },
@@ -23,7 +24,7 @@ export default function SiteExceptions() {
       </p>
     )
   }
-  if (!list.data) return <p className="text-body text-foreground-muted">Loading exceptions…</p>
+  if (!list.data) return <PageShimmer label="Loading exceptions" header rows={5} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -33,7 +34,10 @@ export default function SiteExceptions() {
         subtitle="Workers deployed on your sites who are not marked today, or whose times are incomplete."
       />
       {list.data.length === 0 ? (
-        <EmptyState title="Nothing to fix" description="Every deployed worker is marked and complete." />
+        <EmptyState
+          title="Nothing to fix"
+          description="Every deployed worker is marked and complete."
+        />
       ) : (
         <Card padded={false}>
           <ul className="divide-y divide-line">
@@ -55,7 +59,11 @@ export default function SiteExceptions() {
                   <div className="flex items-center gap-3">
                     <Badge tone={kind.tone}>{kind.label}</Badge>
                     <Link
-                      to={row.kind === 'not_marked' ? '/hrms/site/attendance' : '/hrms/site/corrections'}
+                      to={
+                        row.kind === 'not_marked'
+                          ? '/hrms/site/attendance'
+                          : '/hrms/site/corrections'
+                      }
                       className="text-caption text-brand"
                     >
                       {kind.fix}

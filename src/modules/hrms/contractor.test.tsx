@@ -265,7 +265,11 @@ describe('Contractor workspace', () => {
 
     renderAt('/hrms/contractor/documents')
     const table = await screen.findByRole('table')
-    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual([
       'Worker',
       'Document',
       'Document number',

@@ -18,6 +18,7 @@ import {
 } from '@shared/components'
 import { addDays, fmtDayYear } from '@shared/utils/format'
 import OptionField from './OptionField'
+import { TableShimmer } from './TableShimmer'
 import {
   gatePassUrl,
   issueGatePass,
@@ -206,7 +207,16 @@ export default function ClearancePanel({
             {errorMessage(matrix.error)}
           </p>
         ) : !matrix.data ? (
-          <Text tone="muted">Loading the readiness matrix…</Text>
+          <TableShimmer
+            label="Loading the readiness matrix"
+            columns={[
+              { id: 'worker', header: 'Worker', width: 160, variant: 'double' },
+              { id: 'site', header: 'Site', width: 130 },
+              { id: 'clearances', header: 'Clearances', width: 180, variant: 'pill' },
+              { id: 'action', header: 'Action', width: 120 },
+            ]}
+            rows={4}
+          />
         ) : matrix.data.items.length === 0 ? (
           <EmptyState
             title={
@@ -327,7 +337,17 @@ export default function ClearancePanel({
           {errorMessage(passes.error)}
         </p>
       ) : !passes.data ? (
-        <Text tone="muted">Loading gate passes…</Text>
+        <TableShimmer
+          label="Loading gate passes"
+          columns={[
+            { id: 'pass', header: 'Pass', width: 130 },
+            { id: 'worker', header: 'Worker', width: 160, variant: 'double' },
+            { id: 'site', header: 'Site', width: 130 },
+            { id: 'valid', header: 'Valid until', width: 120 },
+            { id: 'status', header: 'Status', width: 100, variant: 'pill' },
+          ]}
+          rows={4}
+        />
       ) : passes.data.items.length === 0 ? (
         <EmptyState
           title={q ? 'No gate passes match' : 'No gate passes'}

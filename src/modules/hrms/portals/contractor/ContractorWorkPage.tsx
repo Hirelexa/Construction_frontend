@@ -38,7 +38,9 @@ export default function ContractorWorkPage() {
   const [revision, setRevision] = useState(0)
   const [target, setTarget] = useState<DeploymentView | null>(null)
   const orders = useAsync(`hrms:contractor:work-orders:${revision}`, loadWorkOrders)
-  const deployments = useAsync(`hrms:contractor:deployments:${revision}`, () => loadDeployments(true))
+  const deployments = useAsync(`hrms:contractor:deployments:${revision}`, () =>
+    loadDeployments(true),
+  )
   if (orders.error !== undefined) return <ErrorState error={orders.error} />
   if (deployments.error !== undefined) return <ErrorState error={deployments.error} />
   if (!orders.data || !deployments.data) return <Loading what="work orders" />
@@ -58,13 +60,17 @@ export default function ContractorWorkPage() {
             <Card key={order.id}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <Text as="h2" variant="subheading">{order.work_order_no}</Text>
+                  <Text as="h2" variant="subheading">
+                    {order.work_order_no}
+                  </Text>
                   <Text variant="caption" tone="muted">
                     {order.project_name}
                     {order.package ? ` · ${order.package}` : ''}
                   </Text>
                 </div>
-                <Badge tone={order.status === 'active' ? 'success' : 'neutral'}>{order.status}</Badge>
+                <Badge tone={order.status === 'active' ? 'success' : 'neutral'}>
+                  {order.status}
+                </Badge>
               </div>
               {order.scope && <p className="mt-2 text-body text-foreground-body">{order.scope}</p>}
               <p className="mt-3 text-caption text-foreground-muted">
@@ -79,7 +85,9 @@ export default function ContractorWorkPage() {
                   </span>
                 </div>
                 {order.authorised_manpower > 0 && (
-                  <ProgressBar value={Math.min(100, (order.allocated / order.authorised_manpower) * 100)} />
+                  <ProgressBar
+                    value={Math.min(100, (order.allocated / order.authorised_manpower) * 100)}
+                  />
                 )}
               </div>
             </Card>
@@ -89,19 +97,27 @@ export default function ContractorWorkPage() {
 
       <Card padded={false}>
         <div className="px-4 py-3">
-          <Text as="h2" variant="subheading">Deployed workers</Text>
+          <Text as="h2" variant="subheading">
+            Deployed workers
+          </Text>
         </div>
         {deployments.data.length === 0 ? (
           <p className="px-4 pb-4 text-foreground-muted">No worker is deployed today.</p>
         ) : (
           <ul className="divide-y divide-line">
             {deployments.data.map((row) => (
-              <li key={row.allocation_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <li
+                key={row.allocation_id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              >
                 <div>
-                  <div>{row.worker_name} · {row.worker_code}</div>
+                  <div>
+                    {row.worker_name} · {row.worker_code}
+                  </div>
                   <Text variant="caption" tone="muted">
                     {row.trade_name ?? 'No trade'} · {row.work_order_no} · {row.project_name}
-                    {row.work_site_name ? ` · ${row.work_site_name}` : ''} · since {fmtDayYear(row.start_date)}
+                    {row.work_site_name ? ` · ${row.work_site_name}` : ''} · since{' '}
+                    {fmtDayYear(row.start_date)}
                   </Text>
                 </div>
                 {row.replacement_open ? (
@@ -192,30 +208,52 @@ function ReplacementModal({
             onChange={(e) => setReasonCode(e.target.value as ReplacementReason)}
           >
             {REPLACEMENT_REASONS.map((r) => (
-              <option key={r.value} value={r.value}>{r.label}</option>
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
             ))}
           </select>
         </FormField>
         <FormField label="Details" required>
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} maxLength={500} />
+          <Textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            required
+            minLength={3}
+            maxLength={500}
+          />
         </FormField>
         <FormField label="Replacement worker">
-          <select className="input" value={substituteId} onChange={(e) => setSubstituteId(e.target.value)}>
+          <select
+            className="input"
+            value={substituteId}
+            onChange={(e) => setSubstituteId(e.target.value)}
+          >
             <option value="">I will name one later</option>
             {candidates.map((w) => (
-              <option key={w.id} value={w.id}>{w.full_name} · {w.worker_code}</option>
+              <option key={w.id} value={w.id}>
+                {w.full_name} · {w.worker_code}
+              </option>
             ))}
           </select>
         </FormField>
         <FormField label="Needed from" required>
-          <Input type="date" value={neededFrom} min={today()} onChange={(e) => setNeededFrom(e.target.value)} required />
+          <Input
+            type="date"
+            value={neededFrom}
+            min={today()}
+            onChange={(e) => setNeededFrom(e.target.value)}
+            required
+          />
         </FormField>
         <p className="text-caption text-foreground-muted">
-          HR approves the request. {deployment.worker_name} stays deployed until then, and leaves the
-          day before the replacement starts.
+          HR approves the request. {deployment.worker_name} stays deployed until then, and leaves
+          the day before the replacement starts.
         </p>
         <div className="flex justify-end gap-2">
-          <Button type="button" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button type="button" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
           <Button type="submit" variant="primary" disabled={busy || reason.trim().length < 3}>
             {busy ? 'Sending…' : 'Send to HR'}
           </Button>

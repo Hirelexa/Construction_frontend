@@ -56,7 +56,10 @@ export default function ContractorReplacementsPage() {
         <Card padded={false}>
           <ul className="divide-y divide-line">
             {result.data.items.map((row) => (
-              <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+              <li
+                key={row.id}
+                className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
+              >
                 <div className="min-w-0">
                   <div>
                     {row.worker_name} · {row.worker_code}
@@ -70,7 +73,9 @@ export default function ContractorReplacementsPage() {
                   </Text>
                   <p className="mt-1 text-body text-foreground-body">{row.reason}</p>
                   {row.decision_note && (
-                    <p className="mt-1 text-caption text-foreground-muted">HR: {row.decision_note}</p>
+                    <p className="mt-1 text-caption text-foreground-muted">
+                      HR: {row.decision_note}
+                    </p>
                   )}
                 </div>
                 <div className="flex items-center gap-2">

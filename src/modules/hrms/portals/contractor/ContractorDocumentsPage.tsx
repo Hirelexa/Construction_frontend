@@ -18,6 +18,7 @@ import {
 import { fmtDayYear } from '@shared/utils/format'
 import { capitalizeStatus } from '../../hrmsApi'
 import DocumentFileActions from '../../DocumentFileActions'
+import { TableShimmer } from '../../TableShimmer'
 import {
   addWorkerDocument,
   listWorkerDocuments,
@@ -27,7 +28,6 @@ import {
 import { loadContractorWorkers, type ContractorWorker } from './api'
 import { ErrorState, Loading } from './ui'
 import { DOCUMENT_TYPES } from '../../documentTypes'
-
 
 const RENEW_WITHIN_DAYS = 30
 
@@ -277,16 +277,21 @@ export default function ContractorDocumentsPage() {
           <ErrorState error={documents.error} />
         </Card>
       ) : !documents.data ? (
-        <Card>
-          <p className="text-foreground-muted">Loading documents…</p>
-        </Card>
+        <TableShimmer
+          label="Loading documents"
+          columns={[
+            { id: 'worker', header: 'Worker', width: 170, variant: 'double' },
+            { id: 'type', header: 'Type', width: 140 },
+            { id: 'number', header: 'Number', width: 130 },
+            { id: 'valid', header: 'Valid until', width: 120 },
+            { id: 'status', header: 'Status', width: 110, variant: 'pill' },
+            { id: 'file', header: 'File', width: 120 },
+          ]}
+          rows={4}
+        />
       ) : visibleRows.length === 0 ? (
         <EmptyState
-          title={
-            allRows.length === 0
-              ? 'No documents added yet'
-              : 'No documents match your filter'
-          }
+          title={allRows.length === 0 ? 'No documents added yet' : 'No documents match your filter'}
           description={
             allRows.length === 0
               ? 'Click Add document to upload identity, medical or safety records for HR verification.'
@@ -294,11 +299,7 @@ export default function ContractorDocumentsPage() {
           }
         />
       ) : (
-        <DataTable
-          columns={documentColumns}
-          rows={visibleRows}
-          rowKey={({ doc }) => doc.id}
-        />
+        <DataTable columns={documentColumns} rows={visibleRows} rowKey={({ doc }) => doc.id} />
       )}
 
       <Modal

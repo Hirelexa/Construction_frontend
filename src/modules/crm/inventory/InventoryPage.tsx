@@ -8,11 +8,13 @@ import type { UnitStatus } from '@shared/data/types'
 import { INVENTORY_LABEL } from '@shared/layout/navigation'
 import { useProject } from '@shared/project/project'
 import { useAsync } from '@shared/api/useAsync'
-import { loadUnitFacts, type Inventory, type Unit } from './api'
+import { loadUnitFacts, type ApiTower, type Inventory, type Unit } from './api'
 import AddStructureModal from './AddStructureModal'
 import ElevationGrid from './ElevationGrid'
 import { OpenUnitsModal, PriceListModal } from './modals'
 import ParkingCard from './ParkingCard'
+import FloorFacilityModal, { type FloorTarget } from './FloorFacilityModal'
+import TowerParkingModal from './TowerParkingModal'
 import MediaPanel from './MediaPanel'
 import SelectedFlat from './SelectedFlat'
 import UnitList from './UnitList'
@@ -135,6 +137,8 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
   const [priceList, setPriceList] = useState(false)
   const [openUnits, setOpenUnits] = useState(false)
   const [addStructure, setAddStructure] = useState(false)
+  const [parkingTower, setParkingTower] = useState<ApiTower | null>(null)
+  const [floorTarget, setFloorTarget] = useState<FloorTarget | null>(null)
 
   // The URL carries the flat's number (A-0904), which is what people recognise.
   const selected = units.find((u) => u.number === params.get('unit')) ?? units[0]
@@ -243,6 +247,14 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
                 onSelect={select}
                 onOpen={openFlat}
                 onHover={hover}
+                parking={structure.parking_summary}
+                onParking={canManage ? setParkingTower : undefined}
+                facilities={structure.floor_facilities}
+                onFacility={
+                  canManage
+                    ? (tower, floor, facility) => setFloorTarget({ tower, floor, facility })
+                    : undefined
+                }
               />
             ) : (
               <UnitList
@@ -309,9 +321,12 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
           <ParkingCard
             projectId={projectId}
             areas={structure.parking_areas}
+            towers={structure.towers}
             slots={slots}
             selectedId={selected.id}
             flatsWithParking={parkingByUnit.size}
+            canManage={canManage}
+            onChanged={refresh}
           />
         </div>
 
@@ -357,6 +372,20 @@ function InventoryView({ name, data, rev, reload }: ViewProps) {
         open={addStructure}
         onClose={() => setAddStructure(false)}
         projectId={projectId}
+        onDone={refresh}
+      />
+      <FloorFacilityModal
+        target={floorTarget}
+        projectId={projectId}
+        onClose={() => setFloorTarget(null)}
+        onDone={refresh}
+      />
+      <TowerParkingModal
+        tower={parkingTower}
+        projectId={projectId}
+        summary={structure.parking_summary ?? []}
+        hasPrices={(structure.parking_prices ?? []).length > 0}
+        onClose={() => setParkingTower(null)}
         onDone={refresh}
       />
     </div>

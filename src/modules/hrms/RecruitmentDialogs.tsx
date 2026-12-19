@@ -1,6 +1,15 @@
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { Button, Checkbox, Drawer, FormField, Input, Modal, Textarea, useToast } from '@shared/components'
+import {
+  Button,
+  Checkbox,
+  Drawer,
+  FormField,
+  Input,
+  Modal,
+  Textarea,
+  useToast,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import {
   createCandidate,

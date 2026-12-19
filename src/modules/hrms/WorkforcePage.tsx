@@ -22,6 +22,7 @@ import {
 } from '@shared/components'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { fmtDayYear, inr } from '@shared/utils/format'
+import { TableShimmer } from './TableShimmer'
 import { loadWorkSites } from './api'
 import { useRevision } from './helpers'
 import OptionField, { type SelectOption } from './OptionField'
@@ -674,11 +675,19 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
       )}
 
       {loading && !workers.data ? (
-        <Card>
-          <Text variant="body" tone="muted">
-            Loading contract workforce…
-          </Text>
-        </Card>
+        <TableShimmer
+          label="Loading contract workforce"
+          columns={[
+            { id: 'code', header: 'Code', width: 120 },
+            { id: 'worker', header: 'Worker', width: 150 },
+            { id: 'trade', header: 'Trade', width: 120 },
+            { id: 'skill', header: 'Skill level', width: 110 },
+            { id: 'contractor', header: 'Contractor', width: 130 },
+            { id: 'status', header: 'Worker status', width: 110, variant: 'pill' },
+            { id: 'docs', header: 'Document status', width: 120, variant: 'pill' },
+          ]}
+          rows={4}
+        />
       ) : tab === 'workers' ? (
         workerRows.length === 0 ? (
           <EmptyState

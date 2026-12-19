@@ -82,9 +82,7 @@ export default function AttendanceBoard() {
         checked={allUnmarkedSelected}
         onChange={(event) =>
           setSelectedEmployeeIds(
-            event.target.checked
-              ? new Set(unmarkedRows.map((row) => row.employee_id))
-              : new Set(),
+            event.target.checked ? new Set(unmarkedRows.map((row) => row.employee_id)) : new Set(),
           )
         }
       />

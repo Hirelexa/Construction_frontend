@@ -4,6 +4,7 @@ import { useAsync } from '@shared/api/useAsync'
 import { Badge, Card, EmptyState, PageHeader, Text } from '@shared/components'
 import { fmtDayYear } from '@shared/utils/format'
 import { loadSiteAttendanceExceptions, loadSiteScope } from './api'
+import { PageShimmer } from '../../TableShimmer'
 
 const localDate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -14,15 +15,14 @@ export default function ExceptionsPage() {
   startDate.setDate(startDate.getDate() - 30)
   const start = localDate(startDate)
   const scope = useAsync('hrms:site:scope', loadSiteScope)
-  const exceptions = useAsync(
-    `hrms:site:attendance:exceptions:${start}:${end}`,
-    () => loadSiteAttendanceExceptions(start, end),
+  const exceptions = useAsync(`hrms:site:attendance:exceptions:${start}:${end}`, () =>
+    loadSiteAttendanceExceptions(start, end),
   )
 
   if (scope.error !== undefined) return <ErrorState error={scope.error} />
-  if (!scope.data) return <p className="text-body text-foreground-muted">Loading site access…</p>
+  if (!scope.data) return <PageShimmer label="Loading site access" header rows={4} />
   if (exceptions.error !== undefined) return <ErrorState error={exceptions.error} />
-  if (!exceptions.data) return <p className="text-body text-foreground-muted">Loading exceptions…</p>
+  if (!exceptions.data) return <PageShimmer label="Loading exceptions" header rows={5} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -32,22 +32,31 @@ export default function ExceptionsPage() {
         subtitle="Missing punches and overtime awaiting HR approval from the last 30 days. Unallocated biometric scans are not yet included."
       />
       {exceptions.data.items.length === 0 ? (
-        <EmptyState title="No attendance exceptions" description="No unresolved attendance exceptions were found in this period." />
+        <EmptyState
+          title="No attendance exceptions"
+          description="No unresolved attendance exceptions were found in this period."
+        />
       ) : (
         <Card padded={false}>
           <ul className="divide-y divide-line">
             {exceptions.data.items.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              >
                 <div>
                   <Text as="p" variant="body">
                     {item.worker_code} · {item.worker_name} · {fmtDayYear(item.work_date)}
                   </Text>
                   <Text variant="caption" tone="muted">
-                    {item.contractor_name} · {item.attendance_code} · {item.status.replaceAll('_', ' ')} · {item.state.replaceAll('_', ' ')}
+                    {item.contractor_name} · {item.attendance_code} ·{' '}
+                    {item.status.replaceAll('_', ' ')} · {item.state.replaceAll('_', ' ')}
                   </Text>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {item.issues.map((issue) => (
-                      <Badge key={issue} tone="warning">{issue.replaceAll('_', ' ')}</Badge>
+                      <Badge key={issue} tone="warning">
+                        {issue.replaceAll('_', ' ')}
+                      </Badge>
                     ))}
                   </div>
                 </div>
@@ -59,7 +68,9 @@ export default function ExceptionsPage() {
                     Correct attendance
                   </Link>
                 ) : (
-                  <Text variant="caption" tone="muted">HR approval required</Text>
+                  <Text variant="caption" tone="muted">
+                    HR approval required
+                  </Text>
                 )}
               </li>
             ))}

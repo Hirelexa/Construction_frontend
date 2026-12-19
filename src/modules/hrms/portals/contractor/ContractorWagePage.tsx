@@ -5,6 +5,7 @@ import { fmtDayYear } from '@shared/utils/format'
 import { loadWageRegister, loadWageRegisters, type ContractorWageRegister } from './workspaceApi'
 import { money } from './format'
 import { ErrorState, Loading } from './ui'
+import { PanelShimmer } from '../../TableShimmer'
 
 /** The wage registers HR has approved for the contractor's workers, line by line. */
 export default function ContractorWagePage() {
@@ -45,7 +46,9 @@ export default function ContractorWagePage() {
                       {register.worker_count === 1 ? '' : 's'} · net {money(register.net_wages)}
                     </Text>
                   </div>
-                  <Badge tone={register.status === 'paid' ? 'success' : 'info'}>{register.status}</Badge>
+                  <Badge tone={register.status === 'paid' ? 'success' : 'info'}>
+                    {register.status}
+                  </Badge>
                 </button>
                 {openId === register.id && <RegisterLines summary={register} />}
               </li>
@@ -61,8 +64,14 @@ function RegisterLines({ summary }: { summary: ContractorWageRegister }) {
   const detail = useAsync(`hrms:contractor:wage-register:${summary.id}`, () =>
     loadWageRegister(summary.id),
   )
-  if (detail.error !== undefined) return <div className="px-4 pb-4"><ErrorState error={detail.error} /></div>
-  if (!detail.data) return <p className="px-4 pb-4 text-foreground-muted">Loading lines…</p>
+  if (detail.error !== undefined)
+    return (
+      <div className="px-4 pb-4">
+        <ErrorState error={detail.error} />
+      </div>
+    )
+  if (!detail.data)
+    return <PanelShimmer label="Loading wage register lines" lines={4} bordered={false} />
   return (
     <div className="overflow-x-auto border-t border-line bg-canvas px-4 py-3">
       <table className="w-full min-w-[560px] text-left text-body">
@@ -80,7 +89,10 @@ function RegisterLines({ summary }: { summary: ContractorWageRegister }) {
         <tbody className="divide-y divide-line">
           {(detail.data.lines ?? []).map((line) => (
             <tr key={line.id}>
-              <td className="py-2 pr-3">{line.worker_name} <span className="text-foreground-muted">· {line.worker_code}</span></td>
+              <td className="py-2 pr-3">
+                {line.worker_name}{' '}
+                <span className="text-foreground-muted">· {line.worker_code}</span>
+              </td>
               <td className="py-2 pr-3">{line.approved_days}</td>
               <td className="py-2 pr-3">{line.overtime_hours}</td>
               <td className="py-2 pr-3">{money(line.gross_wages)}</td>

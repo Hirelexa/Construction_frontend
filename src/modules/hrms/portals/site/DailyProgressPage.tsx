@@ -24,6 +24,7 @@ import {
   uploadProgressPhoto,
 } from './api'
 import { localDate } from './today'
+import { ListShimmer, PageShimmer, PanelShimmer } from '../../TableShimmer'
 
 export default function DailyProgressPage() {
   const toast = useToast()
@@ -70,7 +71,7 @@ export default function DailyProgressPage() {
   )
 
   if (scope.error !== undefined) return <ErrorState error={scope.error} />
-  if (!scope.data) return <p className="text-body text-foreground-muted">Loading site access…</p>
+  if (!scope.data) return <PageShimmer label="Loading site access" header variant="form" rows={4} />
   if (assignments.length === 0) {
     return (
       <EmptyState
@@ -178,9 +179,9 @@ export default function DailyProgressPage() {
           </FormField>
 
           {options.loading || !options.data ? (
-            <p className="text-caption text-foreground-muted md:col-span-2">
-              Loading site options…
-            </p>
+            <div className="md:col-span-2">
+              <PanelShimmer label="Loading site options" lines={2} bordered={false} />
+            </div>
           ) : (
             <>
               <FormField label="Site">
@@ -298,7 +299,7 @@ export default function DailyProgressPage() {
         {progress.error !== undefined ? (
           <ErrorState error={progress.error} />
         ) : progress.loading || !progress.data ? (
-          <p className="text-caption text-foreground-muted">Loading progress logs…</p>
+          <ListShimmer label="Loading progress logs" rows={3} />
         ) : progress.data.items.length === 0 ? (
           <EmptyState title="No physical progress logged for this date" />
         ) : (

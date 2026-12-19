@@ -6,6 +6,7 @@ import { fmtDayYear } from '@shared/utils/format'
 import { loadMuster, loadMusters, type ContractorMuster } from './workspaceApi'
 import { label, money, musterTone } from './format'
 import { ErrorState, Loading } from './ui'
+import { PanelShimmer } from '../../TableShimmer'
 
 /** Muster rolls the site manager has sent. The contractor checks them and disputes any wrong day. */
 export default function ContractorMustersPage() {
@@ -22,7 +23,10 @@ export default function ContractorMustersPage() {
         subtitle="Check each day your crew worked. If a line is wrong, raise a dispute before HR locks it."
       />
       {result.data.items.length === 0 ? (
-        <EmptyState title="No muster rolls yet" description="They appear once the site manager submits a day." />
+        <EmptyState
+          title="No muster rolls yet"
+          description="They appear once the site manager submits a day."
+        />
       ) : (
         <Card padded={false}>
           <ul className="divide-y divide-line">
@@ -35,7 +39,9 @@ export default function ContractorMustersPage() {
                   onClick={() => setOpenId(openId === roll.id ? null : roll.id)}
                 >
                   <div>
-                    <div>{fmtDayYear(roll.work_date)} · {roll.work_order_no ?? 'Work order'}</div>
+                    <div>
+                      {fmtDayYear(roll.work_date)} · {roll.work_order_no ?? 'Work order'}
+                    </div>
                     <Text variant="caption" tone="muted">
                       {roll.project_name} · {roll.present_count} present, {roll.absent_count} absent
                       {roll.half_day_count ? `, ${roll.half_day_count} half day` : ''} ·{' '}
@@ -59,8 +65,13 @@ export default function ContractorMustersPage() {
 
 function MusterDetail({ id, summary }: { id: string; summary: ContractorMuster }) {
   const detail = useAsync(`hrms:contractor:muster:${id}`, () => loadMuster(id))
-  if (detail.error !== undefined) return <div className="px-4 pb-4"><ErrorState error={detail.error} /></div>
-  if (!detail.data) return <p className="px-4 pb-4 text-foreground-muted">Loading lines…</p>
+  if (detail.error !== undefined)
+    return (
+      <div className="px-4 pb-4">
+        <ErrorState error={detail.error} />
+      </div>
+    )
+  if (!detail.data) return <PanelShimmer label="Loading muster lines" lines={4} bordered={false} />
   const lines = detail.data.lines ?? []
   const canDispute = summary.status !== 'locked'
   return (
@@ -85,10 +96,15 @@ function MusterDetail({ id, summary }: { id: string; summary: ContractorMuster }
           <tbody className="divide-y divide-line">
             {lines.map((line) => (
               <tr key={line.id}>
-                <td className="py-2 pr-3">{line.worker_name} <span className="text-foreground-muted">· {line.worker_code}</span></td>
+                <td className="py-2 pr-3">
+                  {line.worker_name}{' '}
+                  <span className="text-foreground-muted">· {line.worker_code}</span>
+                </td>
                 <td className="py-2 pr-3">{label(line.status)}</td>
                 <td className="py-2 pr-3">{line.payable_days}</td>
-                <td className="py-2 pr-3">{line.regular_hours} + {line.overtime_hours} OT</td>
+                <td className="py-2 pr-3">
+                  {line.regular_hours} + {line.overtime_hours} OT
+                </td>
                 <td className="py-2 pr-3">{money(line.total_amount)}</td>
                 <td className="py-2 text-right">
                   {canDispute && (

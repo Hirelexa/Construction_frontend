@@ -61,11 +61,7 @@ export default function PayslipBreakdownModal({
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>Close</Button>
           {onDownload && (
-            <Button
-              variant="primary"
-              disabled={downloading}
-              onClick={() => onDownload(slip)}
-            >
+            <Button variant="primary" disabled={downloading} onClick={() => onDownload(slip)}>
               <Download size={14} className="mr-1.5" aria-hidden="true" />
               {downloading ? 'Downloading…' : 'Download PDF'}
             </Button>

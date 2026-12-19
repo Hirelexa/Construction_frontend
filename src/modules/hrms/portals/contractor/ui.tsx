@@ -1,4 +1,5 @@
 import { errorMessage } from '@shared/api/client'
+import { PageShimmer } from '../../TableShimmer'
 
 /** Small pieces the contractor screens share. */
 
@@ -11,5 +12,5 @@ export function ErrorState({ error }: { error: unknown }) {
 }
 
 export function Loading({ what }: { what: string }) {
-  return <p className="text-body text-foreground-muted">Loading {what}…</p>
+  return <PageShimmer label={`Loading ${what}…`} header kpis={3} rows={4} />
 }

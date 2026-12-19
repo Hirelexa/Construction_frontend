@@ -782,6 +782,8 @@ export type NewBookingBody = {
       slots: number
       amount: string
     }
+    /** A package from the project's parking price list; the server takes its price from there. */
+    parking_option_id?: string
     corpus_fund?: string
     caution_deposit?: string
   }

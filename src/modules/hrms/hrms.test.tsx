@@ -1200,11 +1200,11 @@ describe('HRMS departments', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     const blockedDialog = await screen.findByRole('dialog', { name: 'Delete Engineering' })
     expect(
-      within(blockedDialog).getByText(/Cannot delete Engineering because 7 employees are still mapped/i),
+      within(blockedDialog).getByText(
+        /Cannot delete Engineering because 7 employees are still mapped/i,
+      ),
     ).toBeInTheDocument()
-    expect(
-      within(blockedDialog).getByRole('button', { name: 'Delete department' }),
-    ).toBeDisabled()
+    expect(within(blockedDialog).getByRole('button', { name: 'Delete department' })).toBeDisabled()
     fireEvent.click(within(blockedDialog).getByRole('button', { name: 'Cancel' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for HR' }))
