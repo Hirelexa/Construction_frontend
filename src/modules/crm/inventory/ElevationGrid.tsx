@@ -25,7 +25,12 @@ type Props = {
   facilities?: readonly ApiFloorFacility[]
   /** Name a floor of a clubhouse; without it the floors can only be read. */
   onFacility?: (tower: ApiTower, floor: number, facility?: ApiFloorFacility) => void
+  /** Add one more basement level under a tower; without it the ground line has no "+" button. */
+  onAddBasement?: (tower: ApiTower) => void
 }
+
+/** The most basement levels the server allows under one tower. */
+const MAX_BASEMENTS = 10
 
 const FACILITY_ICON = {
   swimming_pool: Waves,
@@ -49,6 +54,7 @@ export default function ElevationGrid({
   onParking,
   facilities = [],
   onFacility,
+  onAddBasement,
 }: Props) {
   // One pass to group the flats by tower and floor, instead of filtering for every cell.
   const byFloor = useMemo(() => {
@@ -205,6 +211,21 @@ export default function ElevationGrid({
                       </div>
                     ))}
                   </div>
+                  {onAddBasement && isTower && (
+                    <button
+                      type="button"
+                      onClick={() => onAddBasement(t)}
+                      disabled={(t.parking_levels ?? 0) >= MAX_BASEMENTS}
+                      title={
+                        (t.parking_levels ?? 0) >= MAX_BASEMENTS
+                          ? `A tower can have at most ${MAX_BASEMENTS} basements.`
+                          : `Add basement B${(t.parking_levels ?? 0) + 1} under ${towerLabel(t.name)}`
+                      }
+                      className="mt-[6px] flex min-h-[22px] w-full cursor-pointer items-center justify-center gap-1 rounded-[4px] border border-dashed border-[#6b7396] text-[11px] font-semibold text-[#44507d] hover:bg-white/60 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      + Basement B{(t.parking_levels ?? 0) + 1}
+                    </button>
+                  )}
                   {onParking && isTower && (t.parking_levels ?? 0) === 0 && (
                     <button
                       type="button"

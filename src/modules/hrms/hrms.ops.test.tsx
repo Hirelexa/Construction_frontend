@@ -712,6 +712,7 @@ describe('HRMS operations UI', () => {
           offset: 0,
         },
       },
+      '/hrms/payroll/signatory': { body: null },
       '/hrms/payroll/runs/pr1/payslips?limit=100': {
         body: {
           items: [
@@ -1195,6 +1196,9 @@ describe('HRMS operations UI', () => {
       },
       '/hrms/payroll/runs/pr1/payslips/ps1/pdf': { body: new Blob(['%PDF-1.5']) },
       '/hrms/payroll/runs/pr1/payslips/zip': { body: new Blob(['PK']) },
+      '/hrms/payroll/runs/pr1/payslips/ps1/pdf?signed=false': { body: new Blob(['%PDF-1.5']) },
+      '/hrms/payroll/runs/pr1/payslips/zip?signed=false': { body: new Blob(['PK']) },
+      '/hrms/payroll/signatory': { body: { name: 'Ravi Kumar', title: 'Director' } },
       '/hrms/performance/appraisals?limit=100': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
@@ -1219,6 +1223,24 @@ describe('HRMS operations UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download all (ZIP)' }))
     await waitFor(() =>
       expect(sent(calls, '/hrms/payroll/runs/pr1/payslips/zip', 'GET')).toHaveLength(1),
+    )
+
+    // Signed unless the box is unticked.
+    const sign = screen.getByRole('checkbox', { name: 'Add signature to payslips' })
+    expect(sign).toBeChecked()
+    fireEvent.click(sign)
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Vikram Singh' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
+    await waitFor(() =>
+      expect(
+        sent(calls, '/hrms/payroll/runs/pr1/payslips/ps1/pdf?signed=false', 'GET'),
+      ).toHaveLength(1),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Download all (ZIP)' }))
+    await waitFor(() =>
+      expect(sent(calls, '/hrms/payroll/runs/pr1/payslips/zip?signed=false', 'GET')).toHaveLength(
+        1,
+      ),
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Vikram Singh' }))
@@ -1288,6 +1310,7 @@ describe('HRMS operations UI', () => {
         },
       },
       '/hrms/payroll/runs/pr-draft': { status: 204, body: undefined },
+      '/hrms/payroll/signatory': { body: { name: 'Ravi Kumar', title: 'Director' } },
       '/hrms/payroll/runs/pr-draft/payslips?limit=100': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
@@ -1315,6 +1338,7 @@ describe('HRMS operations UI', () => {
 
     // Also verifies Recalculate action button on PayRunPayslipsPage for draft runs
     renderHrms('/hrms/payroll/runs/pr-draft')
+    expect(await screen.findByRole('checkbox', { name: 'Add signature to payslips' })).toBeChecked()
     fireEvent.click(await screen.findByRole('button', { name: 'Recalculate' }))
     await waitFor(() =>
       expect(sent(calls, '/hrms/payroll/runs/pr-draft/recalculate', 'POST')).toHaveLength(2),

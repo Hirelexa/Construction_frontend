@@ -648,21 +648,35 @@ export const createPayRun = (payMonth: string) =>
 export const listPayslips = (payRunId: string) =>
   authedFetch<PageResponse<Payslip>>(`/hrms/payroll/runs/${payRunId}/payslips?limit=100`)
 
+/** Who signs the payslips, or null when the organization has no signature yet. */
+export const loadPayslipSignatory = () =>
+  authedFetch<{ name: string; title: string | null } | null>('/hrms/payroll/signatory')
+
+/** Payslips are signed unless told otherwise. */
+const unsigned = (signed: boolean) => (signed ? '' : '?signed=false')
+
 export async function downloadPayrollPayslipPdf(
   payRunId: string,
   slip: Pick<Payslip, 'id' | 'employee_code' | 'pay_month'>,
   fallbackMonth?: string,
+  signed = true,
 ): Promise<void> {
-  const pdf = await authedFetch<Blob>(`/hrms/payroll/runs/${payRunId}/payslips/${slip.id}/pdf`, {
-    responseAs: 'blob',
-  })
+  const pdf = await authedFetch<Blob>(
+    `/hrms/payroll/runs/${payRunId}/payslips/${slip.id}/pdf${unsigned(signed)}`,
+    { responseAs: 'blob' },
+  )
   downloadBlob(payslipPdfFilename(slip, fallbackMonth), pdf)
 }
 
-export async function downloadPayRunPayslipsZip(payRunId: string, payMonth: string): Promise<void> {
-  const archive = await authedFetch<Blob>(`/hrms/payroll/runs/${payRunId}/payslips/zip`, {
-    responseAs: 'blob',
-  })
+export async function downloadPayRunPayslipsZip(
+  payRunId: string,
+  payMonth: string,
+  signed = true,
+): Promise<void> {
+  const archive = await authedFetch<Blob>(
+    `/hrms/payroll/runs/${payRunId}/payslips/zip${unsigned(signed)}`,
+    { responseAs: 'blob' },
+  )
   downloadBlob(`Payslips-${payMonth.slice(0, 7)}.zip`, archive)
 }
 

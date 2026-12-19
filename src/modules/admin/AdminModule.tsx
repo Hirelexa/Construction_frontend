@@ -19,6 +19,7 @@ import ModuleAccessPage from './access/ModuleAccessPage'
 import ProjectMembersPage from './access/ProjectMembersPage'
 import AuditLogPage from './AuditLogPage'
 import CompanyPage from './CompanyPage'
+import ProjectFoundation from './foundation/ProjectFoundation'
 import PlanPage from './PlanPage'
 import ProjectsPage from './ProjectsPage'
 import SiteConfigurationPage from './SiteConfigurationPage'
@@ -41,6 +42,7 @@ const NAV = [
     FolderKanban,
     ['roles:manage', 'users:manage', 'users:invite', 'audit:view'],
   ],
+  // The design and engineering of a project: the structure of its flats and parking and its areas.
   ['Project members', '/admin/project-members', UsersRound, ['users:manage', 'users:invite']],
   ['Users', '/admin/users', Users, ['users:manage', 'users:invite']],
   ['Module access', '/admin/module-access', Layers, ['users:manage', 'users:invite']],
@@ -134,6 +136,9 @@ export default function AdminModule() {
                 )}
                 {sections.some(([, to]) => to.endsWith('projects')) && (
                   <Route path="projects" element={<ProjectsPage />} />
+                )}
+                {sections.some(([, to]) => to.endsWith('projects')) && (
+                  <Route path="projects/:projectId/*" element={<ProjectFoundation />} />
                 )}
                 {sections.some(([, to]) => to.endsWith('sources')) && (
                   <Route path="sources" element={<SourcesSettingsPage />} />

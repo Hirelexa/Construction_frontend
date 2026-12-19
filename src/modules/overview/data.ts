@@ -100,7 +100,8 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
   {
     name: 'Project management',
     desc: 'Sites, schedules, progress photos, snags,\ndaily reports',
-    implemented: false,
+    implemented: true,
+    to: '/project-management',
   },
   {
     name: 'Procurement',
@@ -158,6 +159,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
 export const moduleRoutes: Record<string, string | undefined> = {
   CRM: '/crm/dashboard',
   HRMS: '/hrms',
+  'Project management': '/project-management',
 }
 
 /** Module cards with a real roles & permissions configuration route. */
@@ -246,6 +248,11 @@ export function hasCrmPermissions(permissions: readonly string[]): boolean {
   return permissions.some(
     (p) => p === '*' || CRM_PERMISSION_PREFIXES.some((prefix) => p.startsWith(prefix)),
   )
+}
+
+/** Project management is open to the people who manage projects or inventory. */
+export function hasProjectManagementPermissions(permissions: readonly string[]): boolean {
+  return permissions.some((p) => p === '*' || p === 'roles:manage' || p === 'inventory:manage')
 }
 
 export function hasHrmsPermissions(permissions: readonly string[]): boolean {

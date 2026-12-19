@@ -38,6 +38,7 @@ import {
   PartnersModule,
   PreSalesModule,
   ProfilePage,
+  ProjectManagementModule,
   PublicApplyPage,
   ReportsModule,
   RequestAccessPage,
@@ -162,6 +163,7 @@ function ProjectApp() {
             <Route path="/sales/*" element={<RedirectToCrm />} />
             {/* The platform-level control center is outside CRM navigation. */}
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/project-management/*" element={<ProjectManagementModule />} />
             <Route path="/overview" element={<OverviewRoute />} />
             <Route path="/overview/configure/:moduleId" element={<ModuleConfigPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />

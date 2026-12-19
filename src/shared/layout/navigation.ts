@@ -11,9 +11,11 @@ import {
   HardHat,
   Layers,
   LayoutGrid,
+  ListChecks,
   Megaphone,
   MessageSquare,
   PhoneCall,
+  Ruler,
   Receipt,
   ShieldCheck,
   Timer,
@@ -148,6 +150,54 @@ export const railItems: readonly RailItem[] = [
  * inside CRM). HRMS belongs to the organization, not to one project, so the bar has no project
  * switcher there. Attendance has no permission: anyone linked to an employee can see their own.
  */
+/**
+ * Project management's sidebar: the project's set-up overview, then the prototype's Design &
+ * Engineering group. Only its first page is built; the others open a "coming next" page. Each id
+ * is also the page's address segment.
+ */
+export const projectManagementItems: readonly RailItem[] = [
+  {
+    id: 'setup',
+    label: 'Project setup',
+    to: '/project-management/setup',
+    match: '/project-management/setup',
+    icon: ListChecks,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'area',
+    label: 'Area & Building Configuration',
+    to: '/project-management/area',
+    match: '/project-management/area',
+    icon: Ruler,
+    anyPermission: ['roles:manage', 'inventory:manage'],
+  },
+  {
+    id: 'design-planning',
+    label: 'Design & Product Planning',
+    to: '/project-management/design-planning',
+    match: '/project-management/design-planning',
+    icon: Layers,
+    anyPermission: ['roles:manage', 'inventory:manage'],
+  },
+  {
+    id: 'technical-specifications',
+    label: 'Technical Specifications',
+    to: '/project-management/technical-specifications',
+    match: '/project-management/technical-specifications',
+    icon: ClipboardCheck,
+    anyPermission: ['roles:manage', 'inventory:manage'],
+  },
+  {
+    id: 'unit-schedules',
+    label: 'Unit & Opening Schedules',
+    to: '/project-management/unit-schedules',
+    match: '/project-management/unit-schedules',
+    icon: LayoutGrid,
+    anyPermission: ['roles:manage', 'inventory:manage'],
+  },
+]
+
 export const hrmsItems: readonly RailItem[] = [
   {
     id: 'hrms-dashboard',
