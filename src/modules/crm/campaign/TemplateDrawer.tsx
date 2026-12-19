@@ -333,7 +333,7 @@ function LivePreview(props: {
             <p className="text-body font-medium text-foreground-ink">{shown.data.subject}</p>
           )}
           <p className="whitespace-pre-wrap text-body text-foreground-ink">{shown.data.body}</p>
-          <p className="text-caption text-foreground-muted">Sample lead: Asha Rao.</p>
+          <p className="text-caption text-foreground-muted">Sample lead: Anna Rivera.</p>
         </>
       ) : (
         <p role="status" className="text-caption text-foreground-muted">

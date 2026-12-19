@@ -643,7 +643,7 @@ function buildRecon(): Dataset['recon'] {
       {
         id: 'K2',
         date: '2026-11-12',
-        title: 'Refund cheque 000219 · Deepak Joshi',
+        title: 'Refund cheque 000219 · Daniel Jones',
         note: '12 Nov · cancelled B-0303',
         amount: -100000,
         kind: 'Unpresented cheque',
