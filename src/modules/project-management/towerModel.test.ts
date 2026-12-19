@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Tower } from './managementApi'
 import {
   blockColors,
+  flatLayout,
   buildModel,
   DEFAULT_FLOOR_HEIGHT,
   DESIGN_COLOR,
@@ -242,6 +243,33 @@ describe('the flats on each floor', () => {
   it('keeps a basement its own colour in every view', () => {
     for (const by of ['use', 'design', 'sales'] as const) {
       expect(blockColors(approved, basement, by, flats)).toEqual([FLOOR_COLOR.basement])
+    }
+  })
+
+  it('lays four flats out as a 2 by 2 of squares, and keeps one to three in a row', () => {
+    const four = flatLayout(4)
+    expect(four.map((c) => [c.x, c.z, c.w, c.d])).toEqual([
+      [-0.25, 0.25, 0.5, 0.5],
+      [0.25, 0.25, 0.5, 0.5],
+      [-0.25, -0.25, 0.5, 0.5],
+      [0.25, -0.25, 0.5, 0.5],
+    ])
+    expect(four.map((c) => c.row)).toEqual(['front', 'front', 'back', 'back'])
+    expect(flatLayout(3).map((c) => [c.w, c.d, c.z])).toEqual([
+      [1 / 3, 1, 0],
+      [1 / 3, 1, 0],
+      [1 / 3, 1, 0],
+    ])
+    expect(flatLayout(0)).toEqual([])
+  })
+
+  it('splits more flats over two rows that fill the plate, the front row taking the extra', () => {
+    for (const n of [5, 6, 7, 8, 11]) {
+      const cells = flatLayout(n)
+      expect(cells).toHaveLength(n)
+      const area = cells.reduce((sum, c) => sum + c.w * c.d, 0)
+      expect(area).toBeCloseTo(1)
+      expect(cells.filter((c) => c.row === 'front')).toHaveLength(Math.ceil(n / 2))
     }
   })
 

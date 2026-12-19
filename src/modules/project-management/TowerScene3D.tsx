@@ -20,6 +20,7 @@ import {
   DESIGN_COLOR,
   flatsIn,
   flatsOfBuilding,
+  flatLayout,
   flatsText,
   statusSummary,
   type FloorFlats,
@@ -260,20 +261,34 @@ export default function TowerScene3D(props: Props) {
         const row =
           level.floor > 0 ? latest.current.flats?.get(`${b.id}:${level.floor}`) : undefined
         const n = colors.length
-        const part = b.width / n
+        // The flats of a tower floor are laid out on the plate (see flatLayout); anything else is
+        // one block, or a row of them.
+        const cells = isTower
+          ? flatLayout(n)
+          : Array.from({ length: n }, (_, k) => ({
+              x: (k + 0.5) / n - 0.5,
+              z: 0,
+              w: 1 / n,
+              d: 1,
+              row: 'front' as const,
+            }))
         const blockH = Math.max(level.height - 0.25, 0.1)
         const facility =
           !isTower && level.floor > 0
             ? (latest.current.facilities?.get(`${b.id}:${level.floor}`) ?? NOT_NAMED)
             : undefined
         colors.forEach((color, k) => {
-          const blockW = n > 1 ? part - 0.3 : b.width
+          const cell = cells[k]
+          // A thin gap between flats, side by side and front to back.
+          const blockW = n > 1 ? cell.w * b.width - 0.3 : b.width
+          const blockD = cell.d < 1 ? cell.d * b.depth - 0.3 : b.depth
           const slab = new THREE.Mesh(
-            track(new THREE.BoxGeometry(blockW, blockH, b.depth)),
+            track(new THREE.BoxGeometry(blockW, blockH, blockD)),
             materialFor(b.id, color, level.kind === 'basement'),
           )
-          const x = -b.width / 2 + part * (k + 0.5)
-          slab.position.set(x, level.y + level.height / 2, 0)
+          const x = cell.x * b.width
+          const z = cell.z * b.depth
+          slab.position.set(x, level.y + level.height / 2, z)
           slab.userData.buildingId = b.id
           slab.userData.floor = level.floor
           slab.userData.flat = row?.[k]?.id
@@ -296,7 +311,14 @@ export default function TowerScene3D(props: Props) {
                 }),
               ),
             )
-            face.position.set(x, level.y + level.height / 2, b.depth / 2 + 0.04)
+            // On the wall that faces out: the front for the front row, the back for the back row.
+            const behind = cell.row === 'back'
+            face.position.set(
+              x,
+              level.y + level.height / 2,
+              z + (behind ? -1 : 1) * (blockD / 2 + 0.04),
+            )
+            if (behind) face.rotation.y = Math.PI
             face.visible = false
             group.add(face)
             writings.push({

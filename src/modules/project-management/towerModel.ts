@@ -355,3 +355,40 @@ export function typicalFloorAreas(rows: readonly Record<string, unknown>[]): Map
   }
   return result
 }
+
+/** Where one flat sits on the floor plate, as fractions of the plate: its centre and its size. */
+export type FlatCell = { x: number; z: number; w: number; d: number; row: 'front' | 'back' }
+
+/**
+ * How the flats of a floor are laid out on its plate, left to right, front to back. One to three
+ * flats stand side by side in a row. Four or more are split over two rows, so each is close to a
+ * square (four flats make a 2 × 2 grid) and every flat has a wall on the outside, to read and to
+ * click. When the count is odd the front row takes the extra flat. Fractions run from -0.5 (left,
+ * back) to 0.5 (right, front) and add up to the whole plate.
+ */
+export function flatLayout(count: number): FlatCell[] {
+  if (count <= 0) return []
+  if (count <= 3) {
+    return Array.from({ length: count }, (_, k) => ({
+      x: (k + 0.5) / count - 0.5,
+      z: 0,
+      w: 1 / count,
+      d: 1,
+      row: 'front' as const,
+    }))
+  }
+  const front = Math.ceil(count / 2)
+  const back = count - front
+  return Array.from({ length: count }, (_, k) => {
+    const inFront = k < front
+    const perRow = inFront ? front : back
+    const at = inFront ? k : k - front
+    return {
+      x: (at + 0.5) / perRow - 0.5,
+      z: inFront ? 0.25 : -0.25,
+      w: 1 / perRow,
+      d: 0.5,
+      row: inFront ? ('front' as const) : ('back' as const),
+    }
+  })
+}
