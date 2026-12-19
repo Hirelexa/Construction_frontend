@@ -7,6 +7,10 @@ import { resetProject } from '../../../shared/project/project'
 import { apiError, bodyOf, headerOf, mockApi, type Call } from '../../../test/mockApi'
 import { withWordStyle } from './printStyle'
 
+// jsdom cannot draw a page, so the PDF itself is not made here: only what is asked of it.
+const pdf = vi.hoisted(() => ({ downloadHtmlAsPdf: vi.fn(async () => undefined) }))
+vi.mock('@shared/utils/htmlPdf', () => pdf)
+
 const P = '/projects/pid'
 const PROJECTS = '/projects?limit=100&offset=0'
 const MONTH = new Date().toISOString().slice(0, 7)
@@ -270,7 +274,7 @@ describe('Finance: invoices and payments', () => {
     renderAt('/finance/invoices')
     const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
     expect(invoice.parentElement).toHaveClass('invoice-print-page')
-    fireEvent.click(within(invoice).getByRole('button', { name: 'PDF' }))
+    fireEvent.click(within(invoice).getByRole('button', { name: 'Download invoice' }))
 
     const frame = await screen.findByTitle<HTMLIFrameElement>('Invoice preview')
     const html = frame.getAttribute('srcdoc') ?? ''
@@ -282,11 +286,19 @@ describe('Finance: invoices and payments', () => {
     expect(withWordStyle(html)).toMatch(/@page Sheet .*<body[^>]*>\s*<div class="sheet" style=/s)
     expect(screen.getByText(/No signature yet/)).toBeInTheDocument()
 
-    const framePrint = vi.fn()
-    Object.assign(frame.contentWindow!, { print: framePrint, focus: vi.fn() })
+    // PDF saves a file straight away: no print dialog at all.
+    pdf.downloadHtmlAsPdf.mockClear()
     const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'PDF' }))
-    expect(framePrint).toHaveBeenCalledOnce()
+    await waitFor(() => expect(pdf.downloadHtmlAsPdf).toHaveBeenCalledOnce())
+    const [sent, filename, fit] = pdf.downloadHtmlAsPdf.mock.calls[0] as unknown as [
+      string,
+      string,
+      string,
+    ]
+    expect(sent).toContain('INV/2026-27/0001')
+    expect(sent).not.toContain('@media print')
+    expect([filename, fit]).toEqual(['Invoice-INV-2026-27-0001', 'auto'])
     expect(pagePrint).not.toHaveBeenCalled()
 
     pagePrint.mockRestore()
@@ -318,7 +330,7 @@ describe('Finance: invoices and payments', () => {
     renderAt('/finance/invoices')
     const invoice = await screen.findByLabelText('Invoice INV/2026-27/0001')
     for (const [button, title] of [
-      ['PDF', 'Invoice preview'],
+      ['Download invoice', 'Invoice preview'],
       ['Demand letter', 'Demand letter preview'],
     ]) {
       fireEvent.click(within(invoice).getByRole('button', { name: button }))
@@ -327,6 +339,14 @@ describe('Finance: invoices and payments', () => {
       expect(await html()).toContain('@media print')
       expect(await html()).toContain('Ravi $&amp; &lt;Kumar&gt;, Director')
       expect(await html()).not.toContain(gap)
+
+      // The signed document is saved as a PDF file; the demand letter always on one page.
+      pdf.downloadHtmlAsPdf.mockClear()
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'PDF' }))
+      await waitFor(() => expect(pdf.downloadHtmlAsPdf).toHaveBeenCalledOnce())
+      const [sent, , fit] = pdf.downloadHtmlAsPdf.mock.calls[0] as unknown as string[]
+      expect(sent).toContain('data:image/png;base64,AAAA')
+      expect(fit).toBe(title === 'Demand letter preview' ? 'one-page' : 'auto')
 
       fireEvent.click(screen.getByLabelText('Add signature to Word and PDF'))
       expect(await html()).not.toContain('data:image/png;base64,AAAA')

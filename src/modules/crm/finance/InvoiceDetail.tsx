@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Ban, Download, FileText, Plus, Send } from 'lucide-react'
 import {
   Badge,
@@ -22,9 +22,9 @@ import logo from '../../../assets/bonsai-logo.png'
 import { cn } from '@shared/utils/cn'
 import { fmtDay, fmtDayYear, inr } from '@shared/utils/format'
 import { downloadBlob } from '@shared/utils/download'
+import { downloadHtmlAsPdf } from '@shared/utils/htmlPdf'
 import {
   applyAdvance,
-  demandLetter,
   demandLetterHtml,
   downloadReceipt,
   loadInvoice,
@@ -36,7 +36,7 @@ import {
 } from './api'
 import InvoiceAdminActions from './InvoiceAdminActions'
 import InvoicePdfModal from './InvoicePdfModal'
-import { withPrintStyle, withWordStyle } from './printStyle'
+import { withPdfStyle, withPrintStyle, withWordStyle } from './printStyle'
 import { useFinance } from './useFinance'
 import { RECON_LABEL, RECON_TONE, STATUS_LABEL, STATUS_TONE } from './status'
 
@@ -94,7 +94,7 @@ export default function InvoiceDetail({
   >(null)
   const [signed, setSigned] = useState(true)
   const [pdfOpen, setPdfOpen] = useState(false)
-  const letterFrameRef = useRef<HTMLIFrameElement>(null)
+  const [letterSaving, setLetterSaving] = useState(false)
   const [emailTo, setEmailTo] = useState('')
   const [emailSending, setEmailSending] = useState(false)
   const { url: orgLogoUrl } = useOrganizationLogo()
@@ -165,20 +165,6 @@ export default function InvoiceDetail({
       setBusy(false)
     }
   }
-  const downloadLetterPdf = async () => {
-    setBusy(true)
-    setError(undefined)
-    try {
-      downloadBlob(
-        `Demand letter ${v.number.replace(/\//g, '-')}.pdf`,
-        await demandLetter(projectId, v.id),
-      )
-    } catch (e) {
-      setError(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
   const receipt = async (payment: { id: string; receipt: string }) => {
     setBusy(true)
     setError(undefined)
@@ -198,6 +184,22 @@ export default function InvoiceDetail({
       letterModal.word_filename,
       new Blob(['\ufeff', withWordStyle(letterHtml)], { type: 'application/msword;charset=utf-8' }),
     )
+  }
+  /** Always one A4 page, saved straight to a file: no print dialog, no browser header or footer. */
+  const downloadLetterPdf = async () => {
+    if (!letterModal || !letterHtml) return
+    setLetterSaving(true)
+    try {
+      await downloadHtmlAsPdf(
+        withPdfStyle(letterHtml),
+        `Demand letter ${v.number.replace(/\//g, '-')}.pdf`,
+        'one-page',
+      )
+    } catch (e) {
+      toast(errorMessage(e))
+    } finally {
+      setLetterSaving(false)
+    }
   }
   const sendLetterEmail = async () => {
     if (!letterModal) return
@@ -246,7 +248,7 @@ export default function InvoiceDetail({
             </Button>
           )}
           <Button onClick={() => setPdfOpen(true)}>
-            <Download size={13} className="mr-2" /> PDF
+            <Download size={13} className="mr-2" /> Download invoice
           </Button>
           {canPay && (
             <Button variant="primary" disabled={!live || v.balance === 0} onClick={onRecordPayment}>
@@ -485,18 +487,8 @@ export default function InvoiceDetail({
               <Button onClick={downloadLetterWord}>
                 <Download size={13} className="mr-1.5" /> Word
               </Button>
-              <Button
-                onClick={() => {
-                  const win = letterFrameRef.current?.contentWindow
-                  if (win) {
-                    win.focus()
-                    win.print()
-                  } else {
-                    void downloadLetterPdf()
-                  }
-                }}
-              >
-                <Download size={13} className="mr-1.5" /> PDF
+              <Button disabled={letterSaving} onClick={() => void downloadLetterPdf()}>
+                <Download size={13} className="mr-1.5" /> {letterSaving ? 'Preparing PDF…' : 'PDF'}
               </Button>
               <Button onClick={() => setLetterModal(null)}>Close</Button>
             </div>
@@ -505,7 +497,6 @@ export default function InvoiceDetail({
       >
         {letterModal && (
           <iframe
-            ref={letterFrameRef}
             title="Demand letter preview"
             srcDoc={withPrintStyle(letterHtml ?? '')}
             className="h-[520px] w-full rounded-control border border-line bg-white"

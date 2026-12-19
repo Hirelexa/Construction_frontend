@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Download } from 'lucide-react'
-import { Button, Modal } from '@shared/components'
+import { Button, Modal, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useSession } from '@shared/auth/session'
@@ -9,10 +9,11 @@ import { imageUrlToEmbeddedLogo } from '@shared/branding/logoDataUrl'
 import { escapeHtml, withSignature } from '@shared/branding/signature'
 import SignatureToggle from '@shared/branding/SignatureToggle'
 import { downloadBlob } from '@shared/utils/download'
+import { downloadHtmlAsPdf } from '@shared/utils/htmlPdf'
 import logo from '../../../assets/bonsai-logo.png'
 import { loadInvoice, loadSignature } from './api'
 import { invoiceHtml } from './invoiceHtml'
-import { withPrintStyle, withWordStyle } from './printStyle'
+import { withPdfStyle, withPrintStyle, withWordStyle } from './printStyle'
 import { useFinance } from './useFinance'
 
 type Props = { invoiceId: string; onClose: () => void }
@@ -23,7 +24,8 @@ export default function InvoicePdfModal({ invoiceId, onClose }: Props) {
   const organization = useSession()?.organization ?? ''
   const { url: logoUrl, loading: logoLoading } = useOrganizationLogo()
   const [signed, setSigned] = useState(true)
-  const frame = useRef<HTMLIFrameElement>(null)
+  const [saving, setSaving] = useState(false)
+  const toast = useToast()
   const found = useAsync(
     `invoice-pdf:${projectId}:${invoiceId}:${logoUrl ?? ''}`,
     async () => {
@@ -54,10 +56,16 @@ export default function InvoicePdfModal({ invoiceId, onClose }: Props) {
       new Blob(['\ufeff', withWordStyle(html)], { type: 'application/msword;charset=utf-8' }),
     )
   }
-  const downloadPdf = () => {
-    const win = frame.current?.contentWindow
-    win?.focus()
-    win?.print()
+  const downloadPdf = async () => {
+    if (!doc || !html) return
+    setSaving(true)
+    try {
+      await downloadHtmlAsPdf(withPdfStyle(html), doc.filename, 'auto')
+    } catch (e) {
+      toast(errorMessage(e))
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -77,8 +85,8 @@ export default function InvoicePdfModal({ invoiceId, onClose }: Props) {
           <Button disabled={!doc} onClick={downloadWord}>
             <Download size={13} className="mr-1.5" /> Word
           </Button>
-          <Button disabled={!doc} onClick={downloadPdf}>
-            <Download size={13} className="mr-1.5" /> PDF
+          <Button disabled={!doc || saving} onClick={() => void downloadPdf()}>
+            <Download size={13} className="mr-1.5" /> {saving ? 'Preparing PDF…' : 'PDF'}
           </Button>
           <Button onClick={onClose}>Close</Button>
         </>
@@ -86,7 +94,6 @@ export default function InvoicePdfModal({ invoiceId, onClose }: Props) {
     >
       {doc ? (
         <iframe
-          ref={frame}
           title="Invoice preview"
           srcDoc={withPrintStyle(html ?? '')}
           className="h-[520px] w-full rounded-control border border-line bg-white"
