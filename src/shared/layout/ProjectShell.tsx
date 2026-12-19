@@ -37,7 +37,6 @@ import {
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
 import SideNav from './SideNav'
-import { useSetupDots } from './useSetupDots'
 import ThemeToggle from './ThemeToggle'
 import UserMenu from './UserMenu'
 
@@ -100,7 +99,6 @@ export default function ProjectShell({ children }: PropsWithChildren) {
     : inCrm
       ? CRM_PORTAL_SECTIONS[crmPortal]
       : null
-  const setupDots = useSetupDots(inProjectManagement, hasPermission(session, 'roles:manage'))
   const rail =
     inHrms && portal === 'site'
       ? sitePortalItems
@@ -230,7 +228,6 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             heading={
               inProjectManagement ? { before: 'area', text: 'Design & engineering' } : undefined
             }
-            dots={inProjectManagement ? setupDots : undefined}
             onNavigate={closeMenu}
           />
         ) : (

@@ -63,7 +63,7 @@ export default function FoundationFrame({
             )}
           >
             {figures.map((f) => (
-              <StatTile key={f.label} label={f.label} value={f.value} note={f.note} />
+              <StatTile key={f.label} label={f.label} value={f.value} note={f.note} dot={false} />
             ))}
           </div>
         ))}

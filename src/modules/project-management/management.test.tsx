@@ -985,21 +985,21 @@ describe('Project management: the set-up overview', () => {
     expect(within(nav).getAllByRole('link')[0]).toHaveAccessibleName('Project setup')
   })
 
-  it('lists the design and engineering steps under a heading, each with a dot for where it stands', async () => {
+  it('lists the design and engineering steps under a heading, without a dot beside them', async () => {
     server([tower()], undefined, SUMMARY)
     renderAt('/project-management/area')
     const nav = await screen.findByRole('navigation', { name: 'Project management navigation' })
     expect(within(nav).getByText('Design & engineering')).toBeInTheDocument()
-    // Area & Building Configuration is in progress in the summary; the other pages are not started.
-    const area = within(nav).getByRole('link', { name: 'Area & Building Configuration' })
-    await waitFor(() =>
-      expect(within(area).getByRole('img', { name: 'In progress' })).toBeInTheDocument(),
-    )
-    const design = within(nav).getByRole('link', { name: 'Design & Product Planning' })
-    expect(within(design).getByRole('img', { name: 'Not started' })).toBeInTheDocument()
-    expect(
-      within(nav).getByRole('link', { name: 'Project setup' }).querySelector('[role="img"][title]'),
-    ).toBeNull()
+    for (const name of [
+      'Area & Building Configuration',
+      'Design & Product Planning',
+      'Technical Specifications',
+      'Unit & Opening Schedules',
+    ]) {
+      expect(
+        within(within(nav).getByRole('link', { name })).queryByRole('img'),
+      ).not.toBeInTheDocument()
+    }
   })
 
   it('is left out for people who only manage inventory, who open the Area page', async () => {
