@@ -23,6 +23,7 @@ import {
   loadSiteScope,
 } from './api'
 import { localDate } from './today'
+import { ListShimmer, PageShimmer, PanelShimmer } from '../../TableShimmer'
 
 export default function HandoverPage() {
   const toast = useToast()
@@ -69,7 +70,7 @@ export default function HandoverPage() {
   )
 
   if (scope.error !== undefined) return <ErrorState error={scope.error} />
-  if (!scope.data) return <p className="text-body text-foreground-muted">Loading site access…</p>
+  if (!scope.data) return <PageShimmer label="Loading site access" header variant="form" rows={4} />
   if (assignments.length === 0) {
     return (
       <EmptyState
@@ -163,9 +164,9 @@ export default function HandoverPage() {
           </FormField>
 
           {options.loading || !options.data ? (
-            <p className="text-caption text-foreground-muted md:col-span-2">
-              Loading site &amp; shift options…
-            </p>
+            <div className="md:col-span-2">
+              <PanelShimmer label="Loading site & shift options" lines={2} bordered={false} />
+            </div>
           ) : (
             <>
               <FormField label="Site">
@@ -260,7 +261,7 @@ export default function HandoverPage() {
         {handovers.error !== undefined ? (
           <ErrorState error={handovers.error} />
         ) : handovers.loading || !handovers.data ? (
-          <p className="text-caption text-foreground-muted">Loading handovers…</p>
+          <ListShimmer label="Loading handovers" rows={3} />
         ) : handovers.data.items.length === 0 ? (
           <EmptyState title="No shift handovers recorded yet" />
         ) : (

@@ -43,6 +43,8 @@ export default function CompanyPage() {
   const organization = session?.organization ?? ''
   const hasLogo = (session?.logoVersion ?? null) !== null
   const canManage = useCan('roles:manage')
+  // The signature is the Administrator role's alone, as the server checks.
+  const isAdministrator = session?.isSystemRole === true
   const { url, loading } = useOrganizationLogo()
   const toast = useToast()
   const [file, setFile] = useState<File | null>(null)
@@ -236,7 +238,7 @@ export default function CompanyPage() {
         )}
       </Card>
 
-      {canManage && <SignatureCard />}
+      {isAdministrator && <SignatureCard />}
 
       <Modal
         closeOnBackdrop={false}

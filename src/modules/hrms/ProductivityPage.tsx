@@ -4,6 +4,7 @@ import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { Card, EmptyState, FormField, Input, PageHeader } from '@shared/components'
+import { TableShimmer } from './TableShimmer'
 import { loadLabourProductivity, loadSiteScope } from './portals/site/api'
 import { localDate } from './portals/site/today'
 
@@ -106,7 +107,18 @@ export default function ProductivityPage({
           {errorMessage(rows.error)}
         </p>
       ) : rows.loading || !rows.data ? (
-        <p className="text-caption text-foreground-muted">Loading labour productivity…</p>
+        <TableShimmer
+          label="Loading labour productivity"
+          columns={[
+            { id: 'project', header: 'Project', width: 130 },
+            { id: 'activity', header: 'Activity', width: 160, variant: 'double' },
+            { id: 'progress', header: 'Completed / Planned', width: 140 },
+            { id: 'days', header: 'Worker-days', width: 100 },
+            { id: 'hours', header: 'Total hours (Reg / OT)', width: 150 },
+            { id: 'ratio', header: 'Hours / unit', width: 100 },
+          ]}
+          rows={4}
+        />
       ) : list.length === 0 ? (
         <EmptyState
           title="No productivity data in this window"

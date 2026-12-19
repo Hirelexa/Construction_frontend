@@ -21,6 +21,7 @@ import {
 } from '@shared/components'
 import { fmtDayYear, inr } from '@shared/utils/format'
 import { listShifts } from './hrmsApi'
+import { PanelShimmer } from './TableShimmer'
 import { useRevision } from './helpers'
 import OptionField from './OptionField'
 import { Problem } from './ui'
@@ -589,9 +590,7 @@ export default function SiteAttendancePage({ musterOnly = false }: { musterOnly?
             )}
           </div>
         ) : (
-          <Text variant="body" tone="muted">
-            Loading…
-          </Text>
+          <PanelShimmer label="Loading muster details" lines={5} bordered={false} />
         )}
       </Modal>
 

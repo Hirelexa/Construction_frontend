@@ -43,9 +43,12 @@ export default function OvertimeApprovals() {
   return (
     <Card padded={false}>
       <div className="px-4 py-3">
-        <Text as="h2" variant="subheading">Overtime waiting for approval</Text>
+        <Text as="h2" variant="subheading">
+          Overtime waiting for approval
+        </Text>
         <Text variant="caption" tone="muted">
-          Above {pending.data.hr_threshold_hours} hours in a day. A muster roll cannot be verified until these are decided.
+          Above {pending.data.hr_threshold_hours} hours in a day. A muster roll cannot be verified
+          until these are decided.
         </Text>
       </div>
       <ul className="divide-y divide-line border-t border-line">
@@ -59,7 +62,12 @@ export default function OvertimeApprovals() {
                 </Text>
               </div>
               <div className="flex gap-2">
-                <Button size="sm" variant="primary" disabled={busyId === row.id} onClick={() => decide(row, true)}>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={busyId === row.id}
+                  onClick={() => decide(row, true)}
+                >
                   Approve
                 </Button>
                 <Button size="sm" disabled={busyId === row.id} onClick={() => setRejecting(row.id)}>

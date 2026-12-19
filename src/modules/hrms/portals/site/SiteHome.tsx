@@ -5,6 +5,7 @@ import { useAsync } from '@shared/api/useAsync'
 import { fmtDay } from '@shared/utils/format'
 import { loadSiteHomeSummary, loadSiteScope } from './api'
 import { localDate } from './today'
+import { PageShimmer } from '../../TableShimmer'
 
 export default function SiteHome() {
   const scope = useAsync('hrms:site:scope', loadSiteScope)
@@ -18,7 +19,8 @@ export default function SiteHome() {
       </p>
     )
   }
-  if (!scope.data) return <p className="text-body text-foreground-muted">Loading assigned sites…</p>
+  if (!scope.data)
+    return <PageShimmer label="Loading assigned sites" header kpis={4} rows={3} variant="cards" />
 
   return (
     <div className="flex flex-col gap-4">
@@ -102,7 +104,7 @@ export default function SiteHome() {
           ))}
         </div>
       ) : (
-        <p className="text-caption text-foreground-muted">Loading today’s attendance…</p>
+        <PageShimmer label="Loading today’s attendance" kpis={4} rows={0} />
       )}
       {scope.data.assignments.length === 0 ? (
         <EmptyState

@@ -20,6 +20,7 @@ import {
 } from '@shared/components'
 import type { ProjectDetail } from '@shared/projects/projectsApi'
 import { fmtDayTime, fmtDayYear } from '@shared/utils/format'
+import { PageShimmer } from './TableShimmer'
 import {
   createIncident,
   createPermit,
@@ -361,11 +362,7 @@ export default function SafetyPage({
           projectId={projectId}
         />
       ) : loading ? (
-        <Card>
-          <Text variant="body" tone="muted">
-            Loading safety compliance…
-          </Text>
-        </Card>
+        <PageShimmer label="Loading safety compliance" kpis={3} variant="list" rows={4} />
       ) : tab === 'permits' ? (
         permits.length === 0 ? (
           <EmptyState

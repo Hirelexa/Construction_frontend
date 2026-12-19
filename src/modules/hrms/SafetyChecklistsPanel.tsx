@@ -16,6 +16,7 @@ import {
 } from '@shared/components'
 import { addDays, fmtDayYear } from '@shared/utils/format'
 import OptionField from './OptionField'
+import { ListShimmer, PanelShimmer } from './TableShimmer'
 import {
   loadChecklists,
   loadInspectableSites,
@@ -115,7 +116,7 @@ export default function SafetyChecklistsPanel({
           {errorMessage(list.error)}
         </p>
       ) : !list.data ? (
-        <Text tone="muted">Loading safety checklists…</Text>
+        <ListShimmer label="Loading safety checklists" rows={4} />
       ) : list.data.items.length === 0 ? (
         <EmptyState
           icon={<ClipboardCheck size={28} />}
@@ -296,7 +297,7 @@ function ChecklistForm({
           {errorMessage(sites.error)}
         </p>
       ) : !sites.data ? (
-        <Text tone="muted">Loading your sites…</Text>
+        <PanelShimmer label="Loading your sites" lines={4} bordered={false} />
       ) : sites.data.length === 0 ? (
         <EmptyState
           title="No sites to inspect"

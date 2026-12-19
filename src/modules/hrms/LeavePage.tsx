@@ -624,7 +624,9 @@ export default function LeavePage({ siteMode = false }: { siteMode?: boolean }) 
             { id: 'days', header: 'Days', width: 72 },
             { id: 'reason', header: 'Reason', width: 150 },
             { id: 'status', header: 'Status', width: 96, variant: 'pill' },
-            ...(canReview ? [{ id: 'actions', header: 'Actions', width: 150, variant: 'pill' as const }] : []),
+            ...(canReview
+              ? [{ id: 'actions', header: 'Actions', width: 150, variant: 'pill' as const }]
+              : []),
           ]}
         />
       ) : tab === 'requests' || tab === 'team' ? (

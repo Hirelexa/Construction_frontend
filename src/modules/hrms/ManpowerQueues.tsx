@@ -13,6 +13,7 @@ import {
   type BadgeTone,
 } from '@shared/components'
 import { fmtDayYear } from '@shared/utils/format'
+import { ListShimmer } from './TableShimmer'
 import {
   decideRequisition,
   decideTransfer,
@@ -140,9 +141,7 @@ function Queue<T extends { id: string }>({
       {error !== undefined && error !== null ? (
         <Problem>{errorMessage(error)}</Problem>
       ) : loading && !rows ? (
-        <Text variant="body" tone="muted">
-          Loading {title.toLowerCase()}…
-        </Text>
+        <ListShimmer label={`Loading ${title.toLowerCase()}`} rows={3} />
       ) : !rows || rows.length === 0 ? (
         <EmptyState title={`No ${title.toLowerCase()}`} description={empty} />
       ) : (

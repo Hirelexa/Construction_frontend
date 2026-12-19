@@ -16,6 +16,7 @@ import {
 import { fmtDayYear } from '@shared/utils/format'
 import { loadOvertime, setOvertime, type OvertimeRow } from './api'
 import { localDate } from './today'
+import { ListShimmer } from '../../TableShimmer'
 
 const TONE: Record<OvertimeRow['overtime_state'], BadgeTone> = {
   none: 'neutral',
@@ -101,7 +102,7 @@ export default function SiteOvertime() {
           {errorMessage(register.error)}
         </p>
       ) : !register.data ? (
-        <p className="text-body text-foreground-muted">Loading overtime…</p>
+        <ListShimmer label="Loading overtime" rows={4} />
       ) : register.data.items.length === 0 ? (
         <EmptyState
           title="No overtime in this period"

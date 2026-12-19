@@ -29,6 +29,7 @@ import { EMPLOYMENT_LABEL, KIND_LABEL, loadDashboard, STAGE_LABEL } from './api'
 import type { CandidateStage, EmploymentType, WorkerKind } from './api'
 import { getHrmsSummary, type HrmsSummary } from './hrmsApi'
 import { Gate, Problem } from './ui'
+import { PageShimmer } from './TableShimmer'
 
 export default function DashboardPage() {
   return (
@@ -124,7 +125,7 @@ function Dashboard() {
   }, [])
 
   if (board.error !== undefined) return <Problem>{errorMessage(board.error)}</Problem>
-  if (!d) return <p className="text-body text-foreground-muted">Loading…</p>
+  if (!d) return <PageShimmer label="Loading dashboard" header kpis={4} variant="cards" rows={4} />
 
   const trendMax = Math.max(1, ...d.attendance_trend.map((t) => t.present))
   const detailByDate = new Map((d.attendance_trend_detail ?? []).map((x) => [x.date, x]))

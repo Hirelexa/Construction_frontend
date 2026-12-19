@@ -629,7 +629,9 @@ export default function ShiftsPage({
                   { id: 'ot', header: 'OT threshold', width: 115 },
                   { id: 'type', header: 'Type', width: 110, variant: 'pill' },
                   { id: 'status', header: 'Status', width: 100, variant: 'pill' },
-                  ...(canManage ? [{ id: 'actions', header: 'Actions', width: 72, variant: 'icon' as const }] : []),
+                  ...(canManage
+                    ? [{ id: 'actions', header: 'Actions', width: 72, variant: 'icon' as const }]
+                    : []),
                 ]
               : [
                   { id: 'employee', header: 'Employee', width: 165, variant: 'double' },
@@ -638,7 +640,9 @@ export default function ShiftsPage({
                   { id: 'alloc', header: 'Allocation', width: 90 },
                   { id: 'dates', header: 'Dates', width: 175 },
                   { id: 'status', header: 'Status', width: 96, variant: 'pill' },
-                  ...(canManage ? [{ id: 'actions', header: 'Actions', width: 72, variant: 'icon' as const }] : []),
+                  ...(canManage
+                    ? [{ id: 'actions', header: 'Actions', width: 72, variant: 'icon' as const }]
+                    : []),
                 ]
           }
         />

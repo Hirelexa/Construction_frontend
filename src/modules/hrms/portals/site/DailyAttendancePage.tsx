@@ -22,6 +22,7 @@ import {
   loadSiteScope,
   type SiteAttendanceCreate,
 } from './api'
+import { ListShimmer, PageShimmer, PanelShimmer } from '../../TableShimmer'
 
 const localDate = () => {
   const date = new Date()
@@ -80,7 +81,7 @@ export default function DailyAttendancePage() {
   const selectedShiftId = shiftId || selectedWorker?.shift_id || ''
 
   if (scope.error !== undefined) return <ErrorState error={scope.error} />
-  if (!scope.data) return <p className="text-body text-foreground-muted">Loading site access…</p>
+  if (!scope.data) return <PageShimmer label="Loading site access" header variant="form" rows={4} />
   if (assignments.length === 0) {
     return (
       <EmptyState
@@ -168,7 +169,9 @@ export default function DailyAttendancePage() {
             />
           </FormField>
           {options.loading || !options.data ? (
-            <p className="text-caption text-foreground-muted">Loading attendance options…</p>
+            <div className="md:col-span-2">
+              <PanelShimmer label="Loading attendance options" lines={2} bordered={false} />
+            </div>
           ) : (
             <>
               <FormField label="Site">
@@ -402,7 +405,7 @@ export default function DailyAttendancePage() {
         {attendance.error !== undefined ? (
           <ErrorState error={attendance.error} />
         ) : attendance.loading || !attendance.data ? (
-          <p className="text-caption text-foreground-muted">Loading attendance records…</p>
+          <ListShimmer label="Loading attendance records" rows={4} />
         ) : attendance.data.items.length === 0 ? (
           <EmptyState title="No attendance recorded for this date" />
         ) : (

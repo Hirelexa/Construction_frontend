@@ -10,6 +10,7 @@ import {
   submitSiteMusterRoll,
   type SiteMusterRoll,
 } from './api'
+import { ListShimmer, PageShimmer } from '../../TableShimmer'
 
 const localDate = () => {
   const date = new Date()
@@ -46,7 +47,7 @@ export default function MusterPreviewPage() {
   )
 
   if (scope.error !== undefined) return <ErrorState error={scope.error} />
-  if (!scope.data) return <p className="text-body text-foreground-muted">Loading site access…</p>
+  if (!scope.data) return <PageShimmer label="Loading site access" header variant="form" rows={4} />
   if (assignments.length === 0) {
     return (
       <EmptyState title="No active site assignments" description="Ask HR to assign your site." />
@@ -149,7 +150,7 @@ export default function MusterPreviewPage() {
       {rolls.error !== undefined ? (
         <ErrorState error={rolls.error} />
       ) : rolls.loading && !rolls.data ? (
-        <p className="text-caption text-foreground-muted">Loading saved muster rolls…</p>
+        <ListShimmer label="Loading saved muster rolls" rows={3} />
       ) : rolls.data?.length ? (
         rolls.data.map((roll) => (
           <Card key={roll.id}>

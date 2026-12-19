@@ -5,6 +5,7 @@ import { fmtDayYear } from '@shared/utils/format'
 import { loadMyAttendance, SOURCE_LABEL } from './api'
 import { Problem } from './ui'
 import { hoursText, timeOf } from './helpers'
+import { PageShimmer } from './TableShimmer'
 
 /** The signed-in person's own check-ins: where they stand now and the last two weeks. */
 export default function MyAttendance({ refreshKey = '' }: { refreshKey?: string }) {
@@ -12,7 +13,7 @@ export default function MyAttendance({ refreshKey = '' }: { refreshKey?: string 
   const data = mine.data
 
   if (mine.error !== undefined) return <Problem>{errorMessage(mine.error)}</Problem>
-  if (!data) return <p className="text-body text-foreground-muted">Loading…</p>
+  if (!data) return <PageShimmer label="Loading attendance" kpis={2} rows={4} />
   if (data.employee_id === null) {
     return (
       <EmptyState
