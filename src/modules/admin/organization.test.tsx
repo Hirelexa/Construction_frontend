@@ -9,13 +9,14 @@ const method = (init: RequestInit) => init.method ?? 'GET'
 const hits = (calls: Call[], verb: string) =>
   calls.filter((c) => method(c.init) === verb && c.url.endsWith('/organization/logo'))
 
-function signInWith(permissions: string[], logoVersion: number | null = null) {
+function signInWith(permissions: string[], logoVersion: number | null = null, isSystemRole = true) {
   startSession(
     {
       id: 'u1',
       name: 'Ada Admin',
       email: 'ada@acme.test',
-      roleLabel: 'Administrator',
+      roleLabel: isSystemRole ? 'Administrator' : 'Role editor',
+      isSystemRole,
       organization: 'Acme Builders',
       logoVersion,
       projects: 'All projects',
@@ -323,8 +324,17 @@ describe('Organization page', () => {
     expect(screen.getByRole('img', { name: 'Acme Builders logo' })).toBeInTheDocument()
   })
 
+  it('keeps the signature to the Administrator role, even for people who manage roles', async () => {
+    signInWith(['roles:manage'], null, false)
+    const { calls } = mockApi()
+    renderCompany()
+    expect(await screen.findByRole('button', { name: 'Upload logo' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Authorized signature')).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.url.includes('/organization/signature'))).toHaveLength(0)
+  })
+
   it('is read-only without the roles:manage permission', async () => {
-    signInWith(['audit:view'], 3)
+    signInWith(['audit:view'], 3, false)
     mockApi({ '/organization/logo?v=3': { body: {} } })
     renderCompany()
     expect(await screen.findByRole('img', { name: 'Acme Builders logo' })).toBeInTheDocument()
