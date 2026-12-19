@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { Card, Tabs } from '@shared/components'
 import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
@@ -87,6 +88,21 @@ export default function TeamPage({ projectId, summary, onChanged }: TeamPageProp
             Start with the <strong>Project roles</strong> tab: add the roles the project needs
             (Project director, Project manager, Finance manager…). Then assign people to them and
             fill the responsibility matrix.
+          </p>
+        </Card>
+      )}
+      {employees.error !== undefined && !employees.data && (
+        <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger">
+          The list of employees could not be loaded, so nobody can be assigned yet. The people on a
+          team come from the HRMS (it must be switched on for the organization).{' '}
+          {errorMessage(employees.error)}
+        </p>
+      )}
+      {employees.data && employees.data.length === 0 && (
+        <Card>
+          <p className="text-body">
+            There are no active employees in the HRMS yet. Add the project’s people there first;
+            they can then be assigned to a role here.
           </p>
         </Card>
       )}
