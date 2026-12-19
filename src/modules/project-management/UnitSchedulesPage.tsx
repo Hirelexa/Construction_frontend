@@ -127,14 +127,14 @@ export default function UnitSchedulesPage({
               t.flats,
               areaRange(t),
               avgArea(t),
-              rooms.data.filter((r) => text(r, 'unit_type_id') === t.id).length,
+              (rooms.data ?? []).filter((r) => text(r, 'unit_type_id') === t.id).length,
             ])}
           />
         ) : (
           <TypeTable
             head={['Opening', 'Type', 'Size (mm)', 'Flat type', 'Per flat', 'Flats', 'Quantity']}
             empty="Add the doors and windows under Opening schedules."
-            rows={openings.data.map((o) => {
+            rows={(openings.data ?? []).map((o) => {
               const type = facts.find((t) => t.id === text(o, 'unit_type_id'))
               const flats = type ? type.flats : facts.reduce((s, t) => s + t.flats, 0)
               const per = Number(text(o, 'quantity_per_unit')) || 0
