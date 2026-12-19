@@ -66,8 +66,20 @@ export type Building = {
   measured: boolean
 }
 
+/** A road laid flat on the ground: both ends in metres, and its width. */
+export type Road = {
+  id: string
+  name: string
+  x1: number
+  z1: number
+  x2: number
+  z2: number
+  width: number
+}
+
 export type TowerModel = {
   buildings: Building[]
+  roads: Road[]
   width: number
   depth: number
   height: number
@@ -143,7 +155,25 @@ function footprint(kind: Tower['kind'], area: number | undefined): [number, numb
 export function buildModel(
   towers: readonly Tower[],
   plates: ReadonlyMap<string, number> = new Map(),
+  siteRoads: readonly {
+    id: string
+    name: string
+    x1_m: string
+    y1_m: string
+    x2_m: string
+    y2_m: string
+    width_m: string
+  }[] = [],
 ): TowerModel {
+  const roads = siteRoads.map((r): Road => ({
+    id: r.id,
+    name: r.name,
+    x1: Number(r.x1_m),
+    z1: Number(r.y1_m),
+    x2: Number(r.x2_m),
+    z2: Number(r.y2_m),
+    width: Number(r.width_m),
+  }))
   const sorted = [...towers].sort(
     (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name),
   )
@@ -196,15 +226,22 @@ export function buildModel(
     2 * Math.max(0, ...buildings.map((b) => Math.abs(pick(b)) + size(b) / 2)) + GAP
   const across = (b: Building) => (b.rotation % 180 === 0 ? b.width : b.depth)
   const down = (b: Building) => (b.rotation % 180 === 0 ? b.depth : b.width)
+  const roadReach = (ends: (r: Road) => number[]): number =>
+    roads.length === 0
+      ? 0
+      : 2 * Math.max(...roads.flatMap((r) => ends(r).map((n) => Math.abs(n) + r.width / 2))) + GAP
   return {
     buildings,
+    roads,
     width: Math.max(
       columns * cellW,
       reach((b) => b.x, across),
+      roadReach((r) => [r.x1, r.x2]),
     ),
     depth: Math.max(
       rows * cellD,
       reach((b) => b.z, down),
+      roadReach((r) => [r.z1, r.z2]),
     ),
     height: Math.max(0, ...buildings.map((b) => b.height)),
     assumedHeights: buildings.some((b) => b.assumedHeight),

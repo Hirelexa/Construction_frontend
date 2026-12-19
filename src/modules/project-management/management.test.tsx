@@ -1265,6 +1265,86 @@ describe('Project management: the 3D view', () => {
     expect(where(calls, 'PUT', '/projects/p1/towers/layout')).toHaveLength(0)
   })
 
+  it('lays a named road on the site plan and saves it with the buildings', async () => {
+    const calls = server([tower({ id: 't1', name: 'A' })], undefined, undefined, [], [], {
+      structure: { site_roads: [] },
+    })
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'Organize' }))
+    const plan = await screen.findByRole('group', { name: 'Site plan' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add a road' }))
+    const name = screen.getByLabelText('Road name')
+    fireEvent.change(name, { target: { value: 'Project entrance & internal road' } })
+    expect(within(plan).getByText('PROJECT ENTRANCE & INTERNAL ROAD')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Make the road longer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(where(calls, 'PUT', '/projects/p1/towers/layout')).toHaveLength(1))
+    const sent = where(calls, 'PUT', '/projects/p1/towers/layout')[0].body as {
+      roads: { name: string; x1_m: string; x2_m: string; y1_m: string; width_m: string }[]
+    }
+    expect(sent.roads).toHaveLength(1)
+    expect(sent.roads[0]).toMatchObject({
+      name: 'Project entrance & internal road',
+      x1_m: '-20.00',
+      x2_m: '25.00',
+      width_m: '6.00',
+    })
+  })
+
+  it('shows the roads already on the site and can take one away', async () => {
+    const road = {
+      id: 'r1',
+      name: 'Service lane',
+      x1_m: '-30.00',
+      y1_m: '40.00',
+      x2_m: '30.00',
+      y2_m: '40.00',
+      width_m: '6.00',
+    }
+    const calls = server([tower({ id: 't1', name: 'A' })], undefined, undefined, [], [], {
+      structure: { site_roads: [road] },
+    })
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'Organize' }))
+    const plan = await screen.findByRole('group', { name: 'Site plan' })
+    const band = within(plan).getByRole('button', { name: /^Road Service lane, across, 60 by 6 m/ })
+    fireEvent.focus(band)
+    expect(screen.getByLabelText('Road name')).toHaveValue('Service lane')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete the road' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(where(calls, 'PUT', '/projects/p1/towers/layout')).toHaveLength(1))
+    expect(where(calls, 'PUT', '/projects/p1/towers/layout')[0].body).toMatchObject({ roads: [] })
+  })
+
+  it('will not save a road that runs over a building, or one with no name', async () => {
+    const calls = server([tower({ id: 't1', name: 'A' })], undefined, undefined, [], [], {
+      structure: { site_roads: [] },
+    })
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'Organize' }))
+    const plan = await screen.findByRole('group', { name: 'Site plan' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add a road' }))
+    const road = within(plan).getByRole('button', { name: /^Road Road/ })
+    road.focus()
+    for (let i = 0; i < 4; i++) fireEvent.keyDown(road, { key: 'ArrowUp' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/stand on a road/)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    for (let i = 0; i < 4; i++) fireEvent.keyDown(road, { key: 'ArrowDown' })
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    fireEvent.change(screen.getByLabelText('Road name'), { target: { value: '  ' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/needs a name/)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(where(calls, 'PUT', '/projects/p1/towers/layout')).toHaveLength(0)
+  })
+
+  it('does not offer roads until the site has loaded them', async () => {
+    server([tower({ id: 't1', name: 'A' })])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'Organize' }))
+    await screen.findByRole('group', { name: 'Site plan' })
+    expect(screen.queryByRole('button', { name: 'Add a road' })).toBeNull()
+  })
+
   it('colours the floors by use, by design status or by sales', async () => {
     const calls = server([tower()])
     renderAt('/project-management/area')

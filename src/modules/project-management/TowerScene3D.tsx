@@ -249,6 +249,22 @@ export default function TowerScene3D(props: Props) {
       tags.push({ el: node, id, at, tick: true, short, detail, shown: short })
     }
 
+    // Roads lie flat on the ground, each with its name.
+    for (const road of model.roads) {
+      const across = road.z1 === road.z2
+      const length = Math.abs(road.x2 - road.x1) + Math.abs(road.z2 - road.z1)
+      const strip = new THREE.Mesh(
+        track(
+          new THREE.BoxGeometry(across ? length : road.width, 0.1, across ? road.width : length),
+        ),
+        track(new THREE.MeshStandardMaterial({ color: '#9aa3b5' })),
+      )
+      const [mx, mz] = [(road.x1 + road.x2) / 2, (road.z1 + road.z2) / 2]
+      strip.position.set(mx, 0.06, mz)
+      world.add(strip)
+      addLabel(road.id, new THREE.Vector3(mx, 1, mz), [road.name])
+    }
+
     model.buildings.forEach((b) => {
       const group = new THREE.Group()
       group.position.set(b.x, 0, b.z)

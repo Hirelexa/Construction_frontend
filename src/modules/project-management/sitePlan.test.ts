@@ -1,15 +1,41 @@
 import { describe, expect, it } from 'vitest'
-import { boxOf, layoutBody, overlapping, resetBody, snap, turned, type Placement } from './sitePlan'
+import {
+  boxOf,
+  layoutBody,
+  onRoads,
+  overlapping,
+  resetBody,
+  roadBox,
+  roadMoved,
+  roadStretched,
+  roadTurned,
+  snap,
+  turned,
+  type Placement,
+  type RoadPlace,
+} from './sitePlan'
 
 const at = (id: string, x: number, y: number, over: Partial<Placement> = {}): Placement => ({
   id,
   name: id,
   kind: 'tower',
+  phase: null,
   x,
   y,
   w: 20,
   d: 10,
   rotation: 0,
+  ...over,
+})
+
+const road = (id: string, over: Partial<RoadPlace> = {}): RoadPlace => ({
+  id,
+  name: id,
+  x1: -30,
+  y1: 20,
+  x2: 30,
+  y2: 20,
+  width: 6,
   ...over,
 })
 
@@ -46,5 +72,56 @@ describe('the site plan', () => {
       ],
     })
     expect(resetBody(plan)).toEqual({ towers: [{ tower_id: 'a' }, { tower_id: 'b' }] })
+  })
+
+  it('gives a road the ground it covers, across or down', () => {
+    expect(roadBox(road('a'))).toEqual({ l: -30, r: 30, t: 17, b: 23 })
+    expect(roadBox(road('b', { x1: 10, x2: 10, y1: -20, y2: 40 }))).toEqual({
+      l: 7,
+      r: 13,
+      t: -20,
+      b: 40,
+    })
+  })
+
+  it('moves, stretches and turns a road, keeping it straight', () => {
+    expect(roadMoved(road('a'), 5, -10)).toMatchObject({ x1: -25, x2: 35, y1: 10, y2: 10 })
+    expect(roadStretched(road('a'), 5)).toMatchObject({ x1: -30, x2: 35, y1: 20, y2: 20 })
+    // Never shorter than 10 m.
+    expect(roadStretched(road('a'), -500)).toMatchObject({ x1: -30, x2: -20 })
+    const down = roadTurned(road('a'))
+    expect(down).toMatchObject({ x1: 0, x2: 0, y1: -10, y2: 50 })
+    expect(roadTurned(down)).toMatchObject({ x1: -30, x2: 30, y1: 20, y2: 20 })
+  })
+
+  it('finds a road with a building on it, and lets roads cross each other', () => {
+    const buildings = [at('a', 0, 20), at('b', 0, -50)]
+    const found = onRoads(buildings, [
+      road('r1'),
+      road('r2', { x1: 100, x2: 100, y1: -90, y2: 90 }),
+    ])
+    expect([...found.buildings]).toEqual(['a'])
+    expect([...found.roads]).toEqual(['r1'])
+    // Touching the edge is fine.
+    expect(onRoads([at('c', 0, 8)], [road('r1')]).buildings.size).toBe(0)
+    expect(onRoads([], [road('r1'), road('r2', { x1: 0, x2: 0, y1: 0, y2: 40 })]).roads.size).toBe(
+      0,
+    )
+  })
+
+  it('sends the roads with the buildings, only when they are given', () => {
+    expect(layoutBody([at('a', 0, 0)])).not.toHaveProperty('roads')
+    expect(layoutBody([at('a', 0, 0)], [road('x', { name: ' Main road ' })]).roads).toEqual([
+      {
+        name: 'Main road',
+        x1_m: '-30.00',
+        y1_m: '20.00',
+        x2_m: '30.00',
+        y2_m: '20.00',
+        width_m: '6.00',
+      },
+    ])
+    expect(layoutBody([at('a', 0, 0)], []).roads).toEqual([])
+    expect(resetBody([at('a', 0, 0)])).not.toHaveProperty('roads')
   })
 })

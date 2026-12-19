@@ -58,6 +58,17 @@ export const changeTower = (
  * back to the automatic placement. */
 export const saveSiteLayout = (
   projectId: string,
-  body: { towers: { tower_id: string; x_m?: string; y_m?: string; rotation?: number }[] },
+  body: {
+    towers: { tower_id: string; x_m?: string; y_m?: string; rotation?: number }[]
+    /** Left out to keep the roads as they are; a list replaces them all. */
+    roads?: {
+      name: string
+      x1_m: string
+      y1_m: string
+      x2_m: string
+      y2_m: string
+      width_m: string
+    }[]
+  },
 ): Promise<Tower[]> =>
   authedFetch<Tower[]>(`/projects/${projectId}/towers/layout`, { method: 'PUT', body })

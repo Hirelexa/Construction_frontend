@@ -293,4 +293,23 @@ describe('the flats on each floor', () => {
     expect(flatsText(1)).toBe('1 flat')
     expect(flatsText(4)).toBe('4 flats')
   })
+
+  it('lays the roads on the ground and frames the camera on them', () => {
+    const plain = buildModel([tower()])
+    expect(plain.roads).toEqual([])
+    const { roads, width, depth } = buildModel([tower()], new Map(), [
+      {
+        id: 'r1',
+        name: 'Main',
+        x1_m: '-200.00',
+        y1_m: '60.00',
+        x2_m: '200.00',
+        y2_m: '60.00',
+        width_m: '8.00',
+      },
+    ])
+    expect(roads).toEqual([{ id: 'r1', name: 'Main', x1: -200, z1: 60, x2: 200, z2: 60, width: 8 }])
+    expect(width).toBeGreaterThanOrEqual(408)
+    expect(depth).toBeGreaterThan(plain.depth)
+  })
 })

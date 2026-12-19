@@ -131,7 +131,11 @@ export default function TowerViewer({
     }
     return map
   }, [inventory.data])
-  const model = useMemo(() => (towers ? buildModel(towers, plates) : null), [towers, plates])
+  const siteRoads = inventory.data?.structure.site_roads
+  const model = useMemo(
+    () => (towers ? buildModel(towers, plates, siteRoads) : null),
+    [towers, plates, siteRoads],
+  )
 
   if (loaded.error !== undefined && !towers) {
     return (
@@ -348,8 +352,11 @@ export default function TowerViewer({
       )}
       {organizing && (
         <SitePlanEditor
+          // The roads arrive a moment after the buildings; the plan starts again once they are here.
+          key={siteRoads ? 'with-roads' : 'loading-roads'}
           projectId={projectId}
           buildings={model.buildings}
+          roads={siteRoads && model.roads}
           onClose={() => setOrganizing(false)}
           onSaved={() => onOrganized?.()}
         />
