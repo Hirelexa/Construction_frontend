@@ -226,6 +226,25 @@ describe('main navigation in the left sidebar', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('lists Project management in the Workspace switcher for people who manage projects', () => {
+    signInWith(['roles:manage', 'users:manage'])
+    renderApp('/overview')
+    const workspace = screen.getByRole('navigation', { name: 'Workspace navigation' })
+    expect(within(workspace).getByRole('link', { name: 'Project management' })).toHaveAttribute(
+      'href',
+      '/project-management',
+    )
+  })
+
+  it('leaves Project management out for a role that manages neither projects nor inventory', () => {
+    signInWith(['users:manage', 'audit:view'])
+    renderApp('/overview')
+    const workspace = screen.getByRole('navigation', { name: 'Workspace navigation' })
+    expect(
+      within(workspace).queryByRole('link', { name: 'Project management' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('highlights only My workers and not Work orders on /hrms/contractor/workers', () => {
     startSession(
       {

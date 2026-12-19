@@ -23,6 +23,10 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 // Pages load from their feature folder's index rather than the module barrels (`@modules/crm`),
 // which would pull every page into one chunk.
 export const AdminModule = page(() => import('@modules/admin'), 'AdminModule')
+export const ProjectManagementModule = page(
+  () => import('@modules/project-management'),
+  'ProjectManagementModule',
+)
 export const SetupPage = page(() => import('@modules/onboarding'), 'SetupPage')
 export const BookingsModule = page(() => import('@modules/crm/bookings'), 'BookingsModule')
 export const CampaignModule = page(() => import('@modules/crm/campaign'), 'CampaignModule')
@@ -59,6 +63,7 @@ export const PublicApplyPage = page(() => import('@modules/hrms/PublicApplyPage'
 
 const ALL: readonly Page[] = [
   AdminModule,
+  ProjectManagementModule,
   SetupPage,
   BookingsModule,
   CampaignModule,
@@ -96,6 +101,7 @@ export const preloadAllPages = (): Promise<unknown> => Promise.all(ALL.map((p) =
 /** The page each address opens, by its first path segment. */
 const BY_SECTION: Record<string, Page> = {
   admin: AdminModule,
+  'project-management': ProjectManagementModule,
   setup: SetupPage,
   bookings: BookingsModule,
   campaign: CampaignModule,

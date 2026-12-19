@@ -8,6 +8,7 @@ import {
   Search,
   Users,
   Building2,
+  FolderKanban,
   X,
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
@@ -26,7 +27,13 @@ import {
   portalFor,
 } from '@modules/hrms/portals/portalFor'
 import CompanyMark from '../branding/CompanyMark'
-import { contractorPortalItems, hrmsItems, railItems, sitePortalItems } from './navigation'
+import {
+  contractorPortalItems,
+  hrmsItems,
+  projectManagementItems,
+  railItems,
+  sitePortalItems,
+} from './navigation'
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
 import SideNav from './SideNav'
@@ -52,6 +59,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const inCrm = pathname.startsWith('/crm')
   // The page a site's QR code opens is a single button, so it gets no section bar.
   const inHrms = pathname.startsWith('/hrms') && !pathname.startsWith('/hrms/scan')
+  const inProjectManagement = pathname.startsWith('/project-management')
   const project = useProject()
   const projects = useProjects()
   // Nothing to name yet: the server's list has not arrived and no project was remembered.
@@ -96,7 +104,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
       ? sitePortalItems
       : inHrms && portal === 'contractor'
         ? contractorPortalItems
-        : (inHrms ? hrmsItems : railItems)
+        : (inHrms ? hrmsItems : inProjectManagement ? projectManagementItems : railItems)
             .filter(allowed)
             .filter((i) => !portalSections || portalSections.includes(i.id))
             .filter(
@@ -136,18 +144,30 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             match: '/overview',
             label: 'Control center',
             icon: LayoutDashboard,
-            on: !inCrm && !inHrms,
+            on: !inCrm && !inHrms && !inProjectManagement,
           },
         ]
       : []),
     ...((railItems.some(allowed) || crmPortal === 'partner') && hasModule('crm')
       ? [{ to: crmLandingFor(session), match: '/crm', label: 'CRM', icon: Building2, on: inCrm }]
       : []),
+    ...(!isPortalOnly && allowed({ anyPermission: ['roles:manage', 'inventory:manage'] })
+      ? [
+          {
+            to: '/project-management',
+            match: '/project-management',
+            label: 'Project management',
+            icon: FolderKanban,
+            on: inProjectManagement,
+          },
+        ]
+      : []),
     ...(hrmsItems.some(allowed) && hasModule('hrms')
       ? [{ to: '/hrms', match: '/hrms', label: 'HRMS', icon: Users, on: inHrms }]
       : []),
   ]
-  const showRail = (inCrm && crmPortal !== 'partner') || (inHrms && portal !== 'employee')
+  const showRail =
+    (inCrm && crmPortal !== 'partner') || (inHrms && portal !== 'employee') || inProjectManagement
   const closeMenu = () => setMenuOpen(false)
 
   return (
@@ -197,7 +217,13 @@ export default function ProjectShell({ children }: PropsWithChildren) {
           <SideNav
             items={rail}
             pathname={pathname}
-            label={inHrms ? 'HRMS navigation' : 'Main navigation'}
+            label={
+              inHrms
+                ? 'HRMS navigation'
+                : inProjectManagement
+                  ? 'Project management navigation'
+                  : 'Main navigation'
+            }
             collapsed={collapsed}
             onNavigate={closeMenu}
           />
@@ -269,7 +295,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             >
               <Menu size={18} />
             </button>
-            {inCrm && (
+            {(inCrm || inProjectManagement) && (
               <Popover
                 trigger={({ toggle }) => (
                   <button

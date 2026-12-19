@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FolderPlus } from 'lucide-react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -236,7 +236,16 @@ export default function ProjectsPage() {
                 {visible.map((p) => (
                   <tr key={p.id} className="border-b border-line">
                     <td className="px-4 py-3">
-                      <div className="text-subheading">{p.name}</div>
+                      {canManage ? (
+                        <Link
+                          to={`/admin/projects/${p.id}/general`}
+                          className="text-subheading text-brand hover:underline"
+                        >
+                          {p.name}
+                        </Link>
+                      ) : (
+                        <div className="text-subheading">{p.name}</div>
+                      )}
                       <div className="text-caption text-foreground-muted">{p.code}</div>
                     </td>
                     <td className="px-4 py-3">{p.city || '—'}</td>

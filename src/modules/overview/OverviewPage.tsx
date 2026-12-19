@@ -43,15 +43,31 @@ const PROJECT_ORDER = { active: 0, planning: 1, completed: 2, archived: 3 } as c
 export default function OverviewPage() {
   const navigate = useNavigate()
   const toast = useToast()
-  const { session, perms, canAdmin, canReadUsers, canViewAudit, crmEnabled, hrmsEnabled, live } =
-    useOverviewLive()
+  const {
+    session,
+    perms,
+    canAdmin,
+    canReadUsers,
+    canViewAudit,
+    crmEnabled,
+    hrmsEnabled,
+    projectManagementEnabled,
+    live,
+  } = useOverviewLive()
   const loading = Boolean(session) && !live.loaded
 
   // Every module with where it stands for this person.
   const modules = useMemo(
     () =>
       MODULE_CATALOG.map((entry) => {
-        const tag = getModuleStatusTag(entry, entry.name === 'HRMS' ? hrmsEnabled : crmEnabled)
+        const tag = getModuleStatusTag(
+          entry,
+          entry.name === 'HRMS'
+            ? hrmsEnabled
+            : entry.name === 'Project management'
+              ? projectManagementEnabled
+              : crmEnabled,
+        )
         // A module that is not built yet is shown as on for everyone signed in; it says "Still
         // developing" when used. A built one is on only if this role has it.
         return {
@@ -60,7 +76,7 @@ export default function OverviewPage() {
           on: entry.implemented ? tag === 'Module on' : Boolean(session),
         }
       }),
-    [crmEnabled, hrmsEnabled, session],
+    [crmEnabled, hrmsEnabled, projectManagementEnabled, session],
   )
 
   // The tools this role may use; someone not signed in sees them all.
@@ -301,6 +317,7 @@ export default function OverviewPage() {
                       : undefined
                   }
                   onRoles={on && roleTo ? () => navigate(roleTo) : undefined}
+                  actions={entry.name !== 'Project management'}
                 />
               )
             })}
