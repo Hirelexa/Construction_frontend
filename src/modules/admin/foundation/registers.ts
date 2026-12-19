@@ -748,6 +748,13 @@ export const DESIGN_DELIVERABLES: Register = {
     { key: 'target_date', label: 'Target submission date', type: 'date' },
     { key: 'actual_date', label: 'Actual issue date', type: 'date' },
     { key: 'drawing_reference', label: 'Drawing reference', type: 'text', max: 120 },
+    {
+      key: 'document_url',
+      label: 'Document link',
+      type: 'text',
+      max: 500,
+      help: 'A link to the drawing or document, starting with https://',
+    },
     { key: 'freeze_baseline', label: 'Design freeze baseline', type: 'text', max: 40 },
     { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
     { key: 'remarks', label: 'Remarks', type: 'textarea', max: 4000 },

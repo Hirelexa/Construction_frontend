@@ -235,6 +235,38 @@ function server(
       if (path === '/projects/p1/structure')
         return send(200, { towers, unit_types: [], parking_areas: [], ...more.structure })
       if (path === '/projects/p1/units') return page(gridUnits)
+      if (path === '/projects/p1/sales-readiness') {
+        return send(200, {
+          ready: false,
+          checks: [
+            {
+              key: 'freeze',
+              label: 'The design freeze is approved',
+              passed: false,
+              detail: 'No design freeze baseline has been added.',
+            },
+            { key: 'flats', label: 'Flats are set up', passed: true, detail: '3 flats.' },
+          ],
+        })
+      }
+      if (/^\/projects\/p1\/design-deliverables\/[^/]+\/revisions$/.test(path)) {
+        return send(200, [
+          {
+            id: 'v2',
+            revision: 'R2',
+            status: 'approved',
+            changed_by_name: 'Asha',
+            created_at: '2026-12-19T10:00:00Z',
+          },
+          {
+            id: 'v1',
+            revision: 'R1',
+            status: 'draft',
+            changed_by_name: 'Asha',
+            created_at: '2026-12-18T10:00:00Z',
+          },
+        ])
+      }
       if (path === '/projects/p1/specification-coverage') {
         // Groups with nothing in them, specifications no BOQ line points at, and the packages.
         const reg = more.registers ?? {}
@@ -693,6 +725,37 @@ describe('Project management: the design and engineering pages', () => {
     expect(within(row).getByText('67%')).toBeInTheDocument()
     expect(within(row).getByText('1,100 – 1,200')).toBeInTheDocument()
     expect(within(row).getByText('No configuration')).toBeInTheDocument()
+  })
+
+  it('says what stands between the plan and the release of the flats for sale', async () => {
+    server([tower()])
+    renderAt('/project-management/design-planning')
+    const panel = await screen.findByRole('region', { name: 'Readiness for sales release' })
+    expect(within(panel).getByText('1 open')).toBeInTheDocument()
+    expect(within(panel).getByText(/No design freeze baseline has been added/)).toBeInTheDocument()
+    expect(within(panel).queryByText('Flats are set up.')).not.toBeInTheDocument()
+  })
+
+  it('shows the revisions of a design deliverable', async () => {
+    server([tower()], undefined, SUMMARY, [], [], {
+      registers: {
+        'design-deliverables': [
+          {
+            id: 'd1',
+            code: 'DES-001',
+            name: 'Facade set',
+            discipline: 'Architectural',
+            status: 'approved',
+          },
+        ],
+      },
+    })
+    renderAt('/project-management/design-planning')
+    const choose = await screen.findByLabelText('Deliverable')
+    fireEvent.change(choose, { target: { value: 'DES-001 • Facade set' } })
+    const row = (await screen.findByText('R2')).closest('tr')!
+    expect(within(row).getByText('Approved')).toBeInTheDocument()
+    expect(within(row).getByText('Asha')).toBeInTheDocument()
   })
 
   it('sets the flats of each type against the flats the design plans', async () => {

@@ -19,6 +19,8 @@ import {
   toneOf,
 } from '@modules/admin/foundation/registers'
 import { loadTowers } from './managementApi'
+import RevisionHistory from './RevisionHistory'
+import SalesReadiness from './SalesReadiness'
 import { loadProductMix } from './productMix'
 import TypeTable from './TypeTable'
 import { areaRange, avgArea, sqft, typeFacts } from './unitTypeFacts'
@@ -55,6 +57,11 @@ export default function DesignPlanningPage({
   onChanged,
 }: DesignPlanningPageProps) {
   const [tab, setTab] = useState('deliverables')
+  const [version, setVersion] = useState(0)
+  const changed = () => {
+    setVersion((v) => v + 1)
+    onChanged()
+  }
   const design = summary?.design
   const towers = useAsync(`mgmt-design-towers:${projectId}`, () => loadTowers(projectId))
   const buildings = useMemo(
@@ -103,6 +110,7 @@ export default function DesignPlanningPage({
       }
       note="The product mix is counted from the flats set up under Area & Building Configuration, and the project dates come from General Information. The deliverables and freeze baselines are tracked here."
     >
+      <SalesReadiness projectId={projectId} version={String(version)} />
       <Tabs variant="line" label="Design sections" items={TABS} active={tab} onChange={setTab} />
       {tab === 'deliverables' && (
         <>
@@ -111,8 +119,9 @@ export default function DesignPlanningPage({
             projectId={projectId}
             spec={DESIGN_DELIVERABLES}
             ctx={buildings}
-            onChanged={onChanged}
+            onChanged={changed}
           />
+          <RevisionHistory projectId={projectId} version={String(version)} />
         </>
       )}
       {tab === 'mix' && <ProductMix projectId={projectId} />}
@@ -123,7 +132,7 @@ export default function DesignPlanningPage({
             projectId={projectId}
             spec={DESIGN_FREEZES}
             ctx={NO_CONTEXT}
-            onChanged={onChanged}
+            onChanged={changed}
           />
         </>
       )}

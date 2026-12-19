@@ -49,3 +49,29 @@ export const loadSpecCoverage = (projectId: string): Promise<SpecCoverage> =>
 
 export const loadScheduleCheck = (projectId: string): Promise<ScheduleCheck> =>
   authedFetch<ScheduleCheck>(`/projects/${projectId}/schedule-check`)
+
+/** Whether the plan and the design are settled enough to release the flats for sale. */
+export type SalesReadiness = {
+  ready: boolean
+  checks: { key: string; label: string; passed: boolean; detail: string }[]
+}
+
+export const loadSalesReadiness = (projectId: string): Promise<SalesReadiness> =>
+  authedFetch<SalesReadiness>(`/projects/${projectId}/sales-readiness`)
+
+/** The revisions and statuses a design deliverable has had, newest first. */
+export type DeliverableRevision = {
+  id: string
+  revision: string | null
+  status: 'draft' | 'under_review' | 'approved'
+  changed_by_name: string | null
+  created_at: string
+}
+
+export const loadRevisions = (
+  projectId: string,
+  deliverableId: string,
+): Promise<DeliverableRevision[]> =>
+  authedFetch<DeliverableRevision[]>(
+    `/projects/${projectId}/design-deliverables/${deliverableId}/revisions`,
+  )
