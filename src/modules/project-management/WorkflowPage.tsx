@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAsync } from '@shared/api/useAsync'
 import { Tabs } from '@shared/components'
 import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
-import { loadAllRows } from '@modules/admin/foundation/foundationApi'
+import { loadAllRows, loadEmployeeOptions } from '@modules/admin/foundation/foundationApi'
 import RegisterTable from '@modules/admin/foundation/RegisterTable'
 import { LEVELS, WORKFLOWS, type Register } from '@modules/admin/foundation/registers'
 import RequestsPanel from './RequestsPanel'
@@ -33,6 +33,7 @@ export default function WorkflowPage({ projectId, onChanged }: WorkflowPageProps
   const workflows = useAsync(`workflow-rows:${projectId}:${version}`, () =>
     loadAllRows(projectId, WORKFLOWS.path),
   )
+  const employees = useAsync('workflow-employees', loadEmployeeOptions)
   const data = summary.data
   const active = TABS.find((t) => t.id === tab) ?? TABS[0]
   const changed = () => {
@@ -88,6 +89,7 @@ export default function WorkflowPage({ projectId, onChanged }: WorkflowPageProps
             approvals: [],
             roles: roles.data ?? [],
             workflows: workflows.data ?? [],
+            employees: employees.data ?? [],
           }}
           onChanged={changed}
         />

@@ -931,7 +931,13 @@ export const LEVELS: Register = {
     },
     { key: 'name', label: 'Level name', type: 'text', required: true, max: 80 },
     { key: 'approver_role_id', label: 'Approver role', type: 'role', required: true },
-    { key: 'alternate_role_id', label: 'Alternate approver', type: 'role' },
+    {
+      key: 'alternate_role_id',
+      label: 'Alternate approver (role)',
+      type: 'role',
+      help: 'Choose a role or a person as the alternate, not both.',
+    },
+    { key: 'alternate_employee_id', label: 'Alternate approver (person)', type: 'employee' },
     { key: 'condition', label: 'Condition', type: 'text', max: 200 },
     {
       key: 'escalation_hours',
