@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { Eye, EyeOff, Pause, Play, RotateCcw } from 'lucide-react'
+import { Eye, EyeOff, LayoutGrid, RotateCcw } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { Badge, Button, Card, Segmented } from '@shared/components'
@@ -9,6 +9,7 @@ import type { UnitStatus } from '@shared/data/types'
 import { loadAllRows } from '@modules/admin/foundation/foundationApi'
 import { loadInventory } from '@modules/crm/inventory/api'
 import { loadTowers } from './managementApi'
+import SitePlanEditor from './SitePlanEditor'
 import type { CameraCommand, FlatText, Pointed } from './TowerScene3D'
 import {
   buildModel,
@@ -59,6 +60,10 @@ type TowerViewerProps = {
   rev: number
   /** The person may read the floor areas, so a building can be drawn at its real size. */
   canMeasure: boolean
+  /** The person may place the buildings on the site plan. */
+  canOrganize?: boolean
+  /** The site plan was saved, so the model follows. */
+  onOrganized?: () => void
   /** A building was clicked: open its design. */
   onOpen: (towerId: string) => void
 }
@@ -70,13 +75,19 @@ const reducedMotion = (): boolean =>
 const metres = (n: number) => `${Math.round(n)} m`
 
 /** The project's buildings in 3D, built from the towers set up on this page. */
-export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: TowerViewerProps) {
+export default function TowerViewer({
+  projectId,
+  rev,
+  canMeasure,
+  canOrganize = false,
+  onOrganized,
+  onOpen,
+}: TowerViewerProps) {
   const loaded = useAsync(`mgmt-towers-3d:${projectId}:${rev}`, () => loadTowers(projectId))
   const towers = loaded.data
   const [by, setBy] = useState<ViewBy>('use')
   const motion = useMemo(() => !reducedMotion(), [])
-  // The model stays still; it turns by itself only when asked.
-  const [spin, setSpin] = useState(false)
+  const [organizing, setOrganizing] = useState(false)
   const [numbers, setNumbers] = useState(true)
   const [flatText, setFlatText] = useState<FlatText>('status')
   const [command, setCommand] = useState<CameraCommand | null>(null)
@@ -196,10 +207,9 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
             <Button size="sm" onClick={() => send('front')}>
               Front
             </Button>
-            {motion && (
-              <Button size="sm" aria-pressed={spin} onClick={() => setSpin((on) => !on)}>
-                {spin ? <Pause size={13} className="mr-1" /> : <Play size={13} className="mr-1" />}
-                {spin ? 'Pause turning' : 'Turn slowly'}
+            {canOrganize && (
+              <Button size="sm" onClick={() => setOrganizing(true)}>
+                <LayoutGrid size={13} className="mr-1" /> Organize
               </Button>
             )}
             <Button size="sm" aria-pressed={numbers} onClick={() => setNumbers((on) => !on)}>
@@ -238,12 +248,12 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
                   facilities={facilities}
                   bays={bays}
                   flatText={flatText}
-                  spin={spin}
+                  spin={false}
                   numbers={numbers}
                   command={command}
                   onHover={setPointed}
                   onSelect={onOpen}
-                  onSpinStopped={() => setSpin(false)}
+                  onSpinStopped={() => undefined}
                   onUnavailable={() => setUnavailable(true)}
                 />
               )}
@@ -335,6 +345,14 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
           Where the podium, commercial, service and refuge floors sit is schematic; how many of each
           there are is as configured.
         </p>
+      )}
+      {organizing && (
+        <SitePlanEditor
+          projectId={projectId}
+          buildings={model.buildings}
+          onClose={() => setOrganizing(false)}
+          onSaved={() => onOrganized?.()}
+        />
       )}
     </Card>
   )

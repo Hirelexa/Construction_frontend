@@ -252,6 +252,8 @@ export default function TowerScene3D(props: Props) {
     model.buildings.forEach((b) => {
       const group = new THREE.Group()
       group.position.set(b.x, 0, b.z)
+      // Turned clockwise as seen from above, as the site plan shows it.
+      group.rotation.y = (-b.rotation * Math.PI) / 180
       byBuilding.set(b.id, new Map())
       const isTower = b.kind === 'tower'
       b.levels.forEach((level, i) => {
@@ -368,8 +370,10 @@ export default function TowerScene3D(props: Props) {
 
       // Floor numbers down one corner, as the elevation has them: the ground line, every floor, and
       // the basements. The one under the pointer also says what is on each floor.
-      const cornerX = b.x + b.width / 2 + 2.5
-      const cornerZ = b.z + b.depth / 2 + 2
+      const turn = (b.rotation * Math.PI) / 180
+      const [offX, offZ] = [b.width / 2 + 2.5, b.depth / 2 + 2]
+      const cornerX = b.x + offX * Math.cos(turn) - offZ * Math.sin(turn)
+      const cornerZ = b.z + offX * Math.sin(turn) + offZ * Math.cos(turn)
       addTick(b.id, new THREE.Vector3(cornerX, 0, cornerZ), 'G', 'Ground')
       for (const level of b.levels) {
         const middle = level.y + level.height / 2

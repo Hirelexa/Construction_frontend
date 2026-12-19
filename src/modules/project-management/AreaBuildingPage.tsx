@@ -101,6 +101,8 @@ export default function AreaBuildingPage({
           projectId={projectId}
           rev={rev}
           canMeasure={canStatement}
+          canOrganize={canStructure}
+          onOrganized={onChanged}
           onOpen={(id) => {
             setTab('towers')
             setOpening(id)

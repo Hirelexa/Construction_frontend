@@ -52,6 +52,10 @@ export type Building = {
   /** Centre of the building on the ground, in metres. */
   x: number
   z: number
+  /** Degrees clockwise seen from above: 0, 90, 180 or 270. */
+  rotation: number
+  /** True when the building has a place on the site plan; otherwise the grid placed it. */
+  placed: boolean
   width: number
   depth: number
   /** Metres above the ground. */
@@ -165,6 +169,7 @@ export function buildModel(
       levels.push({ kind, floor: f + 1, basement: 0, y: f * metres, height: metres }),
     )
     const [width, depth, measured] = sizes[i]
+    const placed = t.site_x_m != null && t.site_y_m != null
     return {
       measured,
       id: t.id,
@@ -175,8 +180,10 @@ export function buildModel(
       floors: t.floors,
       basements: t.parking_levels,
       levels,
-      x: ((i % columns) - (columns - 1) / 2) * cellW,
-      z: (Math.floor(i / columns) - (rows - 1) / 2) * cellD,
+      x: placed ? Number(t.site_x_m) : ((i % columns) - (columns - 1) / 2) * cellW,
+      z: placed ? Number(t.site_y_m) : (Math.floor(i / columns) - (rows - 1) / 2) * cellD,
+      rotation: placed ? (t.site_rotation ?? 0) : 0,
+      placed,
       width,
       depth,
       height: t.floors * metres,
@@ -184,10 +191,21 @@ export function buildModel(
     }
   })
 
+  // The ground the buildings cover, so the camera is framed on a site plan as well as on the grid.
+  const reach = (pick: (b: Building) => number, size: (b: Building) => number): number =>
+    2 * Math.max(0, ...buildings.map((b) => Math.abs(pick(b)) + size(b) / 2)) + GAP
+  const across = (b: Building) => (b.rotation % 180 === 0 ? b.width : b.depth)
+  const down = (b: Building) => (b.rotation % 180 === 0 ? b.depth : b.width)
   return {
     buildings,
-    width: columns * cellW,
-    depth: rows * cellD,
+    width: Math.max(
+      columns * cellW,
+      reach((b) => b.x, across),
+    ),
+    depth: Math.max(
+      rows * cellD,
+      reach((b) => b.z, down),
+    ),
     height: Math.max(0, ...buildings.map((b) => b.height)),
     assumedHeights: buildings.some((b) => b.assumedHeight),
     measured: buildings.some((b) => b.measured),

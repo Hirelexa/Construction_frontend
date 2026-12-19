@@ -109,6 +109,9 @@ const tower = (over: Partial<Tower> = {}): Tower => ({
   lift_configuration: '2 passenger + 1 service',
   construction_sequence: 1,
   design_status: 'draft',
+  site_x_m: null,
+  site_y_m: null,
+  site_rotation: 0,
   ...over,
 })
 
@@ -235,6 +238,7 @@ function server(
       if (path === '/projects/p1/structure')
         return send(200, { towers, unit_types: [], parking_areas: [], ...more.structure })
       if (path === '/projects/p1/units') return page(gridUnits)
+      if (path === '/projects/p1/towers/layout' && method === 'PUT') return send(200, towers)
       if (path === '/projects/p1/sales-readiness') {
         return send(200, {
           ready: false,
@@ -1218,6 +1222,49 @@ describe('Project management: the 3D view', () => {
     expect(await screen.findByLabelText(/Phase/)).toHaveValue('Phase 1')
   })
 
+  it('organizes the buildings on a site plan and saves where each stands', async () => {
+    const calls = server([tower({ id: 't1', name: 'A' }), tower({ id: 't2', name: 'B' })])
+    renderAt('/project-management/area')
+    expect(screen.queryByRole('button', { name: /Turn slowly/ })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Organize' }))
+    const plan = await screen.findByRole('group', { name: 'Site plan' })
+    const a = within(plan).getByRole('button', { name: /^Tower A/ })
+    // Nothing has moved yet, so there is nothing to save.
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    a.focus()
+    fireEvent.keyDown(a, { key: 'ArrowRight' })
+    fireEvent.keyDown(a, { key: 'ArrowRight' })
+    expect(
+      within(plan).getByRole('button', { name: /^Tower A.*at -?\d+ east/ }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn the selected building a quarter' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(where(calls, 'PUT', '/projects/p1/towers/layout')).toHaveLength(1))
+    const sent = where(calls, 'PUT', '/projects/p1/towers/layout')[0].body as {
+      towers: { tower_id: string; x_m: string; rotation: number }[]
+    }
+    expect(sent.towers.map((t) => t.tower_id)).toEqual(['t1', 't2'])
+    expect(sent.towers[0].rotation).toBe(90)
+    expect(Math.abs(Number(sent.towers[0].x_m) % 5)).toBe(0)
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Site plan' })).toBeNull())
+  })
+
+  it('will not save buildings that stand on one another', async () => {
+    const calls = server([
+      tower({ id: 't1', name: 'A', site_x_m: '0.00', site_y_m: '0.00' }),
+      tower({ id: 't2', name: 'B', site_x_m: '40.00', site_y_m: '0.00' }),
+    ])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'Organize' }))
+    const plan = await screen.findByRole('group', { name: 'Site plan' })
+    const b = within(plan).getByRole('button', { name: /^Tower B/ })
+    b.focus()
+    for (let i = 0; i < 8; i++) fireEvent.keyDown(b, { key: 'ArrowLeft' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/overlap/)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(where(calls, 'PUT', '/projects/p1/towers/layout')).toHaveLength(0)
+  })
+
   it('colours the floors by use, by design status or by sales', async () => {
     const calls = server([tower()])
     renderAt('/project-management/area')
@@ -1235,7 +1282,7 @@ describe('Project management: the 3D view', () => {
     )
   })
 
-  it('stays still, and moves only when asked: camera buttons, turning, floor numbers and flat text', async () => {
+  it('stays still, and moves only when asked: camera buttons, floor numbers and flat text', async () => {
     server([tower()])
     renderAt('/project-management/area')
     const view = await screen.findByRole('img', { name: /3D view of 1 building/ })
@@ -1250,10 +1297,7 @@ describe('Project management: the 3D view', () => {
     expect(view).toHaveAttribute('data-command', 'front:2')
     fireEvent.click(screen.getByRole('button', { name: /Reset view/ }))
     expect(view).toHaveAttribute('data-command', 'reset:3')
-    fireEvent.click(screen.getByRole('button', { name: 'Turn slowly' }))
-    expect(view).toHaveAttribute('data-spin', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'Pause turning' }))
-    expect(view).toHaveAttribute('data-spin', 'false')
+    expect(screen.queryByRole('button', { name: /Turn slowly|Pause turning/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Hide floor numbers' }))
     expect(view).toHaveAttribute('data-numbers', 'false')
     fireEvent.click(screen.getByRole('button', { name: 'Flat number' }))

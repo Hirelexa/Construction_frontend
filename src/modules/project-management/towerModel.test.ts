@@ -35,6 +35,9 @@ const tower = (over: Partial<Tower> = {}): Tower => ({
   lift_configuration: null,
   construction_sequence: null,
   design_status: 'draft',
+  site_x_m: null,
+  site_y_m: null,
+  site_rotation: 0,
   ...over,
 })
 
@@ -271,6 +274,18 @@ describe('the flats on each floor', () => {
       expect(area).toBeCloseTo(1)
       expect(cells.filter((c) => c.row === 'front')).toHaveLength(Math.ceil(n / 2))
     }
+  })
+
+  it('puts a building where the site plan says, turned as asked, and frames the whole site', () => {
+    const model = buildModel([
+      tower({ id: 'a', name: 'A' }),
+      tower({ id: 'b', name: 'B', site_x_m: '120.00', site_y_m: '-30.50', site_rotation: 90 }),
+    ])
+    const [a, b] = model.buildings
+    expect([a.placed, a.rotation]).toEqual([false, 0])
+    expect([b.placed, b.x, b.z, b.rotation]).toEqual([true, 120, -30.5, 90])
+    // The camera is framed on the far building, not only on the automatic grid.
+    expect(model.width).toBeGreaterThan(240)
   })
 
   it('sums a floor up in words', () => {

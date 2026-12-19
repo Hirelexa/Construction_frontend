@@ -23,6 +23,11 @@ export type Tower = {
   lift_configuration: string | null
   construction_sequence: number | null
   design_status: DesignStatus
+  /** Where the building stands on the site plan (metres from the middle of the site), if placed. */
+  site_x_m: string | null
+  site_y_m: string | null
+  /** Degrees clockwise: 0, 90, 180 or 270. */
+  site_rotation: number
 }
 
 export const loadTowers = async (projectId: string): Promise<Tower[]> =>
@@ -48,3 +53,11 @@ export const changeTower = (
   body: Record<string, unknown>,
 ): Promise<Tower> =>
   authedFetch<Tower>(`/projects/${projectId}/towers/${towerId}`, { method: 'PATCH', body })
+
+/** Where the buildings stand on the site plan, saved together. A building sent with no x and y goes
+ * back to the automatic placement. */
+export const saveSiteLayout = (
+  projectId: string,
+  body: { towers: { tower_id: string; x_m?: string; y_m?: string; rotation?: number }[] },
+): Promise<Tower[]> =>
+  authedFetch<Tower[]>(`/projects/${projectId}/towers/layout`, { method: 'PUT', body })
