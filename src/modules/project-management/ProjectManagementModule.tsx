@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
@@ -6,7 +6,6 @@ import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { EmptyState } from '@shared/components'
 import { projectManagementItems } from '@shared/layout/navigation'
-import { setNavStatuses } from '@shared/layout/navStatus'
 import { useProject } from '@shared/project/project'
 import { loadSummary, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import AreaBuildingPage from './AreaBuildingPage'
@@ -204,7 +203,7 @@ function ForProject({
     { enabled: canManage && Boolean(projectId) },
   ).data
 
-  // The sidebar's dot beside each page follows what the server counted.
+  // The set-up overview shows where the two Governance pages stand.
   const workflow = useAsync(
     `project-management-workflow:${projectId ?? ''}:${version}`,
     () => loadWorkflowSummary(projectId ?? ''),
@@ -215,15 +214,6 @@ function ForProject({
     () => loadReadinessSummary(projectId ?? ''),
     { enabled: canManage && Boolean(projectId) },
   ).data
-  useEffect(() => {
-    if (!summary) return
-    setNavStatuses({
-      area: summary.area.status,
-      team: summary.team.status,
-      ...(workflow ? { workflow: workflow.status } : {}),
-      ...(readiness ? { readiness: readiness.status } : {}),
-    })
-  }, [summary, workflow, readiness])
 
   if (found.error) {
     return <EmptyState title="Could not load the project" description={errorMessage(found.error)} />

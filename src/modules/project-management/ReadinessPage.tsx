@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { CircleCheck, Download, Lock, Plus } from 'lucide-react'
+import { CircleCheck, Download, Plus } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import {
@@ -283,19 +283,11 @@ export default function ReadinessPage({ projectId, onChanged }: ReadinessPagePro
       {data && a && state && (
         <Card className="flex flex-col gap-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <span
-                aria-hidden="true"
-                className="flex h-9 w-9 items-center justify-center rounded-control bg-warning-soft text-warning"
-              >
-                <Lock size={18} />
-              </span>
-              <div>
-                <h3 className="text-subheading">Activation control</h3>
-                <p className="text-caption text-foreground-muted">
-                  Complete all mandatory gates before release
-                </p>
-              </div>
+            <div>
+              <h3 className="text-subheading">Activation control</h3>
+              <p className="text-caption text-foreground-muted">
+                Complete all mandatory gates before release
+              </p>
             </div>
             <Button size="sm" disabled={busy} onClick={() => void evaluate()}>
               <CircleCheck size={14} className="mr-1" /> Evaluate readiness
