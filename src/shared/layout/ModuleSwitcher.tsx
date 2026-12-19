@@ -1,13 +1,16 @@
 import { useLocation } from 'react-router-dom'
 
 type WorkspaceModule = {
-  id: 'overview' | 'crm' | 'hrms' | 'alerts' | 'account' | 'setup'
+  id: 'overview' | 'crm' | 'hrms' | 'projects' | 'alerts' | 'account' | 'setup'
   label: string
 }
 
 function resolveActiveModule(pathname: string): WorkspaceModule {
   if (pathname.startsWith('/crm')) return { id: 'crm', label: 'CRM' }
   if (pathname.startsWith('/hrms')) return { id: 'hrms', label: 'HRMS' }
+  if (pathname.startsWith('/project-management')) {
+    return { id: 'projects', label: 'Project management' }
+  }
   if (pathname.startsWith('/notifications')) return { id: 'alerts', label: 'Notifications' }
   if (pathname.startsWith('/profile')) return { id: 'account', label: 'Profile' }
   if (pathname.startsWith('/setup')) return { id: 'setup', label: 'Setup' }

@@ -6,7 +6,12 @@ import { hasAdminPermission } from '@shared/auth/useCan'
 import { getUnreadCount } from '@shared/notifications/notificationsApi'
 import { useProject } from '@shared/project/project'
 import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
-import { type OverviewAuditEntry, type OverviewRole, type OverviewUser } from './data'
+import {
+  hasProjectManagementPermissions,
+  type OverviewAuditEntry,
+  type OverviewRole,
+  type OverviewUser,
+} from './data'
 
 type ApiPage<T> = { items: T[]; total: number }
 
@@ -88,6 +93,8 @@ export function useOverviewLive() {
     return isModuleEnabled(session, 'hrms')
   }, [session])
 
+  const projectManagementEnabled = useMemo(() => hasProjectManagementPermissions(perms), [perms])
+
   return {
     session,
     perms,
@@ -97,6 +104,7 @@ export function useOverviewLive() {
     canViewAudit,
     crmEnabled,
     hrmsEnabled,
+    projectManagementEnabled,
     live,
   }
 }

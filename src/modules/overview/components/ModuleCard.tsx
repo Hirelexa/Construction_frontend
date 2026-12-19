@@ -20,6 +20,8 @@ type ModuleCardProps = {
   onDeveloping?: () => void
   onConfigure?: () => void
   onRoles?: () => void
+  /** False for a module with no settings or roles page of its own: the two buttons are left out. */
+  actions?: boolean
 }
 
 /**
@@ -35,6 +37,7 @@ export default function ModuleCard({
   onDeveloping,
   onConfigure,
   onRoles,
+  actions = true,
 }: ModuleCardProps) {
   const navigate = useNavigate()
   const label = moduleLabel(name)
@@ -106,22 +109,24 @@ export default function ModuleCard({
           </Text>
         </div>
       </div>
-      <div className="mt-auto flex flex-wrap items-center gap-2">
-        <Button
-          onClick={stopAnd(developing ? onDeveloping : onConfigure)}
-          disabled={developing ? false : !onConfigure}
-        >
-          <SlidersHorizontal size={14} className="mr-1.5" aria-hidden="true" />
-          Configure
-        </Button>
-        <Button
-          onClick={stopAnd(developing ? onDeveloping : onRoles)}
-          disabled={developing ? false : !onRoles}
-        >
-          <KeyRound size={14} className="mr-1.5" aria-hidden="true" />
-          Roles
-        </Button>
-      </div>
+      {actions && (
+        <div className="mt-auto flex flex-wrap items-center gap-2">
+          <Button
+            onClick={stopAnd(developing ? onDeveloping : onConfigure)}
+            disabled={developing ? false : !onConfigure}
+          >
+            <SlidersHorizontal size={14} className="mr-1.5" aria-hidden="true" />
+            Configure
+          </Button>
+          <Button
+            onClick={stopAnd(developing ? onDeveloping : onRoles)}
+            disabled={developing ? false : !onRoles}
+          >
+            <KeyRound size={14} className="mr-1.5" aria-hidden="true" />
+            Roles
+          </Button>
+        </div>
+      )}
     </Card>
   )
 }
