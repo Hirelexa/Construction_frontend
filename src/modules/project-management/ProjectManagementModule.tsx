@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
@@ -6,10 +6,17 @@ import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { EmptyState } from '@shared/components'
 import { projectManagementItems } from '@shared/layout/navigation'
+import { setNavStatuses } from '@shared/layout/navStatus'
 import { useProject } from '@shared/project/project'
 import { loadSummary, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import AreaBuildingPage from './AreaBuildingPage'
 import SetupOverview from './SetupOverview'
+import TeamPage from './TeamPage'
+import ReadinessPage from './ReadinessPage'
+import RequestsPanel from './RequestsPanel'
+import { loadReadinessSummary, type ReadinessSummary } from './readinessApi'
+import WorkflowPage from './WorkflowPage'
+import { loadWorkflowSummary, type WorkflowSummary } from './workflowApi'
 
 /**
  * Project management, mounted at /project-management/*: the set-up of the project chosen in the
@@ -23,10 +30,39 @@ export default function ProjectManagementModule() {
   const canStructure = useCan('inventory:manage')
 
   if (!canManage && !canStructure) {
+    // Someone who only decides approvals still gets their own list, where the notices point.
     return (
-      <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger">
-        Only the people who manage projects or inventory can open Project management.
-      </p>
+      <Routes>
+        <Route
+          path="workflow"
+          element={
+            <ForProject key={project.id} name={project.name}>
+              {(projectId, _summary, changed) => (
+                <div className="flex flex-col gap-4">
+                  <h2 className="text-heading">My approvals</h2>
+                  <RequestsPanel
+                    projectId={projectId}
+                    workflows={[]}
+                    canManage={false}
+                    onChanged={changed}
+                  />
+                </div>
+              )}
+            </ForProject>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <p
+              role="alert"
+              className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger"
+            >
+              Only the people who manage projects or inventory can open Project management.
+            </p>
+          }
+        />
+      </Routes>
     )
   }
   // The set-up overview reads the whole project's figures, which only project managers may.
@@ -39,8 +75,14 @@ export default function ProjectManagementModule() {
           path="setup"
           element={
             <ForProject key={project.id} name={project.name}>
-              {(projectId, summary) => (
-                <SetupOverview projectId={projectId} projectName={project.name} summary={summary} />
+              {(projectId, summary, _changed, governance) => (
+                <SetupOverview
+                  projectId={projectId}
+                  projectName={project.name}
+                  summary={summary}
+                  workflow={governance.workflow}
+                  readiness={governance.readiness}
+                />
               )}
             </ForProject>
           }
@@ -61,8 +103,61 @@ export default function ProjectManagementModule() {
           </ForProject>
         }
       />
+      {canManage && (
+        <Route
+          path="team"
+          element={
+            <ForProject key={project.id} name={project.name}>
+              {(projectId, summary, changed) => (
+                <TeamPage
+                  key={projectId}
+                  projectId={projectId}
+                  summary={summary}
+                  onChanged={changed}
+                />
+              )}
+            </ForProject>
+          }
+        />
+      )}
+      {canManage && (
+        <Route
+          path="workflow"
+          element={
+            <ForProject key={project.id} name={project.name}>
+              {(projectId, _summary, changed) => (
+                <WorkflowPage key={projectId} projectId={projectId} onChanged={changed} />
+              )}
+            </ForProject>
+          }
+        />
+      )}
+      {canManage && (
+        <Route
+          path="readiness"
+          element={
+            <ForProject key={project.id} name={project.name}>
+              {(projectId, _summary, changed) => (
+                <ReadinessPage key={projectId} projectId={projectId} onChanged={changed} />
+              )}
+            </ForProject>
+          }
+        />
+      )}
+      {canManage && (
+        <Route
+          path="readiness"
+          element={
+            <ForProject key={project.id} name={project.name}>
+              {(projectId, _summary, changed) => (
+                <ReadinessPage key={projectId} projectId={projectId} onChanged={changed} />
+              )}
+            </ForProject>
+          }
+        />
+      )}
       {projectManagementItems
-        .filter((item) => item.id !== 'area' && item.id !== 'setup')
+        .filter((item) => !['area', 'setup', 'team', 'workflow', 'readiness'].includes(item.id))
         .map((item) => (
           <Route
             key={item.id}
@@ -84,6 +179,9 @@ export default function ProjectManagementModule() {
  * Finds the backend project of the one chosen in the top bar, reads its set-up figures, then shows
  * the page for it. `changed` asks for the figures again after something was saved.
  */
+/** The figures of the two Governance pages that are not part of the foundation summary. */
+export type Governance = { workflow?: WorkflowSummary; readiness?: ReadinessSummary }
+
 function ForProject({
   name,
   children,
@@ -93,6 +191,7 @@ function ForProject({
     projectId: string,
     summary: FoundationSummary | undefined,
     changed: () => void,
+    governance: Governance,
   ) => ReactNode
 }) {
   const canManage = useCan('roles:manage')
@@ -104,6 +203,27 @@ function ForProject({
     () => loadSummary(projectId ?? ''),
     { enabled: canManage && Boolean(projectId) },
   ).data
+
+  // The sidebar's dot beside each page follows what the server counted.
+  const workflow = useAsync(
+    `project-management-workflow:${projectId ?? ''}:${version}`,
+    () => loadWorkflowSummary(projectId ?? ''),
+    { enabled: canManage && Boolean(projectId) },
+  ).data
+  const readiness = useAsync(
+    `project-management-readiness:${projectId ?? ''}:${version}`,
+    () => loadReadinessSummary(projectId ?? ''),
+    { enabled: canManage && Boolean(projectId) },
+  ).data
+  useEffect(() => {
+    if (!summary) return
+    setNavStatuses({
+      area: summary.area.status,
+      team: summary.team.status,
+      ...(workflow ? { workflow: workflow.status } : {}),
+      ...(readiness ? { readiness: readiness.status } : {}),
+    })
+  }, [summary, workflow, readiness])
 
   if (found.error) {
     return <EmptyState title="Could not load the project" description={errorMessage(found.error)} />
@@ -120,5 +240,7 @@ function ForProject({
       />
     )
   }
-  return <>{children(projectId, summary, () => setVersion((v) => v + 1))}</>
+  return (
+    <>{children(projectId, summary, () => setVersion((v) => v + 1), { workflow, readiness })}</>
+  )
 }

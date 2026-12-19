@@ -4,17 +4,31 @@ import { Badge, Button, Card, ProgressBar } from '@shared/components'
 import { STATUS_WORDS, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import { cn } from '@shared/utils/cn'
 import { setupProgress, setupSteps, type SetupStep, type StepGroup } from './setupSteps'
+import type { ReadinessSummary } from './readinessApi'
+import type { WorkflowSummary } from './workflowApi'
 
-const GROUPS: readonly StepGroup[] = ['Foundation', 'Design & engineering']
+const GROUPS: readonly StepGroup[] = [
+  'Foundation',
+  'Design & engineering',
+  'Governance & activation',
+]
 
 type SetupOverviewProps = {
   projectId: string
   projectName: string
   summary: FoundationSummary | undefined
+  workflow?: WorkflowSummary
+  readiness?: ReadinessSummary
 }
 
 /** Where a project's set-up stands, step by step, and what to open next. */
-export default function SetupOverview({ projectId, projectName, summary }: SetupOverviewProps) {
+export default function SetupOverview({
+  projectId,
+  projectName,
+  summary,
+  workflow,
+  readiness,
+}: SetupOverviewProps) {
   if (!summary) {
     return (
       <p role="status" className="text-body text-foreground-muted">
@@ -22,7 +36,7 @@ export default function SetupOverview({ projectId, projectName, summary }: Setup
       </p>
     )
   }
-  const steps = setupSteps(summary, projectId)
+  const steps = setupSteps(summary, projectId, workflow, readiness)
   const { built, complete, percent, next, coming } = setupProgress(steps)
   let number = 0
 

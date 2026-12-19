@@ -55,6 +55,18 @@ const SUMMARY: FoundationSummary = {
     building_approvals: 2,
     building_approvals_approved: 1,
   },
+  team: {
+    status: 'not_started',
+    roles: 0,
+    required_roles: 0,
+    filled_roles: 0,
+    vacant_roles: [],
+    members: 0,
+    active_members: 0,
+    responsibilities: 0,
+    pending_responsibilities: 0,
+    over_allocated: 0,
+  },
 }
 
 const tower = (over: Partial<Tower> = {}): Tower => ({
@@ -475,8 +487,9 @@ describe('Project management: the set-up overview', () => {
     const design = screen.getByRole('region', { name: 'Design & engineering' })
     expect(within(design).getByText('Area & Building Configuration')).toBeInTheDocument()
     expect(within(design).getAllByText('Coming next').length).toBeGreaterThanOrEqual(3)
-    // Only the five steps that are built count.
-    expect(screen.getByText('2 of 5 steps complete')).toBeInTheDocument()
+    // The four foundation steps, Area, and the three governance steps are counted;
+    // the three design placeholders are not.
+    expect(screen.getByText('2 of 8 steps complete')).toBeInTheDocument()
     expect(screen.getByText('3 more steps are coming next.')).toBeInTheDocument()
   })
 

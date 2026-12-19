@@ -17,6 +17,7 @@ import {
   PhoneCall,
   Ruler,
   Receipt,
+  Settings2,
   ShieldCheck,
   Timer,
   TrendingUp,
@@ -43,6 +44,8 @@ export type RailItem = {
   permission?: string
   /** Shown to roles holding at least one of these. Use when several permissions open the page. */
   anyPermission?: readonly string[]
+  /** A heading shown above this item and the ones after it, until another item names a group. */
+  group?: string
 }
 
 /** Main navigation order follows the 12-section end-to-end CRM workspace. */
@@ -195,6 +198,31 @@ export const projectManagementItems: readonly RailItem[] = [
     match: '/project-management/unit-schedules',
     icon: LayoutGrid,
     anyPermission: ['roles:manage', 'inventory:manage'],
+  },
+  {
+    id: 'team',
+    label: 'Project Team',
+    to: '/project-management/team',
+    match: '/project-management/team',
+    icon: Users,
+    permission: 'roles:manage',
+    group: 'Governance & Activation',
+  },
+  {
+    id: 'workflow',
+    label: 'Workflow & Approvals',
+    to: '/project-management/workflow',
+    match: '/project-management/workflow',
+    icon: Settings2,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'readiness',
+    label: 'Readiness & Activation',
+    to: '/project-management/readiness',
+    match: '/project-management/readiness',
+    icon: CheckCircle2,
+    permission: 'roles:manage',
   },
 ]
 
