@@ -16,6 +16,9 @@ export type Gate = {
   title: string
   kind: GateKind
   responsible: string
+  verifier: string | null
+  /** Added by a person, so it can also be removed. */
+  custom: boolean
   mandatory: boolean
   status: GateStatus
   cleared: boolean
@@ -57,17 +60,39 @@ export type ReadinessSummary = {
   activated: boolean
 }
 
+export type EventKind =
+  'created' | 'attested' | 'withdrawn' | 'requested' | 'activated' | 'assessed' | 'review'
+
+export type EventStatus = 'complete' | 'ready' | 'pending' | 'blocked'
+
 export type ActivationEvent = {
   id: string
-  kind: 'attested' | 'withdrawn' | 'requested' | 'activated'
+  /** `ACTV-001`, counted from the oldest entry. */
+  code: string
+  kind: EventKind
   summary: string
+  decision: string | null
+  status: EventStatus | null
+  notes: string | null
+  evidence: string | null
   actor_name: string
   created_at: string
 }
 
+export type ReviewInput = {
+  summary: string
+  decision: string | null
+  status: EventStatus
+  notes: string | null
+  evidence: string | null
+}
+
 export type GateInput = {
+  /** Only a gate someone added has a title of its own. */
+  title?: string | null
   mandatory: boolean
   responsible: string | null
+  verifier: string | null
   due_date: string | null
   evidence: string | null
   notes: string | null
@@ -91,3 +116,19 @@ export const requestActivation = (projectId: string): Promise<Readiness> =>
 
 export const activateProject = (projectId: string): Promise<Readiness> =>
   authedFetch<Readiness>(`/projects/${projectId}/activate`, { method: 'POST' })
+
+export const createGate = (projectId: string, body: GateInput & { title: string }): Promise<Gate> =>
+  authedFetch<Gate>(`/projects/${projectId}/readiness-gates`, { method: 'POST', body })
+
+export const deleteGate = (projectId: string, key: string): Promise<void> =>
+  authedFetch<void>(`/projects/${projectId}/readiness-gates/${key}`, { method: 'DELETE' })
+
+/** Evaluate the readiness now; the result is also written into the activation history. */
+export const assessReadiness = (projectId: string): Promise<Readiness> =>
+  authedFetch<Readiness>(`/projects/${projectId}/readiness-assessment`, { method: 'POST' })
+
+export const addReview = (projectId: string, body: ReviewInput): Promise<ActivationEvent> =>
+  authedFetch<ActivationEvent>(`/projects/${projectId}/readiness-reviews`, {
+    method: 'POST',
+    body,
+  })

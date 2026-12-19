@@ -57,22 +57,25 @@ export default function TeamPage({ projectId, summary, onChanged }: TeamPageProp
                 : 'Project stakeholders',
           },
           {
-            label: 'Roles filled',
-            value: `${data.filled_roles} / ${data.required_roles}`,
-            note: 'Required roles with a person',
+            label: 'Responsibilities',
+            value: String(data.responsibilities),
+            note: 'Functional areas',
           },
           {
             label: 'Vacant roles',
             value: String(data.vacant_roles.length),
-            note: data.vacant_roles.length > 0 ? data.vacant_roles.join(', ') : 'None',
+            note:
+              data.vacant_roles.length > 0
+                ? `Awaiting allocation: ${data.vacant_roles.join(', ')}`
+                : 'Awaiting allocation',
           },
           {
-            label: 'Responsibilities',
-            value: String(data.responsibilities),
-            note:
-              data.pending_responsibilities > 0
-                ? `${data.pending_responsibilities} without people`
-                : 'All covered',
+            label: 'Review',
+            value:
+              data.responsibilities === 0 || data.pending_responsibilities > 0
+                ? 'Pending'
+                : 'Complete',
+            note: 'Responsibility baseline',
           },
         ]
       }

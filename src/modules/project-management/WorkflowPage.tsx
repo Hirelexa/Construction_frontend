@@ -4,7 +4,7 @@ import { Tabs } from '@shared/components'
 import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
 import { loadAllRows, loadEmployeeOptions } from '@modules/admin/foundation/foundationApi'
 import RegisterTable from '@modules/admin/foundation/RegisterTable'
-import { LEVELS, WORKFLOWS, type Register } from '@modules/admin/foundation/registers'
+import { LEVELS, slaText, WORKFLOWS, type Register } from '@modules/admin/foundation/registers'
 import RequestsPanel from './RequestsPanel'
 import { loadWorkflowSummary } from './workflowApi'
 
@@ -51,22 +51,14 @@ export default function WorkflowPage({ projectId, onChanged }: WorkflowPageProps
           {
             label: 'Approval workflows',
             value: String(data.workflows),
-            note: `${data.required_workflows} kinds of request`,
+            note: 'Configurable processes',
           },
+          { label: 'Configured', value: String(data.active_workflows), note: 'Active routes' },
+          { label: 'Draft', value: String(data.draft_workflows), note: 'Requires approval' },
           {
-            label: 'Active',
-            value: String(data.active_workflows),
-            note: data.missing.length > 0 ? `Missing: ${data.missing.join(', ')}` : 'All set up',
-          },
-          {
-            label: 'Pending requests',
-            value: String(data.pending_requests),
-            note: 'Waiting for a decision',
-          },
-          {
-            label: 'Overdue',
-            value: String(data.overdue_requests),
-            note: data.overdue_requests > 0 ? 'Past their time' : 'None late',
+            label: 'Escalation SLA',
+            value: data.escalation_sla_hours === null ? '—' : slaText(data.escalation_sla_hours),
+            note: 'Shortest wait before escalation',
           },
         ]
       }

@@ -10,6 +10,9 @@ export type WorkflowSummary = {
   status: PageStatus
   workflows: number
   active_workflows: number
+  draft_workflows: number
+  /** The shortest wait before escalation across the workflows, in hours; null with none. */
+  escalation_sla_hours: number | null
   /** One for each kind of request. */
   required_workflows: number
   /** The kinds of request that still have no active workflow with a level. */

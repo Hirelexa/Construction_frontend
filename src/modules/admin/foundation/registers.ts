@@ -74,6 +74,8 @@ export type Register = {
   statuses?: readonly Option[]
   /** The status column of the table is filtered by this value. */
   defaults?: Record<string, string>
+  /** Read-only lines the drawer shows above the form for a saved record (what the server derived). */
+  info?: (row: Row) => readonly (readonly [label: string, value: string])[]
 }
 
 const str = (row: Row, key: string): string => {
@@ -86,6 +88,15 @@ export const labelOf = (options: readonly Option[] | undefined, value: string): 
 
 const day = (row: Row, key: string): string => (str(row, key) ? fmtDayYear(str(row, key)) : '—')
 const orDash = (text: string): string => text || '—'
+
+/** `48` hours as `2 days`, `36` as `36 hours`: the wait a workflow allows a level. */
+export function slaText(hours: number): string {
+  if (hours >= 24 && hours % 24 === 0) {
+    const days = hours / 24
+    return `${days} ${days === 1 ? 'day' : 'days'}`
+  }
+  return `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+}
 
 /** `8500.00` as `8,500` and `7350.5` as `7,350.5`, the way areas and amounts are read in India. */
 export function number(text: string): string {
@@ -748,6 +759,11 @@ export const TEAM_MEMBERS: Register = {
   noun: 'member',
   statuses: MEMBER_STATUS,
   defaults: { status: 'active', allocation_percent: '100' },
+  info: (r) => [
+    ['Reference / detail', orDash(str(r, 'employee_code'))],
+    ['Department', orDash(str(r, 'department'))],
+    ['Across all projects', `${number(str(r, 'total_allocation_percent') || '0')}%`],
+  ],
   columns: [
     { label: 'Member / employee', text: memberName, sub: (r) => str(r, 'employee_code') },
     { label: 'Role', text: (r) => orDash(str(r, 'role_name')) },
@@ -789,11 +805,17 @@ export const TEAM_MEMBERS: Register = {
 const roleCell = (row: Row, key: string): string => orDash(str(row, key))
 
 /** Who is Responsible, Accountable, Consulted and Informed for each process, as roles. */
+const COVERAGE: readonly Option[] = [
+  ['assigned', 'Assigned'],
+  ['pending', 'Pending'],
+]
+
 export const TEAM_RESPONSIBILITIES: Register = {
   path: 'team-responsibilities',
   title: 'Responsibility matrix',
   add: 'Add responsibility',
   noun: 'responsibility',
+  statuses: COVERAGE,
   columns: [
     {
       label: 'Process / responsibility',
@@ -847,6 +869,11 @@ export const WORKFLOWS: Register = {
   noun: 'workflow',
   statuses: WORKFLOW_STATUS,
   defaults: { status: 'draft', sla_hours: '48', return_for_correction: 'true' },
+  info: (r) => [
+    ['Approval route', orDash(str(r, 'route'))],
+    ['Approval levels', str(r, 'levels') || '0'],
+    ['Escalation role', orDash(str(r, 'escalation_role_name'))],
+  ],
   columns: [
     { label: 'Workflow / code', text: (r) => str(r, 'name'), sub: (r) => str(r, 'code') },
     {
@@ -859,7 +886,7 @@ export const WORKFLOWS: Register = {
       text: (r) => orDash(str(r, 'route')),
       sub: (r) => (Number(str(r, 'levels')) === 0 ? 'No levels yet' : ''),
     },
-    { label: 'SLA', text: (r) => `${str(r, 'sla_hours')} hours` },
+    { label: 'SLA', text: (r) => slaText(Number(str(r, 'sla_hours'))) },
     {
       label: 'Status',
       text: (r) => labelOf(WORKFLOW_STATUS, str(r, 'status')),

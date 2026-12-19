@@ -207,6 +207,16 @@ export default function RecordDrawer({
       }
     >
       <form id="record-form" noValidate onSubmit={save} className="flex flex-col gap-3">
+        {row && spec.info && (
+          <dl className="grid gap-x-4 gap-y-1 rounded-control bg-neutral-soft px-3 py-2 sm:grid-cols-2">
+            {spec.info(row).map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-caption text-foreground-muted">{label}</dt>
+                <dd className="text-body font-semibold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           {spec.fields.map((field) => (
             <div
