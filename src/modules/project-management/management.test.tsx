@@ -99,11 +99,12 @@ vi.mock('./TowerScene3D', () => ({
     model: { buildings: { id: string; name: string }[]; measured: boolean }
     title: string
     by: string
-    flats?: ReadonlyMap<string, readonly unknown[]>
     spin: boolean
     numbers: boolean
     command: { name: string; n: number } | null
-    onHover: (id: string | null, floor?: number) => void
+    onHover: (at: { id: string; floor?: number; flat?: string } | null) => void
+    flatText: string
+    flats?: ReadonlyMap<string, readonly { id: string; number: string }[]>
     onSelect: (id: string) => void
   }) => (
     <div
@@ -111,6 +112,7 @@ vi.mock('./TowerScene3D', () => ({
       aria-label={props.title}
       data-by={props.by}
       data-spin={String(props.spin)}
+      data-text={props.flatText}
       data-numbers={String(props.numbers)}
       data-command={props.command ? `${props.command.name}:${props.command.n}` : ''}
       data-measured={String(props.model.measured)}
@@ -123,12 +125,25 @@ vi.mock('./TowerScene3D', () => ({
           key={b.id}
           type="button"
           onClick={() => props.onSelect(b.id)}
-          onMouseEnter={() => props.onHover(b.id, 3)}
+          onMouseEnter={() => props.onHover({ id: b.id, floor: 3 })}
           onMouseLeave={() => props.onHover(null)}
         >
           {`Building ${b.name}`}
         </button>
       ))}
+      {[...(props.flats ?? [])].flatMap(([key, row]) =>
+        row.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            onMouseEnter={() =>
+              props.onHover({ id: key.split(':')[0], floor: Number(key.split(':')[1]), flat: f.id })
+            }
+          >
+            {`Flat ${f.number}`}
+          </button>
+        )),
+      )}
     </div>
   ),
 }))
@@ -142,6 +157,7 @@ function server(
   summary: FoundationSummary = SUMMARY,
   floorRows: Record<string, unknown>[] = [],
   gridUnits: Record<string, unknown>[] = [],
+  more: { structure?: Record<string, unknown>; slots?: Record<string, unknown>[] } = {},
 ) {
   const calls: Call[] = []
   const lines: Record<string, unknown>[] = []
@@ -168,9 +184,9 @@ function server(
         ])
       if (path === '/projects/p1/foundation-summary') return send(200, summary)
       if (path === '/projects/p1/structure')
-        return send(200, { towers, unit_types: [], parking_areas: [] })
+        return send(200, { towers, unit_types: [], parking_areas: [], ...more.structure })
       if (path === '/projects/p1/units') return page(gridUnits)
-      if (path === '/projects/p1/parking-slots') return page([])
+      if (path === '/projects/p1/parking-slots') return page(more.slots ?? [])
       if (path === '/projects/p1/units/stats') {
         // The flats: 60 in Tower A and 30 in the clubhouse's neighbour, by tower and by type.
         return url.searchParams.get('group_by') === 'tower'
@@ -686,10 +702,14 @@ describe('Project management: the 3D view', () => {
     )
   })
 
-  it('sends the camera, pauses the turning and shows the floor numbers on request', async () => {
+  it('stays still, and moves only when asked: camera buttons, turning, floor numbers and flat text', async () => {
     server([tower()])
     renderAt('/project-management/area')
     const view = await screen.findByRole('img', { name: /3D view of 1 building/ })
+    // It does not turn by itself, and shows the floor numbers and the status letters.
+    expect(view).toHaveAttribute('data-spin', 'false')
+    expect(view).toHaveAttribute('data-numbers', 'true')
+    expect(view).toHaveAttribute('data-text', 'status')
     expect(view).toHaveAttribute('data-command', '')
     fireEvent.click(screen.getByRole('button', { name: 'Top' }))
     expect(view).toHaveAttribute('data-command', 'top:1')
@@ -697,12 +717,29 @@ describe('Project management: the 3D view', () => {
     expect(view).toHaveAttribute('data-command', 'front:2')
     fireEvent.click(screen.getByRole('button', { name: /Reset view/ }))
     expect(view).toHaveAttribute('data-command', 'reset:3')
-    fireEvent.click(screen.getByRole('button', { name: 'Pause turning' }))
-    expect(view).toHaveAttribute('data-spin', 'false')
     fireEvent.click(screen.getByRole('button', { name: 'Turn slowly' }))
     expect(view).toHaveAttribute('data-spin', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'Floor numbers' }))
-    expect(view).toHaveAttribute('data-numbers', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Pause turning' }))
+    expect(view).toHaveAttribute('data-spin', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide floor numbers' }))
+    expect(view).toHaveAttribute('data-numbers', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Flat number' }))
+    expect(view).toHaveAttribute('data-text', 'number')
+    fireEvent.click(screen.getByRole('button', { name: 'No text' }))
+    expect(view).toHaveAttribute('data-text', 'off')
+  })
+
+  it('tells the number, type, size, price and status of the flat pointed at', async () => {
+    server([tower()], undefined, SUMMARY, [], [{ ...flat(1, 3, 'booked'), number: 'A-301' }])
+    renderAt('/project-management/area')
+    const button = await screen.findByRole('button', { name: 'Flat A-301' })
+    fireEvent.mouseEnter(button)
+    const note = await screen.findByRole('status')
+    expect(note).toHaveTextContent('Flat A-301')
+    expect(note).toHaveTextContent('Booked')
+    expect(note).toHaveTextContent('facing')
+    expect(note).toHaveTextContent('sq ft')
+    expect(note).toHaveTextContent('₹')
   })
 
   it('sums the project up under the picture and names the flats of a building when pointed at', async () => {
@@ -835,6 +872,79 @@ describe('Project management: the other tabs', () => {
     renderAt('/project-management/area')
     fireEvent.click(await screen.findByRole('tab', { name: 'Structure & flats' }))
     expect(await screen.findByRole('button', { name: '+ Basement B11' })).toBeDisabled()
+  })
+
+  it('shows the basements of each tower with the bays on every level', async () => {
+    const bay = (n: number, status: string) => ({
+      id: `b${n}`,
+      area_id: 'a1',
+      area_name: 'Tower A parking',
+      bay_number: n,
+      vehicle_type: 'car',
+      level_code: 'B1',
+      status,
+      unit_id: null,
+      unit_number: null,
+      sale_price: null,
+      version: 1,
+    })
+    server(
+      [
+        tower({ parking_levels: 2 }),
+        tower({ id: 't2', name: 'Club', kind: 'clubhouse', parking_levels: 0 }),
+      ],
+      undefined,
+      SUMMARY,
+      [],
+      [],
+      {
+        structure: {
+          parking_areas: [{ id: 'a1', name: 'Tower A parking', tower_id: 't1', sort_order: 0 }],
+          parking_summary: [
+            {
+              area_id: 'a1',
+              tower_id: 't1',
+              level_code: 'B1',
+              total: 3,
+              free: 2,
+              allotted: 1,
+              separate_sale: 0,
+            },
+          ],
+        },
+        slots: [bay(1, 'free'), bay(2, 'free'), bay(3, 'allotted')],
+      },
+    )
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Parking' }))
+    const glance = await screen.findByLabelText('Parking at a glance')
+    expect(glance).toHaveTextContent('Basement levels2')
+    expect(glance).toHaveTextContent('Bays3')
+    expect(glance).toHaveTextContent('Free2')
+    expect(glance).toHaveTextContent('Allotted1')
+    // B1 has bays, B2 has none yet; the clubhouse is not listed.
+    expect(await screen.findByText('B1 · 3 bays')).toBeInTheDocument()
+    expect(screen.getByText('B2 · no bays yet')).toBeInTheDocument()
+    expect(screen.getByText('1 basement level has no bays yet.')).toBeInTheDocument()
+    expect(screen.queryByText('Club')).toBeNull()
+  })
+
+  it('adds a basement to a tower from the Parking tab', async () => {
+    const calls = server([tower({ parking_levels: 2 })])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Parking' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Basement/ }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add B3' }))
+    await waitFor(() => expect(where(calls, 'PATCH', '/projects/p1/towers/t1')).toHaveLength(1))
+    expect(where(calls, 'PATCH', '/projects/p1/towers/t1')[0].body).toEqual({ parking_levels: 3 })
+  })
+
+  it('says so when there is no tower to put parking under', async () => {
+    server([])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Parking' }))
+    expect(await screen.findByText('No towers yet')).toBeInTheDocument()
   })
 
   it('offers the parking setup that used to be in the CRM', async () => {

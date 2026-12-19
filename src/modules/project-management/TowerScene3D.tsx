@@ -1,21 +1,27 @@
 /**
- * The buildings of a project as a 3D model (three.js): each floor a slab coloured by the chosen
- * view (its use, the design status or how much of it is sold), basements below a see-through
- * ground, an outline per building that is amber while the design is a draft and green once it is
- * approved, a height line, and a label over each building. The towers rise floor by floor on
- * opening and the model then turns slowly until someone takes hold of it; it can be turned and
- * zoomed with the mouse, sent to the top or the front, and a building can be hovered and clicked.
- * With `motion` off (people who ask for reduced motion) it is drawn still. Loaded on demand:
- * three.js is only downloaded when this page opens.
+ * The buildings of a project as a 3D model (three.js), drawn like the Structure & flats elevation:
+ * each floor is a row of blocks, one per flat, with the flat's status letter (or its number) on it,
+ * floor numbers down the side, basements below a see-through ground, the names of a clubhouse's
+ * floors, and a label over each building. Floors are coloured by the chosen view (their use, the
+ * design status or the state of each flat's sale); the outline of a building is amber while its
+ * design is a draft and green once approved. The model stays still: it is turned and zoomed with the
+ * mouse, sent to the top or the front with the camera buttons, and only turns by itself when asked.
+ * A building, a floor and a flat can be hovered, and a building clicked. Loaded on demand: three.js
+ * is only downloaded when this page opens.
  */
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { UNIT_STATUS_LETTER } from '@shared/data/selectors'
+import type { UnitStatus } from '@shared/data/types'
+import { towerLabel } from '@shared/utils/format'
 import {
-  DESIGN_COLOR,
   blockColors,
+  DESIGN_COLOR,
   flatsIn,
+  flatsOfBuilding,
   flatsText,
+  statusSummary,
   type FloorFlats,
   type TowerModel,
   type ViewBy,
@@ -23,48 +29,58 @@ import {
 
 export type CameraCommand = { name: 'reset' | 'top' | 'front'; n: number }
 
+/** What is written on each flat: its status letter, its number, or nothing. */
+export type FlatText = 'status' | 'number' | 'off'
+
+export type Pointed = { id: string; floor?: number; flat?: string }
+
 type Props = {
   model: TowerModel
   title: string
-  /** False draws the model still: no rising and no turning. */
+  /** False when the person asked for reduced motion: the model then never turns by itself. */
   motion: boolean
   /** What the floors are coloured by. */
   by: ViewBy
   /** The flats on each floor: each is drawn as its own block, and coloured in the Sales view. */
   flats?: FloorFlats
+  /** What a clubhouse's floors are called, by `buildingId:floor`. */
+  facilities?: ReadonlyMap<string, string>
+  /** The bays on each basement level, by `buildingId:B1`. */
+  bays?: ReadonlyMap<string, number>
+  /** What is written on the flats. */
+  flatText: FlatText
   /** Whether the model turns slowly by itself. */
   spin: boolean
   /** Floor numbers on every building; otherwise only on the one under the pointer. */
   numbers: boolean
   /** Send the camera somewhere; a new `n` sends it again. */
   command: CameraCommand | null
-  /** The building under the pointer, and the floor of it, or null once the pointer leaves. */
-  onHover: (id: string | null, floor?: number) => void
+  /** What is under the pointer, or null once it leaves the buildings. */
+  onHover: (at: Pointed | null) => void
   onSelect: (id: string) => void
-  /** The person took hold of the model, which ends the turning by itself. */
+  /** The person asked for the turning to stop (by sending the camera somewhere or taking hold). */
   onSpinStopped: () => void
   /** The browser could not draw 3D, so the page can say so. */
   onUnavailable: () => void
 }
-
-/** Seconds one building takes to rise, and the pause between one building and the next. */
-const RISE = 1.6
-const STAGGER = 0.18
 
 /** What the scene lets the page change without being built again. */
 type Live = {
   repaint: (by: ViewBy, flats: FloorFlats | undefined) => void
   setSpin: (on: boolean) => void
   setNumbers: (on: boolean) => void
+  setFlatText: (mode: FlatText) => void
   goTo: (name: CameraCommand['name']) => void
 }
+
+const NOT_NAMED = 'Not named yet'
 
 export default function TowerScene3D(props: Props) {
   const { model, title, motion } = props
   const host = useRef<HTMLDivElement>(null)
   const live = useRef<Live | null>(null)
   // The callbacks change on every render of the page; the scene must not be rebuilt for that. The
-  // first view, spin and floor numbers are the ones it opens with.
+  // first view, text and floor numbers are the ones it opens with.
   const latest = useRef(props)
   useEffect(() => {
     latest.current = props
@@ -97,6 +113,7 @@ export default function TowerScene3D(props: Props) {
 
     const geometries: THREE.BufferGeometry[] = []
     const materials: THREE.Material[] = []
+    const textures: THREE.Texture[] = []
     const track = <T extends THREE.BufferGeometry | THREE.Material>(item: T): T => {
       if (item instanceof THREE.BufferGeometry) geometries.push(item)
       else materials.push(item as THREE.Material)
@@ -123,6 +140,41 @@ export default function TowerScene3D(props: Props) {
     track(grid.material as THREE.Material)
     world.add(grid)
 
+    // Writing on the front of a block: drawn once per text and shape, then shared.
+    const written = new Map<string, THREE.CanvasTexture>()
+    const textureFor = (text: string, aspect: number): THREE.CanvasTexture => {
+      const key = `${text}|${aspect.toFixed(1)}`
+      const known = written.get(key)
+      if (known) return known
+      const h = 64
+      const w = Math.max(64, Math.round(h * aspect))
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      const g = canvas.getContext('2d')
+      if (g) {
+        let size = Math.round(h * 0.62)
+        g.font = `700 ${size}px Roboto, system-ui, sans-serif`
+        while (g.measureText(text).width > w - 8 && size > 10) {
+          size -= 2
+          g.font = `700 ${size}px Roboto, system-ui, sans-serif`
+        }
+        g.textAlign = 'center'
+        g.textBaseline = 'middle'
+        g.lineJoin = 'round'
+        g.lineWidth = 6
+        g.strokeStyle = 'rgba(255,255,255,0.92)'
+        g.strokeText(text, w / 2, h / 2 + 2)
+        g.fillStyle = '#1f2a55'
+        g.fillText(text, w / 2, h / 2 + 2)
+      }
+      const texture = new THREE.CanvasTexture(canvas)
+      texture.colorSpace = THREE.SRGBColorSpace
+      textures.push(texture)
+      written.set(key, texture)
+      return texture
+    }
+
     type Slab = {
       mesh: THREE.Mesh
       building: TowerModel['buildings'][number]
@@ -130,10 +182,17 @@ export default function TowerScene3D(props: Props) {
       /** Which flat of the floor this block is; 0 when the floor is drawn whole. */
       index: number
     }
+    type Writing = {
+      mesh: THREE.Mesh
+      aspect: number
+      /** What the block says in each mode; `facility` writing shows whenever writing is on. */
+      status?: string
+      number?: string
+      facility?: string
+    }
     const pickable: THREE.Mesh[] = []
     const slabs: Slab[] = []
-    const risers: { group: THREE.Group; delay: number }[] = []
-    const riseOf = new Map<string, THREE.Group>()
+    const writings: Writing[] = []
     // One material per colour per building, so a hovered building can glow on its own.
     const byBuilding = new Map<string, Map<string, THREE.MeshStandardMaterial>>()
     const materialFor = (buildingId: string, color: string, basement: boolean) => {
@@ -157,49 +216,43 @@ export default function TowerScene3D(props: Props) {
       el: HTMLElement
       id: string
       at: THREE.Vector3
-      rises: boolean
       tick: boolean
-      /** A floor number that is only shown for the building under the pointer. */
-      minor: boolean
+      /** A floor number's short text, and the longer one shown for the building under the pointer. */
+      short: string
+      detail: string
+      shown: string
     }
     const tags: Tag[] = []
-    const addTag = (
-      id: string,
-      at: THREE.Vector3,
-      text: string[],
-      options: { rises: boolean; tick: boolean; minor?: boolean },
-    ): void => {
+    const addLabel = (id: string, at: THREE.Vector3, lines: string[]): void => {
       const node = document.createElement('div')
-      node.className = options.tick
-        ? 'absolute -translate-y-1/2 whitespace-nowrap text-[10px] font-semibold text-[#44507d] [text-shadow:0_0_3px_#fff,0_0_3px_#fff]'
-        : 'absolute -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[6px] bg-white/90 px-2 py-[2px] text-center shadow-sm ring-1 ring-black/10'
-      text.forEach((line, i) => {
+      node.className =
+        'absolute -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[6px] bg-white/90 px-2 py-[2px] text-center shadow-sm ring-1 ring-black/10'
+      lines.forEach((line, i) => {
         const part = document.createElement('div')
         part.textContent = line
-        part.className = options.tick
-          ? ''
-          : i === 0
+        part.className =
+          i === 0
             ? 'text-[11px] font-semibold leading-tight text-foreground-ink'
             : 'text-[10px] leading-tight text-foreground-muted'
         node.appendChild(part)
       })
       overlay.appendChild(node)
-      tags.push({
-        el: node,
-        id,
-        at,
-        rises: options.rises,
-        tick: options.tick,
-        minor: options.minor ?? false,
-      })
+      tags.push({ el: node, id, at, tick: false, short: '', detail: '', shown: '' })
+    }
+    const addTick = (id: string, at: THREE.Vector3, short: string, detail: string): void => {
+      const node = document.createElement('div')
+      node.className =
+        'absolute -translate-y-1/2 whitespace-nowrap text-[10px] font-semibold text-[#44507d] [text-shadow:0_0_3px_#fff,0_0_3px_#fff]'
+      node.textContent = short
+      overlay.appendChild(node)
+      tags.push({ el: node, id, at, tick: true, short, detail, shown: short })
     }
 
-    model.buildings.forEach((b, index) => {
+    model.buildings.forEach((b) => {
       const group = new THREE.Group()
       group.position.set(b.x, 0, b.z)
-      const up = new THREE.Group()
-      group.add(up)
       byBuilding.set(b.id, new Map())
+      const isTower = b.kind === 'tower'
       b.levels.forEach((level, i) => {
         // A floor is drawn as one block per flat, side by side, where its flats are known; with a
         // thin gap between floors (and between flats) so they can be counted.
@@ -208,24 +261,52 @@ export default function TowerScene3D(props: Props) {
           level.floor > 0 ? latest.current.flats?.get(`${b.id}:${level.floor}`) : undefined
         const n = colors.length
         const part = b.width / n
+        const blockH = Math.max(level.height - 0.25, 0.1)
+        const facility =
+          !isTower && level.floor > 0
+            ? (latest.current.facilities?.get(`${b.id}:${level.floor}`) ?? NOT_NAMED)
+            : undefined
         colors.forEach((color, k) => {
+          const blockW = n > 1 ? part - 0.3 : b.width
           const slab = new THREE.Mesh(
-            track(
-              new THREE.BoxGeometry(
-                n > 1 ? part - 0.3 : b.width,
-                Math.max(level.height - 0.25, 0.1),
-                b.depth,
-              ),
-            ),
+            track(new THREE.BoxGeometry(blockW, blockH, b.depth)),
             materialFor(b.id, color, level.kind === 'basement'),
           )
-          slab.position.set(-b.width / 2 + part * (k + 0.5), level.y + level.height / 2, 0)
+          const x = -b.width / 2 + part * (k + 0.5)
+          slab.position.set(x, level.y + level.height / 2, 0)
           slab.userData.buildingId = b.id
           slab.userData.floor = level.floor
-          slab.userData.flat = row?.[k]?.number
-          ;(level.y >= 0 ? up : group).add(slab)
+          slab.userData.flat = row?.[k]?.id
+          group.add(slab)
           pickable.push(slab)
           slabs.push({ mesh: slab, building: b, level: i, index: k })
+
+          // What the block says on its front face.
+          const flat = row?.[k]
+          if (flat || facility) {
+            const aspect = blockW / blockH
+            const face = new THREE.Mesh(
+              track(new THREE.PlaneGeometry(blockW * 0.94, blockH * 0.8)),
+              track(
+                new THREE.MeshBasicMaterial({
+                  transparent: true,
+                  depthWrite: false,
+                  polygonOffset: true,
+                  polygonOffsetFactor: -2,
+                }),
+              ),
+            )
+            face.position.set(x, level.y + level.height / 2, b.depth / 2 + 0.04)
+            face.visible = false
+            group.add(face)
+            writings.push({
+              mesh: face,
+              aspect,
+              status: flat ? (UNIT_STATUS_LETTER[flat.status as UnitStatus] ?? '?') : undefined,
+              number: flat?.number,
+              facility,
+            })
+          }
         })
       })
 
@@ -239,7 +320,7 @@ export default function TowerScene3D(props: Props) {
         ),
       )
       outline.position.y = b.height / 2
-      up.add(outline)
+      group.add(outline)
       // The height, as a line up one corner.
       const edge = b.width / 2 + 2
       const rule = new THREE.Line(
@@ -251,48 +332,53 @@ export default function TowerScene3D(props: Props) {
         ),
         track(new THREE.LineBasicMaterial({ color: '#6b7396' })),
       )
-      up.add(rule)
+      group.add(rule)
       world.add(group)
-      risers.push({ group: up, delay: index * STAGGER })
-      riseOf.set(b.id, up)
 
       const heightText = `${Math.round(b.height)} m${b.assumedHeight ? ' (about)' : ''}`
+      const own = flatsOfBuilding(b.id, latest.current.flats)
       const total = flatsIn(b.id, latest.current.flats)
-      addTag(
-        b.id,
-        new THREE.Vector3(b.x, b.height + 3, b.z),
-        [
-          b.name,
-          `${b.floors} ${b.floors === 1 ? 'floor' : 'floors'} · ${heightText}${total > 0 ? ` · ${flatsText(total)}` : ''} · ${b.approved ? 'Approved' : 'Draft'}`,
-        ],
-        { rises: true, tick: false },
-      )
-      // Floor numbers down one corner, each with the number of flats on it: the ground line, the
-      // basements, and every floor (every fifth and the top ones stay when all are shown).
+      addLabel(b.id, new THREE.Vector3(b.x, b.height + 3, b.z), [
+        isTower ? towerLabel(b.name) : b.name,
+        `${b.floors} ${b.floors === 1 ? 'floor' : 'floors'} · ${heightText}${total > 0 ? ` · ${flatsText(total)}` : ''} · ${b.approved ? 'Approved' : 'Draft'}`,
+        ...(total > 0 ? [statusSummary(own)] : []),
+      ])
+
+      // Floor numbers down one corner, as the elevation has them: the ground line, every floor, and
+      // the basements. The one under the pointer also says what is on each floor.
       const cornerX = b.x + b.width / 2 + 2.5
       const cornerZ = b.z + b.depth / 2 + 2
-      addTag(b.id, new THREE.Vector3(cornerX, 0, cornerZ), ['G'], { rises: false, tick: true })
+      addTick(b.id, new THREE.Vector3(cornerX, 0, cornerZ), 'G', 'Ground')
       for (const level of b.levels) {
         const middle = level.y + level.height / 2
+        const at = new THREE.Vector3(cornerX, middle, cornerZ)
         if (level.kind === 'basement') {
-          addTag(b.id, new THREE.Vector3(cornerX, middle, cornerZ), [`B${level.basement}`], {
-            rises: false,
-            tick: true,
-          })
-        } else {
-          const count = latest.current.flats?.get(`${b.id}:${level.floor}`)?.length ?? 0
-          const text =
-            count > 0
+          const code = `B${level.basement}`
+          const count = latest.current.bays?.get(`${b.id}:${code}`)
+          addTick(
+            b.id,
+            at,
+            code,
+            count === undefined
+              ? code
+              : `${code} · ${count > 0 ? `${count} ${count === 1 ? 'bay' : 'bays'}` : 'no bays yet'}`,
+          )
+          continue
+        }
+        const count = latest.current.flats?.get(`${b.id}:${level.floor}`)?.length ?? 0
+        const named = latest.current.facilities?.get(`${b.id}:${level.floor}`)
+        addTick(
+          b.id,
+          at,
+          String(level.floor),
+          isTower
+            ? count > 0
               ? `${level.floor} · ${flatsText(count)}`
               : total > 0
                 ? `${level.floor} · no flats`
                 : String(level.floor)
-          addTag(b.id, new THREE.Vector3(cornerX, middle, cornerZ), [text], {
-            rises: true,
-            tick: true,
-            minor: !(level.floor % 5 === 0 || level.floor === b.floors),
-          })
-        }
+            : `${level.floor} · ${named ?? NOT_NAMED}`,
+        )
       }
     })
 
@@ -303,12 +389,12 @@ export default function TowerScene3D(props: Props) {
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.target.copy(aim)
     controls.maxPolarAngle = Math.PI / 2.05
-    controls.minDistance = span * 0.4
+    controls.minDistance = span * 0.25
     controls.maxDistance = span * 4
     controls.autoRotate = motion && latest.current.spin
     controls.autoRotateSpeed = 0.9
     controls.update()
-    // Taking hold of the model ends the slow turn.
+    // Taking hold of the model ends a slow turn.
     controls.addEventListener('start', () => {
       if (!controls.autoRotate) return
       controls.autoRotate = false
@@ -322,12 +408,15 @@ export default function TowerScene3D(props: Props) {
       const width = renderer.domElement.clientWidth
       const height = renderer.domElement.clientHeight
       for (const tag of tags) {
-        const show = !tag.tick || tag.id === hovered || (numbers && !tag.minor)
-        point.copy(tag.at)
-        if (tag.rises) {
-          const scale = riseOf.get(tag.id)?.scale.y ?? 1
-          point.y = tag.at.y * scale
+        const show = !tag.tick || numbers || tag.id === hovered
+        if (tag.tick) {
+          const text = tag.id === hovered ? tag.detail : tag.short
+          if (text !== tag.shown) {
+            tag.el.textContent = text
+            tag.shown = text
+          }
         }
+        point.copy(tag.at)
         point.project(camera)
         const visible = show && point.z < 1
         tag.el.style.display = visible ? '' : 'none'
@@ -342,27 +431,16 @@ export default function TowerScene3D(props: Props) {
       renderer.render(world, camera)
     }
     let frame = 0
-    const startedAt = performance.now()
-    const tick = (now: number) => {
-      const seconds = (now - startedAt) / 1000
-      let rising = false
-      for (const r of risers) {
-        const p = Math.min(1, Math.max(0, (seconds - r.delay) / RISE))
-        r.group.scale.y = Math.max(1 - Math.pow(1 - p, 3), 0.001)
-        if (p < 1) rising = true
-      }
+    // Only a slow turn needs a loop; everything else draws when something changes.
+    const tick = () => {
       controls.update()
       draw()
-      frame = rising || controls.autoRotate ? requestAnimationFrame(tick) : 0
+      frame = controls.autoRotate ? requestAnimationFrame(tick) : 0
     }
     const run = () => {
       if (frame === 0) frame = requestAnimationFrame(tick)
     }
-    if (motion) {
-      for (const r of risers) r.group.scale.y = 0.001
-      run()
-    }
-    // Otherwise draw only when something changes: the camera moves or the box is resized.
+    if (controls.autoRotate) run()
     controls.addEventListener('change', () => {
       if (frame === 0) draw()
     })
@@ -379,10 +457,10 @@ export default function TowerScene3D(props: Props) {
     observer.observe(el)
     resize()
 
-    // Pointing: which building is under the pointer.
+    // Pointing: which building, floor and flat is under the pointer.
     const raycaster = new THREE.Raycaster()
     const pointer = new THREE.Vector2()
-    const buildingAt = (event: PointerEvent | MouseEvent): { id: string; floor: number } | null => {
+    const pointedAt = (event: PointerEvent | MouseEvent): Pointed | null => {
       const box = renderer.domElement.getBoundingClientRect()
       pointer.set(
         ((event.clientX - box.left) / box.width) * 2 - 1,
@@ -390,9 +468,14 @@ export default function TowerScene3D(props: Props) {
       )
       raycaster.setFromCamera(pointer, camera)
       const hit = raycaster.intersectObjects(pickable, false)[0]
-      return typeof hit?.object.userData.buildingId === 'string'
-        ? { id: hit.object.userData.buildingId, floor: Number(hit.object.userData.floor ?? 0) }
-        : null
+      const data = hit?.object.userData
+      if (typeof data?.buildingId !== 'string') return null
+      const floor = Number(data.floor ?? 0)
+      return {
+        id: data.buildingId,
+        floor: floor > 0 ? floor : undefined,
+        flat: typeof data.flat === 'string' ? data.flat : undefined,
+      }
     }
     const highlight = (id: string | null) => {
       for (const [key, list] of byBuilding) {
@@ -402,24 +485,23 @@ export default function TowerScene3D(props: Props) {
         }
       }
     }
-    let hoveredFloor = 0
+    let last = ''
     const onMove = (event: PointerEvent) => {
-      const at = buildingAt(event)
-      const id = at?.id ?? null
-      const floor = at?.floor ?? 0
-      if (id === hovered && floor === hoveredFloor) return
-      const sameBuilding = id === hovered
-      hovered = id
-      hoveredFloor = floor
-      if (!sameBuilding) highlight(id)
-      renderer.domElement.style.cursor = id ? 'pointer' : 'grab'
-      latest.current.onHover(id, floor > 0 ? floor : undefined)
+      const at = pointedAt(event)
+      const key = at ? `${at.id}|${at.floor ?? ''}|${at.flat ?? ''}` : ''
+      if (key === last) return
+      const before = hovered
+      last = key
+      hovered = at?.id ?? null
+      if (hovered !== before) highlight(hovered)
+      renderer.domElement.style.cursor = at ? 'pointer' : 'grab'
+      latest.current.onHover(at)
       if (frame === 0) draw()
     }
     const onLeave = () => {
       if (hovered === null) return
       hovered = null
-      hoveredFloor = 0
+      last = ''
       highlight(null)
       latest.current.onHover(null)
       if (frame === 0) draw()
@@ -431,7 +513,7 @@ export default function TowerScene3D(props: Props) {
     const onClick = (event: MouseEvent) => {
       // A drag that turned the model is not a click.
       if (downAt && Math.hypot(event.clientX - downAt[0], event.clientY - downAt[1]) > 5) return
-      const at = buildingAt(event)
+      const at = pointedAt(event)
       if (at) latest.current.onSelect(at.id)
     }
     const canvas = renderer.domElement
@@ -462,14 +544,28 @@ export default function TowerScene3D(props: Props) {
         numbers = on
         if (frame === 0) draw()
       },
+      setFlatText: (mode) => {
+        for (const w of writings) {
+          const text = w.facility ?? (mode === 'number' ? w.number : w.status)
+          const material = w.mesh.material as THREE.MeshBasicMaterial
+          w.mesh.visible = mode !== 'off' && Boolean(text)
+          if (w.mesh.visible && text) {
+            material.map = textureFor(text, w.aspect)
+            material.needsUpdate = true
+          }
+        }
+        if (frame === 0) draw()
+      },
       goTo: (name) => {
         const reach = home.length()
         if (name === 'top') camera.position.set(0.001, reach * 1.1, 0.001)
         else if (name === 'front') camera.position.set(0, model.height * 0.45, reach * 0.95)
         else camera.position.copy(home)
         controls.target.copy(aim)
-        controls.autoRotate = false
-        latest.current.onSpinStopped()
+        if (controls.autoRotate) {
+          controls.autoRotate = false
+          latest.current.onSpinStopped()
+        }
         controls.update()
         if (frame === 0) draw()
       },
@@ -486,16 +582,28 @@ export default function TowerScene3D(props: Props) {
       controls.dispose()
       geometries.forEach((g) => g.dispose())
       materials.forEach((m) => m.dispose())
+      textures.forEach((t) => t.dispose())
       renderer.dispose()
       canvas.remove()
       overlay.remove()
     }
-  }, [model, motion, props.flats])
+  }, [model, motion, props.flats, props.facilities, props.bays])
 
-  const { by, flats, spin, numbers, command } = props
-  useEffect(() => live.current?.repaint(by, flats), [model, by, flats])
-  useEffect(() => live.current?.setSpin(spin), [model, spin])
-  useEffect(() => live.current?.setNumbers(numbers), [model, numbers])
+  const { by, flats, flatText, spin, numbers, command } = props
+  // After the scene is built (it is built first, above), set what the page has chosen.
+  useEffect(
+    () => live.current?.repaint(by, flats),
+    [model, by, flats, props.facilities, props.bays],
+  )
+  useEffect(
+    () => live.current?.setFlatText(flatText),
+    [model, flatText, flats, props.facilities, props.bays],
+  )
+  useEffect(() => live.current?.setSpin(spin), [model, spin, flats, props.facilities, props.bays])
+  useEffect(
+    () => live.current?.setNumbers(numbers),
+    [model, numbers, flats, props.facilities, props.bays],
+  )
   const sentCommand = useRef<number | null>(null)
   useEffect(() => {
     if (!command || sentCommand.current === command.n) return

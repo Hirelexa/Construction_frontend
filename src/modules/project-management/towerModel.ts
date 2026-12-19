@@ -223,7 +223,16 @@ export const FLAT_STATUS_LABEL: Record<string, string> = {
   registered: 'Registered',
 }
 
-export type Flat = { id: string; number: string; status: string }
+export type Flat = {
+  id: string
+  number: string
+  status: string
+  type: string
+  facing: string
+  /** Saleable area in square feet. */
+  saleable: number
+  price: number
+}
 
 /** The flats on each floor of each building, left to right, keyed `towerId:floor`. */
 export type FloorFlats = ReadonlyMap<string, readonly Flat[]>
@@ -236,17 +245,47 @@ export function flatsByFloor(
     floor: number
     position: number
     status: string
+    type: string
+    facing: string
+    saleable: number
+    price: number
   }[],
 ): FloorFlats {
   const map = new Map<string, (Flat & { position: number })[]>()
   for (const u of units) {
     const key = `${u.towerId}:${u.floor}`
     const row = map.get(key) ?? []
-    row.push({ id: u.id, number: u.number, status: u.status, position: u.position })
+    row.push({
+      id: u.id,
+      number: u.number,
+      status: u.status,
+      type: u.type,
+      facing: u.facing,
+      saleable: u.saleable,
+      price: u.price,
+      position: u.position,
+    })
     map.set(key, row)
   }
   for (const row of map.values()) row.sort((a, b) => a.position - b.position)
   return map
+}
+
+/** Every flat of a building. */
+export function flatsOfBuilding(buildingId: string, flats: FloorFlats | undefined): Flat[] {
+  const all: Flat[] = []
+  for (const [key, row] of flats ?? []) if (key.startsWith(`${buildingId}:`)) all.push(...row)
+  return all
+}
+
+/** The flat with this number or id on a floor, if there is one. */
+export function findFlat(
+  flats: FloorFlats | undefined,
+  buildingId: string,
+  floor: number,
+  id: string,
+): Flat | undefined {
+  return flats?.get(`${buildingId}:${floor}`)?.find((f) => f.id === id)
 }
 
 /** How many flats a building has in all. */

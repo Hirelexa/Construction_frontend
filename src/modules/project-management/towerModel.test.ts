@@ -170,6 +170,10 @@ describe('the flats on each floor', () => {
     floor: floorNo,
     position,
     status,
+    type: '2 BHK',
+    facing: 'east',
+    saleable: 1200,
+    price: 6000000,
   })
   const flats = flatsByFloor([
     unit(3, 2, 3, 'registered'),
