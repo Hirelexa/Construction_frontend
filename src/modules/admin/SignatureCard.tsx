@@ -35,7 +35,7 @@ function problemWith(file: File): string | undefined {
     : undefined
 }
 
-/** The signature printed on demand letters, invoices and payslips. Only for people who can manage roles. */
+/** The signature printed on demand letters, invoices and payslips. Only for the Administrator role. */
 export default function SignatureCard() {
   const toast = useToast()
   const [rev, setRev] = useState(0)
