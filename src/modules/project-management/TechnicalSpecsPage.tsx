@@ -5,6 +5,7 @@ import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
 import { loadAllRows, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import RegisterTable from '@modules/admin/foundation/RegisterTable'
 import { BOQ_MAPPINGS, SPEC_GROUPS, SPEC_ITEMS } from '@modules/admin/foundation/registers'
+import SpecCoverage from './SpecCoverage'
 
 type TechnicalSpecsPageProps = {
   projectId: string
@@ -16,6 +17,7 @@ const TABS = [
   { id: 'items', label: 'Specification items' },
   { id: 'groups', label: 'Groups & templates' },
   { id: 'boq', label: 'BOQ mappings' },
+  { id: 'coverage', label: 'Coverage' },
 ]
 
 /**
@@ -33,7 +35,13 @@ export default function TechnicalSpecsPage({
   const specs = useAsync(`mgmt-specs:${projectId}:${version}`, () =>
     loadAllRows(projectId, 'specification-items'),
   )
-  const ctx = useMemo(() => ({ parcels: [], approvals: [], specs: specs.data ?? [] }), [specs.data])
+  const groups = useAsync(`mgmt-spec-groups:${projectId}:${version}`, () =>
+    loadAllRows(projectId, 'specification-groups'),
+  )
+  const ctx = useMemo(
+    () => ({ parcels: [], approvals: [], specs: specs.data ?? [], groups: groups.data ?? [] }),
+    [specs.data, groups.data],
+  )
   const changed = () => {
     setVersion((v) => v + 1)
     onChanged()
@@ -75,6 +83,7 @@ export default function TechnicalSpecsPage({
       {tab === 'groups' && (
         <RegisterTable projectId={projectId} spec={SPEC_GROUPS} ctx={ctx} onChanged={changed} />
       )}
+      {tab === 'coverage' && <SpecCoverage projectId={projectId} version={version} />}
       {tab === 'boq' && (
         <RegisterTable projectId={projectId} spec={BOQ_MAPPINGS} ctx={ctx} onChanged={changed} />
       )}

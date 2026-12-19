@@ -41,8 +41,13 @@ export default function ProjectManagementModule() {
           path="setup"
           element={
             <ForProject key={project.id} name={project.name}>
-              {(projectId, summary) => (
-                <SetupOverview projectId={projectId} projectName={project.name} summary={summary} />
+              {(projectId, summary, _changed, problem) => (
+                <SetupOverview
+                  projectId={projectId}
+                  projectName={project.name}
+                  summary={summary}
+                  problem={problem}
+                />
               )}
             </ForProject>
           }
@@ -130,17 +135,21 @@ function ForProject({
     projectId: string,
     summary: FoundationSummary | undefined,
     changed: () => void,
+    /** Why the set-up figures could not be read, when they could not. */
+    problem?: string,
   ) => ReactNode
 }) {
   const canManage = useCan('roles:manage')
   const [version, setVersion] = useState(0)
   const found = useAsync(`project-management-project:${name}`, () => findProjectId(name))
   const projectId = found.data ?? undefined
-  const summary = useAsync(
+  const read = useAsync(
     `project-management-summary:${projectId ?? ''}:${version}`,
     () => loadSummary(projectId ?? ''),
     { enabled: canManage && Boolean(projectId) },
-  ).data
+  )
+  const summary = read.data
+  const problem = read.error !== undefined && !summary ? errorMessage(read.error) : undefined
 
   if (found.error) {
     return <EmptyState title="Could not load the project" description={errorMessage(found.error)} />
@@ -157,5 +166,5 @@ function ForProject({
       />
     )
   }
-  return <>{children(projectId, summary, () => setVersion((v) => v + 1))}</>
+  return <>{children(projectId, summary, () => setVersion((v) => v + 1), problem)}</>
 }

@@ -23,6 +23,7 @@ import {
   flatsText,
   NO_FLATS_COLOR,
   statusSummary,
+  typicalFloorAreas,
   VIEW_BY_LABEL,
   type FloorKind,
   type ViewBy,
@@ -82,20 +83,14 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
   const [pointed, setPointed] = useState<Pointed | null>(null)
   const [unavailable, setUnavailable] = useState(false)
 
-  // The floor area of each building, where Floor configuration has one: the largest floor entered.
+  // The floor area of each building, where Floor configuration has one: its typical residential floor.
   const rows = useAsync(
     `mgmt-plates-3d:${projectId}:${rev}`,
     () => loadAllRows(projectId, 'floor-configuration'),
     { enabled: canMeasure },
   )
   const plates = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const row of rows.data ?? []) {
-      const area = Number(row.area_sqm)
-      const id = String(row.tower_id)
-      if (area > 0 && area > (map.get(id) ?? 0)) map.set(id, area)
-    }
-    return map
+    return typicalFloorAreas(rows.data ?? [])
   }, [rows.data])
   // The flats of each floor: each is drawn as a block of its own, and the Sales view colours them.
   const inventory = useAsync(`mgmt-flats-3d:${projectId}:${rev}`, () => loadInventory(projectId), {

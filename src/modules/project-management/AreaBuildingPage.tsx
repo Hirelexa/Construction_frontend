@@ -86,6 +86,15 @@ export default function AreaBuildingPage({
       }
       note="The towers, floors, flats and parking set up here are what Inventory shows and Sales books. Change the structure here; the CRM only views and books it."
     >
+      {summary && summary.design.approved_freezes > 0 && (
+        <p
+          role="note"
+          className="rounded-control bg-peach/40 px-3 py-2 text-caption text-foreground-ink"
+        >
+          A design freeze is approved. Changes to towers, floors and flats now need an impact
+          assessment under Design &amp; Product Planning.
+        </p>
+      )}
       {summary && <LinkedFacts projectId={projectId} summary={summary} />}
       {canStructure && (
         <TowerViewer

@@ -34,7 +34,8 @@ function problems(spec: Register, values: Values): Values {
           field.type === 'approval' ||
           field.type === 'tower' ||
           field.type === 'unitType' ||
-          field.type === 'spec'
+          field.type === 'spec' ||
+          field.type === 'specGroup'
             ? `Select ${field.label.toLowerCase()}.`
             : `Enter ${field.label.toLowerCase()}.`
       }
@@ -137,6 +138,18 @@ export default function RecordDrawer({
           onChange={(e) =>
             set(field.key, field.options?.find(([, l]) => l === e.target.value)?.[0] ?? '')
           }
+        />
+      )
+    }
+    if (field.type === 'specGroup') {
+      // A specification keeps the name of its group.
+      const names = (ctx.groups ?? []).map((g) => String(g.name))
+      return (
+        <Select
+          options={names}
+          placeholder={field.required ? 'Select…' : 'None'}
+          value={names.includes(value) ? value : ''}
+          onChange={(e) => set(field.key, e.target.value)}
         />
       )
     }

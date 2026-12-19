@@ -147,9 +147,9 @@ export function setupSteps(summary: FoundationSummary, projectId: string): Setup
       description: 'Unit types, room schedules, doors and windows',
       status: schedules.status,
       detail:
-        schedules.rooms + schedules.openings === 0
-          ? 'Add the rooms and the doors and windows of the flat types.'
-          : `${plural(schedules.rooms, 'room', 'rooms')} in ${schedules.unit_types_with_rooms} of ${plural(schedules.unit_types, 'flat type', 'flat types')} · ${plural(schedules.openings, 'opening', 'openings')}.`,
+        schedules.configurations + schedules.rooms + schedules.openings === 0
+          ? 'Configure the flat types, then add their rooms and the doors and windows.'
+          : `${schedules.approved_configurations} of ${plural(schedules.unit_types, 'flat type', 'flat types')} configured · ${plural(schedules.rooms, 'room', 'rooms')} · ${plural(schedules.openings, 'opening', 'openings')}.`,
       to: '/project-management/unit-schedules',
     },
   ]

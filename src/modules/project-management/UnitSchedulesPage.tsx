@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
-import { Tabs } from '@shared/components'
-import { loadInventory } from '@modules/crm/inventory/api'
+import { Badge, Tabs } from '@shared/components'
 import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
 import {
   loadAllRows,
@@ -15,9 +14,12 @@ import {
   OPENING_SCHEDULES,
   OPENING_TYPES,
   ROOM_SCHEDULES,
+  UNIT_CONFIGURATIONS,
 } from '@modules/admin/foundation/registers'
+import { loadScheduleCheck, type ScheduleCheck } from './designChecks'
+import { loadProductMix } from './productMix'
 import TypeTable from './TypeTable'
-import { areaRange, avgArea, typeFacts, typeRows } from './unitTypeFacts'
+import { areaRange, avgArea, sqft, typeFacts, typeRows } from './unitTypeFacts'
 
 type UnitSchedulesPageProps = {
   projectId: string
@@ -46,12 +48,15 @@ export default function UnitSchedulesPage({
 }: UnitSchedulesPageProps) {
   const [tab, setTab] = useState('types')
   const [version, setVersion] = useState(0)
-  const inventory = useAsync(`mgmt-sched-inv:${projectId}`, () => loadInventory(projectId))
+  const inventory = useAsync(`mgmt-sched-inv:${projectId}`, () => loadProductMix(projectId))
   const rooms = useAsync(`mgmt-sched-rooms:${projectId}:${version}`, () =>
     loadAllRows(projectId, 'room-schedules'),
   )
   const openings = useAsync(`mgmt-sched-open:${projectId}:${version}`, () =>
     loadAllRows(projectId, 'opening-schedules'),
+  )
+  const check = useAsync(`mgmt-sched-check:${projectId}:${version}`, () =>
+    loadScheduleCheck(projectId),
   )
   const facts = useMemo(() => (inventory.data ? typeFacts(inventory.data) : []), [inventory.data])
   const ctx = useMemo(() => ({ parcels: [], approvals: [], unitTypes: typeRows(facts) }), [facts])
@@ -70,25 +75,41 @@ export default function UnitSchedulesPage({
       status={sched?.status}
       figures={
         sched && [
-          { label: 'Unit types', value: String(sched.unit_types), note: 'In the inventory' },
           {
-            label: 'Rooms',
+            label: 'Unit types',
+            value: String(sched.unit_types),
+            note: `${sched.approved_configurations} of ${sched.configurations} configured and approved`,
+          },
+          {
+            label: 'Rooms configured',
             value: String(sched.rooms),
-            note: `${sched.unit_types_with_rooms} of ${sched.unit_types} types have rooms`,
+            note: `Across ${sched.unit_types_with_rooms} ${sched.unit_types_with_rooms === 1 ? 'layout' : 'layouts'}`,
           },
           {
             label: 'Opening types',
             value: String(sched.openings),
-            note: `${sched.approved_openings} approved`,
+            note: 'Door & window schedule',
           },
-          { label: 'Flats', value: String(sched.flats), note: 'Opening quantities use these' },
+          {
+            label: 'Mapped flats',
+            value: String(sched.mapped_flats),
+            note: `of ${sched.flats} flats, by an approved configuration`,
+          },
         ]
       }
       note="The flat types and their counts come from the inventory. The rooms and openings are recorded here; the quantities are the number in a flat times the flats of that type."
     >
       <Tabs variant="line" label="Schedule sections" items={TABS} active={tab} onChange={setTab} />
       {tab === 'rooms' && (
-        <RegisterTable projectId={projectId} spec={ROOM_SCHEDULES} ctx={ctx} onChanged={changed} />
+        <>
+          <RoomNotes check={check.data} />
+          <RegisterTable
+            projectId={projectId}
+            spec={ROOM_SCHEDULES}
+            ctx={ctx}
+            onChanged={changed}
+          />
+        </>
       )}
       {tab === 'openings' && (
         <RegisterTable
@@ -111,45 +132,146 @@ export default function UnitSchedulesPage({
             Loading…
           </p>
         ) : tab === 'types' ? (
-          <TypeTable
-            head={[
-              'Unit type',
-              'Bedrooms',
-              'Flats',
-              'Saleable area (sq ft)',
-              'Average (sq ft)',
-              'Rooms',
-            ]}
-            empty="Add the flats of the project under Area & Building Configuration."
-            rows={facts.map((t) => [
-              t.name,
-              t.bedrooms ?? '—',
-              t.flats,
-              areaRange(t),
-              avgArea(t),
-              (rooms.data ?? []).filter((r) => text(r, 'unit_type_id') === t.id).length,
-            ])}
-          />
+          <>
+            <div>
+              <h3 className="text-subheading">In the inventory</h3>
+              <p className="text-caption text-foreground-muted">
+                What the flats of each type already carry, counted from the inventory.
+              </p>
+            </div>
+            <TypeTable
+              head={[
+                'Unit type',
+                'Bedrooms',
+                'Flats',
+                'Saleable (sq ft)',
+                'Average saleable',
+                'Average carpet',
+                'Average balcony',
+                'Average common',
+                'Corner',
+                'Ready to move in',
+                'Mortgaged',
+                'Landowner / developer',
+                'Planned flats',
+                'Rooms',
+                'Openings',
+                'Ready to approve',
+              ]}
+              empty="Add the flats of the project under Area & Building Configuration."
+              rows={facts.map((t) => [
+                t.name,
+                t.bedrooms ?? '—',
+                t.flats,
+                areaRange(t),
+                avgArea(t),
+                sqft(t.avgCarpet),
+                sqft(t.avgBalcony),
+                sqft(t.avgCommon),
+                t.corner,
+                t.ready,
+                t.mortgaged,
+                `${t.landowner} / ${t.developer}`,
+                t.plannedUnits ?? '—',
+                checkOf(check.data, t.id)?.rooms ?? '—',
+                checkOf(check.data, t.id)?.openings ?? '—',
+                <ReadyBadge key="r" row={checkOf(check.data, t.id)} />,
+              ])}
+            />
+            <RegisterTable
+              projectId={projectId}
+              spec={UNIT_CONFIGURATIONS}
+              ctx={ctx}
+              onChanged={changed}
+            />
+          </>
         ) : (
-          <TypeTable
-            head={['Opening', 'Type', 'Size (mm)', 'Flat type', 'Per flat', 'Flats', 'Quantity']}
-            empty="Add the doors and windows under Opening schedules."
-            rows={(openings.data ?? []).map((o) => {
-              const type = facts.find((t) => t.id === text(o, 'unit_type_id'))
-              const flats = type ? type.flats : facts.reduce((s, t) => s + t.flats, 0)
-              const per = Number(text(o, 'quantity_per_unit')) || 0
-              return [
-                text(o, 'name'),
-                labelOf(OPENING_TYPES, text(o, 'opening_type')),
-                `${text(o, 'width_mm')} × ${text(o, 'height_mm')}`,
-                type ? type.name : 'All flat types',
-                per,
-                flats,
-                (per * flats).toLocaleString('en-IN'),
-              ]
-            })}
-          />
+          <>
+            <OpeningTotals check={check.data} />
+            <TypeTable
+              head={['Opening', 'Type', 'Size (mm)', 'Flat type', 'Per flat', 'Flats', 'Quantity']}
+              empty="Add the doors and windows under Opening schedules."
+              rows={(openings.data ?? []).map((o) => {
+                const type = facts.find((t) => t.id === text(o, 'unit_type_id'))
+                const flats = type ? type.flats : facts.reduce((s, t) => s + t.flats, 0)
+                const per = Number(text(o, 'quantity_per_unit')) || 0
+                return [
+                  text(o, 'name'),
+                  labelOf(OPENING_TYPES, text(o, 'opening_type')),
+                  `${text(o, 'width_mm')} × ${text(o, 'height_mm')}`,
+                  type ? type.name : 'All flat types',
+                  per,
+                  flats,
+                  (per * flats).toLocaleString('en-IN'),
+                ]
+              })}
+            />
+          </>
         ))}
     </FoundationFrame>
+  )
+}
+
+const checkOf = (check: ScheduleCheck | undefined, id: string) =>
+  check?.rows.find((r) => r.unit_type_id === id)
+
+const sqftText = (value: string | null): string =>
+  value === null ? '—' : Math.round(Number(value)).toLocaleString('en-IN')
+
+/** Whether a flat type has the rooms and openings its configuration needs before it is approved. */
+function ReadyBadge({ row }: { row: ReturnType<typeof checkOf> }) {
+  if (!row) return <>—</>
+  return row.ready ? (
+    <Badge tone="success">Ready</Badge>
+  ) : (
+    <span className="text-caption text-foreground-muted">
+      {row.rooms === 0 ? 'Needs rooms' : 'Needs openings'}
+    </span>
+  )
+}
+
+/** Rooms that cannot be right against the carpet area of the flats of their type, as the server
+ * works them out. */
+function RoomNotes({ check }: { check: ScheduleCheck | undefined }) {
+  const notes = (check?.rows ?? []).flatMap((r) =>
+    r.room_check === 'over'
+      ? [
+          `${r.name}: the rooms add up to ${sqftText(r.rooms_sqft)} sq ft, more than the ${sqftText(r.avg_carpet_sqft)} sq ft carpet area of its flats.`,
+        ]
+      : r.room_check === 'short'
+        ? [
+            `${r.name}: the rooms add up to ${sqftText(r.rooms_sqft)} sq ft of the ${sqftText(r.avg_carpet_sqft)} sq ft carpet area of its flats, so rooms may be missing.`,
+          ]
+        : [],
+  )
+  if (notes.length === 0) return null
+  return (
+    <ul
+      aria-label="Rooms against the carpet area"
+      className="list-disc rounded-control bg-peach/40 py-2 pr-3 pl-7 text-caption text-foreground-ink"
+    >
+      {notes.map((n) => (
+        <li key={n}>{n}</li>
+      ))}
+    </ul>
+  )
+}
+
+/** The doors, windows and ventilators the whole project needs: the number in a flat times the
+ * flats of its type, added up by the server. */
+function OpeningTotals({ check }: { check: ScheduleCheck | undefined }) {
+  if (!check || check.openings.length === 0) return null
+  return (
+    <p aria-label="Openings the project needs" className="text-body text-foreground-ink">
+      The project needs{' '}
+      {check.openings.map((o, i) => (
+        <span key={o.opening_type}>
+          {i > 0 && ', '}
+          <strong>{o.quantity.toLocaleString('en-IN')}</strong>{' '}
+          {labelOf(OPENING_TYPES, o.opening_type).toLowerCase()}s
+        </span>
+      ))}{' '}
+      ({check.total_openings.toLocaleString('en-IN')} in all).
+    </p>
   )
 }

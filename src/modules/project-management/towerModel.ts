@@ -323,3 +323,35 @@ export function blockColors(
   if (by === 'design') return one(building.approved ? DESIGN_COLOR.approved : DESIGN_COLOR.draft)
   return row.length > 0 ? row.map((f) => FLAT_COLOR[f.status] ?? NO_FLATS_COLOR) : [NO_FLATS_COLOR]
 }
+
+/**
+ * The floor area each building is drawn at: the typical residential floor, the middle of the
+ * residential floors that have an area. A building with no residential floor entered falls back to
+ * its largest floor. Keyed by building id.
+ */
+export function typicalFloorAreas(rows: readonly Record<string, unknown>[]): Map<string, number> {
+  const residential = new Map<string, number[]>()
+  const largest = new Map<string, number>()
+  for (const row of rows) {
+    const area = Number(row.area_sqm)
+    if (!(area > 0)) continue
+    const id = String(row.tower_id)
+    largest.set(id, Math.max(largest.get(id) ?? 0, area))
+    if (row.floor_type === 'residential')
+      residential.set(id, [...(residential.get(id) ?? []), area])
+  }
+  const result = new Map<string, number>()
+  for (const [id, top] of largest) {
+    const areas = (residential.get(id) ?? []).sort((a, b) => a - b)
+    const middle = Math.floor(areas.length / 2)
+    result.set(
+      id,
+      areas.length === 0
+        ? top
+        : areas.length % 2 === 1
+          ? areas[middle]
+          : (areas[middle - 1] + areas[middle]) / 2,
+    )
+  }
+  return result
+}

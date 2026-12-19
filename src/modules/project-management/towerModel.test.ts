@@ -13,6 +13,7 @@ import {
   flatsText,
   NO_FLATS_COLOR,
   statusSummary,
+  typicalFloorAreas,
 } from './towerModel'
 
 const tower = (over: Partial<Tower> = {}): Tower => ({
@@ -134,6 +135,23 @@ describe('buildModel: floors, basements and real sizes', () => {
     const b = buildModel([tower({ floors: 2, parking_levels: 2 })]).buildings[0]
     expect(b.levels.filter((l) => l.basement > 0).map((l) => l.basement)).toEqual([2, 1])
     expect(b.levels.filter((l) => l.floor > 0).map((l) => l.floor)).toEqual([1, 2])
+  })
+
+  it('draws a building at its typical residential floor, not its largest floor', () => {
+    const floors = [
+      { tower_id: 'a', floor_type: 'podium', area_sqm: '3000' },
+      { tower_id: 'a', floor_type: 'residential', area_sqm: '1400' },
+      { tower_id: 'a', floor_type: 'residential', area_sqm: '1500' },
+      { tower_id: 'a', floor_type: 'residential', area_sqm: '1450' },
+      { tower_id: 'b', floor_type: 'podium', area_sqm: '900' },
+      { tower_id: 'b', floor_type: 'service', area_sqm: '1200' },
+      { tower_id: 'c', floor_type: 'residential', area_sqm: null },
+    ]
+    const areas = typicalFloorAreas(floors)
+    expect(areas.get('a')).toBe(1450)
+    // No residential floor entered: the largest floor stands in.
+    expect(areas.get('b')).toBe(1200)
+    expect(areas.has('c')).toBe(false)
   })
 
   it('draws a building at its real floor area, and the others at the standard size', () => {

@@ -181,6 +181,8 @@ export type FoundationSummary = {
     status: PageStatus
     deliverables: number
     approved_deliverables: number
+    open_deliverables: number
+    streams: number
     freezes: number
     approved_freezes: number
     unit_types: number
@@ -203,6 +205,9 @@ export type FoundationSummary = {
     approved_rooms: number
     openings: number
     approved_openings: number
+    configurations: number
+    approved_configurations: number
+    mapped_flats: number
     flats: number
   }
 }

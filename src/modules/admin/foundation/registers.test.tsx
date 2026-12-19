@@ -58,6 +58,8 @@ const SUMMARY: FoundationSummary = {
     status: 'not_started',
     deliverables: 0,
     approved_deliverables: 0,
+    open_deliverables: 0,
+    streams: 0,
     freezes: 0,
     approved_freezes: 0,
     unit_types: 0,
@@ -80,6 +82,9 @@ const SUMMARY: FoundationSummary = {
     approved_rooms: 0,
     openings: 0,
     approved_openings: 0,
+    configurations: 0,
+    approved_configurations: 0,
+    mapped_flats: 0,
     flats: 0,
   },
 }

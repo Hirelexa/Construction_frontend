@@ -6,6 +6,7 @@ import { startSession } from '../../shared/auth/session'
 import { apiError } from '../../test/mockApi'
 import type { FoundationSummary } from '../admin/foundation/foundationApi'
 import type { Tower } from './managementApi'
+import { setupSteps } from './setupSteps'
 
 const SUMMARY: FoundationSummary = {
   general: { status: 'complete', missing: [] },
@@ -59,6 +60,8 @@ const SUMMARY: FoundationSummary = {
     status: 'not_started',
     deliverables: 0,
     approved_deliverables: 0,
+    open_deliverables: 0,
+    streams: 0,
     freezes: 0,
     approved_freezes: 0,
     unit_types: 0,
@@ -81,6 +84,9 @@ const SUMMARY: FoundationSummary = {
     approved_rooms: 0,
     openings: 0,
     approved_openings: 0,
+    configurations: 0,
+    approved_configurations: 0,
+    mapped_flats: 0,
     flats: 0,
   },
 }
@@ -186,6 +192,7 @@ const REGISTERS_OF_DESIGN = [
   'boq-mappings',
   'room-schedules',
   'opening-schedules',
+  'unit-configurations',
 ]
 
 /** A server for Project management: the project, the structure and the area statement. */
@@ -228,6 +235,122 @@ function server(
       if (path === '/projects/p1/structure')
         return send(200, { towers, unit_types: [], parking_areas: [], ...more.structure })
       if (path === '/projects/p1/units') return page(gridUnits)
+      if (path === '/projects/p1/specification-coverage') {
+        // Groups with nothing in them, specifications no BOQ line points at, and the packages.
+        const reg = more.registers ?? {}
+        const groups = reg['specification-groups'] ?? []
+        const items = reg['specification-items'] ?? []
+        const mappings = reg['boq-mappings'] ?? []
+        const unmapped = items.filter((i) => !mappings.some((m) => m.specification_id === i.id))
+        return send(200, {
+          groups: groups.length,
+          groups_without_items: groups
+            .filter((g) => !items.some((i) => i.spec_group === g.name))
+            .map((g) => g.name),
+          items: items.length,
+          items_without_mapping: unmapped.length,
+          unmapped_items: unmapped.map((i) => ({
+            code: i.code,
+            name: i.name,
+            spec_group: i.spec_group,
+          })),
+          mappings_without_grade: mappings.filter((m) => !m.approved_grade).length,
+          packages: [],
+          flats_without_package: 0,
+        })
+      }
+      if (path === '/projects/p1/schedule-check') {
+        // Each flat type's rooms and openings, and the openings the project needs in all.
+        const reg = more.registers ?? {}
+        const types = (more.structure?.unit_types ?? []) as Record<string, unknown>[]
+        const rooms = reg['room-schedules'] ?? []
+        const openings = reg['opening-schedules'] ?? []
+        const rows = types.map((t) => {
+          const mine = rooms.filter((r) => r.unit_type_id === t.id)
+          const sqm = mine.reduce((a, r) => a + Number(r.floor_area_sqm ?? 0), 0)
+          const openingsOf = openings.filter((o) => !o.unit_type_id || o.unit_type_id === t.id)
+          return {
+            unit_type_id: t.id,
+            name: t.name,
+            flats: gridUnits.filter((u) => u.unit_type_id === t.id).length,
+            planned_units: null,
+            configuration_status: null,
+            rooms: mine.length,
+            rooms_sqft: mine.length ? (sqm * 10.7639).toFixed(2) : null,
+            avg_carpet_sqft: '800.00',
+            room_check: mine.length === 0 ? 'no_rooms' : sqm * 10.7639 > 840 ? 'over' : 'ok',
+            openings: openingsOf.length,
+            ready: mine.length > 0 && openingsOf.length > 0,
+          }
+        })
+        const total = openings.reduce((a, o) => {
+          const flats = o.unit_type_id
+            ? gridUnits.filter((u) => u.unit_type_id === o.unit_type_id).length
+            : gridUnits.length
+          return a + Number(o.quantity_per_unit) * flats
+        }, 0)
+        return send(200, {
+          rows,
+          openings: openings.length
+            ? [{ opening_type: 'door', kinds: openings.length, quantity: total }]
+            : [],
+          total_openings: total,
+          flats_without_configuration: 0,
+        })
+      }
+      if (path === '/projects/p1/product-mix') {
+        // What the server works out: each flat type's flats, and the plan set against them.
+        const types = (more.structure?.unit_types ?? []) as Record<string, unknown>[]
+        const configs = more.registers?.['unit-configurations'] ?? []
+        const rows = types.map((t) => {
+          const mine = gridUnits.filter((u) => u.unit_type_id === t.id)
+          const sizes = mine.map((u) => Number(u.saleable_area)).filter((n) => n > 0)
+          const config = configs.find((c) => c.unit_type_id === t.id)
+          const planned = (config?.planned_units as number | undefined) ?? null
+          const text = (n: number | null) => (n === null ? null : n.toFixed(2))
+          return {
+            unit_type_id: t.id,
+            name: t.name,
+            bedrooms: t.bedrooms,
+            flats: mine.length,
+            open_flats: mine.filter((u) => u.status === 'open').length,
+            min_saleable_sqft: text(sizes.length ? Math.min(...sizes) : null),
+            max_saleable_sqft: text(sizes.length ? Math.max(...sizes) : null),
+            avg_saleable_sqft: text(
+              sizes.length ? sizes.reduce((a, b) => a + b, 0) / sizes.length : null,
+            ),
+            total_saleable_sqft: sizes.reduce((a, b) => a + b, 0).toFixed(2),
+            avg_carpet_sqft: null,
+            avg_balcony_sqft: null,
+            avg_common_sqft: null,
+            corner_flats: 0,
+            ready_flats: 0,
+            mortgaged_flats: 0,
+            landowner_flats: 0,
+            developer_flats: 0,
+            planned_units: planned,
+            planned_saleable_sqft: null,
+            variance_units: planned === null ? null : mine.length - planned,
+            configuration_id: (config?.id as string | undefined) ?? null,
+            configuration_code: (config?.code as string | undefined) ?? null,
+            configuration_status: (config?.status as string | undefined) ?? null,
+            target_segment: (config?.target_segment as string | undefined) ?? null,
+            specification_package: (config?.specification_package as string | undefined) ?? null,
+          }
+        })
+        const planned = rows.filter((r) => r.planned_units !== null)
+        return send(200, {
+          rows,
+          total_flats: gridUnits.length,
+          total_open_flats: rows.reduce((a, r) => a + r.open_flats, 0),
+          total_saleable_sqft: rows
+            .reduce((a, r) => a + Number(r.total_saleable_sqft), 0)
+            .toFixed(2),
+          total_planned_units: planned.length
+            ? planned.reduce((a, r) => a + (r.planned_units as number), 0)
+            : null,
+        })
+      }
       if (path === '/projects/p1/parking-slots') return page(more.slots ?? [])
       if (path === '/projects/p1/units/stats') {
         // The flats: 60 in Tower A and 30 in the clubhouse's neighbour, by tower and by type.
@@ -569,6 +692,104 @@ describe('Project management: the design and engineering pages', () => {
     const row = (await screen.findByText('2 BHK')).closest('tr')!
     expect(within(row).getByText('67%')).toBeInTheDocument()
     expect(within(row).getByText('1,100 – 1,200')).toBeInTheDocument()
+    expect(within(row).getByText('No configuration')).toBeInTheDocument()
+  })
+
+  it('sets the flats of each type against the flats the design plans', async () => {
+    server(
+      [tower()],
+      undefined,
+      FOUNDATION,
+      [],
+      [flat('f1', 'u1', '1100'), flat('f2', 'u1', '1200'), flat('f3', 'u1', '1150')],
+      {
+        structure: { unit_types: [{ id: 'u1', name: '2 BHK', bedrooms: 2, sort_order: 1 }] },
+        registers: {
+          'unit-configurations': [
+            { id: 'c1', code: 'UC-001', unit_type_id: 'u1', planned_units: 5, status: 'approved' },
+          ],
+        },
+      },
+    )
+    renderAt('/project-management/design-planning')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Product mix' }))
+    const row = (await screen.findByText('2 BHK')).closest('tr')!
+    expect(within(row).getByText('5')).toBeInTheDocument()
+    expect(within(row).getByText('-2')).toBeInTheDocument()
+    expect(within(row).getByText('Approved')).toBeInTheDocument()
+  })
+
+  it('shows what the flats of each type carry, and the configurations of the flat types', async () => {
+    server([tower()], undefined, FOUNDATION, [], [flat('f1', 'u1', '1100')], {
+      structure: { unit_types: [{ id: 'u1', name: '2 BHK', bedrooms: 2, sort_order: 1 }] },
+      registers: {
+        'unit-configurations': [
+          {
+            id: 'c1',
+            code: 'UC-001',
+            unit_type_id: 'u1',
+            built_up_sqft: '1080.00',
+            bathrooms: 2,
+            status: 'approved',
+          },
+        ],
+      },
+    })
+    renderAt('/project-management/unit-schedules')
+    expect(await screen.findByText('In the inventory')).toBeInTheDocument()
+    const row = (await screen.findByText('UC-001')).closest('tr')!
+    expect(within(row).getByText('1,080 sq ft')).toBeInTheDocument()
+    expect(within(row).getByText('Approved')).toBeInTheDocument()
+  })
+
+  it('says which flat types are ready to approve and warns of rooms that exceed the carpet area', async () => {
+    server([tower()], undefined, FOUNDATION, [], [flat('f1', 'u1', '1100')], {
+      structure: { unit_types: [{ id: 'u1', name: '2 BHK', bedrooms: 2, sort_order: 1 }] },
+      registers: {
+        'room-schedules': [
+          { id: 'r1', code: 'RM-001', unit_type_id: 'u1', name: 'Hall', floor_area_sqm: '90' },
+        ],
+      },
+    })
+    renderAt('/project-management/unit-schedules')
+    const row = (await screen.findByText('In the inventory')).closest('div')!.parentElement!
+    expect(await within(row).findByText('Needs openings')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Room schedules' }))
+    expect(await screen.findByLabelText('Rooms against the carpet area')).toHaveTextContent(
+      /2 BHK: the rooms add up to 969 sq ft, more than the 800 sq ft/,
+    )
+  })
+
+  it('totals the openings the project needs, from the server', async () => {
+    server(
+      [tower()],
+      undefined,
+      FOUNDATION,
+      [],
+      [flat('f1', 'u1', '1100'), flat('f2', 'u1', '1200')],
+      {
+        structure: { unit_types: [{ id: 'u1', name: '2 BHK', bedrooms: 2, sort_order: 1 }] },
+        registers: {
+          'opening-schedules': [
+            {
+              id: 'o1',
+              code: 'OP-001',
+              unit_type_id: 'u1',
+              name: 'D1',
+              opening_type: 'door',
+              quantity_per_unit: 3,
+              width_mm: 900,
+              height_mm: 2100,
+            },
+          ],
+        },
+      },
+    )
+    renderAt('/project-management/unit-schedules')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Opening quantities' }))
+    expect(await screen.findByLabelText('Openings the project needs')).toHaveTextContent(
+      'The project needs 6 doors (6 in all).',
+    )
   })
 
   it('works out how many openings the project needs from the flats of each type', async () => {
@@ -608,6 +829,27 @@ describe('Project management: the design and engineering pages', () => {
   })
 })
 
+describe('Project management: technical specifications', () => {
+  it('lists what the specifications still lack', async () => {
+    server([tower()], undefined, FOUNDATION, [], [], {
+      registers: {
+        'specification-groups': [
+          { id: 'g1', code: 'SG-001', name: 'Masonry' },
+          { id: 'g2', code: 'SG-002', name: 'Flooring' },
+        ],
+        'specification-items': [
+          { id: 's1', code: 'SPC-001', name: 'Bricks', spec_group: 'Masonry' },
+        ],
+      },
+    })
+    renderAt('/project-management/technical-specifications')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Coverage' }))
+    const list = await screen.findByLabelText('Specifications to complete')
+    expect(list).toHaveTextContent('One group has no specification yet: Flooring.')
+    expect(list).toHaveTextContent('1 specification has no BOQ mapping: SPC-001.')
+  })
+})
+
 describe('Project management: the set-up overview', () => {
   it('is where Project management opens, and lists the steps in order with where each stands', async () => {
     server([tower()], undefined, FOUNDATION)
@@ -629,11 +871,10 @@ describe('Project management: the set-up overview', () => {
     expect(within(foundation).getByText('1 of 4 approved · 0% complete.')).toBeInTheDocument()
     expect(within(foundation).getByText('Add the legal records.')).toBeInTheDocument()
 
-    const design = screen.getByRole('region', { name: 'Design & engineering' })
-    expect(within(design).getByText('Area & Building Configuration')).toBeInTheDocument()
-    expect(within(design).getByText('Unit & Opening Schedules')).toBeInTheDocument()
-    expect(within(design).getByText('Add the specifications of the project.')).toBeInTheDocument()
-    expect(screen.getByText('2 of 8 steps complete')).toBeInTheDocument()
+    // The design and engineering steps are in the sidebar, not listed again here.
+    expect(screen.queryByRole('region', { name: 'Design & engineering' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Add the specifications of the project.')).not.toBeInTheDocument()
+    expect(screen.getByText('2 of 4 foundation steps complete')).toBeInTheDocument()
   })
 
   it('points to the next step that is not finished and opens it', async () => {
@@ -645,21 +886,33 @@ describe('Project management: the set-up overview', () => {
       'href',
       '/admin/projects/p1/legal',
     )
+    // The design and engineering steps are in the sidebar, not in this list.
     expect(
-      screen.getByRole('link', { name: 'Open Area & Building Configuration' }),
-    ).toHaveAttribute('href', '/project-management/area')
+      screen.queryByRole('link', { name: 'Open Area & Building Configuration' }),
+    ).not.toBeInTheDocument()
     const row = screen.getByText('Legal Documentation').closest('li')!
     expect(row).toHaveAttribute('aria-current', 'step')
   })
 
-  it('says what is still to do on the Area step from the real figures', async () => {
-    server([tower()], undefined, FOUNDATION)
+  it('says what is still to do on the Area step from the real figures', () => {
+    const area = setupSteps(FOUNDATION, 'p1').find((step) => step.id === 'area')
+    expect(area?.detail).toMatch(
+      /1 tower still in draft · no flats set up yet · area lines to approve · building approvals still to come · floors to approve\./i,
+    )
+  })
+
+  it('leads on to the first design step once the foundation is complete', async () => {
+    server([tower()], undefined, {
+      ...FOUNDATION,
+      general: { status: 'complete', missing: [] },
+      legal: { ...FOUNDATION.legal, status: 'complete' },
+      approvals: { ...FOUNDATION.approvals, status: 'complete' },
+    })
     renderAt('/project-management/setup')
+    expect(await screen.findByText('4 of 4 foundation steps complete')).toBeInTheDocument()
     expect(
-      await screen.findByText(
-        /1 tower still in draft · no flats set up yet · area lines to approve · building approvals still to come · floors to approve\./i,
-      ),
-    ).toBeInTheDocument()
+      screen.getByRole('link', { name: /Continue with Area & Building Configuration/ }),
+    ).toHaveAttribute('href', '/project-management/area')
   })
 
   it('is first in the sidebar for those who manage projects', async () => {

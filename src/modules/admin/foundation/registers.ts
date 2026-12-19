@@ -20,6 +20,7 @@ export type FieldType =
   | 'tower'
   | 'unitType'
   | 'spec'
+  | 'specGroup'
 
 export type Field = {
   key: string
@@ -45,6 +46,8 @@ export type Context = {
   /** The flat types of the project (for a room or an opening) and its specifications (for a BOQ link). */
   unitTypes?: Row[]
   specs?: Row[]
+  /** The specification groups, for the group of a specification (it is kept by name). */
+  groups?: Row[]
 }
 
 export type Column = {
@@ -715,6 +718,10 @@ export const DESIGN_DELIVERABLES: Register = {
   columns: [
     { label: 'Deliverable / code', text: (r) => str(r, 'name'), sub: (r) => str(r, 'code') },
     { label: 'Discipline', text: (r) => str(r, 'discipline') },
+    {
+      label: 'Building',
+      text: (r, ctx) => (str(r, 'tower_id') ? towerOf(r, ctx) : 'Whole project'),
+    },
     { label: 'Revision', text: (r) => orDash(str(r, 'revision')) },
     { label: 'Consultant', text: (r) => orDash(str(r, 'consultant')) },
     { label: 'Target date', text: (r) => day(r, 'target_date') },
@@ -729,6 +736,12 @@ export const DESIGN_DELIVERABLES: Register = {
       type: 'select',
       required: true,
       options: DISCIPLINES,
+    },
+    {
+      key: 'tower_id',
+      label: 'Building',
+      type: 'tower',
+      help: 'Leave empty when it covers the whole project',
     },
     { key: 'revision', label: 'Revision', type: 'text', max: 20, help: 'For example: R2' },
     { key: 'consultant', label: 'Consultant', type: 'text', max: 120 },
@@ -767,6 +780,21 @@ export const DESIGN_FREEZES: Register = {
   ],
 }
 
+export const UOM: readonly Option[] = [
+  ['m³', 'm³'],
+  ['m²', 'm²'],
+  ['m', 'm'],
+  ['kg', 'kg'],
+  ['No.', 'No.'],
+  ['Set', 'Set'],
+  ['Lot', 'Lot'],
+]
+
+const itemsOfGroup = (group: Row, ctx: Context): Row[] =>
+  (ctx.specs ?? []).filter(
+    (s) => str(s, 'spec_group').toLowerCase() === str(group, 'name').toLowerCase(),
+  )
+
 export const SPEC_GROUPS: Register = {
   path: 'specification-groups',
   title: 'Groups & templates',
@@ -774,12 +802,17 @@ export const SPEC_GROUPS: Register = {
   noun: 'group',
   columns: [
     { label: 'Group / code', text: (r) => str(r, 'name'), sub: (r) => str(r, 'code') },
+    {
+      label: 'Example specification',
+      text: (r, ctx) => itemsOfGroup(r, ctx)[0]?.name?.toString() ?? '—',
+    },
+    { label: 'Items', text: (r, ctx) => String(itemsOfGroup(r, ctx).length) },
     { label: 'Default unit', text: (r) => orDash(str(r, 'default_uom')) },
     { label: 'Description', text: (r) => orDash(str(r, 'description')) },
   ],
   fields: [
     { key: 'name', label: 'Group', type: 'text', required: true, max: 120 },
-    { key: 'default_uom', label: 'Default unit of measure', type: 'text', max: 20 },
+    { key: 'default_uom', label: 'Default unit of measure', type: 'select', options: UOM },
     { key: 'description', label: 'Description', type: 'textarea', max: 4000 },
   ],
 }
@@ -802,12 +835,18 @@ export const SPEC_ITEMS: Register = {
   ],
   fields: [
     { key: 'name', label: 'Specification', type: 'text', required: true, max: 120 },
-    { key: 'spec_group', label: 'Group', type: 'text', required: true, max: 80 },
+    {
+      key: 'spec_group',
+      label: 'Group',
+      type: 'specGroup',
+      required: true,
+      help: 'Add the group under Groups & templates first',
+    },
     { key: 'grade_material', label: 'Grade / material', type: 'text', max: 120 },
     { key: 'revision', label: 'Revision', type: 'text', max: 20 },
     { key: 'standard', label: 'Applicable standard', type: 'text', max: 120 },
     { key: 'approved_brands', label: 'Approved brands', type: 'text', max: 200 },
-    { key: 'uom', label: 'Unit of measure', type: 'text', max: 20 },
+    { key: 'uom', label: 'Unit of measurement', type: 'select', options: UOM },
     { key: 'boq_reference', label: 'BOQ item reference', type: 'text', max: 60 },
     { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
     { key: 'description', label: 'Description', type: 'textarea', max: 4000 },
@@ -853,7 +892,9 @@ export const BOQ_MAPPINGS: Register = {
     { key: 'specification_id', label: 'Specification', type: 'spec', required: true },
     { key: 'boq_reference', label: 'BOQ reference', type: 'text', required: true, max: 60 },
     { key: 'material_requirement', label: 'Material requirement', type: 'text', max: 160 },
-    { key: 'uom', label: 'Unit of measure', type: 'text', max: 20 },
+    { key: 'uom', label: 'Unit of measurement', type: 'select', options: UOM },
+    { key: 'approved_grade', label: 'Approved grade', type: 'text', max: 80 },
+    { key: 'inspection_checklist', label: 'Inspection checklist', type: 'text', max: 200 },
     { key: 'procurement_code', label: 'Procurement material code', type: 'text', max: 60 },
     { key: 'status', label: 'Status', type: 'select', options: BOQ_STATUS },
   ],
@@ -902,6 +943,8 @@ export const ROOM_SCHEDULES: Register = {
       type: 'number',
       help: 'Left empty, it is length × width',
     },
+    { key: 'wall_area_sqm', label: 'Wall area (sq m)', type: 'number' },
+    { key: 'ceiling_area_sqm', label: 'Ceiling area (sq m)', type: 'number' },
     { key: 'floor_finish', label: 'Floor finish', type: 'text', max: 80 },
     { key: 'wall_finish', label: 'Wall finish', type: 'text', max: 80 },
     { key: 'ceiling_finish', label: 'Ceiling finish', type: 'text', max: 80 },
@@ -977,5 +1020,84 @@ export const OPENING_SCHEDULES: Register = {
     { key: 'applicable_room', label: 'Applicable room', type: 'text', max: 80 },
     { key: 'drawing_reference', label: 'Drawing reference', type: 'text', max: 120 },
     { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
+  ],
+}
+
+export const SPEC_PACKAGES: readonly Option[] = [
+  ['Standard', 'Standard'],
+  ['Premium', 'Premium'],
+]
+
+/** A flat type of the project with the figures its flats already give (see unitTypeFacts). */
+const typeFact = (row: Row, ctx: Context, key: string): string => {
+  const type = (ctx.unitTypes ?? []).find((t) => t.id === row.unit_type_id)
+  const value = type?.[key]
+  return value === null || value === undefined || value === '' ? '—' : String(value)
+}
+
+export const UNIT_CONFIGURATIONS: Register = {
+  path: 'unit-configurations',
+  title: 'Unit configurations',
+  add: 'Add unit type',
+  noun: 'unit configuration',
+  statuses: AREA_STATUS,
+  defaults: { status: 'draft' },
+  columns: [
+    {
+      label: 'Configuration / code',
+      text: (r, ctx) => typeFact(r, ctx, 'name'),
+      sub: (r) => str(r, 'code'),
+    },
+    { label: 'Carpet area', text: (r, ctx) => typeFact(r, ctx, 'carpet') },
+    {
+      label: 'Built-up area',
+      text: (r) => (str(r, 'built_up_sqft') ? `${number(str(r, 'built_up_sqft'))} sq ft` : '—'),
+    },
+    { label: 'Saleable area', text: (r, ctx) => typeFact(r, ctx, 'saleable') },
+    {
+      label: 'Planned flats',
+      text: (r) => orDash(str(r, 'planned_units')),
+    },
+    { label: 'Bathrooms', text: (r) => orDash(str(r, 'bathrooms')) },
+    { label: 'Balconies', text: (r) => orDash(str(r, 'balconies')) },
+    { label: 'Parking', text: (r) => orDash(str(r, 'parking_entitlement')) },
+    statusColumn,
+  ],
+  fields: [
+    {
+      key: 'unit_type_id',
+      label: 'Flat type',
+      type: 'unitType',
+      required: true,
+      help: 'Carpet and saleable area come from the flats of this type',
+    },
+    {
+      key: 'planned_units',
+      label: 'Planned flats',
+      type: 'number',
+      help: 'How many flats of this type the design plans; the product mix compares it with the flats set up',
+    },
+    { key: 'planned_saleable_sqft', label: 'Planned saleable area (sq ft)', type: 'number' },
+    { key: 'built_up_sqft', label: 'Built-up area (sq ft)', type: 'number' },
+    { key: 'common_area_sqft', label: 'Common area allocation (sq ft)', type: 'number' },
+    { key: 'bathrooms', label: 'Bathrooms', type: 'number', help: 'A whole number' },
+    { key: 'balconies', label: 'Balconies', type: 'number', help: 'A whole number' },
+    {
+      key: 'parking_entitlement',
+      label: 'Parking entitlement',
+      type: 'text',
+      max: 60,
+      help: 'For example: 1 space',
+    },
+    { key: 'floor_plan_reference', label: 'Floor plan reference', type: 'text', max: 120 },
+    {
+      key: 'specification_package',
+      label: 'Specification package',
+      type: 'select',
+      options: SPEC_PACKAGES,
+    },
+    { key: 'target_segment', label: 'Target customer segment', type: 'text', max: 120 },
+    { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
+    { key: 'accessibility', label: 'Accessibility features', type: 'textarea', max: 4000 },
   ],
 }
