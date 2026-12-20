@@ -54,10 +54,22 @@ export const loadScheduleCheck = (projectId: string): Promise<ScheduleCheck> =>
 export type SalesReadiness = {
   ready: boolean
   checks: { key: string; label: string; passed: boolean; detail: string }[]
+  /** True when the project holds the release of flats back until it is ready. */
+  block_release: boolean
 }
 
 export const loadSalesReadiness = (projectId: string): Promise<SalesReadiness> =>
   authedFetch<SalesReadiness>(`/projects/${projectId}/sales-readiness`)
+
+/** Hold the release of flats for sale back until the design is ready, or stop holding it back. */
+export const saveDesignSettings = (
+  projectId: string,
+  blockRelease: boolean,
+): Promise<SalesReadiness> =>
+  authedFetch<SalesReadiness>(`/projects/${projectId}/design-settings`, {
+    method: 'PUT',
+    body: { block_release: blockRelease },
+  })
 
 /** The revisions and statuses a design deliverable has had, newest first. */
 export type DeliverableRevision = {

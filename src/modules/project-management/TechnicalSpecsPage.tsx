@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useAsync } from '@shared/api/useAsync'
 import { Tabs } from '@shared/components'
 import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
+import NextStep from './NextStep'
 import { loadAllRows, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import RegisterTable from '@modules/admin/foundation/RegisterTable'
 import { BOQ_MAPPINGS, SPEC_GROUPS, SPEC_ITEMS } from '@modules/admin/foundation/registers'
@@ -70,6 +71,7 @@ export default function TechnicalSpecsPage({
       }
       note="A specification is the reference the BOQ and procurement read. Here it is only recorded and linked; quantities and orders are not worked out from it."
     >
+      <NextStep step={3} />
       <Tabs
         variant="line"
         label="Specification sections"

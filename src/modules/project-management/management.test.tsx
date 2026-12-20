@@ -212,6 +212,7 @@ function server(
   } = {},
 ) {
   const calls: Call[] = []
+  let held = false
   const lines: Record<string, unknown>[] = []
   const floors: Record<string, unknown>[] = [...floorRows]
   const send = (status: number, body: unknown) =>
@@ -239,10 +240,20 @@ function server(
         return send(200, { towers, unit_types: [], parking_areas: [], ...more.structure })
       if (path === '/projects/p1/units') return page(gridUnits)
       if (path === '/projects/p1/towers/layout' && method === 'PUT') return send(200, towers)
-      if (path === '/projects/p1/sales-readiness') {
+      if (path === '/projects/p1/design-settings' && method === 'PUT') {
+        held = (body as { block_release: boolean }).block_release
+      }
+      if (path === '/projects/p1/sales-readiness' || path === '/projects/p1/design-settings') {
         return send(200, {
           ready: false,
+          block_release: held,
           checks: [
+            {
+              key: 'configurations',
+              label: 'Every flat type has an approved configuration',
+              passed: false,
+              detail: 'Not approved: 2 BHK.',
+            },
             {
               key: 'freeze',
               label: 'The design freeze is approved',
@@ -735,9 +746,68 @@ describe('Project management: the design and engineering pages', () => {
     server([tower()])
     renderAt('/project-management/design-planning')
     const panel = await screen.findByRole('region', { name: 'Readiness for sales release' })
-    expect(within(panel).getByText('1 open')).toBeInTheDocument()
+    expect(within(panel).getByText('2 open')).toBeInTheDocument()
     expect(within(panel).getByText(/No design freeze baseline has been added/)).toBeInTheDocument()
     expect(within(panel).queryByText('Flats are set up.')).not.toBeInTheDocument()
+  })
+
+  it('sends each open check to where it is put right', async () => {
+    server([tower()])
+    renderAt('/project-management/design-planning')
+    const panel = await screen.findByRole('region', { name: 'Readiness for sales release' })
+    expect(
+      within(panel).getByRole('link', {
+        name: 'Fix: Every flat type has an approved configuration',
+      }),
+    ).toHaveAttribute('href', '/project-management/unit-schedules')
+    // A check that belongs to this page opens its tab.
+    fireEvent.click(
+      within(panel).getByRole('button', { name: 'Fix: The design freeze is approved' }),
+    )
+    expect(screen.getByRole('tab', { name: 'Design freeze' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  })
+
+  it('holds the sale of flats back until the design is ready, when asked', async () => {
+    const calls = server([tower()])
+    renderAt('/project-management/design-planning')
+    const panel = await screen.findByRole('region', { name: 'Readiness for sales release' })
+    const box = within(panel).getByRole('checkbox', {
+      name: 'Hold back the sale of flats until every check passes',
+    })
+    expect(box).not.toBeChecked()
+    expect(within(panel).getByText(/Off\. The checks inform the team/)).toBeInTheDocument()
+    fireEvent.click(box)
+    await waitFor(() => expect(where(calls, 'PUT', '/projects/p1/design-settings')).toHaveLength(1))
+    expect(where(calls, 'PUT', '/projects/p1/design-settings')[0].body).toEqual({
+      block_release: true,
+    })
+    expect(
+      await within(panel).findByText(/Flats cannot be released for sale until/),
+    ).toBeInTheDocument()
+    expect(box).toBeChecked()
+  })
+
+  it('says which step of the design and engineering a page is, and where to go next', async () => {
+    server([tower()])
+    renderAt('/project-management/area')
+    const steps = await screen.findByRole('navigation', { name: 'Design and engineering steps' })
+    expect(within(steps).getByText('Step 1 of 4')).toBeInTheDocument()
+    expect(
+      within(steps).getByRole('link', { name: /Next: Design & Product Planning/ }),
+    ).toHaveAttribute('href', '/project-management/design-planning')
+  })
+
+  it('points the last step at the design freeze and the sales readiness', async () => {
+    server([tower()])
+    renderAt('/project-management/unit-schedules')
+    const steps = await screen.findByRole('navigation', { name: 'Design and engineering steps' })
+    expect(within(steps).getByText('Step 4 of 4')).toBeInTheDocument()
+    expect(
+      within(steps).getByRole('link', { name: /design freeze and sales readiness/ }),
+    ).toHaveAttribute('href', '/project-management/design-planning')
   })
 
   it('shows the revisions of a design deliverable', async () => {
@@ -825,6 +895,61 @@ describe('Project management: the design and engineering pages', () => {
     expect(await screen.findByLabelText('Rooms against the carpet area')).toHaveTextContent(
       /2 BHK: the rooms add up to 969 sq ft, more than the 800 sq ft/,
     )
+  })
+
+  it('opens everything about one flat type in one panel, to change what is there', async () => {
+    server([tower()], undefined, FOUNDATION, [], [flat('f1', 'u1', '1100')], {
+      structure: { unit_types: [{ id: 'u1', name: '2 BHK', bedrooms: 2, sort_order: 1 }] },
+      registers: {
+        'room-schedules': [
+          {
+            id: 'r1',
+            code: 'RM-001',
+            unit_type_id: 'u1',
+            name: 'Hall',
+            length_m: '5',
+            width_m: '4',
+            floor_area_sqm: '20',
+            status: 'draft',
+          },
+        ],
+      },
+    })
+    renderAt('/project-management/unit-schedules')
+    fireEvent.click(await screen.findByRole('button', { name: 'Configure 2 BHK' }))
+    const panel = await screen.findByRole('region', { name: 'Configure 2 BHK' })
+    expect(within(panel).getByText('Rooms (1)')).toBeInTheDocument()
+    expect(within(panel).getByText('Hall')).toBeInTheDocument()
+    expect(within(panel).getByText('5 × 4 m · 20 sq m')).toBeInTheDocument()
+    expect(within(panel).getByText('Needs openings')).toBeInTheDocument()
+    expect(within(panel).getByText(/No doors or windows yet/)).toBeInTheDocument()
+    expect(within(panel).getByText(/No plan yet/)).toBeInTheDocument()
+
+    // A room is changed in the form, with what was saved.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Edit the room Hall' }))
+    const form = await screen.findByRole('dialog')
+    expect(within(form).getByLabelText(/^Room/)).toHaveValue('Hall')
+    fireEvent.keyDown(form, { key: 'Escape' })
+  })
+
+  it('adds a room, a door or the plan to the flat type that is open', async () => {
+    server([tower()], undefined, FOUNDATION, [], [flat('f1', 'u1', '1100')], {
+      structure: { unit_types: [{ id: 'u1', name: '2 BHK', bedrooms: 2, sort_order: 1 }] },
+    })
+    renderAt('/project-management/unit-schedules')
+    fireEvent.click(await screen.findByRole('button', { name: 'Configure 2 BHK' }))
+    const panel = await screen.findByRole('region', { name: 'Configure 2 BHK' })
+    expect(within(panel).getByText(/No rooms yet/)).toBeInTheDocument()
+    for (const name of ['Add a room', 'Add an opening', 'Set the plan of 2 BHK']) {
+      fireEvent.click(within(panel).getByRole('button', { name }))
+      const form = await screen.findByRole('dialog')
+      // The flat type is already the one being configured.
+      expect(within(form).getByLabelText(/Flat type/)).toHaveDisplayValue('2 BHK')
+      fireEvent.keyDown(form, { key: 'Escape' })
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close 2 BHK' }))
+    expect(screen.queryByRole('region', { name: 'Configure 2 BHK' })).toBeNull()
   })
 
   it('totals the openings the project needs, from the server', async () => {

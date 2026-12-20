@@ -4,6 +4,7 @@ import { useAsync } from '@shared/api/useAsync'
 import { Badge, Tabs } from '@shared/components'
 import { towerLabel } from '@shared/utils/format'
 import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
+import NextStep from './NextStep'
 import {
   loadAllRows,
   loadGeneral,
@@ -110,7 +111,12 @@ export default function DesignPlanningPage({
       }
       note="The product mix is counted from the flats set up under Area & Building Configuration, and the project dates come from General Information. The deliverables and freeze baselines are tracked here."
     >
-      <SalesReadiness projectId={projectId} version={String(version)} />
+      <NextStep step={2} />
+      <SalesReadiness
+        projectId={projectId}
+        version={String(version)}
+        onTab={(next) => setTab(next)}
+      />
       <Tabs variant="line" label="Design sections" items={TABS} active={tab} onChange={setTab} />
       {tab === 'deliverables' && (
         <>

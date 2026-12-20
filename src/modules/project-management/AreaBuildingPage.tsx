@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useCan } from '@shared/auth/useCan'
 import { Tabs } from '@shared/components'
 import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
+import NextStep from './NextStep'
 import type { FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import RegisterTable from '@modules/admin/foundation/RegisterTable'
 import { AREA_STATEMENT, number } from '@modules/admin/foundation/registers'
@@ -86,6 +87,7 @@ export default function AreaBuildingPage({
       }
       note="The towers, floors, flats and parking set up here are what Inventory shows and Sales books. Change the structure here; the CRM only views and books it."
     >
+      <NextStep step={1} />
       {summary && summary.design.approved_freezes > 0 && (
         <p
           role="note"

@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
-import { Badge, Tabs } from '@shared/components'
+import { Badge, Button, Tabs } from '@shared/components'
 import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
+import FlatTypePanel from './FlatTypePanel'
+import NextStep from './NextStep'
 import {
   loadAllRows,
   type FoundationSummary,
@@ -48,12 +50,16 @@ export default function UnitSchedulesPage({
 }: UnitSchedulesPageProps) {
   const [tab, setTab] = useState('types')
   const [version, setVersion] = useState(0)
+  const [configuring, setConfiguring] = useState<string | null>(null)
   const inventory = useAsync(`mgmt-sched-inv:${projectId}`, () => loadProductMix(projectId))
   const rooms = useAsync(`mgmt-sched-rooms:${projectId}:${version}`, () =>
     loadAllRows(projectId, 'room-schedules'),
   )
   const openings = useAsync(`mgmt-sched-open:${projectId}:${version}`, () =>
     loadAllRows(projectId, 'opening-schedules'),
+  )
+  const configurations = useAsync(`mgmt-sched-config:${projectId}:${version}`, () =>
+    loadAllRows(projectId, 'unit-configurations'),
   )
   const check = useAsync(`mgmt-sched-check:${projectId}:${version}`, () =>
     loadScheduleCheck(projectId),
@@ -99,6 +105,7 @@ export default function UnitSchedulesPage({
       }
       note="The flat types and their counts come from the inventory. The rooms and openings are recorded here; the quantities are the number in a flat times the flats of that type."
     >
+      <NextStep step={4} />
       <Tabs variant="line" label="Schedule sections" items={TABS} active={tab} onChange={setTab} />
       {tab === 'rooms' && (
         <>
@@ -157,6 +164,7 @@ export default function UnitSchedulesPage({
                 'Rooms',
                 'Openings',
                 'Ready to approve',
+                'Action',
               ]}
               empty="Add the flats of the project under Area & Building Configuration."
               rows={facts.map((t) => [
@@ -176,8 +184,30 @@ export default function UnitSchedulesPage({
                 checkOf(check.data, t.id)?.rooms ?? '—',
                 checkOf(check.data, t.id)?.openings ?? '—',
                 <ReadyBadge key="r" row={checkOf(check.data, t.id)} />,
+                <Button
+                  key="c"
+                  size="sm"
+                  onClick={() => setConfiguring(t.id)}
+                  aria-label={`Configure ${t.name}`}
+                >
+                  Configure
+                </Button>,
               ])}
             />
+            {configuring && facts.some((t) => t.id === configuring) && (
+              <FlatTypePanel
+                key={configuring}
+                projectId={projectId}
+                type={facts.find((t) => t.id === configuring)!}
+                check={checkOf(check.data, configuring)}
+                configurations={configurations.data ?? []}
+                rooms={rooms.data ?? []}
+                openings={openings.data ?? []}
+                ctx={ctx}
+                onChanged={changed}
+                onClose={() => setConfiguring(null)}
+              />
+            )}
             <RegisterTable
               projectId={projectId}
               spec={UNIT_CONFIGURATIONS}

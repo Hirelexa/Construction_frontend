@@ -226,22 +226,17 @@ export function buildModel(
     2 * Math.max(0, ...buildings.map((b) => Math.abs(pick(b)) + size(b) / 2)) + GAP
   const across = (b: Building) => (b.rotation % 180 === 0 ? b.width : b.depth)
   const down = (b: Building) => (b.rotation % 180 === 0 ? b.depth : b.width)
-  const roadReach = (ends: (r: Road) => number[]): number =>
-    roads.length === 0
-      ? 0
-      : 2 * Math.max(...roads.flatMap((r) => ends(r).map((n) => Math.abs(n) + r.width / 2))) + GAP
+  // The camera frames the buildings only: a long road running off the site must not shrink them.
   return {
     buildings,
     roads,
     width: Math.max(
       columns * cellW,
       reach((b) => b.x, across),
-      roadReach((r) => [r.x1, r.x2]),
     ),
     depth: Math.max(
       rows * cellD,
       reach((b) => b.z, down),
-      roadReach((r) => [r.z1, r.z2]),
     ),
     height: Math.max(0, ...buildings.map((b) => b.height)),
     assumedHeights: buildings.some((b) => b.assumedHeight),
