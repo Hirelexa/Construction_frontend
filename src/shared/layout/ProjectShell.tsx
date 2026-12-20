@@ -225,9 +225,6 @@ export default function ProjectShell({ children }: PropsWithChildren) {
                   : 'Main navigation'
             }
             collapsed={collapsed}
-            heading={
-              inProjectManagement ? { before: 'area', text: 'Design & engineering' } : undefined
-            }
             onNavigate={closeMenu}
           />
         ) : (

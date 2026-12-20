@@ -1,3 +1,5 @@
+import InfoTip from './InfoTip'
+
 /**
  * One figure: a coloured dot with the label, the big value, one-line note. Tiles placed side by
  * side in a grid are drawn as a single divided panel (see `.stat-tile` in theme.css), not as
@@ -9,6 +11,7 @@ export default function StatTile({
   note,
   color = 'var(--color-brand)',
   dot = true,
+  noteAsTip = false,
 }: {
   label: string
   value: string
@@ -17,6 +20,8 @@ export default function StatTile({
   color?: string
   /** Draw the coloured dot beside the label (the default). */
   dot?: boolean
+  /** Show the note behind an "i" beside the label instead of as a line under the value. */
+  noteAsTip?: boolean
 }) {
   return (
     <div className="stat-tile">
@@ -31,10 +36,19 @@ export default function StatTile({
             }}
           />
         )}
-        {label}
+        <span>
+          {label}
+          {noteAsTip && note && (
+            <span className="ml-1 inline-flex align-[-2px]">
+              <InfoTip text={note} label={`About ${label}`} size={13} />
+            </span>
+          )}
+        </span>
       </div>
       <div className="mt-1 text-stat tabular-nums text-foreground-ink">{value}</div>
-      {note && <div className="mt-[2px] text-caption text-foreground-muted">{note}</div>}
+      {note && !noteAsTip && (
+        <div className="mt-[2px] text-caption text-foreground-muted">{note}</div>
+      )}
     </div>
   )
 }

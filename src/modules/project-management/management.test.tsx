@@ -1096,8 +1096,20 @@ describe('Project management: the set-up overview', () => {
     expect(within(design).getByText('Area & Building Configuration')).toBeInTheDocument()
     expect(within(design).getByText('Technical Specifications')).toBeInTheDocument()
     expect(within(design).queryByText('Coming next')).not.toBeInTheDocument()
-    // The four foundation steps, the four design steps and the three governance steps are counted.
-    expect(screen.getByText('2 of 11 steps complete')).toBeInTheDocument()
+    const planning = screen.getByRole('region', { name: 'Planning & commercial' })
+    const planningTitles = within(planning)
+      .getAllByRole('listitem')
+      .map((li) => li.querySelector('.text-subheading')?.textContent)
+    expect(planningTitles).toEqual([
+      'Property Inventory',
+      'Construction Planning & WBS',
+      'Feasibility & Budget',
+      'Cost Codes & Finance',
+      'Commercial & Mortgage',
+    ])
+    // The four foundation steps, the four design steps, the five planning & commercial steps and
+    // the three governance steps are counted.
+    expect(screen.getByText('2 of 16 steps complete')).toBeInTheDocument()
     expect(screen.getByText('Every step is built.')).toBeInTheDocument()
   })
 
@@ -1129,7 +1141,7 @@ describe('Project management: the set-up overview', () => {
       approvals: { ...FOUNDATION.approvals, status: 'complete' },
     })
     renderAt('/project-management/setup')
-    expect(await screen.findByText('4 of 11 steps complete')).toBeInTheDocument()
+    expect(await screen.findByText('4 of 16 steps complete')).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: /Continue with Area & Building Configuration/ }),
     ).toHaveAttribute('href', '/project-management/area')
@@ -1142,11 +1154,11 @@ describe('Project management: the set-up overview', () => {
     expect(within(nav).getAllByRole('link')[0]).toHaveAccessibleName('Project setup')
   })
 
-  it('lists the design and engineering steps under a heading, without a dot beside them', async () => {
+  it('lists the design and engineering steps in their own section, without a dot beside them', async () => {
     server([tower()], undefined, SUMMARY)
     renderAt('/project-management/area')
     const nav = await screen.findByRole('navigation', { name: 'Project management navigation' })
-    expect(within(nav).getByText('Design & engineering')).toBeInTheDocument()
+    expect(within(nav).getByRole('button', { name: /Design & Engineering/ })).toBeInTheDocument()
     for (const name of [
       'Area & Building Configuration',
       'Design & Product Planning',

@@ -2,7 +2,9 @@ import { ArrowRight, Check, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card, ProgressBar } from '@shared/components'
 import { STATUS_WORDS, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
+import { useAsync } from '@shared/api/useAsync'
 import { cn } from '@shared/utils/cn'
+import { loadPlanningSummary } from './planning/planningSummary'
 import { setupProgress, setupSteps, type SetupStep, type StepGroup } from './setupSteps'
 import type { ReadinessSummary } from './readinessApi'
 import type { WorkflowSummary } from './workflowApi'
@@ -10,6 +12,7 @@ import type { WorkflowSummary } from './workflowApi'
 const GROUPS: readonly StepGroup[] = [
   'Foundation',
   'Design & engineering',
+  'Planning & commercial',
   'Governance & activation',
 ]
 
@@ -32,6 +35,7 @@ export default function SetupOverview({
   workflow,
   readiness,
 }: SetupOverviewProps) {
+  const planning = useAsync(`planning-summary:${projectId}`, () => loadPlanningSummary(projectId))
   if (!summary) {
     if (problem) {
       return (
@@ -46,7 +50,7 @@ export default function SetupOverview({
       </p>
     )
   }
-  const steps = setupSteps(summary, projectId, workflow, readiness)
+  const steps = setupSteps(summary, projectId, workflow, readiness, planning.data)
   const { built, complete, percent, next, coming } = setupProgress(steps)
   let number = 0
 

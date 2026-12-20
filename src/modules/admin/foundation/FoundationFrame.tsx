@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link2, type LucideIcon } from 'lucide-react'
-import { Badge, StatTile } from '@shared/components'
+import { Badge, InfoTip, StatTile } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import { STATUS_WORDS, type PageStatus } from './foundationApi'
 import { FigureCards, IconTile, InfoBox, type Tone } from './setupLook'
@@ -14,6 +14,8 @@ type FoundationFrameProps = {
   figures: readonly Figure[] | undefined
   /** What the page means for the rest of the application, shown under the tables. */
   note: string
+  /** Show each figure's note and the page note behind an "i" instead of as text on the page. */
+  tips?: boolean
   children: ReactNode
   /** The look of the project set-up pages: icon tiles, separate figure cards, a headed note. */
   look?: 'setup'
@@ -28,6 +30,7 @@ export default function FoundationFrame({
   status,
   figures,
   note,
+  tips = false,
   children,
   look,
   icon,
@@ -40,7 +43,12 @@ export default function FoundationFrame({
         <div className="flex items-center gap-3">
           {setup && icon && <IconTile icon={icon} tone={tone} size={40} />}
           <div>
-            <h2 className={setup ? 'text-heading' : 'text-heading'}>{title}</h2>
+            <h2 className="flex items-center gap-2 text-heading">
+              {title}
+              {tips && (
+                <InfoTip text={note} label="Configuration rules and downstream dependency" />
+              )}
+            </h2>
             <p className="text-body text-foreground-muted">{description}</p>
           </div>
         </div>
@@ -63,12 +71,19 @@ export default function FoundationFrame({
             )}
           >
             {figures.map((f) => (
-              <StatTile key={f.label} label={f.label} value={f.value} note={f.note} dot={false} />
+              <StatTile
+                key={f.label}
+                label={f.label}
+                value={f.value}
+                note={f.note}
+                dot={false}
+                noteAsTip={tips}
+              />
             ))}
           </div>
         ))}
       {children}
-      {setup ? (
+      {tips ? null : setup ? (
         <InfoBox title="Configuration rules & downstream dependency">{note}</InfoBox>
       ) : (
         <div className="flex gap-2 rounded-control bg-info-soft px-3 py-2 text-caption text-info">

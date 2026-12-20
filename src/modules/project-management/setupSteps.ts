@@ -1,9 +1,11 @@
 import type { FoundationSummary, PageStatus } from '@modules/admin/foundation/foundationApi'
 import { number } from '@modules/admin/foundation/registers'
+import { PLANNING_PAGES, type PlanningSummary } from './planning/planningSummary'
 import type { ReadinessSummary } from './readinessApi'
 import type { WorkflowSummary } from './workflowApi'
 
-export type StepGroup = 'Foundation' | 'Design & engineering' | 'Governance & activation'
+export type StepGroup =
+  'Foundation' | 'Design & engineering' | 'Planning & commercial' | 'Governance & activation'
 
 export type SetupStep = {
   id: string
@@ -74,6 +76,7 @@ export function setupSteps(
   projectId: string,
   workflow?: WorkflowSummary,
   readiness?: ReadinessSummary,
+  planning?: PlanningSummary,
 ): SetupStep[] {
   const { general, land, legal, approvals, area, team, design, specifications, schedules } = summary
   const foundation = `/admin/projects/${projectId}`
@@ -177,6 +180,22 @@ export function setupSteps(
           : `${schedules.approved_configurations} of ${plural(schedules.unit_types, 'flat type', 'flat types')} configured · ${plural(schedules.rooms, 'room', 'rooms')} · ${plural(schedules.openings, 'opening', 'openings')}.`,
       to: '/project-management/unit-schedules',
     },
+    ...PLANNING_PAGES.map(({ id, path, title, description }): SetupStep => {
+      const page = planning?.[id]
+      return {
+        id,
+        group: 'Planning & commercial',
+        title,
+        description,
+        status: page?.status ?? 'not_started',
+        detail: !page
+          ? 'Loading…'
+          : page.records === 0
+            ? 'Nothing recorded yet.'
+            : `${plural(page.records, 'record', 'records')}.`,
+        to: `/project-management/${path}`,
+      }
+    }),
     {
       id: 'team',
       group: 'Governance & activation',

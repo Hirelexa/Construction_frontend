@@ -9,6 +9,11 @@ import { useProject } from '@shared/project/project'
 import { loadSummary, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import AreaBuildingPage from './AreaBuildingPage'
 import DesignPlanningPage from './DesignPlanningPage'
+import CommercialMortgagePage from './planning/commercial-mortgage/CommercialMortgagePage'
+import ConstructionPlanningPage from './planning/construction-planning/ConstructionPlanningPage'
+import CostCodesFinancePage from './planning/cost-codes/CostCodesFinancePage'
+import FeasibilityBudgetPage from './planning/feasibility-budget/FeasibilityBudgetPage'
+import PropertyInventoryPage from './planning/property-inventory/PropertyInventoryPage'
 import SetupOverview from './SetupOverview'
 import TeamPage from './TeamPage'
 import ReadinessPage from './ReadinessPage'
@@ -19,11 +24,22 @@ import UnitSchedulesPage from './UnitSchedulesPage'
 import WorkflowPage from './WorkflowPage'
 import { loadWorkflowSummary, type WorkflowSummary } from './workflowApi'
 
+/** The Planning & Commercial pages, by their address segment (the nav item's id). */
+const PLANNING_PAGES: Record<string, (props: { projectId: string }) => ReactNode> = {
+  'property-inventory': PropertyInventoryPage,
+  'construction-planning': ConstructionPlanningPage,
+  'feasibility-budget': FeasibilityBudgetPage,
+  'cost-codes': CostCodesFinancePage,
+  'commercial-mortgage': CommercialMortgagePage,
+}
+
 /**
  * Project management, mounted at /project-management/*: the set-up of the project chosen in the
  * top bar, step by step. For the people who manage projects or inventory (the server checks too).
- * The set-up overview and the pages of Design & engineering: Area & Building Configuration, Design &
- * Product Planning, Technical Specifications and Unit & Opening Schedules.
+ * The set-up overview, the pages of Design & engineering (Area & Building Configuration, Design &
+ * Product Planning, Technical Specifications and Unit & Opening Schedules), the five Planning &
+ * Commercial pages, and Governance & activation (Project Team, Workflow & Approvals, Readiness &
+ * Activation).
  */
 export default function ProjectManagementModule() {
   const project = useProject()
@@ -105,6 +121,18 @@ export default function ProjectManagementModule() {
           </ForProject>
         }
       />
+      {canManage &&
+        Object.entries(PLANNING_PAGES).map(([path, Page]) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId) => <Page key={projectId} projectId={projectId} />}
+              </ForProject>
+            }
+          />
+        ))}
       {canManage && (
         <Route
           path="team"

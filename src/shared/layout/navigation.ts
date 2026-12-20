@@ -44,7 +44,7 @@ export type RailItem = {
   permission?: string
   /** Shown to roles holding at least one of these. Use when several permissions open the page. */
   anyPermission?: readonly string[]
-  /** A heading shown above this item and the ones after it, until another item names a group. */
+  /** Items next to each other with the same group are drawn as one section that opens and closes. */
   group?: string
 }
 
@@ -155,8 +155,8 @@ export const railItems: readonly RailItem[] = [
  */
 /**
  * Project management's sidebar: the project's set-up overview, then the prototype's Design &
- * Engineering group. Only its first page is built; the others open a "coming next" page. Each id
- * is also the page's address segment.
+ * Engineering, Planning & Commercial and Governance & Activation groups, each a section that opens
+ * and closes. Each id is also the page's address segment.
  */
 export const projectManagementItems: readonly RailItem[] = [
   {
@@ -172,6 +172,7 @@ export const projectManagementItems: readonly RailItem[] = [
     label: 'Area & Building Configuration',
     to: '/project-management/area',
     match: '/project-management/area',
+    group: 'Design & Engineering',
     icon: Ruler,
     anyPermission: ['roles:manage', 'inventory:manage'],
   },
@@ -180,6 +181,7 @@ export const projectManagementItems: readonly RailItem[] = [
     label: 'Design & Product Planning',
     to: '/project-management/design-planning',
     match: '/project-management/design-planning',
+    group: 'Design & Engineering',
     icon: Layers,
     anyPermission: ['roles:manage', 'inventory:manage'],
   },
@@ -188,6 +190,7 @@ export const projectManagementItems: readonly RailItem[] = [
     label: 'Technical Specifications',
     to: '/project-management/technical-specifications',
     match: '/project-management/technical-specifications',
+    group: 'Design & Engineering',
     icon: ClipboardCheck,
     anyPermission: ['roles:manage', 'inventory:manage'],
   },
@@ -196,23 +199,72 @@ export const projectManagementItems: readonly RailItem[] = [
     label: 'Unit & Opening Schedules',
     to: '/project-management/unit-schedules',
     match: '/project-management/unit-schedules',
+    group: 'Design & Engineering',
     icon: LayoutGrid,
     anyPermission: ['roles:manage', 'inventory:manage'],
   },
+  // Planning & Commercial, one section in the sidebar; the server's planning APIs need roles:manage.
+  {
+    id: 'property-inventory',
+    label: 'Property Inventory',
+    to: '/project-management/property-inventory',
+    match: '/project-management/property-inventory',
+    group: 'Planning & Commercial',
+    icon: Building2,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'construction-planning',
+    label: 'Construction Planning & WBS',
+    to: '/project-management/construction-planning',
+    match: '/project-management/construction-planning',
+    group: 'Planning & Commercial',
+    icon: CalendarDays,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'feasibility-budget',
+    label: 'Feasibility & Budget',
+    to: '/project-management/feasibility-budget',
+    match: '/project-management/feasibility-budget',
+    group: 'Planning & Commercial',
+    icon: BarChart3,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'cost-codes',
+    label: 'Cost Codes & Finance',
+    to: '/project-management/cost-codes',
+    match: '/project-management/cost-codes',
+    group: 'Planning & Commercial',
+    icon: Wallet,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'commercial-mortgage',
+    label: 'Commercial & Mortgage',
+    to: '/project-management/commercial-mortgage',
+    match: '/project-management/commercial-mortgage',
+    group: 'Planning & Commercial',
+    icon: Handshake,
+    permission: 'roles:manage',
+  },
+  // Governance & Activation, one section in the sidebar.
   {
     id: 'team',
     label: 'Project Team',
     to: '/project-management/team',
     match: '/project-management/team',
+    group: 'Governance & Activation',
     icon: Users,
     permission: 'roles:manage',
-    group: 'Governance & Activation',
   },
   {
     id: 'workflow',
     label: 'Workflow & Approvals',
     to: '/project-management/workflow',
     match: '/project-management/workflow',
+    group: 'Governance & Activation',
     icon: Settings2,
     permission: 'roles:manage',
   },
@@ -221,6 +273,7 @@ export const projectManagementItems: readonly RailItem[] = [
     label: 'Readiness & Activation',
     to: '/project-management/readiness',
     match: '/project-management/readiness',
+    group: 'Governance & Activation',
     icon: CheckCircle2,
     permission: 'roles:manage',
   },
