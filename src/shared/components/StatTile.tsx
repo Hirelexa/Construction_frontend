@@ -15,7 +15,7 @@ export default function StatTile({
   note?: string
   /** colour of the dot beside the label (CSS colour or var) */
   color?: string
-  /** show the dot beside the label (default); pass false for a plain label */
+  /** Draw the coloured dot beside the label (the default). */
   dot?: boolean
 }) {
   return (

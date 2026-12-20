@@ -4,10 +4,14 @@ import { Badge, Button, Card, ProgressBar } from '@shared/components'
 import { STATUS_WORDS, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import { cn } from '@shared/utils/cn'
 import { setupProgress, setupSteps, type SetupStep, type StepGroup } from './setupSteps'
+import type { ReadinessSummary } from './readinessApi'
+import type { WorkflowSummary } from './workflowApi'
 
-// The design and engineering steps are in the sidebar, each with its own dot, so they are not
-// listed again here.
-const GROUPS: readonly StepGroup[] = ['Foundation']
+const GROUPS: readonly StepGroup[] = [
+  'Foundation',
+  'Design & engineering',
+  'Governance & activation',
+]
 
 type SetupOverviewProps = {
   projectId: string
@@ -15,6 +19,8 @@ type SetupOverviewProps = {
   summary: FoundationSummary | undefined
   /** Why the figures could not be read. */
   problem?: string
+  workflow?: WorkflowSummary
+  readiness?: ReadinessSummary
 }
 
 /** Where a project's set-up stands, step by step, and what to open next. */
@@ -23,6 +29,8 @@ export default function SetupOverview({
   projectName,
   summary,
   problem,
+  workflow,
+  readiness,
 }: SetupOverviewProps) {
   if (!summary) {
     if (problem) {
@@ -38,15 +46,8 @@ export default function SetupOverview({
       </p>
     )
   }
-  const steps = setupSteps(summary, projectId)
-  const foundation = steps.filter((s) => s.group === 'Foundation')
-  const { built, complete, percent, next: nextFoundation } = setupProgress(foundation)
-  // Once the foundation is in place, the button leads on to the first design step still to do.
-  const next =
-    nextFoundation ??
-    steps.find(
-      (s) => s.group === 'Design & engineering' && s.status !== 'complete' && s.status !== 'coming',
-    )
+  const steps = setupSteps(summary, projectId, workflow, readiness)
+  const { built, complete, percent, next, coming } = setupProgress(steps)
   let number = 0
 
   return (
@@ -62,12 +63,12 @@ export default function SetupOverview({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-subheading">
-              {complete} of {built} foundation steps complete
+              {complete} of {built} steps complete
             </p>
             <p className="text-caption text-foreground-muted">
-              {complete === built
-                ? 'The foundation is in place. The design and engineering steps are in the sidebar.'
-                : 'The design and engineering steps are in the sidebar.'}
+              {coming > 0
+                ? `${coming} more ${coming === 1 ? 'step is' : 'steps are'} coming next.`
+                : 'Every step is built.'}
             </p>
           </div>
           {next?.to ? (
@@ -80,7 +81,7 @@ export default function SetupOverview({
             <Badge tone="success">Set-up complete</Badge>
           )}
         </div>
-        <ProgressBar value={percent} label="Foundation progress" />
+        <ProgressBar value={percent} label="Set-up progress" />
       </Card>
 
       {GROUPS.map((group) => (

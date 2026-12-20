@@ -35,7 +35,11 @@ function problems(spec: Register, values: Values): Values {
           field.type === 'tower' ||
           field.type === 'unitType' ||
           field.type === 'spec' ||
-          field.type === 'specGroup'
+          field.type === 'specGroup' ||
+          field.type === 'role' ||
+          field.type === 'member' ||
+          field.type === 'employee' ||
+          field.type === 'workflow'
             ? `Select ${field.label.toLowerCase()}.`
             : `Enter ${field.label.toLowerCase()}.`
       }
@@ -158,24 +162,14 @@ export default function RecordDrawer({
       field.type === 'approval' ||
       field.type === 'tower' ||
       field.type === 'unitType' ||
-      field.type === 'spec'
+      field.type === 'spec' ||
+      field.type === 'role' ||
+      field.type === 'member' ||
+      field.type === 'employee' ||
+      field.type === 'workflow'
     ) {
-      const rows =
-        field.type === 'parcel'
-          ? ctx.parcels
-          : field.type === 'tower'
-            ? (ctx.towers ?? [])
-            : field.type === 'unitType'
-              ? (ctx.unitTypes ?? [])
-              : field.type === 'spec'
-                ? (ctx.specs ?? [])
-                : ctx.approvals
-      const label = (r: Row) =>
-        field.type === 'parcel'
-          ? parcelLabel(r)
-          : field.type === 'tower' || field.type === 'unitType'
-            ? String(r.name)
-            : `${String(r.code)} • ${String(r.name)}`
+      const rows = pickRows(field, ctx, row)
+      const label = (r: Row) => pickLabel(field, r)
       const labels = rows.map(label)
       return (
         <Select
@@ -230,6 +224,16 @@ export default function RecordDrawer({
       }
     >
       <form id="record-form" noValidate onSubmit={save} className="flex flex-col gap-3">
+        {row && spec.info && (
+          <dl className="grid gap-x-4 gap-y-1 rounded-control bg-neutral-soft px-3 py-2 sm:grid-cols-2">
+            {spec.info(row).map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-caption text-foreground-muted">{label}</dt>
+                <dd className="text-body font-semibold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           {spec.fields.map((field) => (
             <div
@@ -256,6 +260,49 @@ export default function RecordDrawer({
       </form>
     </Drawer>
   )
+}
+
+/** The records a drop-down offers: a person cannot report to themselves, so their own row is left out. */
+function pickRows(field: Field, ctx: Context, editing: Row | null): Row[] {
+  switch (field.type) {
+    case 'parcel':
+      return ctx.parcels
+    case 'tower':
+      return ctx.towers ?? []
+    case 'unitType':
+      return ctx.unitTypes ?? []
+    case 'spec':
+      return ctx.specs ?? []
+    case 'role':
+      return ctx.roles ?? []
+    case 'employee':
+      return ctx.employees ?? []
+    case 'workflow':
+      return ctx.workflows ?? []
+    case 'member':
+      return (ctx.members ?? []).filter((m) => m.id !== editing?.id)
+    default:
+      return ctx.approvals
+  }
+}
+
+function pickLabel(field: Field, r: Row): string {
+  switch (field.type) {
+    case 'parcel':
+      return parcelLabel(r)
+    case 'tower':
+    case 'unitType':
+    case 'role':
+      return String(r.name)
+    case 'employee':
+      return `${String(r.employee_code)} • ${String(r.full_name)}`
+    case 'workflow':
+      return `${String(r.code)} • ${String(r.name)}`
+    case 'member':
+      return `${String(r.employee_name ?? '—')} • ${String(r.role_name ?? '—')}`
+    default:
+      return `${String(r.code)} • ${String(r.name)}`
+  }
 }
 
 const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)

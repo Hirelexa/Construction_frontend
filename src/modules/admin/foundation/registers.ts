@@ -21,6 +21,10 @@ export type FieldType =
   | 'unitType'
   | 'spec'
   | 'specGroup'
+  | 'role'
+  | 'member'
+  | 'employee'
+  | 'workflow'
 
 export type Field = {
   key: string
@@ -48,6 +52,12 @@ export type Context = {
   specs?: Row[]
   /** The specification groups, for the group of a specification (it is kept by name). */
   groups?: Row[]
+  /** For the project team: the roles, the people on the team and the employees to choose from. */
+  roles?: Row[]
+  members?: Row[]
+  employees?: Row[]
+  /** For the approval levels: the workflows a level may belong to. */
+  workflows?: Row[]
 }
 
 export type Column = {
@@ -72,6 +82,8 @@ export type Register = {
   statuses?: readonly Option[]
   /** The status column of the table is filtered by this value. */
   defaults?: Record<string, string>
+  /** Read-only lines the drawer shows above the form for a saved record (what the server derived). */
+  info?: (row: Row) => readonly (readonly [label: string, value: string])[]
 }
 
 const str = (row: Row, key: string): string => {
@@ -84,6 +96,15 @@ export const labelOf = (options: readonly Option[] | undefined, value: string): 
 
 const day = (row: Row, key: string): string => (str(row, key) ? fmtDayYear(str(row, key)) : '—')
 const orDash = (text: string): string => text || '—'
+
+/** `48` hours as `2 days`, `36` as `36 hours`: the wait a workflow allows a level. */
+export function slaText(hours: number): string {
+  if (hours >= 24 && hours % 24 === 0) {
+    const days = hours / 24
+    return `${days} ${days === 1 ? 'day' : 'days'}`
+  }
+  return `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+}
 
 /** `8500.00` as `8,500` and `7350.5` as `7,350.5`, the way areas and amounts are read in India. */
 export function number(text: string): string {
@@ -221,6 +242,8 @@ export function toneOf(value: string): BadgeTone {
       'linked',
       'clear',
       'low',
+      'active',
+      'assigned',
     ].includes(value)
   )
     return 'success'
@@ -1106,5 +1129,286 @@ export const UNIT_CONFIGURATIONS: Register = {
     { key: 'target_segment', label: 'Target customer segment', type: 'text', max: 120 },
     { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
     { key: 'accessibility', label: 'Accessibility features', type: 'textarea', max: 4000 },
+  ],
+}
+
+// --- Project Team -----------------------------------------------------------------------------
+
+const MEMBER_STATUS: readonly Option[] = [
+  ['active', 'Active'],
+  ['inactive', 'Inactive'],
+]
+const YES_NO: readonly Option[] = [
+  ['true', 'Yes'],
+  ['false', 'No'],
+]
+
+/** The roles the project needs filled; each one is vacant while nobody active holds it. */
+export const TEAM_ROLES: Register = {
+  path: 'team-roles',
+  title: 'Project roles',
+  add: 'Add role',
+  noun: 'role',
+  defaults: { required: 'true' },
+  columns: [
+    { label: 'Role', text: (r) => str(r, 'name'), sub: (r) => orDash(str(r, 'department')) },
+    {
+      label: 'Required',
+      text: (r) => (str(r, 'required') === 'true' ? 'Yes' : 'No'),
+    },
+    {
+      label: 'Held by',
+      text: (r) => {
+        const n = Number(str(r, 'active_members'))
+        return n === 0 ? 'Vacant' : `${n} ${n === 1 ? 'person' : 'people'}`
+      },
+    },
+    { label: 'About', text: (r) => orDash(str(r, 'description')) },
+  ],
+  fields: [
+    { key: 'name', label: 'Role', type: 'text', required: true, max: 60 },
+    { key: 'department', label: 'Department', type: 'text', max: 60 },
+    {
+      key: 'required',
+      label: 'Must be filled',
+      type: 'select',
+      options: YES_NO,
+      required: true,
+      help: 'A required role counts as vacant until someone active holds it.',
+    },
+    { key: 'description', label: 'What the role does', type: 'textarea', max: 300 },
+  ],
+}
+
+const memberName = (row: Row): string => str(row, 'employee_name') || '—'
+
+/** The people on the project: an employee (the HRMS keeps the record) holding a role. */
+export const TEAM_MEMBERS: Register = {
+  path: 'team-members',
+  title: 'Team roster',
+  add: 'Assign member',
+  noun: 'member',
+  statuses: MEMBER_STATUS,
+  defaults: { status: 'active', allocation_percent: '100' },
+  info: (r) => [
+    ['Reference / detail', orDash(str(r, 'employee_code'))],
+    ['Department', orDash(str(r, 'department'))],
+    ['Across all projects', `${number(str(r, 'total_allocation_percent') || '0')}%`],
+  ],
+  columns: [
+    { label: 'Member / employee', text: memberName, sub: (r) => str(r, 'employee_code') },
+    { label: 'Role', text: (r) => orDash(str(r, 'role_name')) },
+    { label: 'Department', text: (r) => orDash(str(r, 'department')) },
+    {
+      label: 'Allocation',
+      text: (r) => `${number(str(r, 'allocation_percent'))}%`,
+      sub: (r) => {
+        const total = Number(str(r, 'total_allocation_percent'))
+        return total > 100 ? `${number(String(total))}% across projects — over 100%` : ''
+      },
+    },
+    {
+      label: 'Status',
+      text: (r) => labelOf(MEMBER_STATUS, str(r, 'status')),
+      status: (r) => str(r, 'status'),
+    },
+  ],
+  fields: [
+    { key: 'employee_id', label: 'Member / employee', type: 'employee', required: true },
+    { key: 'role_id', label: 'Role', type: 'role', required: true },
+    {
+      key: 'allocation_percent',
+      label: 'Allocation (%)',
+      type: 'number',
+      required: true,
+      unit: '%',
+      help: 'Their share of the working time on this project.',
+    },
+    { key: 'status', label: 'Status', type: 'select', options: MEMBER_STATUS, required: true },
+    { key: 'start_date', label: 'Start date', type: 'date' },
+    { key: 'end_date', label: 'End date', type: 'date' },
+    { key: 'reports_to_id', label: 'Reporting manager', type: 'member' },
+    { key: 'access_scope', label: 'Access scope', type: 'text', max: 120 },
+    { key: 'responsibilities', label: 'Responsibilities', type: 'textarea', max: 4000 },
+  ],
+}
+
+const roleCell = (row: Row, key: string): string => orDash(str(row, key))
+
+/** Who is Responsible, Accountable, Consulted and Informed for each process, as roles. */
+const COVERAGE: readonly Option[] = [
+  ['assigned', 'Assigned'],
+  ['pending', 'Pending'],
+]
+
+export const TEAM_RESPONSIBILITIES: Register = {
+  path: 'team-responsibilities',
+  title: 'Responsibility matrix',
+  add: 'Add responsibility',
+  noun: 'responsibility',
+  statuses: COVERAGE,
+  columns: [
+    {
+      label: 'Process / responsibility',
+      text: (r) => str(r, 'process'),
+      sub: (r) => str(r, 'area'),
+    },
+    { label: 'Responsible', text: (r) => roleCell(r, 'responsible_name') },
+    { label: 'Accountable', text: (r) => roleCell(r, 'accountable_name') },
+    { label: 'Consulted', text: (r) => roleCell(r, 'consulted_name') },
+    { label: 'Informed', text: (r) => roleCell(r, 'informed_name') },
+    {
+      label: 'Status',
+      text: (r) => (str(r, 'status') === 'assigned' ? 'Assigned' : 'Pending'),
+      status: (r) => str(r, 'status'),
+    },
+  ],
+  fields: [
+    { key: 'process', label: 'Process / responsibility', type: 'text', required: true, max: 160 },
+    { key: 'area', label: 'Area', type: 'text', max: 120 },
+    { key: 'responsible_id', label: 'Responsible', type: 'role', required: true },
+    { key: 'accountable_id', label: 'Accountable', type: 'role', required: true },
+    { key: 'consulted_id', label: 'Consulted', type: 'role' },
+    { key: 'informed_id', label: 'Informed', type: 'role' },
+    { key: 'delegation_rules', label: 'Delegation rules', type: 'textarea', max: 4000 },
+  ],
+}
+
+// --- Workflow & Approvals ---------------------------------------------------------------------
+
+export const SUBJECT_TYPES: readonly Option[] = [
+  ['project_activation', 'Project activation'],
+  ['legal_clearance', 'Legal clearance'],
+  ['area_baseline', 'Area baseline'],
+  ['design_freeze', 'Design freeze'],
+  ['budget_approval', 'Budget approval'],
+]
+const WORKFLOW_STATUS: readonly Option[] = [
+  ['active', 'Active'],
+  ['draft', 'Draft'],
+]
+const ENABLED: readonly Option[] = [
+  ['true', 'Enabled'],
+  ['false', 'Disabled'],
+]
+
+/** How each kind of request is approved: the route through the project's roles, and the time. */
+export const WORKFLOWS: Register = {
+  path: 'approval-workflows',
+  title: 'Workflow register',
+  add: 'Add workflow',
+  noun: 'workflow',
+  statuses: WORKFLOW_STATUS,
+  defaults: { status: 'draft', sla_hours: '48', return_for_correction: 'true' },
+  info: (r) => [
+    ['Approval route', orDash(str(r, 'route'))],
+    ['Approval levels', str(r, 'levels') || '0'],
+    ['Escalation role', orDash(str(r, 'escalation_role_name'))],
+  ],
+  columns: [
+    { label: 'Workflow / code', text: (r) => str(r, 'name'), sub: (r) => str(r, 'code') },
+    {
+      label: 'Source module',
+      text: (r) =>
+        orDash(str(r, 'source_module') || labelOf(SUBJECT_TYPES, str(r, 'subject_type'))),
+    },
+    {
+      label: 'Approval route',
+      text: (r) => orDash(str(r, 'route')),
+      sub: (r) => (Number(str(r, 'levels')) === 0 ? 'No levels yet' : ''),
+    },
+    { label: 'SLA', text: (r) => slaText(Number(str(r, 'sla_hours'))) },
+    {
+      label: 'Status',
+      text: (r) => labelOf(WORKFLOW_STATUS, str(r, 'status')),
+      status: (r) => str(r, 'status'),
+    },
+  ],
+  fields: [
+    { key: 'name', label: 'Workflow', type: 'text', required: true, max: 120 },
+    {
+      key: 'subject_type',
+      label: 'Approves',
+      type: 'select',
+      options: SUBJECT_TYPES,
+      required: true,
+    },
+    { key: 'source_module', label: 'Source module', type: 'text', max: 60 },
+    { key: 'trigger_event', label: 'Trigger event', type: 'text', max: 160 },
+    {
+      key: 'sla_hours',
+      label: 'SLA (hours)',
+      type: 'number',
+      required: true,
+      help: 'Whole hours a level may wait before the request is escalated.',
+    },
+    { key: 'escalation_role_id', label: 'Escalation role', type: 'role' },
+    {
+      key: 'return_for_correction',
+      label: 'Return for correction',
+      type: 'select',
+      options: ENABLED,
+      required: true,
+    },
+    { key: 'status', label: 'Status', type: 'select', options: WORKFLOW_STATUS, required: true },
+    { key: 'required_attachments', label: 'Required attachments', type: 'text', max: 300 },
+    { key: 'conditions', label: 'Conditions', type: 'textarea', max: 4000 },
+  ],
+}
+
+/** The steps of a workflow: which role approves each one, and who steps in when it is late. */
+export const LEVELS: Register = {
+  path: 'approval-levels',
+  title: 'Approval levels',
+  add: 'Add approval level',
+  noun: 'level',
+  defaults: { comment_required: 'false', level_order: '1' },
+  columns: [
+    { label: 'Level / rule', text: (r) => str(r, 'label'), sub: (r) => str(r, 'workflow_code') },
+    { label: 'Workflow', text: (r) => orDash(str(r, 'workflow_name')) },
+    {
+      label: 'Approver',
+      text: (r) => orDash(str(r, 'approver_name')),
+      sub: (r) => (str(r, 'alternate_name') ? `Alternate: ${str(r, 'alternate_name')}` : ''),
+    },
+    { label: 'Condition', text: (r) => orDash(str(r, 'condition')) },
+    {
+      label: 'Status',
+      text: (r) => labelOf(WORKFLOW_STATUS, str(r, 'status')),
+      status: (r) => str(r, 'status'),
+    },
+  ],
+  fields: [
+    { key: 'workflow_id', label: 'Workflow', type: 'workflow', required: true },
+    {
+      key: 'level_order',
+      label: 'Level',
+      type: 'number',
+      required: true,
+      help: 'The order of the step: 1 decides first.',
+    },
+    { key: 'name', label: 'Level name', type: 'text', required: true, max: 80 },
+    { key: 'approver_role_id', label: 'Approver role', type: 'role', required: true },
+    {
+      key: 'alternate_role_id',
+      label: 'Alternate approver (role)',
+      type: 'role',
+      help: 'Choose a role or a person as the alternate, not both.',
+    },
+    { key: 'alternate_employee_id', label: 'Alternate approver (person)', type: 'employee' },
+    { key: 'condition', label: 'Condition', type: 'text', max: 200 },
+    {
+      key: 'escalation_hours',
+      label: 'Escalation time (hours)',
+      type: 'number',
+      help: 'Leave empty to use the workflow’s SLA.',
+    },
+    {
+      key: 'comment_required',
+      label: 'Comment required',
+      type: 'select',
+      options: YES_NO,
+      required: true,
+    },
   ],
 }

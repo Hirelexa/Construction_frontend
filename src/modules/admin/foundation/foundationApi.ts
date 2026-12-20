@@ -210,6 +210,22 @@ export type FoundationSummary = {
     mapped_flats: number
     flats: number
   }
+  team: {
+    status: PageStatus
+    roles: number
+    required_roles: number
+    /** The required roles that an active person holds. */
+    filled_roles: number
+    /** The names of the required roles nobody holds. */
+    vacant_roles: string[]
+    members: number
+    active_members: number
+    responsibilities: number
+    /** Lines of the matrix whose Responsible or Accountable role is vacant. */
+    pending_responsibilities: number
+    /** Employees allocated above 100% across all their projects. */
+    over_allocated: number
+  }
 }
 
 export const loadSummary = (projectId: string): Promise<FoundationSummary> =>
@@ -294,3 +310,19 @@ export const generateFloors = (projectId: string, towerId: string): Promise<Gene
     method: 'POST',
     body: { tower_id: towerId },
   })
+
+/**
+ * The organization's active employees, for the drop-down that picks who holds a role. The HRMS
+ * keeps the employee record; the team only points at it.
+ */
+export async function loadEmployeeOptions(): Promise<Row[]> {
+  type EmployeeItem = { id: string; employee_code: string; full_name: string }
+  const rows: Row[] = []
+  for (let offset = 0; ; offset += 100) {
+    const page = await authedFetch<{ items: EmployeeItem[]; total: number }>(
+      `/hrms/employees${queryString({ status: 'active', limit: 100, offset })}`,
+    )
+    rows.push(...page.items.map((e) => ({ ...e })))
+    if (rows.length >= page.total || page.items.length === 0) return rows
+  }
+}

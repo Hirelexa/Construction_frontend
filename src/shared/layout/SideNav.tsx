@@ -130,12 +130,22 @@ export default function SideNav({
                 {heading.text}
               </p>
             )}
+            {item.group && item.group !== items[i - 1]?.group && (
+              <p
+                className={cn(
+                  'px-3 pt-4 pb-1 text-caption font-semibold tracking-wide text-foreground-muted uppercase',
+                  collapsed && 'lg:hidden',
+                )}
+              >
+                {item.group}
+              </p>
+            )}
             <NavRow
               item={item}
               on={matchesRoute(pathname, item.match)}
               hue={(i % 6) + 1}
               collapsed={collapsed}
-              steps={heading !== undefined}
+              steps={heading !== undefined || items.some((it) => Boolean(it.group))}
               dot={dots?.[item.id]}
               onNavigate={onNavigate}
             />

@@ -89,6 +89,18 @@ const SUMMARY: FoundationSummary = {
     mapped_flats: 0,
     flats: 0,
   },
+  team: {
+    status: 'not_started',
+    roles: 0,
+    required_roles: 0,
+    filled_roles: 0,
+    vacant_roles: [],
+    members: 0,
+    active_members: 0,
+    responsibilities: 0,
+    pending_responsibilities: 0,
+    over_allocated: 0,
+  },
 }
 
 const tower = (over: Partial<Tower> = {}): Tower => ({
@@ -1080,10 +1092,13 @@ describe('Project management: the set-up overview', () => {
     expect(within(foundation).getByText('1 of 4 approved · 0% complete.')).toBeInTheDocument()
     expect(within(foundation).getByText('Add the legal records.')).toBeInTheDocument()
 
-    // The design and engineering steps are in the sidebar, not listed again here.
-    expect(screen.queryByRole('region', { name: 'Design & engineering' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Add the specifications of the project.')).not.toBeInTheDocument()
-    expect(screen.getByText('2 of 4 foundation steps complete')).toBeInTheDocument()
+    const design = screen.getByRole('region', { name: 'Design & engineering' })
+    expect(within(design).getByText('Area & Building Configuration')).toBeInTheDocument()
+    expect(within(design).getByText('Technical Specifications')).toBeInTheDocument()
+    expect(within(design).queryByText('Coming next')).not.toBeInTheDocument()
+    // The four foundation steps, the four design steps and the three governance steps are counted.
+    expect(screen.getByText('2 of 11 steps complete')).toBeInTheDocument()
+    expect(screen.getByText('Every step is built.')).toBeInTheDocument()
   })
 
   it('points to the next step that is not finished and opens it', async () => {
@@ -1095,10 +1110,6 @@ describe('Project management: the set-up overview', () => {
       'href',
       '/admin/projects/p1/legal',
     )
-    // The design and engineering steps are in the sidebar, not in this list.
-    expect(
-      screen.queryByRole('link', { name: 'Open Area & Building Configuration' }),
-    ).not.toBeInTheDocument()
     const row = screen.getByText('Legal Documentation').closest('li')!
     expect(row).toHaveAttribute('aria-current', 'step')
   })
@@ -1118,7 +1129,7 @@ describe('Project management: the set-up overview', () => {
       approvals: { ...FOUNDATION.approvals, status: 'complete' },
     })
     renderAt('/project-management/setup')
-    expect(await screen.findByText('4 of 4 foundation steps complete')).toBeInTheDocument()
+    expect(await screen.findByText('4 of 11 steps complete')).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: /Continue with Area & Building Configuration/ }),
     ).toHaveAttribute('href', '/project-management/area')
