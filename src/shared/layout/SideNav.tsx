@@ -77,6 +77,16 @@ export default function SideNav({
       <ul className="flex flex-col gap-[2px]">
         {items.map((item, i) => (
           <li key={item.id}>
+            {item.group && item.group !== items[i - 1]?.group && (
+              <p
+                className={cn(
+                  'px-3 pb-1 pt-4 text-label font-semibold uppercase tracking-wide text-foreground-muted',
+                  collapsed && 'lg:hidden',
+                )}
+              >
+                {item.group}
+              </p>
+            )}
             <NavRow
               item={item}
               on={matchesRoute(pathname, item.match)}

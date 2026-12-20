@@ -1,7 +1,9 @@
 import type { FoundationSummary, PageStatus } from '@modules/admin/foundation/foundationApi'
 import { number } from '@modules/admin/foundation/registers'
+import type { ReadinessSummary } from './readinessApi'
+import type { WorkflowSummary } from './workflowApi'
 
-export type StepGroup = 'Foundation' | 'Design & engineering'
+export type StepGroup = 'Foundation' | 'Design & engineering' | 'Governance & activation'
 
 export type SetupStep = {
   id: string
@@ -45,12 +47,35 @@ function areaDetail(a: FoundationSummary['area']): string {
   return `${plural(a.towers, 'tower', 'towers')} · ${plural(a.flats, 'flat', 'flats')} · all approved.`
 }
 
+function teamDetail(t: FoundationSummary['team']): string {
+  if (t.roles === 0) return 'Add the roles the project needs.'
+  const todo: string[] = []
+  if (t.vacant_roles.length > 0) todo.push(`still to fill: ${some(t.vacant_roles)}`)
+  if (t.responsibilities === 0) todo.push('the responsibility matrix is empty')
+  else if (t.pending_responsibilities > 0) {
+    todo.push(`${plural(t.pending_responsibilities, 'line', 'lines')} of the matrix without people`)
+  }
+  if (t.over_allocated > 0) {
+    todo.push(`${plural(t.over_allocated, 'person', 'people')} allocated over 100%`)
+  }
+  if (todo.length > 0) {
+    const text = todo.join(' · ')
+    return text.charAt(0).toUpperCase() + text.slice(1) + '.'
+  }
+  return `${t.filled_roles} of ${t.required_roles} required roles filled · ${plural(t.active_members, 'person', 'people')}.`
+}
+
 /**
  * The steps of setting up a project, in the order to take them, each with where it stands. The
  * wording comes from the figures the server counts; nothing here is a guess.
  */
-export function setupSteps(summary: FoundationSummary, projectId: string): SetupStep[] {
-  const { general, land, legal, approvals, area } = summary
+export function setupSteps(
+  summary: FoundationSummary,
+  projectId: string,
+  workflow?: WorkflowSummary,
+  readiness?: ReadinessSummary,
+): SetupStep[] {
+  const { general, land, legal, approvals, area, team } = summary
   const foundation = `/admin/projects/${projectId}`
   const coming = (id: string, title: string, description: string): SetupStep => ({
     id,
@@ -131,6 +156,45 @@ export function setupSteps(summary: FoundationSummary, projectId: string): Setup
     ),
     coming('tech', 'Technical Specifications', 'Specification groups, standards and BOQ links'),
     coming('units', 'Unit & Opening Schedules', 'Unit types, room schedules, doors and windows'),
+    {
+      id: 'team',
+      group: 'Governance & activation',
+      title: 'Project Team',
+      description: 'Project roles, allocation and the responsibility matrix',
+      status: team.status,
+      detail: teamDetail(team),
+      to: '/project-management/team',
+    },
+    {
+      id: 'workflow',
+      group: 'Governance & activation',
+      title: 'Workflow & Approvals',
+      description: 'Approval routing, levels, requests and escalation',
+      status: workflow?.status ?? 'not_started',
+      detail:
+        workflow == null
+          ? 'Loading the workflow summary.'
+          : workflow.missing.length > 0
+            ? `Still to set up: ${some(workflow.missing)}.`
+            : `${workflow.active_workflows} of ${workflow.required_workflows} required workflows active.`,
+      to: '/project-management/workflow',
+    },
+    {
+      id: 'readiness',
+      group: 'Governance & activation',
+      title: 'Readiness & Activation',
+      description: 'Mandatory gates, evidence and guarded project activation',
+      status: readiness?.status ?? 'not_started',
+      detail:
+        readiness == null
+          ? 'Loading the readiness summary.'
+          : readiness.open_gates.length > 0
+            ? `Still open: ${some(readiness.open_gates)}.`
+            : readiness.activated
+              ? 'The project is active.'
+              : 'Every mandatory gate is clear.',
+      to: '/project-management/readiness',
+    },
   ]
 }
 

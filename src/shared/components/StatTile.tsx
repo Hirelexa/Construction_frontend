@@ -8,24 +8,29 @@ export default function StatTile({
   value,
   note,
   color = 'var(--color-brand)',
+  dot = true,
 }: {
   label: string
   value: string
   note?: string
   /** colour of the dot beside the label (CSS colour or var) */
   color?: string
+  /** Draw the coloured dot beside the label (the default). */
+  dot?: boolean
 }) {
   return (
     <div className="stat-tile">
       <div className="flex items-center gap-2 text-caption font-medium text-foreground-muted">
-        <span
-          aria-hidden="true"
-          className="h-[8px] w-[8px] shrink-0 rounded-full"
-          style={{
-            background: color,
-            boxShadow: `0 0 0 3px color-mix(in srgb, ${color} 18%, transparent)`,
-          }}
-        />
+        {dot && (
+          <span
+            aria-hidden="true"
+            className="h-[8px] w-[8px] shrink-0 rounded-full"
+            style={{
+              background: color,
+              boxShadow: `0 0 0 3px color-mix(in srgb, ${color} 18%, transparent)`,
+            }}
+          />
+        )}
         {label}
       </div>
       <div className="mt-1 text-stat tabular-nums text-foreground-ink">{value}</div>

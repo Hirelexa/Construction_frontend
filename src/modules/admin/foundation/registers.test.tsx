@@ -54,6 +54,18 @@ const SUMMARY: FoundationSummary = {
     building_approvals: 2,
     building_approvals_approved: 1,
   },
+  team: {
+    status: 'not_started',
+    roles: 0,
+    required_roles: 0,
+    filled_roles: 0,
+    vacant_roles: [],
+    members: 0,
+    active_members: 0,
+    responsibilities: 0,
+    pending_responsibilities: 0,
+    over_allocated: 0,
+  },
 }
 
 type Fields = Record<string, unknown>
