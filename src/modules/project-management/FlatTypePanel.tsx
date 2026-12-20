@@ -32,6 +32,20 @@ type FlatTypePanelProps = {
 }
 
 const text = (row: Row, key: string): string => String(row[key] ?? '')
+/** What a unit configuration says, in the words of a short list. */
+const planFacts = (plan: Row): string[] =>
+  [
+    text(plan, 'planned_units')
+      ? `${text(plan, 'planned_units')} flats planned`
+      : 'No planned flats yet',
+    text(plan, 'built_up_sqft')
+      ? `built-up ${Math.round(Number(text(plan, 'built_up_sqft'))).toLocaleString('en-IN')} sq ft`
+      : '',
+    text(plan, 'bathrooms') ? `${text(plan, 'bathrooms')} bathrooms` : '',
+    text(plan, 'balconies') ? `${text(plan, 'balconies')} balconies` : '',
+    text(plan, 'parking_entitlement'),
+    text(plan, 'specification_package') ? `${text(plan, 'specification_package')} package` : '',
+  ].filter(Boolean)
 const metres = (row: Row, key: string): string =>
   text(row, key) ? `${Number(text(row, key))}` : ''
 
@@ -113,14 +127,15 @@ export default function FlatTypePanel({
         }
       >
         {plan ? (
-          <p className="text-body">
-            {text(plan, 'planned_units')
-              ? `${text(plan, 'planned_units')} flats planned`
-              : 'No planned flats yet'}
-            {' · '}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body">
             <Badge tone={toneOf(text(plan, 'status'))}>
               {labelOf(AREA_STATUS, text(plan, 'status'))}
             </Badge>
+            {planFacts(plan).map((fact) => (
+              <span key={fact} className="text-caption text-foreground-muted">
+                {fact}
+              </span>
+            ))}
           </p>
         ) : (
           <Empty>No plan yet. Set how many flats of this type are planned, then approve it.</Empty>

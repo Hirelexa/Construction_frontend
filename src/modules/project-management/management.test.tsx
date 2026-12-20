@@ -856,7 +856,7 @@ describe('Project management: the design and engineering pages', () => {
     expect(within(row).getByText('Approved')).toBeInTheDocument()
   })
 
-  it('shows what the flats of each type carry, and the configurations of the flat types', async () => {
+  it('lists each flat type once, with what its flats carry and its configuration', async () => {
     server([tower()], undefined, FOUNDATION, [], [flat('f1', 'u1', '1100')], {
       structure: { unit_types: [{ id: 'u1', name: '2 BHK', bedrooms: 2, sort_order: 1 }] },
       registers: {
@@ -873,10 +873,27 @@ describe('Project management: the design and engineering pages', () => {
       },
     })
     renderAt('/project-management/unit-schedules')
-    expect(await screen.findByText('In the inventory')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Flat types' })).toBeInTheDocument()
+    expect(screen.queryByText('In the inventory')).toBeNull()
     const row = (await screen.findByText('UC-001')).closest('tr')!
-    expect(within(row).getByText('1,080 sq ft')).toBeInTheDocument()
+    expect(within(row).getByText('2 BHK')).toBeInTheDocument()
     expect(within(row).getByText('Approved')).toBeInTheDocument()
+    // The rest of the plan is in the panel of the type.
+    fireEvent.click(within(row).getByRole('button', { name: 'Configure 2 BHK' }))
+    const panel = await screen.findByRole('region', { name: 'Configure 2 BHK' })
+    expect(within(panel).getByText('built-up 1,080 sq ft')).toBeInTheDocument()
+    expect(within(panel).getByText('2 bathrooms')).toBeInTheDocument()
+  })
+
+  it('shows a flat type that has no configuration yet, so it is not missed', async () => {
+    server([tower()], undefined, FOUNDATION, [], [flat('f1', 'u1', '1100')], {
+      structure: { unit_types: [{ id: 'u1', name: '2 BHK', bedrooms: 2, sort_order: 1 }] },
+    })
+    renderAt('/project-management/unit-schedules')
+    const row = (await screen.findByText('No configuration yet')).closest('tr')!
+    expect(within(row).getByText('2 BHK')).toBeInTheDocument()
+    expect(within(row).getByText('Not set')).toBeInTheDocument()
+    expect(within(row).getByText('Needs rooms')).toBeInTheDocument()
   })
 
   it('says which flat types are ready to approve and warns of rooms that exceed the carpet area', async () => {
@@ -889,8 +906,8 @@ describe('Project management: the design and engineering pages', () => {
       },
     })
     renderAt('/project-management/unit-schedules')
-    const row = (await screen.findByText('In the inventory')).closest('div')!.parentElement!
-    expect(await within(row).findByText('Needs openings')).toBeInTheDocument()
+    const row = (await screen.findByText('Needs openings')).closest('tr')!
+    expect(within(row).getByText('2 BHK')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Room schedules' }))
     expect(await screen.findByLabelText('Rooms against the carpet area')).toHaveTextContent(
       /2 BHK: the rooms add up to 969 sq ft, more than the 800 sq ft/,

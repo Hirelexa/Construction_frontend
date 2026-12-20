@@ -12,16 +12,17 @@ import {
 } from '@modules/admin/foundation/foundationApi'
 import RegisterTable from '@modules/admin/foundation/RegisterTable'
 import {
+  AREA_STATUS,
   labelOf,
   OPENING_SCHEDULES,
   OPENING_TYPES,
   ROOM_SCHEDULES,
-  UNIT_CONFIGURATIONS,
+  toneOf,
 } from '@modules/admin/foundation/registers'
 import { loadScheduleCheck, type ScheduleCheck } from './designChecks'
 import { loadProductMix } from './productMix'
 import TypeTable from './TypeTable'
-import { areaRange, avgArea, sqft, typeFacts, typeRows } from './unitTypeFacts'
+import { areaRange, sqft, typeFacts, typeRows } from './unitTypeFacts'
 
 type UnitSchedulesPageProps = {
   projectId: string
@@ -141,58 +142,64 @@ export default function UnitSchedulesPage({
         ) : tab === 'types' ? (
           <>
             <div>
-              <h3 className="text-subheading">In the inventory</h3>
+              <h3 className="text-subheading">Flat types</h3>
               <p className="text-caption text-foreground-muted">
-                What the flats of each type already carry, counted from the inventory.
+                Each flat type with what its flats carry (from Inventory) and its design
+                configuration. Configure opens its plan, rooms and doors and windows.
               </p>
             </div>
             <TypeTable
               head={[
-                'Unit type',
-                'Bedrooms',
+                'Flat type',
                 'Flats',
                 'Saleable (sq ft)',
-                'Average saleable',
                 'Average carpet',
-                'Average balcony',
-                'Average common',
-                'Corner',
-                'Ready to move in',
-                'Mortgaged',
-                'Landowner / developer',
                 'Planned flats',
                 'Rooms',
                 'Openings',
+                'Configuration',
                 'Ready to approve',
                 'Action',
               ]}
               empty="Add the flats of the project under Area & Building Configuration."
-              rows={facts.map((t) => [
-                t.name,
-                t.bedrooms ?? '—',
-                t.flats,
-                areaRange(t),
-                avgArea(t),
-                sqft(t.avgCarpet),
-                sqft(t.avgBalcony),
-                sqft(t.avgCommon),
-                t.corner,
-                t.ready,
-                t.mortgaged,
-                `${t.landowner} / ${t.developer}`,
-                t.plannedUnits ?? '—',
-                checkOf(check.data, t.id)?.rooms ?? '—',
-                checkOf(check.data, t.id)?.openings ?? '—',
-                <ReadyBadge key="r" row={checkOf(check.data, t.id)} />,
-                <Button
-                  key="c"
-                  size="sm"
-                  onClick={() => setConfiguring(t.id)}
-                  aria-label={`Configure ${t.name}`}
-                >
-                  Configure
-                </Button>,
-              ])}
+              rows={facts.map((t) => {
+                const plan = (configurations.data ?? []).find(
+                  (r) => text(r, 'unit_type_id') === t.id,
+                )
+                const row = checkOf(check.data, t.id)
+                return [
+                  <span key="n">
+                    {t.name}
+                    <span className="block text-caption font-normal text-foreground-muted">
+                      {plan ? text(plan, 'code') : 'No configuration yet'}
+                    </span>
+                  </span>,
+                  t.flats,
+                  areaRange(t),
+                  sqft(t.avgCarpet),
+                  plan ? text(plan, 'planned_units') || '—' : '—',
+                  row?.rooms ?? '—',
+                  row?.openings ?? '—',
+                  plan ? (
+                    <Badge key="s" tone={toneOf(text(plan, 'status'))}>
+                      {labelOf(AREA_STATUS, text(plan, 'status'))}
+                    </Badge>
+                  ) : (
+                    <span key="s" className="text-caption text-foreground-muted">
+                      Not set
+                    </span>
+                  ),
+                  <ReadyBadge key="r" row={row} />,
+                  <Button
+                    key="c"
+                    size="sm"
+                    onClick={() => setConfiguring(t.id)}
+                    aria-label={`Configure ${t.name}`}
+                  >
+                    Configure
+                  </Button>,
+                ]
+              })}
             />
             {configuring && facts.some((t) => t.id === configuring) && (
               <FlatTypePanel
@@ -208,12 +215,6 @@ export default function UnitSchedulesPage({
                 onClose={() => setConfiguring(null)}
               />
             )}
-            <RegisterTable
-              projectId={projectId}
-              spec={UNIT_CONFIGURATIONS}
-              ctx={ctx}
-              onChanged={changed}
-            />
           </>
         ) : (
           <>
