@@ -1,0 +1,70 @@
+import { useState } from 'react'
+import { Tabs } from '@shared/components'
+import FoundationFrame from './FoundationFrame'
+import type { FoundationSummary } from './foundationApi'
+import { useAsync } from '@shared/api/useAsync'
+import { loadAllRows } from './foundationApi'
+import RegisterTable from './RegisterTable'
+import { LEGAL_RECORDS, LEGAL_RISKS, OBLIGATIONS, PARCELS, type Register } from './registers'
+
+const TABS: readonly { id: string; label: string; spec: Register }[] = [
+  { id: 'register', label: 'Legal register', spec: LEGAL_RECORDS },
+  { id: 'risks', label: 'Litigation & encumbrances', spec: LEGAL_RISKS },
+  { id: 'obligations', label: 'Contract obligations', spec: OBLIGATIONS },
+]
+
+type LegalPageProps = {
+  projectId: string
+  summary: FoundationSummary | undefined
+  onChanged: () => void
+}
+
+/** Title checks, agreements, cases and obligations: the project's legal record. */
+export default function LegalPage({ projectId, summary, onChanged }: LegalPageProps) {
+  const [tab, setTab] = useState('register')
+  const parcels = useAsync(`foundation-parcels:${projectId}:legal`, () =>
+    loadAllRows(projectId, PARCELS.path),
+  )
+  const legal = summary?.legal
+  const active = TABS.find((t) => t.id === tab) ?? TABS[0]
+
+  return (
+    <FoundationFrame
+      title="Legal Documentation"
+      description="Title verification, agreements & legal risks"
+      status={legal?.status}
+      figures={
+        legal && [
+          { label: 'Legal records', value: String(legal.records), note: 'Active project records' },
+          { label: 'Verified', value: String(legal.verified), note: 'Title & agreements' },
+          {
+            label: 'Under review',
+            value: String(legal.under_review),
+            note: 'Awaiting legal counsel',
+          },
+          {
+            label: 'Open observations',
+            value: String(legal.open_observations),
+            note: 'Requires correction',
+          },
+        ]
+      }
+      note="A record is cleared once it is uploaded, assigned to a reviewer, verified and any observations are corrected. Keep each version, its validity and who may see it."
+    >
+      <Tabs
+        variant="line"
+        label="Legal Documentation sections"
+        items={TABS.map(({ id, label }) => ({ id, label }))}
+        active={active.id}
+        onChange={setTab}
+      />
+      <RegisterTable
+        key={active.id}
+        projectId={projectId}
+        spec={active.spec}
+        ctx={{ parcels: parcels.data ?? [], approvals: [] }}
+        onChanged={onChanged}
+      />
+    </FoundationFrame>
+  )
+}

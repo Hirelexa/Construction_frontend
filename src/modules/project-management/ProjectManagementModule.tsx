@@ -1,0 +1,124 @@
+import { useState, type ReactNode } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { errorMessage } from '@shared/api/client'
+import { findProjectId } from '@shared/api/projects'
+import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
+import { EmptyState } from '@shared/components'
+import { projectManagementItems } from '@shared/layout/navigation'
+import { useProject } from '@shared/project/project'
+import { loadSummary, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
+import AreaBuildingPage from './AreaBuildingPage'
+import SetupOverview from './SetupOverview'
+
+/**
+ * Project management, mounted at /project-management/*: the set-up of the project chosen in the
+ * top bar, step by step. For the people who manage projects or inventory (the server checks too).
+ * The set-up overview and Area & Building Configuration are built; the other pages of Design &
+ * engineering come next.
+ */
+export default function ProjectManagementModule() {
+  const project = useProject()
+  const canManage = useCan('roles:manage')
+  const canStructure = useCan('inventory:manage')
+
+  if (!canManage && !canStructure) {
+    return (
+      <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger">
+        Only the people who manage projects or inventory can open Project management.
+      </p>
+    )
+  }
+  // The set-up overview reads the whole project's figures, which only project managers may.
+  const landing = canManage ? 'setup' : 'area'
+  return (
+    <Routes>
+      <Route index element={<Navigate to={`/project-management/${landing}`} replace />} />
+      {canManage && (
+        <Route
+          path="setup"
+          element={
+            <ForProject key={project.id} name={project.name}>
+              {(projectId, summary) => (
+                <SetupOverview projectId={projectId} projectName={project.name} summary={summary} />
+              )}
+            </ForProject>
+          }
+        />
+      )}
+      <Route
+        path="area"
+        element={
+          <ForProject key={project.id} name={project.name}>
+            {(projectId, summary, changed) => (
+              <AreaBuildingPage
+                key={projectId}
+                projectId={projectId}
+                summary={summary}
+                onChanged={changed}
+              />
+            )}
+          </ForProject>
+        }
+      />
+      {projectManagementItems
+        .filter((item) => item.id !== 'area' && item.id !== 'setup')
+        .map((item) => (
+          <Route
+            key={item.id}
+            path={item.id}
+            element={
+              <EmptyState
+                title={item.label}
+                description="This page of Design & engineering is coming next."
+              />
+            }
+          />
+        ))}
+      <Route path="*" element={<Navigate to={`/project-management/${landing}`} replace />} />
+    </Routes>
+  )
+}
+
+/**
+ * Finds the backend project of the one chosen in the top bar, reads its set-up figures, then shows
+ * the page for it. `changed` asks for the figures again after something was saved.
+ */
+function ForProject({
+  name,
+  children,
+}: {
+  name: string
+  children: (
+    projectId: string,
+    summary: FoundationSummary | undefined,
+    changed: () => void,
+  ) => ReactNode
+}) {
+  const canManage = useCan('roles:manage')
+  const [version, setVersion] = useState(0)
+  const found = useAsync(`project-management-project:${name}`, () => findProjectId(name))
+  const projectId = found.data ?? undefined
+  const summary = useAsync(
+    `project-management-summary:${projectId ?? ''}:${version}`,
+    () => loadSummary(projectId ?? ''),
+    { enabled: canManage && Boolean(projectId) },
+  ).data
+
+  if (found.error) {
+    return <EmptyState title="Could not load the project" description={errorMessage(found.error)} />
+  }
+  if (!projectId) {
+    return found.loading ? (
+      <p role="status" className="text-body text-foreground-muted">
+        Loading…
+      </p>
+    ) : (
+      <EmptyState
+        title={`${name} is not set up in the backend yet`}
+        description="Ask an administrator to create the project first."
+      />
+    )
+  }
+  return <>{children(projectId, summary, () => setVersion((v) => v + 1))}</>
+}

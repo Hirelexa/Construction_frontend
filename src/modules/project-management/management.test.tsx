@@ -1,0 +1,860 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../../app/App'
+import AppProviders from '../../app/AppProviders'
+import { startSession } from '../../shared/auth/session'
+import { apiError } from '../../test/mockApi'
+import type { FoundationSummary } from '../admin/foundation/foundationApi'
+import type { Tower } from './managementApi'
+
+const SUMMARY: FoundationSummary = {
+  general: { status: 'complete', missing: [] },
+  land: {
+    status: 'not_started',
+    parcels: 0,
+    total_area_sqm: '0',
+    developable_sqm: '0',
+    owners: 0,
+    ownership_groups: 0,
+    landowner_share_percent: null,
+    total_units: 0,
+    landowner_units: null,
+    developer_units: null,
+    unreconciled_parcels: 0,
+  },
+  legal: {
+    status: 'not_started',
+    records: 0,
+    verified: 0,
+    under_review: 0,
+    open_observations: 0,
+    open_risks: 0,
+  },
+  approvals: {
+    status: 'not_started',
+    applicable: 0,
+    approved: 0,
+    under_review: 0,
+    pending: 0,
+    percent_complete: 0,
+  },
+  area: {
+    status: 'in_progress',
+    towers: 2,
+    approved_towers: 1,
+    floors: 20,
+    flats: 0,
+    land_area_sqm: '18500.00',
+    statement_rows: 1,
+    approved_rows: 0,
+    residential_floors: 12,
+    built_up_sqm: '3361.00',
+    floor_rows: 2,
+    approved_floor_rows: 1,
+    gross_plot_sqm: '18500.00',
+    building_approvals: 2,
+    building_approvals_approved: 1,
+  },
+}
+
+const tower = (over: Partial<Tower> = {}): Tower => ({
+  id: 't1',
+  name: 'Tower A',
+  floors: 10,
+  kind: 'tower',
+  parking_levels: 2,
+  sort_order: 0,
+  phase: 'Phase 1',
+  podium_levels: 1,
+  commercial_floors: 1,
+  service_floors: 1,
+  refuge_floors: 1,
+  floor_height_m: '3.15',
+  building_height_m: '35.00',
+  structural_system: 'rcc',
+  lift_configuration: '2 passenger + 1 service',
+  construction_sequence: 1,
+  design_status: 'draft',
+  ...over,
+})
+
+/** A flat as the server lists it in the inventory grid. */
+const flat = (n: number, floor: number, status: string, towerId = 't1') => ({
+  id: `${towerId}-${floor}${n}`,
+  number: `${floor}0${n}`,
+  tower_id: towerId,
+  unit_type_id: 'u1',
+  floor,
+  position: n,
+  facing: 'east',
+  status,
+  saleable_area: '1000',
+  price: '5000000',
+})
+
+// The 3D drawing needs WebGL, which the test browser has not. A stand-in lists the buildings it was
+// given, so what reaches the model and what a click does can be checked.
+vi.mock('./TowerScene3D', () => ({
+  default: (props: {
+    model: { buildings: { id: string; name: string }[]; measured: boolean }
+    title: string
+    by: string
+    flats?: ReadonlyMap<string, readonly unknown[]>
+    spin: boolean
+    numbers: boolean
+    command: { name: string; n: number } | null
+    onHover: (id: string | null, floor?: number) => void
+    onSelect: (id: string) => void
+  }) => (
+    <div
+      role="img"
+      aria-label={props.title}
+      data-by={props.by}
+      data-spin={String(props.spin)}
+      data-numbers={String(props.numbers)}
+      data-command={props.command ? `${props.command.name}:${props.command.n}` : ''}
+      data-measured={String(props.model.measured)}
+      data-flats={String(
+        props.flats ? [...props.flats.values()].reduce((n, r) => n + r.length, 0) : -1,
+      )}
+    >
+      {props.model.buildings.map((b) => (
+        <button
+          key={b.id}
+          type="button"
+          onClick={() => props.onSelect(b.id)}
+          onMouseEnter={() => props.onHover(b.id, 3)}
+          onMouseLeave={() => props.onHover(null)}
+        >
+          {`Building ${b.name}`}
+        </button>
+      ))}
+    </div>
+  ),
+}))
+
+type Call = { method: string; path: string; body: unknown }
+
+/** A server for Project management: the project, the structure and the area statement. */
+function server(
+  towers: Tower[],
+  refuse?: { status: number; message: string },
+  summary: FoundationSummary = SUMMARY,
+  floorRows: Record<string, unknown>[] = [],
+  gridUnits: Record<string, unknown>[] = [],
+) {
+  const calls: Call[] = []
+  const lines: Record<string, unknown>[] = []
+  const floors: Record<string, unknown>[] = [...floorRows]
+  const send = (status: number, body: unknown) =>
+    new Response(status === 204 ? null : JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  const page = (items: unknown[]) =>
+    send(200, { items, total: items.length, limit: 100, offset: 0 })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const url = new URL(String(input))
+      const method = init.method ?? 'GET'
+      const path = url.pathname.replace('/api/v1', '')
+      const body = init.body ? (JSON.parse(String(init.body)) as unknown) : undefined
+      calls.push({ method, path, body })
+
+      if (path === '/projects')
+        return page([
+          { id: 'p1', code: 'fernet', name: 'Fernet', city: 'Hyderabad', status: 'planning' },
+        ])
+      if (path === '/projects/p1/foundation-summary') return send(200, summary)
+      if (path === '/projects/p1/structure')
+        return send(200, { towers, unit_types: [], parking_areas: [] })
+      if (path === '/projects/p1/units') return page(gridUnits)
+      if (path === '/projects/p1/parking-slots') return page([])
+      if (path === '/projects/p1/units/stats') {
+        // The flats: 60 in Tower A and 30 in the clubhouse's neighbour, by tower and by type.
+        return url.searchParams.get('group_by') === 'tower'
+          ? send(200, {
+              group_by: 'tower',
+              total: 90,
+              rows: [
+                { key: 't1', label: 'Tower A', count: 60 },
+                { key: 't2', label: 'Club', count: 30 },
+              ],
+            })
+          : send(200, {
+              group_by: 'unit_type',
+              total: 90,
+              rows: [
+                { key: 'u1', label: '2 BHK', count: 50 },
+                { key: 'u2', label: '3 BHK', count: 40 },
+              ],
+            })
+      }
+      if (path === '/projects/p1/towers' && method === 'POST') {
+        if (refuse) return send(refuse.status, apiError('unprocessable', refuse.message))
+        return send(201, { ...tower({ id: 't9' }), ...(body as object) })
+      }
+      if (/^\/projects\/p1\/towers\/\w+$/.test(path) && method === 'PATCH') {
+        if (refuse) return send(refuse.status, apiError('unprocessable', refuse.message))
+        return send(200, { ...towers[0], ...(body as object) })
+      }
+      if (path === '/projects/p1/floor-configuration') {
+        if (method === 'POST') {
+          const row = { id: 'fl1', code: 'FL-001', ...(body as object) }
+          floors.push(row)
+          return send(201, row)
+        }
+        return page(floors)
+      }
+      if (path === '/projects/p1/area-statement') {
+        if (method === 'POST') {
+          const row = { id: 'ar1', code: 'AR-001', ...(body as object) }
+          lines.push(row)
+          return send(201, row)
+        }
+        return page(lines)
+      }
+      throw new Error(`Unexpected request: ${method} ${url.pathname}`)
+    }),
+  )
+  return calls
+}
+
+const where = (calls: Call[], method: string, path: string) =>
+  calls.filter((c) => c.method === method && c.path === path)
+
+function signInWith(permissions: string[]) {
+  startSession(
+    {
+      id: 'u1',
+      name: 'Ada Admin',
+      email: 'ada@acme.test',
+      roleLabel: 'Administrator',
+      organization: 'Acme',
+      projects: 'All projects',
+      permissions,
+    },
+    'admin-token',
+    900,
+  )
+}
+
+function renderAt(path: string) {
+  window.history.pushState({}, '', path)
+  return render(
+    <AppProviders>
+      <App />
+    </AppProviders>,
+  )
+}
+
+const BOTH = ['roles:manage', 'inventory:manage']
+
+beforeEach(() => {
+  signInWith(BOTH)
+})
+
+describe('Project management: the module', () => {
+  it('opens in the app frame with its own sidebar, for the project chosen in the top bar', async () => {
+    server([tower()])
+    renderAt('/project-management/area')
+    expect(
+      await screen.findByRole('heading', { name: 'Area & Building Configuration' }),
+    ).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/project-management/area')
+    // The app frame: the sidebar of the module, the Workspace switcher and the project switcher.
+    const nav = screen.getByRole('navigation', { name: 'Project management navigation' })
+    expect(
+      within(nav).getByRole('link', { name: 'Area & Building Configuration' }),
+    ).toHaveAttribute('aria-current', 'page')
+    const workspace = screen.getByRole('navigation', { name: 'Workspace' })
+    expect(within(workspace).getByRole('link', { name: 'Project management' })).toHaveAttribute(
+      'aria-current',
+      'location',
+    )
+    expect(screen.getByRole('button', { name: 'Project switcher' })).toHaveTextContent('Fernet')
+    // It is not the settings frame.
+    expect(screen.queryByRole('navigation', { name: 'Admin sections' })).toBeNull()
+  })
+
+  it('shows the page, the pages still to come, and keeps the address clean', async () => {
+    server([tower()])
+    renderAt('/project-management/setup/setup/setup')
+    expect(await screen.findByRole('heading', { name: 'Project setup' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/project-management/setup')
+
+    const nav = screen.getByRole('navigation', { name: 'Project management navigation' })
+    fireEvent.click(within(nav).getByRole('link', { name: 'Area & Building Configuration' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Area & Building Configuration' }),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('1 approved')).toBeInTheDocument()
+    expect(screen.getByText('18,500')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/project-management/area')
+
+    fireEvent.click(within(nav).getByRole('link', { name: 'Technical Specifications' }))
+    expect(await screen.findByText(/coming next/)).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/project-management/technical-specifications')
+  })
+
+  it('is closed to people who manage neither projects nor inventory', async () => {
+    signInWith(['audit:view'])
+    const calls = server([])
+    renderAt('/project-management/area')
+    expect(
+      await screen.findByText(/Only the people who manage projects or inventory/),
+    ).toBeInTheDocument()
+    expect(calls.filter((c) => c.path.includes('/p1/'))).toHaveLength(0)
+  })
+
+  it('shows only the tabs a person may use', async () => {
+    signInWith(['inventory:manage'])
+    server([tower()])
+    renderAt('/project-management/area')
+    await screen.findByRole('table', { name: 'Tower configuration' })
+    expect(screen.getByRole('tab', { name: 'Structure & flats' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Area statement' })).toBeNull()
+  })
+})
+
+describe('Project management: tower configuration', () => {
+  it('lists the buildings with their phase, basements, floors and status', async () => {
+    server([
+      tower(),
+      tower({ id: 't2', name: 'Club', kind: 'clubhouse', phase: null, design_status: 'approved' }),
+    ])
+    renderAt('/project-management/area')
+    const table = await screen.findByRole('table', { name: 'Tower configuration' })
+    expect(within(table).getAllByRole('row')).toHaveLength(4) // the heading, two buildings, the total
+    expect(within(table).getByText('Phase 1')).toBeInTheDocument()
+    expect(within(table).getByText('Clubhouse')).toBeInTheDocument()
+    expect(within(table).getByText('Approved')).toBeInTheDocument()
+    expect(within(table).getByText('Draft')).toBeInTheDocument()
+  })
+
+  it('shows the flats in each tower, the total and the flats by type', async () => {
+    server([tower(), tower({ id: 't2', name: 'Club', kind: 'clubhouse', floors: 2 })])
+    renderAt('/project-management/area')
+    const table = await screen.findByRole('table', { name: 'Tower configuration' })
+    expect(within(table).getByRole('columnheader', { name: 'Flats' })).toBeInTheDocument()
+    const a = within(table).getByRole('row', { name: /Tower A/ })
+    await waitFor(() => expect(within(a).getAllByRole('cell')[4]).toHaveTextContent('60'))
+    expect(
+      within(within(table).getByRole('row', { name: /Club/ })).getAllByRole('cell')[4],
+    ).toHaveTextContent('30')
+    const total = within(table).getByRole('row', { name: /Total flats/ })
+    expect(total).toHaveTextContent('90')
+    expect(total).toHaveTextContent('2 buildings')
+    const types = screen.getByLabelText('Flats by type')
+    expect(within(types).getByText('2 BHK · 50')).toBeInTheDocument()
+    expect(within(types).getByText('3 BHK · 40')).toBeInTheDocument()
+  })
+
+  it('changes a tower, sending only what changed', async () => {
+    const calls = server([tower()])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'View or edit Tower A' }))
+    expect(await screen.findByLabelText(/Phase/)).toHaveValue('Phase 1')
+    save()
+    expect(await screen.findByText('You have not changed anything.')).toBeInTheDocument()
+    expect(where(calls, 'PATCH', '/projects/p1/towers/t1')).toHaveLength(0)
+
+    fillIn(/Phase/, '')
+    fillIn(/Design status/, 'Approved')
+    fillIn(/Building height/, '36.5')
+    save()
+    expect(await screen.findByText('Tower saved')).toBeInTheDocument()
+    expect(where(calls, 'PATCH', '/projects/p1/towers/t1')[0].body).toEqual({
+      phase: null,
+      design_status: 'approved',
+      building_height_m: '36.5',
+    })
+  })
+
+  it('checks the figures before asking the server', async () => {
+    const calls = server([tower()])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'View or edit Tower A' }))
+    await screen.findByLabelText(/Phase/)
+    fillIn(/Floor-to-floor height/, '0')
+    fillIn(/Service floors/, 'two')
+    fillIn(/Podium levels/, '21')
+    save()
+    expect(
+      await screen.findAllByText('Enter a number above 0, with up to two decimals.'),
+    ).toHaveLength(1)
+    expect(screen.getByText('Enter a whole number from 0 to 50.')).toBeInTheDocument()
+    expect(screen.getByText('Enter a whole number from 0 to 20.')).toBeInTheDocument()
+    expect(where(calls, 'PATCH', '/projects/p1/towers/t1')).toHaveLength(0)
+  })
+
+  it('does not accept more commercial, service and refuge floors than floors', async () => {
+    const calls = server([tower({ floors: 3 })])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'View or edit Tower A' }))
+    await screen.findByLabelText(/Phase/)
+    fillIn(/Commercial floors/, '2')
+    save()
+    expect(await screen.findByRole('alert')).toHaveTextContent('cannot be more than the 3 floors')
+    expect(where(calls, 'PATCH', '/projects/p1/towers/t1')).toHaveLength(0)
+  })
+
+  it("shows the server's reason when a save is refused", async () => {
+    server([tower()], { status: 422, message: 'The design could not be saved.' })
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'View or edit Tower A' }))
+    await screen.findByLabelText(/Phase/)
+    fillIn(/Phase/, 'Phase 2')
+    save()
+    expect(await screen.findByRole('alert')).toHaveTextContent('The design could not be saved.')
+  })
+
+  it('adds a tower with its name, floors and design', async () => {
+    const calls = server([])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: /Add tower/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save tower' }))
+    expect(await screen.findByText('Enter tower name.')).toBeInTheDocument()
+    expect(screen.getByText('Enter a number.')).toBeInTheDocument()
+    expect(where(calls, 'POST', '/projects/p1/towers')).toHaveLength(0)
+
+    fillIn(/Tower name/, ' Tower B ')
+    fillIn(/^Floors/, '12')
+    fillIn(/Structural system/, 'Steel')
+    save('Save tower')
+    expect(await screen.findByText('Tower added')).toBeInTheDocument()
+    expect(where(calls, 'POST', '/projects/p1/towers')[0].body).toMatchObject({
+      name: 'Tower B',
+      floors: 12,
+      structural_system: 'steel',
+      podium_levels: 0,
+      design_status: 'draft',
+      phase: null,
+    })
+  })
+})
+
+// What the Project foundation holds, for the pages that follow it.
+const FOUNDATION: FoundationSummary = {
+  ...SUMMARY,
+  land: {
+    ...SUMMARY.land,
+    status: 'complete',
+    parcels: 3,
+    total_area_sqm: '18500.00',
+    landowner_share_percent: '40',
+    total_units: 98,
+    landowner_units: 39,
+    developer_units: 59,
+  },
+  approvals: { ...SUMMARY.approvals, status: 'in_progress', applicable: 4, approved: 1 },
+}
+
+describe('Project management: the set-up overview', () => {
+  it('is where Project management opens, and lists the steps in order with where each stands', async () => {
+    server([tower()], undefined, FOUNDATION)
+    renderAt('/project-management')
+    expect(await screen.findByRole('heading', { name: 'Project setup' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/project-management/setup')
+
+    const foundation = await screen.findByRole('region', { name: 'Foundation' })
+    const titles = within(foundation)
+      .getAllByRole('listitem')
+      .map((li) => li.querySelector('.text-subheading')?.textContent)
+    expect(titles).toEqual([
+      'General Information',
+      'Land & Ownership',
+      'Legal Documentation',
+      'Liaisoning & Approvals',
+    ])
+    expect(within(foundation).getByText('3 parcels · 18,500 sq m.')).toBeInTheDocument()
+    expect(within(foundation).getByText('1 of 4 approved · 0% complete.')).toBeInTheDocument()
+    expect(within(foundation).getByText('Add the legal records.')).toBeInTheDocument()
+
+    const design = screen.getByRole('region', { name: 'Design & engineering' })
+    expect(within(design).getByText('Area & Building Configuration')).toBeInTheDocument()
+    expect(within(design).getAllByText('Coming next').length).toBeGreaterThanOrEqual(3)
+    // Only the five steps that are built count.
+    expect(screen.getByText('2 of 5 steps complete')).toBeInTheDocument()
+    expect(screen.getByText('3 more steps are coming next.')).toBeInTheDocument()
+  })
+
+  it('points to the next step that is not finished and opens it', async () => {
+    server([tower()], undefined, FOUNDATION)
+    renderAt('/project-management/setup')
+    const next = await screen.findByRole('link', { name: /Continue with Legal Documentation/ })
+    expect(next.closest('a')).toHaveAttribute('href', '/admin/projects/p1/legal')
+    expect(screen.getByRole('link', { name: 'Start Legal Documentation' })).toHaveAttribute(
+      'href',
+      '/admin/projects/p1/legal',
+    )
+    expect(
+      screen.getByRole('link', { name: 'Open Area & Building Configuration' }),
+    ).toHaveAttribute('href', '/project-management/area')
+    const row = screen.getByText('Legal Documentation').closest('li')!
+    expect(row).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('says what is still to do on the Area step from the real figures', async () => {
+    server([tower()], undefined, FOUNDATION)
+    renderAt('/project-management/setup')
+    expect(
+      await screen.findByText(
+        /1 tower still in draft · no flats set up yet · area lines to approve · building approvals still to come · floors to approve\./i,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('is first in the sidebar for those who manage projects', async () => {
+    server([tower()], undefined, FOUNDATION)
+    renderAt('/project-management/area')
+    const nav = await screen.findByRole('navigation', { name: 'Project management navigation' })
+    expect(within(nav).getAllByRole('link')[0]).toHaveAccessibleName('Project setup')
+  })
+
+  it('is left out for people who only manage inventory, who open the Area page', async () => {
+    signInWith(['inventory:manage'])
+    server([tower()])
+    renderAt('/project-management')
+    expect(
+      await screen.findByRole('heading', { name: 'Area & Building Configuration' }),
+    ).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/project-management/area')
+    expect(
+      within(screen.getByRole('navigation', { name: 'Project management navigation' })).queryByRole(
+        'link',
+        { name: 'Project setup' },
+      ),
+    ).toBeNull()
+  })
+})
+
+describe('Project management: the floors', () => {
+  it('adds a floor to a building', async () => {
+    const calls = server([tower()])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Floor configuration' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Add floor/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save floor' }))
+    expect(await screen.findByText('Select tower.')).toBeInTheDocument()
+    expect(screen.getByText('Enter floor.')).toBeInTheDocument()
+    expect(where(calls, 'POST', '/projects/p1/floor-configuration')).toHaveLength(0)
+
+    fillIn(/Tower/, 'Tower A', 'dialog')
+    fillIn(/^Floor\b(?!\s+(type|area|height|drawing))/, 'Ground floor', 'dialog')
+    fillIn(/Floor type/, 'Parking', 'dialog')
+    fillIn(/Floor area/, '1680', 'dialog')
+    fillIn(/Flats on this floor/, '8', 'dialog')
+    fireEvent.click(screen.getByRole('button', { name: 'Save floor' }))
+    expect(await screen.findByText('Floor added')).toBeInTheDocument()
+    expect(where(calls, 'POST', '/projects/p1/floor-configuration')[0].body).toMatchObject({
+      tower_id: 't1',
+      name: 'Ground floor',
+      floor_type: 'parking',
+      area_sqm: '1680',
+      unit_count: '8',
+      status: 'draft',
+    })
+  })
+
+  it('shows the built-up area and the residential floors among the figures', async () => {
+    server([tower()])
+    renderAt('/project-management/area')
+    expect(await screen.findByText('Residential floors')).toBeInTheDocument()
+    expect(screen.getByText('12')).toBeInTheDocument()
+    expect(screen.getByText('Built-up area')).toBeInTheDocument()
+    expect(screen.getByText('3,361')).toBeInTheDocument()
+  })
+
+  it('is for people who can manage both the project and its structure', async () => {
+    signInWith(['inventory:manage'])
+    server([tower()])
+    renderAt('/project-management/area')
+    await screen.findByRole('table', { name: 'Tower configuration' })
+    expect(screen.queryByRole('tab', { name: 'Floor configuration' })).toBeNull()
+  })
+})
+
+describe('Project management: what it shares with the project foundation', () => {
+  const facts = async () =>
+    within(await screen.findByRole('list', { name: 'Linked to the project foundation' }))
+
+  it('shows the land, the building approvals and the split of the flats', async () => {
+    server([tower()], undefined, FOUNDATION)
+    renderAt('/project-management/area')
+    const list = await facts()
+    expect(list.getByText(/records 18,500 sq m in/)).toBeInTheDocument()
+    expect(list.getByRole('link', { name: 'Land & Ownership' })).toHaveAttribute(
+      'href',
+      '/admin/projects/p1/land',
+    )
+    expect(list.getByText(/The built-up area is 0.18 times the land area/)).toBeInTheDocument()
+    expect(list.getByText(/1 of 2 building approvals are approved in/)).toBeInTheDocument()
+    expect(
+      list.getByText(/Of the 98 flats, 39 are the landowner’s and 59 the developer’s/),
+    ).toBeInTheDocument()
+    expect(list.queryByText(/Gross plot area/)).toBeNull()
+  })
+
+  it('warns when the Gross plot area is not the land that was recorded', async () => {
+    server([tower()], undefined, {
+      ...FOUNDATION,
+      area: { ...FOUNDATION.area, gross_plot_sqm: '17000.00' },
+    })
+    renderAt('/project-management/area')
+    const list = await facts()
+    expect(
+      list.getByText(/Gross plot area \(17,000 sq m\) is not the land recorded \(18,500 sq m\)/),
+    ).toBeInTheDocument()
+  })
+
+  it('says so when there is no land and no building approval yet', async () => {
+    server([tower()], undefined, {
+      ...SUMMARY,
+      area: {
+        ...SUMMARY.area,
+        gross_plot_sqm: null,
+        building_approvals: 0,
+        building_approvals_approved: 0,
+      },
+    })
+    renderAt('/project-management/area')
+    const list = await facts()
+    expect(list.getByText(/No land is recorded yet/)).toBeInTheDocument()
+    expect(list.getByText(/No building approval is required or recorded yet/)).toBeInTheDocument()
+  })
+
+  it('does not stop work: the towers can be edited whatever the foundation says', async () => {
+    const calls = server([tower()], undefined, { ...SUMMARY })
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'View or edit Tower A' }))
+    await screen.findByLabelText(/Phase/)
+    fillIn(/Phase/, 'Phase 2')
+    save()
+    expect(await screen.findByText('Tower saved')).toBeInTheDocument()
+    expect(where(calls, 'PATCH', '/projects/p1/towers/t1')).toHaveLength(1)
+  })
+})
+
+describe('Project management: the 3D view', () => {
+  it('shows the buildings of the project in 3D', async () => {
+    server([tower(), tower({ id: 't2', name: 'Club', kind: 'clubhouse', floors: 2 })])
+    renderAt('/project-management/area')
+    const view = await screen.findByRole('img', { name: /3D view of 2 buildings: Club, Tower A/ })
+    expect(within(view).getByRole('button', { name: 'Building Tower A' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '3D view' })).toBeInTheDocument()
+    expect(screen.getByText('Residential')).toBeInTheDocument()
+  })
+
+  it('names a building when it is pointed at', async () => {
+    server([tower({ phase: 'Phase 1', design_status: 'approved' })])
+    renderAt('/project-management/area')
+    const button = await screen.findByRole('button', { name: 'Building Tower A' })
+    fireEvent.mouseEnter(button)
+    const note = await screen.findByRole('status')
+    expect(note).toHaveTextContent('Tower A')
+    expect(note).toHaveTextContent('10 floors')
+    expect(note).toHaveTextContent('Phase 1')
+    expect(note).toHaveTextContent('Approved')
+    fireEvent.mouseLeave(button)
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+  })
+
+  it('opens the design of a building that is clicked', async () => {
+    server([tower()])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'Building Tower A' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByLabelText(/Phase/)).toHaveValue('Phase 1')
+  })
+
+  it('colours the floors by use, by design status or by sales', async () => {
+    const calls = server([tower()])
+    renderAt('/project-management/area')
+    const view = await screen.findByRole('img', { name: /3D view of 1 building/ })
+    expect(view).toHaveAttribute('data-by', 'use')
+    fireEvent.click(screen.getByRole('button', { name: 'Design status' }))
+    expect(view).toHaveAttribute('data-by', 'design')
+    expect(screen.getByLabelText('What the colours mean')).toHaveTextContent('Draft')
+    expect(where(calls, 'GET', '/projects/p1/units').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Sales' }))
+    expect(view).toHaveAttribute('data-by', 'sales')
+    expect(screen.getByLabelText('What the colours mean')).toHaveTextContent('Booked')
+    expect(screen.getByLabelText('What the colours mean')).toHaveTextContent(
+      'Each block is one flat',
+    )
+  })
+
+  it('sends the camera, pauses the turning and shows the floor numbers on request', async () => {
+    server([tower()])
+    renderAt('/project-management/area')
+    const view = await screen.findByRole('img', { name: /3D view of 1 building/ })
+    expect(view).toHaveAttribute('data-command', '')
+    fireEvent.click(screen.getByRole('button', { name: 'Top' }))
+    expect(view).toHaveAttribute('data-command', 'top:1')
+    fireEvent.click(screen.getByRole('button', { name: 'Front' }))
+    expect(view).toHaveAttribute('data-command', 'front:2')
+    fireEvent.click(screen.getByRole('button', { name: /Reset view/ }))
+    expect(view).toHaveAttribute('data-command', 'reset:3')
+    fireEvent.click(screen.getByRole('button', { name: 'Pause turning' }))
+    expect(view).toHaveAttribute('data-spin', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Turn slowly' }))
+    expect(view).toHaveAttribute('data-spin', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Floor numbers' }))
+    expect(view).toHaveAttribute('data-numbers', 'true')
+  })
+
+  it('sums the project up under the picture and names the flats of a building when pointed at', async () => {
+    server(
+      [tower(), tower({ id: 't2', name: 'Tower B', floors: 20, sort_order: 1 })],
+      undefined,
+      SUMMARY,
+      [],
+      [flat(1, 1, 'open'), flat(2, 1, 'open'), flat(1, 2, 'booked'), flat(1, 1, 'open', 't2')],
+    )
+    renderAt('/project-management/area')
+    const figures = await screen.findByLabelText('The project at a glance')
+    expect(figures).toHaveTextContent('Tallest')
+    expect(figures).toHaveTextContent('Tower B')
+    expect(figures).toHaveTextContent('Floors above ground30')
+    expect(figures).toHaveTextContent('Basement levels4')
+    await waitFor(() => expect(figures).toHaveTextContent('Flats4'))
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Building Tower A' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('3 flats')
+  })
+
+  it('draws each floor as its flats, and says how many are on the floor pointed at', async () => {
+    server(
+      [tower()],
+      undefined,
+      SUMMARY,
+      [],
+      [flat(1, 3, 'booked'), flat(2, 3, 'open'), flat(3, 3, 'open'), flat(1, 4, 'registered')],
+    )
+    renderAt('/project-management/area')
+    const view = await screen.findByRole('img', { name: /3D view of 1 building/ })
+    expect(view).toHaveAttribute('data-flats', '4')
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Building Tower A' }))
+    const note = await screen.findByRole('status')
+    expect(note).toHaveTextContent('Floor 3 · 3 flats (2 open, 1 booked)')
+    expect(note).toHaveTextContent('4 flats')
+  })
+
+  it('draws a building at the floor area entered for it, and says when it could not', async () => {
+    server([tower()], undefined, SUMMARY, [
+      { id: 'f1', code: 'FL-001', tower_id: 't1', name: 'Typical floor', area_sqm: '1450.00' },
+    ])
+    renderAt('/project-management/area')
+    const view = await screen.findByRole('img', { name: /3D view of 1 building/ })
+    await waitFor(() => expect(view).toHaveAttribute('data-measured', 'true'))
+    expect(screen.getByText(/drawn at that size/)).toBeInTheDocument()
+  })
+
+  it('says to add a tower when there are none', async () => {
+    server([])
+    renderAt('/project-management/area')
+    expect(await screen.findByText('Add a tower to see the project in 3D.')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /3D view of/ })).toBeNull()
+  })
+
+  it('follows a tower that is added', async () => {
+    const calls = server([tower()])
+    renderAt('/project-management/area')
+    await screen.findByRole('img', { name: /3D view of 1 building: Tower A/ })
+    fireEvent.click(await screen.findByRole('button', { name: /Add tower/ }))
+    fillIn(/Tower name/, 'Tower B')
+    fillIn(/^Floors/, '12')
+    save('Save tower')
+    expect(await screen.findByText('Tower added')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(where(calls, 'GET', '/projects/p1/structure').length).toBeGreaterThan(2),
+    )
+  })
+
+  it('is left out for people who cannot change the structure', async () => {
+    signInWith(['roles:manage'])
+    server([tower()])
+    renderAt('/project-management/area')
+    await screen.findByRole('heading', { name: 'Area & Building Configuration' })
+    expect(screen.queryByRole('heading', { name: '3D view' })).toBeNull()
+  })
+})
+
+describe('Project management: the other tabs', () => {
+  it('adds a line to the area statement', async () => {
+    const calls = server([tower()])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Area statement' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Add area line/ }))
+    fillIn(/Area classification/, 'Gross plot area', 'dialog')
+    fillIn(/Proposed area/, '18500', 'dialog')
+    fireEvent.click(screen.getByRole('button', { name: 'Save area line' }))
+    expect(await screen.findByText('Area line added')).toBeInTheDocument()
+    expect(where(calls, 'POST', '/projects/p1/area-statement')[0].body).toMatchObject({
+      name: 'Gross plot area',
+      proposed_sqm: '18500',
+      status: 'draft',
+      approved_sqm: null,
+    })
+  })
+
+  it('offers the structure setup that used to be in the CRM', async () => {
+    server([tower()])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Structure & flats' }))
+    expect(
+      await screen.findByRole('button', { name: /Add flat types & towers/ }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Import flats/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Add flat types & towers/ }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('adds the next basement to a tower from the ground line, after asking', async () => {
+    const calls = server([
+      tower({ parking_levels: 2 }),
+      tower({ id: 't2', name: 'Club', kind: 'clubhouse', parking_levels: 0 }),
+    ])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Structure & flats' }))
+    // One button, for the tower; a clubhouse has no basements.
+    const plus = await screen.findByRole('button', { name: '+ Basement B3' })
+    expect(screen.getAllByRole('button', { name: /^\+ Basement/ })).toHaveLength(1)
+    fireEvent.click(plus)
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Add basement B3?')).toBeInTheDocument()
+    expect(where(calls, 'PATCH', '/projects/p1/towers/t1')).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add B3' }))
+    await waitFor(() => expect(where(calls, 'PATCH', '/projects/p1/towers/t1')).toHaveLength(1))
+    expect(where(calls, 'PATCH', '/projects/p1/towers/t1')[0].body).toEqual({ parking_levels: 3 })
+  })
+
+  it('does not offer a basement past the most a tower can have', async () => {
+    server([tower({ parking_levels: 10 })])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Structure & flats' }))
+    expect(await screen.findByRole('button', { name: '+ Basement B11' })).toBeDisabled()
+  })
+
+  it('offers the parking setup that used to be in the CRM', async () => {
+    server([tower()])
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Parking' }))
+    for (const name of [/Add area/, /Add bay/, /Bulk import/]) {
+      expect(await screen.findByRole('button', { name })).toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('button', { name: /Add area/ }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Create area' })).toBeDisabled())
+  })
+})
+
+function fillIn(label: RegExp | string, value: string, within_?: 'dialog') {
+  const scope = within_ ? within(screen.getByRole('dialog')) : screen
+  const field = scope.getByLabelText(label)
+  fireEvent.change(field, { target: { value } })
+}
+function save(name = 'Save changes') {
+  fireEvent.click(screen.getByRole('button', { name }))
+}

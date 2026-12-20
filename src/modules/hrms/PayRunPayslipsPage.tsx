@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, Download, RefreshCw, Search } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
+import SignatureToggle from '@shared/branding/SignatureToggle'
 import {
   Button,
   Card,
@@ -25,6 +27,7 @@ import {
   formatPayMonth,
   listPayRuns,
   listPayslips,
+  loadPayslipSignatory,
   payslipTotalDeductions,
   recalculatePayRun,
   type PayRun,
@@ -59,6 +62,10 @@ export default function PayRunPayslipsPage() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [downloadingZip, setDownloadingZip] = useState(false)
   const [recalculating, setRecalculating] = useState(false)
+  const [signed, setSigned] = useState(true)
+  const signatory = useAsync('payslip-signatory', loadPayslipSignatory, {
+    enabled: canManagePayroll,
+  }).data
 
   const loading = Boolean(canManagePayroll && payRunId) && settledKey !== loadKey
 
@@ -108,7 +115,7 @@ export default function PayRunPayslipsPage() {
   const downloadSlipPdf = async (slip: Payslip) => {
     setDownloadingId(slip.id)
     try {
-      await downloadPayrollPayslipPdf(slip.pay_run_id, slip, activeMonthIso || undefined)
+      await downloadPayrollPayslipPdf(slip.pay_run_id, slip, activeMonthIso || undefined, signed)
     } catch (err) {
       toast(errorMessage(err))
     } finally {
@@ -120,7 +127,7 @@ export default function PayRunPayslipsPage() {
     if (!payRunId || !activeMonthIso) return
     setDownloadingZip(true)
     try {
-      await downloadPayRunPayslipsZip(payRunId, activeMonthIso)
+      await downloadPayRunPayslipsZip(payRunId, activeMonthIso, signed)
     } catch (err) {
       toast(errorMessage(err))
     } finally {
@@ -313,7 +320,7 @@ export default function PayRunPayslipsPage() {
           />
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               {runs.length > 0 && (
                 <label className="flex items-center gap-2 text-caption font-medium text-foreground-body">
                   <span>Month</span>
@@ -330,6 +337,14 @@ export default function PayRunPayslipsPage() {
                     ))}
                   </select>
                 </label>
+              )}
+              {selectedRun && signatory !== undefined && (
+                <SignatureToggle
+                  label="Add signature to payslips"
+                  signature={signatory}
+                  checked={signed}
+                  onChange={setSigned}
+                />
               )}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">

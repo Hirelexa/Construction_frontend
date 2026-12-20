@@ -35,7 +35,7 @@ function problemWith(file: File): string | undefined {
     : undefined
 }
 
-/** The signature printed on demand letters and invoices. Only for people who can manage roles. */
+/** The signature printed on demand letters, invoices and payslips. Only for the Administrator role. */
 export default function SignatureCard() {
   const toast = useToast()
   const [rev, setRev] = useState(0)
@@ -93,8 +93,9 @@ export default function SignatureCard() {
       <div>
         <h2 className="text-subheading">Authorized signature</h2>
         <p className="mt-1 text-caption text-foreground-muted">
-          Printed above “Authorized Signatory” on demand letters and invoices. Draw it here, or sign
-          on plain white paper and upload a clear, closely cropped photo (PNG or JPEG, up to 1 MB).
+          Printed above “Authorized Signatory” on demand letters, invoices and payslips. Draw it
+          here, or sign on plain white paper and upload a clear, closely cropped photo (PNG or JPEG,
+          up to 1 MB).
         </p>
       </div>
       <div className="flex h-[96px] w-full max-w-[360px] items-center justify-center rounded-card border border-dashed border-line-input bg-white p-3">
@@ -179,7 +180,7 @@ export default function SignatureCard() {
         open={confirming}
         onClose={() => setConfirming(false)}
         title="Remove the signature?"
-        subtitle="New demand letters and invoices will have an empty space to sign by hand."
+        subtitle="New demand letters, invoices and payslips will have an empty space to sign by hand."
         footer={
           <>
             <Button onClick={() => setConfirming(false)}>Cancel</Button>
