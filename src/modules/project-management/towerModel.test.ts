@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Tower } from './managementApi'
 import {
   blockColors,
+  flatLayout,
   buildModel,
   DEFAULT_FLOOR_HEIGHT,
   DESIGN_COLOR,
@@ -13,6 +14,7 @@ import {
   flatsText,
   NO_FLATS_COLOR,
   statusSummary,
+  typicalFloorAreas,
 } from './towerModel'
 
 const tower = (over: Partial<Tower> = {}): Tower => ({
@@ -33,6 +35,9 @@ const tower = (over: Partial<Tower> = {}): Tower => ({
   lift_configuration: null,
   construction_sequence: null,
   design_status: 'draft',
+  site_x_m: null,
+  site_y_m: null,
+  site_rotation: 0,
   ...over,
 })
 
@@ -136,6 +141,23 @@ describe('buildModel: floors, basements and real sizes', () => {
     expect(b.levels.filter((l) => l.floor > 0).map((l) => l.floor)).toEqual([1, 2])
   })
 
+  it('draws a building at its typical residential floor, not its largest floor', () => {
+    const floors = [
+      { tower_id: 'a', floor_type: 'podium', area_sqm: '3000' },
+      { tower_id: 'a', floor_type: 'residential', area_sqm: '1400' },
+      { tower_id: 'a', floor_type: 'residential', area_sqm: '1500' },
+      { tower_id: 'a', floor_type: 'residential', area_sqm: '1450' },
+      { tower_id: 'b', floor_type: 'podium', area_sqm: '900' },
+      { tower_id: 'b', floor_type: 'service', area_sqm: '1200' },
+      { tower_id: 'c', floor_type: 'residential', area_sqm: null },
+    ]
+    const areas = typicalFloorAreas(floors)
+    expect(areas.get('a')).toBe(1450)
+    // No residential floor entered: the largest floor stands in.
+    expect(areas.get('b')).toBe(1200)
+    expect(areas.has('c')).toBe(false)
+  })
+
   it('draws a building at its real floor area, and the others at the standard size', () => {
     const { buildings, measured } = buildModel(
       [tower({ id: 'a', name: 'A' }), tower({ id: 'b', name: 'B', sort_order: 1 })],
@@ -170,6 +192,10 @@ describe('the flats on each floor', () => {
     floor: floorNo,
     position,
     status,
+    type: '2 BHK',
+    facing: 'east',
+    saleable: 1200,
+    price: 6000000,
   })
   const flats = flatsByFloor([
     unit(3, 2, 3, 'registered'),
@@ -223,9 +249,67 @@ describe('the flats on each floor', () => {
     }
   })
 
+  it('lays four flats out as a 2 by 2 of squares, and keeps one to three in a row', () => {
+    const four = flatLayout(4)
+    expect(four.map((c) => [c.x, c.z, c.w, c.d])).toEqual([
+      [-0.25, 0.25, 0.5, 0.5],
+      [0.25, 0.25, 0.5, 0.5],
+      [-0.25, -0.25, 0.5, 0.5],
+      [0.25, -0.25, 0.5, 0.5],
+    ])
+    expect(four.map((c) => c.row)).toEqual(['front', 'front', 'back', 'back'])
+    expect(flatLayout(3).map((c) => [c.w, c.d, c.z])).toEqual([
+      [1 / 3, 1, 0],
+      [1 / 3, 1, 0],
+      [1 / 3, 1, 0],
+    ])
+    expect(flatLayout(0)).toEqual([])
+  })
+
+  it('splits more flats over two rows that fill the plate, the front row taking the extra', () => {
+    for (const n of [5, 6, 7, 8, 11]) {
+      const cells = flatLayout(n)
+      expect(cells).toHaveLength(n)
+      const area = cells.reduce((sum, c) => sum + c.w * c.d, 0)
+      expect(area).toBeCloseTo(1)
+      expect(cells.filter((c) => c.row === 'front')).toHaveLength(Math.ceil(n / 2))
+    }
+  })
+
+  it('puts a building where the site plan says, turned as asked, and frames the whole site', () => {
+    const model = buildModel([
+      tower({ id: 'a', name: 'A' }),
+      tower({ id: 'b', name: 'B', site_x_m: '120.00', site_y_m: '-30.50', site_rotation: 90 }),
+    ])
+    const [a, b] = model.buildings
+    expect([a.placed, a.rotation]).toEqual([false, 0])
+    expect([b.placed, b.x, b.z, b.rotation]).toEqual([true, 120, -30.5, 90])
+    // The camera is framed on the far building, not only on the automatic grid.
+    expect(model.width).toBeGreaterThan(240)
+  })
+
   it('sums a floor up in words', () => {
     expect(statusSummary(flats.get('t1:2') ?? [])).toBe('2 open, 1 booked, 1 registered')
     expect(flatsText(1)).toBe('1 flat')
     expect(flatsText(4)).toBe('4 flats')
+  })
+
+  it('lays the roads on the ground without letting them shrink the buildings in the view', () => {
+    const plain = buildModel([tower()])
+    expect(plain.roads).toEqual([])
+    const { roads, width, depth } = buildModel([tower()], new Map(), [
+      {
+        id: 'r1',
+        name: 'Main',
+        x1_m: '-200.00',
+        y1_m: '60.00',
+        x2_m: '200.00',
+        y2_m: '60.00',
+        width_m: '8.00',
+      },
+    ])
+    expect(roads).toEqual([{ id: 'r1', name: 'Main', x1: -200, z1: 60, x2: 200, z2: 60, width: 8 }])
+    expect(width).toBe(plain.width)
+    expect(depth).toBe(plain.depth)
   })
 })

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Building2, CalendarDays, Image, Map as MapIcon } from 'lucide-react'
 import { useAsync } from '@shared/api/useAsync'
 import { errorMessage } from '@shared/api/client'
 import {
@@ -30,6 +31,7 @@ import {
   valueOf,
 } from './generalOptions'
 import ProjectImage from './ProjectImage'
+import { CardHeader, IconTile, InfoBox } from './setupLook'
 
 type TextKey =
   | 'name'
@@ -203,11 +205,14 @@ export default function GeneralInformationPage({ info, onSaved }: GeneralInforma
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-heading">General Information</h2>
-          <p className="text-body text-foreground-muted">
-            Project identity, location, timelines &amp; registration
-          </p>
+        <div className="flex items-center gap-3">
+          <IconTile icon={Building2} tone="blue" size={40} />
+          <div>
+            <h2 className="text-heading">General Information</h2>
+            <p className="text-body text-foreground-muted">
+              Project identity, location, timelines &amp; registration
+            </p>
+          </div>
         </div>
         <Badge tone={complete ? 'success' : 'info'}>{complete ? 'Complete' : 'In progress'}</Badge>
       </div>
@@ -219,11 +224,13 @@ export default function GeneralInformationPage({ info, onSaved }: GeneralInforma
       )}
 
       <Card className="flex flex-col gap-3">
-        <div>
-          <h3 className="text-subheading">Project identity</h3>
-          <p className="text-caption text-foreground-muted">Core master data and legal identity</p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <CardHeader
+          icon={Building2}
+          tone="blue"
+          title="Project identity"
+          subtitle="Core master data and legal identity"
+        />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <FormField label="Project ID">
             <Input readOnly value={projectCode(info.project_number)} />
           </FormField>
@@ -259,13 +266,13 @@ export default function GeneralInformationPage({ info, onSaved }: GeneralInforma
       </Card>
 
       <Card className="flex flex-col gap-3">
-        <div>
-          <h3 className="text-subheading">Project location</h3>
-          <p className="text-caption text-foreground-muted">
-            Site address and geographic hierarchy
-          </p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <CardHeader
+          icon={MapIcon}
+          tone="green"
+          title="Project location"
+          subtitle="Site address and geographic hierarchy"
+        />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {text('country', 'Country', { required: true, max: 80 })}
           {text('state', 'State', { required: true, max: 80 })}
           {text('district', 'District', { required: true, max: 80 })}
@@ -279,13 +286,13 @@ export default function GeneralInformationPage({ info, onSaved }: GeneralInforma
       </Card>
 
       <Card className="flex flex-col gap-3">
-        <div>
-          <h3 className="text-subheading">Schedule &amp; measurement</h3>
-          <p className="text-caption text-foreground-muted">
-            Baseline project dates and measurement standards
-          </p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <CardHeader
+          icon={CalendarDays}
+          tone="purple"
+          title="Schedule & measurement"
+          subtitle="Baseline project dates and measurement standards"
+        />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {text('planned_start_date', 'Planned start date', { required: true, type: 'date' })}
           {text('planned_completion_date', 'Planned completion date', {
             required: true,
@@ -312,20 +319,30 @@ export default function GeneralInformationPage({ info, onSaved }: GeneralInforma
           {problem}
         </p>
       )}
-      <div className="flex justify-end">
+      <Card className="flex items-center justify-end gap-2 py-3">
+        <Button
+          type="button"
+          disabled={saving}
+          onClick={() => {
+            setValues(valuesOf(info))
+            setSubmitted(false)
+            setProblem('')
+          }}
+        >
+          Cancel
+        </Button>
         <Button type="submit" variant="primary" disabled={saving}>
           {saving ? 'Saving…' : 'Save changes'}
         </Button>
-      </div>
+      </Card>
 
       <Card className="flex flex-col gap-3">
-        <div>
-          <h3 className="text-subheading">Project media</h3>
-          <p className="text-caption text-foreground-muted">
-            Optional branding and images. A PNG or JPEG: the logo up to 2 MB, the cover up to 5 MB.
-            Images save as soon as you choose them.
-          </p>
-        </div>
+        <CardHeader
+          icon={Image}
+          tone="teal"
+          title="Project media"
+          subtitle="Optional branding and images. A PNG or JPEG: the logo up to 2 MB, the cover up to 5 MB. Images save as soon as you choose them."
+        />
         <div className="flex flex-wrap gap-6">
           <ProjectImage
             projectId={info.id}
@@ -343,6 +360,11 @@ export default function GeneralInformationPage({ info, onSaved }: GeneralInforma
           />
         </div>
       </Card>
+
+      <InfoBox title="Downstream dependency">
+        Project identity is the shared reference for land ownership, statutory approvals, project
+        controls, property inventory and financial configuration.
+      </InfoBox>
     </form>
   )
 }

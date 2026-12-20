@@ -18,6 +18,9 @@ export type FieldType =
   | 'parcel'
   | 'approval'
   | 'tower'
+  | 'unitType'
+  | 'spec'
+  | 'specGroup'
   | 'role'
   | 'member'
   | 'employee'
@@ -44,6 +47,11 @@ export type Context = {
   parcels: Row[]
   approvals: Row[]
   towers?: Row[]
+  /** The flat types of the project (for a room or an opening) and its specifications (for a BOQ link). */
+  unitTypes?: Row[]
+  specs?: Row[]
+  /** The specification groups, for the group of a specification (it is kept by name). */
+  groups?: Row[]
   /** For the project team: the roles, the people on the team and the employees to choose from. */
   roles?: Row[]
   members?: Row[]
@@ -209,7 +217,7 @@ const APPROVAL_STATUS: readonly Option[] = [
   ['approved', 'Approved'],
   ['correction_required', 'Correction required'],
 ]
-const AREA_STATUS: readonly Option[] = [
+export const AREA_STATUS: readonly Option[] = [
   ['draft', 'Draft'],
   ['under_review', 'Under review'],
   ['approved', 'Approved'],
@@ -231,6 +239,7 @@ export function toneOf(value: string): BadgeTone {
       'resolved',
       'closed',
       'settled',
+      'linked',
       'clear',
       'low',
       'active',
@@ -602,7 +611,7 @@ const variance = (text: string): string => {
   return value > 0 ? `+${number(text)}` : number(text)
 }
 
-const FLOOR_TYPES: readonly Option[] = [
+export const FLOOR_TYPES: readonly Option[] = [
   ['residential', 'Residential'],
   ['parking', 'Parking'],
   ['podium', 'Podium'],
@@ -698,6 +707,428 @@ export const AREA_STATEMENT: Register = {
     { key: 'proposed_sqm', label: 'Proposed area (sq m)', type: 'number', required: true },
     { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
     { key: 'remarks', label: 'Remarks', type: 'textarea', max: 4000 },
+  ],
+}
+
+// --- Design & Product Planning, Technical Specifications, Unit & Opening Schedules ------------
+
+const unitTypeOf = (row: Row, ctx: Context): string =>
+  (ctx.unitTypes ?? []).find((t) => t.id === row.unit_type_id)?.name?.toString() ?? 'All flat types'
+
+const statusColumn: Column = {
+  label: 'Status',
+  text: (r) => labelOf(AREA_STATUS, str(r, 'status')),
+  status: (r) => str(r, 'status'),
+}
+
+export const DISCIPLINES: readonly Option[] = [
+  ['Architectural', 'Architectural'],
+  ['Structural', 'Structural'],
+  ['MEP', 'MEP'],
+  ['Landscape', 'Landscape'],
+  ['Interior', 'Interior'],
+  ['Fire & safety', 'Fire & safety'],
+  ['Other', 'Other'],
+]
+
+export const DESIGN_DELIVERABLES: Register = {
+  path: 'design-deliverables',
+  title: 'Design deliverables',
+  add: 'Add deliverable',
+  noun: 'deliverable',
+  statuses: AREA_STATUS,
+  defaults: { status: 'draft' },
+  columns: [
+    { label: 'Deliverable / code', text: (r) => str(r, 'name'), sub: (r) => str(r, 'code') },
+    { label: 'Discipline', text: (r) => str(r, 'discipline') },
+    {
+      label: 'Building',
+      text: (r, ctx) => (str(r, 'tower_id') ? towerOf(r, ctx) : 'Whole project'),
+    },
+    { label: 'Revision', text: (r) => orDash(str(r, 'revision')) },
+    { label: 'Consultant', text: (r) => orDash(str(r, 'consultant')) },
+    { label: 'Target date', text: (r) => day(r, 'target_date') },
+    { label: 'Issued', text: (r) => day(r, 'actual_date') },
+    statusColumn,
+  ],
+  fields: [
+    { key: 'name', label: 'Deliverable', type: 'text', required: true, max: 120 },
+    {
+      key: 'discipline',
+      label: 'Discipline',
+      type: 'select',
+      required: true,
+      options: DISCIPLINES,
+    },
+    {
+      key: 'tower_id',
+      label: 'Building',
+      type: 'tower',
+      help: 'Leave empty when it covers the whole project',
+    },
+    { key: 'revision', label: 'Revision', type: 'text', max: 20, help: 'For example: R2' },
+    { key: 'consultant', label: 'Consultant', type: 'text', max: 120 },
+    { key: 'target_date', label: 'Target submission date', type: 'date' },
+    { key: 'actual_date', label: 'Actual issue date', type: 'date' },
+    { key: 'drawing_reference', label: 'Drawing reference', type: 'text', max: 120 },
+    {
+      key: 'document_url',
+      label: 'Document link',
+      type: 'text',
+      max: 500,
+      help: 'A link to the drawing or document, starting with https://',
+    },
+    { key: 'freeze_baseline', label: 'Design freeze baseline', type: 'text', max: 40 },
+    { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
+    { key: 'remarks', label: 'Remarks', type: 'textarea', max: 4000 },
+  ],
+}
+
+export const DESIGN_FREEZES: Register = {
+  path: 'design-freezes',
+  title: 'Design freeze',
+  add: 'Add baseline',
+  noun: 'baseline',
+  statuses: AREA_STATUS,
+  defaults: { status: 'draft' },
+  columns: [
+    { label: 'Baseline / code', text: (r) => str(r, 'name'), sub: (r) => str(r, 'code') },
+    { label: 'Scope', text: (r) => orDash(str(r, 'scope')) },
+    { label: 'Approver', text: (r) => orDash(str(r, 'approver')) },
+    { label: 'Target date', text: (r) => day(r, 'target_date') },
+    { label: 'Revision', text: (r) => orDash(str(r, 'revision')) },
+    statusColumn,
+  ],
+  fields: [
+    { key: 'name', label: 'Baseline', type: 'text', required: true, max: 120 },
+    { key: 'scope', label: 'Scope', type: 'text', max: 160 },
+    { key: 'approver', label: 'Approver', type: 'text', max: 120 },
+    { key: 'target_date', label: 'Target date', type: 'date' },
+    { key: 'revision', label: 'Revision', type: 'text', max: 20 },
+    { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
+    { key: 'impact_assessment', label: 'Change impact assessment', type: 'textarea', max: 4000 },
+  ],
+}
+
+export const UOM: readonly Option[] = [
+  ['m³', 'm³'],
+  ['m²', 'm²'],
+  ['m', 'm'],
+  ['kg', 'kg'],
+  ['No.', 'No.'],
+  ['Set', 'Set'],
+  ['Lot', 'Lot'],
+]
+
+const itemsOfGroup = (group: Row, ctx: Context): Row[] =>
+  (ctx.specs ?? []).filter(
+    (s) => str(s, 'spec_group').toLowerCase() === str(group, 'name').toLowerCase(),
+  )
+
+export const SPEC_GROUPS: Register = {
+  path: 'specification-groups',
+  title: 'Groups & templates',
+  add: 'Add group',
+  noun: 'group',
+  columns: [
+    { label: 'Group / code', text: (r) => str(r, 'name'), sub: (r) => str(r, 'code') },
+    {
+      label: 'Example specification',
+      text: (r, ctx) => itemsOfGroup(r, ctx)[0]?.name?.toString() ?? '—',
+    },
+    { label: 'Items', text: (r, ctx) => String(itemsOfGroup(r, ctx).length) },
+    { label: 'Default unit', text: (r) => orDash(str(r, 'default_uom')) },
+    { label: 'Description', text: (r) => orDash(str(r, 'description')) },
+  ],
+  fields: [
+    { key: 'name', label: 'Group', type: 'text', required: true, max: 120 },
+    { key: 'default_uom', label: 'Default unit of measure', type: 'select', options: UOM },
+    { key: 'description', label: 'Description', type: 'textarea', max: 4000 },
+  ],
+}
+
+export const SPEC_ITEMS: Register = {
+  path: 'specification-items',
+  title: 'Specification items',
+  add: 'Add specification',
+  noun: 'specification',
+  statuses: AREA_STATUS,
+  defaults: { status: 'draft' },
+  columns: [
+    { label: 'Specification / code', text: (r) => str(r, 'name'), sub: (r) => str(r, 'code') },
+    { label: 'Group', text: (r) => str(r, 'spec_group') },
+    { label: 'Grade / material', text: (r) => orDash(str(r, 'grade_material')) },
+    { label: 'Standard', text: (r) => orDash(str(r, 'standard')) },
+    { label: 'Unit', text: (r) => orDash(str(r, 'uom')) },
+    { label: 'BOQ reference', text: (r) => orDash(str(r, 'boq_reference')) },
+    statusColumn,
+  ],
+  fields: [
+    { key: 'name', label: 'Specification', type: 'text', required: true, max: 120 },
+    {
+      key: 'spec_group',
+      label: 'Group',
+      type: 'specGroup',
+      required: true,
+      help: 'Add the group under Groups & templates first',
+    },
+    { key: 'grade_material', label: 'Grade / material', type: 'text', max: 120 },
+    { key: 'revision', label: 'Revision', type: 'text', max: 20 },
+    { key: 'standard', label: 'Applicable standard', type: 'text', max: 120 },
+    { key: 'approved_brands', label: 'Approved brands', type: 'text', max: 200 },
+    { key: 'uom', label: 'Unit of measurement', type: 'select', options: UOM },
+    { key: 'boq_reference', label: 'BOQ item reference', type: 'text', max: 60 },
+    { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
+    { key: 'description', label: 'Description', type: 'textarea', max: 4000 },
+    {
+      key: 'inspection_criteria',
+      label: 'Quality inspection criteria',
+      type: 'textarea',
+      max: 4000,
+    },
+  ],
+}
+
+export const BOQ_STATUS: readonly Option[] = [
+  ['pending', 'Pending'],
+  ['linked', 'Linked'],
+]
+
+export const BOQ_MAPPINGS: Register = {
+  path: 'boq-mappings',
+  title: 'BOQ mappings',
+  add: 'Add mapping',
+  noun: 'mapping',
+  statuses: BOQ_STATUS,
+  defaults: { status: 'pending' },
+  columns: [
+    {
+      label: 'Specification',
+      text: (r, ctx) =>
+        (ctx.specs ?? []).find((s) => s.id === r.specification_id)?.name?.toString() ?? '—',
+      sub: (r) => str(r, 'code'),
+    },
+    { label: 'BOQ reference', text: (r) => str(r, 'boq_reference') },
+    { label: 'Material requirement', text: (r) => orDash(str(r, 'material_requirement')) },
+    { label: 'Unit', text: (r) => orDash(str(r, 'uom')) },
+    { label: 'Procurement code', text: (r) => orDash(str(r, 'procurement_code')) },
+    {
+      label: 'Status',
+      text: (r) => labelOf(BOQ_STATUS, str(r, 'status')),
+      status: (r) => str(r, 'status'),
+    },
+  ],
+  fields: [
+    { key: 'specification_id', label: 'Specification', type: 'spec', required: true },
+    { key: 'boq_reference', label: 'BOQ reference', type: 'text', required: true, max: 60 },
+    { key: 'material_requirement', label: 'Material requirement', type: 'text', max: 160 },
+    { key: 'uom', label: 'Unit of measurement', type: 'select', options: UOM },
+    { key: 'approved_grade', label: 'Approved grade', type: 'text', max: 80 },
+    { key: 'inspection_checklist', label: 'Inspection checklist', type: 'text', max: 200 },
+    { key: 'procurement_code', label: 'Procurement material code', type: 'text', max: 60 },
+    { key: 'status', label: 'Status', type: 'select', options: BOQ_STATUS },
+  ],
+}
+
+export const ROOM_SCHEDULES: Register = {
+  path: 'room-schedules',
+  title: 'Room schedules',
+  add: 'Add room',
+  noun: 'room',
+  statuses: AREA_STATUS,
+  defaults: { status: 'draft' },
+  columns: [
+    { label: 'Room / code', text: (r) => str(r, 'name'), sub: (r) => str(r, 'code') },
+    { label: 'Flat type', text: unitTypeOf },
+    {
+      label: 'Size (m)',
+      text: (r) =>
+        str(r, 'length_m') && str(r, 'width_m')
+          ? `${number(str(r, 'length_m'))} × ${number(str(r, 'width_m'))}`
+          : '—',
+    },
+    {
+      label: 'Floor area',
+      text: (r) => (str(r, 'floor_area_sqm') ? `${number(str(r, 'floor_area_sqm'))} sq m` : '—'),
+    },
+    { label: 'Floor finish', text: (r) => orDash(str(r, 'floor_finish')) },
+    { label: 'Electrical points', text: (r) => orDash(str(r, 'electrical_points')) },
+    statusColumn,
+  ],
+  fields: [
+    { key: 'unit_type_id', label: 'Flat type', type: 'unitType', required: true },
+    {
+      key: 'name',
+      label: 'Room',
+      type: 'text',
+      required: true,
+      max: 80,
+      help: 'For example: Master bedroom',
+    },
+    { key: 'length_m', label: 'Length (m)', type: 'number' },
+    { key: 'width_m', label: 'Width (m)', type: 'number' },
+    {
+      key: 'floor_area_sqm',
+      label: 'Floor area (sq m)',
+      type: 'number',
+      help: 'Left empty, it is length × width',
+    },
+    { key: 'wall_area_sqm', label: 'Wall area (sq m)', type: 'number' },
+    { key: 'ceiling_area_sqm', label: 'Ceiling area (sq m)', type: 'number' },
+    { key: 'floor_finish', label: 'Floor finish', type: 'text', max: 80 },
+    { key: 'wall_finish', label: 'Wall finish', type: 'text', max: 80 },
+    { key: 'ceiling_finish', label: 'Ceiling finish', type: 'text', max: 80 },
+    { key: 'doors', label: 'Doors', type: 'text', max: 80, help: 'For example: D1, D2' },
+    { key: 'windows', label: 'Windows', type: 'text', max: 80, help: 'For example: W1' },
+    {
+      key: 'electrical_points',
+      label: 'Electrical points',
+      type: 'number',
+      help: 'A whole number',
+    },
+    { key: 'plumbing_fixtures', label: 'Plumbing fixtures', type: 'text', max: 120 },
+    { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
+  ],
+}
+
+export const OPENING_TYPES: readonly Option[] = [
+  ['door', 'Door'],
+  ['window', 'Window'],
+  ['ventilator', 'Ventilator'],
+]
+
+export const OPENING_SCHEDULES: Register = {
+  path: 'opening-schedules',
+  title: 'Opening schedules',
+  add: 'Add opening',
+  noun: 'opening',
+  statuses: AREA_STATUS,
+  defaults: { status: 'draft', quantity_per_unit: '1' },
+  columns: [
+    { label: 'Opening / code', text: (r) => str(r, 'name'), sub: (r) => str(r, 'code') },
+    { label: 'Type', text: (r) => labelOf(OPENING_TYPES, str(r, 'opening_type')) },
+    {
+      label: 'Size (mm)',
+      text: (r) => `${number(str(r, 'width_mm'))} × ${number(str(r, 'height_mm'))}`,
+    },
+    { label: 'Material', text: (r) => orDash(str(r, 'material')) },
+    { label: 'Flat type', text: unitTypeOf },
+    { label: 'Per flat', text: (r) => str(r, 'quantity_per_unit') },
+    statusColumn,
+  ],
+  fields: [
+    {
+      key: 'name',
+      label: 'Opening',
+      type: 'text',
+      required: true,
+      max: 80,
+      help: 'For example: D1',
+    },
+    { key: 'opening_type', label: 'Type', type: 'select', required: true, options: OPENING_TYPES },
+    {
+      key: 'unit_type_id',
+      label: 'Flat type',
+      type: 'unitType',
+      help: 'Leave empty for every flat type',
+    },
+    {
+      key: 'quantity_per_unit',
+      label: 'Quantity per flat',
+      type: 'number',
+      required: true,
+      help: 'A whole number, 1 to 50',
+    },
+    { key: 'width_mm', label: 'Width (mm)', type: 'number', required: true },
+    { key: 'height_mm', label: 'Height (mm)', type: 'number', required: true },
+    { key: 'material', label: 'Material', type: 'text', max: 80 },
+    { key: 'fire_rating', label: 'Fire rating', type: 'text', max: 40 },
+    { key: 'glazing_type', label: 'Glazing type', type: 'text', max: 60 },
+    { key: 'frame_specification', label: 'Frame specification', type: 'text', max: 120 },
+    { key: 'hardware', label: 'Hardware', type: 'text', max: 120 },
+    { key: 'sill_height_mm', label: 'Sill height (mm)', type: 'number' },
+    { key: 'applicable_room', label: 'Applicable room', type: 'text', max: 80 },
+    { key: 'drawing_reference', label: 'Drawing reference', type: 'text', max: 120 },
+    { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
+  ],
+}
+
+export const SPEC_PACKAGES: readonly Option[] = [
+  ['Standard', 'Standard'],
+  ['Premium', 'Premium'],
+]
+
+/** A flat type of the project with the figures its flats already give (see unitTypeFacts). */
+const typeFact = (row: Row, ctx: Context, key: string): string => {
+  const type = (ctx.unitTypes ?? []).find((t) => t.id === row.unit_type_id)
+  const value = type?.[key]
+  return value === null || value === undefined || value === '' ? '—' : String(value)
+}
+
+export const UNIT_CONFIGURATIONS: Register = {
+  path: 'unit-configurations',
+  title: 'Unit configurations',
+  add: 'Add unit type',
+  noun: 'unit configuration',
+  statuses: AREA_STATUS,
+  defaults: { status: 'draft' },
+  columns: [
+    {
+      label: 'Configuration / code',
+      text: (r, ctx) => typeFact(r, ctx, 'name'),
+      sub: (r) => str(r, 'code'),
+    },
+    { label: 'Carpet area', text: (r, ctx) => typeFact(r, ctx, 'carpet') },
+    {
+      label: 'Built-up area',
+      text: (r) => (str(r, 'built_up_sqft') ? `${number(str(r, 'built_up_sqft'))} sq ft` : '—'),
+    },
+    { label: 'Saleable area', text: (r, ctx) => typeFact(r, ctx, 'saleable') },
+    {
+      label: 'Planned flats',
+      text: (r) => orDash(str(r, 'planned_units')),
+    },
+    { label: 'Bathrooms', text: (r) => orDash(str(r, 'bathrooms')) },
+    { label: 'Balconies', text: (r) => orDash(str(r, 'balconies')) },
+    { label: 'Parking', text: (r) => orDash(str(r, 'parking_entitlement')) },
+    statusColumn,
+  ],
+  fields: [
+    {
+      key: 'unit_type_id',
+      label: 'Flat type',
+      type: 'unitType',
+      required: true,
+      help: 'Carpet and saleable area come from the flats of this type',
+    },
+    {
+      key: 'planned_units',
+      label: 'Planned flats',
+      type: 'number',
+      help: 'How many flats of this type the design plans; the product mix compares it with the flats set up',
+    },
+    { key: 'planned_saleable_sqft', label: 'Planned saleable area (sq ft)', type: 'number' },
+    { key: 'built_up_sqft', label: 'Built-up area (sq ft)', type: 'number' },
+    { key: 'common_area_sqft', label: 'Common area allocation (sq ft)', type: 'number' },
+    { key: 'bathrooms', label: 'Bathrooms', type: 'number', help: 'A whole number' },
+    { key: 'balconies', label: 'Balconies', type: 'number', help: 'A whole number' },
+    {
+      key: 'parking_entitlement',
+      label: 'Parking entitlement',
+      type: 'text',
+      max: 60,
+      help: 'For example: 1 space',
+    },
+    { key: 'floor_plan_reference', label: 'Floor plan reference', type: 'text', max: 120 },
+    {
+      key: 'specification_package',
+      label: 'Specification package',
+      type: 'select',
+      options: SPEC_PACKAGES,
+    },
+    { key: 'target_segment', label: 'Target customer segment', type: 'text', max: 120 },
+    { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
+    { key: 'accessibility', label: 'Accessibility features', type: 'textarea', max: 4000 },
   ],
 }
 

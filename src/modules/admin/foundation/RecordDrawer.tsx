@@ -33,6 +33,9 @@ function problems(spec: Register, values: Values): Values {
           field.type === 'parcel' ||
           field.type === 'approval' ||
           field.type === 'tower' ||
+          field.type === 'unitType' ||
+          field.type === 'spec' ||
+          field.type === 'specGroup' ||
           field.type === 'role' ||
           field.type === 'member' ||
           field.type === 'employee' ||
@@ -142,10 +145,24 @@ export default function RecordDrawer({
         />
       )
     }
+    if (field.type === 'specGroup') {
+      // A specification keeps the name of its group.
+      const names = (ctx.groups ?? []).map((g) => String(g.name))
+      return (
+        <Select
+          options={names}
+          placeholder={field.required ? 'Select…' : 'None'}
+          value={names.includes(value) ? value : ''}
+          onChange={(e) => set(field.key, e.target.value)}
+        />
+      )
+    }
     if (
       field.type === 'parcel' ||
       field.type === 'approval' ||
       field.type === 'tower' ||
+      field.type === 'unitType' ||
+      field.type === 'spec' ||
       field.type === 'role' ||
       field.type === 'member' ||
       field.type === 'employee' ||
@@ -252,6 +269,10 @@ function pickRows(field: Field, ctx: Context, editing: Row | null): Row[] {
       return ctx.parcels
     case 'tower':
       return ctx.towers ?? []
+    case 'unitType':
+      return ctx.unitTypes ?? []
+    case 'spec':
+      return ctx.specs ?? []
     case 'role':
       return ctx.roles ?? []
     case 'employee':
@@ -270,6 +291,7 @@ function pickLabel(field: Field, r: Row): string {
     case 'parcel':
       return parcelLabel(r)
     case 'tower':
+    case 'unitType':
     case 'role':
       return String(r.name)
     case 'employee':

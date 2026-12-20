@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AlertCircle, CheckCircle2, Clock, FileCheck2 } from 'lucide-react'
 import { useAsync } from '@shared/api/useAsync'
 import { Card, ProgressBar, Tabs } from '@shared/components'
 import FoundationFrame from './FoundationFrame'
@@ -29,23 +30,38 @@ export default function ApprovalsPage({ projectId, summary, onChanged }: Approva
 
   return (
     <FoundationFrame
+      look="setup"
+      icon={FileCheck2}
+      tone="teal"
       title="Liaisoning & Approvals"
       description="Statutory permits, applications & clearance tracking"
       status={data?.status}
       figures={
         data && [
           {
+            icon: FileCheck2,
             label: 'Applicable approvals',
             value: String(data.applicable),
             note: 'Required for project',
           },
           {
+            icon: CheckCircle2,
             label: 'Approved',
             value: String(data.approved),
             note: `${data.percent_complete}% clearance`,
           },
-          { label: 'Under review', value: String(data.under_review), note: 'With the authority' },
-          { label: 'Pending', value: String(data.pending), note: 'Not yet decided' },
+          {
+            icon: Clock,
+            label: 'Under review',
+            value: String(data.under_review),
+            note: 'With the authority',
+          },
+          {
+            icon: AlertCircle,
+            label: 'Pending',
+            value: String(data.pending),
+            note: 'Not yet decided',
+          },
         ]
       }
       note="Which approvals apply depends on the place and the kind of project. Check that the required clearances are in place before work that depends on them starts."
@@ -62,14 +78,19 @@ export default function ApprovalsPage({ projectId, summary, onChanged }: Approva
           </p>
         </Card>
       )}
-      <Tabs
-        variant="line"
-        label="Liaisoning & Approvals sections"
-        items={TABS.map(({ id, label }) => ({ id, label }))}
-        active={active.id}
-        onChange={setTab}
-      />
       <RegisterTable
+        look="setup"
+        icon={FileCheck2}
+        tone="teal"
+        tabs={
+          <Tabs
+            variant="line"
+            label="Liaisoning & Approvals sections"
+            items={TABS.map(({ id, label }) => ({ id, label }))}
+            active={active.id}
+            onChange={setTab}
+          />
+        }
         key={active.id}
         projectId={projectId}
         spec={active.spec}

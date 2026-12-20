@@ -1,12 +1,16 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { Eye, EyeOff, Pause, Play, RotateCcw } from 'lucide-react'
+import { Eye, EyeOff, LayoutGrid, RotateCcw } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { Badge, Button, Card, Segmented } from '@shared/components'
+import { inr, towerLabel } from '@shared/utils/format'
+import { UNIT_STATUS_LABEL } from '@shared/data/selectors'
+import type { UnitStatus } from '@shared/data/types'
 import { loadAllRows } from '@modules/admin/foundation/foundationApi'
 import { loadInventory } from '@modules/crm/inventory/api'
 import { loadTowers } from './managementApi'
-import type { CameraCommand } from './TowerScene3D'
+import SitePlanEditor from './SitePlanEditor'
+import type { CameraCommand, FlatText, Pointed } from './TowerScene3D'
 import {
   buildModel,
   DESIGN_COLOR,
@@ -15,10 +19,12 @@ import {
   FLAT_COLOR,
   FLAT_STATUS_LABEL,
   flatsByFloor,
+  findFlat,
   flatsIn,
   flatsText,
   NO_FLATS_COLOR,
   statusSummary,
+  typicalFloorAreas,
   VIEW_BY_LABEL,
   type FloorKind,
   type ViewBy,
@@ -37,6 +43,12 @@ const LEGEND: readonly FloorKind[] = [
   'basement',
 ]
 
+const FLAT_TEXT: readonly { id: FlatText; label: string }[] = [
+  { id: 'status', label: 'Status letter' },
+  { id: 'number', label: 'Flat number' },
+  { id: 'off', label: 'No text' },
+]
+
 const VIEWS = (Object.keys(VIEW_BY_LABEL) as ViewBy[]).map((id) => ({
   id,
   label: VIEW_BY_LABEL[id],
@@ -48,6 +60,10 @@ type TowerViewerProps = {
   rev: number
   /** The person may read the floor areas, so a building can be drawn at its real size. */
   canMeasure: boolean
+  /** The person may place the buildings on the site plan. */
+  canOrganize?: boolean
+  /** The site plan was saved, so the model follows. */
+  onOrganized?: () => void
   /** A building was clicked: open its design. */
   onOpen: (towerId: string) => void
 }
@@ -59,31 +75,33 @@ const reducedMotion = (): boolean =>
 const metres = (n: number) => `${Math.round(n)} m`
 
 /** The project's buildings in 3D, built from the towers set up on this page. */
-export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: TowerViewerProps) {
+export default function TowerViewer({
+  projectId,
+  rev,
+  canMeasure,
+  canOrganize = false,
+  onOrganized,
+  onOpen,
+}: TowerViewerProps) {
   const loaded = useAsync(`mgmt-towers-3d:${projectId}:${rev}`, () => loadTowers(projectId))
   const towers = loaded.data
   const [by, setBy] = useState<ViewBy>('use')
   const motion = useMemo(() => !reducedMotion(), [])
-  const [spin, setSpin] = useState(motion)
-  const [numbers, setNumbers] = useState(false)
+  const [organizing, setOrganizing] = useState(false)
+  const [numbers, setNumbers] = useState(true)
+  const [flatText, setFlatText] = useState<FlatText>('status')
   const [command, setCommand] = useState<CameraCommand | null>(null)
-  const [pointed, setPointed] = useState<{ id: string; floor?: number } | null>(null)
+  const [pointed, setPointed] = useState<Pointed | null>(null)
   const [unavailable, setUnavailable] = useState(false)
 
-  // The floor area of each building, where Floor configuration has one: the largest floor entered.
+  // The floor area of each building, where Floor configuration has one: its typical residential floor.
   const rows = useAsync(
     `mgmt-plates-3d:${projectId}:${rev}`,
     () => loadAllRows(projectId, 'floor-configuration'),
     { enabled: canMeasure },
   )
   const plates = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const row of rows.data ?? []) {
-      const area = Number(row.area_sqm)
-      const id = String(row.tower_id)
-      if (area > 0 && area > (map.get(id) ?? 0)) map.set(id, area)
-    }
-    return map
+    return typicalFloorAreas(rows.data ?? [])
   }, [rows.data])
   // The flats of each floor: each is drawn as a block of its own, and the Sales view colours them.
   const inventory = useAsync(`mgmt-flats-3d:${projectId}:${rev}`, () => loadInventory(projectId), {
@@ -93,7 +111,31 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
     () => (inventory.data ? flatsByFloor(inventory.data.units) : undefined),
     [inventory.data],
   )
-  const model = useMemo(() => (towers ? buildModel(towers, plates) : null), [towers, plates])
+  // What a clubhouse's floors are called, and the bays on each basement level, for the labels.
+  const facilities = useMemo(
+    () =>
+      new Map(
+        (inventory.data?.structure.floor_facilities ?? []).map((f) => [
+          `${f.tower_id}:${f.floor}`,
+          f.name,
+        ]),
+      ),
+    [inventory.data],
+  )
+  const bays = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const row of inventory.data?.structure.parking_summary ?? []) {
+      if (!row.tower_id) continue
+      const key = `${row.tower_id}:${row.level_code}`
+      map.set(key, (map.get(key) ?? 0) + row.total)
+    }
+    return map
+  }, [inventory.data])
+  const siteRoads = inventory.data?.structure.site_roads
+  const model = useMemo(
+    () => (towers ? buildModel(towers, plates, siteRoads) : null),
+    [towers, plates, siteRoads],
+  )
 
   if (loaded.error !== undefined && !towers) {
     return (
@@ -109,6 +151,10 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
   const building = model.buildings.find((b) => b.id === pointed?.id)
   const floorFlats =
     building && pointed?.floor ? flats?.get(`${building.id}:${pointed.floor}`) : undefined
+  const flat =
+    building && pointed?.floor && pointed.flat
+      ? findFlat(flats, building.id, pointed.floor, pointed.flat)
+      : undefined
   const totalFlats = [...(flats?.values() ?? [])].reduce((n, row) => n + row.length, 0)
   // The flats are loaded before the model is drawn, so it is not drawn twice.
   const waiting = Boolean(towers?.length) && inventory.data === undefined && inventory.loading
@@ -130,12 +176,20 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
           </p>
         </div>
         {count > 0 && (
-          <Segmented
-            label="Colour floors by"
-            options={VIEWS}
-            value={by}
-            onChange={(next) => setBy(next)}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              label="Write on the flats"
+              options={FLAT_TEXT}
+              value={flatText}
+              onChange={(next) => setFlatText(next)}
+            />
+            <Segmented
+              label="Colour floors by"
+              options={VIEWS}
+              value={by}
+              onChange={(next) => setBy(next)}
+            />
+          </div>
         )}
       </div>
 
@@ -157,10 +211,9 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
             <Button size="sm" onClick={() => send('front')}>
               Front
             </Button>
-            {motion && (
-              <Button size="sm" aria-pressed={spin} onClick={() => setSpin((on) => !on)}>
-                {spin ? <Pause size={13} className="mr-1" /> : <Play size={13} className="mr-1" />}
-                {spin ? 'Pause turning' : 'Turn slowly'}
+            {canOrganize && (
+              <Button size="sm" onClick={() => setOrganizing(true)}>
+                <LayoutGrid size={13} className="mr-1" /> Organize
               </Button>
             )}
             <Button size="sm" aria-pressed={numbers} onClick={() => setNumbers((on) => !on)}>
@@ -196,12 +249,15 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
                   motion={motion}
                   by={by}
                   flats={flats}
-                  spin={spin}
+                  facilities={facilities}
+                  bays={bays}
+                  flatText={flatText}
+                  spin={false}
                   numbers={numbers}
                   command={command}
-                  onHover={(id, floor) => setPointed(id ? { id, floor } : null)}
+                  onHover={setPointed}
                   onSelect={onOpen}
-                  onSpinStopped={() => setSpin(false)}
+                  onSpinStopped={() => undefined}
                   onUnavailable={() => setUnavailable(true)}
                 />
               )}
@@ -211,7 +267,9 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
                 role="status"
                 className="pointer-events-none absolute top-3 left-3 flex flex-col gap-1 rounded-control bg-surface/95 px-3 py-2 shadow-sm ring-1 ring-line"
               >
-                <span className="text-subheading">{building.name}</span>
+                <span className="text-subheading">
+                  {building.kind === 'tower' ? towerLabel(building.name) : building.name}
+                </span>
                 <span className="text-caption text-foreground-muted">
                   {building.floors} {building.floors === 1 ? 'floor' : 'floors'}
                   {building.basements > 0
@@ -229,7 +287,21 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
                     {building.approved ? 'Approved' : 'Draft'}
                   </Badge>
                 </span>
-                {pointed?.floor !== undefined && (
+                {flat && (
+                  <span className="flex flex-col gap-0.5 border-t border-line pt-1 text-caption text-foreground-body">
+                    <span className="font-medium text-foreground-ink">
+                      Flat {flat.number} · {flat.type}
+                    </span>
+                    <span>
+                      {UNIT_STATUS_LABEL[flat.status as UnitStatus] ?? flat.status} · {flat.facing}{' '}
+                      facing
+                    </span>
+                    <span>
+                      {flat.saleable.toLocaleString('en-IN')} sq ft · {inr(flat.price)}
+                    </span>
+                  </span>
+                )}
+                {!flat && pointed?.floor !== undefined && (
                   <span className="border-t border-line pt-1 text-caption text-foreground-body">
                     Floor {pointed.floor}
                     {floorFlats && floorFlats.length > 0
@@ -277,6 +349,17 @@ export default function TowerViewer({ projectId, rev, canMeasure, onOpen }: Towe
           Where the podium, commercial, service and refuge floors sit is schematic; how many of each
           there are is as configured.
         </p>
+      )}
+      {organizing && (
+        <SitePlanEditor
+          // The roads arrive a moment after the buildings; the plan starts again once they are here.
+          key={siteRoads ? 'with-roads' : 'loading-roads'}
+          projectId={projectId}
+          buildings={model.buildings}
+          roads={siteRoads && model.roads}
+          onClose={() => setOrganizing(false)}
+          onSaved={() => onOrganized?.()}
+        />
       )}
     </Card>
   )

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AlertTriangle, Clock, FileText, ShieldCheck } from 'lucide-react'
 import { Tabs } from '@shared/components'
 import FoundationFrame from './FoundationFrame'
 import type { FoundationSummary } from './foundationApi'
@@ -30,19 +31,34 @@ export default function LegalPage({ projectId, summary, onChanged }: LegalPagePr
 
   return (
     <FoundationFrame
+      look="setup"
+      icon={ShieldCheck}
+      tone="purple"
       title="Legal Documentation"
       description="Title verification, agreements & legal risks"
       status={legal?.status}
       figures={
         legal && [
-          { label: 'Legal records', value: String(legal.records), note: 'Active project records' },
-          { label: 'Verified', value: String(legal.verified), note: 'Title & agreements' },
           {
+            icon: FileText,
+            label: 'Legal records',
+            value: String(legal.records),
+            note: 'Active project records',
+          },
+          {
+            icon: ShieldCheck,
+            label: 'Verified',
+            value: String(legal.verified),
+            note: 'Title & agreements',
+          },
+          {
+            icon: Clock,
             label: 'Under review',
             value: String(legal.under_review),
             note: 'Awaiting legal counsel',
           },
           {
+            icon: AlertTriangle,
             label: 'Open observations',
             value: String(legal.open_observations),
             note: 'Requires correction',
@@ -51,14 +67,19 @@ export default function LegalPage({ projectId, summary, onChanged }: LegalPagePr
       }
       note="A record is cleared once it is uploaded, assigned to a reviewer, verified and any observations are corrected. Keep each version, its validity and who may see it."
     >
-      <Tabs
-        variant="line"
-        label="Legal Documentation sections"
-        items={TABS.map(({ id, label }) => ({ id, label }))}
-        active={active.id}
-        onChange={setTab}
-      />
       <RegisterTable
+        look="setup"
+        icon={ShieldCheck}
+        tone="purple"
+        tabs={
+          <Tabs
+            variant="line"
+            label="Legal Documentation sections"
+            items={TABS.map(({ id, label }) => ({ id, label }))}
+            active={active.id}
+            onChange={setTab}
+          />
+        }
         key={active.id}
         projectId={projectId}
         spec={active.spec}
