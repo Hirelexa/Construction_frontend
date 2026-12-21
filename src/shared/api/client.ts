@@ -26,6 +26,8 @@ export class ApiError extends Error {
    * messages (for example the possible duplicates of a new customer).
    */
   readonly rawDetails: Record<string, unknown>[]
+  /** The server's request ID (`error.request_id`, else the `X-Request-ID` header), for support. */
+  requestId: string | undefined
 
   constructor(
     status: number,
@@ -65,7 +67,12 @@ export type RequestOptions = {
 }
 
 type ErrorEnvelope = {
-  error?: { code?: string; message?: string; details?: Record<string, unknown>[] | null }
+  error?: {
+    code?: string
+    message?: string
+    details?: Record<string, unknown>[] | null
+    request_id?: string
+  }
 }
 
 function retryAfterSeconds(response: Response): number | undefined {
@@ -125,7 +132,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   if (!response.ok) {
     const error = (data as ErrorEnvelope | null)?.error
     const details = Array.isArray(error?.details) ? error.details : []
-    throw new ApiError(
+    const failure = new ApiError(
       response.status,
       error?.code ?? 'http_error',
       error?.message ?? 'Something went wrong. Try again.',
@@ -133,6 +140,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       details.flatMap((d) => (typeof d.message === 'string' ? [d.message] : [])),
       details,
     )
+    failure.requestId = error?.request_id ?? response.headers.get('X-Request-ID') ?? undefined
+    throw failure
   }
   return data as T
 }

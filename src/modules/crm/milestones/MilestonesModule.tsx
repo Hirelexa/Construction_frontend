@@ -1,10 +1,13 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
 import { Card, EmptyState, PageHeader, Tabs, type HeaderKpi } from '@shared/components'
+import { useCan } from '@shared/auth/useCan'
 import { useProject } from '@shared/project/project'
 import ApprovalsQueueTab from './ApprovalsQueueTab'
+import BillingTab from './BillingTab'
 import {
   listApprovalsQueue,
   listTemplates,
@@ -21,7 +24,7 @@ type Props = {
   projectName?: string
 }
 
-type TabId = 'templates' | 'tower' | 'unit' | 'approvals'
+type TabId = 'templates' | 'tower' | 'unit' | 'approvals' | 'billing'
 
 /**
  * Milestones Workspace (S19, S20):
@@ -67,7 +70,11 @@ function MilestonesWorkspace({
   projectId: string
   projectName: string
 }) {
-  const [tab, setTab] = useState<TabId>('templates')
+  const canBill = useCan('finance:invoice')
+  const [search] = useSearchParams()
+  const [tab, setTab] = useState<TabId>(() =>
+    search.get('tab') === 'billing' && canBill ? 'billing' : 'templates',
+  )
   const [selectedTowerId, setSelectedTowerId] = useState('')
   const [approvalFilter, setApprovalFilter] = useState('submitted')
   const [tick, setTick] = useState(0)
@@ -131,6 +138,7 @@ function MilestonesWorkspace({
           { id: 'tower', label: 'Tower schedule' },
           { id: 'unit', label: 'Unit milestones', count: unitRows.data?.length },
           { id: 'approvals', label: 'Approvals queue', count: submittedCount },
+          ...(canBill ? [{ id: 'billing', label: 'Billing' }] : []),
         ]}
       />
 
@@ -168,6 +176,8 @@ function MilestonesWorkspace({
           onRefresh={refresh}
         />
       )}
+
+      {tab === 'billing' && canBill && <BillingTab projectId={projectId} />}
 
       {tab === 'approvals' && (
         <ApprovalsQueueTab
