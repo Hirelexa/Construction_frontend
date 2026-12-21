@@ -194,7 +194,7 @@ export default function CaptureFormPage() {
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Aarav Reddy"
+              placeholder="e.g. John Smith"
               maxLength={200}
               required
               autoFocus

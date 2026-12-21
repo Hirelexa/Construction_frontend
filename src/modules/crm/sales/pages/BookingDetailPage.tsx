@@ -1,6 +1,7 @@
 import { ArrowLeft, FileText, Info } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useCan } from '@shared/auth/useCan'
+import { isBackendId } from '@shared/planning'
 import { Badge, Card, CopyButton, SectionNav, Text } from '@shared/components'
 import { fmtDate, fmtRupees } from '../format'
 import { userName } from '../services/activityService'
@@ -83,6 +84,15 @@ export default function BookingDetailPage() {
       >
         <ArrowLeft size={14} /> Back
       </Link>
+      {/* Only a booking that came from the server has a database ID; a seeded or local one has not. */}
+      {canViewFinance && isBackendId(b.id) && (
+        <Link
+          to={`/crm/finance/statements/${b.id}`}
+          className="inline-flex w-fit items-center gap-1 text-body font-medium text-brand hover:underline"
+        >
+          Customer payment statement
+        </Link>
+      )}
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -234,7 +244,10 @@ export default function BookingDetailPage() {
                   ? `Amount paid: ${fmtRupees(b.amountPaid)}. Each payment is listed in Finance, under `
                   : 'No payments recorded. Payments are listed in Finance, under '}
                 {canViewFinance ? (
-                  <Link to="/crm/finance/invoices" className="font-medium text-brand hover:underline">
+                  <Link
+                    to="/crm/finance/invoices"
+                    className="font-medium text-brand hover:underline"
+                  >
                     Invoices &amp; payments
                   </Link>
                 ) : (

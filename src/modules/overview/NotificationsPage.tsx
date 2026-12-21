@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { resolveNotificationLink } from '@shared/notifications/links'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Bell, CheckCheck, Trash2 } from 'lucide-react'
 import {
@@ -211,7 +212,7 @@ export default function NotificationsPage() {
                         onClick={() => {
                           void (async () => {
                             if (unread && !(await n.markRead(item.id))) return
-                            navigate(item.link!)
+                            navigate(resolveNotificationLink(item.link!))
                           })()
                         }}
                       >

@@ -103,7 +103,7 @@ export function bookUnit(unitId: string, leadId: string): string | undefined {
     corpusFund: 100000,
     maintenanceDeposit: 60000,
     kyc: 'PAN pending',
-    rm: 'Neha S',
+    rm: 'Emily S',
     possession: 'Dec 2028 (est.)',
     source: d0.channels.find((c) => c.id === lead.channelId)?.name ?? 'Walk-in',
   }
