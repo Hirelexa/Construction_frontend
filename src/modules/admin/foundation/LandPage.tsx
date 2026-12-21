@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Layers, Map as MapIcon, Ruler, Users } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { Button, Card, FormField, Input, Tabs, useToast } from '@shared/components'
@@ -36,27 +37,34 @@ export default function LandPage({ projectId, summary, onChanged }: LandPageProp
 
   return (
     <FoundationFrame
+      look="setup"
+      icon={MapIcon}
+      tone="green"
       title="Land & Ownership"
       description="Land parcels, ownership & developer allocation"
       status={land?.status}
       figures={
         land && [
           {
+            icon: MapIcon,
             label: 'Land parcels',
             value: String(land.parcels),
             note: `${number(land.total_area_sqm)} sq m`,
           },
           {
+            icon: Users,
             label: 'Legal owners',
             value: String(land.owners),
             note: `${land.ownership_groups} ownership ${land.ownership_groups === 1 ? 'group' : 'groups'}`,
           },
           {
+            icon: Ruler,
             label: 'Developable area',
             value: number(land.developable_sqm),
             note: 'sq m net land',
           },
           {
+            icon: Layers,
             label: 'Land allocation',
             value:
               land.landowner_share_percent === null
@@ -69,14 +77,19 @@ export default function LandPage({ projectId, summary, onChanged }: LandPageProp
       note="Ownership shares must add up to 100% on each parcel. Landowner flats cannot be released into developer sales on their own."
     >
       <Allocation projectId={projectId} summary={summary} onChanged={onChanged} />
-      <Tabs
-        variant="line"
-        label="Land & Ownership sections"
-        items={TABS.map(({ id, label }) => ({ id, label }))}
-        active={active.id}
-        onChange={setTab}
-      />
       <RegisterTable
+        look="setup"
+        icon={MapIcon}
+        tone="green"
+        tabs={
+          <Tabs
+            variant="line"
+            label="Land & Ownership sections"
+            items={TABS.map(({ id, label }) => ({ id, label }))}
+            active={active.id}
+            onChange={setTab}
+          />
+        }
         key={active.id}
         projectId={projectId}
         spec={active.spec}

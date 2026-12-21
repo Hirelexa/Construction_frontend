@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   ArrowLeft,
+  Building2,
   FileCheck2,
   Home,
   Map as MapIcon,
@@ -16,6 +17,8 @@ import ApprovalsPage from './ApprovalsPage'
 import GeneralInformationPage from './GeneralInformationPage'
 import LandPage from './LandPage'
 import LegalPage from './LegalPage'
+import { STATUSES, labelOf } from './generalOptions'
+import { IconTile } from './setupLook'
 import {
   STATUS_WORDS,
   loadGeneral,
@@ -100,6 +103,9 @@ export default function ProjectFoundation() {
     return summary?.[id].status ?? 'not_started'
   }
 
+  const done = PAGES.filter(({ id }) => statusOf(id) === 'complete').length
+  const percent = Math.round((done / PAGES.length) * 100)
+
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -109,14 +115,46 @@ export default function ProjectFoundation() {
         >
           <ArrowLeft size={14} /> Projects
         </Link>
-        <h1 className="text-heading">{info.name}</h1>
-        <p className="text-caption text-foreground-muted">
-          {projectCode(info.project_number)} · {info.code}
-        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-4 rounded-card border border-line bg-surface px-4 py-3 shadow-sm">
+        <IconTile icon={Building2} tone="blue" size={46} />
+        <div className="min-w-0">
+          <h1 className="text-heading">{info.name}</h1>
+          <p className="text-caption text-foreground-muted">
+            {projectCode(info.project_number)} · {info.code}
+          </p>
+        </div>
+        <div className="ml-auto flex items-center gap-6">
+          <div>
+            <p className="text-caption text-foreground-muted">Status</p>
+            <p className="text-body font-semibold">
+              {info.status === 'archived' ? 'Archived' : labelOf(STATUSES, info.status)}
+            </p>
+          </div>
+          <div className="min-w-[120px]">
+            <p className="flex justify-between text-caption text-foreground-muted">
+              <span>Foundation</span>
+              <span>{percent}%</span>
+            </p>
+            <div
+              role="progressbar"
+              aria-label="Foundation steps complete"
+              aria-valuenow={percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="mt-1 h-[6px] overflow-hidden rounded-full bg-neutral-soft"
+            >
+              <div className="h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
+            </div>
+          </div>
+        </div>
       </div>
       <div className="flex flex-col gap-4 lg:flex-row">
-        <nav aria-label="Project foundation" className="shrink-0 lg:w-[230px]">
-          <p className="mb-2 px-3 text-label font-semibold uppercase text-foreground-muted">
+        <nav
+          aria-label="Project foundation"
+          className="shrink-0 self-start rounded-card border border-line bg-surface p-2 shadow-sm lg:w-[230px]"
+        >
+          <p className="mb-1 px-3 pt-2 text-label font-semibold uppercase text-foreground-muted">
             Project foundation
           </p>
           <div className="flex gap-1 overflow-x-auto lg:flex-col">

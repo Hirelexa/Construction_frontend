@@ -56,6 +56,18 @@ export type ApiStructure = {
   parking_prices?: ApiParkingPrice[]
   parking_summary?: ApiParkingLevel[]
   floor_facilities?: ApiFloorFacility[]
+  site_roads?: ApiSiteRoad[]
+}
+
+/** A named road on the site plan; coordinates are metres from the middle of the site, as text. */
+export type ApiSiteRoad = {
+  id: string
+  name: string
+  x1_m: string
+  y1_m: string
+  x2_m: string
+  y2_m: string
+  width_m: string
 }
 
 type ApiUnitGrid = {

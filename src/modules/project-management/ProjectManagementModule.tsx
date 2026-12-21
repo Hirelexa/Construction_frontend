@@ -5,17 +5,41 @@ import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { EmptyState } from '@shared/components'
-import { projectManagementItems } from '@shared/layout/navigation'
 import { useProject } from '@shared/project/project'
 import { loadSummary, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import AreaBuildingPage from './AreaBuildingPage'
+import DesignPlanningPage from './DesignPlanningPage'
+import CommercialMortgagePage from './planning/commercial-mortgage/CommercialMortgagePage'
+import ConstructionPlanningPage from './planning/construction-planning/ConstructionPlanningPage'
+import CostCodesFinancePage from './planning/cost-codes/CostCodesFinancePage'
+import FeasibilityBudgetPage from './planning/feasibility-budget/FeasibilityBudgetPage'
+import PropertyInventoryPage from './planning/property-inventory/PropertyInventoryPage'
 import SetupOverview from './SetupOverview'
+import TeamPage from './TeamPage'
+import ReadinessPage from './ReadinessPage'
+import RequestsPanel from './RequestsPanel'
+import { loadReadinessSummary, type ReadinessSummary } from './readinessApi'
+import TechnicalSpecsPage from './TechnicalSpecsPage'
+import UnitSchedulesPage from './UnitSchedulesPage'
+import WorkflowPage from './WorkflowPage'
+import { loadWorkflowSummary, type WorkflowSummary } from './workflowApi'
+
+/** The Planning & Commercial pages, by their address segment (the nav item's id). */
+const PLANNING_PAGES: Record<string, (props: { projectId: string }) => ReactNode> = {
+  'property-inventory': PropertyInventoryPage,
+  'construction-planning': ConstructionPlanningPage,
+  'feasibility-budget': FeasibilityBudgetPage,
+  'cost-codes': CostCodesFinancePage,
+  'commercial-mortgage': CommercialMortgagePage,
+}
 
 /**
  * Project management, mounted at /project-management/*: the set-up of the project chosen in the
  * top bar, step by step. For the people who manage projects or inventory (the server checks too).
- * The set-up overview and Area & Building Configuration are built; the other pages of Design &
- * engineering come next.
+ * The set-up overview, the pages of Design & engineering (Area & Building Configuration, Design &
+ * Product Planning, Technical Specifications and Unit & Opening Schedules), the five Planning &
+ * Commercial pages, and Governance & activation (Project Team, Workflow & Approvals, Readiness &
+ * Activation).
  */
 export default function ProjectManagementModule() {
   const project = useProject()
@@ -23,10 +47,39 @@ export default function ProjectManagementModule() {
   const canStructure = useCan('inventory:manage')
 
   if (!canManage && !canStructure) {
+    // Someone who only decides approvals still gets their own list, where the notices point.
     return (
-      <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger">
-        Only the people who manage projects or inventory can open Project management.
-      </p>
+      <Routes>
+        <Route
+          path="workflow"
+          element={
+            <ForProject key={project.id} name={project.name}>
+              {(projectId, _summary, changed) => (
+                <div className="flex flex-col gap-4">
+                  <h2 className="text-heading">My approvals</h2>
+                  <RequestsPanel
+                    projectId={projectId}
+                    workflows={[]}
+                    canManage={false}
+                    onChanged={changed}
+                  />
+                </div>
+              )}
+            </ForProject>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <p
+              role="alert"
+              className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger"
+            >
+              Only the people who manage projects or inventory can open Project management.
+            </p>
+          }
+        />
+      </Routes>
     )
   }
   // The set-up overview reads the whole project's figures, which only project managers may.
@@ -39,8 +92,15 @@ export default function ProjectManagementModule() {
           path="setup"
           element={
             <ForProject key={project.id} name={project.name}>
-              {(projectId, summary) => (
-                <SetupOverview projectId={projectId} projectName={project.name} summary={summary} />
+              {(projectId, summary, _changed, governance, problem) => (
+                <SetupOverview
+                  projectId={projectId}
+                  projectName={project.name}
+                  summary={summary}
+                  problem={problem}
+                  workflow={governance.workflow}
+                  readiness={governance.readiness}
+                />
               )}
             </ForProject>
           }
@@ -61,20 +121,108 @@ export default function ProjectManagementModule() {
           </ForProject>
         }
       />
-      {projectManagementItems
-        .filter((item) => item.id !== 'area' && item.id !== 'setup')
-        .map((item) => (
+      {canManage &&
+        Object.entries(PLANNING_PAGES).map(([path, Page]) => (
           <Route
-            key={item.id}
-            path={item.id}
+            key={path}
+            path={path}
             element={
-              <EmptyState
-                title={item.label}
-                description="This page of Design & engineering is coming next."
-              />
+              <ForProject key={project.id} name={project.name}>
+                {(projectId) => <Page key={projectId} projectId={projectId} />}
+              </ForProject>
             }
           />
         ))}
+      {canManage && (
+        <Route
+          path="team"
+          element={
+            <ForProject key={project.id} name={project.name}>
+              {(projectId, summary, changed) => (
+                <TeamPage
+                  key={projectId}
+                  projectId={projectId}
+                  summary={summary}
+                  onChanged={changed}
+                />
+              )}
+            </ForProject>
+          }
+        />
+      )}
+      {canManage && (
+        <Route
+          path="workflow"
+          element={
+            <ForProject key={project.id} name={project.name}>
+              {(projectId, _summary, changed) => (
+                <WorkflowPage key={projectId} projectId={projectId} onChanged={changed} />
+              )}
+            </ForProject>
+          }
+        />
+      )}
+      {canManage && (
+        <Route
+          path="readiness"
+          element={
+            <ForProject key={project.id} name={project.name}>
+              {(projectId, _summary, changed) => (
+                <ReadinessPage key={projectId} projectId={projectId} onChanged={changed} />
+              )}
+            </ForProject>
+          }
+        />
+      )}
+      {canManage && (
+        <>
+          <Route
+            path="design-planning"
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId, summary, changed) => (
+                  <DesignPlanningPage
+                    key={projectId}
+                    projectId={projectId}
+                    summary={summary}
+                    onChanged={changed}
+                  />
+                )}
+              </ForProject>
+            }
+          />
+          <Route
+            path="technical-specifications"
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId, summary, changed) => (
+                  <TechnicalSpecsPage
+                    key={projectId}
+                    projectId={projectId}
+                    summary={summary}
+                    onChanged={changed}
+                  />
+                )}
+              </ForProject>
+            }
+          />
+          <Route
+            path="unit-schedules"
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId, summary, changed) => (
+                  <UnitSchedulesPage
+                    key={projectId}
+                    projectId={projectId}
+                    summary={summary}
+                    onChanged={changed}
+                  />
+                )}
+              </ForProject>
+            }
+          />
+        </>
+      )}
       <Route path="*" element={<Navigate to={`/project-management/${landing}`} replace />} />
     </Routes>
   )
@@ -84,6 +232,9 @@ export default function ProjectManagementModule() {
  * Finds the backend project of the one chosen in the top bar, reads its set-up figures, then shows
  * the page for it. `changed` asks for the figures again after something was saved.
  */
+/** The figures of the two Governance pages that are not part of the foundation summary. */
+export type Governance = { workflow?: WorkflowSummary; readiness?: ReadinessSummary }
+
 function ForProject({
   name,
   children,
@@ -93,15 +244,32 @@ function ForProject({
     projectId: string,
     summary: FoundationSummary | undefined,
     changed: () => void,
+    /** Why the set-up figures could not be read, when they could not. */
+    governance: Governance,
+    problem?: string,
   ) => ReactNode
 }) {
   const canManage = useCan('roles:manage')
   const [version, setVersion] = useState(0)
   const found = useAsync(`project-management-project:${name}`, () => findProjectId(name))
   const projectId = found.data ?? undefined
-  const summary = useAsync(
+  const read = useAsync(
     `project-management-summary:${projectId ?? ''}:${version}`,
     () => loadSummary(projectId ?? ''),
+    { enabled: canManage && Boolean(projectId) },
+  )
+  const summary = read.data
+  const problem = read.error !== undefined && !summary ? errorMessage(read.error) : undefined
+
+  // The set-up overview shows where the two Governance pages stand.
+  const workflow = useAsync(
+    `project-management-workflow:${projectId ?? ''}:${version}`,
+    () => loadWorkflowSummary(projectId ?? ''),
+    { enabled: canManage && Boolean(projectId) },
+  ).data
+  const readiness = useAsync(
+    `project-management-readiness:${projectId ?? ''}:${version}`,
+    () => loadReadinessSummary(projectId ?? ''),
     { enabled: canManage && Boolean(projectId) },
   ).data
 
@@ -120,5 +288,15 @@ function ForProject({
       />
     )
   }
-  return <>{children(projectId, summary, () => setVersion((v) => v + 1))}</>
+  return (
+    <>
+      {children(
+        projectId,
+        summary,
+        () => setVersion((v) => v + 1),
+        { workflow, readiness },
+        problem,
+      )}
+    </>
+  )
 }

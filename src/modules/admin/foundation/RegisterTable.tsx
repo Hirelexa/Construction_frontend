@@ -1,11 +1,12 @@
-import { useState } from 'react'
-import { Download, Plus } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { ChevronRight, Download, Plus, type LucideIcon } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { Badge, Button, Card, EmptyState, SearchField, Select, useToast } from '@shared/components'
 import { loadAllRows, loadRegister, type Row } from './foundationApi'
 import RecordDrawer from './RecordDrawer'
 import { labelOf, toneOf, type Context, type Register } from './registers'
+import { CardHeader, type Tone } from './setupLook'
 
 const PAGE = 10
 const ALL = 'All statuses'
@@ -28,10 +29,26 @@ type RegisterTableProps = {
   ctx: Context
   /** Called after a record was added, changed or removed, so the page's figures can follow. */
   onChanged: () => void
+  /** The look of the project set-up pages: one card holding the tabs, the header, the table. */
+  look?: 'setup'
+  /** The tabs of the page, drawn at the top of the card. */
+  tabs?: ReactNode
+  icon?: LucideIcon
+  tone?: Tone
 }
 
 /** One register: search, a status filter, paging, export, and a drawer to add or change a record. */
-export default function RegisterTable({ projectId, spec, ctx, onChanged }: RegisterTableProps) {
+export default function RegisterTable({
+  projectId,
+  spec,
+  ctx,
+  onChanged,
+  look,
+  tabs,
+  icon,
+  tone,
+}: RegisterTableProps) {
+  const setup = look === 'setup'
   const toast = useToast()
   const [text, setText] = useState('')
   const [status, setStatus] = useState('')
@@ -69,156 +86,205 @@ export default function RegisterTable({ projectId, spec, ctx, onChanged }: Regis
     }
   }
 
+  const actions = (
+    <>
+      <Button size="sm" onClick={() => void exportCsv()}>
+        <Download size={14} className="mr-1" /> Export CSV
+      </Button>
+      <Button size="sm" variant="primary" onClick={() => setEditing('new')}>
+        <Plus size={14} className="mr-1" /> {spec.add}
+      </Button>
+    </>
+  )
+  const count = data ? `${total} ${total === 1 ? 'record' : 'records'}` : 'Loading…'
+
+  const toolbar = (
+    <div
+      className={
+        setup
+          ? 'flex flex-wrap items-center gap-2 border-t border-line px-4 py-2.5'
+          : 'flex flex-wrap items-center gap-2'
+      }
+    >
+      <SearchField
+        className="max-w-[260px] flex-1"
+        placeholder="Search records..."
+        aria-label={`Search ${spec.title.toLowerCase()}`}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          setPage(0)
+        }}
+        onClear={() => {
+          setText('')
+          setPage(0)
+        }}
+      />
+      {spec.statuses && (
+        <Select
+          className="max-w-[180px]"
+          aria-label="Filter by status"
+          options={[ALL, ...spec.statuses.map(([, label]) => label)]}
+          value={status ? labelOf(spec.statuses, status) : ALL}
+          onChange={(e) => {
+            setStatus(spec.statuses?.find(([, label]) => label === e.target.value)?.[0] ?? '')
+            setPage(0)
+          }}
+        />
+      )}
+      <Button
+        size="sm"
+        disabled={!filtered}
+        onClick={() => {
+          setText('')
+          setStatus('')
+          setPage(0)
+        }}
+      >
+        Clear filters
+      </Button>
+    </div>
+  )
+
+  const table = data && total > 0 && (
+    <>
+      <div className="thin-scroll overflow-x-auto">
+        <table aria-label={spec.title} className="w-full min-w-[720px] text-left text-body">
+          <thead>
+            <tr
+              className={
+                setup
+                  ? 'bg-neutral-soft text-caption font-semibold text-foreground-muted'
+                  : 'text-label uppercase text-foreground-muted'
+              }
+            >
+              {spec.columns.map((c) => (
+                <th key={c.label} className="border-b border-line px-4 py-2 font-medium">
+                  {c.label}
+                </th>
+              ))}
+              <th className="border-b border-line px-4 py-2 font-medium">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((row) => (
+              <tr
+                key={row.id}
+                className={setup ? 'border-b border-line hover:bg-hover' : 'border-b border-line'}
+              >
+                {spec.columns.map((c, i) => (
+                  <td key={c.label} className="px-4 py-3">
+                    {c.status ? (
+                      <Badge tone={toneOf(c.status(row))}>{c.text(row, ctx)}</Badge>
+                    ) : (
+                      <>
+                        <div className={i === 0 ? 'text-subheading' : undefined}>
+                          {c.text(row, ctx)}
+                        </div>
+                        {c.sub?.(row, ctx) && (
+                          <div className="text-caption text-foreground-muted">
+                            {c.sub(row, ctx)}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </td>
+                ))}
+                <td className="px-4 py-3">
+                  <Button
+                    size="sm"
+                    aria-label={`View or edit ${spec.noun} ${String(row.code ?? '')}`.trim()}
+                    onClick={() => setEditing(row)}
+                  >
+                    View / edit {setup && <ChevronRight size={12} className="ml-1" />}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex items-center justify-between border-t border-line px-4 py-2 text-caption text-foreground-muted">
+        <span>
+          Showing {total === 0 ? 0 : page * PAGE + 1}–{Math.min((page + 1) * PAGE, total)} of{' '}
+          {total}
+        </span>
+        <div className="flex gap-2">
+          <Button size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
+            Previous
+          </Button>
+          <Button size="sm" disabled={page >= last} onClick={() => setPage(page + 1)}>
+            Next
+          </Button>
+        </div>
+      </div>
+    </>
+  )
+
+  const states =
+    loaded.error !== undefined && !data ? (
+      <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger">
+        Could not load the records. {errorMessage(loaded.error)}
+      </p>
+    ) : !data ? (
+      <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
+        Loading…
+      </p>
+    ) : total === 0 ? (
+      <EmptyState
+        title={filtered ? 'No records found' : `No ${spec.title.toLowerCase()} yet`}
+        description={
+          filtered ? 'Try clearing the filters.' : `Use “${spec.add}” to add the first one.`
+        }
+      />
+    ) : null
+
+  const drawer = editing !== null && (
+    <RecordDrawer
+      projectId={projectId}
+      spec={spec}
+      ctx={ctx}
+      row={editing === 'new' ? null : editing}
+      onClose={() => setEditing(null)}
+      onSaved={changed}
+    />
+  )
+
+  if (setup) {
+    return (
+      <Card padded={false} className="overflow-hidden">
+        {tabs}
+        <CardHeader
+          icon={icon ?? Plus}
+          tone={tone}
+          title={spec.title}
+          subtitle={count}
+          actions={actions}
+          className="px-4 py-3"
+        />
+        {toolbar}
+        {states ? <div className="border-t border-line p-4">{states}</div> : table}
+        {drawer}
+      </Card>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-subheading">{spec.title}</h3>
-          <p className="text-caption text-foreground-muted">
-            {data ? `${total} ${total === 1 ? 'record' : 'records'}` : 'Loading…'}
-          </p>
+          <p className="text-caption text-foreground-muted">{count}</p>
         </div>
-        <div className="flex gap-2">
-          <Button size="sm" onClick={() => void exportCsv()}>
-            <Download size={14} className="mr-1" /> Export CSV
-          </Button>
-          <Button size="sm" variant="primary" onClick={() => setEditing('new')}>
-            <Plus size={14} className="mr-1" /> {spec.add}
-          </Button>
-        </div>
+        <div className="flex gap-2">{actions}</div>
       </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchField
-          className="max-w-[260px] flex-1"
-          placeholder="Search records..."
-          aria-label={`Search ${spec.title.toLowerCase()}`}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value)
-            setPage(0)
-          }}
-          onClear={() => {
-            setText('')
-            setPage(0)
-          }}
-        />
-        {spec.statuses && (
-          <Select
-            className="max-w-[180px]"
-            aria-label="Filter by status"
-            options={[ALL, ...spec.statuses.map(([, label]) => label)]}
-            value={status ? labelOf(spec.statuses, status) : ALL}
-            onChange={(e) => {
-              setStatus(spec.statuses?.find(([, label]) => label === e.target.value)?.[0] ?? '')
-              setPage(0)
-            }}
-          />
-        )}
-        <Button
-          size="sm"
-          disabled={!filtered}
-          onClick={() => {
-            setText('')
-            setStatus('')
-            setPage(0)
-          }}
-        >
-          Clear filters
-        </Button>
-      </div>
-
-      {loaded.error !== undefined && !data ? (
-        <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger">
-          Could not load the records. {errorMessage(loaded.error)}
-        </p>
-      ) : !data ? (
-        <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-          Loading…
-        </p>
-      ) : total === 0 ? (
-        <EmptyState
-          title={filtered ? 'No records found' : `No ${spec.title.toLowerCase()} yet`}
-          description={
-            filtered ? 'Try clearing the filters.' : `Use “${spec.add}” to add the first one.`
-          }
-        />
-      ) : (
+      {toolbar}
+      {states ?? (
         <Card padded={false} className="overflow-hidden">
-          <div className="thin-scroll overflow-x-auto">
-            <table aria-label={spec.title} className="w-full min-w-[720px] text-left text-body">
-              <thead>
-                <tr className="text-label uppercase text-foreground-muted">
-                  {spec.columns.map((c) => (
-                    <th key={c.label} className="border-b border-line px-4 py-2 font-medium">
-                      {c.label}
-                    </th>
-                  ))}
-                  <th className="border-b border-line px-4 py-2 font-medium">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((row) => (
-                  <tr key={row.id} className="border-b border-line">
-                    {spec.columns.map((c, i) => (
-                      <td key={c.label} className="px-4 py-3">
-                        {c.status ? (
-                          <Badge tone={toneOf(c.status(row))}>{c.text(row, ctx)}</Badge>
-                        ) : (
-                          <>
-                            <div className={i === 0 ? 'text-subheading' : undefined}>
-                              {c.text(row, ctx)}
-                            </div>
-                            {c.sub?.(row, ctx) && (
-                              <div className="text-caption text-foreground-muted">
-                                {c.sub(row, ctx)}
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </td>
-                    ))}
-                    <td className="px-4 py-3">
-                      <Button
-                        size="sm"
-                        aria-label={`View or edit ${spec.noun} ${String(row.code ?? '')}`.trim()}
-                        onClick={() => setEditing(row)}
-                      >
-                        View / edit
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex items-center justify-between border-t border-line px-4 py-2 text-caption text-foreground-muted">
-            <span>
-              Showing {total === 0 ? 0 : page * PAGE + 1}–{Math.min((page + 1) * PAGE, total)} of{' '}
-              {total}
-            </span>
-            <div className="flex gap-2">
-              <Button size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
-                Previous
-              </Button>
-              <Button size="sm" disabled={page >= last} onClick={() => setPage(page + 1)}>
-                Next
-              </Button>
-            </div>
-          </div>
+          {table}
         </Card>
       )}
-
-      {editing !== null && (
-        <RecordDrawer
-          projectId={projectId}
-          spec={spec}
-          ctx={ctx}
-          row={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={changed}
-        />
-      )}
+      {drawer}
     </div>
   )
 }

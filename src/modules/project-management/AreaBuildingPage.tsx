@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useCan } from '@shared/auth/useCan'
 import { Tabs } from '@shared/components'
 import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
+import NextStep from './NextStep'
 import type { FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import RegisterTable from '@modules/admin/foundation/RegisterTable'
 import { AREA_STATEMENT, number } from '@modules/admin/foundation/registers'
@@ -86,12 +87,24 @@ export default function AreaBuildingPage({
       }
       note="The towers, floors, flats and parking set up here are what Inventory shows and Sales books. Change the structure here; the CRM only views and books it."
     >
+      <NextStep step={1} />
+      {summary && summary.design.approved_freezes > 0 && (
+        <p
+          role="note"
+          className="rounded-control bg-peach/40 px-3 py-2 text-caption text-foreground-ink"
+        >
+          A design freeze is approved. Changes to towers, floors and flats now need an impact
+          assessment under Design &amp; Product Planning.
+        </p>
+      )}
       {summary && <LinkedFacts projectId={projectId} summary={summary} />}
       {canStructure && (
         <TowerViewer
           projectId={projectId}
           rev={rev}
           canMeasure={canStatement}
+          canOrganize={canStructure}
+          onOrganized={onChanged}
           onOpen={(id) => {
             setTab('towers')
             setOpening(id)

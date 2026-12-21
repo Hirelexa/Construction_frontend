@@ -177,6 +177,55 @@ export type FoundationSummary = {
     building_approvals: number
     building_approvals_approved: number
   }
+  design: {
+    status: PageStatus
+    deliverables: number
+    approved_deliverables: number
+    open_deliverables: number
+    streams: number
+    freezes: number
+    approved_freezes: number
+    unit_types: number
+    flats: number
+  }
+  specifications: {
+    status: PageStatus
+    groups: number
+    items: number
+    approved_items: number
+    items_for_review: number
+    mappings: number
+    linked_mappings: number
+  }
+  schedules: {
+    status: PageStatus
+    unit_types: number
+    unit_types_with_rooms: number
+    rooms: number
+    approved_rooms: number
+    openings: number
+    approved_openings: number
+    configurations: number
+    approved_configurations: number
+    mapped_flats: number
+    flats: number
+  }
+  team: {
+    status: PageStatus
+    roles: number
+    required_roles: number
+    /** The required roles that an active person holds. */
+    filled_roles: number
+    /** The names of the required roles nobody holds. */
+    vacant_roles: string[]
+    members: number
+    active_members: number
+    responsibilities: number
+    /** Lines of the matrix whose Responsible or Accountable role is vacant. */
+    pending_responsibilities: number
+    /** Employees allocated above 100% across all their projects. */
+    over_allocated: number
+  }
 }
 
 export const loadSummary = (projectId: string): Promise<FoundationSummary> =>
@@ -252,3 +301,28 @@ export const saveAllocation = (
     method: 'PUT',
     body: { landowner_share_percent: share },
   })
+
+export type GeneratedFloors = { created: number; skipped: number; rows: Row[] }
+
+/** Give a building a record for each floor from its design; floors already there stay as they are. */
+export const generateFloors = (projectId: string, towerId: string): Promise<GeneratedFloors> =>
+  authedFetch<GeneratedFloors>(`/projects/${projectId}/floor-configuration/generate`, {
+    method: 'POST',
+    body: { tower_id: towerId },
+  })
+
+/**
+ * The organization's active employees, for the drop-down that picks who holds a role. The HRMS
+ * keeps the employee record; the team only points at it.
+ */
+export async function loadEmployeeOptions(): Promise<Row[]> {
+  type EmployeeItem = { id: string; employee_code: string; full_name: string }
+  const rows: Row[] = []
+  for (let offset = 0; ; offset += 100) {
+    const page = await authedFetch<{ items: EmployeeItem[]; total: number }>(
+      `/hrms/employees${queryString({ status: 'active', limit: 100, offset })}`,
+    )
+    rows.push(...page.items.map((e) => ({ ...e })))
+    if (rows.length >= page.total || page.items.length === 0) return rows
+  }
+}

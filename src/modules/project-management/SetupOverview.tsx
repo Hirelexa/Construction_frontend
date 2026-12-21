@@ -2,27 +2,55 @@ import { ArrowRight, Check, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card, ProgressBar } from '@shared/components'
 import { STATUS_WORDS, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
+import { useAsync } from '@shared/api/useAsync'
 import { cn } from '@shared/utils/cn'
+import { loadPlanningSummary } from './planning/planningSummary'
 import { setupProgress, setupSteps, type SetupStep, type StepGroup } from './setupSteps'
+import type { ReadinessSummary } from './readinessApi'
+import type { WorkflowSummary } from './workflowApi'
 
-const GROUPS: readonly StepGroup[] = ['Foundation', 'Design & engineering']
+const GROUPS: readonly StepGroup[] = [
+  'Foundation',
+  'Design & engineering',
+  'Planning & commercial',
+  'Governance & activation',
+]
 
 type SetupOverviewProps = {
   projectId: string
   projectName: string
   summary: FoundationSummary | undefined
+  /** Why the figures could not be read. */
+  problem?: string
+  workflow?: WorkflowSummary
+  readiness?: ReadinessSummary
 }
 
 /** Where a project's set-up stands, step by step, and what to open next. */
-export default function SetupOverview({ projectId, projectName, summary }: SetupOverviewProps) {
+export default function SetupOverview({
+  projectId,
+  projectName,
+  summary,
+  problem,
+  workflow,
+  readiness,
+}: SetupOverviewProps) {
+  const planning = useAsync(`planning-summary:${projectId}`, () => loadPlanningSummary(projectId))
   if (!summary) {
+    if (problem) {
+      return (
+        <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger">
+          Could not load the project set-up. {problem}
+        </p>
+      )
+    }
     return (
       <p role="status" className="text-body text-foreground-muted">
         Loading the project set-up…
       </p>
     )
   }
-  const steps = setupSteps(summary, projectId)
+  const steps = setupSteps(summary, projectId, workflow, readiness, planning.data)
   const { built, complete, percent, next, coming } = setupProgress(steps)
   let number = 0
 
