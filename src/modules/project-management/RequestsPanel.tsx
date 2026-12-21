@@ -86,8 +86,11 @@ export default function RequestsPanel({
     null,
   )
   const [history, setHistory] = useState<ApprovalRequest | null>(null)
-  const requests = useAsync(`approval-requests:${projectId}:${scope}:${version}`, () =>
-    loadRequests(projectId, scope),
+  // Other people submit and decide requests while this is open: always ask again.
+  const requests = useAsync(
+    `approval-requests:${projectId}:${scope}:${version}`,
+    () => loadRequests(projectId, scope),
+    { freshFor: 0 },
   )
   const rows = requests.data
 

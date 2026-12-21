@@ -158,10 +158,28 @@ describe('Project foundation: General Information', () => {
     expect(within(nav).getByRole('img', { name: 'In progress' })).toBeInTheDocument()
   })
 
+  it('shows the details in Settings without a way to change them, and links to where they are changed', async () => {
+    signInWith(['roles:manage'])
+    const { calls } = backend({ ...INFO, logo_version: 1 })
+    renderAt('/admin/projects/p1/general')
+    await screen.findByLabelText(/Legal project name/)
+    expect(screen.getByLabelText(/Project name/)).toHaveValue('Fernet')
+    expect(screen.getByLabelText(/Project name/)).toBeDisabled()
+    expect(screen.getByLabelText(/Legal project name/)).toBeDisabled()
+    expect(screen.getByLabelText(/Project status/)).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Replace|Choose file|Remove/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Edit in Project setup' })).toHaveAttribute(
+      'href',
+      '/project-management/general',
+    )
+    expect(hits(calls, 'PATCH', '/projects/p1/general')).toHaveLength(0)
+  })
+
   it('saves only what changed and turns Complete once nothing is missing', async () => {
     signInWith(['roles:manage'])
     const { calls } = backend({ ...INFO, missing: ['financial_year'] })
-    renderAt('/admin/projects/p1/general')
+    renderAt('/project-management/general')
     await screen.findByLabelText(/Legal project name/)
 
     save()
@@ -184,7 +202,7 @@ describe('Project foundation: General Information', () => {
   it('sends a project type by its stored value and clears an emptied field with null', async () => {
     signInWith(['roles:manage'])
     const { calls } = backend({ ...INFO, company: 'Bonsai', project_type: 'commercial' })
-    renderAt('/admin/projects/p1/general')
+    renderAt('/project-management/general')
     await screen.findByLabelText(/Legal project name/)
     fill(/Project type/, 'Residential – Apartments')
     fill(/Company/, '')
@@ -201,7 +219,7 @@ describe('Project foundation: General Information', () => {
   it('checks the name, the dates and the position before asking the server', async () => {
     signInWith(['roles:manage'])
     const { calls } = backend()
-    renderAt('/admin/projects/p1/general')
+    renderAt('/project-management/general')
     await screen.findByLabelText(/Legal project name/)
     fill(/Project name/, '  ')
     fill(/Planned start date/, '2027-06-01')
@@ -236,7 +254,7 @@ describe('Project foundation: General Information', () => {
             }
           : { body: INFO },
     })
-    renderAt('/admin/projects/p1/general')
+    renderAt('/project-management/general')
     await screen.findByLabelText(/Legal project name/)
     fill(/Company/, 'Bonsai')
     save()
@@ -276,7 +294,7 @@ describe('Project foundation: General Information', () => {
       },
       '/projects/p1/media/logo?v=1': { body: {} },
     })
-    renderAt('/admin/projects/p1/general')
+    renderAt('/project-management/general')
     await screen.findByLabelText(/Legal project name/)
     expect(screen.getAllByText('No file chosen', { selector: 'span' })).toHaveLength(2)
 
@@ -296,7 +314,7 @@ describe('Project foundation: General Information', () => {
   it('refuses a file that is not a PNG or JPEG, or is too large, without uploading it', async () => {
     signInWith(['roles:manage'])
     const { calls } = backend()
-    renderAt('/admin/projects/p1/general')
+    renderAt('/project-management/general')
     await screen.findByLabelText(/Legal project name/)
     const pdf = new File(['x'], 'plan.pdf', { type: 'application/pdf' })
     fireEvent.change(screen.getByLabelText('Choose project logo'), { target: { files: [pdf] } })

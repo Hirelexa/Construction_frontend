@@ -464,7 +464,12 @@ export async function previewAudience(
     duplicates_removed: number
     excluded: number
     sources: AudiencePreview['sources']
-  }>(`${campaigns(projectId)}/audience-preview`, { method: 'POST', body: audience, signal })
+  }>(`${campaigns(projectId)}/audience-preview`, {
+    method: 'POST',
+    body: audience,
+    signal,
+    quiet: true,
+  })
   return {
     total: r.total,
     picked: r.picked,

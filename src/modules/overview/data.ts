@@ -98,7 +98,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
     rolesTo: '/admin/module-access?module=hrms',
   },
   {
-    name: 'Project management',
+    name: 'Project setup',
     desc: 'Sites, schedules, progress photos, snags,\ndaily reports',
     implemented: true,
     to: '/project-management',
@@ -159,7 +159,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
 export const moduleRoutes: Record<string, string | undefined> = {
   CRM: '/crm/dashboard',
   HRMS: '/hrms',
-  'Project management': '/project-management',
+  'Project setup': '/project-management',
 }
 
 /** Module cards with a real roles & permissions configuration route. */

@@ -68,6 +68,8 @@ type RecordDrawerProps = {
   onClose: () => void
   /** Called after a record was added, changed or removed. */
   onSaved: () => void
+  /** Show the record only: the fields are locked and there is nothing to save or remove. */
+  readOnly?: boolean
 }
 
 /** The form of one record, in a drawer at the right. The server checks every rule again. */
@@ -78,6 +80,7 @@ export default function RecordDrawer({
   row,
   onClose,
   onSaved,
+  readOnly = false,
 }: RecordDrawerProps) {
   const toast = useToast()
   const [values, setValues] = useState<Values>(() => valuesOf(spec, row))
@@ -194,33 +197,39 @@ export default function RecordDrawer({
   return (
     <Drawer
       open
-      title={adding ? spec.add : `Edit ${spec.noun}`}
+      title={readOnly ? cap(spec.noun) : adding ? spec.add : `Edit ${spec.noun}`}
       subtitle={adding ? undefined : String(row?.code ?? '')}
       onClose={onClose}
       closeOnBackdrop={!busy}
       footer={
-        <div className="flex w-full items-center gap-2">
-          {!adding &&
-            (confirming ? (
-              <>
-                <Button disabled={busy} onClick={() => void remove()}>
-                  Yes, remove
+        readOnly ? (
+          <div className="flex w-full items-center justify-end">
+            <Button onClick={onClose}>Close</Button>
+          </div>
+        ) : (
+          <div className="flex w-full items-center gap-2">
+            {!adding &&
+              (confirming ? (
+                <>
+                  <Button disabled={busy} onClick={() => void remove()}>
+                    Yes, remove
+                  </Button>
+                  <Button disabled={busy} onClick={() => setConfirming(false)}>
+                    Keep
+                  </Button>
+                </>
+              ) : (
+                <Button disabled={busy} onClick={() => setConfirming(true)}>
+                  Remove
                 </Button>
-                <Button disabled={busy} onClick={() => setConfirming(false)}>
-                  Keep
-                </Button>
-              </>
-            ) : (
-              <Button disabled={busy} onClick={() => setConfirming(true)}>
-                Remove
-              </Button>
-            ))}
-          <span className="flex-1" />
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" form="record-form" variant="primary" disabled={busy}>
-            {busy ? 'Saving…' : adding ? `Save ${spec.noun}` : 'Save changes'}
-          </Button>
-        </div>
+              ))}
+            <span className="flex-1" />
+            <Button onClick={onClose}>Cancel</Button>
+            <Button type="submit" form="record-form" variant="primary" disabled={busy}>
+              {busy ? 'Saving…' : adding ? `Save ${spec.noun}` : 'Save changes'}
+            </Button>
+          </div>
+        )
       }
     >
       <form id="record-form" noValidate onSubmit={save} className="flex flex-col gap-3">
@@ -234,7 +243,7 @@ export default function RecordDrawer({
             ))}
           </dl>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <fieldset disabled={readOnly} className="grid min-w-0 gap-3 sm:grid-cols-2">
           {spec.fields.map((field) => (
             <div
               key={field.key}
@@ -243,12 +252,12 @@ export default function RecordDrawer({
               <FormField label={field.label} required={field.required} error={errors[field.key]}>
                 {control(field)}
               </FormField>
-              {field.help && (
+              {field.help && !readOnly && (
                 <p className="mt-1 text-caption text-foreground-muted">{field.help}</p>
               )}
             </div>
           ))}
-        </div>
+        </fieldset>
         {problem && (
           <p
             role="alert"

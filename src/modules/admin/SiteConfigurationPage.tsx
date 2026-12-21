@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Copy, Lock, Plus, Trash2 } from 'lucide-react'
 import {
@@ -21,7 +21,6 @@ import {
   MODULES,
   countGranted,
   grantsFrom,
-  loadSiteConfig,
   permissionKey,
   saveSiteConfig,
   siteConfig,
@@ -31,7 +30,8 @@ import {
   type SiteConfig,
 } from './config'
 import Switch from './Switch'
-import { adminUsers, loadUsers } from './users'
+import { useAdminRoles, useAdminUsers } from './useAdminData'
+import { adminUsers } from './users'
 
 const BLANK = 'Blank (no permissions)'
 
@@ -190,12 +190,9 @@ export default function SiteConfigurationPage() {
     setEdits((prev) => (typeof next === 'function' ? next(prev ?? saved) : next))
   const [roleId, setRoleId] = useState(saved.roles[0]?.id ?? '')
   const [adding, setAdding] = useState(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
-
-  useEffect(() => {
-    loadSiteConfig().catch(() => setLoadError('Could not load roles. Try again.'))
-    loadUsers().catch(() => undefined)
-  }, [])
+  const loadedRoles = useAdminRoles()
+  useAdminUsers()
+  const loadError = loadedRoles.error === undefined ? null : 'Could not load roles. Try again.'
 
   const users = adminUsers.use()
   const counts = useMemo(() => {

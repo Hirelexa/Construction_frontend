@@ -23,10 +23,17 @@ type LandPageProps = {
   projectId: string
   summary: FoundationSummary | undefined
   onChanged: () => void
+  /** Show the land only; it is changed in Project management. */
+  readOnly?: boolean
 }
 
 /** Land parcels, who owns them, their documents, and how the flats are shared with the owners. */
-export default function LandPage({ projectId, summary, onChanged }: LandPageProps) {
+export default function LandPage({
+  projectId,
+  summary,
+  onChanged,
+  readOnly = false,
+}: LandPageProps) {
   const [tab, setTab] = useState('parcels')
   const [version, setVersion] = useState(0)
   const parcels = useAsync(`foundation-parcels:${projectId}:${version}`, () =>
@@ -76,7 +83,12 @@ export default function LandPage({ projectId, summary, onChanged }: LandPageProp
       }
       note="Ownership shares must add up to 100% on each parcel. Landowner flats cannot be released into developer sales on their own."
     >
-      <Allocation projectId={projectId} summary={summary} onChanged={onChanged} />
+      <Allocation
+        projectId={projectId}
+        summary={summary}
+        onChanged={onChanged}
+        readOnly={readOnly}
+      />
       <RegisterTable
         look="setup"
         icon={MapIcon}
@@ -91,6 +103,7 @@ export default function LandPage({ projectId, summary, onChanged }: LandPageProp
           />
         }
         key={active.id}
+        readOnly={readOnly}
         projectId={projectId}
         spec={active.spec}
         ctx={{ parcels: parcels.data ?? [], approvals: [] }}
@@ -108,10 +121,12 @@ function Allocation({
   projectId,
   summary,
   onChanged,
+  readOnly,
 }: {
   projectId: string
   summary: FoundationSummary | undefined
   onChanged: () => void
+  readOnly: boolean
 }) {
   const toast = useToast()
   const saved = useAsync(`foundation-allocation:${projectId}`, () => loadAllocation(projectId))
@@ -165,13 +180,15 @@ function Allocation({
               inputMode="decimal"
               value={share}
               onChange={(e) => setDraft(e.target.value)}
-              disabled={saved.loading && !saved.data}
+              disabled={readOnly || (saved.loading && !saved.data)}
             />
           </FormField>
         </div>
-        <Button variant="primary" disabled={busy || draft === null} onClick={() => void save()}>
-          {busy ? 'Saving…' : 'Save share'}
-        </Button>
+        {!readOnly && (
+          <Button variant="primary" disabled={busy || draft === null} onClick={() => void save()}>
+            {busy ? 'Saving…' : 'Save share'}
+          </Button>
+        )}
       </div>
       {valid && (
         <div

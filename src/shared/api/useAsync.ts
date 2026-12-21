@@ -26,6 +26,19 @@ const MAX_ENTRIES = 200
 const cache = new Map<string, Entry>()
 let epoch = 0
 
+/** How long an answer is used as it is, unless a call says otherwise with `freshFor`. */
+export const DEFAULT_FRESH_MS = 30_000
+/** When the last write (a POST, PUT, PATCH or DELETE) finished. Nothing asked before it is fresh. */
+let lastWrite = 0
+
+/**
+ * Something was changed on the server, so no answer asked before now may be used without asking
+ * again. `authedFetch` calls this after every write; a page never has to.
+ */
+export function noteWrite(): void {
+  lastWrite = Date.now()
+}
+
 function remember(key: string, entry: Entry): void {
   cache.delete(key) // re-insert so the Map's order is "least recently stored first"
   cache.set(key, entry)
@@ -40,9 +53,12 @@ function fetchShared(key: string, load: () => Promise<unknown>): Promise<unknown
   const existing = cache.get(key)
   if (existing?.pending) return existing.pending
   const started = epoch
+  // An answer is as old as the moment it was asked for, so one that was on its way while something
+  // was saved is never taken for fresh.
+  const askedAt = Date.now()
   const pending = load().then(
     (data) => {
-      if (epoch === started) remember(key, { data, hasData: true, at: Date.now() })
+      if (epoch === started) remember(key, { data, hasData: true, at: askedAt })
       return data
     },
     (error: unknown) => {
@@ -95,23 +111,34 @@ subscribeSession(() => {
  * With `enabled: false` nothing is requested: what the key answered before (if anything) is shown,
  * and the request goes out once `enabled` turns true.
  *
- * With `freshFor` (milliseconds), an answer younger than that is used as it is, without asking
- * again. Only for keys that already change whenever the data may have (a reload counter in them).
+ * With `freshFor` (milliseconds; `DEFAULT_FRESH_MS` unless given), an answer younger than that is
+ * used as it is, without asking again, so leaving a page and coming back soon sends no request.
+ * Anything saved in between (any write through `authedFetch`) ends that: the next mount asks again.
+ * Pass `freshFor: 0` for what other people change while this page is open (queues, live
+ * attendance, call logs): it is shown from the cache and asked for again on every mount.
  */
 export function useAsync<T>(
   key: string,
   load: () => Promise<T>,
-  { enabled = true, freshFor = 0 }: { enabled?: boolean; freshFor?: number } = {},
+  { enabled = true, freshFor = DEFAULT_FRESH_MS }: { enabled?: boolean; freshFor?: number } = {},
 ): Async<T> {
   const [done, setDone] = useState<{ key: string; data?: T; error?: unknown } | null>(null)
-  // Judged against the moment the component mounted (panels mount afresh for what they show).
-  const [mountedAt] = useState(() => Date.now())
+  // Judged once per key, when the key first shows: an answer that arrives later, or a save made
+  // while the page is open, must not turn `fresh` on or off and send the request again.
+  const isFresh = () => {
+    const entry = cache.get(key)
+    return (
+      freshFor > 0 &&
+      entry?.hasData === true &&
+      entry.at !== undefined &&
+      entry.at > lastWrite &&
+      Date.now() - entry.at < freshFor
+    )
+  }
+  const [judged, setJudged] = useState(() => ({ key, fresh: isFresh() }))
+  if (judged.key !== key) setJudged({ key, fresh: isFresh() })
+  const fresh = judged.key === key ? judged.fresh : isFresh()
   const cachedNow = cache.get(key)
-  const fresh =
-    freshFor > 0 &&
-    cachedNow?.hasData === true &&
-    cachedNow.at !== undefined &&
-    mountedAt - cachedNow.at < freshFor
 
   useEffect(() => {
     if (!enabled || fresh) return

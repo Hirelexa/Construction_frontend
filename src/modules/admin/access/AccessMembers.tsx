@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Avatar,
   Badge,
@@ -9,7 +9,9 @@ import {
   Select,
   useToast,
 } from '@shared/components'
-import { adminUsers, loadUsers } from '../users'
+import { useAsync } from '@shared/api/useAsync'
+import { adminUsers } from '../users'
+import { useAdminUsers } from '../useAdminData'
 import ConfirmRoleChange, { type PendingRoleChange } from './ConfirmRoleChange'
 import {
   isMissingEndpoint,
@@ -52,12 +54,10 @@ export default function AccessMembers({
 }) {
   const toast = useToast()
   const people = adminUsers.use()
-  const [roles, setRoles] = useState<AccessRole[]>([])
-  const [members, setMembers] = useState<AccessMember[] | null>(null)
   const [page, setPage] = useState(1)
   const [rows, setRows] = useState(20)
-  const [total, setTotal] = useState(0)
-  const [problem, setProblem] = useState<string | null>(null)
+  /** Bumped after a change, so the list is asked for again. */
+  const [revision, setRevision] = useState(0)
   const [personLabel, setPersonLabel] = useState('')
   const [roleName, setRoleName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -66,42 +66,35 @@ export default function AccessMembers({
 
   const scopeKey = scope.kind === 'module' ? `module:${scope.module}` : `project:${scope.projectId}`
 
-  /** Ask the server who has access now; answers are applied only while this scope is on screen. */
-  const fetchAccess = useCallback(
-    () =>
-      Promise.all([loadAccessRoles(scope), loadAccessMembers(scope, rows, (page - 1) * rows)]).then(
-        ([nextRoles, nextMembers]) => {
-          setRoles(nextRoles)
-          setMembers(nextMembers.items)
-          setTotal(nextMembers.total)
-          if (page > 1 && (page - 1) * rows >= nextMembers.total) {
-            setPage(Math.max(1, Math.ceil(nextMembers.total / rows)))
-          }
-          setProblem(null)
-        },
-        (error: unknown) => {
-          setMembers([])
-          setTotal(0)
-          setProblem(
-            isMissingEndpoint(error)
-              ? `The server does not list who has access to ${noun} yet.`
-              : error instanceof Error
-                ? error.message
-                : 'Could not load access',
-          )
-        },
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scopeKey, page, rows],
+  const access = useAsync(`admin:access:${scopeKey}:${page}:${rows}:${revision}`, async () => {
+    const [nextRoles, nextMembers] = await Promise.all([
+      loadAccessRoles(scope),
+      loadAccessMembers(scope, rows, (page - 1) * rows),
+    ])
+    return { roles: nextRoles, members: nextMembers }
+  })
+  useAdminUsers()
+
+  const roles: AccessRole[] = access.data?.roles ?? []
+  const failed = access.error !== undefined
+  const items = access.data?.members.items
+  const members = useMemo<AccessMember[] | null>(
+    () => (failed ? [] : (items ?? null)),
+    [failed, items],
   )
+  const total = failed ? 0 : (access.data?.members.total ?? 0)
+  const problem = !failed
+    ? null
+    : isMissingEndpoint(access.error)
+      ? `The server does not list who has access to ${noun} yet.`
+      : access.error instanceof Error
+        ? access.error.message
+        : 'Could not load access'
 
-  useEffect(() => {
-    fetchAccess().catch(() => undefined)
-  }, [fetchAccess])
-
-  useEffect(() => {
-    loadUsers().catch(() => undefined)
-  }, [scopeKey])
+  // Someone was removed from the last page: go to the page that still exists.
+  if (!access.loading && !failed && page > 1 && (page - 1) * rows >= total) {
+    setPage(Math.max(1, Math.ceil(total / rows)))
+  }
 
   /** Run a change, then show what the server has now. */
   const run = async (action: () => Promise<void>, done: string) => {
@@ -109,7 +102,7 @@ export default function AccessMembers({
     try {
       await action()
       toast(done)
-      await fetchAccess()
+      setRevision((n) => n + 1)
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Something went wrong')
     } finally {

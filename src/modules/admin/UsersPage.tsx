@@ -4,11 +4,10 @@ import { Avatar, Badge, Button, Card, Chip, PageHeader, Select, useToast } from 
 import { fmtDayTime } from '@shared/utils/format'
 import ConfirmRoleChange, { type PendingRoleChange } from './access/ConfirmRoleChange'
 import InviteModal from './access/InviteModal'
-import { loadSiteConfig, siteConfig } from './config'
+import { siteConfig } from './config'
 import {
   adminUsers,
   inviteUser,
-  loadUsers,
   resendInvitation,
   revokeInvitation,
   setUserRole,
@@ -16,6 +15,7 @@ import {
   type AdminUser,
   type UserStatus,
 } from './users'
+import { useAdminRoles, useAdminUsers } from './useAdminData'
 
 const STATUSES: readonly ('All' | UserStatus)[] = ['All', 'Active', 'Invited', 'Suspended']
 const TONE = { Active: 'success', Invited: 'info', Suspended: 'danger' } as const
@@ -36,11 +36,13 @@ export default function UsersPage() {
   const [inviting, setInviting] = useState(false)
   const [pending, setPending] = useState<PendingRoleChange | null>(null)
 
+  const loadedUsers = useAdminUsers()
+  useAdminRoles()
+  const usersFailed = loadedUsers.error !== undefined
   useEffect(() => {
-    loadUsers().catch(() => toast('Could not load users'))
-    loadSiteConfig().catch(() => undefined)
+    if (usersFailed) toast('Could not load users')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [usersFailed])
 
   /** Run an admin action; the server decides whether it is allowed and says why if not. */
   const run = (action: () => Promise<void>, done?: string) =>

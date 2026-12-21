@@ -44,8 +44,10 @@ export default function CorrectionHistoryPage() {
   const [attendanceId, setAttendanceId] = useState(() => searchParams.get('attendance') || '')
 
   const scope = useAsync('hrms:site:scope', loadSiteScope)
-  const attendance = useAsync(`hrms:site:corrections:attendance:${revision}:${workDate}`, () =>
-    loadSiteAttendance(workDate),
+  const attendance = useAsync(
+    `hrms:site:corrections:attendance:${revision}:${workDate}`,
+    () => loadSiteAttendance(workDate),
+    { freshFor: 0 },
   )
   const records = attendance.data?.items ?? []
   const selectedId = records.some((record) => record.id === attendanceId)

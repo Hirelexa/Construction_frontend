@@ -523,16 +523,12 @@ describe('Project management: the module', () => {
       await screen.findByRole('heading', { name: 'Area & Building Configuration' }),
     ).toBeInTheDocument()
     expect(window.location.pathname).toBe('/project-management/area')
-    // The app frame: the sidebar of the module, the Workspace switcher and the project switcher.
-    const nav = screen.getByRole('navigation', { name: 'Project management navigation' })
+    // The app frame: the sidebar of the module and the project switcher; no Workspace block.
+    const nav = screen.getByRole('navigation', { name: 'Project setup navigation' })
     expect(
       within(nav).getByRole('link', { name: 'Area & Building Configuration' }),
     ).toHaveAttribute('aria-current', 'page')
-    const workspace = screen.getByRole('navigation', { name: 'Workspace' })
-    expect(within(workspace).getByRole('link', { name: 'Project management' })).toHaveAttribute(
-      'aria-current',
-      'location',
-    )
+    expect(screen.queryByRole('navigation', { name: 'Workspace' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Project switcher' })).toHaveTextContent('Fernet')
     // It is not the settings frame.
     expect(screen.queryByRole('navigation', { name: 'Admin sections' })).toBeNull()
@@ -541,10 +537,10 @@ describe('Project management: the module', () => {
   it('shows the page, the pages still to come, and keeps the address clean', async () => {
     server([tower()])
     renderAt('/project-management/setup/setup/setup')
-    expect(await screen.findByRole('heading', { name: 'Project setup' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Setup progress' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/project-management/setup')
 
-    const nav = screen.getByRole('navigation', { name: 'Project management navigation' })
+    const nav = screen.getByRole('navigation', { name: 'Project setup navigation' })
     fireEvent.click(within(nav).getByRole('link', { name: 'Area & Building Configuration' }))
     expect(
       await screen.findByRole('heading', { name: 'Area & Building Configuration' }),
@@ -1075,7 +1071,7 @@ describe('Project management: the set-up overview', () => {
   it('is where Project management opens, and lists the steps in order with where each stands', async () => {
     server([tower()], undefined, FOUNDATION)
     renderAt('/project-management')
-    expect(await screen.findByRole('heading', { name: 'Project setup' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Setup progress' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/project-management/setup')
 
     const foundation = await screen.findByRole('region', { name: 'Foundation' })
@@ -1117,17 +1113,17 @@ describe('Project management: the set-up overview', () => {
     server([tower()], undefined, FOUNDATION)
     renderAt('/project-management/setup')
     const next = await screen.findByRole('link', { name: /Continue with Legal Documentation/ })
-    expect(next.closest('a')).toHaveAttribute('href', '/admin/projects/p1/legal')
+    expect(next.closest('a')).toHaveAttribute('href', '/project-management/legal')
     expect(screen.getByRole('link', { name: 'Start Legal Documentation' })).toHaveAttribute(
       'href',
-      '/admin/projects/p1/legal',
+      '/project-management/legal',
     )
-    const row = screen.getByText('Legal Documentation').closest('li')!
+    const row = screen.getByRole('link', { name: 'Start Legal Documentation' }).closest('li')!
     expect(row).toHaveAttribute('aria-current', 'step')
   })
 
   it('says what is still to do on the Area step from the real figures', () => {
-    const area = setupSteps(FOUNDATION, 'p1').find((step) => step.id === 'area')
+    const area = setupSteps(FOUNDATION).find((step) => step.id === 'area')
     expect(area?.detail).toMatch(
       /1 tower still in draft · no flats set up yet · area lines to approve · building approvals still to come · floors to approve\./i,
     )
@@ -1150,14 +1146,40 @@ describe('Project management: the set-up overview', () => {
   it('is first in the sidebar for those who manage projects', async () => {
     server([tower()], undefined, FOUNDATION)
     renderAt('/project-management/area')
-    const nav = await screen.findByRole('navigation', { name: 'Project management navigation' })
-    expect(within(nav).getAllByRole('link')[0]).toHaveAccessibleName('Project setup')
+    const nav = await screen.findByRole('navigation', { name: 'Project setup navigation' })
+    expect(within(nav).getAllByRole('link')[0]).toHaveAccessibleName('Setup progress')
+  })
+
+  it('lists the four foundation pages in their own section, above Design & Engineering', async () => {
+    server([tower()], undefined, SUMMARY)
+    renderAt('/project-management/land')
+    const nav = await screen.findByRole('navigation', { name: 'Project setup navigation' })
+    const foundation = within(nav).getByRole('button', { name: /Foundation/ })
+    const design = within(nav).getByRole('button', { name: /Design & Engineering/ })
+    expect(
+      foundation.compareDocumentPosition(design) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    for (const [name, path] of [
+      ['General Information', 'general'],
+      ['Land & Ownership', 'land'],
+      ['Legal Documentation', 'legal'],
+      ['Liaisoning & Approvals', 'approvals'],
+    ]) {
+      expect(within(nav).getByRole('link', { name })).toHaveAttribute(
+        'href',
+        `/project-management/${path}`,
+      )
+    }
+    expect(within(nav).getByRole('link', { name: 'Land & Ownership' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
   })
 
   it('lists the design and engineering steps in their own section, without a dot beside them', async () => {
     server([tower()], undefined, SUMMARY)
     renderAt('/project-management/area')
-    const nav = await screen.findByRole('navigation', { name: 'Project management navigation' })
+    const nav = await screen.findByRole('navigation', { name: 'Project setup navigation' })
     expect(within(nav).getByRole('button', { name: /Design & Engineering/ })).toBeInTheDocument()
     for (const name of [
       'Area & Building Configuration',
@@ -1180,9 +1202,9 @@ describe('Project management: the set-up overview', () => {
     ).toBeInTheDocument()
     expect(window.location.pathname).toBe('/project-management/area')
     expect(
-      within(screen.getByRole('navigation', { name: 'Project management navigation' })).queryByRole(
+      within(screen.getByRole('navigation', { name: 'Project setup navigation' })).queryByRole(
         'link',
-        { name: 'Project setup' },
+        { name: 'Setup progress' },
       ),
     ).toBeNull()
   })
@@ -1305,7 +1327,7 @@ describe('Project management: what it shares with the project foundation', () =>
     expect(list.getByText(/records 18,500 sq m in/)).toBeInTheDocument()
     expect(list.getByRole('link', { name: 'Land & Ownership' })).toHaveAttribute(
       'href',
-      '/admin/projects/p1/land',
+      '/project-management/land',
     )
     expect(list.getByText(/The built-up area is 0.18 times the land area/)).toBeInTheDocument()
     expect(list.getByText(/1 of 2 building approvals are approved in/)).toBeInTheDocument()
@@ -1500,6 +1522,99 @@ describe('Project management: the 3D view', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/needs a name/)
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(where(calls, 'PUT', '/projects/p1/towers/layout')).toHaveLength(0)
+  })
+
+  it('adds the boundary wall round the site and saves it with its corners', async () => {
+    const calls = server([tower({ id: 't1', name: 'A' })], undefined, undefined, [], [], {
+      structure: { site_roads: [], site_shapes: [] },
+    })
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'Organize' }))
+    const plan = await screen.findByRole('group', { name: 'Site plan' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add the boundary wall' }))
+    // It starts as a rectangle round the building, with a corner to drag at each end.
+    expect(within(plan).getAllByRole('button', { name: /^Corner \d$/ })).toHaveLength(4)
+    expect(screen.getByLabelText('Width in metres')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add the boundary wall' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('Width in metres'), { target: { value: '120' } })
+    fireEvent.pointerDown(within(plan).getByRole('button', { name: 'Add a corner on side 1' }))
+    expect(within(plan).getAllByRole('button', { name: /^Corner \d$/ })).toHaveLength(5)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(where(calls, 'PUT', '/projects/p1/towers/layout')).toHaveLength(1))
+    const sent = where(calls, 'PUT', '/projects/p1/towers/layout')[0].body as {
+      shapes: { kind: string; name: string; points: string[][] }[]
+    }
+    expect(sent.shapes).toHaveLength(1)
+    expect(sent.shapes[0]).toMatchObject({ kind: 'boundary', name: 'Site boundary' })
+    expect(sent.shapes[0].points).toHaveLength(5)
+    const xs = sent.shapes[0].points.map(([x]) => Number(x))
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(120)
+  })
+
+  it('shows an amenity with its real size and can set a court to its official size', async () => {
+    const court = {
+      id: 's1',
+      kind: 'amenity',
+      category: 'court',
+      name: 'Basketball court',
+      points: [
+        ['30.00', '30.00'],
+        ['50.00', '30.00'],
+        ['50.00', '40.00'],
+        ['30.00', '40.00'],
+      ],
+    }
+    const calls = server([tower({ id: 't1', name: 'A' })], undefined, undefined, [], [], {
+      structure: { site_roads: [], site_shapes: [court] },
+    })
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'Organize' }))
+    const plan = await screen.findByRole('group', { name: 'Site plan' })
+    const space = within(plan).getByRole('button', { name: 'Basketball court, 20 × 10 m' })
+    fireEvent.focus(space)
+    expect(screen.getByLabelText('Space name')).toHaveValue('Basketball court')
+    expect(screen.getByText(/area 200 m²/)).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: /Set to the standard Basketball court size/ }),
+    )
+    expect(screen.getByLabelText('Width in metres')).toHaveValue(28)
+    expect(screen.getByLabelText('Depth in metres')).toHaveValue(15)
+    expect(screen.getByText(/area 420 m²/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(where(calls, 'PUT', '/projects/p1/towers/layout')).toHaveLength(1))
+    const sent = where(calls, 'PUT', '/projects/p1/towers/layout')[0].body as {
+      shapes: { category: string; points: string[][] }[]
+    }
+    expect(sent.shapes[0].category).toBe('court')
+    expect(sent.shapes[0].points[2]).toEqual(['58.00', '45.00'])
+  })
+
+  it('will not save a space nobody has named, and can take one away', async () => {
+    const space = {
+      id: 's1',
+      kind: 'amenity',
+      category: 'other',
+      name: 'Garden',
+      points: [
+        ['30.00', '30.00'],
+        ['50.00', '30.00'],
+        ['50.00', '40.00'],
+      ],
+    }
+    const calls = server([tower({ id: 't1', name: 'A' })], undefined, undefined, [], [], {
+      structure: { site_roads: [], site_shapes: [space] },
+    })
+    renderAt('/project-management/area')
+    fireEvent.click(await screen.findByRole('button', { name: 'Organize' }))
+    const plan = await screen.findByRole('group', { name: 'Site plan' })
+    fireEvent.focus(within(plan).getByRole('button', { name: /^Garden/ }))
+    fireEvent.change(screen.getByLabelText('Space name'), { target: { value: ' ' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Say what each space is/)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete the space' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(where(calls, 'PUT', '/projects/p1/towers/layout')).toHaveLength(1))
+    expect(where(calls, 'PUT', '/projects/p1/towers/layout')[0].body).toMatchObject({ shapes: [] })
   })
 
   it('does not offer roads until the site has loaded them', async () => {

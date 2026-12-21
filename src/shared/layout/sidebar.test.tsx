@@ -197,7 +197,7 @@ describe('main navigation in the left sidebar', () => {
     expect(within(viewerNav).queryByRole('link', { name: 'Sales' })).not.toBeInTheDocument()
   })
 
-  it('shows CRM and HRMS in Workspace switcher for dual-module non-admin users without Control center', () => {
+  it('has no Workspace block inside a module, and no Control center for dual-module non-admin users', () => {
     startSession(
       {
         id: 'u-dual',
@@ -218,31 +218,43 @@ describe('main navigation in the left sidebar', () => {
       900,
     )
     renderApp('/crm/sales/opportunities')
-    const workspace = screen.getByRole('navigation', { name: 'Workspace' })
-    expect(within(workspace).getByRole('link', { name: 'CRM' })).toBeInTheDocument()
-    expect(within(workspace).getByRole('link', { name: 'HRMS' })).toBeInTheDocument()
-    expect(
-      within(workspace).queryByRole('link', { name: 'Control center' }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Workspace' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Workspace', { selector: 'div' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Control center' })).not.toBeInTheDocument()
   })
 
-  it('lists Project management in the Workspace switcher for people who manage projects', () => {
+  it('lists Project setup first among the modules for people who manage projects', () => {
     signInWith(['roles:manage', 'users:manage'])
     renderApp('/overview')
     const workspace = screen.getByRole('navigation', { name: 'Workspace navigation' })
-    expect(within(workspace).getByRole('link', { name: 'Project management' })).toHaveAttribute(
+    expect(within(workspace).getByRole('link', { name: 'Project setup' })).toHaveAttribute(
       'href',
       '/project-management',
     )
+    expect(within(workspace).getAllByRole('link')[0]).toHaveAccessibleName('Project setup')
+    expect(within(workspace).queryByRole('link', { name: 'Control center' })).toBeNull()
   })
 
-  it('leaves Project management out for a role that manages neither projects nor inventory', () => {
+  it('shows each module as a card with a line about it, and who is signed in', () => {
+    signInWith(['roles:manage', 'users:manage', 'dashboard:view'], 'Administrator')
+    renderApp('/overview')
+    const workspace = screen.getByRole('navigation', { name: 'Workspace navigation' })
+    expect(within(workspace).getByText('Modules')).toBeInTheDocument()
+    expect(within(workspace).getByText('Set up the project, step by step')).toBeInTheDocument()
+    expect(within(workspace).getByText('Leads, sales and collections')).toBeInTheDocument()
+    // The links are still named by the module alone, not by the line under it.
+    expect(within(workspace).getByRole('link', { name: 'Project setup' })).toBeInTheDocument()
+    // The organization and role come from the sign-in, with two letters as its picture.
+    expect(within(workspace).getByText('Demo Constructions')).toBeInTheDocument()
+    expect(within(workspace).getByText('Administrator')).toBeInTheDocument()
+    expect(within(workspace).getByText('DC')).toBeInTheDocument()
+  })
+
+  it('leaves Project setup out for a role that manages neither projects nor inventory', () => {
     signInWith(['users:manage', 'audit:view'])
     renderApp('/overview')
     const workspace = screen.getByRole('navigation', { name: 'Workspace navigation' })
-    expect(
-      within(workspace).queryByRole('link', { name: 'Project management' }),
-    ).not.toBeInTheDocument()
+    expect(within(workspace).queryByRole('link', { name: 'Project setup' })).not.toBeInTheDocument()
   })
 
   it('highlights only My workers and not Work orders on /hrms/contractor/workers', () => {

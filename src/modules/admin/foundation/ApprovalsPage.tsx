@@ -16,10 +16,17 @@ type ApprovalsPageProps = {
   projectId: string
   summary: FoundationSummary | undefined
   onChanged: () => void
+  /** Show the approvals only; they are changed in Project management. */
+  readOnly?: boolean
 }
 
 /** The permits and clearances the project needs, and where each one stands. */
-export default function ApprovalsPage({ projectId, summary, onChanged }: ApprovalsPageProps) {
+export default function ApprovalsPage({
+  projectId,
+  summary,
+  onChanged,
+  readOnly = false,
+}: ApprovalsPageProps) {
   const [tab, setTab] = useState('tracker')
   const [version, setVersion] = useState(0)
   const approvals = useAsync(`foundation-approvals:${projectId}:${version}`, () =>
@@ -92,6 +99,7 @@ export default function ApprovalsPage({ projectId, summary, onChanged }: Approva
           />
         }
         key={active.id}
+        readOnly={readOnly}
         projectId={projectId}
         spec={active.spec}
         ctx={{ parcels: [], approvals: approvals.data ?? [] }}
