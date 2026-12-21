@@ -136,7 +136,13 @@ function ProjectApp() {
                   path="/crm/executive"
                   element={
                     <PermissionGate
-                      any={['sales_planning:view', 'forecast:view', 'collections:view', 'payment_evidence:view', 'marketing_planning:view']}
+                      any={[
+                        'sales_planning:view',
+                        'forecast:view',
+                        'collections:view',
+                        'payment_evidence:view',
+                        'marketing_planning:view',
+                      ]}
                     >
                       <ExecutivePage />
                     </PermissionGate>
