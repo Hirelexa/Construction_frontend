@@ -1,3 +1,4 @@
+import PaymentRulesPage from './planning/payment-rules/PaymentRulesPage'
 import { useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
@@ -31,6 +32,7 @@ const PLANNING_PAGES: Record<string, (props: { projectId: string }) => ReactNode
   'feasibility-budget': FeasibilityBudgetPage,
   'cost-codes': CostCodesFinancePage,
   'commercial-mortgage': CommercialMortgagePage,
+  'payment-rules': PaymentRulesPage,
 }
 
 /**
