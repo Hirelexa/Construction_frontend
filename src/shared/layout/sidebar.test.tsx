@@ -46,6 +46,10 @@ describe('main navigation in the left sidebar', () => {
       'finance:view',
       'commhub:view',
       'reports:view',
+      'sales_planning:view',
+      'marketing_planning:view',
+      'payment_evidence:view',
+      'forecast:view',
     ])
     renderApp('/dashboard')
     const labels = [
@@ -59,6 +63,12 @@ describe('main navigation in the left sidebar', () => {
       'Post-Sales CRM',
       'Milestones',
       'Finance & Collections',
+      'Management Overview',
+      'Action Center',
+      'Sales Plans',
+      'Marketing Projections',
+      'Customer Payments',
+      'Rolling Cash Forecast',
       'Communication Hub',
       'Reports & Admin',
     ]

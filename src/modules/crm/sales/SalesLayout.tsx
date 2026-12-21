@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
+import { useCan } from '@shared/auth/useCan'
 import { cn } from '@shared/utils/cn'
 import { useProject } from '@shared/project/project'
 import { useLiveLeads } from './liveLeads'
@@ -9,19 +10,24 @@ const SECTIONS = [
   ['Negotiations', '/crm/sales/negotiations'],
   ['Cost Sheets', '/crm/sales/cost-sheets'],
   ['Booking Requests', '/crm/sales/booking-requests'],
+  ['Targets', '/crm/sales/targets'],
+  ['Planning & Projections', '/crm/sales/planning'],
 ] as const
+
+const PLANNING_TAB = '/crm/sales/planning'
 
 /** Section tabs + outlet shared by every Sales page (the top bar lives in the project shell). */
 export default function SalesLayout() {
   const liveState = useLiveLeads()
+  const canPlan = useCan('sales_planning:view')
   const project = useProject()
   return (
     <div className="flex flex-col gap-4">
       <nav
         aria-label="Sales sections"
-        className="inline-flex w-fit gap-1 rounded-full border border-line bg-surface p-[3px]"
+        className="no-scroll inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-[3px]"
       >
-        {SECTIONS.map(([label, to]) => (
+        {SECTIONS.filter(([, to]) => to !== PLANNING_TAB || canPlan).map(([label, to]) => (
           <NavLink
             key={to}
             to={to}

@@ -6,6 +6,7 @@ import {
   restrictedCrmPortalRedirect,
 } from '@modules/crm/portals/portalFor'
 import ModuleGate from '@shared/auth/ModuleGate'
+import { PermissionGate } from '@shared/planning/PermissionGate'
 import RequireAuth from '@shared/auth/RequireAuth'
 import { isModuleEnabled, resolveLandingPath } from '@shared/auth/access'
 import { useSession } from '@shared/auth/session'
@@ -30,6 +31,9 @@ import {
   InventoryModule,
   LinkRedirectPage,
   MarketingPage,
+  MarketingProjectionsPage,
+  ExecutivePage,
+  ActionCenterPage,
   MilestonesModule,
   ModuleConfigPage,
   NotificationsPage,
@@ -128,7 +132,26 @@ function ProjectApp() {
                 <Route path="/crm" element={<CrmIndexRedirect />} />
                 <Route path="/crm/partner/*" element={<ChannelPartnerPortal />} />
                 <Route path="/crm/dashboard" element={<DashboardPage />} />
+                <Route
+                  path="/crm/executive"
+                  element={
+                    <PermissionGate
+                      any={['sales_planning:view', 'forecast:view', 'collections:view', 'payment_evidence:view', 'marketing_planning:view']}
+                    >
+                      <ExecutivePage />
+                    </PermissionGate>
+                  }
+                />
+                <Route path="/crm/action-center" element={<ActionCenterPage />} />
                 <Route path="/crm/marketing" element={<MarketingPage />} />
+                <Route
+                  path="/crm/marketing/projections"
+                  element={
+                    <PermissionGate any={['marketing_planning:view']}>
+                      <MarketingProjectionsPage />
+                    </PermissionGate>
+                  }
+                />
                 <Route path="/crm/marketing/channels/:sourceId" element={<ChannelDetailPage />} />
                 <Route path="/crm/campaign/*" element={<CampaignModule />} />
                 <Route path="/crm/bookings/*" element={<BookingsModule />} />

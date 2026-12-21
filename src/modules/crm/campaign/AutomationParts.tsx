@@ -96,7 +96,7 @@ type PreviewProps = {
   hint?: string
 }
 
-/** "Would catch 12 leads now: Asha Rao, Bala …" */
+/** "Would catch 12 leads now: Anna Rivera, Ben …" */
 function nowText(p: AutomationPreview): string {
   if (p.count === 0) return 'Would catch no leads now.'
   const names = p.leads.map((l) => l.leadName ?? l.leadNumber)
