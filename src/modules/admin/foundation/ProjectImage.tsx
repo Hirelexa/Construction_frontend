@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Trash2 } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { Button } from '@shared/components'
+import { InlineShimmer } from '@shared/components/LoadingShimmer'
 import {
   loadImage,
   removeImage,
@@ -104,7 +105,11 @@ export default function ProjectImage({
           <img src={url} alt={`${label} preview`} className="h-full w-full object-contain" />
         ) : (
           <span className="px-2 text-center text-caption text-foreground-muted">
-            {version === null ? 'No file chosen' : 'Loading…'}
+            {version === null ? (
+              'No file chosen'
+            ) : (
+              <InlineShimmer label={`Loading ${label.toLowerCase()}`} className="h-6 w-6" />
+            )}
           </span>
         )}
       </div>

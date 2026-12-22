@@ -11,6 +11,7 @@ import ImportFlatsModal from '@modules/crm/inventory/ImportFlatsModal'
 import ParkingCard from '@modules/crm/inventory/ParkingCard'
 import TowerParkingModal from '@modules/crm/inventory/TowerParkingModal'
 import BasementModal from './BasementModal'
+import { SectionShimmer } from '@shared/components/LoadingShimmer'
 
 type StructureSetupProps = {
   projectId: string
@@ -46,11 +47,7 @@ export default function StructureSetup({ projectId, onChanged }: StructureSetupP
     )
   }
   if (!data) {
-    return (
-      <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-        Loading…
-      </p>
-    )
+    return <SectionShimmer label="Loading project structure" />
   }
   const { structure, units, slots } = data
   const parkingByUnit = new Set(slots.flatMap((s) => (s.unitId ? [s.unitId] : [])))

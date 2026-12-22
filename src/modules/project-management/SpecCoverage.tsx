@@ -4,6 +4,7 @@ import { Badge } from '@shared/components'
 import { AREA_STATUS, labelOf, toneOf } from '@modules/admin/foundation/registers'
 import { loadSpecCoverage } from './designChecks'
 import TypeTable from './TypeTable'
+import { TableShimmer } from '@shared/components/LoadingShimmer'
 
 /**
  * What the specifications still lack, and the package each flat type is built to. Worked out by
@@ -27,11 +28,7 @@ export default function SpecCoverage({
     )
   }
   if (!report.data) {
-    return (
-      <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-        Loading…
-      </p>
-    )
+    return <TableShimmer label="Loading specification coverage" columns={4} />
   }
   const r = report.data
   const gaps: string[] = []

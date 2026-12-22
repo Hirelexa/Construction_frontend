@@ -23,6 +23,7 @@ import { loadScheduleCheck, type ScheduleCheck } from './designChecks'
 import { loadProductMix } from './productMix'
 import TypeTable from './TypeTable'
 import { areaRange, sqft, typeFacts, typeRows } from './unitTypeFacts'
+import { TableShimmer } from '@shared/components/LoadingShimmer'
 
 type UnitSchedulesPageProps = {
   projectId: string
@@ -136,9 +137,7 @@ export default function UnitSchedulesPage({
             Could not load the schedules. {errorMessage(failure)}
           </p>
         ) : loading ? (
-          <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-            Loading…
-          </p>
+          <TableShimmer label="Loading unit schedules" columns={6} />
         ) : tab === 'types' ? (
           <>
             <div>

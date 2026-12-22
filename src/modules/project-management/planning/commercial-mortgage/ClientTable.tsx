@@ -4,6 +4,7 @@ import { errorMessage } from '@shared/api/client'
 import { Badge, Button, Card, EmptyState, SearchField, Select, useToast } from '@shared/components'
 import type { BadgeTone } from '@shared/components'
 import { labelOf, type Option } from '@modules/admin/foundation/registers'
+import { InlineShimmer, TableShimmer } from '@shared/components/LoadingShimmer'
 
 const PAGE = 10
 const ALL = 'All statuses'
@@ -98,7 +99,11 @@ export default function ClientTable<T>({
         <div>
           <h3 className="text-subheading">{title}</h3>
           <p className="text-caption text-foreground-muted">
-            {rows ? `${rows.length} ${rows.length === 1 ? 'record' : 'records'}` : 'Loading…'}
+            {rows ? (
+              `${rows.length} ${rows.length === 1 ? 'record' : 'records'}`
+            ) : error === undefined ? (
+              <InlineShimmer label="Loading record count" className="h-3 w-16" />
+            ) : null}
           </p>
         </div>
         <div className="flex gap-2">
@@ -159,9 +164,7 @@ export default function ClientTable<T>({
           Could not load the records. {errorMessage(error)}
         </p>
       ) : !rows ? (
-        <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-          Loading…
-        </p>
+        <TableShimmer label={`Loading ${title.toLowerCase()}`} columns={columns.length} />
       ) : total === 0 ? (
         <EmptyState
           title={filtered ? 'No records found' : `No ${title.toLowerCase()} yet`}
