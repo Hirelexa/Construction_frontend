@@ -14,6 +14,7 @@ import {
   Text,
   type Column,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { BOOKING_STATUSES, bookingTone } from '../constants'
 import { fmtDate, fmtRupees } from '../format'
 import { userName } from '../services/activityService'
@@ -236,6 +237,30 @@ export default function BookingsPage() {
         >
           <Info size={12} /> TSC = Total Sale Consideration
         </span>
+        <ExportButton
+          className="ml-auto"
+          filename="bookings"
+          rows={filtered}
+          columns={[
+            { header: 'Unit number', value: (b) => b.unitNumber },
+            { header: 'Tower', value: (b) => b.tower },
+            { header: 'Floor', value: (b) => b.floorNo },
+            { header: 'Owner name', value: (b) => b.ownerName },
+            { header: 'TSC', value: (b) => b.tsc },
+            { header: 'Amount paid', value: (b) => b.amountPaid },
+            {
+              header: 'Sales person',
+              value: (b) => (b.salesPersonId ? userName(db, b.salesPersonId) : ''),
+            },
+            {
+              header: 'Sales executive',
+              value: (b) => (b.salesUserId ? userName(db, b.salesUserId) : ''),
+            },
+            { header: 'Booking ID', value: (b) => b.bookingId },
+            { header: 'Booking date', value: (b) => fmtDate(b.bookingDate) },
+            { header: 'Status', value: (b) => b.status },
+          ]}
+        />
       </div>
       <DataTable
         columns={withTip}

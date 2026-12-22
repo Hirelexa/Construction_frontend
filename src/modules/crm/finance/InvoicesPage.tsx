@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, Chip, PageHeader, Segmented } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -203,6 +204,35 @@ export default function InvoicesPage() {
         subtitle={`Demand invoices raised to buyers of ${name}, with every payment tracked against its invoice.`}
         actions={
           <>
+            <ExportButton
+              filename="invoices"
+              disabled={items.length === 0}
+              rows={async () => {
+                // Every invoice of the current search and status, not just the ones loaded so far.
+                const all: InvoiceRow[] = []
+                let cursor: string | undefined
+                do {
+                  const page = await loadInvoices(projectId, filter, cursor)
+                  all.push(...page.items)
+                  cursor = page.next ?? undefined
+                } while (cursor)
+                return all
+              }}
+              columns={[
+                { header: 'Invoice', value: (i) => i.number },
+                { header: 'Buyer', value: (i) => i.buyer },
+                { header: 'Booking', value: (i) => i.bookingNumber },
+                { header: 'Unit', value: (i) => i.unit },
+                { header: 'Milestone', value: (i) => i.milestone },
+                { header: 'Issued on', value: (i) => i.issuedOn },
+                { header: 'Due on', value: (i) => i.dueOn },
+                { header: 'Total', value: (i) => i.total },
+                { header: 'Received', value: (i) => i.received },
+                { header: 'Balance', value: (i) => i.balance },
+                { header: 'Paid %', value: (i) => i.percentPaid },
+                { header: 'Status', value: (i) => STATUS_LABEL[i.status] },
+              ]}
+            />
             <Button onClick={() => setMsOpen(true)}>Milestones</Button>
             <Link
               to="/crm/finance/automation"

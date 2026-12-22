@@ -11,6 +11,7 @@ import ApprovalsPage from '@modules/admin/foundation/ApprovalsPage'
 import LandPage from '@modules/admin/foundation/LandPage'
 import LegalPage from '@modules/admin/foundation/LegalPage'
 import { loadSummary, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
+import { PageShimmer } from '@shared/components/LoadingShimmer'
 import AreaBuildingPage from './AreaBuildingPage'
 import DesignPlanningPage from './DesignPlanningPage'
 import GeneralPage from './GeneralPage'
@@ -113,6 +114,8 @@ export default function ProjectManagementModule() {
                   problem={problem}
                   workflow={governance.workflow}
                   readiness={governance.readiness}
+                  workflowProblem={governance.workflowProblem}
+                  readinessProblem={governance.readinessProblem}
                 />
               )}
             </ForProject>
@@ -305,7 +308,12 @@ export default function ProjectManagementModule() {
  * the page for it. `changed` asks for the figures again after something was saved.
  */
 /** The figures of the two Governance pages that are not part of the foundation summary. */
-export type Governance = { workflow?: WorkflowSummary; readiness?: ReadinessSummary }
+export type Governance = {
+  workflow?: WorkflowSummary
+  readiness?: ReadinessSummary
+  workflowProblem?: string
+  readinessProblem?: string
+}
 
 function ForProject({
   name,
@@ -334,25 +342,35 @@ function ForProject({
   const problem = read.error !== undefined && !summary ? errorMessage(read.error) : undefined
 
   // The set-up overview shows where the two Governance pages stand.
-  const workflow = useAsync(
+  const workflowRead = useAsync(
     `project-management-workflow:${projectId ?? ''}:${version}`,
     () => loadWorkflowSummary(projectId ?? ''),
     { enabled: canManage && Boolean(projectId), freshFor: SUMMARY_FRESH_MS },
-  ).data
-  const readiness = useAsync(
+  )
+  const readinessRead = useAsync(
     `project-management-readiness:${projectId ?? ''}:${version}`,
     () => loadReadinessSummary(projectId ?? ''),
     { enabled: canManage && Boolean(projectId), freshFor: SUMMARY_FRESH_MS },
-  ).data
+  )
+  const governance: Governance = {
+    workflow: workflowRead.data,
+    readiness: readinessRead.data,
+    workflowProblem:
+      !workflowRead.data && workflowRead.error !== undefined
+        ? errorMessage(workflowRead.error)
+        : undefined,
+    readinessProblem:
+      !readinessRead.data && readinessRead.error !== undefined
+        ? errorMessage(readinessRead.error)
+        : undefined,
+  }
 
   if (found.error) {
     return <EmptyState title="Could not load the project" description={errorMessage(found.error)} />
   }
   if (!projectId) {
     return found.loading ? (
-      <p role="status" className="text-body text-foreground-muted">
-        Loading…
-      </p>
+      <PageShimmer label="Loading project details" />
     ) : (
       <EmptyState
         title={`${name} is not set up in the backend yet`}
@@ -360,15 +378,5 @@ function ForProject({
       />
     )
   }
-  return (
-    <>
-      {children(
-        projectId,
-        summary,
-        () => setVersion((v) => v + 1),
-        { workflow, readiness },
-        problem,
-      )}
-    </>
-  )
+  return <>{children(projectId, summary, () => setVersion((v) => v + 1), governance, problem)}</>
 }

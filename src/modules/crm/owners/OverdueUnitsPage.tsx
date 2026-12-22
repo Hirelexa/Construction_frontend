@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react'
 import { Search } from 'lucide-react'
 import { Button, Card, EmptyState, PageHeader } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { cn } from '@shared/utils/cn'
 import { fmtDayYear, inr, towerLabel } from '@shared/utils/format'
-import { listDues, money, type DuesKind } from './api'
+import { walkPages } from '@shared/api/pagination'
+import { listDues, money, type DuesKind, type DuesRow } from './api'
 import { LoadError, Loading, OptionSelect } from './controls'
 import { useDebounced, useLoad, useTowers } from './hooks'
 import { bookingRef } from './labels'
@@ -46,6 +48,35 @@ export default function OverdueUnitsPage({ projectId }: { projectId: string }) {
         eyebrow="Owners"
         title="Overdue units"
         subtitle="View and manage unit-wise dues and overdues."
+        actions={
+          <ExportButton
+            filename={kind === 'overdue' ? 'overdue-units' : 'due-units'}
+            disabled={!data || data.total === 0}
+            rows={async () =>
+              (
+                await walkPages((limit, offset) =>
+                  listDues(projectId, kind, q, tower, offset / limit + 1, limit),
+                )
+              ).items
+            }
+            columns={[
+              { header: 'Unit', value: (r) => r.unit_number },
+              { header: 'Tower', value: (r) => towerLabel(r.tower) },
+              { header: 'Floor', value: (r) => r.floor },
+              { header: 'Owner', value: (r) => r.owner_name },
+              { header: 'Booking ID', value: (r) => bookingRef(r.booking_number) },
+              { header: 'Invoices', value: (r) => r.invoices },
+              { header: 'Outstanding', value: (r) => money(r.outstanding) },
+              {
+                header: kind === 'overdue' ? 'Oldest due date' : 'Next due date',
+                value: (r) => r.oldest_due,
+              },
+              ...(kind === 'overdue'
+                ? [{ header: 'Days overdue', value: (r: DuesRow) => r.days_overdue }]
+                : []),
+            ]}
+          />
+        }
       />
       <div role="tablist" aria-label="Dues tabs" className="flex gap-4 border-b border-line">
         {TABS.map((t) => (

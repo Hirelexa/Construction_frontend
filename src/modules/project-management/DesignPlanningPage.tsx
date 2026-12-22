@@ -23,6 +23,7 @@ import { loadTowers } from './managementApi'
 import RevisionHistory from './RevisionHistory'
 import SalesReadiness from './SalesReadiness'
 import { loadProductMix } from './productMix'
+import { TableShimmer } from '@shared/components/LoadingShimmer'
 import TypeTable from './TypeTable'
 import { areaRange, avgArea, sqft, typeFacts } from './unitTypeFacts'
 
@@ -248,11 +249,7 @@ function ProductMix({ projectId }: { projectId: string }) {
     )
   }
   if (!mix.data) {
-    return (
-      <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-        Loading…
-      </p>
-    )
+    return <TableShimmer label="Loading product mix" columns={5} />
   }
   const facts = typeFacts(mix.data)
   const total = mix.data.total_flats

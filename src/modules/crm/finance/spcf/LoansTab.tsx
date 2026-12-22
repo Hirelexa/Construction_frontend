@@ -13,6 +13,7 @@ import {
   Textarea,
   type Column,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import {
   fromPaise,
   loans,
@@ -111,14 +112,35 @@ export default function LoansTab({ projectId }: { projectId: string }) {
           A sanction or a disbursement request is not a receipt. Money counts only once a linked
           payment is verified and cleared.
         </p>
-        <Button
-          variant="primary"
-          disabled={!can('loans:create')}
-          title={can('loans:create') ? undefined : 'Your role cannot register loans'}
-          onClick={() => setCreating(true)}
-        >
-          <Plus size={14} aria-hidden="true" /> New loan
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportButton
+            filename="customer-loans"
+            rows={q.data?.items}
+            columns={[
+              {
+                header: 'Customer',
+                value: (l) => dir.booking(l.booking_id)?.buyer ?? dir.bookingName(l.booking_id),
+              },
+              { header: 'Unit', value: (l) => dir.booking(l.booking_id)?.unit },
+              { header: 'Bank', value: (l) => l.bank },
+              { header: 'Application', value: (l) => l.application_reference },
+              { header: 'Status', value: (l) => label(l.status) },
+              { header: 'Currency', value: (l) => l.currency },
+              { header: 'Sanctioned', value: (l) => l.sanction_amount },
+              { header: 'Sanctioned on', value: (l) => l.sanction_on },
+              { header: 'Received', value: (l) => l.disbursed },
+              { header: 'Outstanding', value: (l) => l.remaining },
+            ]}
+          />
+          <Button
+            variant="primary"
+            disabled={!can('loans:create')}
+            title={can('loans:create') ? undefined : 'Your role cannot register loans'}
+            onClick={() => setCreating(true)}
+          >
+            <Plus size={14} aria-hidden="true" /> New loan
+          </Button>
+        </div>
       </div>
       <QueryBoundary
         query={q}

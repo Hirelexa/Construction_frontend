@@ -12,6 +12,7 @@ import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router-
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
+import { PageShimmer } from '@shared/components/LoadingShimmer'
 import { setProject } from '@shared/project/project'
 import { cn } from '@shared/utils/cn'
 import ApprovalsPage from './ApprovalsPage'
@@ -111,7 +112,7 @@ export default function ProjectFoundation() {
       </div>
     )
   }
-  if (!info) return <p className="text-body text-foreground-muted">Loading project…</p>
+  if (!info) return <PageShimmer label="Loading project foundation" />
 
   /** Something on a page changed: ask again for the figures and the dots. */
   const refresh = () => setVersion((v) => v + 1)

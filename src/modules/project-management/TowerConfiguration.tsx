@@ -1,10 +1,14 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { LayoutGrid, Plus } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { Badge, Button, Card, EmptyState } from '@shared/components'
+import { loadInventory } from '@modules/crm/inventory/api'
 import { loadFlatCounts, loadTowers, type Tower } from './managementApi'
+import SitePlanEditor from './SitePlanEditor'
+import { buildModel } from './towerModel'
 import TowerDrawer from './TowerDrawer'
+import { InlineShimmer, TableShimmer } from '@shared/components/LoadingShimmer'
 
 const KIND = { tower: 'Tower', clubhouse: 'Clubhouse', other: 'Other building' } as const
 
@@ -12,18 +16,10 @@ type TowerConfigurationProps = {
   projectId: string
   /** Called after a tower was added or changed, so the figures and the dot can follow. */
   onChanged: () => void
-  /** A building to open straight away, chosen elsewhere on the page (the 3D view). */
-  open?: string | null
-  onOpened?: () => void
 }
 
 /** The buildings of the project and how each is designed. */
-export default function TowerConfiguration({
-  projectId,
-  onChanged,
-  open = null,
-  onOpened,
-}: TowerConfigurationProps) {
+export default function TowerConfiguration({ projectId, onChanged }: TowerConfigurationProps) {
   const [version, setVersion] = useState(0)
   const [editing, setEditing] = useState<Tower | 'new' | null>(null)
   const loaded = useAsync(`mgmt-towers:${projectId}:${version}`, () => loadTowers(projectId))
@@ -38,14 +34,6 @@ export default function TowerConfiguration({
   const flatsOf = (id: string) =>
     byTower ? String(byTower.rows.find((r) => r.key === id)?.count ?? 0) : '—'
 
-  // The building asked for elsewhere on the page opens once its tower has loaded.
-  const asked = open ? towers?.find((t) => t.id === open) : undefined
-  const shown = editing ?? asked ?? null
-  const close = () => {
-    setEditing(null)
-    onOpened?.()
-  }
-
   const changed = () => {
     setVersion((v) => v + 1)
     onChanged()
@@ -59,12 +47,19 @@ export default function TowerConfiguration({
           <p className="text-caption text-foreground-muted">
             {towers
               ? `${towers.length} ${towers.length === 1 ? 'building' : 'buildings'}`
-              : 'Loading…'}
+              : loaded.error === undefined && (
+                  <InlineShimmer label="Loading building count" className="h-3 w-16" />
+                )}
           </p>
         </div>
-        <Button size="sm" variant="primary" onClick={() => setEditing('new')}>
-          <Plus size={14} className="mr-1" /> Add tower
-        </Button>
+        <div className="flex gap-2">
+          {towers && towers.length > 0 && (
+            <SitePlanOrganizer projectId={projectId} towers={towers} onSaved={changed} />
+          )}
+          <Button size="sm" variant="primary" onClick={() => setEditing('new')}>
+            <Plus size={14} className="mr-1" /> Add tower
+          </Button>
+        </div>
       </div>
 
       {loaded.error !== undefined && !towers ? (
@@ -72,9 +67,7 @@ export default function TowerConfiguration({
           Could not load the towers. {errorMessage(loaded.error)}
         </p>
       ) : !towers ? (
-        <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-          Loading…
-        </p>
+        <TableShimmer label="Loading tower configuration" columns={7} />
       ) : towers.length === 0 ? (
         <EmptyState
           title="No towers yet"
@@ -162,14 +155,64 @@ export default function TowerConfiguration({
         </div>
       )}
 
-      {shown !== null && (
+      {editing !== null && (
         <TowerDrawer
           projectId={projectId}
-          tower={shown === 'new' ? null : shown}
-          onClose={close}
+          tower={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
           onSaved={changed}
         />
       )}
     </div>
+  )
+}
+
+function SitePlanOrganizer({
+  projectId,
+  towers,
+  onSaved,
+}: {
+  projectId: string
+  towers: readonly Tower[]
+  onSaved: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const site = useAsync(`mgmt-site-plan:${projectId}`, () => loadInventory(projectId), {
+    enabled: open,
+  })
+  const siteRoads = site.data?.structure.site_roads
+  const model = buildModel(towers, new Map(), siteRoads)
+
+  return (
+    <>
+      {open && !site.data ? (
+        <Button size="sm" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      ) : (
+        !open && (
+          <Button size="sm" onClick={() => setOpen(true)}>
+            <LayoutGrid size={14} className="mr-1" /> Organize
+          </Button>
+        )
+      )}
+      {open && site.loading && !site.data && (
+        <InlineShimmer label="Loading site plan" className="h-4 w-28" />
+      )}
+      {open && site.error !== undefined && !site.data && (
+        <p role="alert" className="text-caption text-danger">
+          Could not load the site plan. {errorMessage(site.error)}
+        </p>
+      )}
+      {open && site.data && (
+        <SitePlanEditor
+          projectId={projectId}
+          buildings={model.buildings}
+          roads={siteRoads === undefined ? undefined : model.roads}
+          onClose={() => setOpen(false)}
+          onSaved={onSaved}
+        />
+      )}
+    </>
   )
 }

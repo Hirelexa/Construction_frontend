@@ -14,9 +14,11 @@ import {
   Segmented,
   ToastProvider,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { useCan } from '@shared/auth/useCan'
 import { useAsync } from '@shared/api/useAsync'
+import { everyPage } from '@shared/api/pagination'
 import { fmtDay } from '@shared/utils/format'
 import { AddLeadDrawer, BulkImportDrawer } from '../sales/components/LeadFormDrawers'
 import { fmtDateTime } from '../sales/format'
@@ -163,24 +165,68 @@ export default function PreSalesModule() {
           title="Pre-Sales Qualification & Follow-Ups"
           subtitle="Qualify incoming leads, manage personal follow-ups, and schedule site visits before handing off to Sales."
           actions={
-            canEdit ? (
-              <Popover
-                align="right"
-                trigger={({ toggle }) => (
-                  <Button variant="primary" size="lg" onClick={toggle}>
-                    <Plus size={14} className="mr-2" /> Add lead{' '}
-                    <ChevronDown size={14} className="ml-2" />
-                  </Button>
-                )}
-              >
-                {(close) => (
-                  <>
-                    <MenuItem onClick={() => (close(), setAdd('one'))}>Add one lead</MenuItem>
-                    <MenuItem onClick={() => (close(), setAdd('bulk'))}>Bulk import</MenuItem>
-                  </>
-                )}
-              </Popover>
-            ) : undefined
+            <div className="flex flex-wrap items-center gap-2">
+              {tab !== 'visits' && (
+                <ExportButton
+                  filename="pre-sales-leads"
+                  disabled={liveState !== 'live' || !projectId || totalLeads === 0}
+                  rows={async () =>
+                    // Every lead of the current tab and search, not just the page on screen.
+                    (
+                      await everyPage((cursor, limit) => {
+                        const params = buildFilterParams()
+                        params.set('limit', String(limit))
+                        if (cursor) params.set('cursor', cursor)
+                        return authedFetch<{
+                          items: PreSalesLeadRow[]
+                          next_cursor: string | null
+                        }>(`/projects/${projectId}/leads?${params.toString()}`)
+                      }, 10_000)
+                    ).items
+                  }
+                  columns={[
+                    { header: 'Lead #', value: (l) => l.lead_number },
+                    { header: 'Name', value: (l) => `${l.first_name} ${l.last_name}`.trim() },
+                    { header: 'Phone', value: (l) => l.phone },
+                    { header: 'Source', value: (l) => l.source_name },
+                    { header: 'Sub source', value: (l) => l.sub_source_name || l.partner_name },
+                    { header: 'Pre-Sales owner', value: (l) => l.owner_name ?? 'Unassigned' },
+                    {
+                      header: 'Next follow-up',
+                      value: (l) => (l.next_follow_up_at ? fmtDay(l.next_follow_up_at) : ''),
+                    },
+                    { header: 'Site visit', value: (l) => visitByLead.get(l.id)?.status },
+                    { header: 'Temperature', value: (l) => l.rating },
+                    {
+                      header: 'Status',
+                      value: (l) =>
+                        visitByLead.get(l.id)?.status === 'Scheduled' &&
+                        l.status === 'Not Contacted'
+                          ? 'Site Visit Scheduled'
+                          : l.status,
+                    },
+                  ]}
+                />
+              )}
+              {canEdit ? (
+                <Popover
+                  align="right"
+                  trigger={({ toggle }) => (
+                    <Button variant="primary" size="lg" onClick={toggle}>
+                      <Plus size={14} className="mr-2" /> Add lead{' '}
+                      <ChevronDown size={14} className="ml-2" />
+                    </Button>
+                  )}
+                >
+                  {(close) => (
+                    <>
+                      <MenuItem onClick={() => (close(), setAdd('one'))}>Add one lead</MenuItem>
+                      <MenuItem onClick={() => (close(), setAdd('bulk'))}>Bulk import</MenuItem>
+                    </>
+                  )}
+                </Popover>
+              ) : null}
+            </div>
           }
         />
 

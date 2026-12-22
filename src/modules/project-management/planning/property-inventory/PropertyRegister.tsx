@@ -30,6 +30,7 @@ import {
 } from './inventoryApi'
 import { PAGE, csvCell, downloadCsv } from './inventoryLogic'
 import PagedTable, { TwoLines, type Col } from './PagedTable'
+import { InlineShimmer } from '@shared/components/LoadingShimmer'
 
 const TONE: Record<string, BadgeTone> = {
   available: 'success',
@@ -136,7 +137,11 @@ export default function PropertyRegister({
         <div>
           <h3 className="text-subheading">Property register</h3>
           <p className="text-caption text-foreground-muted">
-            {loaded.data ? `${total} ${total === 1 ? 'unit' : 'units'}` : 'Loading…'}
+            {loaded.data ? (
+              `${total} ${total === 1 ? 'unit' : 'units'}`
+            ) : loaded.error === undefined ? (
+              <InlineShimmer label="Loading unit count" className="h-3 w-16" />
+            ) : null}
           </p>
         </div>
         <div className="flex items-center gap-2">

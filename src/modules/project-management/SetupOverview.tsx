@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { errorMessage } from '@shared/api/client'
 import { Badge, Button, Card, ProgressBar } from '@shared/components'
 import { STATUS_WORDS, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import { useAsync } from '@shared/api/useAsync'
@@ -8,6 +9,7 @@ import { loadPlanningSummary } from './planning/planningSummary'
 import { setupProgress, setupSteps, type SetupStep, type StepGroup } from './setupSteps'
 import type { ReadinessSummary } from './readinessApi'
 import type { WorkflowSummary } from './workflowApi'
+import { InlineShimmer, PageShimmer } from '@shared/components/LoadingShimmer'
 
 const GROUPS: readonly StepGroup[] = [
   'Foundation',
@@ -24,6 +26,8 @@ type SetupOverviewProps = {
   problem?: string
   workflow?: WorkflowSummary
   readiness?: ReadinessSummary
+  workflowProblem?: string
+  readinessProblem?: string
 }
 
 /** Where a project's set-up stands, step by step, and what to open next. */
@@ -34,6 +38,8 @@ export default function SetupOverview({
   problem,
   workflow,
   readiness,
+  workflowProblem,
+  readinessProblem,
 }: SetupOverviewProps) {
   // Changes only when someone saves, and a save ends this early (see `useAsync`).
   const planning = useAsync(`planning-summary:${projectId}`, () => loadPlanningSummary(projectId), {
@@ -47,13 +53,17 @@ export default function SetupOverview({
         </p>
       )
     }
-    return (
-      <p role="status" className="text-body text-foreground-muted">
-        Loading the project set-up…
-      </p>
-    )
+    return <PageShimmer label="Loading project setup" />
   }
-  const steps = setupSteps(summary, workflow, readiness, planning.data)
+  const steps = setupSteps(
+    summary,
+    workflow,
+    readiness,
+    planning.data,
+    planning.error !== undefined,
+    workflowProblem !== undefined,
+    readinessProblem !== undefined,
+  )
   const { built, complete, percent, next, coming } = setupProgress(steps)
   let number = 0
 
@@ -90,6 +100,22 @@ export default function SetupOverview({
         </div>
         <ProgressBar value={percent} label="Set-up progress" />
       </Card>
+
+      {planning.error !== undefined && !planning.data && (
+        <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger">
+          Could not load planning summaries. {errorMessage(planning.error)}
+        </p>
+      )}
+      {workflowProblem && (
+        <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger">
+          Could not load the workflow summary. {workflowProblem}
+        </p>
+      )}
+      {readinessProblem && (
+        <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger">
+          Could not load the readiness summary. {readinessProblem}
+        </p>
+      )}
 
       {GROUPS.map((group) => (
         <section key={group} aria-label={group} className="flex flex-col gap-2">
@@ -144,7 +170,13 @@ function StepRow({ step, number, isNext }: { step: SetupStep; number: number; is
           {isNext && <Badge tone="info">Next</Badge>}
         </div>
         <p className="text-caption text-foreground-muted">{step.description}</p>
-        <p className="mt-1 text-body text-foreground-body">{step.detail}</p>
+        {step.loadingDetail ? (
+          <div className="mt-1">
+            <InlineShimmer label={`Loading ${step.title} details`} className="h-4 w-36" />
+          </div>
+        ) : (
+          <p className="mt-1 text-body text-foreground-body">{step.detail}</p>
+        )}
       </div>
       {waiting ? (
         <Badge tone="neutral">Coming next</Badge>

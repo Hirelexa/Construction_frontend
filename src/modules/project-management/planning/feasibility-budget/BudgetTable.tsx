@@ -7,6 +7,7 @@ import type { Row } from '@modules/admin/foundation/foundationApi'
 import RecordDrawer from '@modules/admin/foundation/RecordDrawer'
 import { labelOf, toneOf, type Context, type Register } from '@modules/admin/foundation/registers'
 import { loadAll, loadPage } from './feasibilityApi'
+import { InlineShimmer, TableShimmer } from '@shared/components/LoadingShimmer'
 
 const PAGE = 10
 const ALL = 'All statuses'
@@ -92,7 +93,11 @@ export default function BudgetTable({
         <div>
           <h3 className="text-subheading">{spec.title}</h3>
           <p className="text-caption text-foreground-muted">
-            {data ? `${total} ${total === 1 ? 'record' : 'records'}` : 'Loading…'}
+            {data ? (
+              `${total} ${total === 1 ? 'record' : 'records'}`
+            ) : loaded.error === undefined ? (
+              <InlineShimmer label="Loading record count" className="h-3 w-16" />
+            ) : null}
           </p>
         </div>
         <div className="flex gap-2">
@@ -151,9 +156,7 @@ export default function BudgetTable({
           Could not load the records. {errorMessage(loaded.error)}
         </p>
       ) : !data ? (
-        <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-          Loading…
-        </p>
+        <TableShimmer label={`Loading ${spec.title.toLowerCase()}`} columns={spec.columns.length} />
       ) : total === 0 ? (
         <EmptyState
           title={filtered ? 'No records found' : `No ${spec.title.toLowerCase()} yet`}

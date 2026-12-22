@@ -12,6 +12,7 @@ import {
   Textarea,
   type Column,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { useSession } from '@shared/auth/session'
 import {
   followups,
@@ -171,7 +172,7 @@ export default function FollowupsTab({ projectId }: { projectId: string }) {
                 <StatTile
                   label="Outstanding in view"
                   value={displayMoney(sumMoney(d.items.map((r) => r.outstanding)))}
-                  note={`${d.items.length} demand${d.items.length === 1 ? '' : 's'}${d.next_cursor ? ' (first 100)' : ''}`}
+                  note={`${d.items.length} demand${d.items.length === 1 ? '' : 's'}`}
                 />
                 {totals.slice(0, 3).map((t) => (
                   <StatTile
@@ -207,6 +208,32 @@ export default function FollowupsTab({ projectId }: { projectId: string }) {
                   />
                   Disputed only
                 </label>
+                <ExportButton
+                  filename="collection-register"
+                  rows={d.items}
+                  columns={[
+                    {
+                      header: 'Customer',
+                      value: (r) =>
+                        dir.booking(r.booking_id)?.buyer ?? dir.bookingName(r.booking_id),
+                    },
+                    { header: 'Unit', value: (r) => dir.booking(r.booking_id)?.unit },
+                    { header: 'Currency', value: (r) => r.currency },
+                    { header: 'Outstanding', value: (r) => r.outstanding },
+                    { header: 'Ageing', value: (r) => r.bucket },
+                    { header: 'Due', value: (r) => r.due_on },
+                    { header: 'Promise to pay', value: (r) => r.promise_on },
+                    { header: 'Collector', value: (r) => dir.userName(r.collector_id) },
+                    { header: 'Disputed', value: (r) => (r.disputed ? 'Yes' : 'No') },
+                    {
+                      header: 'Follow-up',
+                      value: (r) => {
+                        const f = byInvoice.get(r.invoice_id)
+                        return f ? label(f.status) : ''
+                      },
+                    },
+                  ]}
+                />
               </div>
               <Card padded={false}>
                 <DataTable columns={columns} rows={d.items} rowKey={(r) => r.invoice_id} />

@@ -16,6 +16,7 @@ import {
   useToast,
   type Column,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { errorMessage } from '@shared/api/client'
 import { useCan } from '@shared/auth/useCan'
 import { CURRENT_USER_ID } from '../constants'
@@ -72,7 +73,10 @@ export function ScheduleVisitDrawer({
     return base
   }, [db.leads, initialLeadId, initialLeadLabel])
   const [leadLabel, setLeadLabel] = useState(
-    () => (initialLeadId ? leads.find((l) => l.id === initialLeadId)?.label : undefined) ?? leads[0]?.label ?? '',
+    () =>
+      (initialLeadId ? leads.find((l) => l.id === initialLeadId)?.label : undefined) ??
+      leads[0]?.label ??
+      '',
   )
   const [when, setWhen] = useState('')
   const [hostName, setHostName] = useState(
@@ -268,11 +272,25 @@ export default function SiteVisitsPage() {
             Plan upcoming property visits and track completion outcomes across leads.
           </p>
         </div>
-        {canEdit && db.leads.length > 0 && rows.length > 0 && (
-          <Button variant="primary" onClick={() => setScheduling(true)}>
-            <CalendarPlus size={14} className="mr-1.5" /> Schedule site visit
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportButton
+            filename="site-visits"
+            rows={rows}
+            columns={[
+              { header: 'Lead', value: (r) => r.leadName },
+              { header: 'Mobile', value: (r) => r.leadPhone },
+              { header: 'Scheduled date & time', value: (r) => fmtDateTime(r.scheduledAt) },
+              { header: 'Host', value: (r) => r.hostName },
+              { header: 'Status', value: (r) => r.status },
+              { header: 'Notes', value: (r) => r.notes },
+            ]}
+          />
+          {canEdit && db.leads.length > 0 && rows.length > 0 && (
+            <Button variant="primary" onClick={() => setScheduling(true)}>
+              <CalendarPlus size={14} className="mr-1.5" /> Schedule site visit
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

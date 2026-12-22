@@ -8,6 +8,7 @@ import { loadAllRows, loadGeneral } from '@modules/admin/foundation/foundationAp
 import RegisterTable from '@modules/admin/foundation/RegisterTable'
 import { costCodeRegister, FINANCE_CONFIGURATIONS, mappingOf } from './costCodeRegisters'
 import { loadExpenseHeads, loadPlanningSummary, seedStandardCostCodes } from './costCodesApi'
+import { InlineShimmer } from '@shared/components/LoadingShimmer'
 
 const TABS = [
   { id: 'cost-codes', label: 'Cost code hierarchy' },
@@ -91,7 +92,11 @@ export default function CostCodesFinancePage({ projectId }: { projectId: string 
 
   const seedButton = (variant: 'primary' | 'outline') => (
     <Button size="sm" variant={variant} disabled={seeding} onClick={() => void seed()}>
-      {seeding ? 'Loading…' : 'Load standard cost codes'}
+      {seeding ? (
+        <InlineShimmer label="Loading standard cost codes" className="h-4 w-32" />
+      ) : (
+        'Load standard cost codes'
+      )}
     </Button>
   )
 

@@ -9,6 +9,7 @@ import { AddAreaModal, AddBayModal, ImportModal } from '@modules/crm/inventory/P
 import ParkingCard from '@modules/crm/inventory/ParkingCard'
 import TowerParkingModal from '@modules/crm/inventory/TowerParkingModal'
 import BasementModal from './BasementModal'
+import { TableShimmer } from '@shared/components/LoadingShimmer'
 
 type ParkingSetupProps = {
   projectId: string
@@ -70,11 +71,7 @@ export default function ParkingSetup({ projectId, onChanged }: ParkingSetupProps
       </p>
     )
   } else if (!data) {
-    body = (
-      <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-        Loading…
-      </p>
-    )
+    body = <TableShimmer label="Loading parking" columns={5} />
   } else {
     const { structure, slots } = data
     const summary = structure.parking_summary ?? []
