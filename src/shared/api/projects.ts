@@ -2,22 +2,13 @@
  * Backend projects, as the feature pages need them. The project switcher still lists the local
  * projects (`@shared/project/project`), so a page finds its backend project by name.
  */
-import { authedFetch } from '../auth/authedFetch'
+import { allPages, PAGE_SIZE } from './pagination'
 import { getSessionUser, subscribeSession } from '../auth/session'
 
-type Page<T> = { items: T[]; total: number; limit: number; offset: number }
-type ApiProject = { id: string; name: string }
+/** Kept here for the screens that already import it from this file. */
+export { allPages }
 
-/** Every page of an offset-paginated list endpoint, in order. Bounded by the server's page cap. */
-export async function allPages<T>(path: string, limit: number): Promise<T[]> {
-  const items: T[] = []
-  for (;;) {
-    const joiner = path.includes('?') ? '&' : '?'
-    const page = await authedFetch<Page<T>>(`${path}${joiner}limit=${limit}&offset=${items.length}`)
-    items.push(...page.items)
-    if (page.items.length === 0 || items.length >= page.total) return items
-  }
-}
+type ApiProject = { id: string; name: string }
 
 let projectsOnTheirWay: Promise<unknown[]> | null = null
 /** The last answer, reused for a few seconds: the shell asks first, the page's code arrives after. */
@@ -34,7 +25,7 @@ export function listProjects<T extends ApiProject>(): Promise<T[]> {
     return Promise.resolve(lastAnswer.items as T[])
   }
   if (!projectsOnTheirWay) {
-    const request = allPages<T>('/projects', 100)
+    const request = allPages<T>('/projects', PAGE_SIZE)
     projectsOnTheirWay = request
     void request.then(
       (items) => {

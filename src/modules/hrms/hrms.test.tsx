@@ -11,7 +11,7 @@ vi.mock('qrcode', () => ({
   default: { toDataURL: vi.fn(() => Promise.resolve('data:image/png;base64,AAAA')) },
 }))
 
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 const ALL = ['hrms:view', 'hrms:manage', 'hrms:recruit', 'hrms:attendance', 'hrms:biometrics']
 const TODAY = todayIso()
 
@@ -97,7 +97,7 @@ const SITE = {
 const routes = (over: Routes = {}): Routes => ({
   [PROJECTS]: { body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 } },
   '/hrms/departments?include_inactive=false': { body: [DEPARTMENT] },
-  '/hrms/employees?limit=100&offset=0': { body: PICKER },
+  '/hrms/employees?limit=20&offset=0': { body: PICKER },
   '/hrms/linkable-users': { body: [{ id: 'u2', name: 'Meera', email: 'meera@acme.test' }] },
   '/hrms/work-sites': { body: [SITE] },
   ...over,
@@ -472,7 +472,7 @@ describe('HRMS shell', () => {
   it('opens Payroll & performance at its own address, with the bar in place', async () => {
     mockApi(
       routes({
-        '/hrms/performance/appraisals?limit=100': {
+        '/hrms/performance/appraisals?limit=20&offset=0': {
           body: { items: [], total: 0, limit: 100, offset: 0 },
         },
       }),
@@ -491,25 +491,33 @@ describe('HRMS shell', () => {
   it('opens each workforce ops area from the top bar', async () => {
     mockApi(
       routes({
-        '/hrms/leave/policies?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
-        '/hrms/leave/requests?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
-        '/hrms/shifts?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
-        '/hrms/rosters?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
-        '/hrms/timesheets?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
-        '/hrms/labour/contractors?limit=100': {
+        '/hrms/leave/policies?limit=20&offset=0': {
           body: { items: [], total: 0, limit: 100, offset: 0 },
         },
-        '/hrms/labour/deployments?limit=100': {
+        '/hrms/leave/requests?limit=20&offset=0': {
           body: { items: [], total: 0, limit: 100, offset: 0 },
         },
-        '/hrms/labour/muster-rolls?limit=100': {
+        '/hrms/shifts?limit=20&offset=0': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/hrms/rosters?limit=20&offset=0': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/hrms/timesheets?limit=20&offset=0': {
           body: { items: [], total: 0, limit: 100, offset: 0 },
         },
-        '/hrms/safety/permits?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
-        '/hrms/safety/toolbox-talks?limit=100': {
+        '/hrms/labour/contractors?limit=20&offset=0': {
           body: { items: [], total: 0, limit: 100, offset: 0 },
         },
-        '/hrms/safety/incidents?limit=100': {
+        '/hrms/labour/deployments?limit=20&offset=0': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
+        '/hrms/labour/muster-rolls?limit=20&offset=0': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
+        '/hrms/safety/permits?limit=20&offset=0': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
+        '/hrms/safety/toolbox-talks?limit=20&offset=0': {
+          body: { items: [], total: 0, limit: 100, offset: 0 },
+        },
+        '/hrms/safety/incidents?limit=20&offset=0': {
           body: { items: [], total: 0, limit: 100, offset: 0 },
         },
       }),
@@ -1269,7 +1277,7 @@ describe('HRMS recruitment', () => {
   const recruiting = (over: Routes = {}) =>
     routes({
       '/hrms/positions?status=open': { body: [POSITION] },
-      '/hrms/candidates?position_id=p1&limit=100': { body: CANDIDATES },
+      '/hrms/candidates?position_id=p1&limit=20&offset=0': { body: CANDIDATES },
       ...over,
     })
 
@@ -1310,7 +1318,7 @@ describe('HRMS recruitment', () => {
     mockApi(
       recruiting({
         '/hrms/positions?status=closed': { body: [closed] },
-        '/hrms/candidates?position_id=p9&limit=100': { body: { ...CANDIDATES, items: [] } },
+        '/hrms/candidates?position_id=p9&limit=20&offset=0': { body: { ...CANDIDATES, items: [] } },
       }),
     )
     renderAt('/hrms/recruitment')
@@ -1602,7 +1610,7 @@ describe('HRMS attendance', () => {
     }
     const { calls } = mockApi(
       attendance({
-        [`/hrms/attendance/records?from=${TODAY}&to=${TODAY}&employee_id=e1&limit=100`]: {
+        [`/hrms/attendance/records?from=${TODAY}&to=${TODAY}&employee_id=e1&limit=20&offset=0`]: {
           body: { items: [record], total: 1 },
         },
         '/hrms/attendance/records/r1': { body: { ...record, corrected: true } },

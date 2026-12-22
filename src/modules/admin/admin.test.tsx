@@ -145,7 +145,7 @@ function api(extra: Record<string, unknown> = {}) {
         : { body: ROLES },
     '/admin/roles/r-viewer': (init) =>
       method(init) === 'DELETE' ? { status: 204 } : { body: ROLES[1] },
-    '/admin/users?limit=100': { body: MEMBERS },
+    '/admin/users?limit=20&offset=0': { body: MEMBERS },
     '/admin/users/u2': { body: {} },
     '/admin/invitations': { status: 201, body: {} },
     '/admin/invitations/i1/resend': { body: {} },

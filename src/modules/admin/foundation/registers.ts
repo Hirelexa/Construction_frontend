@@ -25,6 +25,7 @@ export type FieldType =
   | 'member'
   | 'employee'
   | 'workflow'
+  | 'document'
 
 export type Field = {
   key: string
@@ -749,6 +750,10 @@ export const DESIGN_DELIVERABLES: Register = {
     { label: 'Consultant', text: (r) => orDash(str(r, 'consultant')) },
     { label: 'Target date', text: (r) => day(r, 'target_date') },
     { label: 'Issued', text: (r) => day(r, 'actual_date') },
+    {
+      label: 'Document',
+      text: (r) => (str(r, 'document_name') ? 'File' : str(r, 'document_url') ? 'Link' : '—'),
+    },
     statusColumn,
   ],
   fields: [
@@ -778,6 +783,8 @@ export const DESIGN_DELIVERABLES: Register = {
       max: 500,
       help: 'A link to the drawing or document, starting with https://',
     },
+    // The file itself is uploaded separately (it has no value in the form): see DocumentField.
+    { key: 'document_file', label: 'Or upload a file', type: 'document' },
     { key: 'freeze_baseline', label: 'Design freeze baseline', type: 'text', max: 40 },
     { key: 'status', label: 'Status', type: 'select', options: AREA_STATUS },
     { key: 'remarks', label: 'Remarks', type: 'textarea', max: 4000 },

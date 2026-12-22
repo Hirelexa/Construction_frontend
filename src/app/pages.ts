@@ -35,6 +35,12 @@ export const FinanceModule = page(() => import('@modules/crm/finance'), 'Finance
 export const InventoryModule = page(() => import('@modules/crm/inventory'), 'InventoryModule')
 export const MarketingPage = page(() => import('@modules/crm/marketing'), 'MarketingPage')
 export const ChannelDetailPage = page(() => import('@modules/crm/marketing'), 'ChannelDetailPage')
+export const ExecutivePage = page(() => import('@modules/crm/executive'), 'ExecutivePage')
+export const ActionCenterPage = page(() => import('@modules/crm/executive'), 'ActionCenterPage')
+export const MarketingProjectionsPage = page(
+  () => import('@modules/crm/marketing'),
+  'MarketingProjectionsPage',
+)
 export const OwnersModule = page(() => import('@modules/crm/owners'), 'OwnersModule')
 export const SalesModule = page(() => import('@modules/crm/sales'), 'SalesModule')
 export const SignInPage = page(() => import('@modules/auth/SignInPage'), 'default')
@@ -71,6 +77,9 @@ const ALL: readonly Page[] = [
   FinanceModule,
   InventoryModule,
   MarketingPage,
+  MarketingProjectionsPage,
+  ExecutivePage,
+  ActionCenterPage,
   ChannelDetailPage,
   OwnersModule,
   SalesModule,
@@ -106,6 +115,8 @@ const BY_SECTION: Record<string, Page> = {
   bookings: BookingsModule,
   campaign: CampaignModule,
   dashboard: DashboardPage,
+  executive: ExecutivePage,
+  'action-center': ActionCenterPage,
   finance: FinanceModule,
   inventory: InventoryModule,
   marketing: MarketingPage,
@@ -142,8 +153,10 @@ export function preloadPageFor(pathname: string): void {
   const target =
     section === 'marketing' && parts[1] === 'channels'
       ? ChannelDetailPage
-      : section === 'marketing' && parts[1] === 'partners'
-        ? PartnersModule
-        : BY_SECTION[section]
+      : section === 'marketing' && parts[1] === 'projections'
+        ? MarketingProjectionsPage
+        : section === 'marketing' && parts[1] === 'partners'
+          ? PartnersModule
+          : BY_SECTION[section]
   target?.preload().catch(() => undefined) // a failed preload is retried when the page renders
 }

@@ -58,7 +58,7 @@ const sent = (calls: Call[], suffix: string, method: string) =>
   calls.filter((c) => c.url.includes(suffix) && (c.init.method ?? 'GET') === method)
 
 const today = localDate()
-const MATRIX = '/hrms/workforce/clearances?only_warnings=false&limit=100'
+const MATRIX = '/hrms/workforce/clearances?only_warnings=false&limit=20&offset=0'
 
 const clearance = (overrides: Record<string, unknown> = {}) => ({
   worker_id: 'w1',
@@ -152,7 +152,7 @@ describe('Safety clearances, gate passes and zone checklists', () => {
     signInAs('Member', SITE_MANAGER)
     let saved = false
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       [MATRIX]: () => ({
         body: page([
           saved
@@ -204,7 +204,7 @@ describe('Safety clearances, gate passes and zone checklists', () => {
     let issued = false
     let revoked = false
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       [MATRIX]: () => ({
         body: page([
           issued
@@ -224,9 +224,10 @@ describe('Safety clearances, gate passes and zone checklists', () => {
         issued = true
         return { status: 201, body: gatePass() }
       },
-      '/hrms/workforce/gate-passes?worker_id=w1&project_id=p1&pass_status=active&limit=100': {
-        body: page([gatePass()]),
-      },
+      '/hrms/workforce/gate-passes?worker_id=w1&project_id=p1&pass_status=active&limit=20&offset=0':
+        {
+          body: page([gatePass()]),
+        },
       '/hrms/workforce/gate-passes/g1/revoke': () => {
         revoked = true
         return { body: gatePass({ status: 'revoked', revoke_reason: 'Left the site.' }) }
@@ -288,10 +289,12 @@ describe('Safety clearances, gate passes and zone checklists', () => {
   it('lists gate passes by status', async () => {
     signInAs('Member', SITE_MANAGER)
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       [MATRIX]: { body: page([clearance()]) },
-      '/hrms/workforce/gate-passes?pass_status=active&limit=100': { body: page([gatePass()]) },
-      '/hrms/workforce/gate-passes?pass_status=revoked&limit=100': { body: page([]) },
+      '/hrms/workforce/gate-passes?pass_status=active&limit=20&offset=0': {
+        body: page([gatePass()]),
+      },
+      '/hrms/workforce/gate-passes?pass_status=revoked&limit=20&offset=0': { body: page([]) },
     })
     renderAt('/hrms/site/clearance')
     fireEvent.click(await screen.findByRole('button', { name: 'Gate passes' }))
@@ -308,7 +311,7 @@ describe('Safety clearances, gate passes and zone checklists', () => {
   it('logs a zone checklist with an owner for each failure', async () => {
     signInAs('Member', SITE_MANAGER)
     const from = addDays(today, -30)
-    const listUrl = `/hrms/safety/checklists?date_from=${from}&date_to=${today}&limit=100`
+    const listUrl = `/hrms/safety/checklists?date_from=${from}&date_to=${today}&limit=20&offset=0`
     const saved = {
       id: 'k1',
       project_id: 'p1',
@@ -336,7 +339,7 @@ describe('Safety clearances, gate passes and zone checklists', () => {
     }
     let created = false
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       [listUrl]: () => ({ body: page(created ? [saved] : []) }),
       '/hrms/site/me/scope': { body: SCOPE },
       [`/hrms/site/attendance-options?project_id=p1&work_date=${today}`]: { body: OPTIONS },
@@ -408,14 +411,14 @@ describe('Safety clearances, gate passes and zone checklists', () => {
   it('shows the contractor which workers are cleared and their passes', async () => {
     signInAs('Member', CONTRACTOR)
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/contractor/clearances?limit=100': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/contractor/clearances?limit=20&offset=0': {
         body: page([
           clearance({ readiness: 'cleared', warnings: [] }),
           clearance({ worker_id: 'w2', worker_name: 'Mohan Lal', worker_code: 'W-000002' }),
         ]),
       },
-      '/hrms/contractor/gate-passes?limit=100': { body: page([gatePass()]) },
+      '/hrms/contractor/gate-passes?limit=20&offset=0': { body: page([gatePass()]) },
     })
     renderAt('/hrms/contractor/gate-passes')
 
@@ -432,7 +435,7 @@ describe('Safety clearances, gate passes and zone checklists', () => {
   it('tells the gate whether to let the worker in', async () => {
     signInAs('Member', SITE_MANAGER)
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/workforce/gate-passes/scan/token-abc': { body: gatePass() },
       '/hrms/workforce/gate-passes/scan/token-old': {
         body: gatePass({ status: 'revoked', revoke_reason: 'Left the site.' }),
@@ -461,7 +464,7 @@ describe('Safety clearances, gate passes and zone checklists', () => {
   it('leaves the gate check for HRMS when the page was opened in a new tab', async () => {
     signInAs('Member', SITE_MANAGER)
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/workforce/gate-passes/scan/token-abc': { body: gatePass() },
       '/hrms/site/me/scope': { body: SCOPE },
       [`/hrms/site/home/summary?work_date=${today}`]: {
@@ -490,9 +493,9 @@ describe('Safety clearances, gate passes and zone checklists', () => {
   it('keeps "N of M cleared" true when only the workers with warnings are listed', async () => {
     signInAs('Member', SITE_MANAGER)
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       [MATRIX]: { body: { ...page([clearance()]), deployed: 5, cleared: 4 } },
-      '/hrms/workforce/clearances?only_warnings=true&limit=100': {
+      '/hrms/workforce/clearances?only_warnings=true&limit=20&offset=0': {
         body: { ...page([clearance()]), deployed: 5, cleared: 4 },
       },
     })
@@ -508,7 +511,7 @@ describe('Safety clearances, gate passes and zone checklists', () => {
     signInAs('Member', SITE_MANAGER)
     const fit = clearance({ medical_fitness: 'fit', medical_valid_to: '2027-06-01' })
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       [MATRIX]: { body: page([fit]) },
       '/hrms/workforce/workers/w1/clearance': { body: fit },
     })
@@ -538,9 +541,11 @@ describe('Safety clearances, gate passes and zone checklists', () => {
       'hrms:clearance_manage',
     ])
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       [MATRIX]: { body: page([clearance({ readiness: 'cleared', warnings: [] })]) },
-      '/hrms/workforce/clearances?project_id=p1&only_warnings=false&limit=100': { body: page([]) },
+      '/hrms/workforce/clearances?project_id=p1&only_warnings=false&limit=20&offset=0': {
+        body: page([]),
+      },
     })
     render(
       <AppProviders>

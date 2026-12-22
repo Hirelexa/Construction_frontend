@@ -8,8 +8,8 @@ import { bodyOf, mockApi, type Call } from '../../../test/mockApi'
 import { describeConditions, labelChoices, matchingText } from './rules'
 
 const P = '/projects/pid'
-const PROJECTS = '/projects?limit=100&offset=0'
-const ALL = '?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
+const ALL = '?limit=20&offset=0'
 
 const segment = (over: Record<string, unknown> = {}) => ({
   id: 'g1',
@@ -67,7 +67,7 @@ const routes = (over: Routes = {}): Routes => ({
     body: { items: [campaign('c1', 'Diwali offer')], total: 1 },
   },
   '/lead-sources': { body: { items: [] } },
-  '/admin/users?limit=100': { body: { items: [] } },
+  '/admin/users?limit=20&offset=0': { body: { items: [] } },
   ...over,
 })
 

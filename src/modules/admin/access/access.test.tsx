@@ -86,11 +86,11 @@ const hits = (calls: Call[], verb: string, suffix: string) =>
 function api(extra: Record<string, unknown> = {}) {
   return mockApi({
     '/admin/roles': { body: ROLES },
-    '/admin/users?limit=100': { body: MEMBERS },
+    '/admin/users?limit=20&offset=0': { body: MEMBERS },
     '/admin/invitations': { status: 201, body: {} },
     '/admin/module-roles?module_id=crm': { body: CRM_ROLES },
     '/admin/module-roles?module_id=hrms': { body: HRMS_ROLES },
-    '/projects?limit=100&offset=0': { body: PROJECTS },
+    '/projects?limit=20&offset=0': { body: PROJECTS },
     '/admin/projects/p1/roles': { body: PROJECT_ROLES },
     '/admin/projects/p2/roles': { body: PROJECT_ROLES },
     ...extra,
@@ -187,7 +187,7 @@ describe('invitations to a module or a project', () => {
           { id: 'hr-contractor', name: 'Contractor', description: '', permissions: [] },
         ],
       },
-      '/hrms/labour/contractors?limit=100&status=active': {
+      '/hrms/labour/contractors?status=active&limit=20&offset=0': {
         body: {
           items: [
             { id: 'c1', name: 'Apex Labour' },
@@ -408,7 +408,6 @@ describe('module access', () => {
     ).toBe(true)
   })
 
-
   it('says the server cannot list members yet instead of failing quietly', async () => {
     api({
       [MODULE_MEMBERS]: {
@@ -516,7 +515,7 @@ describe('roles and pending invitations', () => {
 
   it('names what an invitation to one module or project is for', async () => {
     api({
-      '/admin/users?limit=100': {
+      '/admin/users?limit=20&offset=0': {
         body: {
           ...MEMBERS,
           items: [
@@ -555,7 +554,7 @@ describe('roles and pending invitations', () => {
 
   it('reads the target of an invitation when the server sends it', async () => {
     api({
-      '/admin/users?limit=100': {
+      '/admin/users?limit=20&offset=0': {
         body: {
           ...MEMBERS,
           items: [

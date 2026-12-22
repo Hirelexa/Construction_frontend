@@ -62,7 +62,7 @@ describe('HRMS operations UI', () => {
   it('shows active HRMS overview links for all six workforce ops modules', async () => {
     signIn()
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
     })
 
     renderHrms('/hrms/overview')
@@ -135,7 +135,7 @@ describe('HRMS operations UI', () => {
     ]
 
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/summary': {
         body: {
           contractors: 0,
@@ -146,7 +146,7 @@ describe('HRMS operations UI', () => {
           open_incidents: 1,
         },
       },
-      '/hrms/safety/permits?limit=100': () => ({
+      '/hrms/safety/permits?limit=20&offset=0': () => ({
         body: { items: permits, total: permits.length, limit: 100, offset: 0 },
       }),
       '/hrms/safety/permits/sp1': (init) => {
@@ -154,10 +154,10 @@ describe('HRMS operations UI', () => {
         permits = permits.map((p) => (p.id === 'sp1' ? { ...p, status: body.status } : p))
         return { body: permits[0] }
       },
-      '/hrms/safety/toolbox-talks?limit=100': {
+      '/hrms/safety/toolbox-talks?limit=20&offset=0': {
         body: { items: talks, total: talks.length, limit: 100, offset: 0 },
       },
-      '/hrms/safety/incidents?limit=100': () => ({
+      '/hrms/safety/incidents?limit=20&offset=0': () => ({
         body: { items: incidents, total: incidents.length, limit: 100, offset: 0 },
       }),
       '/hrms/safety/incidents/si1': (init) => {
@@ -201,11 +201,11 @@ describe('HRMS operations UI', () => {
       created_at: '2026-12-01T00:00:00Z',
     }
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/leave/policies?limit=100': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/leave/policies?limit=20&offset=0': {
         body: { items: [policy], total: 1, limit: 100, offset: 0 },
       },
-      '/hrms/leave/requests?limit=100': {
+      '/hrms/leave/requests?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
       '/hrms/leave/my-requests': {
@@ -277,11 +277,11 @@ describe('HRMS operations UI', () => {
       body: { items, total: items.length, limit: 20, offset: 0, counts: {} },
     })
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/leave/policies?limit=100': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/leave/policies?limit=20&offset=0': {
         body: { items: [policy], total: 1, limit: 100, offset: 0 },
       },
-      '/hrms/leave/requests?limit=100': {
+      '/hrms/leave/requests?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
       '/hrms/employees?status=active&limit=20&offset=0': page([
@@ -354,7 +354,7 @@ describe('HRMS operations UI', () => {
     ]
 
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/summary': {
         body: {
           contractors: 0,
@@ -399,7 +399,7 @@ describe('HRMS operations UI', () => {
           counts: {},
         },
       },
-      '/hrms/shifts?limit=100': {
+      '/hrms/shifts?limit=20&offset=0': {
         body: { items: shifts, total: shifts.length, limit: 100, offset: 0 },
       },
       '/hrms/workforce/ghost-signals': {
@@ -440,7 +440,7 @@ describe('HRMS operations UI', () => {
         const payload = JSON.parse(String(init.body)) as Record<string, unknown>
         return { body: { ...shifts[0], ...payload } }
       },
-      '/hrms/rosters?limit=100': () => ({
+      '/hrms/rosters?limit=20&offset=0': () => ({
         body: { items: rosters, total: rosters.length, limit: 100, offset: 0 },
       }),
       '/hrms/rosters': (init) => {
@@ -570,7 +570,7 @@ describe('HRMS operations UI', () => {
     ]
 
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/summary': {
         body: {
           contractors: 0,
@@ -586,17 +586,17 @@ describe('HRMS operations UI', () => {
           open_appraisals: 0,
         },
       },
-      '/hrms/leave/policies?limit=100': {
+      '/hrms/leave/policies?limit=20&offset=0': {
         body: { items: policies, total: 1, limit: 100, offset: 0 },
       },
-      '/hrms/leave/requests?limit=100': () => ({
+      '/hrms/leave/requests?limit=20&offset=0': () => ({
         body: { items: requests, total: 1, limit: 100, offset: 0 },
       }),
       '/hrms/leave/requests/lr1': () => {
         requests = [{ ...requests[0], status: 'approved', reviewed_at: '2026-12-03T10:00:00Z' }]
         return { body: requests[0] }
       },
-      '/hrms/timesheets?limit=100': {
+      '/hrms/timesheets?limit=20&offset=0': {
         body: { items: timesheets, total: 1, limit: 100, offset: 0 },
       },
       '/hrms/timesheets': (init) => ({
@@ -669,8 +669,8 @@ describe('HRMS operations UI', () => {
   it('displays payroll runs & payslips for Payroll role and hides pay tabs for Viewer', async () => {
     signIn(['hrms:view', 'hrms:payroll'])
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/employees?limit=100&offset=0': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/employees?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0, counts: {} },
       },
       '/hrms/summary': {
@@ -688,10 +688,10 @@ describe('HRMS operations UI', () => {
           open_appraisals: 1,
         },
       },
-      '/hrms/payroll/structures?limit=100': {
+      '/hrms/payroll/structures?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
-      '/hrms/payroll/runs?limit=100': {
+      '/hrms/payroll/runs?limit=20&offset=0': {
         body: {
           items: [
             {
@@ -713,7 +713,7 @@ describe('HRMS operations UI', () => {
         },
       },
       '/hrms/payroll/signatory': { body: null },
-      '/hrms/payroll/runs/pr1/payslips?limit=100': {
+      '/hrms/payroll/runs/pr1/payslips?limit=20&offset=0': {
         body: {
           items: [
             {
@@ -737,7 +737,7 @@ describe('HRMS operations UI', () => {
           offset: 0,
         },
       },
-      '/hrms/performance/appraisals?limit=100': {
+      '/hrms/performance/appraisals?limit=20&offset=0': {
         body: {
           items: [
             {
@@ -835,8 +835,8 @@ describe('HRMS operations UI', () => {
       counts: { active: 1, on_notice: 1, exited: 0 },
     }
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/employees?limit=100&offset=0': { body: employees },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/employees?limit=20&offset=0': { body: employees },
       '/hrms/summary': {
         body: {
           contractors: 0,
@@ -852,13 +852,13 @@ describe('HRMS operations UI', () => {
           open_appraisals: 0,
         },
       },
-      '/hrms/payroll/structures?limit=100': {
+      '/hrms/payroll/structures?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
-      '/hrms/payroll/runs?limit=100': {
+      '/hrms/payroll/runs?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
-      '/hrms/performance/appraisals?limit=100': {
+      '/hrms/performance/appraisals?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
       '/hrms/payroll/structures': {
@@ -920,8 +920,8 @@ describe('HRMS operations UI', () => {
   it('edits an existing salary structure from Pay runs & payslips Actions menu', async () => {
     signIn(['hrms:view', 'hrms:payroll'])
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/employees?limit=100&offset=0': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/employees?limit=20&offset=0': {
         body: {
           items: [
             {
@@ -941,7 +941,7 @@ describe('HRMS operations UI', () => {
           counts: {},
         },
       },
-      '/hrms/payroll/structures?limit=100': {
+      '/hrms/payroll/structures?limit=20&offset=0': {
         body: {
           items: [
             {
@@ -976,7 +976,7 @@ describe('HRMS operations UI', () => {
           created_at: '2026-11-01T00:00:00Z',
         },
       },
-      '/hrms/payroll/runs?limit=100': {
+      '/hrms/payroll/runs?limit=20&offset=0': {
         body: {
           items: [
             {
@@ -997,7 +997,7 @@ describe('HRMS operations UI', () => {
           offset: 0,
         },
       },
-      '/hrms/performance/appraisals?limit=100': {
+      '/hrms/performance/appraisals?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
     })
@@ -1039,7 +1039,7 @@ describe('HRMS operations UI', () => {
     ]
 
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/biometric/devices': {
         body: [
           {
@@ -1080,7 +1080,7 @@ describe('HRMS operations UI', () => {
   it('displays extended dashboard KPIs (On leave, Site workforce, Attendance exceptions, Project workforce)', async () => {
     signIn(['hrms:view'])
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/dashboard': {
         body: {
           as_of: '2026-12-03',
@@ -1127,14 +1127,14 @@ describe('HRMS operations UI', () => {
     URL.revokeObjectURL = vi.fn()
     signIn(['hrms:view', 'hrms:payroll'])
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/employees?limit=100&offset=0': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/employees?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0, counts: {} },
       },
-      '/hrms/payroll/structures?limit=100': {
+      '/hrms/payroll/structures?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
-      '/hrms/payroll/runs?limit=100': {
+      '/hrms/payroll/runs?limit=20&offset=0': {
         body: {
           items: [
             {
@@ -1155,7 +1155,7 @@ describe('HRMS operations UI', () => {
           offset: 0,
         },
       },
-      '/hrms/payroll/runs/pr1/payslips?limit=100': {
+      '/hrms/payroll/runs/pr1/payslips?limit=20&offset=0': {
         body: {
           items: [
             {
@@ -1199,7 +1199,7 @@ describe('HRMS operations UI', () => {
       '/hrms/payroll/runs/pr1/payslips/ps1/pdf?signed=false': { body: new Blob(['%PDF-1.5']) },
       '/hrms/payroll/runs/pr1/payslips/zip?signed=false': { body: new Blob(['PK']) },
       '/hrms/payroll/signatory': { body: { name: 'Ravi Kumar', title: 'Director' } },
-      '/hrms/performance/appraisals?limit=100': {
+      '/hrms/performance/appraisals?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
     })
@@ -1264,17 +1264,17 @@ describe('HRMS operations UI', () => {
   it('recalculates and deletes draft pay runs from payroll and payslips views', async () => {
     signIn(['hrms:view', 'hrms:payroll'])
     const handlers = {
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/employees?limit=100&offset=0': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/employees?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0, counts: {} },
       },
       '/hrms/departments?limit=100': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
-      '/hrms/payroll/structures?limit=100': {
+      '/hrms/payroll/structures?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
-      '/hrms/payroll/runs?limit=100': {
+      '/hrms/payroll/runs?limit=20&offset=0': {
         body: {
           items: [
             {
@@ -1311,10 +1311,10 @@ describe('HRMS operations UI', () => {
       },
       '/hrms/payroll/runs/pr-draft': { status: 204, body: undefined },
       '/hrms/payroll/signatory': { body: { name: 'Ravi Kumar', title: 'Director' } },
-      '/hrms/payroll/runs/pr-draft/payslips?limit=100': {
+      '/hrms/payroll/runs/pr-draft/payslips?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
-      '/hrms/performance/appraisals?limit=100': {
+      '/hrms/performance/appraisals?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
     }
@@ -1372,7 +1372,7 @@ describe('HRMS operations UI', () => {
       net_pay: '34000.00',
     }
     const handlers = {
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/me/payslips': { body: { items: [slip], total: 1, limit: 100, offset: 0 } },
       '/hrms/me/payslips/ps1': { body: slip },
       '/hrms/me/payslips/ps1/pdf': { body: new Blob(['%PDF-1.5']) },

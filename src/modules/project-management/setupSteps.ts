@@ -75,7 +75,6 @@ function teamDetail(t: FoundationSummary['team']): string {
  */
 export function setupSteps(
   summary: FoundationSummary,
-  projectId: string,
   workflow?: WorkflowSummary,
   readiness?: ReadinessSummary,
   planning?: PlanningSummary,
@@ -84,7 +83,7 @@ export function setupSteps(
   readinessFailed = false,
 ): SetupStep[] {
   const { general, land, legal, approvals, area, team, design, specifications, schedules } = summary
-  const foundation = `/admin/projects/${projectId}`
+  const foundation = '/project-management'
   return [
     {
       id: 'general',

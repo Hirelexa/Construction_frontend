@@ -21,6 +21,8 @@ type ProjectImageProps = {
   /** The saved version, or null when the project has none. */
   version: number | null
   onChanged: (info: GeneralInfo) => void
+  /** Show the image only: it cannot be replaced or removed from here. */
+  readOnly?: boolean
 }
 
 /** The logo or the cover image: shows it, replaces it, removes it. The server checks the file. */
@@ -30,6 +32,7 @@ export default function ProjectImage({
   label,
   version,
   onChanged,
+  readOnly = false,
 }: ProjectImageProps) {
   const input = useRef<HTMLInputElement>(null)
   const [url, setUrl] = useState<string | null>(null)
@@ -112,23 +115,26 @@ export default function ProjectImage({
       </div>
       <input
         ref={input}
+        disabled={readOnly}
         type="file"
         accept="image/png,image/jpeg"
         aria-label={`Choose ${label.toLowerCase()}`}
         className="sr-only"
         onChange={(e) => void choose(e.target.files?.[0])}
       />
-      <div className="flex gap-2">
-        <Button size="sm" disabled={busy} onClick={() => input.current?.click()}>
-          <ImagePlus size={14} className="mr-1" />
-          {version === null ? 'Choose file' : 'Replace'}
-        </Button>
-        {version !== null && (
-          <Button size="sm" disabled={busy} onClick={() => void remove()}>
-            <Trash2 size={14} className="mr-1" /> Remove
+      {!readOnly && (
+        <div className="flex gap-2">
+          <Button size="sm" disabled={busy} onClick={() => input.current?.click()}>
+            <ImagePlus size={14} className="mr-1" />
+            {version === null ? 'Choose file' : 'Replace'}
           </Button>
-        )}
-      </div>
+          {version !== null && (
+            <Button size="sm" disabled={busy} onClick={() => void remove()}>
+              <Trash2 size={14} className="mr-1" /> Remove
+            </Button>
+          )}
+        </div>
+      )}
       {error && (
         <p role="alert" className="text-caption text-danger">
           {error}

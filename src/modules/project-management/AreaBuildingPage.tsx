@@ -84,7 +84,7 @@ export default function AreaBuildingPage({ projectId, summary, onChanged }: Area
           assessment under Design &amp; Product Planning.
         </p>
       )}
-      {summary && <LinkedFacts projectId={projectId} summary={summary} />}
+      {summary && <LinkedFacts summary={summary} />}
       <Tabs
         variant="line"
         label="Area & Building sections"

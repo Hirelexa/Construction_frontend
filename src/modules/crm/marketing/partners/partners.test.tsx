@@ -140,8 +140,8 @@ const routes = (over: Routes = {}): Routes => ({
   '/partners?page=1&rows=20': { body: PAGE },
   '/partners/facets': { body: FACETS },
   '/partners/p1': { body: detail() },
-  '/projects?limit=100&offset=0': { body: PROJECTS },
-  '/projects/pid/commission-rules?limit=100&offset=0': rulesPage([RULE]),
+  '/projects?limit=20&offset=0': { body: PROJECTS },
+  '/projects/pid/commission-rules?limit=20&offset=0': rulesPage([RULE]),
   ...over,
 })
 
@@ -576,7 +576,7 @@ describe('adding a lead from a partner’s page', () => {
   })
 
   it('says so when the project cannot be loaded, and opens no form', async () => {
-    mockApi(live({ '/projects?limit=100&offset=0': { status: 500, body: apiError('x', 'No.') } }))
+    mockApi(live({ '/projects?limit=20&offset=0': { status: 500, body: apiError('x', 'No.') } }))
     renderAt('/partners/p1')
     fireEvent.click(await screen.findByRole('button', { name: 'Add lead' }))
     expect(await screen.findByText(/so a lead cannot be added now/)).toBeInTheDocument()

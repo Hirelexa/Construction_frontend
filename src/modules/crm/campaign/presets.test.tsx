@@ -30,9 +30,9 @@ describe('CampaignFormDrawer 7-step wizard & 10 presets', () => {
   it('exposes 10 presets that populate fields and 7-step navigation', async () => {
     expect(CAMPAIGN_PRESETS).toHaveLength(10)
     mockApi({
-      [`${P}/lead-lists?limit=100&offset=0`]: { body: { items: [], total: 0 } },
-      [`${P}/lead-segments?limit=100&offset=0`]: { body: { items: [], total: 0 } },
-      '/admin/users?limit=100': { body: { items: [] } },
+      [`${P}/lead-lists?limit=20&offset=0`]: { body: { items: [], total: 0 } },
+      [`${P}/lead-segments?limit=20&offset=0`]: { body: { items: [], total: 0 } },
+      '/admin/users?limit=20&offset=0': { body: { items: [] } },
     })
 
     render(

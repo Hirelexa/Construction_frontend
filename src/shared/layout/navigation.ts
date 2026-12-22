@@ -1,17 +1,21 @@
 import {
   BarChart3,
+  Bell,
   Building2,
   CalendarDays,
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  FileCheck2,
   Fingerprint,
   Flag,
   Handshake,
   HardHat,
+  Home,
   Layers,
   LayoutGrid,
   ListChecks,
+  Map as MapIcon,
   Megaphone,
   MessageSquare,
   PhoneCall,
@@ -130,6 +134,74 @@ export const railItems: readonly RailItem[] = [
     icon: Wallet,
     permission: 'finance:view',
   },
+  // Sales Planning & Projections: one section linking to the canonical pages in their own modules.
+  {
+    id: 'executive',
+    label: 'Management Overview',
+    to: '/crm/executive',
+    match: '/crm/executive',
+    group: 'Sales Planning & Projections',
+    icon: LayoutGrid,
+    anyPermission: [
+      'sales_planning:view',
+      'forecast:view',
+      'collections:view',
+      'payment_evidence:view',
+      'marketing_planning:view',
+    ],
+  },
+  {
+    id: 'action-center',
+    label: 'Action Center',
+    to: '/crm/action-center',
+    match: '/crm/action-center',
+    group: 'Sales Planning & Projections',
+    icon: Bell,
+    anyPermission: [
+      'sales_planning:view',
+      'marketing_planning:view',
+      'payment_evidence:view',
+      'collections:view',
+      'refunds:view',
+      'planning:view',
+    ],
+  },
+  {
+    id: 'sales-planning',
+    label: 'Sales Plans',
+    to: '/crm/sales/planning',
+    match: '/crm/sales/planning',
+    group: 'Sales Planning & Projections',
+    icon: CalendarDays,
+    permission: 'sales_planning:view',
+  },
+  {
+    id: 'marketing-projections',
+    label: 'Marketing Projections',
+    to: '/crm/marketing/projections',
+    match: '/crm/marketing/projections',
+    group: 'Sales Planning & Projections',
+    icon: Megaphone,
+    permission: 'marketing_planning:view',
+  },
+  {
+    id: 'customer-payments',
+    label: 'Customer Payments',
+    to: '/crm/finance/payments',
+    match: '/crm/finance/payments',
+    group: 'Sales Planning & Projections',
+    icon: Receipt,
+    anyPermission: ['payment_evidence:view', 'collections:view', 'loans:view', 'refunds:view'],
+  },
+  {
+    id: 'rolling-forecast',
+    label: 'Rolling Cash Forecast',
+    to: '/crm/finance/forecast',
+    match: '/crm/finance/forecast',
+    group: 'Sales Planning & Projections',
+    icon: BarChart3,
+    permission: 'forecast:view',
+  },
   {
     id: 'commhub',
     label: 'Communication Hub',
@@ -154,8 +226,8 @@ export const railItems: readonly RailItem[] = [
  * switcher there. Attendance has no permission: anyone linked to an employee can see their own.
  */
 /**
- * Project management's sidebar: the project's set-up overview, then the prototype's Design &
- * Engineering, Planning & Commercial and Governance & Activation groups, each a section that opens
+ * Project management's sidebar: the project's set-up overview, then Foundation, then the prototype's
+ * Design & Engineering, Planning & Commercial and Governance & Activation groups, each a section that opens
  * and closes. Each id is also the page's address segment.
  */
 export const projectManagementItems: readonly RailItem[] = [
@@ -165,6 +237,43 @@ export const projectManagementItems: readonly RailItem[] = [
     to: '/project-management/setup',
     match: '/project-management/setup',
     icon: ListChecks,
+    permission: 'roles:manage',
+  },
+  // Foundation: the project's own details, entered here and shown (read only) in Settings.
+  {
+    id: 'general',
+    label: 'General Information',
+    to: '/project-management/general',
+    match: '/project-management/general',
+    group: 'Foundation',
+    icon: Home,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'land',
+    label: 'Land & Ownership',
+    to: '/project-management/land',
+    match: '/project-management/land',
+    group: 'Foundation',
+    icon: MapIcon,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'legal',
+    label: 'Legal Documentation',
+    to: '/project-management/legal',
+    match: '/project-management/legal',
+    group: 'Foundation',
+    icon: ShieldCheck,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'approvals',
+    label: 'Liaisoning & Approvals',
+    to: '/project-management/approvals',
+    match: '/project-management/approvals',
+    group: 'Foundation',
+    icon: FileCheck2,
     permission: 'roles:manage',
   },
   {
@@ -248,6 +357,15 @@ export const projectManagementItems: readonly RailItem[] = [
     group: 'Planning & Commercial',
     icon: Handshake,
     permission: 'roles:manage',
+  },
+  {
+    id: 'payment-rules',
+    label: 'Billing & Payment Rules',
+    to: '/project-management/payment-rules',
+    match: '/project-management/payment-rules',
+    group: 'Planning & Commercial',
+    icon: Wallet,
+    anyPermission: ['billing_rules:view', 'roles:manage'],
   },
   // Governance & Activation, one section in the sidebar.
   {

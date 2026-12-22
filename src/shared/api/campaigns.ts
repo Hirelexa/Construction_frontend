@@ -8,6 +8,7 @@
  * campaign come from the leads endpoint (`loadMembers` with `campaignId`).
  */
 import { authedFetch } from '../auth/authedFetch'
+import { PAGE_SIZE } from './pagination'
 
 // --- server values ------------------------------------------------------------------------------
 
@@ -371,8 +372,8 @@ const SERIES_SCAN = 500
 /** Every campaign of the series `seriesId` (the first one included), earliest start first. */
 export async function listSeries(projectId: string, seriesId: string): Promise<Campaign[]> {
   const found: Campaign[] = []
-  for (let offset = 0; offset < SERIES_SCAN; offset += 100) {
-    const page = await listCampaigns(projectId, { limit: 100, offset })
+  for (let offset = 0; offset < SERIES_SCAN; offset += PAGE_SIZE) {
+    const page = await listCampaigns(projectId, { limit: PAGE_SIZE, offset })
     found.push(...page.items.filter((c) => seriesOf(c) === seriesId))
     if (offset + page.items.length >= page.total || page.items.length === 0) break
   }
@@ -464,7 +465,12 @@ export async function previewAudience(
     duplicates_removed: number
     excluded: number
     sources: AudiencePreview['sources']
-  }>(`${campaigns(projectId)}/audience-preview`, { method: 'POST', body: audience, signal })
+  }>(`${campaigns(projectId)}/audience-preview`, {
+    method: 'POST',
+    body: audience,
+    signal,
+    quiet: true,
+  })
   return {
     total: r.total,
     picked: r.picked,

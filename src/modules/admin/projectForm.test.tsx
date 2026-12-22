@@ -35,10 +35,10 @@ describe('projectsApi', () => {
     const many = (from: number, n: number) =>
       Array.from({ length: n }, (_, i) => ({ ...PROJECT, id: `p${from + i}` }))
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': {
+      '/projects?limit=20&offset=0': {
         body: { items: many(0, 100), total: 101, limit: 100, offset: 0 },
       },
-      '/projects?limit=100&offset=100': {
+      '/projects?limit=20&offset=20': {
         body: { items: many(100, 1), total: 101, limit: 100, offset: 100 },
       },
     })

@@ -96,7 +96,7 @@ const lists = (projectId: string) => `/projects/${projectId}/lead-lists`
 
 /** Every list of the project, sorted by name (all pages). */
 export async function listLists(projectId: string): Promise<LeadList[]> {
-  return (await allPages<ApiList>(lists(projectId), 100)).map(mapList)
+  return (await allPages<ApiList>(lists(projectId))).map(mapList)
 }
 
 export async function getList(projectId: string, listId: string): Promise<LeadList> {
@@ -450,7 +450,7 @@ export type SegmentInput = { name: string; description: string; rules: SegmentRu
 const segments = (projectId: string) => `/projects/${projectId}/lead-segments`
 
 export async function listSegments(projectId: string): Promise<Segment[]> {
-  return (await allPages<ApiSegment>(segments(projectId), 100)).map(mapSegment)
+  return (await allPages<ApiSegment>(segments(projectId))).map(mapSegment)
 }
 
 export async function getSegment(projectId: string, segmentId: string): Promise<Segment> {
@@ -624,8 +624,8 @@ export async function loadSources(): Promise<Named[]> {
 /** The organization's people, when the caller may list them; otherwise none. */
 export async function loadOwners(): Promise<Named[]> {
   try {
-    const r = await authedFetch<{ items: { id: string; name: string }[] }>('/admin/users?limit=100')
-    return r.items.map((u) => ({ id: u.id, name: u.name }))
+    const users = await allPages<{ id: string; name: string }>('/admin/users')
+    return users.map((u) => ({ id: u.id, name: u.name }))
   } catch {
     return []
   }

@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { UserPlus } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { Button, PageHeader, Tabs, useToast } from '@shared/components'
+import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import type { ModuleId } from '@shared/auth/session'
 import { inviteUser } from '../users'
 import AccessMembers from './AccessMembers'
-import { loadAccessRoles, type AccessRole } from './accessApi'
+import { loadAccessRoles } from './accessApi'
 import ModuleRolesPanel from './ModuleRolesPanel'
 import InviteModal from './InviteModal'
 
@@ -27,19 +28,18 @@ export default function ModuleAccessPage() {
     MODULES.find((m) => m.id === searchParams.get('module'))?.id ?? 'crm',
   )
   const [inviting, setInviting] = useState(false)
-  const [roles, setRoles] = useState<AccessRole[]>([])
   const [revision, setRevision] = useState(0)
   // Custom roles can be made for HRMS only for now; CRM keeps its read-only list.
   const hasRoleEditor = module === 'hrms'
+  // A change to the roles (saved through `ModuleRolesPanel`) bumps `revision`, which asks again.
+  const { data: roles = [] } = useAsync(
+    `admin:module-roles:${module}:${revision}`,
+    () => loadAccessRoles({ kind: 'module', module }),
+    { enabled: hasRoleEditor },
+  )
   const reloadRoles = useCallback(async () => {
-    if (!hasRoleEditor) return
-    setRoles(await loadAccessRoles({ kind: 'module', module }))
-    setRevision((n) => n + 1)
-  }, [hasRoleEditor, module])
-  useEffect(() => {
-    if (!hasRoleEditor) return
-    loadAccessRoles({ kind: 'module', module }).then(setRoles, () => setRoles([]))
-  }, [hasRoleEditor, module])
+    if (hasRoleEditor) setRevision((n) => n + 1)
+  }, [hasRoleEditor])
   const label = MODULES.find((m) => m.id === module)?.label ?? module
 
   return (

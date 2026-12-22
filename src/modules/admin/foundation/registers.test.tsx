@@ -334,16 +334,36 @@ describe('Project foundation: Land & Ownership', () => {
     ).toBe(true)
   })
 
+  it('shows the land in Settings without a way to add, change or remove it', async () => {
+    const calls = server({ 'land-parcels': twelveParcels() })
+    renderAt('/admin/projects/p1/land')
+    const table = await screen.findByRole('table', { name: 'Land parcels' })
+    expect(screen.queryByRole('button', { name: /Add parcel/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save share' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Landowner share (%)')).toBeDisabled()
+    expect(screen.getByRole('link', { name: 'Edit in Project setup' })).toHaveAttribute(
+      'href',
+      '/project-management/land',
+    )
+
+    fireEvent.click(within(table).getByRole('button', { name: 'View parcel LP-001' }))
+    expect(await screen.findByLabelText(/Survey number/)).toBeDisabled()
+    expect(screen.getByText('Close', { selector: 'button' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(0)
+  })
+
   it('tells the person when a register is empty', async () => {
     server({ 'land-parcels': [] })
-    renderAt('/admin/projects/p1/land')
+    renderAt('/project-management/land')
     expect(await screen.findByText('No land parcels yet')).toBeInTheDocument()
     expect(screen.getByText(/Use “Add parcel” to add the first one/)).toBeInTheDocument()
   })
 
   it('checks a new parcel before asking the server, then adds it with the usual defaults', async () => {
     const calls = server({ 'land-parcels': [] })
-    renderAt('/admin/projects/p1/land')
+    renderAt('/project-management/land')
     await screen.findByText('No land parcels yet')
     fireEvent.click(screen.getByRole('button', { name: /Add parcel/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Save parcel' }))
@@ -374,7 +394,7 @@ describe('Project foundation: Land & Ownership', () => {
 
   it('changes a parcel, sending an emptied box as null', async () => {
     const calls = server({ 'land-parcels': [parcel(1, { village: 'Gachibowli' })] })
-    renderAt('/admin/projects/p1/land')
+    renderAt('/project-management/land')
     fireEvent.click(await screen.findByRole('button', { name: 'View or edit parcel LP-001' }))
     expect(await screen.findByLabelText(/Village/)).toHaveValue('Gachibowli')
     fireEvent.change(screen.getByLabelText(/Village/), { target: { value: '' } })
@@ -387,7 +407,7 @@ describe('Project foundation: Land & Ownership', () => {
 
   it('removes a parcel only after a second confirmation', async () => {
     const calls = server({ 'land-parcels': [parcel(1)] })
-    renderAt('/admin/projects/p1/land')
+    renderAt('/project-management/land')
     fireEvent.click(await screen.findByRole('button', { name: 'View or edit parcel LP-001' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
     expect(where(calls, 'DELETE', '/projects/p1/land-parcels/lp1')).toHaveLength(0)
@@ -408,7 +428,7 @@ describe('Project foundation: Land & Ownership', () => {
         },
       },
     )
-    renderAt('/admin/projects/p1/land')
+    renderAt('/project-management/land')
     fireEvent.click(await screen.findByRole('button', { name: 'View or edit parcel LP-001' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }))
@@ -418,7 +438,7 @@ describe('Project foundation: Land & Ownership', () => {
 
   it('adds an owner against one of the project parcels', async () => {
     const calls = server({ 'land-parcels': [parcel(1)], 'land-owners': [] })
-    renderAt('/admin/projects/p1/land')
+    renderAt('/project-management/land')
     await screen.findByRole('table', { name: 'Land parcels' })
     fireEvent.click(screen.getByRole('tab', { name: 'Ownership' }))
     fireEvent.click(await screen.findByRole('button', { name: /Add owner/ }))
@@ -461,10 +481,12 @@ describe('Project foundation: Land & Ownership', () => {
 
   it('saves the landowner share and refuses a share above 100', async () => {
     const calls = server({ 'land-parcels': [] })
-    renderAt('/admin/projects/p1/land')
+    renderAt('/project-management/land')
     const share = await screen.findByLabelText('Landowner share (%)')
-    expect(share).toHaveValue('35')
-    expect(screen.getByText(/70 landowner flats · 130 developer flats of 200/)).toBeInTheDocument()
+    await waitFor(() => expect(share).toHaveValue('35'))
+    expect(
+      await screen.findByText(/70 landowner flats · 130 developer flats of 200/),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save share' })).toBeDisabled()
 
     fireEvent.change(share, { target: { value: '120' } })
@@ -521,7 +543,7 @@ describe('Project foundation: Legal Documentation and Approvals', () => {
       ],
       'approval-follow-ups': [],
     })
-    renderAt('/admin/projects/p1/approvals')
+    renderAt('/project-management/approvals')
     expect(await screen.findByText('1 of 4 required approvals complete')).toBeInTheDocument()
     expect(await screen.findByText('RERA registration')).toBeInTheDocument()
     expect(screen.getByText('1 Mar 2027')).toBeInTheDocument()

@@ -7,7 +7,7 @@ import { resetProject } from '../../../shared/project/project'
 import { apiError, bodyOf, headerOf, mockApi, type Call } from '../../../test/mockApi'
 
 const P = '/projects/pid'
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 const BOOKINGS = `${P}/owner-bookings?limit=20`
 const BOOKING_STATS = `${P}/owner-bookings/stats`
 const CUSTOMERS = '/customers?project_id=pid&limit=20'
@@ -551,7 +551,7 @@ describe('New booking', () => {
   const bookingRoutes = (post: Routes[string], store: Store = { draft: null }): Routes =>
     routes(false, {
       [`${P}/leads?limit=50`]: { body: { items: [lead], next_cursor: null } },
-      [`${P}/units?status=open&limit=100`]: {
+      [`${P}/units?status=open&limit=20&offset=0`]: {
         body: { items: [unit], total: 1, limit: 200, offset: 0 },
       },
       [`${P}/bookings`]: post,

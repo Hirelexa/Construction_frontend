@@ -196,7 +196,11 @@ export default function WorkforcePage({ projects }: { projects: readonly Project
   )
   const orders = useAsync(`hrms:wf:orders:${rev}`, () => listWorkOrders())
   const allocations = useAsync(`hrms:wf:alloc:${rev}`, () => listAllocations())
-  const inbox = useAsync(`hrms:wf:inbox:${rev}`, () => getInboxCounts(), { enabled: canVerify })
+  // What is waiting for verification is sent in by others: always ask again.
+  const inbox = useAsync(`hrms:wf:inbox:${rev}`, () => getInboxCounts(), {
+    enabled: canVerify,
+    freshFor: 0,
+  })
   const trades = useAsync(`hrms:wf:trades:${rev}`, () => listTrades())
   const contractors = useAsync('hrms:wf:contractors', () => listContractorOptions())
   const sites = useAsync('hrms:wf:sites', () => loadWorkSites())

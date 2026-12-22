@@ -8,10 +8,12 @@ import { cn } from '@shared/utils/cn'
  * only, so no tabs are shown.
  */
 export default function MarketingTabs() {
-  if (!useCan('partners:view')) return null
+  const partners = useCan('partners:view')
+  const projections = useCan('marketing_planning:view')
   const tabs = [
     ['Physical & digital marketing', '/crm/marketing', true],
-    ['Channel partners', '/crm/marketing/partners', false],
+    ...(projections ? ([['Projections', '/crm/marketing/projections', false]] as const) : []),
+    ...(partners ? ([['Channel partners', '/crm/marketing/partners', false]] as const) : []),
   ] as const
   return (
     <nav

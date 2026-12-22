@@ -1,10 +1,14 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
 import { findProjectId } from '@shared/api/projects'
 import { useAsync } from '@shared/api/useAsync'
 import { Card, EmptyState, PageHeader, Tabs, type HeaderKpi } from '@shared/components'
+import { useCan } from '@shared/auth/useCan'
 import { useProject } from '@shared/project/project'
 import ApprovalsQueueTab from './ApprovalsQueueTab'
+import BillingTab from './BillingTab'
+import CertificatesTab from './CertificatesTab'
 import {
   listApprovalsQueue,
   listTemplates,
@@ -21,7 +25,7 @@ type Props = {
   projectName?: string
 }
 
-type TabId = 'templates' | 'tower' | 'unit' | 'approvals'
+type TabId = 'templates' | 'tower' | 'unit' | 'approvals' | 'billing' | 'certificates'
 
 /**
  * Milestones Workspace (S19, S20):
@@ -67,7 +71,16 @@ function MilestonesWorkspace({
   projectId: string
   projectName: string
 }) {
-  const [tab, setTab] = useState<TabId>('templates')
+  const canBill = useCan('finance:invoice')
+  const canCerts = useCan('certification:view')
+  const [search] = useSearchParams()
+  const [tab, setTab] = useState<TabId>(() =>
+    search.get('tab') === 'billing' && canBill
+      ? 'billing'
+      : search.get('tab') === 'certificates' && canCerts
+        ? 'certificates'
+        : 'templates',
+  )
   const [selectedTowerId, setSelectedTowerId] = useState('')
   const [approvalFilter, setApprovalFilter] = useState('submitted')
   const [tick, setTick] = useState(0)
@@ -85,8 +98,11 @@ function MilestonesWorkspace({
   const unitRows = useAsync(`ms-units:${projectId}:${selectedTowerId}:${tick}`, () =>
     listUnitMilestones(projectId, selectedTowerId || undefined),
   )
-  const queueRows = useAsync(`ms-approvals:${projectId}:${approvalFilter}:${tick}`, () =>
-    listApprovalsQueue(projectId, approvalFilter || undefined),
+  // The approvals queue is filled by other people: always ask again.
+  const queueRows = useAsync(
+    `ms-approvals:${projectId}:${approvalFilter}:${tick}`,
+    () => listApprovalsQueue(projectId, approvalFilter || undefined),
+    { freshFor: 0 },
   )
 
   const submittedCount = approvalFilter === 'submitted' ? (queueRows.data?.length ?? 0) : undefined
@@ -131,6 +147,8 @@ function MilestonesWorkspace({
           { id: 'tower', label: 'Tower schedule' },
           { id: 'unit', label: 'Unit milestones', count: unitRows.data?.length },
           { id: 'approvals', label: 'Approvals queue', count: submittedCount },
+          ...(canBill ? [{ id: 'billing', label: 'Billing' }] : []),
+          ...(canCerts ? [{ id: 'certificates', label: 'Certificates' }] : []),
         ]}
       />
 
@@ -168,6 +186,9 @@ function MilestonesWorkspace({
           onRefresh={refresh}
         />
       )}
+
+      {tab === 'billing' && canBill && <BillingTab projectId={projectId} />}
+      {tab === 'certificates' && canCerts && <CertificatesTab projectId={projectId} />}
 
       {tab === 'approvals' && (
         <ApprovalsQueueTab

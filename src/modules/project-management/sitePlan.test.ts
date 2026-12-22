@@ -13,6 +13,16 @@ import {
   turned,
   type Placement,
   type RoadPlace,
+  cornerAdded,
+  cornerRemoved,
+  insideShape,
+  isRectangle,
+  rectangle,
+  shapeArea,
+  shapePerimeter,
+  standardSizeFor,
+  validShape,
+  type ShapePlace,
 } from './sitePlan'
 
 const at = (id: string, x: number, y: number, over: Partial<Placement> = {}): Placement => ({
@@ -123,5 +133,75 @@ describe('the site plan', () => {
     ])
     expect(layoutBody([at('a', 0, 0)], []).roads).toEqual([])
     expect(resetBody([at('a', 0, 0)])).not.toHaveProperty('roads')
+  })
+})
+
+describe('shapes on the site plan', () => {
+  const court: ShapePlace = {
+    id: 's',
+    kind: 'amenity',
+    category: 'court',
+    name: 'Court',
+    points: rectangle(0, 0, 28, 15),
+  }
+
+  it('works out the real size of a shape from its corners', () => {
+    expect(shapeArea(court.points)).toBe(420)
+    expect(shapePerimeter(court.points)).toBe(86)
+    expect(
+      shapeArea([
+        [0, 0],
+        [10, 0],
+        [0, 10],
+      ]),
+    ).toBe(50)
+    expect(isRectangle(court.points)).toBe(true)
+    expect(isRectangle(cornerAdded(court, 0).points)).toBe(false)
+  })
+
+  it('knows the official size of a court', () => {
+    expect(standardSizeFor('Basketball court')).toMatchObject({ w: 28, d: 15 })
+    expect(standardSizeFor('tennis court')).toMatchObject({ w: 23.77, d: 10.97 })
+    expect(standardSizeFor('Park')).toBeUndefined()
+  })
+
+  it('refuses a shape with crossing sides, a repeated corner or no area', () => {
+    expect(validShape(court.points)).toBe(true)
+    const bowTie: [number, number][] = [
+      [0, 0],
+      [10, 10],
+      [10, 0],
+      [0, 10],
+    ]
+    expect(validShape(bowTie)).toBe(false)
+    expect(
+      validShape([
+        [0, 0],
+        [5, 0],
+        [10, 0],
+      ]),
+    ).toBe(false)
+    expect(
+      validShape([
+        [0, 0],
+        [0, 0],
+        [10, 5],
+        [0, 9],
+      ]),
+    ).toBe(false)
+  })
+
+  it('adds a corner in the middle of a side, and never goes under three corners', () => {
+    const more = cornerAdded(court, 0)
+    expect(more.points[1]).toEqual([14, 0])
+    expect(more.points).toHaveLength(5)
+    const triangle = { ...court, points: court.points.slice(0, 3) }
+    expect(cornerRemoved(triangle, 0).points).toHaveLength(3)
+    expect(cornerRemoved(court, 0).points).toHaveLength(3)
+  })
+
+  it('tells whether a point is inside', () => {
+    expect(insideShape(court.points, 10, 5)).toBe(true)
+    expect(insideShape(court.points, 40, 5)).toBe(false)
   })
 })

@@ -84,6 +84,7 @@ export default function PriceConfigurationPage({ projectId }: { projectId: strin
     try {
       const res = await authedFetch<CalcResult>(`/projects/${projectId}/cost-sheets/calculate`, {
         method: 'POST',
+        quiet: true,
         body: {
           area_sqft: Number(areaSqft || 1200),
           floor_number: Number(floorNo || 1),

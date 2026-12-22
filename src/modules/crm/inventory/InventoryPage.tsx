@@ -61,11 +61,11 @@ function Loader({ name }: { name: string }) {
           <Header project={name} />
           <EmptyState
             title={`No flats in ${name} yet`}
-            description="The towers and flats are set up in Project management, under Area & Building Configuration."
+            description="The towers and flats are set up in Project setup, under Area & Building Configuration."
             action={
               canManage ? (
                 <Link to="/project-management/area" className="font-semibold text-brand">
-                  Open Project management
+                  Open Project setup
                 </Link>
               ) : undefined
             }

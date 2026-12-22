@@ -1,4 +1,5 @@
 import { authedFetch } from '@shared/auth/authedFetch'
+import { fetchEveryPage } from '@shared/api/pagination'
 import type { PageResponse } from './hrmsApi'
 
 /** The expanded contractor master. PAN and the bank account number are never returned: the list
@@ -49,7 +50,7 @@ export type ContractorInput = {
 const CONTRACTORS = '/hrms/labour/contractors'
 
 export const listContractorsFull = () =>
-  authedFetch<PageResponse<ContractorFull>>(`${CONTRACTORS}?limit=100`)
+  fetchEveryPage<PageResponse<ContractorFull>>(`${CONTRACTORS}`)
 export const createContractorFull = (body: ContractorInput & { name: string; trade: string }) =>
   authedFetch<ContractorFull>(CONTRACTORS, { method: 'POST', body })
 export const updateContractorFull = (id: string, body: ContractorInput) =>

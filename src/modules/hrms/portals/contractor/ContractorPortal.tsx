@@ -296,7 +296,7 @@ function ContractorWorkers() {
 }
 
 function ContractorAttendancePage() {
-  const result = useAsync('hrms:contractor:attendance', loadContractorAttendance)
+  const result = useAsync('hrms:contractor:attendance', loadContractorAttendance, { freshFor: 0 })
   if (result.error !== undefined) return <ErrorState error={result.error} />
   if (!result.data) return <PageShimmer label="Loading attendance" header rows={5} variant="list" />
   return (
@@ -344,7 +344,9 @@ function ContractorDisputes() {
   const [timestamp, setTimestamp] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
-  const attendance = useAsync('hrms:contractor:attendance', loadContractorAttendance)
+  const attendance = useAsync('hrms:contractor:attendance', loadContractorAttendance, {
+    freshFor: 0,
+  })
   const disputes = useAsync(`hrms:contractor:disputes:${revision}`, loadContractorDisputes)
   if (attendance.error !== undefined) return <ErrorState error={attendance.error} />
   if (disputes.error !== undefined) return <ErrorState error={disputes.error} />

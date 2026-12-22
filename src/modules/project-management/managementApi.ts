@@ -69,6 +69,13 @@ export const saveSiteLayout = (
       y2_m: string
       width_m: string
     }[]
+    /** Left out to keep the boundary and the amenities as they are; a list replaces them all. */
+    shapes?: {
+      kind: 'boundary' | 'amenity'
+      category: string
+      name: string
+      points: [string, string][]
+    }[]
   },
 ): Promise<Tower[]> =>
   authedFetch<Tower[]>(`/projects/${projectId}/towers/layout`, { method: 'PUT', body })

@@ -142,7 +142,7 @@ export default function CarParkingPage({ projectId }: { projectId: string }) {
           description={
             filtered
               ? 'No bay matches these filters.'
-              : 'An administrator adds the parking bays in Project management.'
+              : 'An administrator adds the parking bays in Project setup.'
           }
         />
       )}

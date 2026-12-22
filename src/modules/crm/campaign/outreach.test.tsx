@@ -9,7 +9,7 @@ import { apiError, mockApi, type Call } from '../../../test/mockApi'
 const P = '/projects/pid'
 const C = `${P}/lead-campaigns`
 const T = `${P}/message-templates`
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 const STARTED = '2026-11-22T05:00:00Z'
 
 type Routes = NonNullable<Parameters<typeof mockApi>[0]>
@@ -151,7 +151,7 @@ describe('Templates', () => {
     const list = [template()]
     const { calls } = mockApi(
       routes({
-        [`${T}?limit=100`]: () => ({ body: page(list) }),
+        [`${T}?limit=20&offset=0`]: () => ({ body: page(list) }),
         [`${T}/preview`]: (init) => {
           previews.push(JSON.parse(String(init.body)))
           return { body: { subject: null, body: 'Hi Asha, see you at Cedar.', sample: true } }
@@ -224,7 +224,7 @@ describe('Templates', () => {
     const patches: unknown[] = []
     mockApi(
       routes({
-        [`${T}?limit=100`]: () => ({ body: page([current]) }),
+        [`${T}?limit=20&offset=0`]: () => ({ body: page([current]) }),
         [`${T}/preview`]: { body: { subject: null, body: 'Preview', sample: true } },
         [`${T}/t1`]: (init) => {
           if (init.method === 'PATCH') {
@@ -265,7 +265,7 @@ describe('Sending a campaign', () => {
     let loads = 0
     const { calls } = mockApi(
       routes({
-        [`${T}?channel=whatsapp&limit=100`]: { body: page([template()]) },
+        [`${T}?channel=whatsapp&limit=20&offset=0`]: { body: page([template()]) },
         [`${C}/c1/send`]: (init) => {
           const body = JSON.parse(String(init.body)) as { dry_run: boolean }
           bodies.push(body)
@@ -444,7 +444,7 @@ describe('Planned sends and reach', () => {
     const posted: { send_at: string }[] = []
     const { calls } = mockApi(
       routes({
-        [`${T}?channel=whatsapp&limit=100`]: { body: page([template()]) },
+        [`${T}?channel=whatsapp&limit=20&offset=0`]: { body: page([template()]) },
         [`${C}/c1/sends/s1`]: () => {
           items = [{ ...planned, status: 'cancelled' }]
           return { body: { items } }

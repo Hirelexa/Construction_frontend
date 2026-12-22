@@ -140,14 +140,223 @@ export function onRoads(
   return found
 }
 
+// --- The boundary wall and the amenities ------------------------------------------------------
+
+export type ShapeCategory = 'park' | 'court' | 'pool' | 'play' | 'parking' | 'utility' | 'other'
+
+export const CATEGORIES: readonly {
+  value: ShapeCategory
+  label: string
+  fill: string
+  stroke: string
+}[] = [
+  { value: 'park', label: 'Park / garden', fill: '#cfe8c0', stroke: '#5f9a4f' },
+  { value: 'court', label: 'Sports court', fill: '#f6dcbc', stroke: '#c9822f' },
+  { value: 'pool', label: 'Swimming pool', fill: '#c0e4f6', stroke: '#3b8fc1' },
+  { value: 'play', label: 'Play area', fill: '#fbe6ad', stroke: '#c29517' },
+  { value: 'parking', label: 'Parking', fill: '#dde1e8', stroke: '#8f98ab' },
+  {
+    value: 'utility',
+    label: 'Utility (tank, STP, transformer)',
+    fill: '#e4dcf1',
+    stroke: '#8567b3',
+  },
+  { value: 'other', label: 'Other', fill: '#ececec', stroke: '#8a8a8a' },
+]
+
+export const categoryOf = (value: string) =>
+  CATEGORIES.find((c) => c.value === value) ?? CATEGORIES[CATEGORIES.length - 1]
+
+/** The spaces to suggest when naming one; picking a name sets its kind too. */
+export const SPACE_NAMES: readonly { name: string; category: ShapeCategory }[] = [
+  { name: 'Park', category: 'park' },
+  { name: 'Garden', category: 'park' },
+  { name: 'Basketball court', category: 'court' },
+  { name: 'Tennis court', category: 'court' },
+  { name: 'Badminton court', category: 'court' },
+  { name: 'Volleyball court', category: 'court' },
+  { name: 'Pickleball court', category: 'court' },
+  { name: 'Swimming pool', category: 'pool' },
+  { name: 'Kids play area', category: 'play' },
+  { name: 'Jogging track', category: 'play' },
+  { name: 'Visitor parking', category: 'parking' },
+  { name: 'Water tank', category: 'utility' },
+  { name: 'STP', category: 'utility' },
+  { name: 'Transformer yard', category: 'utility' },
+]
+
+/** The official size of a court, in metres, for the sports that have one. */
+const STANDARD_SIZES: readonly { match: RegExp; label: string; w: number; d: number }[] = [
+  { match: /basketball/i, label: 'Basketball court', w: 28, d: 15 },
+  { match: /tennis/i, label: 'Tennis court', w: 23.77, d: 10.97 },
+  { match: /badminton/i, label: 'Badminton court', w: 13.4, d: 6.1 },
+  { match: /volleyball/i, label: 'Volleyball court', w: 18, d: 9 },
+  { match: /pickleball/i, label: 'Pickleball court', w: 13.41, d: 6.1 },
+]
+
+export const standardSizeFor = (name: string) => STANDARD_SIZES.find((s) => s.match.test(name))
+
+/** Corners are placed on a whole metre. */
+export const snapCorner = (n: number): number => clampToSite(Math.round(n))
+
+export type Corner = [number, number]
+
+/** The wall round the project (one) or an amenity (any number), as drawn on the plan. */
+export type ShapePlace = {
+  id: string
+  kind: 'boundary' | 'amenity'
+  category: ShapeCategory
+  name: string
+  points: Corner[]
+}
+
+export const BOUNDARY_NAME = 'Site boundary'
+export const MIN_SIDE = 1
+
+const roundTo = (n: number, places: number): number => {
+  const f = 10 ** places
+  return Math.round(n * f) / f
+}
+
+/** The ground a shape covers, in square metres. */
+export function shapeArea(points: readonly Corner[]): number {
+  let sum = 0
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length]
+    sum += p[0] * q[1] - q[0] * p[1]
+  })
+  return roundTo(Math.abs(sum) / 2, 2)
+}
+
+export const sideLength = (a: Corner, b: Corner): number =>
+  roundTo(Math.hypot(b[0] - a[0], b[1] - a[1]), 2)
+
+export const shapePerimeter = (points: readonly Corner[]): number =>
+  roundTo(
+    points.reduce((sum, p, i) => sum + sideLength(p, points[(i + 1) % points.length]), 0),
+    2,
+  )
+
+export function shapeBounds(points: readonly Corner[]): {
+  l: number
+  r: number
+  t: number
+  b: number
+} {
+  const xs = points.map((p) => p[0])
+  const ys = points.map((p) => p[1])
+  return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) }
+}
+
+/** A four-cornered shape with its sides across and down, whose width and depth can be typed. */
+export function isRectangle(points: readonly Corner[]): boolean {
+  if (points.length !== 4) return false
+  const { l, r, t, b } = shapeBounds(points)
+  return points.every(([x, y]) => (x === l || x === r) && (y === t || y === b)) && l < r && t < b
+}
+
+export const rectangle = (x: number, y: number, w: number, d: number): Corner[] => [
+  [x, y],
+  [x + w, y],
+  [x + w, y + d],
+  [x, y + d],
+]
+
+const side = (p: Corner, q: Corner, r: Corner): number =>
+  Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
+
+/** Whether a shape is one the server accepts: three corners or more, none repeated, an area, and
+ * no sides crossing one another. */
+export function validShape(points: readonly Corner[]): boolean {
+  const n = points.length
+  if (n < 3) return false
+  if (points.some((p, i) => p[0] === points[(i + 1) % n][0] && p[1] === points[(i + 1) % n][1])) {
+    return false
+  }
+  if (shapeArea(points) === 0) return false
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (j === i + 1 || (i === 0 && j === n - 1)) continue
+      const [a, b] = [points[i], points[(i + 1) % n]]
+      const [c, d] = [points[j], points[(j + 1) % n]]
+      if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return false
+    }
+  }
+  return true
+}
+
+/** Whether a point on the ground is inside a shape. */
+export function insideShape(points: readonly Corner[], x: number, y: number): boolean {
+  let inside = false
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [xi, yi] = points[i]
+    const [xj, yj] = points[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+
+/** A shape moved by whole metres, every corner together. */
+export const shapeMoved = (s: ShapePlace, dx: number, dy: number): ShapePlace => ({
+  ...s,
+  points: s.points.map(([x, y]): Corner => [clampToSite(x + dx), clampToSite(y + dy)]),
+})
+
+/** One corner moved to a whole metre. */
+export const cornerMoved = (s: ShapePlace, index: number, x: number, y: number): ShapePlace => ({
+  ...s,
+  points: s.points.map((p, i): Corner => (i === index ? [snapCorner(x), snapCorner(y)] : p)),
+})
+
+/** A new corner in the middle of the side that starts at `index`. */
+export function cornerAdded(s: ShapePlace, index: number): ShapePlace {
+  const a = s.points[index]
+  const b = s.points[(index + 1) % s.points.length]
+  const middle: Corner = [Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2)]
+  return { ...s, points: [...s.points.slice(0, index + 1), middle, ...s.points.slice(index + 1)] }
+}
+
+export const cornerRemoved = (s: ShapePlace, index: number): ShapePlace =>
+  s.points.length <= 3 ? s : { ...s, points: s.points.filter((_, i) => i !== index) }
+
+/** A rectangle round the buildings and roads with some room to spare, as a first boundary. */
+export function startingBoundary(
+  placements: readonly Placement[],
+  roads: readonly RoadPlace[],
+): Corner[] {
+  const boxes = [...placements.map(boxOf), ...roads.map(roadBox)]
+  const l = Math.min(0, ...boxes.map((b) => b.l))
+  const r = Math.max(0, ...boxes.map((b) => b.r))
+  const t = Math.min(0, ...boxes.map((b) => b.t))
+  const b = Math.max(0, ...boxes.map((b2) => b2.b))
+  const room = 15
+  const [x1, y1] = [snap(l - room), snap(t - room)]
+  const [x2, y2] = [snap(r + room), snap(b + room)]
+  return rectangle(x1, y1, Math.max(MIN_SIDE, x2 - x1), Math.max(MIN_SIDE, y2 - y1))
+}
+
+/** What the server is sent for the drawn shapes. */
+export const shapesBody = (shapes: readonly ShapePlace[]) =>
+  shapes.map((s) => ({
+    kind: s.kind,
+    category: s.category,
+    name: s.name.trim(),
+    points: s.points.map(([x, y]): [string, string] => [x.toFixed(2), y.toFixed(2)]),
+  }))
+
 /** What the server is sent: every building with its place, and the roads where they are given. */
-export const layoutBody = (placements: readonly Placement[], roads?: readonly RoadPlace[]) => ({
+export const layoutBody = (
+  placements: readonly Placement[],
+  roads?: readonly RoadPlace[],
+  shapes?: readonly ShapePlace[],
+) => ({
   towers: placements.map((p) => ({
     tower_id: p.id,
     x_m: p.x.toFixed(2),
     y_m: p.y.toFixed(2),
     rotation: p.rotation,
   })),
+  ...(shapes && { shapes: shapesBody(shapes) }),
   ...(roads && {
     roads: roads.map((r) => ({
       name: r.name.trim(),

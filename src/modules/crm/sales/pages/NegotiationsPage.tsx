@@ -17,6 +17,7 @@ import {
   Textarea,
   useToast,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { fmtDayTime, inr } from '@shared/utils/format'
 import { liveProjectId } from '../liveLeads'
 import { useDb } from '../store'
@@ -133,17 +134,35 @@ export default function NegotiationsPage() {
         title="Negotiations & Discount Approvals"
         subtitle="Track customer discount requests and manager approvals across active opportunities."
         actions={
-          canEdit && projectId && db.opportunities.length > 0 ? (
-            <Button
-              variant="primary"
-              onClick={() => {
-                setOppId(db.opportunities[0]?.id ?? '')
-                setCreating(true)
-              }}
-            >
-              <Plus size={14} className="mr-1.5" /> Request discount
-            </Button>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportButton
+              filename="negotiations"
+              rows={rows}
+              columns={[
+                { header: 'Opportunity', value: (r) => r.opportunity_number },
+                { header: 'Lead', value: (r) => r.lead_name },
+                { header: 'Requested discount', value: (r) => Number(r.requested_discount) },
+                {
+                  header: 'Approved discount',
+                  value: (r) => (r.approved_discount === null ? '' : Number(r.approved_discount)),
+                },
+                { header: 'Notes', value: (r) => r.notes },
+                { header: 'Status', value: (r) => r.status },
+                { header: 'Created', value: (r) => fmtDayTime(r.created_at) },
+              ]}
+            />
+            {canEdit && projectId && db.opportunities.length > 0 ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setOppId(db.opportunities[0]?.id ?? '')
+                  setCreating(true)
+                }}
+              >
+                <Plus size={14} className="mr-1.5" /> Request discount
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
@@ -168,71 +187,75 @@ export default function NegotiationsPage() {
       ) : (
         <>
           <Card className="overflow-x-auto p-0">
-          <table className="w-full text-left text-body">
-            <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
-              <tr>
-                <th className="px-4 py-3">Opportunity</th>
-                <th className="px-4 py-3">Requested Discount</th>
-                <th className="px-4 py-3">Approved</th>
-                <th className="px-4 py-3">Notes</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Created</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((r) => (
-                <tr key={r.id} className="hover:bg-canvas/40">
-                  <td className="px-4 py-3 font-medium text-foreground-ink">
-                    <Link
-                      to={`/crm/sales/opportunities/${r.opportunity_id}`}
-                      className="hover:text-brand hover:underline"
-                    >
-                      {r.opportunity_number} · {r.lead_name}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 tabular-nums">{inr(Number(r.requested_discount))}</td>
-                  <td className="px-4 py-3 tabular-nums">
-                    {r.approved_discount !== null ? inr(Number(r.approved_discount)) : '—'}
-                  </td>
-                  <td className="px-4 py-3 text-caption">{r.notes ?? '—'}</td>
-                  <td className="px-4 py-3">
-                    <Badge tone={STATUS_TONE[r.status as keyof typeof STATUS_TONE] ?? 'neutral'}>
-                      {r.status}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-caption">{fmtDayTime(r.created_at)}</td>
-                  <td className="px-4 py-3 text-right">
-                    {canApprove && r.status === 'pending' ? (
-                      <div className="inline-flex gap-1.5">
-                        <Button size="sm" variant="primary" onClick={() => void decide(r, 'approved')}>
-                          Approve
-                        </Button>
-                        <Button size="sm" onClick={() => void decide(r, 'rejected')}>
-                          Reject
-                        </Button>
-                      </div>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
+            <table className="w-full text-left text-body">
+              <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
+                <tr>
+                  <th className="px-4 py-3">Opportunity</th>
+                  <th className="px-4 py-3">Requested Discount</th>
+                  <th className="px-4 py-3">Approved</th>
+                  <th className="px-4 py-3">Notes</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Created</th>
+                  <th className="px-4 py-3 text-right">Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-        <Pagination
-          page={page}
-          rows={rowsPerPage}
-          total={rows.length}
-          rowOptions={[20, 50, 100]}
-          onPage={setPage}
-          onRows={(r) => {
-            setRowsPerPage(r)
-            setPage(1)
-          }}
-        />
-      </>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((r) => (
+                  <tr key={r.id} className="hover:bg-canvas/40">
+                    <td className="px-4 py-3 font-medium text-foreground-ink">
+                      <Link
+                        to={`/crm/sales/opportunities/${r.opportunity_id}`}
+                        className="hover:text-brand hover:underline"
+                      >
+                        {r.opportunity_number} · {r.lead_name}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">{inr(Number(r.requested_discount))}</td>
+                    <td className="px-4 py-3 tabular-nums">
+                      {r.approved_discount !== null ? inr(Number(r.approved_discount)) : '—'}
+                    </td>
+                    <td className="px-4 py-3 text-caption">{r.notes ?? '—'}</td>
+                    <td className="px-4 py-3">
+                      <Badge tone={STATUS_TONE[r.status as keyof typeof STATUS_TONE] ?? 'neutral'}>
+                        {r.status}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 text-caption">{fmtDayTime(r.created_at)}</td>
+                    <td className="px-4 py-3 text-right">
+                      {canApprove && r.status === 'pending' ? (
+                        <div className="inline-flex gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => void decide(r, 'approved')}
+                          >
+                            Approve
+                          </Button>
+                          <Button size="sm" onClick={() => void decide(r, 'rejected')}>
+                            Reject
+                          </Button>
+                        </div>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+          <Pagination
+            page={page}
+            rows={rowsPerPage}
+            total={rows.length}
+            rowOptions={[20, 50, 100]}
+            onPage={setPage}
+            onRows={(r) => {
+              setRowsPerPage(r)
+              setPage(1)
+            }}
+          />
+        </>
       )}
 
       <Modal open={creating} onClose={() => setCreating(false)} title="Request Discount Approval">

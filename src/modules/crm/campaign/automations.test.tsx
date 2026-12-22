@@ -9,8 +9,8 @@ import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
 const P = '/projects/pid'
 const A = `${P}/automations`
 const T = `${P}/message-templates`
-const PROJECTS = '/projects?limit=100&offset=0'
-const ALL = '?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
+const ALL = '?limit=20&offset=0'
 const LIST = `${A}?limit=50&offset=0`
 const RUNS = `${A}/a1/runs?limit=25&offset=0`
 
@@ -87,7 +87,7 @@ const routes = (over: Routes = {}): Routes => ({
   '/lead-sources': {
     body: { items: [{ id: 's1', name: 'Google Ads', is_active: true, sub_sources: [] }] },
   },
-  '/admin/users?limit=100': {
+  '/admin/users?limit=20&offset=0': {
     body: {
       items: [
         { id: 'u9', name: 'Ravi Kumar' },
@@ -111,7 +111,7 @@ const routes = (over: Routes = {}): Routes => ({
     ]),
   },
   [`${P}/lead-segments${ALL}`]: { body: page([]) },
-  [`${T}?limit=100`]: {
+  [`${T}?limit=20&offset=0`]: {
     body: page([template('t2', 'Weekend SMS', 'sms'), template('t1', 'Welcome', 'whatsapp')]),
   },
   ...over,

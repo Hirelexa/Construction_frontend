@@ -63,11 +63,11 @@ const NIA = {
 }
 
 const routes = (over: Record<string, unknown> = {}) => ({
-  '/projects?limit=100&offset=0': {
+  '/projects?limit=20&offset=0': {
     body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
   },
   '/auth/me': { body: { id: ME, name: 'Praveena K' } },
-  '/admin/users?limit=100': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
+  '/admin/users?limit=20&offset=0': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
   [`${P}/leads?limit=20`]: { body: { items: [NIA], next_cursor: null } },
   [`${P}/opportunities?view=board`]: { body: { columns: [] } },
   [`${P}/opportunities?limit=20`]: { body: { items: [], next_cursor: null } },

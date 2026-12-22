@@ -11,6 +11,7 @@ import {
   SearchField,
   Segmented,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { useDb } from '../store'
 
 type TempBand = 'Hot' | 'Warm' | 'Cold' | 'All'
@@ -48,6 +49,20 @@ export default function TemperatureLeadsPage() {
         eyebrow="Sales"
         title="Hot / Warm / Cold Leads"
         subtitle="AI-scored lead temperature queues for prioritized Sales follow-up."
+        actions={
+          <ExportButton
+            filename={`${band.toLowerCase()}-leads`}
+            rows={rows}
+            columns={[
+              { header: 'Lead #', value: (l) => l.leadId },
+              { header: 'Lead', value: (l) => `${l.firstName} ${l.lastName}`.trim() },
+              { header: 'Phone', value: (l) => l.mobile },
+              { header: 'Source', value: (l) => l.source },
+              { header: 'Temperature', value: (l) => l.rating },
+              { header: 'Status', value: (l) => l.status },
+            ]}
+          />
+        }
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -87,64 +102,64 @@ export default function TemperatureLeadsPage() {
       ) : (
         <>
           <Card className="overflow-x-auto p-0">
-          <table className="w-full text-left text-body">
-            <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
-              <tr>
-                <th className="px-4 py-3">Lead #</th>
-                <th className="px-4 py-3">Lead</th>
-                <th className="px-4 py-3">Phone</th>
-                <th className="px-4 py-3">Source</th>
-                <th className="px-4 py-3">Temperature</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((l) => (
-                <tr key={l.id} className="hover:bg-canvas/40">
-                  <td className="px-4 py-3 font-mono text-caption text-foreground-muted">
-                    {l.leadId}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-foreground-ink">
-                    <Link
-                      to={`/crm/sales/leads/${l.id}?tab=scoring`}
-                      className="hover:text-brand hover:underline"
-                    >
-                      {`${l.firstName} ${l.lastName}`.trim() || 'Unnamed'}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-caption">{l.mobile || '—'}</td>
-                  <td className="px-4 py-3 text-caption">{l.source}</td>
-                  <td className="px-4 py-3">
-                    {l.rating ? (
-                      <Badge tone={BAND_TONE[l.rating] ?? 'neutral'}>{l.rating}</Badge>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-caption">{l.status}</td>
-                  <td className="px-4 py-3 text-right">
-                    <Link to={`/crm/sales/leads/${l.id}?tab=scoring`}>
-                      <Button size="sm">View score</Button>
-                    </Link>
-                  </td>
+            <table className="w-full text-left text-body">
+              <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
+                <tr>
+                  <th className="px-4 py-3">Lead #</th>
+                  <th className="px-4 py-3">Lead</th>
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">Source</th>
+                  <th className="px-4 py-3">Temperature</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-        <Pagination
-          page={page}
-          rows={rowsPerPage}
-          total={rows.length}
-          rowOptions={[20, 50, 100]}
-          onPage={setPage}
-          onRows={(r) => {
-            setRowsPerPage(r)
-            setPage(1)
-          }}
-        />
-      </>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((l) => (
+                  <tr key={l.id} className="hover:bg-canvas/40">
+                    <td className="px-4 py-3 font-mono text-caption text-foreground-muted">
+                      {l.leadId}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-foreground-ink">
+                      <Link
+                        to={`/crm/sales/leads/${l.id}?tab=scoring`}
+                        className="hover:text-brand hover:underline"
+                      >
+                        {`${l.firstName} ${l.lastName}`.trim() || 'Unnamed'}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-caption">{l.mobile || '—'}</td>
+                    <td className="px-4 py-3 text-caption">{l.source}</td>
+                    <td className="px-4 py-3">
+                      {l.rating ? (
+                        <Badge tone={BAND_TONE[l.rating] ?? 'neutral'}>{l.rating}</Badge>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-caption">{l.status}</td>
+                    <td className="px-4 py-3 text-right">
+                      <Link to={`/crm/sales/leads/${l.id}?tab=scoring`}>
+                        <Button size="sm">View score</Button>
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+          <Pagination
+            page={page}
+            rows={rowsPerPage}
+            total={rows.length}
+            rowOptions={[20, 50, 100]}
+            onPage={setPage}
+            onRows={(r) => {
+              setRowsPerPage(r)
+              setPage(1)
+            }}
+          />
+        </>
       )}
     </div>
   )

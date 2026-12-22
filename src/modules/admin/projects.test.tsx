@@ -51,7 +51,7 @@ function backend(initial: ProjectDetail[], extra: Record<string, unknown> = {}) 
   let list = [...initial]
   const page = () => ({ body: { items: list, total: list.length, limit: 100, offset: 0 } })
   const routes: Record<string, unknown> = {
-    '/projects?limit=100&offset=0': () => page(),
+    '/projects?limit=20&offset=0': () => page(),
     '/projects': (init: RequestInit) => {
       if (method(init) !== 'POST') return page()
       const created = project({
@@ -339,7 +339,7 @@ describe('Projects page', () => {
   it('says so when the projects cannot be loaded', async () => {
     signInWith(['roles:manage'])
     mockApi({
-      '/projects?limit=100&offset=0': {
+      '/projects?limit=20&offset=0': {
         status: 403,
         body: { error: { code: 'forbidden', message: 'Not allowed to see projects.' } },
       },
@@ -363,7 +363,7 @@ describe('Settings in the account menu', () => {
     async (permission) => {
       signInWith(['dashboard:view', permission])
       mockApi({
-        '/projects?limit=100&offset=0': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+        '/projects?limit=20&offset=0': { body: { items: [], total: 0, limit: 100, offset: 0 } },
       })
       const menu = await openMenu()
       fireEvent.click(menu.getByRole('button', { name: 'Settings' }))
@@ -374,7 +374,7 @@ describe('Settings in the account menu', () => {
   it('is not offered to a role with none of the administration permissions', async () => {
     signInWith(['dashboard:view', 'finance:view'])
     mockApi({
-      '/projects?limit=100&offset=0': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+      '/projects?limit=20&offset=0': { body: { items: [], total: 0, limit: 100, offset: 0 } },
     })
     const menu = await openMenu()
     expect(menu.getByRole('button', { name: 'Profile' })).toBeInTheDocument()

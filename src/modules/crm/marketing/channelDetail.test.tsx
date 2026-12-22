@@ -9,7 +9,7 @@ import { rangeDates } from './api'
 import { channelLeadColumns } from './channelLeadColumns'
 
 const M = '/projects/pid/marketing'
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 
 const metrics = (over: Record<string, unknown> = {}) => ({
   leads: 0,
@@ -183,13 +183,17 @@ function routes(range: 'month' | 'quarter' = 'month') {
       body: { items: [spendEntry], next_cursor: null, total_amount: '20000.00', entry_count: 1 },
     },
     '/auth/me': { body: { id: 'me1', name: 'Praveena K' } },
-    '/admin/users?limit=100': { body: { items: [{ id: 'me1', name: 'Praveena K' }] } },
+    '/admin/users?limit=20&offset=0': { body: { items: [{ id: 'me1', name: 'Praveena K' }] } },
     '/projects/pid/leads?limit=20': { body: { items: LEADS, next_cursor: null } },
-    '/projects/pid/leads?source_id=g1&limit=20': { body: { items: LEADS.slice(0, 1), next_cursor: null } },
+    '/projects/pid/leads?source_id=g1&limit=20': {
+      body: { items: LEADS.slice(0, 1), next_cursor: null },
+    },
     '/projects/pid/leads/stats?source_id=g1&group_by=status': { body: { total: 1 } },
     '/projects/pid/leads?source_id=ai1&limit=20': { body: { items: LEADS, next_cursor: null } },
     '/projects/pid/leads/stats?source_id=ai1&group_by=status': { body: { total: LEADS.length } },
-    '/projects/pid/leads?source_id=h1&limit=20': { body: { items: LEADS.slice(1, 2), next_cursor: null } },
+    '/projects/pid/leads?source_id=h1&limit=20': {
+      body: { items: LEADS.slice(1, 2), next_cursor: null },
+    },
     '/projects/pid/leads/stats?source_id=h1&group_by=status': { body: { total: 1 } },
     '/projects/pid/opportunities?view=board': { body: { columns: [] } },
     '/projects/pid/opportunities?limit=20': { body: { items: [], next_cursor: null } },

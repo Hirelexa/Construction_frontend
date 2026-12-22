@@ -20,7 +20,7 @@ import {
 const ICONS: Record<string, LucideIcon> = {
   CRM: Contact,
   HRMS: UserRoundCog,
-  'Project management': FolderKanban,
+  'Project setup': FolderKanban,
   Procurement: ShoppingCart,
   'Store and inventory': Boxes,
   Finance: Wallet,

@@ -1,4 +1,5 @@
 import { authedFetch } from '@shared/auth/authedFetch'
+import { fetchEveryPage } from '@shared/api/pagination'
 import type { PageResponse } from './hrmsApi'
 
 /** Wage registers, contractor invoices, payments, reconciliation and labour cost. */
@@ -121,7 +122,7 @@ export type LabourCost = PageResponse<LabourCostEntry> & {
 const H = '/hrms'
 
 export const listWageRegisters = () =>
-  authedFetch<PageResponse<WageRegister>>(`${H}/wage-registers?limit=100`)
+  fetchEveryPage<PageResponse<WageRegister>>(`${H}/wage-registers`)
 export const getWageRegister = (id: string) =>
   authedFetch<WageRegister>(`${H}/wage-registers/${id}`)
 export const createWageRegister = (body: {
@@ -142,7 +143,7 @@ export const updateWageLine = (
 export const approveWageRegister = (id: string) =>
   authedFetch<WageRegister>(`${H}/wage-registers/${id}/approve`, { method: 'POST', body: {} })
 
-export const listInvoices = () => authedFetch<PageResponse<Invoice>>(`${H}/invoices?limit=100`)
+export const listInvoices = () => fetchEveryPage<PageResponse<Invoice>>(`${H}/invoices`)
 export const submitInvoice = (body: InvoiceInput) =>
   authedFetch<Invoice>(`${H}/invoices`, { method: 'POST', body })
 export const invoiceAction = (
@@ -152,9 +153,9 @@ export const invoiceAction = (
 export const rejectInvoice = (id: string, reason: string) =>
   authedFetch<Invoice>(`${H}/invoices/${id}/reject`, { method: 'POST', body: { reason } })
 
-export const listPayments = () => authedFetch<PageResponse<Payment>>(`${H}/payments?limit=100`)
+export const listPayments = () => fetchEveryPage<PageResponse<Payment>>(`${H}/payments`)
 export const addPayment = (invoiceId: string, body: PaymentInput) =>
   authedFetch<Payment>(`${H}/invoices/${invoiceId}/payments`, { method: 'POST', body })
 
 export const getReconciliation = () => authedFetch<Reconciliation>(`${H}/billing/reconciliation`)
-export const getLabourCost = () => authedFetch<LabourCost>(`${H}/labour-cost?limit=100`)
+export const getLabourCost = () => fetchEveryPage<LabourCost>(`${H}/labour-cost`)

@@ -15,9 +15,9 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
  * approvals and the split of the flats between landowner and developer. Notes only: nothing here
  * stops anyone from working.
  */
-function factsOf(summary: FoundationSummary, projectId: string): Fact[] {
+function factsOf(summary: FoundationSummary): Fact[] {
   const { land, area } = summary
-  const base = `/admin/projects/${projectId}`
+  const base = '/project-management'
   const link = (path: string, label: string) => (
     <Link to={`${base}/${path}`} className="font-semibold text-brand">
       {label}
@@ -119,10 +119,10 @@ function factsOf(summary: FoundationSummary, projectId: string): Fact[] {
 const ICON = { ok: CheckCircle2, warn: AlertTriangle, info: Info } as const
 const COLOUR = { ok: 'text-success', warn: 'text-warning', info: 'text-info' } as const
 
-type LinkedFactsProps = { projectId: string; summary: FoundationSummary }
+type LinkedFactsProps = { summary: FoundationSummary }
 
-export default function LinkedFacts({ projectId, summary }: LinkedFactsProps) {
-  const facts = factsOf(summary, projectId)
+export default function LinkedFacts({ summary }: LinkedFactsProps) {
+  const facts = factsOf(summary)
   return (
     <Card className="flex flex-col gap-2">
       <h3 className="text-subheading">Linked to the project foundation</h3>
