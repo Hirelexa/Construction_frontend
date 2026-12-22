@@ -1,5 +1,7 @@
 import { call, type CallArgs } from './transport'
 import type * as T from './rc2.generated'
+import type * as S from './supp1.generated'
+import type { PlanningOperationId } from './operations'
 
 /**
  * Typed adapters for the 68 RC2 operations. Each takes the project ID first. Mutations take an
@@ -11,14 +13,14 @@ const today = (): string => new Date().toISOString().slice(0, 10)
 type Page = { cursor?: string | null; limit?: number }
 type Q<K extends string> = Page & { [P in K]?: string | number | boolean | null }
 const get = <R>(
-  id: T.Rc2OperationId,
+  id: PlanningOperationId,
   p: string,
   path?: Record<string, string>,
   query?: CallArgs['query'],
   c?: Common,
 ) => call<R>(id, { projectId: p, path, query, ...c })
 const send = <R>(
-  id: T.Rc2OperationId,
+  id: PlanningOperationId,
   p: string,
   key: string,
   body: unknown,
@@ -210,4 +212,37 @@ export const planning = {
       responseAs: 'blob',
       ...c,
     }),
+}
+
+/** Supplement 1 (additive to RC2): certificates, adjustments, cash reconciliation, lookups. */
+export const certificates = {
+  list: (p: string, q: Q<never> = {}, c?: Common) =>
+    get<S.CertificatePage>('listCertificates', p, undefined, q, c),
+  preview: (p: string, key: string, b: S.CertificateDraft, c?: Common) =>
+    send<S.CertificateImpact>('previewCertificate', p, key, b, undefined, c),
+  create: (p: string, key: string, b: S.CertificateDraft) =>
+    send<S.Certificate>('createCertificate', p, key, b),
+  get: (p: string, id: string, c?: Common) =>
+    get<S.Certificate>('getCertificate', p, { id }, undefined, c),
+  act: (p: string, key: string, id: string, b: S.CertificateAction) =>
+    send<S.Certificate>('actCertificate', p, key, b, { id }),
+  impact: (p: string, id: string, c?: Common) =>
+    get<S.CertificateImpact>('certificateImpact', p, { id }, undefined, c),
+}
+export const adjustments = {
+  list: (p: string, q: Q<'status'> = {}, c?: Common) =>
+    get<S.AdjustmentPage>('listAdjustments', p, undefined, q, c),
+  act: (p: string, key: string, id: string, b: S.AdjustmentAction) =>
+    send<S.Adjustment>('actAdjustment', p, key, b, { id }),
+}
+export const cashReconciliation = (
+  p: string,
+  q: { date_from: string; date_to: string; opening_source_id?: string },
+  c?: Common,
+) => get<S.CashReconciliation>('cashReconciliation', p, undefined, q, c)
+export const planningLookups = {
+  users: (p: string, q: Q<'q'> = {}, c?: Common) =>
+    get<S.LookupPage>('lookupPlanningUsers', p, undefined, q, c),
+  permissionCatalogue: (p: string, c?: Common) =>
+    get<S.PermissionCatalogue>('planningPermissionCatalogue', p, undefined, undefined, c),
 }

@@ -400,7 +400,7 @@ function PaymentsSection({ projectId }: { projectId: string }) {
       <Kpi
         label="Outstanding"
         value={displayMoney(outstanding)}
-        note={age.status === 'ready' ? `${rows.length} demands` : reason(age)}
+        note={age.status === 'ready' ? `${rows.length} demand${rows.length === 1 ? '' : 's'}` : reason(age)}
         to="/crm/finance/payments?tab=ageing"
         needs={['collections:view']}
       />

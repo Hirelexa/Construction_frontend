@@ -352,7 +352,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
               onClick={() => setSearchOpen(true)}
               aria-label="Search or jump to"
               title="Search (Ctrl K)"
-              className="ml-auto flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control bg-canvas text-left text-desc text-foreground-off ring-1 ring-line transition-colors hover:ring-brand/40 md:mx-auto md:ml-auto md:h-[40px] md:w-full md:max-w-[460px] md:justify-start md:px-3"
+              className="ml-auto flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control bg-canvas text-left text-desc text-foreground-off ring-1 ring-line transition-colors hover:ring-brand/40 md:mx-auto md:min-w-0 md:shrink md:ml-auto md:h-[40px] md:w-full md:max-w-[460px] md:justify-start md:px-3"
             >
               <Search size={16} className="shrink-0" />
               <span className="hidden min-w-0 flex-1 truncate md:block">

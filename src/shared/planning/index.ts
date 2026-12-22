@@ -20,6 +20,7 @@ export {
   milestoneOptions,
   salesPlanOptions,
   marketingPlanOptions,
+  certificateOptions,
   leadSourceOptions,
   OWNER_UNAVAILABLE,
 } from './lookups'

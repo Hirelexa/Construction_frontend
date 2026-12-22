@@ -91,7 +91,13 @@ function ImportPanel({ projectId }: { projectId: string }) {
   const [kind, setKind] = useState('sales')
   return (
     <div className="flex flex-col gap-4">
-      <Segmented label="What to import" options={KINDS} value={kind} onChange={setKind} />
+      <Segmented
+        label="What to import"
+        className="no-scroll max-w-full overflow-x-auto"
+        options={KINDS}
+        value={kind}
+        onChange={setKind}
+      />
       {kind === 'sales' && <SalesImport projectId={projectId} />}
       {kind === 'marketing' && <MarketingImport projectId={projectId} />}
       {kind === 'receivables' && (

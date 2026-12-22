@@ -34,6 +34,7 @@ import {
   monthLabel,
   useRc2Query,
   useSpcfProject,
+  useDirectory,
   usePlanningCan,
 } from '@shared/planning'
 import { RATE_LABELS, emptyForm, toDraft, validate, type MarketingForm } from './assumptions'
@@ -197,13 +198,14 @@ function PlanCard({
         isEmpty={(d) => d.items.length === 0}
         emptyTitle="No results yet"
       >
-        {(d) => <ResultTable results={d.items} />}
+        {(d) => <ResultTable projectId={projectId} results={d.items} />}
       </QueryBoundary>
     </Card>
   )
 }
 
-function ResultTable({ results }: { results: MarketingResult[] }) {
+function ResultTable({ projectId, results }: { projectId: string; results: MarketingResult[] }) {
+  const dir = useDirectory(projectId)
   const drill = (c: string, kind: string) => `/crm/sales/${kind}?source=${c}`
   return (
     <DataTable
@@ -218,7 +220,7 @@ function ResultTable({ results }: { results: MarketingResult[] }) {
               className="text-brand hover:underline"
               to={`/crm/marketing/channels/${r.channel_id}`}
             >
-              {r.channel_id.slice(0, 8)}
+              {dir.sourceName(r.channel_id)}
             </Link>
           ),
         },

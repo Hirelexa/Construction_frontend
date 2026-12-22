@@ -63,6 +63,8 @@ beforeEach(() => {
         'milestones:view',
         'sales_planning:view',
         'sales_planning:create',
+        'sales_planning:submit',
+        'sales_planning:action',
         'marketing_planning:view',
         'marketing_planning:create',
         'payment_evidence:view',

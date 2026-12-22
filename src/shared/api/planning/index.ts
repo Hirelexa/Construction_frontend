@@ -16,3 +16,5 @@ export {
   type CallArgs,
 } from './transport'
 export { actionPermission } from './permissions'
+export * as supp1 from './supp1.generated'
+export type { PlanningOperationId } from './operations'
