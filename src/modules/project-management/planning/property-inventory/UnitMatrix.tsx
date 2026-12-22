@@ -3,6 +3,7 @@ import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { Button, Card, Drawer, EmptyState } from '@shared/components'
 import { cn } from '@shared/utils/cn'
+import { TableShimmer } from '@shared/components/LoadingShimmer'
 import {
   ALLOCATION,
   CONSTRUCTION,
@@ -142,9 +143,7 @@ export default function UnitMatrix({
           Could not load the units. {errorMessage(grid.error)}
         </p>
       ) : !grid.data ? (
-        <p role="status" className="py-6 text-center text-body text-foreground-muted">
-          Loading…
-        </p>
+        <TableShimmer label="Loading unit availability" columns={columns} />
       ) : floors.length === 0 ? (
         <EmptyState
           title="No units in this tower"

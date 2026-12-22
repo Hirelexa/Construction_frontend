@@ -39,7 +39,7 @@ function NavRow({
   hue: number
   collapsed?: boolean
   nested?: boolean
-  /** A list of steps: the name wraps instead of being cut, the open one is tinted, and a dot may follow. */
+  /** A list of steps: the name wraps instead of being cut, and a dot may follow. */
   steps?: boolean
   dot?: RailDot
   onNavigate: () => void
@@ -56,9 +56,7 @@ function NavRow({
         'nav-link flex items-center rounded-control text-nav font-medium transition-colors duration-150',
         nested ? 'gap-[10px] px-2 py-[7px]' : 'gap-3 px-3 py-[9px]',
         collapsed && 'lg:justify-center lg:px-2',
-        on && steps && 'bg-brand/10 text-brand',
         on &&
-          !steps &&
           'bg-gradient-to-r from-brand to-brand-dark text-white shadow-[0_8px_18px_-8px_color-mix(in_srgb,var(--color-brand)_80%,transparent)]',
         !on && 'text-foreground-body hover:bg-hover hover:text-foreground-ink',
       )}
@@ -71,10 +69,10 @@ function NavRow({
         )}
         style={{
           background:
-            on && !steps
+            on
               ? 'rgb(255 255 255 / 0.22)'
               : `color-mix(in srgb, var(--hue-${hue}) 14%, transparent)`,
-          color: on && !steps ? '#ffffff' : `var(--hue-${hue})`,
+          color: on ? '#ffffff' : `var(--hue-${hue})`,
         }}
       >
         <Icon size={nested ? 14 : 16} strokeWidth={2} aria-hidden="true" />

@@ -11,7 +11,6 @@ import LinkedFacts from './LinkedFacts'
 import ParkingSetup from './ParkingSetup'
 import StructureSetup from './StructureSetup'
 import TowerConfiguration from './TowerConfiguration'
-import TowerViewer from './TowerViewer'
 
 type AreaBuildingPageProps = {
   projectId: string
@@ -20,20 +19,8 @@ type AreaBuildingPageProps = {
 }
 
 /** Phases, towers, floors and area baselines, and the structure of flats and parking. */
-export default function AreaBuildingPage({
-  projectId,
-  summary,
-  onChanged: onChangedAbove,
-}: AreaBuildingPageProps) {
+export default function AreaBuildingPage({ projectId, summary, onChanged }: AreaBuildingPageProps) {
   const canStructure = useCan('inventory:manage')
-  // Bumped when the buildings change, so the 3D view follows.
-  const [rev, setRev] = useState(0)
-  // A building clicked in the 3D view: its design opens under Tower configuration.
-  const [opening, setOpening] = useState<string | null>(null)
-  const onChanged = () => {
-    setRev((r) => r + 1)
-    onChangedAbove()
-  }
   const canStatement = useCan('roles:manage')
   const tabs = [
     ...(canStructure ? [{ id: 'towers', label: 'Tower configuration' }] : []),
@@ -98,19 +85,6 @@ export default function AreaBuildingPage({
         </p>
       )}
       {summary && <LinkedFacts projectId={projectId} summary={summary} />}
-      {canStructure && (
-        <TowerViewer
-          projectId={projectId}
-          rev={rev}
-          canMeasure={canStatement}
-          canOrganize={canStructure}
-          onOrganized={onChanged}
-          onOpen={(id) => {
-            setTab('towers')
-            setOpening(id)
-          }}
-        />
-      )}
       <Tabs
         variant="line"
         label="Area & Building sections"
@@ -118,14 +92,7 @@ export default function AreaBuildingPage({
         active={active ?? ''}
         onChange={setTab}
       />
-      {active === 'towers' && (
-        <TowerConfiguration
-          projectId={projectId}
-          onChanged={onChanged}
-          open={opening}
-          onOpened={() => setOpening(null)}
-        />
-      )}
+      {active === 'towers' && <TowerConfiguration projectId={projectId} onChanged={onChanged} />}
       {active === 'statement' && (
         <RegisterTable
           projectId={projectId}

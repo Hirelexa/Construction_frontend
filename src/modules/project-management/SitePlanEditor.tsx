@@ -33,7 +33,7 @@ type SitePlanEditorProps = {
   /** The roads of the site; left out while they are still loading, so they are not touched. */
   roads?: readonly Road[]
   onClose: () => void
-  /** Called once the layout is saved, so the 3D view follows. */
+  /** Called once the layout is saved. */
   onSaved: () => void
 }
 
@@ -61,8 +61,8 @@ const SITE_GREEN = '#eaf4e3'
 /**
  * The site plan: the buildings seen from above on a measured grid, to drag into place. A building
  * snaps to the grid, cannot stand on another, and can be turned a quarter at a time. Saving writes
- * the place of every building at once and the 3D view then shows them there. Named roads can be
- * laid straight across or down the site between them; a road cannot run over a building.
+ * the place of every building at once. Named roads can be laid straight across or down the site
+ * between them; a road cannot run over a building.
  */
 export default function SitePlanEditor({
   projectId,

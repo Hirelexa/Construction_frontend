@@ -161,7 +161,7 @@ export const railItems: readonly RailItem[] = [
 export const projectManagementItems: readonly RailItem[] = [
   {
     id: 'setup',
-    label: 'Project setup',
+    label: 'Setup progress',
     to: '/project-management/setup',
     match: '/project-management/setup',
     icon: ListChecks,

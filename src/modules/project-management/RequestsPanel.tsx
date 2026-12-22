@@ -16,6 +16,7 @@ import {
   useToast,
   type BadgeTone,
 } from '@shared/components'
+import { InlineShimmer, SectionShimmer, TableShimmer } from '@shared/components/LoadingShimmer'
 import { fmtDayTime, toLocalMinute } from '@shared/utils/format'
 import type { Row } from '@modules/admin/foundation/foundationApi'
 import {
@@ -104,7 +105,11 @@ export default function RequestsPanel({
             {scope === 'mine' ? 'My approvals' : 'All approval requests'}
           </h3>
           <p className="text-caption text-foreground-muted">
-            {rows ? `${rows.length} ${rows.length === 1 ? 'request' : 'requests'}` : 'Loading…'}
+            {rows ? (
+              `${rows.length} ${rows.length === 1 ? 'request' : 'requests'}`
+            ) : requests.error === undefined ? (
+              <InlineShimmer label="Loading request count" className="h-3 w-16" />
+            ) : null}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -132,9 +137,7 @@ export default function RequestsPanel({
           Could not load the requests. {errorMessage(requests.error)}
         </p>
       ) : !rows ? (
-        <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-          Loading…
-        </p>
+        <TableShimmer label="Loading approval requests" columns={6} />
       ) : rows.length === 0 ? (
         <EmptyState
           title={scope === 'mine' ? 'Nothing waiting for you' : 'No requests yet'}
@@ -469,9 +472,7 @@ function HistoryDrawer({
           {errorMessage(history.error)}
         </p>
       ) : !history.data ? (
-        <p role="status" className="text-body text-foreground-muted">
-          Loading…
-        </p>
+        <SectionShimmer label="Loading request history" rows={3} />
       ) : (
         <ol className="flex flex-col gap-3">
           {history.data.map((a) => (

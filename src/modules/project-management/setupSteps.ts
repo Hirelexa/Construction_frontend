@@ -16,6 +16,8 @@ export type SetupStep = {
   status: PageStatus | 'coming'
   /** What is done, or what is still to do, worked out from the project's real figures. */
   detail: string
+  /** The detail is still being fetched independently of the project summary. */
+  loadingDetail?: boolean
   /** Where the step is done; missing for a step that is not built yet. */
   to?: string
 }
@@ -77,6 +79,9 @@ export function setupSteps(
   workflow?: WorkflowSummary,
   readiness?: ReadinessSummary,
   planning?: PlanningSummary,
+  planningFailed = false,
+  workflowFailed = false,
+  readinessFailed = false,
 ): SetupStep[] {
   const { general, land, legal, approvals, area, team, design, specifications, schedules } = summary
   const foundation = `/admin/projects/${projectId}`
@@ -189,10 +194,13 @@ export function setupSteps(
         description,
         status: page?.status ?? 'not_started',
         detail: !page
-          ? 'Loading…'
+          ? planningFailed
+            ? 'The planning summary could not be loaded.'
+            : ''
           : page.records === 0
             ? 'Nothing recorded yet.'
             : `${plural(page.records, 'record', 'records')}.`,
+        loadingDetail: !page && !planningFailed,
         to: `/project-management/${path}`,
       }
     }),
@@ -213,10 +221,11 @@ export function setupSteps(
       status: workflow?.status ?? 'not_started',
       detail:
         workflow == null
-          ? 'Loading the workflow summary.'
+          ? ''
           : workflow.missing.length > 0
             ? `Still to set up: ${some(workflow.missing)}.`
             : `${workflow.active_workflows} of ${workflow.required_workflows} required workflows active.`,
+      loadingDetail: workflow == null && !workflowFailed,
       to: '/project-management/workflow',
     },
     {
@@ -227,12 +236,13 @@ export function setupSteps(
       status: readiness?.status ?? 'not_started',
       detail:
         readiness == null
-          ? 'Loading the readiness summary.'
+          ? ''
           : readiness.open_gates.length > 0
             ? `Still open: ${some(readiness.open_gates)}.`
             : readiness.activated
               ? 'The project is active.'
               : 'Every mandatory gate is clear.',
+      loadingDetail: readiness == null && !readinessFailed,
       to: '/project-management/readiness',
     },
   ]

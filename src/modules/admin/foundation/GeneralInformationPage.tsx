@@ -8,6 +8,7 @@ import {
   Card,
   FormField,
   Input,
+  InfoTip,
   Select,
   Textarea,
   useToast,
@@ -31,7 +32,7 @@ import {
   valueOf,
 } from './generalOptions'
 import ProjectImage from './ProjectImage'
-import { CardHeader, IconTile, InfoBox } from './setupLook'
+import { CardHeader, IconTile } from './setupLook'
 
 type TextKey =
   | 'name'
@@ -208,7 +209,13 @@ export default function GeneralInformationPage({ info, onSaved }: GeneralInforma
         <div className="flex items-center gap-3">
           <IconTile icon={Building2} tone="blue" size={40} />
           <div>
-            <h2 className="text-heading">General Information</h2>
+            <h2 className="flex items-center gap-2 text-heading">
+              General Information
+              <InfoTip
+                text="Project identity is the shared reference for land ownership, statutory approvals, project controls, property inventory and financial configuration."
+                label="Downstream dependency"
+              />
+            </h2>
             <p className="text-body text-foreground-muted">
               Project identity, location, timelines &amp; registration
             </p>
@@ -360,11 +367,6 @@ export default function GeneralInformationPage({ info, onSaved }: GeneralInforma
           />
         </div>
       </Card>
-
-      <InfoBox title="Downstream dependency">
-        Project identity is the shared reference for land ownership, statutory approvals, project
-        controls, property inventory and financial configuration.
-      </InfoBox>
     </form>
   )
 }

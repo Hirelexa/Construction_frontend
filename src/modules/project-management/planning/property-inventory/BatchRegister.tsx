@@ -29,6 +29,7 @@ import {
 } from './inventoryApi'
 import { PAGE, csvCell, downloadCsv, validationText } from './inventoryLogic'
 import PagedTable, { TwoLines, type Col } from './PagedTable'
+import { InlineShimmer } from '@shared/components/LoadingShimmer'
 
 const TONE: Record<string, BadgeTone> = {
   approved: 'success',
@@ -115,7 +116,11 @@ export default function BatchRegister({ projectId, towers, onChanged }: BatchReg
         <div>
           <h3 className="text-subheading">Generation &amp; validation</h3>
           <p className="text-caption text-foreground-muted">
-            {loaded.data ? `${total} ${total === 1 ? 'record' : 'records'}` : 'Loading…'}
+            {loaded.data ? (
+              `${total} ${total === 1 ? 'record' : 'records'}`
+            ) : loaded.error === undefined ? (
+              <InlineShimmer label="Loading record count" className="h-3 w-16" />
+            ) : null}
           </p>
         </div>
         <div className="flex gap-2">

@@ -21,6 +21,7 @@ import {
 } from '@shared/components'
 import { fmtDayTime, toLocalMinute } from '@shared/utils/format'
 import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
+import { SectionShimmer, TableShimmer } from '@shared/components/LoadingShimmer'
 import { downloadCsv } from './csv'
 import {
   activateProject,
@@ -406,9 +407,7 @@ export default function ReadinessPage({ projectId, onChanged }: ReadinessPagePro
 
         {tab === 'checklist' ? (
           !data ? (
-            <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-              Loading…
-            </p>
+            <TableShimmer label="Loading readiness checklist" columns={6} />
           ) : gates.length === 0 ? (
             <EmptyState title="No records found" description="Try clearing the filters." />
           ) : (
@@ -473,9 +472,7 @@ export default function ReadinessPage({ projectId, onChanged }: ReadinessPagePro
             </Card>
           )
         ) : !history.data ? (
-          <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-            Loading…
-          </p>
+          <SectionShimmer label="Loading activation history" />
         ) : events.length === 0 ? (
           <EmptyState
             title={filtered ? 'No records found' : 'No activation history yet'}

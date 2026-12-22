@@ -16,6 +16,7 @@ import {
 import { loadInventory } from '@modules/crm/inventory/api'
 import { loadTowers } from './managementApi'
 import { floorKinds, flatsByFloor, FLOOR_LABEL } from './towerModel'
+import { TableShimmer } from '@shared/components/LoadingShimmer'
 
 type FloorConfigurationProps = {
   projectId: string
@@ -72,12 +73,15 @@ export default function FloorConfiguration({ projectId, onChanged }: FloorConfig
       </p>
     )
   }
-  if (!towers.data || !rows.data) {
+  if (rows.error !== undefined && !rows.data) {
     return (
-      <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-        Loading…
+      <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger">
+        Could not load the floor configuration. {errorMessage(rows.error)}
       </p>
     )
+  }
+  if (!towers.data || !rows.data) {
+    return <TableShimmer label="Loading floor configuration" columns={5} />
   }
   if (towers.data.length === 0) {
     return (
