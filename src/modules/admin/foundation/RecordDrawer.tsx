@@ -1,7 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import { errorMessage } from '@shared/api/client'
 import { Button, Drawer, FormField, Input, Select, Textarea, useToast } from '@shared/components'
-import { addRow, removeRow, replaceRow, type Row } from './foundationApi'
+import DocumentField from './DocumentField'
+import {
+  addRow,
+  loadDeliverableDocument,
+  removeDeliverableDocument,
+  removeRow,
+  replaceRow,
+  uploadDeliverableDocument,
+  type Row,
+} from './foundationApi'
 import { parcelLabel, type Context, type Field, type Register } from './registers'
 
 type Values = Record<string, string>
@@ -11,6 +20,7 @@ const AMOUNT = /^\d+(\.\d{1,2})?$/
 const valuesOf = (spec: Register, row: Row | null): Values => {
   const values: Values = {}
   for (const field of spec.fields) {
+    if (field.type === 'document') continue
     const saved = row?.[field.key]
     values[field.key] =
       saved === null || saved === undefined
@@ -25,6 +35,7 @@ const valuesOf = (spec: Register, row: Row | null): Values => {
 function problems(spec: Register, values: Values): Values {
   const errors: Values = {}
   for (const field of spec.fields) {
+    if (field.type === 'document') continue
     const text = values[field.key].trim()
     if (!text) {
       if (field.required) {
@@ -53,10 +64,12 @@ function problems(spec: Register, values: Values): Values {
 /** What is sent: a box left empty is sent as `null`, which clears the field. */
 const bodyOf = (spec: Register, values: Values): Record<string, unknown> =>
   Object.fromEntries(
-    spec.fields.map((field) => {
-      const text = values[field.key].trim()
-      return [field.key, text === '' ? null : text]
-    }),
+    spec.fields
+      .filter((field) => field.type !== 'document')
+      .map((field) => {
+        const text = values[field.key].trim()
+        return [field.key, text === '' ? null : text]
+      }),
   )
 
 type RecordDrawerProps = {
@@ -85,6 +98,9 @@ export default function RecordDrawer({
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [confirming, setConfirming] = useState(false)
+  // The uploaded file: one chosen here (sent after the record is saved) or the saved one removed.
+  const [chosen, setChosen] = useState<File | null>(null)
+  const [removingFile, setRemovingFile] = useState(false)
   const errors = submitted ? problems(spec, values) : {}
   const adding = row === null
 
@@ -98,9 +114,17 @@ export default function RecordDrawer({
     setBusy(true)
     try {
       const body = bodyOf(spec, values)
-      if (row) await replaceRow(projectId, spec.path, row.id, body)
-      else await addRow(projectId, spec.path, body)
+      const saved = row
+        ? await replaceRow(projectId, spec.path, row.id, body)
+        : await addRow(projectId, spec.path, body)
       toast(adding ? `${cap(spec.noun)} added` : `${cap(spec.noun)} saved`)
+      try {
+        if (chosen) await uploadDeliverableDocument(projectId, saved.id, chosen)
+        else if (removingFile && row) await removeDeliverableDocument(projectId, row.id)
+      } catch (e) {
+        // The record is saved already; saving again would add it twice, so close and say so.
+        toast(`The ${spec.noun} was saved, but the file was not: ${errorMessage(e)}`)
+      }
       onSaved()
       onClose()
     } catch (e) {
@@ -128,6 +152,28 @@ export default function RecordDrawer({
   }
 
   const control = (field: Field) => {
+    if (field.type === 'document') {
+      const name = row?.document_name
+      return (
+        <DocumentField
+          saved={
+            typeof name === 'string' && name
+              ? {
+                  name,
+                  type: String(row?.document_type ?? ''),
+                  size: typeof row?.document_size === 'number' ? row.document_size : null,
+                }
+              : null
+          }
+          chosen={chosen}
+          removing={removingFile}
+          loadSaved={() => loadDeliverableDocument(projectId, String(row?.id))}
+          onChoose={setChosen}
+          onRemove={setRemovingFile}
+          disabled={busy}
+        />
+      )
+    }
     const value = values[field.key]
     const change = (e: { target: { value: string } }) => set(field.key, e.target.value)
     if (field.type === 'textarea') {
@@ -238,7 +284,9 @@ export default function RecordDrawer({
           {spec.fields.map((field) => (
             <div
               key={field.key}
-              className={field.type === 'textarea' ? 'sm:col-span-2' : undefined}
+              className={
+                field.type === 'textarea' || field.type === 'document' ? 'sm:col-span-2' : undefined
+              }
             >
               <FormField label={field.label} required={field.required} error={errors[field.key]}>
                 {control(field)}

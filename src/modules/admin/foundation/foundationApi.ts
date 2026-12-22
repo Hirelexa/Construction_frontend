@@ -326,3 +326,25 @@ export async function loadEmployeeOptions(): Promise<Row[]> {
     if (rows.length >= page.total || page.items.length === 0) return rows
   }
 }
+
+// --- the uploaded file of a design deliverable ---------------------------------------------------
+
+const documentPath = (projectId: string, id: string): string =>
+  `/projects/${projectId}/design-deliverables/${id}/document`
+
+export function uploadDeliverableDocument(projectId: string, id: string, file: File): Promise<Row> {
+  const body = new FormData()
+  body.append('file', file)
+  return authedFetch<Row>(documentPath(projectId, id), {
+    method: 'POST',
+    body,
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+  })
+}
+
+export const removeDeliverableDocument = (projectId: string, id: string): Promise<Row> =>
+  authedFetch<Row>(documentPath(projectId, id), { method: 'DELETE' })
+
+/** The file's bytes: the request needs the sign-in, so a plain link cannot load it. */
+export const loadDeliverableDocument = (projectId: string, id: string): Promise<Blob> =>
+  authedFetch<Blob>(documentPath(projectId, id), { responseAs: 'blob' })
