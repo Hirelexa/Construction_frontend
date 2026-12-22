@@ -21,6 +21,7 @@ import {
   useToast,
 } from '@shared/components'
 import { useCan } from '@shared/auth/useCan'
+import { everyPage } from '@shared/api/pagination'
 import { cn } from '@shared/utils/cn'
 import { downloadBlob } from '@shared/utils/download'
 import { fmtDayYear, towerLabel } from '@shared/utils/format'
@@ -464,7 +465,9 @@ function LogModal({
   useEffect(() => {
     if (!open) return
     let live = true
-    listBookings(projectId, { status: ['booked', 'registered'] }, null, 100).then(
+    everyPage((cursor, limit) =>
+      listBookings(projectId, { status: ['booked', 'registered'] }, cursor, limit),
+    ).then(
       (page) => live && setBookings(page.items),
       () => live && setBookings([]),
     )

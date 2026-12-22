@@ -108,7 +108,7 @@ function renderAt(path: string) {
 function backend(initial: GeneralInfo = INFO, extra: Record<string, unknown> = {}) {
   let info = { ...initial }
   return mockApi({
-    '/projects?limit=100&offset=0': { body: LIST },
+    '/projects?limit=20&offset=0': { body: LIST },
     '/projects/general-options': { body: { companies: ['Bonsai'], business_units: [] } },
     '/projects/p1/foundation-summary': {
       body: {

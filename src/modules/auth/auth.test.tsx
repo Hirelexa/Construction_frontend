@@ -139,7 +139,7 @@ describe('signed out', () => {
             module_permissions: { crm: [], hrms: ['hrms:attendance_view_own'] },
           }),
         },
-        '/projects?limit=100&offset=0': {
+        '/projects?limit=20&offset=0': {
           body: { items: [], total: 0, limit: 100, offset: 0 },
         },
       })
@@ -482,7 +482,7 @@ describe('signed in', () => {
   it('offers sign out in the admin portal as well', async () => {
     mockApi({
       '/auth/logout': { status: 204 },
-      '/admin/users?limit=100': { body: { items: [], total: 0, limit: 100, offset: 0 } },
+      '/admin/users?limit=20&offset=0': { body: { items: [], total: 0, limit: 100, offset: 0 } },
       '/admin/roles': { body: [] },
     })
     startSession(

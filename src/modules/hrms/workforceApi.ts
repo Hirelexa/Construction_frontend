@@ -1,4 +1,5 @@
 import { authedFetch } from '@shared/auth/authedFetch'
+import { fetchEveryPage } from '@shared/api/pagination'
 import type { PageResponse } from './hrmsApi'
 
 /** Contract workforce, daily attendance and muster rolls. The server decides what each role may do. */
@@ -196,10 +197,9 @@ function qs(params: Record<string, string | number | undefined>): string {
 const WF = '/hrms/workforce'
 const SITE = '/hrms/site'
 
-export const listTrades = () =>
-  authedFetch<PageResponse<Trade>>(`${WF}/trades${qs({ limit: 100 })}`)
+export const listTrades = () => fetchEveryPage<PageResponse<Trade>>(`${WF}/trades${qs({})}`)
 export const listContractorOptions = () =>
-  authedFetch<PageResponse<ContractorOption>>(`${WF}/contractors${qs({ limit: 100 })}`)
+  fetchEveryPage<PageResponse<ContractorOption>>(`${WF}/contractors${qs({})}`)
 export const createTrade = (body: { code: string; name: string }) =>
   authedFetch<Trade>(`${WF}/trades`, { method: 'POST', body })
 export const updateTrade = (
@@ -208,8 +208,8 @@ export const updateTrade = (
 ) => authedFetch<Trade>(`${WF}/trades/${id}`, { method: 'PATCH', body })
 
 export const listWorkers = (params: { status?: WorkerStatus; q?: string } = {}) =>
-  authedFetch<PageResponse<Worker>>(
-    `${WF}/workers${qs({ limit: 100, worker_status: params.status, q: params.q })}`,
+  fetchEveryPage<PageResponse<Worker>>(
+    `${WF}/workers${qs({ worker_status: params.status, q: params.q })}`,
   )
 export const createWorker = (body: WorkerCreateInput) =>
   authedFetch<Worker>(`${WF}/workers`, { method: 'POST', body })
@@ -268,9 +268,7 @@ export async function downloadWorkerDocumentFile(workerId: string, document: Wor
 export const getInboxCounts = () => authedFetch<InboxCounts>(`${WF}/inbox-counts`)
 
 export const listWorkOrders = (status?: WorkOrderStatus) =>
-  authedFetch<PageResponse<WorkOrder>>(
-    `${WF}/work-orders${qs({ limit: 100, order_status: status })}`,
-  )
+  fetchEveryPage<PageResponse<WorkOrder>>(`${WF}/work-orders${qs({ order_status: status })}`)
 export const createWorkOrder = (body: WorkOrderCreateInput) =>
   authedFetch<WorkOrder>(`${WF}/work-orders`, { method: 'POST', body })
 export const updateWorkOrder = (
@@ -282,7 +280,7 @@ export const activateWorkOrder = (id: string) =>
 export const closeWorkOrder = (id: string) =>
   authedFetch<WorkOrder>(`${WF}/work-orders/${id}/close`, { method: 'POST', body: {} })
 export const listRates = (workOrderId: string) =>
-  authedFetch<PageResponse<Rate>>(`${WF}/work-orders/${workOrderId}/rates${qs({ limit: 100 })}`)
+  fetchEveryPage<PageResponse<Rate>>(`${WF}/work-orders/${workOrderId}/rates${qs({})}`)
 export const updateRate = (
   workOrderId: string,
   rateId: string,
@@ -296,9 +294,7 @@ export const addRate = (workOrderId: string, body: RateInput) =>
   authedFetch<Rate>(`${WF}/work-orders/${workOrderId}/rates`, { method: 'POST', body })
 
 export const listAllocations = (workOrderId?: string) =>
-  authedFetch<PageResponse<Allocation>>(
-    `${WF}/allocations${qs({ limit: 100, work_order_id: workOrderId })}`,
-  )
+  fetchEveryPage<PageResponse<Allocation>>(`${WF}/allocations${qs({ work_order_id: workOrderId })}`)
 export const allocateWorker = (body: AllocationInput) =>
   authedFetch<Allocation>(`${WF}/allocations`, { method: 'POST', body })
 export const updateAllocationDefaults = (
@@ -312,12 +308,12 @@ export const endAllocation = (id: string, endDate: string) =>
   })
 
 export const listSiteAttendance = (params: { work_date?: string; work_order_id?: string } = {}) =>
-  authedFetch<PageResponse<SiteAttendance>>(`${SITE}/attendance${qs({ limit: 100, ...params })}`)
+  fetchEveryPage<PageResponse<SiteAttendance>>(`${SITE}/attendance${qs({ ...params })}`)
 export const recordSiteAttendance = (body: AttendanceInput) =>
   authedFetch<SiteAttendance>(`${SITE}/attendance`, { method: 'POST', body })
 
 export const listMusters = (params: { muster_status?: MusterStatus; work_date?: string } = {}) =>
-  authedFetch<PageResponse<Muster>>(`${SITE}/muster-rolls${qs({ limit: 100, ...params })}`)
+  fetchEveryPage<PageResponse<Muster>>(`${SITE}/muster-rolls${qs({ ...params })}`)
 export const getMuster = (id: string) => authedFetch<Muster>(`${SITE}/muster-rolls/${id}`)
 export const generateMuster = (body: {
   work_order_id: string

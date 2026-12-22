@@ -4,6 +4,7 @@
  * as text so nothing is rounded on the wire. The screen never works out a total itself.
  */
 import { API_URL } from '@shared/api/client'
+import { walkPages } from '@shared/api/pagination'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { getAccessToken } from '@shared/auth/session'
 
@@ -406,7 +407,9 @@ export async function downloadCandidateFile(path: string, filename: string): Pro
   URL.revokeObjectURL(url)
 }
 export const loadCandidates = (positionId: string, stage: CandidateStage | '', q: string) =>
-  get<CandidatePage>('/candidates', { position_id: positionId, stage, q, limit: 100 })
+  walkPages((limit, offset) =>
+    get<CandidatePage>('/candidates', { position_id: positionId, stage, q, limit, offset }),
+  )
 export const createCandidate = (body: CandidateInput) =>
   send<Candidate>('POST', '/candidates', body)
 export const updateCandidate = (id: string, body: CandidateInput) =>
@@ -533,12 +536,15 @@ export const addManualAttendanceBulk = (body: {
   reason: string
 }) => send<AttendanceRecord[]>('POST', '/attendance/manual/bulk', body)
 export const loadRecords = (day: string, employeeId = '') =>
-  get<{ items: AttendanceRecord[]; total: number }>('/attendance/records', {
-    from: day,
-    to: day,
-    employee_id: employeeId,
-    limit: 100,
-  })
+  walkPages((limit, offset) =>
+    get<{ items: AttendanceRecord[]; total: number }>('/attendance/records', {
+      from: day,
+      to: day,
+      employee_id: employeeId,
+      limit,
+      offset,
+    }),
+  )
 export const correctAttendance = (
   id: string,
   body: { check_in_at?: string; check_out_at?: string; reason: string },

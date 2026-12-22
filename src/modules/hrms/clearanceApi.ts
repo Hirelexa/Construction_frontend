@@ -1,4 +1,5 @@
 import { authedFetch } from '@shared/auth/authedFetch'
+import { fetchEveryPage } from '@shared/api/pagination'
 import { loadWorkSites } from './api'
 import { loadSiteAttendanceOptions, loadSiteScope } from './portals/site/api'
 import { localDate } from './portals/site/today'
@@ -137,7 +138,7 @@ export const loadReadiness = (filters: {
   contractor_id?: string
   only_warnings?: boolean
   q?: string
-}) => authedFetch<ClearancePage>(`/hrms/workforce/clearances${query({ ...filters, limit: 100 })}`)
+}) => fetchEveryPage<ClearancePage>(`/hrms/workforce/clearances${query({ ...filters })}`)
 
 export const loadClearance = (workerId: string, projectId?: string) =>
   authedFetch<Clearance>(
@@ -154,7 +155,7 @@ export const loadGatePasses = (filters: {
   worker_id?: string
   pass_status?: GatePassStatus | ''
   q?: string
-}) => authedFetch<Page<GatePass>>(`/hrms/workforce/gate-passes${query({ ...filters, limit: 100 })}`)
+}) => fetchEveryPage<Page<GatePass>>(`/hrms/workforce/gate-passes${query({ ...filters })}`)
 
 export const issueGatePass = (body: GatePassCreate) =>
   authedFetch<GatePass>('/hrms/workforce/gate-passes', { method: 'POST', body })
@@ -169,12 +170,12 @@ export const scanGatePass = (token: string) =>
   authedFetch<GatePass>(`/hrms/workforce/gate-passes/scan/${encodeURIComponent(token)}`)
 
 export const loadContractorGatePasses = (passStatus?: GatePassStatus | '') =>
-  authedFetch<Page<GatePass>>(
-    `/hrms/contractor/gate-passes${query({ pass_status: passStatus, limit: 100 })}`,
+  fetchEveryPage<Page<GatePass>>(
+    `/hrms/contractor/gate-passes${query({ pass_status: passStatus })}`,
   )
 
 export const loadContractorClearances = () =>
-  authedFetch<ClearancePage>(`/hrms/contractor/clearances${query({ limit: 100 })}`)
+  fetchEveryPage<ClearancePage>(`/hrms/contractor/clearances${query({})}`)
 
 // ---- zone checklists ----------------------------------------------------------------------------
 
@@ -184,7 +185,7 @@ export const loadChecklists = (filters: {
   overall_status?: ChecklistStatus | ''
   date_from?: string
   date_to?: string
-}) => authedFetch<Page<Checklist>>(`/hrms/safety/checklists${query({ ...filters, limit: 100 })}`)
+}) => fetchEveryPage<Page<Checklist>>(`/hrms/safety/checklists${query({ ...filters })}`)
 
 export const submitChecklist = (body: ChecklistCreate) =>
   authedFetch<Checklist>('/hrms/safety/checklists', { method: 'POST', body })

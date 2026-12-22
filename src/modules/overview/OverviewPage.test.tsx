@@ -66,7 +66,7 @@ function mockAdminOverviewApi(
   )
 
   mockApi({
-    '/projects?limit=100&offset=0': {
+    '/projects?limit=20&offset=0': {
       body: {
         items: [
           {
@@ -86,7 +86,7 @@ function mockAdminOverviewApi(
         offset: 0,
       },
     },
-    '/admin/users?limit=100': {
+    '/admin/users?limit=20&offset=0': {
       body: {
         items: [
           { id: 'u1', status: 'active' },

@@ -22,6 +22,7 @@ import {
   toPaise,
   type Refund,
   type RefundAction,
+  everyPage,
 } from '@shared/api/planning'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
@@ -58,7 +59,9 @@ export default function RefundsTab({ projectId }: { projectId: string }) {
   const can = usePlanningCan(projectId)
   const [creating, setCreating] = useState(false)
   const [open, setOpen] = useState<Refund | null>(null)
-  const q = useRc2Query(`refunds:${projectId}`, () => refunds.list(projectId, { limit: 100 }))
+  const q = useRc2Query(`refunds:${projectId}`, () =>
+    everyPage((cursor, limit) => refunds.list(projectId, { cursor, limit })),
+  )
   const columns: Column<Refund>[] = [
     {
       id: 'amount',

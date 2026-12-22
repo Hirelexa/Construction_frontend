@@ -11,7 +11,7 @@ const page = (items: unknown[]) => ({
 describe('refreshProjects', () => {
   it('gives the switcher the projects, archived ones left out', async () => {
     mockApi({
-      '/projects?limit=100&offset=0': page([
+      '/projects?limit=20&offset=0': page([
         { id: 'a', name: 'Alpha', code: 'ALPHA', city: 'Pune', status: 'active' },
         { id: 'b', name: 'Beta', code: 'BETA', city: null, status: 'planning' },
         { id: 'c', name: 'Gamma', code: 'GAMMA', city: 'Goa', status: 'archived' },
@@ -28,7 +28,7 @@ describe('refreshProjects', () => {
   })
 
   it('keeps what the switcher had when the list cannot be loaded', async () => {
-    mockApi({ '/projects?limit=100&offset=0': { status: 500, body: {} } })
+    mockApi({ '/projects?limit=20&offset=0': { status: 500, body: {} } })
     const switcher = renderHook(() => useProjects())
     const before = switcher.result.current
     await expect(refreshProjects()).rejects.toBeDefined()

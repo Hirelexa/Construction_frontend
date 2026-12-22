@@ -82,7 +82,7 @@ describe('the contractor registers a worker mobile', () => {
     }
     const page = <T,>(items: T[]) => ({ items, total: items.length, limit: 100, offset: 0 })
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: page([]) },
+      '/projects?limit=20&offset=0': { body: page([]) },
       '/hrms/contractor/profile': {
         body: [
           {
@@ -98,7 +98,7 @@ describe('the contractor registers a worker mobile', () => {
       '/hrms/contractor/trades': {
         body: [{ id: 't1', code: 'MASON', name: 'Mason', skill_category: null }],
       },
-      '/hrms/contractor/workers?limit=100&contractor_id=c1': { body: page([worker]) },
+      '/hrms/contractor/workers?contractor_id=c1&limit=20&offset=0': { body: page([worker]) },
       '/hrms/contractor/workers': { status: 201, body: worker },
     })
     window.history.pushState({}, '', '/hrms/contractor/workers')

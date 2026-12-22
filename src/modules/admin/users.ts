@@ -1,4 +1,5 @@
 import { authedFetch } from '@shared/auth/authedFetch'
+import { fetchEveryPage } from '@shared/api/pagination'
 import { createStore } from '@shared/data/createStore'
 import { toLocalMinute, type ApiMember, type ApiPage } from './api'
 
@@ -51,7 +52,7 @@ const toUser = (m: ApiMember): AdminUser => ({
 export const adminUsers = createStore<AdminUser[]>([])
 
 export async function loadUsers(): Promise<void> {
-  const page = await authedFetch<ApiPage<ApiMember>>('/admin/users?limit=100')
+  const page = await fetchEveryPage<ApiPage<ApiMember>>('/admin/users')
   adminUsers.set(page.items.map(toUser))
 }
 

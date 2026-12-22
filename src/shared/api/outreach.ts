@@ -7,6 +7,7 @@
  * one is configured: `delivery` on a send result says which.
  */
 import { authedFetch } from '../auth/authedFetch'
+import { allPages } from './pagination'
 import { apiFetch } from './client'
 
 // --- channels and consent -----------------------------------------------------------------------
@@ -214,7 +215,7 @@ const mapTemplate = (t: ApiTemplate): MessageTemplate => ({
 
 const templatesPath = (projectId: string) => `/projects/${projectId}/message-templates`
 
-/** The project's templates by name (up to 100). Archived ones only when asked. */
+/** The project's templates by name. Archived ones only when asked. */
 export async function listTemplates(
   projectId: string,
   query: { channel?: TemplateChannel | null; archived?: boolean } = {},
@@ -222,11 +223,10 @@ export async function listTemplates(
   const params = new URLSearchParams()
   if (query.channel) params.set('channel', query.channel)
   if (query.archived) params.set('archived', 'true')
-  params.set('limit', '100')
-  const page = await authedFetch<{ items: ApiTemplate[] }>(
-    `${templatesPath(projectId)}?${params.toString()}`,
+  const items = await allPages<ApiTemplate>(
+    `${templatesPath(projectId)}${params.size ? `?${params.toString()}` : ''}`,
   )
-  return page.items.map(mapTemplate)
+  return items.map(mapTemplate)
 }
 
 export async function getTemplate(projectId: string, templateId: string): Promise<MessageTemplate> {

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useAsync } from '@shared/api/useAsync'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { fetchEveryPage } from '@shared/api/pagination'
 import { isModuleEnabled } from '@shared/auth/access'
 import { useSession } from '@shared/auth/session'
 import { hasAdminPermission } from '@shared/auth/useCan'
@@ -49,7 +50,7 @@ export function useOverviewLive() {
   const projects = useAsync('projects:all', loadAllProjects, { enabled: signedIn })
   const users = useAsync(
     'overview:users',
-    () => authedFetch<ApiPage<OverviewUser>>('/admin/users?limit=100'),
+    () => fetchEveryPage<ApiPage<OverviewUser>>('/admin/users'),
     { enabled: signedIn && canReadUsers },
   )
   const roles = useAsync(

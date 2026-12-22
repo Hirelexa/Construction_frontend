@@ -23,6 +23,7 @@ import {
   type Job,
   type Funding,
   type Period,
+  everyPage,
 } from '@shared/api/planning'
 import {
   ProjectBoundary,
@@ -89,10 +90,10 @@ function Body({ projectId }: { projectId: string }) {
     setSearch(writeFilters(search, patch), { replace: true })
   const can = usePlanningCan(projectId)
   const scenarios = useRc2Query(`scenarios:${projectId}`, () =>
-    forecasts.scenarios.list(projectId, { limit: 100 }),
+    everyPage((cursor, limit) => forecasts.scenarios.list(projectId, { cursor, limit })),
   )
   const plans = useRc2Query(`fc-plans:${projectId}`, () =>
-    salesPlans.list(projectId, { limit: 100 }),
+    everyPage((cursor, limit) => salesPlans.list(projectId, { cursor, limit })),
   )
   const forecast = useRc2Query(
     `forecast:${projectId}:${f.forecast}`,
@@ -527,7 +528,9 @@ function Drill({
   onClose: () => void
 }) {
   const q = useRc2Query(`fc-entries:${projectId}:${forecastId}:${period.start}`, () =>
-    forecasts.entries(projectId, forecastId, { period: period.start, limit: 100 }),
+    everyPage((cursor, limit) =>
+      forecasts.entries(projectId, forecastId, { period: period.start, cursor, limit }),
+    ),
   )
   return (
     <Card>

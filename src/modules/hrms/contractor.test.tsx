@@ -99,7 +99,7 @@ describe('Contractor workspace', () => {
   it('opens a contractor on their dashboard with KPIs and linked accounts table', async () => {
     signInAs('Member', CONTRACTOR)
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/contractor/summary': { body: SUMMARY },
       '/hrms/contractor/profile': { body: PROFILE },
     })
@@ -121,7 +121,7 @@ describe('Contractor workspace', () => {
     // Relative links here used to stack up (/home/documents/home/...) until React gave up.
     signInAs('Member', CONTRACTOR)
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/contractor/summary': {
         body: { ...SUMMARY, open_replacements: 1, open_disputes: 1 },
       },
@@ -150,14 +150,14 @@ describe('Contractor workspace', () => {
       created_at: '2026-12-09T08:00:00Z',
     }
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/contractor/profile': {
         body: [{ ...PROFILE[0], contact_person: 'Anil Verma' }],
       },
       '/hrms/contractor/trades': {
         body: [{ id: 't1', code: 'MASON', name: 'Mason', skill_category: null }],
       },
-      '/hrms/contractor/workers?limit=100&contractor_id=c1': { body: page([worker]) },
+      '/hrms/contractor/workers?contractor_id=c1&limit=20&offset=0': { body: page([worker]) },
       '/hrms/contractor/workers': { status: 201, body: worker },
     })
     renderAt('/hrms/contractor/workers')
@@ -198,8 +198,8 @@ describe('Contractor workspace', () => {
   it('lists contractor worker documents clearly across all workers in a table with Add document modal', async () => {
     signInAs('Member', CONTRACTOR)
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/contractor/workers?limit=100': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/contractor/workers?limit=20&offset=0': {
         body: page([
           {
             id: 'w1',
@@ -296,7 +296,7 @@ describe('Contractor workspace', () => {
   it('totals the chosen muster rolls, blocks a negative net, and sends the declared amount', async () => {
     signInAs('Member', CONTRACTOR)
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/contractor/billable-musters': {
         body: [
           billable('m1', '2026-12-06', '1040.00'),
@@ -304,8 +304,8 @@ describe('Contractor workspace', () => {
           billable('m3', '2026-12-07', '500.00', 'o2', 'WO-002'),
         ],
       },
-      '/hrms/invoices?limit=100': { body: page([]) },
-      '/hrms/payments?limit=100': { body: page([]) },
+      '/hrms/invoices?limit=20&offset=0': { body: page([]) },
+      '/hrms/payments?limit=20&offset=0': { body: page([]) },
       '/hrms/invoices': { status: 201, body: { id: 'i1' } },
     })
     renderAt('/hrms/contractor/invoices')
@@ -376,17 +376,17 @@ describe('Replacement requests in the HR workforce page', () => {
   })
 
   const routes = (decide: Record<string, unknown> = {}) => ({
-    '/projects?limit=100&offset=0': { body: PROJECTS },
-    '/hrms/workforce/workers?limit=100': { body: page([]) },
-    '/hrms/workforce/work-orders?limit=100': { body: page([]) },
-    '/hrms/workforce/allocations?limit=100': { body: page([]) },
+    '/projects?limit=20&offset=0': { body: PROJECTS },
+    '/hrms/workforce/workers?limit=20&offset=0': { body: page([]) },
+    '/hrms/workforce/work-orders?limit=20&offset=0': { body: page([]) },
+    '/hrms/workforce/allocations?limit=20&offset=0': { body: page([]) },
     '/hrms/workforce/inbox-counts': {
       body: { workers_to_verify: 0, documents_expiring: 0, muster_rolls_to_verify: 0 },
     },
-    '/hrms/workforce/trades?limit=100': { body: page([]) },
-    '/hrms/workforce/contractors?limit=100': { body: page([]) },
+    '/hrms/workforce/trades?limit=20&offset=0': { body: page([]) },
+    '/hrms/workforce/contractors?limit=20&offset=0': { body: page([]) },
     '/hrms/work-sites': { body: [] },
-    '/hrms/workforce/replacements?limit=100': { body: page([REQUEST]) },
+    '/hrms/workforce/replacements?limit=20&offset=0': { body: page([REQUEST]) },
     ...decide,
   })
 

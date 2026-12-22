@@ -8,7 +8,7 @@ import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
 import { periodLabel, rangeDates } from './api'
 
 const M = '/projects/pid/marketing'
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 const { from, to } = rangeDates('month')
 const RANGE = `from=${from}&to=${to}`
 

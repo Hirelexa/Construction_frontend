@@ -19,6 +19,7 @@ import {
   isPending,
   type Scenario,
   type ScenarioDraft,
+  everyPage,
 } from '@shared/api/planning'
 import {
   ProjectBoundary,
@@ -62,7 +63,7 @@ export default function ScenariosPage() {
 function Body({ projectId }: { projectId: string }) {
   const [search] = useSearchParams()
   const q = useRc2Query(`scenarios-page:${projectId}`, () =>
-    forecasts.scenarios.list(projectId, { limit: 100 }),
+    everyPage((cursor, limit) => forecasts.scenarios.list(projectId, { cursor, limit })),
   )
   const can = usePlanningCan(projectId)
   const [adding, setAdding] = useState(false)

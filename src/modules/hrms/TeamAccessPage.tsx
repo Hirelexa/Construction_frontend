@@ -15,6 +15,7 @@ import ModuleRolesPanel from '@modules/admin/access/ModuleRolesPanel'
 import SiteAssignmentsPanel from './SiteAssignmentsPanel'
 import { TableShimmer } from './TableShimmer'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { walkPages } from '@shared/api/pagination'
 import { useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
 import {
@@ -56,7 +57,10 @@ export default function TeamAccessPage() {
 
   const refresh = useCallback(
     () =>
-      Promise.all([loadAccessRoles(SCOPE), loadAccessMembers(SCOPE, 100, 0)]).then(
+      Promise.all([
+        loadAccessRoles(SCOPE),
+        walkPages((limit, offset) => loadAccessMembers(SCOPE, limit, offset)),
+      ]).then(
         ([nextRoles, page]) => {
           setRoles(nextRoles)
           setMembers(page.items)

@@ -4,6 +4,7 @@
  * it. The server checks who may do what; the screens only follow it.
  */
 import { authedFetch } from '@shared/auth/authedFetch'
+import { PAGE_SIZE } from '@shared/api/pagination'
 import type { PageStatus } from '@modules/admin/foundation/foundationApi'
 
 export type WorkflowSummary = {
@@ -66,9 +67,9 @@ export async function loadRequests(
   scope: RequestScope,
 ): Promise<ApprovalRequest[]> {
   const rows: ApprovalRequest[] = []
-  for (let offset = 0; ; offset += 100) {
+  for (let offset = 0; ; offset += PAGE_SIZE) {
     const page = await authedFetch<{ items: ApprovalRequest[]; total: number }>(
-      `/projects/${projectId}/approval-requests?scope=${scope}&limit=100&offset=${offset}`,
+      `/projects/${projectId}/approval-requests?scope=${scope}&limit=${PAGE_SIZE}&offset=${offset}`,
     )
     rows.push(...page.items)
     if (rows.length >= page.total || page.items.length === 0) return rows

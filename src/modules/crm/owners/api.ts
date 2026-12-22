@@ -714,7 +714,7 @@ export type BookableUnit = {
 
 export type ProjectPick = { id: string; name: string }
 
-export const listProjects = () => allPages<ProjectPick>('/projects', 100)
+export const listProjects = () => allPages<ProjectPick>('/projects')
 
 export const findLeads = async (projectId: string, q: string, limit = 50) =>
   (

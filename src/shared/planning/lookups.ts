@@ -1,6 +1,7 @@
 import { authedFetch } from '@shared/auth/authedFetch'
 import { ApiError } from '../api/client'
-import { marketingPlans, salesPlans } from '../api/planning'
+import { fetchEveryPage, PAGE_SIZE } from '../api/pagination'
+import { marketingPlans, salesPlans, everyPage } from '../api/planning'
 import { listLeadSources } from '../api/leadSources'
 import type { PickOption } from './EntityPicker'
 
@@ -126,9 +127,10 @@ export const employeeOptions =
 export const memberOptions =
   (projectId: string) =>
   async (q: string): Promise<PickOption[]> => {
-    const r = await authedFetch<{
+    const r = await fetchEveryPage<{
       items: { user_id: string; name: string; email: string; role_name: string }[]
-    }>(`/admin/projects/${projectId}/members${qs({ limit: 100 })}`)
+      total: number
+    }>(`/admin/projects/${projectId}/members`)
     return r.items
       .filter((m) => has(`${m.name} ${m.email}`, q))
       .map((m) => ({ id: m.user_id, label: m.name, hint: `${m.role_name} · ${m.email}` }))
@@ -165,7 +167,7 @@ export const isRefused = (e: unknown): boolean => e instanceof ApiError && e.sta
 export const salesPlanOptions =
   (projectId: string) =>
   async (q: string): Promise<PickOption[]> =>
-    (await salesPlans.list(projectId, { limit: 100 })).items
+    (await everyPage((cursor, limit) => salesPlans.list(projectId, { cursor, limit }))).items
       .filter((p) => has(p.name, q))
       .map((p) => ({
         id: p.id,
@@ -200,7 +202,7 @@ export async function loadBookingIndex(projectId: string): Promise<Map<string, B
         tower_name: string
       }[]
       next_cursor: string | null
-    }>(`/projects/${projectId}/bookings${qs({ limit: 100, cursor })}`)
+    }>(`/projects/${projectId}/bookings${qs({ limit: PAGE_SIZE, cursor })}`)
     for (const b of page.items)
       out.set(b.id, {
         id: b.id,
@@ -221,8 +223,8 @@ export const bookingTitle = (b: BookingRef | undefined): string =>
 /** Names of the project's people, when this user may browse them (otherwise empty). */
 export async function loadUserNames(projectId: string): Promise<Map<string, string>> {
   try {
-    const r = await authedFetch<{ items: { user_id: string; name: string }[] }>(
-      `/admin/projects/${projectId}/members${qs({ limit: 100 })}`,
+    const r = await fetchEveryPage<{ items: { user_id: string; name: string }[]; total: number }>(
+      `/admin/projects/${projectId}/members`,
     )
     return new Map(r.items.map((m) => [m.user_id, m.name]))
   } catch {
@@ -233,7 +235,7 @@ export async function loadUserNames(projectId: string): Promise<Map<string, stri
 export const marketingPlanOptions =
   (projectId: string) =>
   async (q: string): Promise<PickOption[]> =>
-    (await marketingPlans.list(projectId, { limit: 100 })).items
+    (await everyPage((cursor, limit) => marketingPlans.list(projectId, { cursor, limit }))).items
       .map((p) => ({
         id: p.id,
         label: `Marketing projection · ${p.month.slice(0, 7)}`,

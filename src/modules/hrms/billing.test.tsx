@@ -74,9 +74,9 @@ describe('Contractor billing', () => {
   it('offers only the next check to the person who holds it', async () => {
     signIn(['hrms:invoice_verify_records'])
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/invoices?limit=100': { body: page([invoice('manpower_verified')]) },
-      '/hrms/workforce/work-orders?limit=100': { body: page([]) },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/invoices?limit=20&offset=0': { body: page([invoice('manpower_verified')]) },
+      '/hrms/workforce/work-orders?limit=20&offset=0': { body: page([]) },
       '/hrms/invoices/i1/verify-records': { body: invoice('records_verified') },
     })
 
@@ -94,7 +94,7 @@ describe('Contractor billing', () => {
 
   it('has no billing page for someone without a billing permission', async () => {
     signIn(['hrms:view'])
-    mockApi({ '/projects?limit=100&offset=0': { body: PROJECTS } })
+    mockApi({ '/projects?limit=20&offset=0': { body: PROJECTS } })
     renderAt('/hrms/billing')
     expect(
       await screen.findByText('You do not have access to contractor billing'),

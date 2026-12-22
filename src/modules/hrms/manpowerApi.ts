@@ -1,4 +1,5 @@
 import { authedFetch } from '@shared/auth/authedFetch'
+import { fetchEveryPage } from '@shared/api/pagination'
 import type { PageResponse } from './hrmsApi'
 
 /**
@@ -183,12 +184,12 @@ export const listPlanProjects = () =>
 export const loadPlanOptions = (projectId: string) =>
   authedFetch<PlanOptions>(`${PLANS}/options${qs({ project_id: projectId })}`)
 export const loadCoverage = (params: { projectId?: string; on?: string } = {}) =>
-  authedFetch<Coverage>(
-    `${PLANS}/coverage${qs({ limit: 100, project_id: params.projectId, on: params.on })}`,
+  fetchEveryPage<Coverage>(
+    `${PLANS}/coverage${qs({ project_id: params.projectId, on: params.on })}`,
   )
 export const listPlans = (status?: 'active' | 'closed', projectId?: string) =>
-  authedFetch<PageResponse<ManpowerPlan>>(
-    `${PLANS}${qs({ limit: 100, plan_status: status, project_id: projectId })}`,
+  fetchEveryPage<PageResponse<ManpowerPlan>>(
+    `${PLANS}${qs({ plan_status: status, project_id: projectId })}`,
   )
 export const createPlan = (body: PlanInput) =>
   authedFetch<ManpowerPlan>(PLANS, { method: 'POST', body })
@@ -198,7 +199,7 @@ export const updatePlan = (
 ) => authedFetch<ManpowerPlan>(`${PLANS}/${id}`, { method: 'PATCH', body })
 
 export const listRequisitions = (status?: RequisitionStatus) =>
-  authedFetch<PageResponse<Requisition>>(`${REQS}${qs({ limit: 100, requisition_status: status })}`)
+  fetchEveryPage<PageResponse<Requisition>>(`${REQS}${qs({ requisition_status: status })}`)
 export const createRequisition = (body: RequisitionInput) =>
   authedFetch<Requisition>(REQS, { method: 'POST', body })
 export const decideRequisition = (
@@ -212,9 +213,9 @@ export const decideRequisition = (
   })
 
 export const listTransfers = (status?: TransferStatus) =>
-  authedFetch<PageResponse<Transfer>>(`${TRANSFERS}${qs({ limit: 100, transfer_status: status })}`)
+  fetchEveryPage<PageResponse<Transfer>>(`${TRANSFERS}${qs({ transfer_status: status })}`)
 export const listDeployedWorkers = () =>
-  authedFetch<PageResponse<DeployedWorker>>(`${TRANSFERS}/deployed${qs({ limit: 100 })}`)
+  fetchEveryPage<PageResponse<DeployedWorker>>(`${TRANSFERS}/deployed${qs({})}`)
 export const loadTransferTargets = (allocationId: string) =>
   authedFetch<TransferTarget[]>(`${TRANSFERS}/targets${qs({ allocation_id: allocationId })}`)
 export const requestTransfer = (body: TransferInput) =>

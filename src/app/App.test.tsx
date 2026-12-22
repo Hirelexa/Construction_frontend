@@ -112,10 +112,10 @@ describe('app routes', () => {
       900,
     )
     mockApi({
-      '/projects?limit=100&offset=0': {
+      '/projects?limit=20&offset=0': {
         body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
       },
-      '/projects/pid/lead-lists?limit=100&offset=0': {
+      '/projects/pid/lead-lists?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
     })

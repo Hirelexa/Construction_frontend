@@ -1,4 +1,5 @@
 import { authedFetch } from '@shared/auth/authedFetch'
+import { fetchEveryPage } from '@shared/api/pagination'
 
 /** The contractor's own workspace. The server limits every call to the firms the login is linked to. */
 
@@ -187,16 +188,15 @@ export const loadDeployments = (current = true) =>
   authedFetch<DeploymentView[]>(`${C}/deployments?current=${current}`)
 export const loadSafetyTalks = () => authedFetch<Page<SafetyTalkView>>(`${C}/safety-talks?limit=50`)
 export const loadContacts = () => authedFetch<ContactsRead>(`${C}/contacts`)
-export const loadMusters = () => authedFetch<Page<ContractorMuster>>(`${C}/musters?limit=100`)
+export const loadMusters = () => fetchEveryPage<Page<ContractorMuster>>(`${C}/musters`)
 export const loadMuster = (id: string) => authedFetch<ContractorMuster>(`${C}/musters/${id}`)
 export const loadBillableMusters = () => authedFetch<BillableMuster[]>(`${C}/billable-musters`)
 export const loadWageRegisters = () =>
-  authedFetch<Page<ContractorWageRegister>>(`${C}/wage-registers?limit=100`)
+  fetchEveryPage<Page<ContractorWageRegister>>(`${C}/wage-registers`)
 export const loadWageRegister = (id: string) =>
   authedFetch<ContractorWageRegister>(`${C}/wage-registers/${id}`)
 
-export const loadMyReplacements = () =>
-  authedFetch<Page<Replacement>>(`${C}/replacements?limit=100`)
+export const loadMyReplacements = () => fetchEveryPage<Page<Replacement>>(`${C}/replacements`)
 export const requestReplacement = (body: {
   allocation_id: string
   reason_code: ReplacementReason
@@ -209,8 +209,8 @@ export const cancelReplacement = (id: string) =>
 
 /** HR's queue: the same requests, with the decision. */
 export const loadReplacementQueue = (status?: ReplacementStatus) =>
-  authedFetch<Page<Replacement>>(
-    `${HR}/replacements?limit=100${status ? `&replacement_status=${status}` : ''}`,
+  fetchEveryPage<Page<Replacement>>(
+    `${HR}/replacements${status ? `?replacement_status=${status}` : ''}`,
   )
 export const decideReplacement = (id: string, body: { approve: boolean; note?: string | null }) =>
   authedFetch<Replacement>(`${HR}/replacements/${id}/decision`, { method: 'POST', body })

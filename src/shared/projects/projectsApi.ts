@@ -90,8 +90,7 @@ function toBody(input: ProjectInput): Record<string, unknown> {
 }
 
 /** Every project of the organization, archived ones included. */
-export const loadAllProjects = (): Promise<ProjectDetail[]> =>
-  allPages<ProjectDetail>('/projects', 100)
+export const loadAllProjects = (): Promise<ProjectDetail[]> => allPages<ProjectDetail>('/projects')
 
 export const createProject = (input: ProjectInput): Promise<ProjectDetail> =>
   authedFetch<ProjectDetail>('/projects', { method: 'POST', body: toBody(input) })

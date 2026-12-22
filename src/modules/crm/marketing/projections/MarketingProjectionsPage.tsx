@@ -21,6 +21,7 @@ import {
   salesPlans,
   type MarketingPlan,
   type MarketingResult,
+  everyPage,
 } from '@shared/api/planning'
 import {
   NamedSelect,
@@ -64,7 +65,7 @@ export default function MarketingProjectionsPage() {
 
 function Body({ projectId }: { projectId: string }) {
   const plans = useRc2Query(`mkt-plans:${projectId}`, () =>
-    marketingPlans.list(projectId, { limit: 100 }),
+    everyPage((cursor, limit) => marketingPlans.list(projectId, { cursor, limit })),
   )
   const [editing, setEditing] = useState(false)
   const can = usePlanningCan(projectId)
@@ -128,7 +129,7 @@ function PlanCard({
   const can = usePlanningCan(projectId)
   const keys = useRef(new IntentKeys())
   const perf = useRc2Query(`mkt-perf:${projectId}:${plan.id}:${plan.version}`, () =>
-    marketingPlans.performance(projectId, plan.id, { limit: 100 }),
+    everyPage((cursor, limit) => marketingPlans.performance(projectId, plan.id, { cursor, limit })),
   )
   const [err, setErr] = useState<string | null>(null)
   const f = plan.funnel
@@ -295,7 +296,7 @@ function Editor({
       : base
   })
   const salesPlanList = useRc2Query(`mkt-sales-plans:${projectId}`, () =>
-    salesPlans.list(projectId, { limit: 100 }),
+    everyPage((cursor, limit) => salesPlans.list(projectId, { cursor, limit })),
   )
   const problems = validate(form)
   const [shown, setShown] = useState(false)

@@ -11,7 +11,7 @@ import { resetProject } from '../../../shared/project/project'
 import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
 
 const P = '/projects/pid'
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 const STATUS: Record<string, string> = {}
 // A-0101 is a 2 BHK, A-0102 a 1 BHK (no floor plan page) and A-0201 a 3 BHK.
 const TYPE: Record<string, string> = { u1: 'k1', u2: 'k3', u3: 'k2' }
@@ -428,7 +428,7 @@ describe('Inventory page', () => {
       routes({
         [`${P}/booking-drafts/mine`]: { body: null },
         [`${P}/units?status=open&q=A-0102&limit=20`]: { body: { items: [bookable] } },
-        [`${P}/units?status=open&limit=100`]: { body: { items: [] } },
+        [`${P}/units?status=open&limit=20&offset=0`]: { body: { items: [] } },
         [`${P}/leads?limit=50`]: { body: { items: [], next_cursor: null } },
         [`${P}/bookings/terms`]: {
           body: { terms: [], custom: false, aos_days: 15, aos_share_percent: 20 },

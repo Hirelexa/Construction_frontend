@@ -48,7 +48,7 @@ describe('searching replacement requests', () => {
       decision_note: null,
     })
     mockApi({
-      '/hrms/workforce/replacements?limit=100': {
+      '/hrms/workforce/replacements?limit=20&offset=0': {
         body: page([
           row('1', 'Ravi Kumar', 'Apex Masonry', 'WO-001'),
           row('2', 'Mohan Lal', 'Test Labour Co', 'WO-002'),
@@ -99,13 +99,15 @@ describe('searching clearances and gate passes', () => {
     })
     const both = [worker('Mohan Lal', 'W-000004'), worker('Ravi Kumar', 'W-000001')]
     const { calls } = mockApi({
-      '/hrms/workforce/clearances?only_warnings=false&limit=100': {
+      '/hrms/workforce/clearances?only_warnings=false&limit=20&offset=0': {
         body: { ...page(both), deployed: 2, cleared: 2 },
       },
-      '/hrms/workforce/clearances?only_warnings=false&q=mohan&limit=100': {
+      '/hrms/workforce/clearances?only_warnings=false&q=mohan&limit=20&offset=0': {
         body: { ...page([both[0]]), deployed: 1, cleared: 1 },
       },
-      '/hrms/workforce/gate-passes?pass_status=active&q=mohan&limit=100': { body: page([]) },
+      '/hrms/workforce/gate-passes?pass_status=active&q=mohan&limit=20&offset=0': {
+        body: page([]),
+      },
     })
     render(
       <AppProviders>
@@ -120,7 +122,7 @@ describe('searching clearances and gate passes', () => {
     expect(screen.queryByText('Ravi Kumar')).not.toBeInTheDocument()
     expect(
       calls.some((c) =>
-        c.url.endsWith('/hrms/workforce/clearances?only_warnings=false&q=mohan&limit=100'),
+        c.url.endsWith('/hrms/workforce/clearances?only_warnings=false&q=mohan&limit=20&offset=0'),
       ),
     ).toBe(true)
 

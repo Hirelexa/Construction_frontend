@@ -37,11 +37,11 @@ const LEADS = Array.from({ length: 25 }, (_, i) => ({
 
 type Routes = NonNullable<Parameters<typeof mockApi>[0]>
 const routes = (over: Routes = {}): Routes => ({
-  '/projects?limit=100&offset=0': {
+  '/projects?limit=20&offset=0': {
     body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
   },
   '/auth/me': { body: { id: ME, name: 'Praveena K' } },
-  '/admin/users?limit=100': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
+  '/admin/users?limit=20&offset=0': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
   [`${P}/leads?limit=20`]: { body: { items: LEADS.slice(0, 20), next_cursor: 'page2' } },
   [`${P}/leads?limit=20&cursor=page2`]: { body: { items: LEADS.slice(20), next_cursor: null } },
   [`${P}/leads/stats?group_by=status`]: { body: { total: 25 } },

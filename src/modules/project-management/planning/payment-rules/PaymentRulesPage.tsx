@@ -21,6 +21,7 @@ import {
   paymentRules,
   type Mapping,
   type MappingDraft,
+  everyPage,
 } from '@shared/api/planning'
 import {
   NamedSelect,
@@ -71,7 +72,9 @@ function PaymentRules({ projectId }: { projectId: string }) {
   const plans = useAsync(`pr-plans:${projectId}`, () => loadPaymentPlans(projectId))
   const [planId, setPlanId] = useState('')
   const rules = useRc2Query(`pay-rules:${projectId}:${planId}`, () =>
-    paymentRules.list(projectId, { payment_plan_id: planId, limit: 100 }),
+    everyPage((cursor, limit) =>
+      paymentRules.list(projectId, { payment_plan_id: planId, cursor, limit }),
+    ),
   )
   const version = useRc2Query(
     `pay-plan-version:${projectId}:${planId}`,

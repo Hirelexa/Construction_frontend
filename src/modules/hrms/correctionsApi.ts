@@ -1,4 +1,5 @@
 import { authedFetch } from '@shared/auth/authedFetch'
+import { fetchEveryPage } from '@shared/api/pagination'
 
 export type Correction = {
   id: string
@@ -25,7 +26,7 @@ export const RAISED_BY: Record<Correction['raised_as'], string> = {
 }
 
 export const loadCorrections = () =>
-  authedFetch<{ items: Correction[]; total: number }>('/hrms/corrections?limit=100')
+  fetchEveryPage<{ items: Correction[]; total: number }>('/hrms/corrections')
 
 export const decideCorrection = (id: string, body: { approve: boolean; note: string | null }) =>
   authedFetch<Correction>(`/hrms/corrections/${id}/decision`, { method: 'POST', body })

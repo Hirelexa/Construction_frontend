@@ -10,7 +10,7 @@ import { rangeDates } from '../marketing/api'
 import { stockByType } from './dashboardApi'
 
 const P = '/projects/pid'
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 const { from, to } = rangeDates('month')
 const analyticsPeriod = presetPeriod('90d')
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -263,13 +263,13 @@ const routes = (over: Routes = {}): Routes => ({
       overdue_count: 1,
     },
   },
-  [`${P}/invoices?status=open&limit=100`]: {
+  [`${P}/invoices?status=open&limit=20&offset=0`]: {
     body: {
       items: [invoice('i2', 'Vikram Shah', daysFromNow(5), 'open', '1500000.00')],
       next_cursor: null,
     },
   },
-  [`${P}/invoices?status=overdue&limit=100`]: {
+  [`${P}/invoices?status=overdue&limit=20&offset=0`]: {
     body: {
       items: [invoice('i1', 'Asha Rao', daysFromNow(-10), 'overdue', '2500000.00')],
       next_cursor: null,
@@ -419,7 +419,9 @@ describe('Dashboard on live data: the header', () => {
             overdue_count: 0,
           },
         },
-        [`${P}/invoices?status=overdue&limit=100`]: { body: { items: [], next_cursor: null } },
+        [`${P}/invoices?status=overdue&limit=20&offset=0`]: {
+          body: { items: [], next_cursor: null },
+        },
       }),
     )
     renderAt('/dashboard')
@@ -603,8 +605,10 @@ describe('Dashboard on live data: cash, agenda and collections', () => {
     mockApi(
       routes({
         '&limit=20': VISITS([]),
-        [`${P}/invoices?status=overdue&limit=100`]: { body: { items: [], next_cursor: null } },
-        [`${P}/invoices?status=open&limit=100`]: { body: { items: [], next_cursor: null } },
+        [`${P}/invoices?status=overdue&limit=20&offset=0`]: {
+          body: { items: [], next_cursor: null },
+        },
+        [`${P}/invoices?status=open&limit=20&offset=0`]: { body: { items: [], next_cursor: null } },
         [`${P}/bank-accounts/a1/reconciliation?month=${MONTH}-01&tab=to_review`]: {
           body: { summary: { to_review_lines: 0 } },
         },
@@ -762,8 +766,8 @@ describe('Dashboard on live data: reminders and permissions', () => {
     const { calls } = mockApi(
       routes({
         [`${P}/invoices/stats?status=all`]: denied,
-        [`${P}/invoices?status=open&limit=100`]: denied,
-        [`${P}/invoices?status=overdue&limit=100`]: denied,
+        [`${P}/invoices?status=open&limit=20&offset=0`]: denied,
+        [`${P}/invoices?status=overdue&limit=20&offset=0`]: denied,
         [`${P}/cash-flow?granularity=month`]: denied,
         [`${P}/marketing/summary?from=${from}&to=${to}`]: denied,
         '&limit=20': denied,
