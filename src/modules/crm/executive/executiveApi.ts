@@ -55,8 +55,30 @@ export type Construction = {
   items: (MilestoneLike & { seq: number })[]
   progress: { percent: number; completed: number; total: number }
 }
+/** The milestones endpoint needs a tower, so every tower's schedule is read and combined. */
 export const loadConstruction = (projectId: string): Promise<Construction | null> =>
-  soft(authedFetch<Construction>(`${base(projectId)}/milestones`))
+  soft(
+    (async () => {
+      const { towers } = await authedFetch<{ towers: { id: string }[] }>(
+        `${base(projectId)}/structure`,
+      )
+      const reports = await Promise.all(
+        towers.map((t) =>
+          authedFetch<Construction>(`${base(projectId)}/milestones?tower_id=${t.id}`),
+        ),
+      )
+      const items = reports.flatMap((r) => r.items)
+      const completed = items.filter((m) => m.status === 'completed').length
+      return {
+        items,
+        progress: {
+          completed,
+          total: items.length,
+          percent: items.length ? Math.round((completed * 100) / items.length) : 0,
+        },
+      }
+    })(),
+  )
 
 /** Sum of money strings as paise-exact text, null-safe. */
 export const total = (values: readonly (string | null)[]): string | null =>

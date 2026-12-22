@@ -3,7 +3,13 @@ import { Search, X } from 'lucide-react'
 import { cn } from '@shared/utils/cn'
 import { errorMessage } from '../api/client'
 
-export type PickOption = { id: string; label: string; hint?: string }
+export type PickOption = {
+  id: string
+  label: string
+  hint?: string
+  /** Extra facts of the record (a version, a scope) for the form that chose it. */
+  meta?: Record<string, string | number>
+}
 
 type Props = {
   /** Visible name of the thing being picked ("Customer", "Unit" …); also the accessible name. */

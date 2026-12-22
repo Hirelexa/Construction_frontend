@@ -32,12 +32,14 @@ import {
   displayMoney,
   monthLabel,
   useRc2Query,
+  useDirectory,
   usePlanningCan,
   useSpcfProject,
 } from '@shared/planning'
+import { AllocationsPanel, ExclusionsPanel, RevisionsPanel } from './PlanRc3Panels'
 import { STATE_TONE, label } from './statusTone'
 
-const NEEDS_REASON = new Set(['return', 'cancel', 'reject'])
+const NEEDS_REASON = new Set(['return', 'cancel', 'reject', 'revise'])
 const NEEDS_APPROVAL = new Set(['approve', 'return', 'reject'])
 
 export default function PlanDetailPage() {
@@ -203,7 +205,10 @@ function PlanBody({
         />
       </div>
       <Performance projectId={projectId} plan={plan} />
+      <AllocationsPanel projectId={projectId} plan={plan} onSaved={reload} />
+      <ExclusionsPanel projectId={projectId} plan={plan} onSaved={reload} />
       <Approvals projectId={projectId} plan={plan} />
+      <RevisionsPanel projectId={projectId} plan={plan} />
       <Modal
         open={pendingAction !== null}
         onClose={() => setPendingAction(null)}
@@ -229,12 +234,15 @@ function PlanBody({
   )
 }
 
-const perfColumns = (currency: string): Column<SalesPlanPerformance>[] => [
+const perfColumns = (
+  currency: string,
+  dir: ReturnType<typeof useDirectory>,
+): Column<SalesPlanPerformance>[] => [
   { id: 'month', header: 'Month', render: (r) => monthLabel(r.month) },
   {
     id: 'tower',
     header: 'Tower',
-    render: (r) => <span title={r.tower_id}>{r.tower_id.slice(0, 8)}</span>,
+    render: (r) => dir.towerName(r.tower_id),
   },
   { id: 'baseline', header: 'Approved target', render: (r) => r.baseline },
   { id: 'carry', header: 'Prior shortfall (carry)', render: (r) => r.carry },
@@ -250,7 +258,7 @@ const perfColumns = (currency: string): Column<SalesPlanPerformance>[] => [
             {r.booking_ids.map((b) => (
               <li key={b}>
                 <Link className="text-brand hover:underline" to={`/crm/sales/bookings/${b}`}>
-                  Booking {b.slice(0, 8)}
+                  {dir.bookingName(b)}
                 </Link>
               </li>
             ))}
@@ -278,6 +286,7 @@ const perfColumns = (currency: string): Column<SalesPlanPerformance>[] => [
 ]
 
 function Performance({ projectId, plan }: { projectId: string; plan: Plan }) {
+  const dir = useDirectory(projectId)
   const q = useRc2Query(`sales-perf:${projectId}:${plan.id}:${plan.version}`, () =>
     salesPlans.performance(projectId, plan.id, { limit: 100 }),
   )
@@ -301,7 +310,7 @@ function Performance({ projectId, plan }: { projectId: string; plan: Plan }) {
         {(d) => (
           <Card padded={false}>
             <DataTable
-              columns={perfColumns(plan.currency)}
+              columns={perfColumns(plan.currency, dir)}
               rows={d.items}
               rowKey={(r) => `${r.tower_id}:${r.month}`}
             />
@@ -313,6 +322,7 @@ function Performance({ projectId, plan }: { projectId: string; plan: Plan }) {
 }
 
 function Approvals({ projectId, plan }: { projectId: string; plan: Plan }) {
+  const dir = useDirectory(projectId)
   const q = useRc2Query(`sales-approvals:${projectId}:${plan.id}:${plan.version}`, () =>
     planning.approvals(projectId, { source_id: plan.id, limit: 50 }),
   )
@@ -346,7 +356,7 @@ function Approvals({ projectId, plan }: { projectId: string; plan: Plan }) {
                   </Badge>
                   <span>Version {a.version}</span>
                   {a.owner_id && (
-                    <span className="text-foreground-muted">owner {a.owner_id.slice(0, 8)}</span>
+                    <span className="text-foreground-muted">owner {dir.userName(a.owner_id)}</span>
                   )}
                   {a.allowed_actions.length > 0 && (
                     <span className="text-caption text-foreground-muted">

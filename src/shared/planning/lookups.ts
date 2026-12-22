@@ -1,6 +1,6 @@
 import { authedFetch } from '@shared/auth/authedFetch'
 import { ApiError } from '../api/client'
-import { marketingPlans, salesPlans } from '../api/planning'
+import { certificates, marketingPlans, planningLookups, salesPlans } from '../api/planning'
 import { listLeadSources } from '../api/leadSources'
 import type { PickOption } from './EntityPicker'
 
@@ -122,32 +122,35 @@ export const employeeOptions =
     }))
   }
 
-/** Users of the project. Needs member-management access; others see why it is unavailable. */
+/** People of the project, from the planning lookup (readable without member-management rights). */
 export const memberOptions =
   (projectId: string) =>
-  async (q: string): Promise<PickOption[]> => {
-    const r = await authedFetch<{
-      items: { user_id: string; name: string; email: string; role_name: string }[]
-    }>(`/admin/projects/${projectId}/members${qs({ limit: 100 })}`)
-    return r.items
-      .filter((m) => has(`${m.name} ${m.email}`, q))
-      .map((m) => ({ id: m.user_id, label: m.name, hint: `${m.role_name} · ${m.email}` }))
-  }
+  async (q: string): Promise<PickOption[]> =>
+    (await planningLookups.users(projectId, { q, limit: 20 })).items.map((u) => ({
+      id: u.id,
+      label: u.name,
+    }))
 
 export const milestoneOptions =
   (projectId: string, opts: { towerId?: string; approvedOnly?: boolean } = {}) =>
   async (q: string): Promise<PickOption[]> => {
-    const r = await authedFetch<{
-      items: {
-        id: string
-        code: string
-        name: string
-        approval_status: string
-        status: string
-        seq: number
-      }[]
-    }>(`/projects/${projectId}/milestones${qs({ tower_id: opts.towerId })}`)
-    return r.items
+    type Item = {
+      id: string
+      code: string
+      name: string
+      approval_status: string
+      status: string
+      seq: number
+    }
+    // The server needs a tower for this read, so without one every tower is read.
+    const towerIds = opts.towerId ? [opts.towerId] : (await loadTowers(projectId)).map((t) => t.id)
+    const reports = await Promise.all(
+      towerIds.map((id) =>
+        authedFetch<{ items: Item[] }>(`/projects/${projectId}/milestones${qs({ tower_id: id })}`),
+      ),
+    )
+    return reports
+      .flatMap((r) => r.items)
       .filter(
         (m) =>
           (!opts.approvedOnly || m.approval_status === 'approved') && has(`${m.code} ${m.name}`, q),
@@ -175,7 +178,7 @@ export const salesPlanOptions =
 
 /** Where a plan's owner is chosen: the project's people. Browsing them needs member access. */
 export const OWNER_UNAVAILABLE =
-  'Your role cannot browse project members. The plan is owned by you; an administrator can reassign it.'
+  'The list of people could not be loaded. The plan is owned by you; it can be reassigned later.'
 
 export const leadSourceOptions =
   () =>
@@ -216,15 +219,13 @@ export async function loadBookingIndex(projectId: string): Promise<Map<string, B
 }
 
 export const bookingTitle = (b: BookingRef | undefined): string =>
-  b ? `${b.buyer} · ${b.unit}` : 'Booking not in your list'
+  b ? (b.unit ? `${b.buyer} · ${b.unit}` : `${b.buyer} · #${b.number}`) : 'Booking not in your list'
 
-/** Names of the project's people, when this user may browse them (otherwise empty). */
+/** Names of the project's people from the planning lookup (empty when it is refused). */
 export async function loadUserNames(projectId: string): Promise<Map<string, string>> {
   try {
-    const r = await authedFetch<{ items: { user_id: string; name: string }[] }>(
-      `/admin/projects/${projectId}/members${qs({ limit: 100 })}`,
-    )
-    return new Map(r.items.map((m) => [m.user_id, m.name]))
+    const r = await planningLookups.users(projectId, { limit: 100 })
+    return new Map(r.items.map((m) => [m.id, m.name]))
   } catch {
     return new Map()
   }
@@ -238,5 +239,24 @@ export const marketingPlanOptions =
         id: p.id,
         label: `Marketing projection · ${p.month.slice(0, 7)}`,
         hint: `Target ${p.target} bookings · ${p.status.replaceAll('_', ' ')} · v${p.version}`,
+      }))
+      .filter((o) => has(`${o.label} ${o.hint}`, q))
+
+/** Certificates (billing releases): reference and scope; the version is read from the chosen one. */
+export const certificateOptions =
+  (projectId: string) =>
+  async (q: string): Promise<PickOption[]> =>
+    (await certificates.list(projectId, { limit: 100 })).items
+      .filter((c) => c.status === 'certified')
+      .map((c) => ({
+        id: c.id,
+        label: `${c.reference ?? 'Certificate'} · v${c.version}`,
+        hint: `${c.scope.kind} · certified ${c.certified_on}`,
+        meta: {
+          version: c.version,
+          kind: c.scope.kind,
+          tower_id: c.scope.tower_id ?? '',
+          unit_id: c.scope.unit_id ?? '',
+        },
       }))
       .filter((o) => has(`${o.label} ${o.hint}`, q))

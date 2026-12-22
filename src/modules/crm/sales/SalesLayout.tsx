@@ -33,7 +33,7 @@ export default function SalesLayout() {
             to={to}
             className={({ isActive }) =>
               cn(
-                'rounded-full px-[14px] py-[6px] text-caption font-medium',
+                'whitespace-nowrap rounded-full px-[14px] py-[6px] text-caption font-medium',
                 isActive ? 'bg-pale text-brand' : 'text-foreground-body',
               )
             }

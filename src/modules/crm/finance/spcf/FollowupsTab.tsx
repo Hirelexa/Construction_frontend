@@ -33,6 +33,7 @@ import {
   useRc2Query,
 } from '@shared/planning'
 import ActionDialog from './ActionDialog'
+import DisputeDocuments from './DisputeDocuments'
 import { reminderLogs } from './creditApi'
 
 const BUCKETS = ['future', 'today', '1-7', '8-15', '16-30', '31-60', '61-90', '91+']
@@ -441,10 +442,7 @@ function FollowupDrawer({
             </ul>
           )}
         </section>
-        <p className="text-caption text-foreground-muted">
-          Supporting documents for a dispute cannot be attached yet: the server accepts uploads only
-          for imports, payment proof and settlement evidence. Describe the dispute in the reason.
-        </p>
+        <DisputeDocuments projectId={projectId} followupId={followup.id} />
       </div>
       {action && (
         <FollowupActionDialog

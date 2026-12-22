@@ -14,7 +14,7 @@ export function usePlanningCan(projectId: string): (permission: string) => boole
   const access = useRc2Query(
     `access:${projectId}`,
     () => planning.access(projectId),
-    Boolean(projectId),
+    Boolean(projectId) && hasPermission(user, 'planning:view'),
   )
   return (permission) =>
     access.status === 'ready'
