@@ -21,6 +21,7 @@ import {
   toPaise,
   type Plan,
   rc3,
+  everyPage,
 } from '@shared/api/planning'
 import {
   PickerField,
@@ -478,7 +479,7 @@ function ExclusionsBody({
 export function RevisionsPanel({ projectId, plan }: { projectId: string; plan: Plan }) {
   const dir = useDirectory(projectId)
   const q = useRc2Query(`plan-rev:${projectId}:${plan.id}:${plan.version}`, () =>
-    planExtras.revisions(projectId, plan.id, { limit: 100 }),
+    everyPage((cursor, limit) => planExtras.revisions(projectId, plan.id, { cursor, limit })),
   )
   return (
     <section aria-labelledby="rev-h" className="flex flex-col gap-2">

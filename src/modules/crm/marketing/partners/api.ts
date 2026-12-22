@@ -547,12 +547,12 @@ export async function setProjects(id: string, projects: Empanelment[]): Promise<
 // --- projects, people and commission rules ----------------------------------------------------
 
 export async function listProjects(): Promise<Project[]> {
-  const items = await allPages<Project>('/projects', 100)
+  const items = await allPages<Project>('/projects')
   return items.map((p) => ({ id: p.id, name: p.name, code: p.code, city: p.city }))
 }
 
 export async function listRules(projectId: string): Promise<Rule[]> {
-  const items = await allPages<ApiRule>(`/projects/${projectId}/commission-rules`, 100)
+  const items = await allPages<ApiRule>(`/projects/${projectId}/commission-rules`)
   return items.map(toRule)
 }
 

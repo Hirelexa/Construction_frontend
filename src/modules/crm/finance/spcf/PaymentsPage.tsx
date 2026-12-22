@@ -27,6 +27,7 @@ import {
   type Receivable,
   type Submission,
   type SubmissionAction,
+  everyPage,
 } from '@shared/api/planning'
 import {
   ProjectBoundary,
@@ -317,11 +318,14 @@ function Ageing({ projectId }: { projectId: string }) {
   const dir = useDirectory(projectId)
   const [bucket, setBucket] = useState('')
   const q = useRc2Query(`ageing:${projectId}:${bucket}`, () =>
-    receivables.ageing(projectId, {
-      as_of: new Date().toISOString().slice(0, 10),
-      bucket,
-      limit: 100,
-    }),
+    everyPage((cursor, limit) =>
+      receivables.ageing(projectId, {
+        as_of: new Date().toISOString().slice(0, 10),
+        bucket,
+        cursor,
+        limit,
+      }),
+    ),
   )
   const columns: Column<Receivable>[] = [
     { id: 'booking', header: 'Customer', render: (r) => dir.bookingName(r.booking_id) },

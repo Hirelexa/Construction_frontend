@@ -7,8 +7,8 @@ import { resetProject } from '../../../shared/project/project'
 import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
 
 const P = '/projects/pid'
-const PROJECTS = '/projects?limit=100&offset=0'
-const ALL = '?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
+const ALL = '?limit=20&offset=0'
 
 const list = (over: Record<string, unknown> = {}) => ({
   id: 'l1',
@@ -75,7 +75,7 @@ const routes = (over: Routes = {}): Routes => ({
   '/lead-sources': {
     body: { items: [{ id: 's1', name: 'Google Ads', is_active: true, sub_sources: [] }] },
   },
-  '/admin/users?limit=100': { body: { items: [{ id: 'u9', name: 'Ravi Kumar' }] } },
+  '/admin/users?limit=20&offset=0': { body: { items: [{ id: 'u9', name: 'Ravi Kumar' }] } },
   ...over,
 })
 

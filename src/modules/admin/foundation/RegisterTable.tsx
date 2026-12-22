@@ -35,6 +35,8 @@ type RegisterTableProps = {
   tabs?: ReactNode
   icon?: LucideIcon
   tone?: Tone
+  /** Show the records only: nothing is added, changed or removed from here. */
+  readOnly?: boolean
 }
 
 /** One register: search, a status filter, paging, export, and a drawer to add or change a record. */
@@ -47,6 +49,7 @@ export default function RegisterTable({
   tabs,
   icon,
   tone,
+  readOnly = false,
 }: RegisterTableProps) {
   const setup = look === 'setup'
   const toast = useToast()
@@ -91,9 +94,11 @@ export default function RegisterTable({
       <Button size="sm" onClick={() => void exportCsv()}>
         <Download size={14} className="mr-1" /> Export CSV
       </Button>
-      <Button size="sm" variant="primary" onClick={() => setEditing('new')}>
-        <Plus size={14} className="mr-1" /> {spec.add}
-      </Button>
+      {!readOnly && (
+        <Button size="sm" variant="primary" onClick={() => setEditing('new')}>
+          <Plus size={14} className="mr-1" /> {spec.add}
+        </Button>
+      )}
     </>
   )
   const count = data ? `${total} ${total === 1 ? 'record' : 'records'}` : 'Loading…'
@@ -193,10 +198,11 @@ export default function RegisterTable({
                 <td className="px-4 py-3">
                   <Button
                     size="sm"
-                    aria-label={`View or edit ${spec.noun} ${String(row.code ?? '')}`.trim()}
+                    aria-label={`${readOnly ? 'View' : 'View or edit'} ${spec.noun} ${String(row.code ?? '')}`.trim()}
                     onClick={() => setEditing(row)}
                   >
-                    View / edit {setup && <ChevronRight size={12} className="ml-1" />}
+                    {readOnly ? 'View' : 'View / edit'}{' '}
+                    {setup && <ChevronRight size={12} className="ml-1" />}
                   </Button>
                 </td>
               </tr>
@@ -234,7 +240,11 @@ export default function RegisterTable({
       <EmptyState
         title={filtered ? 'No records found' : `No ${spec.title.toLowerCase()} yet`}
         description={
-          filtered ? 'Try clearing the filters.' : `Use “${spec.add}” to add the first one.`
+          filtered
+            ? 'Try clearing the filters.'
+            : readOnly
+              ? 'Records are added in Project setup.'
+              : `Use “${spec.add}” to add the first one.`
         }
       />
     ) : null
@@ -247,6 +257,7 @@ export default function RegisterTable({
       row={editing === 'new' ? null : editing}
       onClose={() => setEditing(null)}
       onSaved={changed}
+      readOnly={readOnly}
     />
   )
 

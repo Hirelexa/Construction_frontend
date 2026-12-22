@@ -113,13 +113,13 @@ describe('finding workers on the Workers tab and when allocating', () => {
   })
 
   const routes = () => ({
-    '/projects?limit=100&offset=0': {
+    '/projects?limit=20&offset=0': {
       body: page([{ id: 'p1', code: 'CED', name: 'Cedar', city: 'Pune', status: 'active' }]),
     },
-    '/hrms/workforce/workers?limit=100': { body: page(WORKERS) },
-    '/hrms/workforce/workers?limit=100&q=9100000016': { body: page([WORKERS[0]]) },
-    '/hrms/workforce/workers?limit=100&q=zzz': { body: page([]) },
-    '/hrms/workforce/work-orders?limit=100': {
+    '/hrms/workforce/workers?limit=20&offset=0': { body: page(WORKERS) },
+    '/hrms/workforce/workers?q=9100000016&limit=20&offset=0': { body: page([WORKERS[0]]) },
+    '/hrms/workforce/workers?q=zzz&limit=20&offset=0': { body: page([]) },
+    '/hrms/workforce/work-orders?limit=20&offset=0': {
       body: page([
         {
           id: 'o1',
@@ -138,16 +138,16 @@ describe('finding workers on the Workers tab and when allocating', () => {
         },
       ]),
     },
-    '/hrms/workforce/allocations?limit=100': { body: page([]) },
+    '/hrms/workforce/allocations?limit=20&offset=0': { body: page([]) },
     '/hrms/workforce/allocations': { status: 201, body: { id: 'a1' } },
-    '/hrms/workforce/trades?limit=100': {
+    '/hrms/workforce/trades?limit=20&offset=0': {
       body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
     },
     // The workforce page's contractor pick-list (scoped for site managers).
-    '/hrms/workforce/contractors?limit=100': {
+    '/hrms/workforce/contractors?limit=20&offset=0': {
       body: page([{ id: 'c1', name: 'Test Labour Co', trade: 'Masonry', status: 'active' }]),
     },
-    '/hrms/labour/contractors?limit=100': {
+    '/hrms/labour/contractors?limit=20&offset=0': {
       body: page([{ id: 'c1', name: 'Test Labour Co', trade: 'Masonry', status: 'active' }]),
     },
     '/hrms/work-sites': {
@@ -218,7 +218,7 @@ describe('finding workers on the Workers tab and when allocating', () => {
   it('searches the Work orders and Allocations tabs', async () => {
     const routes2 = {
       ...routes(),
-      '/hrms/workforce/allocations?limit=100': {
+      '/hrms/workforce/allocations?limit=20&offset=0': {
         body: page([
           {
             id: 'a1',

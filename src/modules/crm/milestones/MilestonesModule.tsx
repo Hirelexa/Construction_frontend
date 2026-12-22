@@ -98,8 +98,11 @@ function MilestonesWorkspace({
   const unitRows = useAsync(`ms-units:${projectId}:${selectedTowerId}:${tick}`, () =>
     listUnitMilestones(projectId, selectedTowerId || undefined),
   )
-  const queueRows = useAsync(`ms-approvals:${projectId}:${approvalFilter}:${tick}`, () =>
-    listApprovalsQueue(projectId, approvalFilter || undefined),
+  // The approvals queue is filled by other people: always ask again.
+  const queueRows = useAsync(
+    `ms-approvals:${projectId}:${approvalFilter}:${tick}`,
+    () => listApprovalsQueue(projectId, approvalFilter || undefined),
+    { freshFor: 0 },
   )
 
   const submittedCount = approvalFilter === 'submitted' ? (queueRows.data?.length ?? 0) : undefined

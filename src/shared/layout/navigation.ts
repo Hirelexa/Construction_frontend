@@ -6,13 +6,16 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  FileCheck2,
   Fingerprint,
   Flag,
   Handshake,
   HardHat,
+  Home,
   Layers,
   LayoutGrid,
   ListChecks,
+  Map as MapIcon,
   Megaphone,
   MessageSquare,
   PhoneCall,
@@ -223,17 +226,54 @@ export const railItems: readonly RailItem[] = [
  * switcher there. Attendance has no permission: anyone linked to an employee can see their own.
  */
 /**
- * Project management's sidebar: the project's set-up overview, then the prototype's Design &
- * Engineering, Planning & Commercial and Governance & Activation groups, each a section that opens
+ * Project management's sidebar: the project's set-up overview, then Foundation, then the prototype's
+ * Design & Engineering, Planning & Commercial and Governance & Activation groups, each a section that opens
  * and closes. Each id is also the page's address segment.
  */
 export const projectManagementItems: readonly RailItem[] = [
   {
     id: 'setup',
-    label: 'Project setup',
+    label: 'Setup progress',
     to: '/project-management/setup',
     match: '/project-management/setup',
     icon: ListChecks,
+    permission: 'roles:manage',
+  },
+  // Foundation: the project's own details, entered here and shown (read only) in Settings.
+  {
+    id: 'general',
+    label: 'General Information',
+    to: '/project-management/general',
+    match: '/project-management/general',
+    group: 'Foundation',
+    icon: Home,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'land',
+    label: 'Land & Ownership',
+    to: '/project-management/land',
+    match: '/project-management/land',
+    group: 'Foundation',
+    icon: MapIcon,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'legal',
+    label: 'Legal Documentation',
+    to: '/project-management/legal',
+    match: '/project-management/legal',
+    group: 'Foundation',
+    icon: ShieldCheck,
+    permission: 'roles:manage',
+  },
+  {
+    id: 'approvals',
+    label: 'Liaisoning & Approvals',
+    to: '/project-management/approvals',
+    match: '/project-management/approvals',
+    group: 'Foundation',
+    icon: FileCheck2,
     permission: 'roles:manage',
   },
   {

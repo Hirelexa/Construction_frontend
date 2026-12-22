@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { CalendarRange, FileSpreadsheet, Plus } from 'lucide-react'
 import { Badge, Button, Card, DataTable, PageHeader, type Column } from '@shared/components'
-import { salesPlans, type Plan } from '@shared/api/planning'
+import { salesPlans, type Plan, everyPage } from '@shared/api/planning'
 import {
   ProjectBoundary,
   QueryBoundary,
@@ -79,7 +79,7 @@ export default function PlanningListPage() {
 
 function PlanList({ projectId }: { projectId: string }) {
   const query = useRc2Query(`sales-plans:${projectId}`, () =>
-    salesPlans.list(projectId, { limit: 100 }),
+    everyPage((cursor, limit) => salesPlans.list(projectId, { cursor, limit })),
   )
   return (
     <QueryBoundary

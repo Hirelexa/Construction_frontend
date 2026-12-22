@@ -25,6 +25,7 @@ import {
   type Refund,
   type RefundLink,
   type RefundAction,
+  everyPage,
 } from '@shared/api/planning'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
@@ -61,9 +62,11 @@ export default function RefundsTab({ projectId }: { projectId: string }) {
   const can = usePlanningCan(projectId)
   const [creating, setCreating] = useState(false)
   const [open, setOpen] = useState<Refund | null>(null)
-  const q = useRc2Query(`refunds:${projectId}`, () => refunds.list(projectId, { limit: 100 }))
+  const q = useRc2Query(`refunds:${projectId}`, () =>
+    everyPage((cursor, limit) => refunds.list(projectId, { cursor, limit })),
+  )
   const links = useRc2Query(`refund-links:${projectId}`, () =>
-    refundLinks.list(projectId, { limit: 100 }),
+    everyPage((cursor, limit) => refundLinks.list(projectId, { cursor, limit })),
   )
   const linkOf = new Map((links.data?.items ?? []).map((l) => [l.refund_id, l]))
   const columns: Column<Refund>[] = [

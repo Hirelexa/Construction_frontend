@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Download, Search } from 'lucide-react'
 import {
   Avatar,
@@ -11,9 +11,10 @@ import {
   useToast,
 } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
 import { downloadBlob } from '@shared/utils/download'
 import { fmtDayTime } from '@shared/utils/format'
-import { auditLog, exportAuditLog, loadAuditLog, type AuditCategory } from './audit'
+import { exportAuditLog, loadAuditLog, type AuditCategory } from './audit'
 
 const CATEGORIES: readonly ('All' | AuditCategory)[] = [
   'All',
@@ -35,47 +36,29 @@ const TONE = {
 const isAlert = (action: string) => action.startsWith('Failed') || action.startsWith('Suspended')
 
 export default function AuditLogPage() {
-  const entries = auditLog.use()
   const toast = useToast()
   const [q, setQ] = useState('')
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('All')
   const [page, setPage] = useState(1)
   const [rows, setRows] = useState(20)
-  const [total, setTotal] = useState(0)
   const [exporting, setExporting] = useState(false)
-  const [settledKey, setSettledKey] = useState<string | null>(null)
-  const [errorKey, setErrorKey] = useState<string | null>(null)
-  const queryKey = JSON.stringify([page, rows, category, q])
-  const loading = settledKey !== queryKey
-  const loadError = errorKey === queryKey
-
-  useEffect(() => {
-    let cancelled = false
-    loadAuditLog({
-      limit: rows,
-      offset: (page - 1) * rows,
-      category: category === 'All' ? undefined : category,
-      query: q.trim() || undefined,
-    })
-      .then(({ total: nextTotal, entries: nextEntries }) => {
-        if (!cancelled) {
-          auditLog.set(nextEntries)
-          setTotal(nextTotal)
-          setErrorKey(null)
-          setSettledKey(queryKey)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setErrorKey(queryKey)
-          setTotal(0)
-          setSettledKey(queryKey)
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [page, rows, category, q, queryKey])
+  // Other people add to the log all the time, so it is asked for again whenever the page opens
+  // (the last answer shows meanwhile).
+  const result = useAsync(
+    `admin:audit:${JSON.stringify([page, rows, category, q.trim()])}`,
+    () =>
+      loadAuditLog({
+        limit: rows,
+        offset: (page - 1) * rows,
+        category: category === 'All' ? undefined : category,
+        query: q.trim() || undefined,
+      }),
+    { freshFor: 0 },
+  )
+  const loading = result.loading
+  const loadError = !loading && result.error !== undefined
+  const entries = loadError ? [] : (result.data?.entries ?? [])
+  const total = loadError ? 0 : (result.data?.total ?? 0)
 
   const changeCategory = (next: (typeof CATEGORIES)[number]) => {
     setCategory(next)

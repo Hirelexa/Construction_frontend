@@ -24,6 +24,7 @@ import {
   type DisbursementCreate,
   type Loan,
   type LoanAction,
+  everyPage,
 } from '@shared/api/planning'
 import { useAsync } from '@shared/api/useAsync'
 import {
@@ -70,7 +71,9 @@ export default function LoansTab({ projectId }: { projectId: string }) {
   const dir = useDirectory(projectId)
   const [creating, setCreating] = useState(false)
   const [open, setOpen] = useState<Loan | null>(null)
-  const q = useRc2Query(`loans:${projectId}`, () => loans.list(projectId, { limit: 100 }))
+  const q = useRc2Query(`loans:${projectId}`, () =>
+    everyPage((cursor, limit) => loans.list(projectId, { cursor, limit })),
+  )
   const columns: Column<Loan>[] = [
     {
       id: 'customer',

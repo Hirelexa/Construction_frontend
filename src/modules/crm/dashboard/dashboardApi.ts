@@ -161,13 +161,11 @@ async function loadMoney(
         overdue_count: number
       }>(`${base(projectId)}/invoices/stats?status=all`),
     ),
-    soft(authedFetch<{ items: ApiInvoice[] }>(`${base(projectId)}/invoices?status=open&limit=100`)),
-    soft(
-      authedFetch<{ items: ApiInvoice[] }>(`${base(projectId)}/invoices?status=overdue&limit=100`),
-    ),
+    soft(allPages<ApiInvoice>(`${base(projectId)}/invoices?status=open`)),
+    soft(allPages<ApiInvoice>(`${base(projectId)}/invoices?status=overdue`)),
   ])
   if (!stats) return null
-  const rows = [...(overdue?.items ?? []), ...(open?.items ?? [])]
+  const rows = [...(overdue ?? []), ...(open ?? [])]
     .filter((i) => Number(i.balance) > 0 && i.status !== 'void' && i.status !== 'paid')
     .map<Chase>((i) => ({
       id: i.id,

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BadgeIndianRupee, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { errorMessage } from '@shared/api/client'
+import { PAGE_SIZE } from '@shared/api/pagination'
 import { useCan } from '@shared/auth/useCan'
 import {
   Badge,
@@ -67,7 +68,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10)
 
 async function loadAllEmployees(): Promise<EmployeeRow[]> {
   const filters: EmployeeFilter = { q: '', status: '', department_id: '', worker_kind: '' }
-  const limit = 100
+  const limit = PAGE_SIZE
   const firstPage = await loadEmployees(filters, limit, 0)
   const remainingPageCount = Math.max(0, Math.ceil(firstPage.total / limit) - 1)
   const remainingPages = await Promise.all(

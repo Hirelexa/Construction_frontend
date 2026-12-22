@@ -12,7 +12,7 @@ const pdf = vi.hoisted(() => ({ downloadHtmlAsPdf: vi.fn(async () => undefined) 
 vi.mock('@shared/utils/htmlPdf', () => pdf)
 
 const P = '/projects/pid'
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 const MONTH = new Date().toISOString().slice(0, 7)
 
 const ALL = [

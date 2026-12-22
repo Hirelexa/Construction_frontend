@@ -77,9 +77,19 @@ export type Road = {
   width: number
 }
 
+/** The wall round the project or an amenity, flat on the ground: the corners in metres (x, z). */
+export type Shape = {
+  id: string
+  kind: 'boundary' | 'amenity'
+  category: string
+  name: string
+  points: [number, number][]
+}
+
 export type TowerModel = {
   buildings: Building[]
   roads: Road[]
+  shapes: Shape[]
   width: number
   depth: number
   height: number
@@ -164,7 +174,21 @@ export function buildModel(
     y2_m: string
     width_m: string
   }[] = [],
+  siteShapes: readonly {
+    id: string
+    kind: 'boundary' | 'amenity'
+    category: string
+    name: string
+    points: readonly (readonly [string, string])[]
+  }[] = [],
 ): TowerModel {
+  const shapes = siteShapes.map((s): Shape => ({
+    id: s.id,
+    kind: s.kind,
+    category: s.category,
+    name: s.name,
+    points: s.points.map(([x, z]): [number, number] => [Number(x), Number(z)]),
+  }))
   const roads = siteRoads.map((r): Road => ({
     id: r.id,
     name: r.name,
@@ -230,6 +254,7 @@ export function buildModel(
   return {
     buildings,
     roads,
+    shapes,
     width: Math.max(
       columns * cellW,
       reach((b) => b.x, across),

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { type BadgeTone } from '@shared/components'
 import { useAsync } from '@shared/api/useAsync'
 import { listProjects } from '@shared/api/projects'
+import { walkPages } from '@shared/api/pagination'
 import {
   loadDepartments,
   loadEmployees,
@@ -82,7 +83,9 @@ export const blank = (text: string): string | null => (text.trim() === '' ? null
 /** The people who can still be chosen (not left), by name with their code. */
 export function useEmployeeOptions(revision = 0): Option[] {
   const people = useAsync(`hrms:people:${revision}`, () =>
-    loadEmployees({ q: '', status: '', department_id: '', worker_kind: '' }, 100, 0),
+    walkPages((limit, offset) =>
+      loadEmployees({ q: '', status: '', department_id: '', worker_kind: '' }, limit, offset),
+    ),
   )
   return (people.data?.items ?? [])
     .filter((e) => e.status !== 'exited')

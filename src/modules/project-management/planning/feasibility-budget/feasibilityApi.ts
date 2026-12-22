@@ -3,6 +3,7 @@
  * under `/projects/{id}`. Amounts travel as rupees (decimals sent as text).
  */
 import { authedFetch } from '@shared/auth/authedFetch'
+import { PAGE_SIZE } from '@shared/api/pagination'
 import type { RegisterPage, Row } from '@modules/admin/foundation/foundationApi'
 
 export const VERSIONS = 'budget-versions'
@@ -46,8 +47,8 @@ export const loadPage = (
 /** Every record of a register, all pages. */
 export async function loadAll(projectId: string, path: string, query: ListQuery = {}) {
   const rows: Row[] = []
-  for (let offset = 0; ; offset += 100) {
-    const page = await loadPage(projectId, path, query, 100, offset)
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const page = await loadPage(projectId, path, query, PAGE_SIZE, offset)
     rows.push(...page.items)
     if (rows.length >= page.total || page.items.length === 0) return rows
   }

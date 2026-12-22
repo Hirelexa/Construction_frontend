@@ -12,7 +12,13 @@ import {
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useSession } from '@shared/auth/session'
-import { IntentKeys, forecasts, planning, type ExceptionItem } from '@shared/api/planning'
+import {
+  IntentKeys,
+  forecasts,
+  planning,
+  type ExceptionItem,
+  everyPage,
+} from '@shared/api/planning'
 import {
   displayMoney,
   ProjectBoundary,
@@ -84,7 +90,7 @@ function Waiting({ projectId }: { projectId: string }) {
   const dir = useDirectory(projectId)
   const q = useRc2Query(
     `ac-exc:${projectId}`,
-    () => planning.exceptions(projectId, { limit: 100 }),
+    () => everyPage((cursor, limit) => planning.exceptions(projectId, { cursor, limit })),
     useCanAny(['planning:view']),
   )
   const approvals = useRc2Query(

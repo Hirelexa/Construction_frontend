@@ -1,6 +1,13 @@
 import { authedFetch } from '@shared/auth/authedFetch'
 import { ApiError } from '../api/client'
-import { certificates, marketingPlans, planningLookups, salesPlans } from '../api/planning'
+import { PAGE_SIZE } from '../api/pagination'
+import {
+  certificates,
+  everyPage,
+  marketingPlans,
+  planningLookups,
+  salesPlans,
+} from '../api/planning'
 import { listLeadSources } from '../api/leadSources'
 import type { PickOption } from './EntityPicker'
 
@@ -168,7 +175,7 @@ export const isRefused = (e: unknown): boolean => e instanceof ApiError && e.sta
 export const salesPlanOptions =
   (projectId: string) =>
   async (q: string): Promise<PickOption[]> =>
-    (await salesPlans.list(projectId, { limit: 100 })).items
+    (await everyPage((cursor, limit) => salesPlans.list(projectId, { cursor, limit }))).items
       .filter((p) => has(p.name, q))
       .map((p) => ({
         id: p.id,
@@ -203,7 +210,7 @@ export async function loadBookingIndex(projectId: string): Promise<Map<string, B
         tower_name: string
       }[]
       next_cursor: string | null
-    }>(`/projects/${projectId}/bookings${qs({ limit: 100, cursor })}`)
+    }>(`/projects/${projectId}/bookings${qs({ limit: PAGE_SIZE, cursor })}`)
     for (const b of page.items)
       out.set(b.id, {
         id: b.id,
@@ -224,7 +231,9 @@ export const bookingTitle = (b: BookingRef | undefined): string =>
 /** Names of the project's people from the planning lookup (empty when it is refused). */
 export async function loadUserNames(projectId: string): Promise<Map<string, string>> {
   try {
-    const r = await planningLookups.users(projectId, { limit: 100 })
+    const r = await everyPage((cursor, limit) =>
+      planningLookups.users(projectId, { cursor, limit }),
+    )
     return new Map(r.items.map((m) => [m.id, m.name]))
   } catch {
     return new Map()
@@ -234,7 +243,7 @@ export async function loadUserNames(projectId: string): Promise<Map<string, stri
 export const marketingPlanOptions =
   (projectId: string) =>
   async (q: string): Promise<PickOption[]> =>
-    (await marketingPlans.list(projectId, { limit: 100 })).items
+    (await everyPage((cursor, limit) => marketingPlans.list(projectId, { cursor, limit }))).items
       .map((p) => ({
         id: p.id,
         label: `Marketing projection · ${p.month.slice(0, 7)}`,
@@ -246,7 +255,7 @@ export const marketingPlanOptions =
 export const certificateOptions =
   (projectId: string) =>
   async (q: string): Promise<PickOption[]> =>
-    (await certificates.list(projectId, { limit: 100 })).items
+    (await everyPage((cursor, limit) => certificates.list(projectId, { cursor, limit }))).items
       .filter((c) => c.status === 'certified')
       .map((c) => ({
         id: c.id,

@@ -79,15 +79,15 @@ const KIND_WORDS: Record<GateKind, string> = {
 const when = (iso: string): string => fmtDayTime(toLocalMinute(iso))
 
 /** Where each gate is worked on, so a gate that is not clear points at the page that clears it. */
-const gateLink = (key: string, projectId: string): string | null => {
-  const admin = `/admin/projects/${projectId}`
+const gateLink = (key: string): string | null => {
+  const foundation = '/project-management'
   switch (key) {
     case 'general':
-      return `${admin}/general`
+      return `${foundation}/general`
     case 'land':
-      return `${admin}/land`
+      return `${foundation}/land`
     case 'approvals':
-      return `${admin}/approvals`
+      return `${foundation}/approvals`
     case 'inventory':
       return '/project-management/area'
     case 'team':
@@ -436,7 +436,7 @@ export default function ReadinessPage({ projectId, onChanged }: ReadinessPagePro
                   </thead>
                   <tbody>
                     {pageOf(gates, shown).map((gate) => {
-                      const link = gateLink(gate.key, projectId)
+                      const link = gateLink(gate.key)
                       return (
                         <tr key={gate.key} className="border-b border-line last:border-0">
                           <td className="px-4 py-3">

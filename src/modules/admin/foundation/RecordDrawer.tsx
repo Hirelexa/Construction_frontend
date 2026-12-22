@@ -1,7 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import { errorMessage } from '@shared/api/client'
 import { Button, Drawer, FormField, Input, Select, Textarea, useToast } from '@shared/components'
-import { addRow, removeRow, replaceRow, type Row } from './foundationApi'
+import DocumentField from './DocumentField'
+import {
+  addRow,
+  loadDeliverableDocument,
+  removeDeliverableDocument,
+  removeRow,
+  replaceRow,
+  uploadDeliverableDocument,
+  type Row,
+} from './foundationApi'
 import { parcelLabel, type Context, type Field, type Register } from './registers'
 
 type Values = Record<string, string>
@@ -11,6 +20,7 @@ const AMOUNT = /^\d+(\.\d{1,2})?$/
 const valuesOf = (spec: Register, row: Row | null): Values => {
   const values: Values = {}
   for (const field of spec.fields) {
+    if (field.type === 'document') continue
     const saved = row?.[field.key]
     values[field.key] =
       saved === null || saved === undefined
@@ -25,6 +35,7 @@ const valuesOf = (spec: Register, row: Row | null): Values => {
 function problems(spec: Register, values: Values): Values {
   const errors: Values = {}
   for (const field of spec.fields) {
+    if (field.type === 'document') continue
     const text = values[field.key].trim()
     if (!text) {
       if (field.required) {
@@ -53,10 +64,12 @@ function problems(spec: Register, values: Values): Values {
 /** What is sent: a box left empty is sent as `null`, which clears the field. */
 const bodyOf = (spec: Register, values: Values): Record<string, unknown> =>
   Object.fromEntries(
-    spec.fields.map((field) => {
-      const text = values[field.key].trim()
-      return [field.key, text === '' ? null : text]
-    }),
+    spec.fields
+      .filter((field) => field.type !== 'document')
+      .map((field) => {
+        const text = values[field.key].trim()
+        return [field.key, text === '' ? null : text]
+      }),
   )
 
 type RecordDrawerProps = {
@@ -68,6 +81,8 @@ type RecordDrawerProps = {
   onClose: () => void
   /** Called after a record was added, changed or removed. */
   onSaved: () => void
+  /** Show the record only: the fields are locked and there is nothing to save or remove. */
+  readOnly?: boolean
 }
 
 /** The form of one record, in a drawer at the right. The server checks every rule again. */
@@ -78,6 +93,7 @@ export default function RecordDrawer({
   row,
   onClose,
   onSaved,
+  readOnly = false,
 }: RecordDrawerProps) {
   const toast = useToast()
   const [values, setValues] = useState<Values>(() => valuesOf(spec, row))
@@ -85,6 +101,9 @@ export default function RecordDrawer({
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [confirming, setConfirming] = useState(false)
+  // The uploaded file: one chosen here (sent after the record is saved) or the saved one removed.
+  const [chosen, setChosen] = useState<File | null>(null)
+  const [removingFile, setRemovingFile] = useState(false)
   const errors = submitted ? problems(spec, values) : {}
   const adding = row === null
 
@@ -98,9 +117,17 @@ export default function RecordDrawer({
     setBusy(true)
     try {
       const body = bodyOf(spec, values)
-      if (row) await replaceRow(projectId, spec.path, row.id, body)
-      else await addRow(projectId, spec.path, body)
+      const saved = row
+        ? await replaceRow(projectId, spec.path, row.id, body)
+        : await addRow(projectId, spec.path, body)
       toast(adding ? `${cap(spec.noun)} added` : `${cap(spec.noun)} saved`)
+      try {
+        if (chosen) await uploadDeliverableDocument(projectId, saved.id, chosen)
+        else if (removingFile && row) await removeDeliverableDocument(projectId, row.id)
+      } catch (e) {
+        // The record is saved already; saving again would add it twice, so close and say so.
+        toast(`The ${spec.noun} was saved, but the file was not: ${errorMessage(e)}`)
+      }
       onSaved()
       onClose()
     } catch (e) {
@@ -128,6 +155,28 @@ export default function RecordDrawer({
   }
 
   const control = (field: Field) => {
+    if (field.type === 'document') {
+      const name = row?.document_name
+      return (
+        <DocumentField
+          saved={
+            typeof name === 'string' && name
+              ? {
+                  name,
+                  type: String(row?.document_type ?? ''),
+                  size: typeof row?.document_size === 'number' ? row.document_size : null,
+                }
+              : null
+          }
+          chosen={chosen}
+          removing={removingFile}
+          loadSaved={() => loadDeliverableDocument(projectId, String(row?.id))}
+          onChoose={setChosen}
+          onRemove={setRemovingFile}
+          disabled={busy}
+        />
+      )
+    }
     const value = values[field.key]
     const change = (e: { target: { value: string } }) => set(field.key, e.target.value)
     if (field.type === 'textarea') {
@@ -194,33 +243,39 @@ export default function RecordDrawer({
   return (
     <Drawer
       open
-      title={adding ? spec.add : `Edit ${spec.noun}`}
+      title={readOnly ? cap(spec.noun) : adding ? spec.add : `Edit ${spec.noun}`}
       subtitle={adding ? undefined : String(row?.code ?? '')}
       onClose={onClose}
       closeOnBackdrop={!busy}
       footer={
-        <div className="flex w-full items-center gap-2">
-          {!adding &&
-            (confirming ? (
-              <>
-                <Button disabled={busy} onClick={() => void remove()}>
-                  Yes, remove
+        readOnly ? (
+          <div className="flex w-full items-center justify-end">
+            <Button onClick={onClose}>Close</Button>
+          </div>
+        ) : (
+          <div className="flex w-full items-center gap-2">
+            {!adding &&
+              (confirming ? (
+                <>
+                  <Button disabled={busy} onClick={() => void remove()}>
+                    Yes, remove
+                  </Button>
+                  <Button disabled={busy} onClick={() => setConfirming(false)}>
+                    Keep
+                  </Button>
+                </>
+              ) : (
+                <Button disabled={busy} onClick={() => setConfirming(true)}>
+                  Remove
                 </Button>
-                <Button disabled={busy} onClick={() => setConfirming(false)}>
-                  Keep
-                </Button>
-              </>
-            ) : (
-              <Button disabled={busy} onClick={() => setConfirming(true)}>
-                Remove
-              </Button>
-            ))}
-          <span className="flex-1" />
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" form="record-form" variant="primary" disabled={busy}>
-            {busy ? 'Saving…' : adding ? `Save ${spec.noun}` : 'Save changes'}
-          </Button>
-        </div>
+              ))}
+            <span className="flex-1" />
+            <Button onClick={onClose}>Cancel</Button>
+            <Button type="submit" form="record-form" variant="primary" disabled={busy}>
+              {busy ? 'Saving…' : adding ? `Save ${spec.noun}` : 'Save changes'}
+            </Button>
+          </div>
+        )
       }
     >
       <form id="record-form" noValidate onSubmit={save} className="flex flex-col gap-3">
@@ -234,21 +289,23 @@ export default function RecordDrawer({
             ))}
           </dl>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <fieldset disabled={readOnly} className="grid min-w-0 gap-3 sm:grid-cols-2">
           {spec.fields.map((field) => (
             <div
               key={field.key}
-              className={field.type === 'textarea' ? 'sm:col-span-2' : undefined}
+              className={
+                field.type === 'textarea' || field.type === 'document' ? 'sm:col-span-2' : undefined
+              }
             >
               <FormField label={field.label} required={field.required} error={errors[field.key]}>
                 {control(field)}
               </FormField>
-              {field.help && (
+              {field.help && !readOnly && (
                 <p className="mt-1 text-caption text-foreground-muted">{field.help}</p>
               )}
             </div>
           ))}
-        </div>
+        </fieldset>
         {problem && (
           <p
             role="alert"

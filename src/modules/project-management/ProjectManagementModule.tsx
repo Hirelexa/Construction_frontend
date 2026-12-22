@@ -7,9 +7,13 @@ import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
 import { EmptyState } from '@shared/components'
 import { useProject } from '@shared/project/project'
+import ApprovalsPage from '@modules/admin/foundation/ApprovalsPage'
+import LandPage from '@modules/admin/foundation/LandPage'
+import LegalPage from '@modules/admin/foundation/LegalPage'
 import { loadSummary, type FoundationSummary } from '@modules/admin/foundation/foundationApi'
 import AreaBuildingPage from './AreaBuildingPage'
 import DesignPlanningPage from './DesignPlanningPage'
+import GeneralPage from './GeneralPage'
 import CommercialMortgagePage from './planning/commercial-mortgage/CommercialMortgagePage'
 import ConstructionPlanningPage from './planning/construction-planning/ConstructionPlanningPage'
 import CostCodesFinancePage from './planning/cost-codes/CostCodesFinancePage'
@@ -25,6 +29,12 @@ import UnitSchedulesPage from './UnitSchedulesPage'
 import WorkflowPage from './WorkflowPage'
 import { loadWorkflowSummary, type WorkflowSummary } from './workflowApi'
 
+/**
+ * How long the set-up figures (foundation, workflow, readiness, planning) are used without asking
+ * again. They change when someone saves, and a save ends this early (see `useAsync`).
+ */
+const SUMMARY_FRESH_MS = 120_000
+
 /** The Planning & Commercial pages, by their address segment (the nav item's id). */
 const PLANNING_PAGES: Record<string, (props: { projectId: string }) => ReactNode> = {
   'property-inventory': PropertyInventoryPage,
@@ -38,7 +48,8 @@ const PLANNING_PAGES: Record<string, (props: { projectId: string }) => ReactNode
 /**
  * Project management, mounted at /project-management/*: the set-up of the project chosen in the
  * top bar, step by step. For the people who manage projects or inventory (the server checks too).
- * The set-up overview, the pages of Design & engineering (Area & Building Configuration, Design &
+ * The set-up overview, the four Foundation pages (General Information, Land & Ownership, Legal
+ * Documentation, Liaisoning & Approvals), the pages of Design & engineering (Area & Building Configuration, Design &
  * Product Planning, Technical Specifications and Unit & Opening Schedules), the five Planning &
  * Commercial pages, and Governance & activation (Project Team, Workflow & Approvals, Readiness &
  * Activation).
@@ -77,7 +88,7 @@ export default function ProjectManagementModule() {
               role="alert"
               className="rounded-control bg-danger-soft px-3 py-2 text-body text-danger"
             >
-              Only the people who manage projects or inventory can open Project management.
+              Only the people who manage projects or inventory can open Project setup.
             </p>
           }
         />
@@ -123,6 +134,65 @@ export default function ProjectManagementModule() {
           </ForProject>
         }
       />
+      {canManage && (
+        <>
+          <Route
+            path="general"
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId, _summary, changed) => (
+                  <GeneralPage key={projectId} projectId={projectId} onChanged={changed} />
+                )}
+              </ForProject>
+            }
+          />
+          <Route
+            path="land"
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId, summary, changed) => (
+                  <LandPage
+                    key={projectId}
+                    projectId={projectId}
+                    summary={summary}
+                    onChanged={changed}
+                  />
+                )}
+              </ForProject>
+            }
+          />
+          <Route
+            path="legal"
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId, summary, changed) => (
+                  <LegalPage
+                    key={projectId}
+                    projectId={projectId}
+                    summary={summary}
+                    onChanged={changed}
+                  />
+                )}
+              </ForProject>
+            }
+          />
+          <Route
+            path="approvals"
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId, summary, changed) => (
+                  <ApprovalsPage
+                    key={projectId}
+                    projectId={projectId}
+                    summary={summary}
+                    onChanged={changed}
+                  />
+                )}
+              </ForProject>
+            }
+          />
+        </>
+      )}
       {canManage &&
         Object.entries(PLANNING_PAGES).map(([path, Page]) => (
           <Route
@@ -258,7 +328,7 @@ function ForProject({
   const read = useAsync(
     `project-management-summary:${projectId ?? ''}:${version}`,
     () => loadSummary(projectId ?? ''),
-    { enabled: canManage && Boolean(projectId) },
+    { enabled: canManage && Boolean(projectId), freshFor: SUMMARY_FRESH_MS },
   )
   const summary = read.data
   const problem = read.error !== undefined && !summary ? errorMessage(read.error) : undefined
@@ -267,12 +337,12 @@ function ForProject({
   const workflow = useAsync(
     `project-management-workflow:${projectId ?? ''}:${version}`,
     () => loadWorkflowSummary(projectId ?? ''),
-    { enabled: canManage && Boolean(projectId) },
+    { enabled: canManage && Boolean(projectId), freshFor: SUMMARY_FRESH_MS },
   ).data
   const readiness = useAsync(
     `project-management-readiness:${projectId ?? ''}:${version}`,
     () => loadReadinessSummary(projectId ?? ''),
-    { enabled: canManage && Boolean(projectId) },
+    { enabled: canManage && Boolean(projectId), freshFor: SUMMARY_FRESH_MS },
   ).data
 
   if (found.error) {

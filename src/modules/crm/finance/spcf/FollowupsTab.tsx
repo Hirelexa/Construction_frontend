@@ -20,6 +20,7 @@ import {
   type Followup,
   type FollowupAction,
   type Receivable,
+  everyPage,
 } from '@shared/api/planning'
 import { useAsync } from '@shared/api/useAsync'
 import {
@@ -69,14 +70,19 @@ export default function FollowupsTab({ projectId }: { projectId: string }) {
   const [creating, setCreating] = useState<Receivable | null>(null)
   const asOf = today()
   const ageing = useRc2Query(`fu-ageing:${projectId}:${bucket}:${disputed}`, () =>
-    receivables.ageing(projectId, {
-      as_of: asOf,
-      bucket,
-      disputed: disputed ? true : undefined,
-      limit: 100,
-    }),
+    everyPage((cursor, limit) =>
+      receivables.ageing(projectId, {
+        as_of: asOf,
+        bucket,
+        disputed: disputed ? true : undefined,
+        cursor,
+        limit,
+      }),
+    ),
   )
-  const list = useRc2Query(`fu-list:${projectId}`, () => followups.list(projectId, { limit: 100 }))
+  const list = useRc2Query(`fu-list:${projectId}`, () =>
+    everyPage((cursor, limit) => followups.list(projectId, { cursor, limit })),
+  )
   const byInvoice = new Map((list.data?.items ?? []).map((f) => [f.invoice_id, f]))
   const reload = () => {
     ageing.reload()

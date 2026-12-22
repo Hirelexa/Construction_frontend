@@ -7,8 +7,16 @@
  * empty; a booking only has the total paid.
  */
 import { authedFetch } from '@shared/auth/authedFetch'
+import { allPages } from '@shared/api/pagination'
 import { serverUser, uiUser } from './leadsApi'
-import type { Booking, BookingStatus, CostSheet, Opportunity, OpportunityStage, User } from './types'
+import type {
+  Booking,
+  BookingStatus,
+  CostSheet,
+  Opportunity,
+  OpportunityStage,
+  User,
+} from './types'
 
 type ApiOpportunity = {
   id: string
@@ -259,10 +267,7 @@ export type OpenUnitOption = {
 }
 
 export async function loadOpenUnitsApi(projectId: string): Promise<OpenUnitOption[]> {
-  const page = await authedFetch<{ items: OpenUnitOption[] }>(
-    `/projects/${projectId}/units?status=open&limit=100`,
-  )
-  return page.items
+  return allPages<OpenUnitOption>(`/projects/${projectId}/units?status=open`)
 }
 
 export async function loadLeadCostSheetsApi(

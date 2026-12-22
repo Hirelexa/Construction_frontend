@@ -18,10 +18,17 @@ type LegalPageProps = {
   projectId: string
   summary: FoundationSummary | undefined
   onChanged: () => void
+  /** Show the records only; they are changed in Project management. */
+  readOnly?: boolean
 }
 
 /** Title checks, agreements, cases and obligations: the project's legal record. */
-export default function LegalPage({ projectId, summary, onChanged }: LegalPageProps) {
+export default function LegalPage({
+  projectId,
+  summary,
+  onChanged,
+  readOnly = false,
+}: LegalPageProps) {
   const [tab, setTab] = useState('register')
   const parcels = useAsync(`foundation-parcels:${projectId}:legal`, () =>
     loadAllRows(projectId, PARCELS.path),
@@ -81,6 +88,7 @@ export default function LegalPage({ projectId, summary, onChanged }: LegalPagePr
           />
         }
         key={active.id}
+        readOnly={readOnly}
         projectId={projectId}
         spec={active.spec}
         ctx={{ parcels: parcels.data ?? [], approvals: [] }}

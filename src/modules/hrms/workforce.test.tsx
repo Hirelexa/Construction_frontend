@@ -55,8 +55,8 @@ describe('Contract workforce and site attendance', () => {
   it('lets HR verify a pending worker', async () => {
     signIn(['hrms:worker_verify'])
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/workforce/workers?limit=100': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/workforce/workers?limit=20&offset=0': {
         body: page([
           {
             id: 'w1',
@@ -72,12 +72,12 @@ describe('Contract workforce and site attendance', () => {
           },
         ]),
       },
-      '/hrms/workforce/work-orders?limit=100': { body: page([]) },
-      '/hrms/workforce/allocations?limit=100': { body: page([]) },
-      '/hrms/workforce/trades?limit=100': {
+      '/hrms/workforce/work-orders?limit=20&offset=0': { body: page([]) },
+      '/hrms/workforce/allocations?limit=20&offset=0': { body: page([]) },
+      '/hrms/workforce/trades?limit=20&offset=0': {
         body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
       },
-      '/hrms/workforce/contractors?limit=100': { body: page([]) },
+      '/hrms/workforce/contractors?limit=20&offset=0': { body: page([]) },
       '/work-sites': { body: [] },
       '/hrms/workforce/workers/w1/verify': { body: { id: 'w1', status: 'active' } },
     })
@@ -113,15 +113,15 @@ describe('Contract workforce and site attendance', () => {
       created_at: '2026-12-01T00:00:00Z',
     }
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/workforce/workers?limit=100': { body: page([]) },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/workforce/workers?limit=20&offset=0': { body: page([]) },
       '/hrms/workforce/workers': { status: 201, body: worker },
-      '/hrms/workforce/work-orders?limit=100': { body: page([]) },
-      '/hrms/workforce/allocations?limit=100': { body: page([]) },
-      '/hrms/workforce/trades?limit=100': {
+      '/hrms/workforce/work-orders?limit=20&offset=0': { body: page([]) },
+      '/hrms/workforce/allocations?limit=20&offset=0': { body: page([]) },
+      '/hrms/workforce/trades?limit=20&offset=0': {
         body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
       },
-      '/hrms/workforce/contractors?limit=100': {
+      '/hrms/workforce/contractors?limit=20&offset=0': {
         body: page([{ id: 'c1', name: 'Apex Masonry', trade: 'Masonry', status: 'active' }]),
       },
       '/work-sites': { body: [] },
@@ -176,14 +176,14 @@ describe('Contract workforce and site attendance', () => {
       compliance_status: 'expired',
     }
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/workforce/workers?limit=100': { body: page([worker]) },
-      '/hrms/workforce/work-orders?limit=100': { body: page([]) },
-      '/hrms/workforce/allocations?limit=100': { body: page([]) },
-      '/hrms/workforce/trades?limit=100': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/workforce/workers?limit=20&offset=0': { body: page([worker]) },
+      '/hrms/workforce/work-orders?limit=20&offset=0': { body: page([]) },
+      '/hrms/workforce/allocations?limit=20&offset=0': { body: page([]) },
+      '/hrms/workforce/trades?limit=20&offset=0': {
         body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
       },
-      '/hrms/workforce/contractors?limit=100': { body: page([]) },
+      '/hrms/workforce/contractors?limit=20&offset=0': { body: page([]) },
       '/work-sites': { body: [] },
       '/hrms/workforce/inbox-counts': {
         body: {
@@ -239,7 +239,7 @@ describe('Contract workforce and site attendance', () => {
       lines: null,
     })
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/site/muster-rolls?limit=100': { body: page([muster('submitted')]) },
       '/hrms/site/muster-rolls/m1/verify': { body: muster('hr_verified') },
     })
@@ -281,8 +281,8 @@ describe('Contract workforce and site attendance', () => {
       escalation_contact: null,
     }
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/labour/contractors?limit=100': { body: page([contractor]) },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/labour/contractors?limit=20&offset=0': { body: page([contractor]) },
       '/hrms/labour/contractors/c1/reveal': { body: { field: 'pan', value: 'ABCDE1234F' } },
     })
 
@@ -298,7 +298,7 @@ describe('Contract workforce and site attendance', () => {
 
   it('has no access page for someone without site permissions', async () => {
     signIn(['hrms:view'])
-    mockApi({ '/projects?limit=100&offset=0': { body: PROJECTS } })
+    mockApi({ '/projects?limit=20&offset=0': { body: PROJECTS } })
     renderAt('/hrms/site-attendance')
     expect(await screen.findByText('You do not have access to site attendance')).toBeInTheDocument()
   })
@@ -306,8 +306,8 @@ describe('Contract workforce and site attendance', () => {
   it('shows contractor names and active work sites to a Site Manager in Workers & deployments', async () => {
     signIn(['hrms:worker_initiate', 'hrms:allocation_manage', 'hrms:attendance_record'])
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/workforce/workers?limit=100': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/workforce/workers?limit=20&offset=0': {
         body: page([
           {
             id: 'w1',
@@ -324,7 +324,7 @@ describe('Contract workforce and site attendance', () => {
           },
         ]),
       },
-      '/hrms/workforce/work-orders?limit=100': {
+      '/hrms/workforce/work-orders?limit=20&offset=0': {
         body: page([
           {
             id: 'wo1',
@@ -342,11 +342,11 @@ describe('Contract workforce and site attendance', () => {
           },
         ]),
       },
-      '/hrms/workforce/allocations?limit=100': { body: page([]) },
-      '/hrms/workforce/trades?limit=100': {
+      '/hrms/workforce/allocations?limit=20&offset=0': { body: page([]) },
+      '/hrms/workforce/trades?limit=20&offset=0': {
         body: page([{ id: 't1', code: 'STL', name: 'Steel Work', status: 'active' }]),
       },
-      '/hrms/workforce/contractors?limit=100': {
+      '/hrms/workforce/contractors?limit=20&offset=0': {
         body: page([{ id: 'c1', name: 'kishore', trade: 'Steel Work', status: 'active' }]),
       },
       '/hrms/work-sites': {

@@ -125,3 +125,5 @@ export async function collectPages<T>(
   } while (cursor && out.length < max)
   return out
 }
+
+export { everyPage } from '../pagination'

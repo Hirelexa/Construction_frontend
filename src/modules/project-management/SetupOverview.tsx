@@ -35,7 +35,10 @@ export default function SetupOverview({
   workflow,
   readiness,
 }: SetupOverviewProps) {
-  const planning = useAsync(`planning-summary:${projectId}`, () => loadPlanningSummary(projectId))
+  // Changes only when someone saves, and a save ends this early (see `useAsync`).
+  const planning = useAsync(`planning-summary:${projectId}`, () => loadPlanningSummary(projectId), {
+    freshFor: 120_000,
+  })
   if (!summary) {
     if (problem) {
       return (
@@ -50,14 +53,14 @@ export default function SetupOverview({
       </p>
     )
   }
-  const steps = setupSteps(summary, projectId, workflow, readiness, planning.data)
+  const steps = setupSteps(summary, workflow, readiness, planning.data)
   const { built, complete, percent, next, coming } = setupProgress(steps)
   let number = 0
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="text-heading">Project setup</h2>
+        <h2 className="text-heading">Setup progress</h2>
         <p className="text-body text-foreground-muted">
           {projectName}: take the steps in order; what each one holds feeds the ones after it.
         </p>

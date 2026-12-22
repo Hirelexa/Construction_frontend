@@ -24,6 +24,7 @@ import {
   type Plan,
   type PlanAction,
   type SalesPlanPerformance,
+  everyPage,
 } from '@shared/api/planning'
 import {
   ProjectBoundary,
@@ -288,7 +289,7 @@ const perfColumns = (
 function Performance({ projectId, plan }: { projectId: string; plan: Plan }) {
   const dir = useDirectory(projectId)
   const q = useRc2Query(`sales-perf:${projectId}:${plan.id}:${plan.version}`, () =>
-    salesPlans.performance(projectId, plan.id, { limit: 100 }),
+    everyPage((cursor, limit) => salesPlans.performance(projectId, plan.id, { cursor, limit })),
   )
   return (
     <section aria-labelledby="perf-h" className="flex flex-col gap-2">

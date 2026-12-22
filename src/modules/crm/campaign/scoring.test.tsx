@@ -10,8 +10,8 @@ import { apiError, bodyOf, mockApi, type Call } from '../../../test/mockApi'
 import { describeConditions, describeRules } from './rules'
 
 const P = '/projects/pid'
-const PROJECTS = '/projects?limit=100&offset=0'
-const ALL = '?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
+const ALL = '?limit=20&offset=0'
 const NO_LOOKUPS = { sources: [], owners: [], lists: [] }
 
 const model = (over: Record<string, unknown> = {}) => ({
@@ -270,7 +270,7 @@ describe('Score conditions in segments', () => {
       [`${P}/lead-lists${ALL}`]: { body: { items: [], total: 0, limit: 100, offset: 0 } },
       [`${P}/lead-segments${ALL}`]: { body: { items: [], total: 0, limit: 100, offset: 0 } },
       '/lead-sources': { body: { items: [] } },
-      '/admin/users?limit=100': { body: { items: [] } },
+      '/admin/users?limit=20&offset=0': { body: { items: [] } },
       [`${P}/lead-segments/preview`]: (init) => {
         previews.push(JSON.parse(String(init.body)))
         return { body: { count: 9 } }

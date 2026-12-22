@@ -9,6 +9,7 @@ export {
   call,
   buildPath,
   collectPages,
+  everyPage,
   isPending,
   isStaleVersion,
   newIdempotencyKey,

@@ -15,8 +15,11 @@ export default function ExceptionsPage() {
   startDate.setDate(startDate.getDate() - 30)
   const start = localDate(startDate)
   const scope = useAsync('hrms:site:scope', loadSiteScope)
-  const exceptions = useAsync(`hrms:site:attendance:exceptions:${start}:${end}`, () =>
-    loadSiteAttendanceExceptions(start, end),
+  // Exceptions appear as the day goes on: always ask again.
+  const exceptions = useAsync(
+    `hrms:site:attendance:exceptions:${start}:${end}`,
+    () => loadSiteAttendanceExceptions(start, end),
+    { freshFor: 0 },
   )
 
   if (scope.error !== undefined) return <ErrorState error={scope.error} />

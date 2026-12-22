@@ -12,7 +12,7 @@ import {
   StatTile,
   Textarea,
 } from '@shared/components'
-import { adjustments, certificates, rc3 } from '@shared/api/planning'
+import { adjustments, certificates, rc3, everyPage } from '@shared/api/planning'
 import {
   PickerField,
   QueryBoundary,
@@ -37,9 +37,11 @@ export default function CertificatesTab({ projectId }: { projectId: string }) {
   const canCertify = useCanAny(['certification:certify'])
   const [creating, setCreating] = useState(false)
   const [open, setOpen] = useState<rc3.Certificate | null>(null)
-  const q = useRc2Query(`certs:${projectId}`, () => certificates.list(projectId, { limit: 100 }))
+  const q = useRc2Query(`certs:${projectId}`, () =>
+    everyPage((cursor, limit) => certificates.list(projectId, { cursor, limit })),
+  )
   const adj = useRc2Query(`adjustments:${projectId}`, () =>
-    adjustments.list(projectId, { limit: 100 }),
+    everyPage((cursor, limit) => adjustments.list(projectId, { cursor, limit })),
   )
   return (
     <div className="flex flex-col gap-4">

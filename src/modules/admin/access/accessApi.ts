@@ -20,6 +20,7 @@
  *   DELETE /admin/projects/{project_id}/members/{user_id}    remove
  */
 import { ApiError } from '@shared/api/client'
+import { fetchEveryPage } from '@shared/api/pagination'
 import { authedFetch } from '@shared/auth/authedFetch'
 import type { ModuleId } from '@shared/auth/session'
 import type { ApiPage } from '../api'
@@ -178,8 +179,8 @@ export const CONTRACTOR_ROLE = 'Contractor'
 
 /** The organization's active labour contractors, for a Contractor-role invitation. */
 export async function loadInviteContractors(): Promise<{ id: string; name: string }[]> {
-  const page = await authedFetch<ApiPage<{ id: string; name: string }>>(
-    '/hrms/labour/contractors?limit=100&status=active',
+  const page = await fetchEveryPage<ApiPage<{ id: string; name: string }>>(
+    '/hrms/labour/contractors?status=active',
   )
   return page.items.map((c) => ({ id: c.id, name: c.name }))
 }

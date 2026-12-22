@@ -12,6 +12,7 @@ import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router-
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
+import { setProject } from '@shared/project/project'
 import { cn } from '@shared/utils/cn'
 import ApprovalsPage from './ApprovalsPage'
 import GeneralInformationPage from './GeneralInformationPage'
@@ -45,8 +46,28 @@ const PAGES: readonly { id: PageId; path: string; label: string; icon: LucideIco
 ]
 
 /**
- * A project's foundation: the pages that describe the project itself. Reached from the Projects
- * list; for the people who manage projects only (the server checks it too).
+ * The line at the top of each page here: the details are shown, and changed in Project
+ * management. The link also chooses this project in the top bar, so the page it opens is this one.
+ */
+function ViewOnly({ projectId, path }: { projectId: string; path: string }) {
+  return (
+    <p className="flex flex-wrap items-center gap-1 rounded-control bg-info-soft px-3 py-2 text-caption text-info">
+      <span>View only. The project details are entered in Project setup.</span>
+      <Link
+        to={`/project-management/${path}`}
+        onClick={() => setProject(projectId)}
+        className="font-semibold underline"
+      >
+        Edit in Project setup
+      </Link>
+    </p>
+  )
+}
+
+/**
+ * A project's foundation, to look at: the pages that describe the project itself. Reached from the
+ * Projects list; for the people who manage projects only (the server checks it too). The details
+ * are entered in Project management, so nothing here changes them.
  */
 export default function ProjectFoundation() {
   const { projectId = '' } = useParams()
@@ -188,35 +209,60 @@ export default function ProjectFoundation() {
             <Route
               path="general"
               element={
-                <GeneralInformationPage key={info.id} info={info} onSaved={generalChanged} />
+                <div className="flex flex-col gap-4">
+                  <ViewOnly projectId={info.id} path="general" />
+                  <GeneralInformationPage
+                    key={info.id}
+                    info={info}
+                    onSaved={generalChanged}
+                    readOnly
+                  />
+                </div>
               }
             />
             <Route
               path="land"
               element={
-                <LandPage key={info.id} projectId={info.id} summary={summary} onChanged={refresh} />
+                <div className="flex flex-col gap-4">
+                  <ViewOnly projectId={info.id} path="land" />
+                  <LandPage
+                    key={info.id}
+                    projectId={info.id}
+                    summary={summary}
+                    onChanged={refresh}
+                    readOnly
+                  />
+                </div>
               }
             />
             <Route
               path="legal"
               element={
-                <LegalPage
-                  key={info.id}
-                  projectId={info.id}
-                  summary={summary}
-                  onChanged={refresh}
-                />
+                <div className="flex flex-col gap-4">
+                  <ViewOnly projectId={info.id} path="legal" />
+                  <LegalPage
+                    key={info.id}
+                    projectId={info.id}
+                    summary={summary}
+                    onChanged={refresh}
+                    readOnly
+                  />
+                </div>
               }
             />
             <Route
               path="approvals"
               element={
-                <ApprovalsPage
-                  key={info.id}
-                  projectId={info.id}
-                  summary={summary}
-                  onChanged={refresh}
-                />
+                <div className="flex flex-col gap-4">
+                  <ViewOnly projectId={info.id} path="approvals" />
+                  <ApprovalsPage
+                    key={info.id}
+                    projectId={info.id}
+                    summary={summary}
+                    onChanged={refresh}
+                    readOnly
+                  />
+                </div>
               }
             />
             <Route path="*" element={<Navigate to={`${base}/general`} replace />} />
