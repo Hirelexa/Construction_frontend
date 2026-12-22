@@ -38,6 +38,7 @@ import {
   useSpcfProject,
   usePlanningCan,
 } from '@shared/planning'
+import ClearanceEvidence, { type Clearance } from './ClearanceEvidence'
 import FollowupsTab from './FollowupsTab'
 import LoansTab from './LoansTab'
 import RefundsTab from './RefundsTab'
@@ -242,12 +243,15 @@ function ActionModal({
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [clearance, setClearance] = useState<Clearance>({})
   const needsReason = REASON_ACTIONS.has(action)
+  const needsBank = action === 'confirm_clearance'
   const go = async () => {
     const body: SubmissionAction = {
       action,
       expected_version: s.version,
       ...(needsReason ? { reason: reason.trim() } : {}),
+      ...(needsBank ? clearance : {}),
     }
     setBusy(true)
     setError(null)
@@ -277,7 +281,11 @@ function ActionModal({
           <Button onClick={onClose}>Cancel</Button>
           <Button
             variant="primary"
-            disabled={busy || (needsReason && reason.trim().length < 3)}
+            disabled={
+              busy ||
+              (needsReason && reason.trim().length < 3) ||
+              (needsBank && !clearance.evidence_id)
+            }
             onClick={go}
           >
             Confirm
@@ -290,6 +298,7 @@ function ActionModal({
           Confirm the bank has cleared this money. A suggested bank match alone is not clearance.
         </p>
       )}
+      {needsBank && <ClearanceEvidence projectId={projectId} onChange={setClearance} />}
       {needsReason && (
         <FormField label="Reason (3–300 characters)" required>
           <Textarea maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />

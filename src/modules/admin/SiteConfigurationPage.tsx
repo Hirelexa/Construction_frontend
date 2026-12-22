@@ -15,6 +15,7 @@ import {
   useToast,
 } from '@shared/components'
 import { cn } from '@shared/utils/cn'
+import { usePermissionCatalogue } from './usePermissionCatalogue'
 import {
   ALL_KEYS,
   MODULE_GROUPS,
@@ -117,11 +118,13 @@ function AddRoleModal({
 function PermissionCard({
   module,
   role,
+  catalogue,
   onToggle,
   onToggleAll,
 }: {
   module: ModuleDef
   role: Role
+  catalogue: ReturnType<typeof usePermissionCatalogue>
   onToggle: (key: string, next: boolean) => void
   onToggleAll: (module: ModuleDef, next: boolean) => void
 }) {
@@ -153,8 +156,23 @@ function PermissionCard({
           return (
             <li key={key} className="flex items-center justify-between gap-3 py-2">
               <div>
-                <div className="text-body text-foreground-ink">{p.label}</div>
-                <div className="text-caption text-foreground-muted">{p.hint}</div>
+                <div className="flex flex-wrap items-center gap-2 text-body text-foreground-ink">
+                  {p.label}
+                  {catalogue?.get(key)?.sensitive && (
+                    <Badge
+                      tone="warning"
+                      title="Sensitive: keep the person who prepares apart from the person who approves"
+                    >
+                      Sensitive
+                    </Badge>
+                  )}
+                </div>
+                <div
+                  className="text-caption text-foreground-muted"
+                  title={catalogue?.get(key)?.description}
+                >
+                  {p.hint}
+                </div>
               </div>
               <Switch
                 label={`${module.label}: ${p.label}`}
@@ -182,6 +200,8 @@ export default function SiteConfigurationPage() {
     else params.set('group', next)
     setSearchParams(params, { replace: true })
   }
+  const catalogue = usePermissionCatalogue()
+  const notOffered = catalogue ? [...catalogue.keys()].filter((k) => !ALL_KEYS.includes(k)) : []
   const saved = siteConfig.use()
   // Edits are kept apart from what the server holds, so a reload or a save shows the real state.
   const [edits, setEdits] = useState<SiteConfig | null>(null)
@@ -378,11 +398,21 @@ export default function SiteConfigurationPage() {
               </Card>
             ) : (
               <div className="grid gap-4 xl:grid-cols-2">
+                {notOffered.length > 0 && (
+                  <p
+                    role="status"
+                    className="rounded-control bg-warning-soft px-3 py-2 text-caption xl:col-span-2"
+                  >
+                    The server lists permissions this screen does not offer yet:{' '}
+                    {notOffered.join(', ')}.
+                  </p>
+                )}
                 {visibleModules.map((m) => (
                   <PermissionCard
                     key={m.id}
                     module={m}
                     role={role}
+                    catalogue={catalogue}
                     onToggle={toggle}
                     onToggleAll={toggleAll}
                   />

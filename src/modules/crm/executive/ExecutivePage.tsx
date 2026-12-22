@@ -18,7 +18,7 @@ import {
   ProjectBoundary,
   displayCount,
   displayMoney,
-  recallForecast,
+  useLatestForecast,
   useCanAny,
   useRc2Query,
   useSpcfProject,
@@ -142,8 +142,11 @@ export default function ExecutivePage() {
 }
 
 function useActivePlan(projectId: string) {
-  const list = useRc2Query(`exec-plans:${projectId}`, () =>
-    everyPage((cursor, limit) => salesPlans.list(projectId, { cursor, limit })),
+  const allowed = useCanAny(['sales_planning:view'])
+  const list = useRc2Query(
+    `exec-plans:${projectId}`,
+    () => everyPage((cursor, limit) => salesPlans.list(projectId, { cursor, limit })),
+    allowed,
   )
   const plan =
     list.data?.items.find((p) => p.status === 'active') ??
@@ -153,8 +156,12 @@ function useActivePlan(projectId: string) {
 
 function SalesSection({ projectId }: { projectId: string }) {
   const { list, plan } = useActivePlan(projectId)
-  const inv = useAsync(`exec-inv:${projectId}`, () => loadInventory(projectId))
-  const bookings = useAsync(`exec-bk:${projectId}`, () => loadBookingStats(projectId))
+  const canInv = useCanAny(['inventory:view'])
+  const canSales = useCanAny(['sales:view'])
+  const inv = useAsync(`exec-inv:${projectId}`, () => loadInventory(projectId), { enabled: canInv })
+  const bookings = useAsync(`exec-bk:${projectId}`, () => loadBookingStats(projectId), {
+    enabled: canSales,
+  })
   const perf = useRc2Query(
     `exec-perf:${projectId}:${plan?.id}`,
     () =>
@@ -244,8 +251,11 @@ function SalesSection({ projectId }: { projectId: string }) {
 }
 
 function MarketingSection({ projectId }: { projectId: string }) {
-  const list = useRc2Query(`exec-mkt:${projectId}`, () =>
-    everyPage((cursor, limit) => marketingPlans.list(projectId, { cursor, limit })),
+  const allowed = useCanAny(['marketing_planning:view'])
+  const list = useRc2Query(
+    `exec-mkt:${projectId}`,
+    () => everyPage((cursor, limit) => marketingPlans.list(projectId, { cursor, limit })),
+    allowed,
   )
   const plan =
     list.data?.items.find((p) => p.status === 'active') ??
@@ -369,14 +379,20 @@ function divide(amount: string, n: number): string {
 }
 
 function PaymentsSection({ projectId }: { projectId: string }) {
-  const age = useRc2Query(`exec-age:${projectId}`, () =>
-    everyPage((cursor, limit) => receivables.ageing(projectId, { cursor, limit })),
+  const age = useRc2Query(
+    `exec-age:${projectId}`,
+    () => everyPage((cursor, limit) => receivables.ageing(projectId, { cursor, limit })),
+    useCanAny(['collections:view']),
   )
-  const subs = useRc2Query(`exec-subs:${projectId}`, () =>
-    everyPage((cursor, limit) => submissions.list(projectId, { cursor, limit })),
+  const subs = useRc2Query(
+    `exec-subs:${projectId}`,
+    () => everyPage((cursor, limit) => submissions.list(projectId, { cursor, limit })),
+    useCanAny(['payment_evidence:view']),
   )
-  const lo = useRc2Query(`exec-loans:${projectId}`, () =>
-    everyPage((cursor, limit) => loans.list(projectId, { cursor, limit })),
+  const lo = useRc2Query(
+    `exec-loans:${projectId}`,
+    () => everyPage((cursor, limit) => loans.list(projectId, { cursor, limit })),
+    useCanAny(['loans:view']),
   )
   const rows = age.data?.items ?? []
   const outstanding = age.status === 'ready' ? sumMoney(rows.map((r) => r.outstanding)) : null
@@ -407,7 +423,11 @@ function PaymentsSection({ projectId }: { projectId: string }) {
       <Kpi
         label="Outstanding"
         value={displayMoney(outstanding)}
-        note={age.status === 'ready' ? `${rows.length} demands` : reason(age)}
+        note={
+          age.status === 'ready'
+            ? `${rows.length} demand${rows.length === 1 ? '' : 's'}`
+            : reason(age)
+        }
         to="/crm/finance/payments?tab=ageing"
         needs={['collections:view']}
       />
@@ -472,8 +492,9 @@ function PaymentsSection({ projectId }: { projectId: string }) {
 }
 
 function ConstructionSection({ projectId }: { projectId: string }) {
-  const c = useAsync(`exec-con:${projectId}`, () => loadConstruction(projectId))
-  const fid = recallForecast(projectId)
+  const canMs = useCanAny(['milestones:view'])
+  const c = useAsync(`exec-con:${projectId}`, () => loadConstruction(projectId), { enabled: canMs })
+  const fid = useLatestForecast(projectId).id
   const clp = useRc2Query(
     `exec-clp:${projectId}:${fid}`,
     () =>
@@ -545,7 +566,7 @@ function ConstructionSection({ projectId }: { projectId: string }) {
 }
 
 function CashSection({ projectId }: { projectId: string }) {
-  const fid = recallForecast(projectId)
+  const fid = useLatestForecast(projectId).id
   const f = useRc2Query(
     `exec-fc:${projectId}:${fid}`,
     () => forecasts.get(projectId, fid),

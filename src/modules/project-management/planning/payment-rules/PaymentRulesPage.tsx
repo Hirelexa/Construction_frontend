@@ -109,11 +109,6 @@ function PaymentRules({ projectId }: { projectId: string }) {
             Edit the plan lines in Finance
           </Link>
         </div>
-        {(plans.data ?? []).length > 0 && (
-          <p className="mt-2 text-caption text-foreground-muted">
-            {(plans.data ?? []).map((p) => `${p.name}: ${p.id.slice(0, 8)}`).join(' · ')}
-          </p>
-        )}
       </Card>
       <QueryBoundary
         query={rules}

@@ -8,6 +8,7 @@ import { useCan } from '@shared/auth/useCan'
 import { useProject } from '@shared/project/project'
 import ApprovalsQueueTab from './ApprovalsQueueTab'
 import BillingTab from './BillingTab'
+import CertificatesTab from './CertificatesTab'
 import {
   listApprovalsQueue,
   listTemplates,
@@ -24,7 +25,7 @@ type Props = {
   projectName?: string
 }
 
-type TabId = 'templates' | 'tower' | 'unit' | 'approvals' | 'billing'
+type TabId = 'templates' | 'tower' | 'unit' | 'approvals' | 'billing' | 'certificates'
 
 /**
  * Milestones Workspace (S19, S20):
@@ -71,9 +72,14 @@ function MilestonesWorkspace({
   projectName: string
 }) {
   const canBill = useCan('finance:invoice')
+  const canCerts = useCan('certification:view')
   const [search] = useSearchParams()
   const [tab, setTab] = useState<TabId>(() =>
-    search.get('tab') === 'billing' && canBill ? 'billing' : 'templates',
+    search.get('tab') === 'billing' && canBill
+      ? 'billing'
+      : search.get('tab') === 'certificates' && canCerts
+        ? 'certificates'
+        : 'templates',
   )
   const [selectedTowerId, setSelectedTowerId] = useState('')
   const [approvalFilter, setApprovalFilter] = useState('submitted')
@@ -142,6 +148,7 @@ function MilestonesWorkspace({
           { id: 'unit', label: 'Unit milestones', count: unitRows.data?.length },
           { id: 'approvals', label: 'Approvals queue', count: submittedCount },
           ...(canBill ? [{ id: 'billing', label: 'Billing' }] : []),
+          ...(canCerts ? [{ id: 'certificates', label: 'Certificates' }] : []),
         ]}
       />
 
@@ -181,6 +188,7 @@ function MilestonesWorkspace({
       )}
 
       {tab === 'billing' && canBill && <BillingTab projectId={projectId} />}
+      {tab === 'certificates' && canCerts && <CertificatesTab projectId={projectId} />}
 
       {tab === 'approvals' && (
         <ApprovalsQueueTab

@@ -20,6 +20,7 @@ export {
   milestoneOptions,
   salesPlanOptions,
   marketingPlanOptions,
+  certificateOptions,
   leadSourceOptions,
   OWNER_UNAVAILABLE,
 } from './lookups'
@@ -28,4 +29,4 @@ export { useDirectory } from './useDirectory'
 export { loadBookingIndex, bookingTitle, loadUserNames, type BookingRef } from './lookups'
 export { PermissionGate } from './PermissionGate'
 export { useCanAny } from './useCanAny'
-export { rememberForecast, recallForecast } from './forecastMemory'
+export { useLatestForecast } from './useLatestForecast'
