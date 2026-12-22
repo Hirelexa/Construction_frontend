@@ -1,0 +1,212 @@
+[
+ {
+  "w": 375,
+  "name": "planner: open the active budget",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 375,
+  "name": "grid: add a line and choose a basis method",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 375,
+  "name": "facilities: new facility with a custom schedule",
+  "note": "ok",
+  "overflow": true,
+  "errors": []
+ },
+ {
+  "w": 375,
+  "name": "lenders: open the new-lender dialog",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 375,
+  "name": "sources: completeness table",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 375,
+  "name": "approvals: pending decisions",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 375,
+  "name": "matching: bank rows",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 375,
+  "name": "close: months",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 375,
+  "name": "consolidated: run panel",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 375,
+  "name": "reports: export form",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 768,
+  "name": "planner: open the active budget",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 768,
+  "name": "grid: add a line and choose a basis method",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 768,
+  "name": "facilities: new facility with a custom schedule",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 768,
+  "name": "lenders: open the new-lender dialog",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 768,
+  "name": "sources: completeness table",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 768,
+  "name": "approvals: pending decisions",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 768,
+  "name": "matching: bank rows",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 768,
+  "name": "close: months",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 768,
+  "name": "consolidated: run panel",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 768,
+  "name": "reports: export form",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "planner: open the active budget",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "grid: add a line and choose a basis method",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "facilities: new facility with a custom schedule",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "lenders: open the new-lender dialog",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "sources: completeness table",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "approvals: pending decisions",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "matching: bank rows",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "close: months",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "consolidated: run panel",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "w": 1440,
+  "name": "reports: export form",
+  "note": "ok",
+  "overflow": false,
+  "errors": []
+ }
+]

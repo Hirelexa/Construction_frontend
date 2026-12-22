@@ -1,6 +1,8 @@
 import { RC2_OPERATIONS } from './rc2.generated'
 import { RC3_OPERATIONS } from './rc3.generated'
 import { RC3_1_OPERATIONS } from './rc3_1.generated'
+import { RC4_OPERATIONS } from './rc4.generated'
+import { RC4_1_OPERATIONS } from './rc4_1.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -25,6 +27,26 @@ const disabledFromEnv = (): Set<string> => {
       : [],
   )
 }
+/**
+ * RC4 (FP&A) and RC4.1 (setup) operations are a design target until the backend publishes its runtime export, so none
+ * is enabled by default and each screen says it is waiting for the server. For local integration,
+ * VITE_RC4_OPERATIONS=all (or a comma-separated list of operationIds) enables them against a backend
+ * that implements the RC4 contract.
+ */
+const rc4Enabled = (id: string): boolean => {
+  const raw = (import.meta.env.VITE_RC4_OPERATIONS as string | undefined)?.trim()
+  if (!raw) return false
+  return (
+    raw === 'all' ||
+    raw
+      .split(',')
+      .map((s) => s.trim())
+      .includes(id)
+  )
+}
+const RC4_IDS: ReadonlySet<string> = new Set(
+  [...RC4_OPERATIONS, ...RC4_1_OPERATIONS].map((o) => o.operationId),
+)
 let override: Set<string> | null = null
 /** Tests only: pretend these operations are verified. */
 export function setVerifiedOperationsForTests(ids: readonly string[] | null): void {
@@ -33,6 +55,7 @@ export function setVerifiedOperationsForTests(ids: readonly string[] | null): vo
 
 export function isOperationVerified(id: PlanningOperationId): boolean {
   if (override) return override.has(id)
+  if (RC4_IDS.has(id)) return rc4Enabled(id) && !disabledFromEnv().has(id)
   return VERIFIED_OPERATIONS.has(id) && !disabledFromEnv().has(id)
 }
 export const allVerified = (ids: readonly PlanningOperationId[]): boolean =>

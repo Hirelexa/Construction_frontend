@@ -18,7 +18,7 @@ const BOOKING = '11111111-1111-4111-8111-111111111111'
 const CERT = '66666666-6666-4666-8666-666666666666'
 const BATCH = '77777777-7777-4777-8777-777777777777'
 const base = {
-  '/projects?limit=100&offset=0': {
+  '/projects?limit=20&offset=0': {
     body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
   },
   [`${P}/planning-access`]: { status: 404, body: { code: 'not_found', message: 'x' } },
