@@ -348,6 +348,203 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   {
+    id: 'fpna_access',
+    label: 'FP&A access',
+    summary: 'Opening the financial planning area and its lookups (RC4)',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'Open FP&A', hint: 'Context, lookups and the area itself' },
+      {
+        id: 'organization',
+        label: 'See organization totals',
+        hint: 'Consolidated views across every project this person can access',
+      },
+    ],
+  },
+  {
+    id: 'fpna_setup',
+    label: 'FP&A setup',
+    summary: 'Lenders and which budget line each financial source feeds (RC4.1)',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View setup', hint: 'Lenders, source completeness and mappings' },
+      { id: 'manage', label: 'Manage setup', hint: 'Add or change lenders and source mappings' },
+    ],
+  },
+  {
+    id: 'fpna_dashboard',
+    label: 'FP&A overview',
+    summary: 'CFO overview figures',
+    group: 'crm',
+    permissions: [
+      {
+        id: 'view',
+        label: 'View the overview',
+        hint: 'Approved, consumed, collections, financing and cash',
+      },
+    ],
+  },
+  {
+    id: 'fpna_budget',
+    label: 'Budgets',
+    summary: 'Annual budgets, allocations and utilisation',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View budgets', hint: 'Plans, allocations, utilisation and versions' },
+      {
+        id: 'edit',
+        label: 'Draft and revise budgets',
+        hint: 'Preview, create and revise a budget',
+      },
+      {
+        id: 'act',
+        label: 'Decide budgets',
+        hint: 'Submit, return, approve and activate (keep apart from edit)',
+      },
+    ],
+  },
+  {
+    id: 'fpna_transfer',
+    label: 'Budget movements',
+    summary: 'Carry-forward, redistribution, transfers and supplements',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View movements', hint: 'Movements and their status' },
+      { id: 'create', label: 'Propose movements', hint: 'Preview and save a movement draft' },
+      { id: 'act', label: 'Decide movements', hint: 'Approve or reject a movement' },
+    ],
+  },
+  {
+    id: 'fpna_revenue',
+    label: 'Revenue planning',
+    summary: 'Revenue plans and the revenue measures',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View revenue', hint: 'Revenue figures and plans' },
+      { id: 'edit', label: 'Draft revenue plans', hint: 'Create an annual revenue plan' },
+      { id: 'act', label: 'Decide revenue plans', hint: 'Approve or return a revenue plan' },
+    ],
+  },
+  {
+    id: 'fpna_cash',
+    label: 'Cash registers',
+    summary: 'Cash inflows and outflows by obligation',
+    group: 'crm',
+    permissions: [
+      {
+        id: 'view',
+        label: 'View cash movements',
+        hint: 'Inflow and outflow registers and their sources',
+      },
+    ],
+  },
+  {
+    id: 'fpna_debt',
+    label: 'Company facilities',
+    summary: 'Company debt, schedules and debt events',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View facilities', hint: 'Facilities, schedules and events' },
+      { id: 'create', label: 'Create facilities', hint: 'Record a sanctioned facility' },
+      {
+        id: 'record',
+        label: 'Record debt events',
+        hint: 'Draws, repayments, fees and reversals with evidence',
+      },
+      {
+        id: 'act',
+        label: 'Decide facilities and events',
+        hint: 'Approve, activate or reject (a second person)',
+      },
+    ],
+  },
+  {
+    id: 'fpna_bank',
+    label: 'Bank matching',
+    summary: 'Matching bank rows to ERP records',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View bank matching', hint: 'Bank rows and matches' },
+      { id: 'match', label: 'Propose matches', hint: 'Match a bank row to ERP records' },
+      { id: 'act', label: 'Decide matches', hint: 'Approve a match so it clears cash' },
+    ],
+  },
+  {
+    id: 'fpna_reconcile',
+    label: 'Budget reconciliation',
+    summary: 'Checks and exceptions',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View reconciliation', hint: 'Checks and exceptions' },
+      {
+        id: 'resolve',
+        label: 'Resolve exceptions',
+        hint: 'Assign, resolve or reopen an exception',
+      },
+    ],
+  },
+  {
+    id: 'fpna_forecast',
+    label: 'Rolling forecast',
+    summary: 'Rolling cash flow and scenarios',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View forecasts', hint: 'Runs, results and scenarios' },
+      { id: 'create', label: 'Create scenarios', hint: 'Save a what-if scenario' },
+      { id: 'run', label: 'Run forecasts', hint: 'Start a forecast run' },
+    ],
+  },
+  {
+    id: 'fpna_insight',
+    label: 'Financial insights',
+    summary: 'Rule-based insights with evidence',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View insights', hint: 'Insights and their evidence' },
+      { id: 'run', label: 'Run analyses', hint: 'Analyse a forecast' },
+      { id: 'review', label: 'Review or dismiss', hint: 'Record a review; changes nothing' },
+    ],
+  },
+  {
+    id: 'fpna_close',
+    label: 'Month close',
+    summary: 'Preparing, approving and reopening a close',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View closes', hint: 'Closures, blockers and checks' },
+      { id: 'prepare', label: 'Prepare a close', hint: 'Safe to repeat' },
+      { id: 'act', label: 'Decide a close', hint: 'Approve and lock a month' },
+      {
+        id: 'reopen',
+        label: 'Request reopening',
+        hint: 'A separate request, decided by someone else',
+      },
+    ],
+  },
+  {
+    id: 'fpna_approval',
+    label: 'Financial approvals',
+    summary: 'The FP&A approval queue',
+    group: 'crm',
+    permissions: [{ id: 'view', label: 'View approvals', hint: 'Decisions waiting at each level' }],
+  },
+  {
+    id: 'fpna_audit',
+    label: 'FP&A audit',
+    summary: 'Audit trail of financial planning',
+    group: 'crm',
+    permissions: [{ id: 'view', label: 'View the audit trail', hint: 'Who changed what and why' }],
+  },
+  {
+    id: 'fpna_report',
+    label: 'FP&A reports',
+    summary: 'Exports',
+    group: 'crm',
+    permissions: [
+      { id: 'export', label: 'Export reports', hint: 'Prepare and download authorized reports' },
+    ],
+  },
+  {
     id: 'owners',
     label: 'Owners',
     summary: 'Bookings, owner directory, KYC and contracts',
