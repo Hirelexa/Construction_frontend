@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Badge, Button, Card, Input, useToast } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -148,6 +149,32 @@ export default function TargetsPage() {
               ))}
             </select>
           </label>
+          <ExportButton
+            filename="sales-targets"
+            rows={rows}
+            columns={[
+              { header: 'Month', value: (r) => monthLabel(r.month) },
+              { header: 'Target (units)', value: (r) => r.target },
+              { header: 'Carried from last month', value: (r) => r.carried_in },
+              { header: 'Effective target', value: (r) => r.effective_target },
+              { header: 'Sold', value: (r) => r.sold },
+              { header: 'Not sold, moved to next month', value: (r) => r.shortfall },
+              { header: 'Flats left (start of month)', value: (r) => r.available },
+              { header: 'Sale value', value: (r) => r.sale_value },
+              { header: 'Average price per sq ft (sold)', value: (r) => r.avg_price },
+              { header: 'Cumulative sold', value: (r) => r.cumulative_sold },
+              { header: 'Cumulative sale value', value: (r) => r.cumulative_value },
+              {
+                header: 'Expected receipts',
+                value: (r) =>
+                  report.data?.receivables.find((x) => x.month === r.month)?.expected_total,
+              },
+              {
+                header: 'Received',
+                value: (r) => report.data?.receivables.find((x) => x.month === r.month)?.received,
+              },
+            ]}
+          />
         </div>
       </div>
 

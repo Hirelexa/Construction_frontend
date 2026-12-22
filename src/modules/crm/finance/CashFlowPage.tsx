@@ -16,6 +16,7 @@ import {
   useChartHover,
   useToast,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
@@ -312,6 +313,18 @@ export default function CashFlowPage() {
       subtitle="How much went in, what is coming in, what has gone out, and the profit it all adds up to."
       actions={
         <>
+          <ExportButton
+            filename="cash-flow"
+            disabled={!cash.data || cash.data.series.length === 0}
+            rows={() => cash.data?.series ?? []}
+            columns={[
+              { header: 'Period', value: (s) => periodLabel(s.period) },
+              { header: 'Investment', value: (s) => s.invested },
+              { header: 'Money in', value: (s) => s.inflow },
+              { header: 'Money out', value: (s) => s.outflow },
+              { header: 'Net', value: (s) => s.net },
+            ]}
+          />
           {canManage && <Button onClick={() => setPanel('progress')}>Construction progress</Button>}
           {canSpend && (
             <>

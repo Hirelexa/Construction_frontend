@@ -17,6 +17,7 @@ import {
   useToast,
   type Column,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { fmtDayTime } from '@shared/utils/format'
 import { listBookings } from './api'
 
@@ -227,6 +228,25 @@ export default function SnagsPage({ projectId }: { projectId: string }) {
         subtitle="Track customer unit snags, modification requests, and SLA resolution timelines."
         actions={
           <div className="flex items-center gap-2">
+            <ExportButton
+              filename="snags-and-requests"
+              rows={snags}
+              columns={[
+                { header: 'Request / snag', value: (r) => r.title },
+                { header: 'Description', value: (r) => r.description },
+                { header: 'Category', value: (r) => r.category },
+                { header: 'Priority', value: (r) => r.priority },
+                { header: 'Status', value: (r) => r.status.replace('_', ' ') },
+                { header: 'SLA due', value: (r) => (r.sla_due_at ? fmtDayTime(r.sla_due_at) : '') },
+                { header: 'SLA breached', value: (r) => (r.sla_breached ? 'Yes' : 'No') },
+                {
+                  header: 'Resolved at',
+                  value: (r) => (r.resolved_at ? fmtDayTime(r.resolved_at) : ''),
+                },
+                { header: 'Resolution notes', value: (r) => r.resolution_notes },
+                { header: 'Logged on', value: (r) => fmtDayTime(r.created_at) },
+              ]}
+            />
             <select
               aria-label="Filter by status"
               className="h-[38px] rounded-control border border-line-input bg-surface px-3 text-input outline-none focus:border-brand"

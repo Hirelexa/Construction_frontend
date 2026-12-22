@@ -13,6 +13,7 @@ import {
   Pagination,
   useToast,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { liveProjectId } from '../liveLeads'
 import { useDb } from '../store'
 
@@ -50,11 +51,30 @@ export default function BookingRequestsPage() {
         title="Booking Requests"
         subtitle="Submit qualified opportunities for Post-Sales KYC, token payment, and unit allotment."
         actions={
-          <Link to="/crm/owners/workflow">
-            <Button>
-              Open Post-Sales Workflow <ArrowRight size={14} className="ml-1.5" />
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportButton
+              filename="booking-requests"
+              rows={requested}
+              columns={[
+                { header: 'Opportunity', value: (o) => o.opportunityId },
+                {
+                  header: 'Prospect',
+                  value: (o) => {
+                    const lead = db.leads.find((l) => l.id === o.leadId)
+                    return lead ? `${lead.firstName} ${lead.lastName}`.trim() : 'Prospect'
+                  },
+                },
+                { header: 'Stage', value: (o) => o.stage },
+                { header: 'Configuration', value: (o) => o.configuration },
+                { header: 'Budget', value: (o) => o.preferredBudget },
+              ]}
+            />
+            <Link to="/crm/owners/workflow">
+              <Button>
+                Open Post-Sales Workflow <ArrowRight size={14} className="ml-1.5" />
+              </Button>
+            </Link>
+          </div>
         }
       />
 
@@ -69,71 +89,73 @@ export default function BookingRequestsPage() {
       ) : (
         <>
           <Card className="overflow-x-auto p-0">
-          <table className="w-full text-left text-body">
-            <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
-              <tr>
-                <th className="px-4 py-3">Opportunity</th>
-                <th className="px-4 py-3">Prospect</th>
-                <th className="px-4 py-3">Stage</th>
-                <th className="px-4 py-3">Configuration</th>
-                <th className="px-4 py-3">Budget</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {requested.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((o) => {
-                const lead = db.leads.find((l) => l.id === o.leadId)
-                const name = lead ? `${lead.firstName} ${lead.lastName}`.trim() : 'Prospect'
-                return (
-                  <tr key={o.id} className="hover:bg-canvas/40">
-                    <td className="px-4 py-3 font-mono text-caption">
-                      <Link
-                        to={`/crm/sales/opportunities/${o.id}`}
-                        className="text-brand hover:underline"
-                      >
-                        {o.opportunityId}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 font-medium text-foreground-ink">{name}</td>
-                    <td className="px-4 py-3">
-                      <Badge tone={o.status === 'Booked' ? 'success' : 'neutral'}>{o.stage}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-caption">{o.configuration || '—'}</td>
-                    <td className="px-4 py-3 text-caption">{o.preferredBudget || '—'}</td>
-                    <td className="px-4 py-3 text-right">
-                      {canEdit && projectId ? (
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          disabled={busyId === o.id}
-                          onClick={() => void initiate(o.id)}
+            <table className="w-full text-left text-body">
+              <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
+                <tr>
+                  <th className="px-4 py-3">Opportunity</th>
+                  <th className="px-4 py-3">Prospect</th>
+                  <th className="px-4 py-3">Stage</th>
+                  <th className="px-4 py-3">Configuration</th>
+                  <th className="px-4 py-3">Budget</th>
+                  <th className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {requested.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((o) => {
+                  const lead = db.leads.find((l) => l.id === o.leadId)
+                  const name = lead ? `${lead.firstName} ${lead.lastName}`.trim() : 'Prospect'
+                  return (
+                    <tr key={o.id} className="hover:bg-canvas/40">
+                      <td className="px-4 py-3 font-mono text-caption">
+                        <Link
+                          to={`/crm/sales/opportunities/${o.id}`}
+                          className="text-brand hover:underline"
                         >
-                          {busyId === o.id ? 'Submitting…' : 'Initiate Booking Request'}
-                        </Button>
-                      ) : (
-                        <Link to={`/crm/sales/opportunities/${o.id}`}>
-                          <Button size="sm">Open</Button>
+                          {o.opportunityId}
                         </Link>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </Card>
-        <Pagination
-          page={page}
-          rows={rowsPerPage}
-          total={requested.length}
-          rowOptions={[20, 50, 100]}
-          onPage={setPage}
-          onRows={(r) => {
-            setRowsPerPage(r)
-            setPage(1)
-          }}
-        />
-      </>
+                      </td>
+                      <td className="px-4 py-3 font-medium text-foreground-ink">{name}</td>
+                      <td className="px-4 py-3">
+                        <Badge tone={o.status === 'Booked' ? 'success' : 'neutral'}>
+                          {o.stage}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-caption">{o.configuration || '—'}</td>
+                      <td className="px-4 py-3 text-caption">{o.preferredBudget || '—'}</td>
+                      <td className="px-4 py-3 text-right">
+                        {canEdit && projectId ? (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={busyId === o.id}
+                            onClick={() => void initiate(o.id)}
+                          >
+                            {busyId === o.id ? 'Submitting…' : 'Initiate Booking Request'}
+                          </Button>
+                        ) : (
+                          <Link to={`/crm/sales/opportunities/${o.id}`}>
+                            <Button size="sm">Open</Button>
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </Card>
+          <Pagination
+            page={page}
+            rows={rowsPerPage}
+            total={requested.length}
+            rowOptions={[20, 50, 100]}
+            onPage={setPage}
+            onRows={(r) => {
+              setRowsPerPage(r)
+              setPage(1)
+            }}
+          />
+        </>
       )}
     </div>
   )

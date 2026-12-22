@@ -15,6 +15,7 @@ import {
   useToast,
   type Column,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { errorMessage } from '@shared/api/client'
 import { downloadBlob } from '@shared/utils/download'
 import {
@@ -93,7 +94,7 @@ export default function PaymentsPage() {
 function Evidence({ projectId }: { projectId: string }) {
   const dir = useDirectory(projectId)
   const q = useRc2Query(`submissions:${projectId}`, () =>
-    submissions.list(projectId, { limit: 50 }),
+    everyPage((cursor, limit) => submissions.list(projectId, { cursor, limit })),
   )
   const can = usePlanningCan(projectId)
   const [adding, setAdding] = useState(false)
@@ -150,7 +151,7 @@ function Evidence({ projectId }: { projectId: string }) {
   ]
   return (
     <>
-      <div>
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="primary"
           size="sm"
@@ -159,6 +160,21 @@ function Evidence({ projectId }: { projectId: string }) {
         >
           <Plus size={16} aria-hidden="true" /> Submit proof
         </Button>
+        <ExportButton
+          filename="customer-payments"
+          rows={q.data?.items}
+          columns={[
+            { header: 'Customer', value: (s) => dir.bookingName(s.booking_id) },
+            { header: 'Currency', value: (s) => s.currency },
+            { header: 'Amount', value: (s) => s.amount },
+            { header: 'Stage', value: (s) => submissionStage(s).label },
+            { header: 'Verification', value: (s) => s.verification },
+            { header: 'Settlement', value: (s) => s.settlement },
+            { header: 'Reconciliation', value: (s) => s.reconciliation },
+            { header: 'Allocated', value: (s) => s.allocated },
+            { header: 'Unallocated', value: (s) => s.unallocated },
+          ]}
+        />
       </div>
       <QueryBoundary
         query={q}
@@ -350,18 +366,34 @@ function Ageing({ projectId }: { projectId: string }) {
   ]
   return (
     <>
-      <div role="group" aria-label="Ageing bucket" className="flex flex-wrap gap-1">
-        {['', ...BUCKETS].map((b) => (
-          <Button
-            key={b || 'all'}
-            size="sm"
-            variant={b === bucket ? 'primary' : 'outline'}
-            aria-pressed={b === bucket}
-            onClick={() => setBucket(b)}
-          >
-            {b || 'All'}
-          </Button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Ageing bucket" className="flex flex-wrap gap-1">
+          {['', ...BUCKETS].map((b) => (
+            <Button
+              key={b || 'all'}
+              size="sm"
+              variant={b === bucket ? 'primary' : 'outline'}
+              aria-pressed={b === bucket}
+              onClick={() => setBucket(b)}
+            >
+              {b || 'All'}
+            </Button>
+          ))}
+        </div>
+        <ExportButton
+          filename="receivables-ageing"
+          rows={q.data?.items}
+          columns={[
+            { header: 'Customer', value: (r) => dir.bookingName(r.booking_id) },
+            { header: 'Currency', value: (r) => r.currency },
+            { header: 'Outstanding', value: (r) => r.outstanding },
+            { header: 'Ageing', value: (r) => r.bucket },
+            { header: 'Contract due', value: (r) => r.due_on },
+            { header: 'Promise', value: (r) => r.promise_on },
+            { header: 'Forecast', value: (r) => r.expected_on },
+            { header: 'Disputed', value: (r) => (r.disputed ? 'Yes' : 'No') },
+          ]}
+        />
       </div>
       <QueryBoundary
         query={q}

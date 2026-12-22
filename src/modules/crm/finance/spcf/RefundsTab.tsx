@@ -14,6 +14,7 @@ import {
   Textarea,
   type Column,
 } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import {
   IntentKeys,
   fromPaise,
@@ -114,14 +115,38 @@ export default function RefundsTab({ projectId }: { projectId: string }) {
           A refund needs a booking cancellation settlement and an approval. This screen records the
           decision and the settlement; it never sends money.
         </p>
-        <Button
-          variant="primary"
-          disabled={!can('refunds:create')}
-          title={can('refunds:create') ? undefined : 'Your role cannot raise refunds'}
-          onClick={() => setCreating(true)}
-        >
-          <Plus size={14} aria-hidden="true" /> New refund request
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportButton
+            filename="refunds"
+            rows={q.data?.items}
+            columns={[
+              { header: 'Customer', value: (r) => linkOf.get(r.id)?.customer_name },
+              { header: 'Unit', value: (r) => linkOf.get(r.id)?.unit_number },
+              { header: 'Currency', value: (r) => r.currency },
+              { header: 'Refund amount', value: (r) => r.amount },
+              { header: 'Status', value: (r) => label(r.status) },
+              { header: 'Reason', value: (r) => r.reason },
+              { header: 'Evidence', value: (r) => (r.evidence_id ? 'Attached' : '') },
+              {
+                header: 'Approval',
+                value: (r) =>
+                  r.approval_request_id
+                    ? 'In workflow'
+                    : r.status === 'requested'
+                      ? 'Awaiting'
+                      : '',
+              },
+            ]}
+          />
+          <Button
+            variant="primary"
+            disabled={!can('refunds:create')}
+            title={can('refunds:create') ? undefined : 'Your role cannot raise refunds'}
+            onClick={() => setCreating(true)}
+          >
+            <Plus size={14} aria-hidden="true" /> New refund request
+          </Button>
+        </div>
       </div>
       <QueryBoundary
         query={q}
