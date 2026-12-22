@@ -38,9 +38,9 @@ import {
   usePlanningCan,
   useSpcfProject,
 } from '@shared/planning'
-import { listLeadSources } from '@shared/api/leadSources'
 import { downloadXlsx, readRows } from '../../spreadsheet'
-import { TEMPLATE_ROWS, parseMarketingRows } from '../../../marketing/projections/marketingWorkbook'
+import { untilScanned } from './scanRetry'
+import KindImport from './KindImport'
 import {
   SALES_IMPORT_FIELDS,
   checkSalesRows,
@@ -57,7 +57,7 @@ const TABS = [
 const KINDS = [
   { id: 'sales', label: 'Sales plan' },
   { id: 'marketing', label: 'Marketing assumptions & budget' },
-  { id: 'receivables', label: 'Collection projections' },
+  { id: 'receivables', label: 'Collection follow-ups' },
 ]
 const thisMonth = () => new Date().toISOString().slice(0, 7)
 
@@ -99,17 +99,8 @@ function ImportPanel({ projectId }: { projectId: string }) {
         onChange={setKind}
       />
       {kind === 'sales' && <SalesImport projectId={projectId} />}
-      {kind === 'marketing' && <MarketingImport projectId={projectId} />}
-      {kind === 'receivables' && (
-        <Card>
-          <h2 className="text-subheading">Collection projections</h2>
-          <p className="mt-1 max-w-[640px] text-body text-foreground-body">
-            The server does not accept collection workbooks yet. Projected collections come from the
-            sales plan and payment rules, and appear in the rolling forecast and collection matrix.
-            Backend dependency: <code>previewImport</code> with kind <code>receivables</code>.
-          </p>
-        </Card>
-      )}
+      {kind === 'marketing' && <KindImport projectId={projectId} kind="marketing" />}
+      {kind === 'receivables' && <KindImport projectId={projectId} kind="receivables" />}
     </div>
   )
 }
@@ -125,6 +116,7 @@ function SalesImport({ projectId }: { projectId: string }) {
   const [bind, setBind] = useState<Partial<Record<ImportField, string>>>({})
   const [firstMonth, setFirstMonth] = useState(thisMonth())
   const [busy, setBusy] = useState(false)
+  const [waiting, setWaiting] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [result, setResult] = useState<ImportResult | null>(null)
@@ -181,12 +173,16 @@ function SalesImport({ projectId }: { projectId: string }) {
         })),
       }
       setPreview(
-        await planning.previewImport(projectId, keys.current.keyFor('preview', body), body),
+        await untilScanned(
+          () => planning.previewImport(projectId, keys.current.keyFor('preview', body), body),
+          (n) => setWaiting(n),
+        ),
       )
     } catch (e) {
       setError(isPending(e) ? 'The server has not confirmed imports yet.' : errorMessage(e))
     } finally {
       setBusy(false)
+      setWaiting(0)
     }
   }
   const confirm = async () => {
@@ -310,7 +306,11 @@ function SalesImport({ projectId }: { projectId: string }) {
               }
               onClick={runPreview}
             >
-              {busy && !preview ? 'Checking…' : 'Preview import'}
+              {busy && !preview
+                ? waiting
+                  ? 'Waiting for the virus scan…'
+                  : 'Checking…'
+                : 'Preview import'}
             </Button>
             <span className="text-caption text-foreground-muted">
               Nothing is created until you confirm the preview.
@@ -396,112 +396,6 @@ function SalesImport({ projectId }: { projectId: string }) {
                 Open draft {result.draft_ids.length > 1 ? i + 1 : ''}
               </Button>
             ))}
-          </div>
-        </Card>
-      )}
-    </div>
-  )
-}
-
-function MarketingImport({ projectId }: { projectId: string }) {
-  const navigate = useNavigate()
-  const [readError, setReadError] = useState<string | null>(null)
-  const [parsed, setParsed] = useState<ReturnType<typeof parseMarketingRows> | null>(null)
-  const [fileName, setFileName] = useState('')
-  const [planId, setPlanId] = useState('')
-  const choose = async (f: File) => {
-    setFileName(f.name)
-    setReadError(null)
-    try {
-      const [rows, sources] = await Promise.all([readRows(f), listLeadSources()])
-      setParsed(
-        parseMarketingRows(
-          rows,
-          sources.filter((s) => s.isActive),
-        ),
-      )
-    } catch (e) {
-      setParsed(null)
-      setReadError(errorMessage(e))
-    }
-  }
-  return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-subheading">Marketing assumptions and channel budget</h2>
-          <Button
-            size="sm"
-            onClick={() =>
-              void downloadXlsx(
-                'marketing-assumptions-template.xlsx',
-                TEMPLATE_ROWS[0],
-                TEMPLATE_ROWS.slice(1),
-              )
-            }
-          >
-            <Download size={14} aria-hidden="true" /> Template
-          </Button>
-        </div>
-        <p className="mt-1 max-w-[680px] text-desc text-foreground-muted">
-          The server does not import marketing workbooks yet, so this reads the file here and fills
-          the projection editor. You review and save it as a normal draft. Backend dependency:{' '}
-          <code>previewImport</code> with kind <code>marketing</code>.
-        </p>
-        <div className="mt-3">
-          <FileDrop
-            multiple={false}
-            accept=".xlsx"
-            label="Drop the marketing workbook here or click to choose"
-            onFiles={(fs) => fs[0] && void choose(fs[0])}
-          />
-          {fileName && <p className="mt-2 text-body">{fileName}</p>}
-          {readError && (
-            <p role="alert" className="mt-2 text-danger">
-              {readError}
-            </p>
-          )}
-        </div>
-      </Card>
-      {parsed && (
-        <Card>
-          <h2 className="text-subheading">Review</h2>
-          <p className="mt-1 text-body">
-            {parsed.rowsRead} row{parsed.rowsRead === 1 ? '' : 's'} read · {parsed.issues.length}{' '}
-            problem{parsed.issues.length === 1 ? '' : 's'} · {parsed.duplicates.length} duplicate
-            channel{parsed.duplicates.length === 1 ? '' : 's'}
-          </p>
-          {parsed.issues.map((i) => (
-            <p key={`${i.row}-${i.message}`} role="alert" className="text-body text-danger">
-              Row {i.row}: {i.message}
-            </p>
-          ))}
-          {parsed.duplicates.map((d) => (
-            <p key={d.row} role="alert" className="text-body text-warning">
-              Row {d.row}: {d.name} is listed twice; the first is used.
-            </p>
-          ))}
-          <div className="mt-3 max-w-[420px]">
-            <PickerField
-              label="Sales plan this supports"
-              required
-              value={planId}
-              onChange={setPlanId}
-              load={salesPlanOptions(projectId)}
-            />
-          </div>
-          <div className="mt-4">
-            <Button
-              variant="primary"
-              disabled={parsed.issues.length > 0 || !planId}
-              onClick={() =>
-                navigate('/crm/marketing/projections', {
-                  state: { imported: { ...parsed.patch, sales_plan_id: planId } },
-                })
-              }
-            >
-              Load into the projection editor
-            </Button>
           </div>
         </Card>
       )}

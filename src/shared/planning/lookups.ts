@@ -134,17 +134,23 @@ export const memberOptions =
 export const milestoneOptions =
   (projectId: string, opts: { towerId?: string; approvedOnly?: boolean } = {}) =>
   async (q: string): Promise<PickOption[]> => {
-    const r = await authedFetch<{
-      items: {
-        id: string
-        code: string
-        name: string
-        approval_status: string
-        status: string
-        seq: number
-      }[]
-    }>(`/projects/${projectId}/milestones${qs({ tower_id: opts.towerId })}`)
-    return r.items
+    type Item = {
+      id: string
+      code: string
+      name: string
+      approval_status: string
+      status: string
+      seq: number
+    }
+    // The server needs a tower for this read, so without one every tower is read.
+    const towerIds = opts.towerId ? [opts.towerId] : (await loadTowers(projectId)).map((t) => t.id)
+    const reports = await Promise.all(
+      towerIds.map((id) =>
+        authedFetch<{ items: Item[] }>(`/projects/${projectId}/milestones${qs({ tower_id: id })}`),
+      ),
+    )
+    return reports
+      .flatMap((r) => r.items)
       .filter(
         (m) =>
           (!opts.approvedOnly || m.approval_status === 'approved') && has(`${m.code} ${m.name}`, q),
@@ -213,7 +219,7 @@ export async function loadBookingIndex(projectId: string): Promise<Map<string, B
 }
 
 export const bookingTitle = (b: BookingRef | undefined): string =>
-  b ? `${b.buyer} · ${b.unit}` : 'Booking not in your list'
+  b ? (b.unit ? `${b.buyer} · ${b.unit}` : `${b.buyer} · #${b.number}`) : 'Booking not in your list'
 
 /** Names of the project's people from the planning lookup (empty when it is refused). */
 export async function loadUserNames(projectId: string): Promise<Map<string, string>> {

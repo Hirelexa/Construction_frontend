@@ -199,11 +199,15 @@ describe('Refunds', () => {
 })
 
 describe('Import and export', () => {
-  it('states that collection workbooks are not accepted yet and names the dependency', async () => {
+  it('offers the collection workbook import with its template and needs invoice_number and next_on', async () => {
     mockApi(base)
     renderAt('/crm/sales/planning/transfer')
-    fireEvent.click(await screen.findByRole('button', { name: 'Collection projections' }))
-    expect(await screen.findByText(/does not accept collection workbooks yet/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Collection follow-ups' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Collection follow-ups' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/invoice_number and next_on are required/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Template/ })).toBeInTheDocument()
   })
   it('blocks an export whose end date is not after the start', async () => {
     mockApi(base)

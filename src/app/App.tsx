@@ -148,7 +148,23 @@ function ProjectApp() {
                     </PermissionGate>
                   }
                 />
-                <Route path="/crm/action-center" element={<ActionCenterPage />} />
+                <Route
+                  path="/crm/action-center"
+                  element={
+                    <PermissionGate
+                      any={[
+                        'planning:view',
+                        'sales_planning:view',
+                        'marketing_planning:view',
+                        'payment_evidence:view',
+                        'collections:view',
+                        'refunds:view',
+                      ]}
+                    >
+                      <ActionCenterPage />
+                    </PermissionGate>
+                  }
+                />
                 <Route path="/crm/marketing" element={<MarketingPage />} />
                 <Route
                   path="/crm/marketing/projections"

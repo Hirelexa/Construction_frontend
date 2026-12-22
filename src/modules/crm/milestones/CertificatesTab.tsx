@@ -12,7 +12,7 @@ import {
   StatTile,
   Textarea,
 } from '@shared/components'
-import { adjustments, certificates, supp1 } from '@shared/api/planning'
+import { adjustments, certificates, rc3 } from '@shared/api/planning'
 import {
   PickerField,
   QueryBoundary,
@@ -36,7 +36,7 @@ const today = () => new Date().toISOString().slice(0, 10)
 export default function CertificatesTab({ projectId }: { projectId: string }) {
   const canCertify = useCanAny(['certification:certify'])
   const [creating, setCreating] = useState(false)
-  const [open, setOpen] = useState<supp1.Certificate | null>(null)
+  const [open, setOpen] = useState<rc3.Certificate | null>(null)
   const q = useRc2Query(`certs:${projectId}`, () => certificates.list(projectId, { limit: 100 }))
   const adj = useRc2Query(`adjustments:${projectId}`, () =>
     adjustments.list(projectId, { limit: 100 }),
@@ -152,10 +152,10 @@ function AdjustmentActions({
   onDone,
 }: {
   projectId: string
-  a: supp1.Adjustment
+  a: rc3.Adjustment
   onDone: () => void
 }) {
-  const [act, setAct] = useState<supp1.AdjustmentAction['action'] | null>(null)
+  const [act, setAct] = useState<rc3.AdjustmentAction['action'] | null>(null)
   const [reason, setReason] = useState('')
   const can = useCanAny(['certification:adjust'])
   if (a.status !== 'proposed') return <span className="text-foreground-muted">—</span>
@@ -214,7 +214,7 @@ function CreateDialog({
     unit_id: '',
     milestone_id: '',
   })
-  const body: supp1.CertificateDraft = {
+  const body: rc3.CertificateDraft = {
     reference: f.reference.trim(),
     certified_on: f.certified_on,
     scope: {
@@ -305,7 +305,7 @@ function CreateDialog({
   )
 }
 
-function ImpactView({ impact }: { impact: supp1.CertificateImpact }) {
+function ImpactView({ impact }: { impact: rc3.CertificateImpact }) {
   return (
     <div className="flex flex-col gap-2" aria-label="Impact preview">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -339,7 +339,7 @@ function CertificateDrawer({
   onChanged,
 }: {
   projectId: string
-  cert: supp1.Certificate
+  cert: rc3.Certificate
   onClose: () => void
   onChanged: () => void
 }) {
@@ -349,7 +349,7 @@ function CertificateDrawer({
   const impact = useRc2Query(`cert-impact:${projectId}:${cert.id}:${cert.version}`, () =>
     certificates.impact(projectId, cert.id),
   )
-  const body: supp1.CertificateAction = {
+  const body: rc3.CertificateAction = {
     action: 'revoke',
     expected_version: cert.version,
     reason: reason.trim(),

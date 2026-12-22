@@ -36,9 +36,10 @@ import {
   usePlanningCan,
   useSpcfProject,
 } from '@shared/planning'
+import { AllocationsPanel, ExclusionsPanel, RevisionsPanel } from './PlanRc3Panels'
 import { STATE_TONE, label } from './statusTone'
 
-const NEEDS_REASON = new Set(['return', 'cancel', 'reject'])
+const NEEDS_REASON = new Set(['return', 'cancel', 'reject', 'revise'])
 const NEEDS_APPROVAL = new Set(['approve', 'return', 'reject'])
 
 export default function PlanDetailPage() {
@@ -204,7 +205,10 @@ function PlanBody({
         />
       </div>
       <Performance projectId={projectId} plan={plan} />
+      <AllocationsPanel projectId={projectId} plan={plan} onSaved={reload} />
+      <ExclusionsPanel projectId={projectId} plan={plan} onSaved={reload} />
       <Approvals projectId={projectId} plan={plan} />
+      <RevisionsPanel projectId={projectId} plan={plan} />
       <Modal
         open={pendingAction !== null}
         onClose={() => setPendingAction(null)}

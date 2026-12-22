@@ -35,3 +35,6 @@ graphify-out/
 
 # Local HRMS requirement files
 hrms-requirement-files/
+e2e/live-results-*.json
+e2e/live-flows-*.json
+.env.*.local

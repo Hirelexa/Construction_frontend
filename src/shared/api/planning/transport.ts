@@ -2,7 +2,8 @@ import { authedFetch } from '@shared/auth/authedFetch'
 import { ApiError } from '../client'
 import { isOperationVerified } from './capabilities'
 import { RC2_OPERATIONS, type Rc2Operation } from './rc2.generated'
-import { SUPP1_OPERATIONS } from './supp1.generated'
+import { RC3_OPERATIONS } from './rc3.generated'
+import { RC3_1_OPERATIONS } from './rc3_1.generated'
 import type { PlanningOperationId } from './operations'
 
 /** Raised when a screen calls an RC2 operation the backend has not been verified to implement. */
@@ -18,7 +19,7 @@ export class PendingCapabilityError extends Error {
 export const newIdempotencyKey = (): string => crypto.randomUUID()
 
 const BY_ID = new Map<string, Rc2Operation>(
-  [...RC2_OPERATIONS, ...SUPP1_OPERATIONS].map((o) => [o.operationId, o]),
+  [...RC2_OPERATIONS, ...RC3_OPERATIONS, ...RC3_1_OPERATIONS].map((o) => [o.operationId, o]),
 )
 export const operationOf = (id: PlanningOperationId): Rc2Operation => {
   const op = BY_ID.get(id)
@@ -74,7 +75,7 @@ export function call<T>(id: PlanningOperationId, args: CallArgs): Promise<T> {
     headers['Idempotency-Key'] = args.idempotencyKey
   }
   return authedFetch<T>(buildPath(op, args), {
-    method: op.method as 'GET' | 'POST' | 'PATCH',
+    method: op.method as 'GET' | 'POST' | 'PATCH' | 'PUT',
     body: args.body,
     headers,
     signal: args.signal,

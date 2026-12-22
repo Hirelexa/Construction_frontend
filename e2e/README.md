@@ -12,5 +12,5 @@ LIVE_EMAIL=<synthetic admin> LIVE_PASSWORD=<its password> LIVE_PROJECT=<project 
 ```
 
 It needs `playwright-core` (not a dependency of this repo): `npm i --no-save playwright-core`, and a
-Chrome at `CHROME_PATH` (default: macOS Google Chrome). Output: `e2e/live-results.json`, listing for
+Chrome at `CHROME_PATH` (default: macOS Google Chrome). Output: `e2e/live-results-<role>.json`, listing for
 each page whether it rendered its heading, made any failed `/api/v1` request, or threw a script error.

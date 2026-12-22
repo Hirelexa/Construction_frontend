@@ -8,6 +8,7 @@ import FinanceAutomationPage from './FinanceAutomationPage'
 import FinanceProject from './FinanceProject'
 import InvoicesPage from './InvoicesPage'
 import ReconciliationPage from './ReconciliationPage'
+import CashReconciliationPage from './spcf/CashReconciliationPage'
 import CollectionsPage from './spcf/CollectionsPage'
 import ForecastPage from './spcf/ForecastPage'
 import PaymentsPage from './spcf/PaymentsPage'
@@ -33,6 +34,7 @@ const TABS: readonly { label: string; to: string; needs?: readonly string[] }[] 
     needs: ['collections:view', 'forecast:view'],
   },
   { label: 'Scenarios', to: '/crm/finance/scenarios', needs: ['forecast:view'] },
+  { label: 'Cash reconciliation', to: '/crm/finance/cash-reconciliation', needs: ['finance:view'] },
   { label: 'Reconciliation', to: '/crm/finance/reconciliation' },
   { label: 'Automation', to: '/crm/finance/automation' },
 ]
@@ -104,6 +106,14 @@ export default function FinanceModule() {
             element={
               <PermissionGate any={['finance:view']}>
                 <StatementPage />
+              </PermissionGate>
+            }
+          />
+          <Route
+            path="cash-reconciliation"
+            element={
+              <PermissionGate any={['finance:view']}>
+                <CashReconciliationPage />
               </PermissionGate>
             }
           />

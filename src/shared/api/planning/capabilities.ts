@@ -1,5 +1,6 @@
 import { RC2_OPERATIONS } from './rc2.generated'
-import { SUPP1_OPERATIONS } from './supp1.generated'
+import { RC3_OPERATIONS } from './rc3.generated'
+import { RC3_1_OPERATIONS } from './rc3_1.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -10,7 +11,7 @@ import type { PlanningOperationId } from './operations'
  * "not available", and VITE_SPCF_DISABLED_OPS=a,b switches individual operations off again.
  */
 export const VERIFIED_OPERATIONS: ReadonlySet<PlanningOperationId> = new Set<PlanningOperationId>(
-  [...RC2_OPERATIONS, ...SUPP1_OPERATIONS].map((o) => o.operationId),
+  [...RC2_OPERATIONS, ...RC3_OPERATIONS, ...RC3_1_OPERATIONS].map((o) => o.operationId),
 )
 
 const disabledFromEnv = (): Set<string> => {

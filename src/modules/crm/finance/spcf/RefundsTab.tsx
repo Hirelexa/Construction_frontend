@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import {
   Badge,
@@ -18,9 +19,11 @@ import {
   fromPaise,
   moneyInput,
   planning,
+  refundLinks,
   refunds,
   toPaise,
   type Refund,
+  type RefundLink,
   type RefundAction,
 } from '@shared/api/planning'
 import { errorMessage } from '@shared/api/client'
@@ -59,6 +62,10 @@ export default function RefundsTab({ projectId }: { projectId: string }) {
   const [creating, setCreating] = useState(false)
   const [open, setOpen] = useState<Refund | null>(null)
   const q = useRc2Query(`refunds:${projectId}`, () => refunds.list(projectId, { limit: 100 }))
+  const links = useRc2Query(`refund-links:${projectId}`, () =>
+    refundLinks.list(projectId, { limit: 100 }),
+  )
+  const linkOf = new Map((links.data?.items ?? []).map((l) => [l.refund_id, l]))
   const columns: Column<Refund>[] = [
     {
       id: 'amount',
@@ -68,6 +75,16 @@ export default function RefundsTab({ projectId }: { projectId: string }) {
           {displayMoney(r.amount, r.currency)}
         </button>
       ),
+    },
+    {
+      id: 'customer',
+      header: 'Customer',
+      render: (r) => linkOf.get(r.id)?.customer_name ?? '—',
+    },
+    {
+      id: 'unit',
+      header: 'Unit',
+      render: (r) => linkOf.get(r.id)?.unit_number ?? '—',
     },
     {
       id: 'status',
@@ -131,6 +148,7 @@ export default function RefundsTab({ projectId }: { projectId: string }) {
         <RefundDrawer
           projectId={projectId}
           refund={open}
+          link={linkOf.get(open.id)}
           onClose={() => setOpen(null)}
           onChanged={() => {
             setOpen(null)
@@ -263,11 +281,13 @@ function CreateRefundDialog({
 function RefundDrawer({
   projectId,
   refund,
+  link,
   onClose,
   onChanged,
 }: {
   projectId: string
   refund: Refund
+  link?: RefundLink
   onClose: () => void
   onChanged: () => void
 }) {
@@ -295,6 +315,35 @@ function RefundDrawer({
     >
       <div className="flex flex-col gap-4">
         <Badge tone={TONE[refund.status]}>{label(refund.status)}</Badge>
+        {link && (
+          <dl className="grid grid-cols-2 gap-3 text-body" aria-label="Customer and booking">
+            <div>
+              <dt className="text-caption text-foreground-muted">Customer</dt>
+              <dd>{link.customer_name}</dd>
+            </div>
+            <div>
+              <dt className="text-caption text-foreground-muted">Unit</dt>
+              <dd>{link.unit_number ?? '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-caption text-foreground-muted">Original receipt</dt>
+              <dd>
+                {link.receipt_number} · {displayMoney(link.payment_amount, link.currency)} on{' '}
+                {link.received_on}
+              </dd>
+            </div>
+            <div>
+              <dd>
+                <Link
+                  className="text-brand hover:underline"
+                  to={`/crm/finance/statements/${link.booking_id}`}
+                >
+                  Customer statement
+                </Link>
+              </dd>
+            </div>
+          </dl>
+        )}
         <p className="text-body">{refund.reason}</p>
         <div className="flex flex-wrap gap-2">
           {next.map((a) => (

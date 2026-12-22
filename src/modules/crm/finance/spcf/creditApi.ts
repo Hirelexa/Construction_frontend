@@ -107,7 +107,7 @@ export async function bankLines(
   month: string,
 ): Promise<BankLine[]> {
   const r = await authedFetch<{ lines: BankLine[] }>(
-    `/projects/${projectId}/bank-accounts/${accountId}/reconciliation?month=${encodeURIComponent(month)}`,
+    `/projects/${projectId}/bank-accounts/${accountId}/reconciliation?month=${encodeURIComponent(`${month}-01`)}`,
   )
   return r.lines
 }
