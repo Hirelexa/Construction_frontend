@@ -96,7 +96,7 @@ describe('Public Capture Form (/capture/:token)', () => {
 
     const { from, to } = rangeDates('month')
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': {
+      '/projects?limit=20&offset=0': {
         body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
       },
       [`/projects/pid/marketing/summary?from=${from}&to=${to}&compare=previous&source_id=h1`]: {
@@ -191,8 +191,7 @@ describe('Public Capture Form (/capture/:token)', () => {
     await waitFor(() =>
       expect(
         calls.some(
-          (c) =>
-            (c.init.method ?? 'GET') === 'POST' && c.url.endsWith('/lead-sources/h1/forms'),
+          (c) => (c.init.method ?? 'GET') === 'POST' && c.url.endsWith('/lead-sources/h1/forms'),
         ),
       ).toBe(true),
     )

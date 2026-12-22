@@ -116,7 +116,7 @@ describe('Part C: activity grouping, progress, productivity, handovers', () => {
   it('prefills activity and location defaults in Daily attendance when picking a worker', async () => {
     signInSiteManager()
     const api = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/site/me/scope': { body: SCOPE },
       [`/hrms/site/attendance-options?project_id=p1&work_date=${TODAY}&work_site_id=s1`]: {
         body: OPTIONS,
@@ -175,7 +175,7 @@ describe('Part C: activity grouping, progress, productivity, handovers', () => {
     }
     let logged = false
     const api = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/site/me/scope': { body: SCOPE },
       [`/hrms/site/attendance-options?project_id=p1&work_date=${TODAY}&work_site_id=s1`]: {
         body: OPTIONS,
@@ -233,7 +233,7 @@ describe('Part C: activity grouping, progress, productivity, handovers', () => {
       created_at: new Date().toISOString(),
     }
     const api = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/site/me/scope': { body: SCOPE },
       [`/hrms/site/attendance-options?project_id=p1&work_date=${TODAY}&work_site_id=s1`]: {
         body: OPTIONS,
@@ -278,7 +278,7 @@ describe('Part C: activity grouping, progress, productivity, handovers', () => {
   it('displays labour productivity metrics without cost columns when wages are masked', async () => {
     signInSiteManager()
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/site/me/scope': { body: SCOPE },
       [`/hrms/labour-productivity?from=${MONTH_START}&to=${TODAY}`]: {
         body: [
@@ -328,7 +328,7 @@ describe('Part C: activity grouping, progress, productivity, handovers', () => {
       600,
     )
     const api = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       [`/hrms/labour-productivity?from=${MONTH_START}&to=${TODAY}`]: { body: [] },
     })
 

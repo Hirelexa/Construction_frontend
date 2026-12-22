@@ -23,12 +23,13 @@ import {
   type Job,
   type Funding,
   type Period,
+  everyPage,
 } from '@shared/api/planning'
 import {
   ProjectBoundary,
   NamedSelect,
   PickerField,
-  rememberForecast,
+  useLatestForecast,
   QueryBoundary,
   bankAccountOptions,
   displayMoney,
@@ -39,6 +40,7 @@ import {
   usePlanningCan,
 } from '@shared/planning'
 import ExplainPanel from './ExplainPanel'
+import OutflowPanel from './OutflowPanel'
 import {
   cellOf,
   firstBreach,
@@ -85,24 +87,29 @@ export default function ForecastPage() {
 function Body({ projectId }: { projectId: string }) {
   const [search, setSearch] = useSearchParams()
   const f = readFilters(search)
+  const latest = useLatestForecast(projectId, readFilters(search).scenario || undefined)
+  // The calculation to show: the one in the address, else the server's latest.
+  const forecastId = f.forecast || latest.id
   const set = (patch: Parameters<typeof writeFilters>[1]) =>
     setSearch(writeFilters(search, patch), { replace: true })
   const can = usePlanningCan(projectId)
   const scenarios = useRc2Query(`scenarios:${projectId}`, () =>
-    forecasts.scenarios.list(projectId, { limit: 100 }),
+    everyPage((cursor, limit) => forecasts.scenarios.list(projectId, { cursor, limit })),
   )
-  const plans = useRc2Query(`fc-plans:${projectId}`, () =>
-    salesPlans.list(projectId, { limit: 100 }),
+  const plans = useRc2Query(
+    `fc-plans:${projectId}`,
+    () => everyPage((cursor, limit) => salesPlans.list(projectId, { cursor, limit })),
+    can('sales_planning:view'),
   )
   const forecast = useRc2Query(
-    `forecast:${projectId}:${f.forecast}`,
-    () => forecasts.get(projectId, f.forecast),
-    Boolean(f.forecast),
+    `forecast:${projectId}:${forecastId}`,
+    () => forecasts.get(projectId, forecastId),
+    Boolean(forecastId),
   )
   const funding = useRc2Query(
-    `funding:${projectId}:${f.forecast}`,
-    () => forecasts.funding(projectId, f.forecast),
-    Boolean(f.forecast),
+    `funding:${projectId}:${forecastId}`,
+    () => forecasts.funding(projectId, forecastId),
+    Boolean(forecastId),
   )
   return (
     <>
@@ -114,7 +121,7 @@ function Body({ projectId }: { projectId: string }) {
         plans={plans.data?.items ?? []}
         canCalculate={can('forecast:calculate')}
       />
-      {!f.forecast ? (
+      {!forecastId ? (
         scenarios.status === 'pending' ? (
           <PendingNotice
             what="The rolling forecast"
@@ -319,7 +326,6 @@ function ForecastView({
   forecast: Forecast
   fundingData?: Funding
 }) {
-  useEffect(() => rememberForecast(projectId, forecast.id), [projectId, forecast.id])
   const fresh = freshness(forecast)
   const breach = firstBreach(forecast.periods)
   const peak = peakGap(forecast.periods)
@@ -360,6 +366,7 @@ function ForecastView({
       </div>
       <AccessibleChart periods={forecast.periods} currency={c} />
       <ExplainPanel projectId={projectId} forecast={forecast} funding={fundingData} />
+      <OutflowPanel projectId={projectId} forecastId={forecast.id} />
       <div className="flex flex-wrap gap-3 text-body">
         <Link
           className="text-brand hover:underline"
@@ -527,7 +534,9 @@ function Drill({
   onClose: () => void
 }) {
   const q = useRc2Query(`fc-entries:${projectId}:${forecastId}:${period.start}`, () =>
-    forecasts.entries(projectId, forecastId, { period: period.start, limit: 100 }),
+    everyPage((cursor, limit) =>
+      forecasts.entries(projectId, forecastId, { period: period.start, cursor, limit }),
+    ),
   )
   return (
     <Card>

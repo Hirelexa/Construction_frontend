@@ -61,11 +61,11 @@ function server(over: Record<string, unknown> = {}) {
   const activities: Activity[] = []
   const visits: Visit[] = []
   const routes = {
-    '/projects?limit=100&offset=0': {
+    '/projects?limit=20&offset=0': {
       body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
     },
     '/auth/me': { body: { id: ME, name: 'Praveena K' } },
-    '/admin/users?limit=100': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
+    '/admin/users?limit=20&offset=0': { body: { items: [{ id: ME, name: 'Praveena K' }] } },
     [`${P}/leads?limit=20`]: { body: { items: [leadRow], next_cursor: null } },
     [`${P}/opportunities?view=board`]: { body: { columns: [] } },
     [`${P}/opportunities?limit=20`]: { body: { items: [], next_cursor: null } },
@@ -349,7 +349,7 @@ describe('Sales lead actions are kept on the server', () => {
 
   it('names the open project in the message template, not a fixed one', async () => {
     const { routes } = server({
-      '/projects?limit=100&offset=0': {
+      '/projects?limit=20&offset=0': {
         body: { items: [{ id: 'pid', name: 'Maple Heights' }], total: 1, limit: 100, offset: 0 },
       },
     })
@@ -414,7 +414,7 @@ describe('Adding live leads to a list', () => {
 
   it('adds the selected leads and says how many were already in the list', async () => {
     const { routes } = server({
-      [`${P}/lead-lists?limit=100&offset=0`]: {
+      [`${P}/lead-lists?limit=20&offset=0`]: {
         body: { items: [EXPO], total: 1, limit: 100, offset: 0 },
       },
       [`${P}/lead-lists/l1/members`]: { body: { added: 0, already_in_list: 1, skipped: 0 } },

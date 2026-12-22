@@ -97,7 +97,7 @@ export default function AreaBuildingPage({
           assessment under Design &amp; Product Planning.
         </p>
       )}
-      {summary && <LinkedFacts projectId={projectId} summary={summary} />}
+      {summary && <LinkedFacts summary={summary} />}
       {canStructure && (
         <TowerViewer
           projectId={projectId}

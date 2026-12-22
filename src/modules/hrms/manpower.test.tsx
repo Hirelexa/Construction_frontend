@@ -123,14 +123,14 @@ const TRANSFER = {
 }
 const WORKFORCE = {
   '/hrms/manpower-plans/projects': { body: [{ id: 'p1', name: 'Cedar' }] },
-  '/projects?limit=100&offset=0': { body: PROJECTS },
-  '/hrms/workforce/workers?limit=100': { body: page([]) },
-  '/hrms/workforce/work-orders?limit=100': { body: page([]) },
-  '/hrms/workforce/allocations?limit=100': { body: page([]) },
-  '/hrms/workforce/trades?limit=100': {
+  '/projects?limit=20&offset=0': { body: PROJECTS },
+  '/hrms/workforce/workers?limit=20&offset=0': { body: page([]) },
+  '/hrms/workforce/work-orders?limit=20&offset=0': { body: page([]) },
+  '/hrms/workforce/allocations?limit=20&offset=0': { body: page([]) },
+  '/hrms/workforce/trades?limit=20&offset=0': {
     body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
   },
-  '/hrms/labour/contractors?limit=100': { body: page([]) },
+  '/hrms/labour/contractors?limit=20&offset=0': { body: page([]) },
   '/work-sites': { body: [] },
   '/hrms/workforce/inbox-counts': {
     body: {
@@ -161,8 +161,8 @@ describe('Manpower planning, requests and transfers', () => {
     signIn(['hrms:worker_verify', 'hrms:manpower_plan', 'hrms:manpower_request'])
     mockApi({
       ...WORKFORCE,
-      '/hrms/manpower-plans/coverage?limit=100': { body: COVERAGE },
-      '/hrms/manpower-plans?limit=100&plan_status=active': { body: page([LINE]) },
+      '/hrms/manpower-plans/coverage?limit=20&offset=0': { body: COVERAGE },
+      '/hrms/manpower-plans?plan_status=active&limit=20&offset=0': { body: page([LINE]) },
     })
     renderAt('/hrms/workforce')
     fireEvent.click(await screen.findByRole('tab', { name: /Manpower plan/ }))
@@ -182,10 +182,10 @@ describe('Manpower planning, requests and transfers', () => {
     signIn(['hrms:worker_verify', 'hrms:manpower_plan', 'hrms:manpower_request'])
     const { calls } = mockApi({
       ...WORKFORCE,
-      '/hrms/manpower-plans/coverage?limit=100': {
+      '/hrms/manpower-plans/coverage?limit=20&offset=0': {
         body: { ...COVERAGE, trades: [], items: [], total: 0 },
       },
-      '/hrms/manpower-plans?limit=100&plan_status=active': { body: page([]) },
+      '/hrms/manpower-plans?plan_status=active&limit=20&offset=0': { body: page([]) },
       '/hrms/manpower-plans/options?project_id=p1': {
         body: {
           sites: [{ id: 's1', name: 'Gate 1' }],
@@ -222,11 +222,13 @@ describe('Manpower planning, requests and transfers', () => {
     signIn(['hrms:worker_verify', 'hrms:manpower_plan', 'hrms:manpower_request'])
     const { calls } = mockApi({
       ...WORKFORCE,
-      '/hrms/manpower-requisitions?limit=100&requisition_status=pending': {
+      '/hrms/manpower-requisitions?requisition_status=pending&limit=20&offset=0': {
         body: page([REQUISITION]),
       },
       '/hrms/manpower-requisitions/r1/decision': { body: { ...REQUISITION, status: 'approved' } },
-      '/hrms/workforce/transfers?limit=100&transfer_status=requested': { body: page([TRANSFER]) },
+      '/hrms/workforce/transfers?transfer_status=requested&limit=20&offset=0': {
+        body: page([TRANSFER]),
+      },
       '/hrms/workforce/transfers/x1/decision': { body: { ...TRANSFER, status: 'rejected' } },
     })
     renderAt('/hrms/workforce')
@@ -263,8 +265,8 @@ describe('Manpower planning, requests and transfers', () => {
   it('lets a site manager request a transfer for a deployed worker', async () => {
     signIn(['hrms:attendance_record', 'hrms:allocation_manage', 'hrms:manpower_request'])
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/workforce/transfers/deployed?limit=100': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/workforce/transfers/deployed?limit=20&offset=0': {
         body: page([
           {
             allocation_id: 'a1',
@@ -297,7 +299,7 @@ describe('Manpower planning, requests and transfers', () => {
           },
         ],
       },
-      '/hrms/workforce/transfers?limit=100': { body: page([]) },
+      '/hrms/workforce/transfers?limit=20&offset=0': { body: page([]) },
       '/hrms/workforce/transfers': { status: 201, body: TRANSFER },
     })
     renderAt('/hrms/site/transfers')
@@ -327,8 +329,8 @@ describe('Manpower planning, requests and transfers', () => {
   it('shows a site manager their shortages and sends a manpower request', async () => {
     signIn(['hrms:attendance_record', 'hrms:allocation_manage', 'hrms:manpower_request'])
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/manpower-plans/coverage?limit=100': { body: COVERAGE },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/manpower-plans/coverage?limit=20&offset=0': { body: COVERAGE },
       '/hrms/site/me/scope': {
         body: {
           as_of: '2026-12-10',
@@ -346,13 +348,13 @@ describe('Manpower planning, requests and transfers', () => {
           ],
         },
       },
-      '/hrms/workforce/trades?limit=100': {
+      '/hrms/workforce/trades?limit=20&offset=0': {
         body: page([{ id: 't1', code: 'MASON', name: 'Mason', status: 'active' }]),
       },
       '/hrms/manpower-plans/options?project_id=p1': {
         body: { sites: [{ id: 's1', name: 'Gate 1' }], activities: [], shifts: [] },
       },
-      '/hrms/manpower-requisitions?limit=100': { body: page([]) },
+      '/hrms/manpower-requisitions?limit=20&offset=0': { body: page([]) },
       '/hrms/manpower-requisitions': { status: 201, body: REQUISITION },
     })
     renderAt('/hrms/site/manpower')
@@ -389,10 +391,10 @@ describe('Manpower planning, requests and transfers', () => {
     const ended = { ...LINE, id: 'plan2', start_date: '2026-01-01', end_date: '2026-01-31' }
     const { calls } = mockApi({
       ...WORKFORCE,
-      '/hrms/manpower-plans/coverage?limit=100': { body: COVERAGE },
-      '/hrms/manpower-plans/coverage?limit=100&project_id=p1': { body: COVERAGE },
-      '/hrms/manpower-plans?limit=100&plan_status=active': { body: page([LINE]) },
-      '/hrms/manpower-plans?limit=100&plan_status=active&project_id=p1': {
+      '/hrms/manpower-plans/coverage?limit=20&offset=0': { body: COVERAGE },
+      '/hrms/manpower-plans/coverage?project_id=p1&limit=20&offset=0': { body: COVERAGE },
+      '/hrms/manpower-plans?plan_status=active&limit=20&offset=0': { body: page([LINE]) },
+      '/hrms/manpower-plans?plan_status=active&project_id=p1&limit=20&offset=0': {
         body: page([LINE, ended]),
       },
     })
@@ -403,7 +405,11 @@ describe('Manpower planning, requests and transfers', () => {
     fireEvent.change(picker, { target: { value: 'p1' } })
     await waitFor(() =>
       expect(
-        sent(calls, '/hrms/manpower-plans?limit=100&plan_status=active&project_id=p1', 'GET'),
+        sent(
+          calls,
+          '/hrms/manpower-plans?plan_status=active&project_id=p1&limit=20&offset=0',
+          'GET',
+        ),
       ).toHaveLength(1),
     )
     expect(await screen.findByText('Ended')).toBeInTheDocument()
@@ -413,10 +419,10 @@ describe('Manpower planning, requests and transfers', () => {
     signIn(['hrms:worker_verify', 'hrms:manpower_plan', 'hrms:manpower_request'])
     mockApi({
       ...WORKFORCE,
-      '/hrms/manpower-plans/coverage?limit=100': {
+      '/hrms/manpower-plans/coverage?limit=20&offset=0': {
         body: { ...COVERAGE, trades: [], items: [], total: 0 },
       },
-      '/hrms/manpower-plans?limit=100&plan_status=active': { body: page([]) },
+      '/hrms/manpower-plans?plan_status=active&limit=20&offset=0': { body: page([]) },
       '/hrms/manpower-plans/options?project_id=p1': {
         body: { sites: [], activities: [], shifts: [] },
       },
@@ -455,7 +461,7 @@ describe('Manpower planning, requests and transfers', () => {
     signIn(['hrms:worker_verify', 'hrms:manpower_plan', 'hrms:manpower_request'])
     mockApi({
       ...WORKFORCE,
-      '/hrms/manpower-requisitions?limit=100&requisition_status=pending': {
+      '/hrms/manpower-requisitions?requisition_status=pending&limit=20&offset=0': {
         body: page([REQUISITION]),
       },
     })
@@ -470,11 +476,11 @@ describe('Manpower planning, requests and transfers', () => {
   it('offers a site manager Cancel only on the requests they may cancel', async () => {
     signIn(['hrms:attendance_record', 'hrms:allocation_manage', 'hrms:manpower_request'])
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/manpower-plans/coverage?limit=100': { body: COVERAGE },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/manpower-plans/coverage?limit=20&offset=0': { body: COVERAGE },
       '/hrms/site/me/scope': { body: { as_of: '2026-12-10', assignments: [] } },
-      '/hrms/workforce/trades?limit=100': { body: page([]) },
-      '/hrms/manpower-requisitions?limit=100': {
+      '/hrms/workforce/trades?limit=20&offset=0': { body: page([]) },
+      '/hrms/manpower-requisitions?limit=20&offset=0': {
         body: page([
           REQUISITION,
           { ...REQUISITION, id: 'r2', justification: 'Asked by someone else', can_cancel: false },

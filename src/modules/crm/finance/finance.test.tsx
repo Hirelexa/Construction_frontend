@@ -12,7 +12,7 @@ const pdf = vi.hoisted(() => ({ downloadHtmlAsPdf: vi.fn(async () => undefined) 
 vi.mock('@shared/utils/htmlPdf', () => pdf)
 
 const P = '/projects/pid'
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 const MONTH = new Date().toISOString().slice(0, 7)
 
 const ALL = [
@@ -977,7 +977,7 @@ describe('Finance: cash flow and profit and loss', () => {
       within(tabs)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Invoices & payments', 'Cash flow & P&L', 'Reconciliation', 'Automation'])
+    ).toEqual(['Invoices & payments', 'Cash flow & P&L', 'Cash reconciliation', 'Reconciliation', 'Automation'])
   })
 
   it('shows where the money came from, as parts of the inflow', async () => {

@@ -66,7 +66,7 @@ function mockAdminOverviewApi(
   )
 
   mockApi({
-    '/projects?limit=100&offset=0': {
+    '/projects?limit=20&offset=0': {
       body: {
         items: [
           {
@@ -86,7 +86,7 @@ function mockAdminOverviewApi(
         offset: 0,
       },
     },
-    '/admin/users?limit=100': {
+    '/admin/users?limit=20&offset=0': {
       body: {
         items: [
           { id: 'u1', status: 'active' },
@@ -163,7 +163,7 @@ describe('OverviewPage', () => {
     expect(await screen.findByText('Cedar')).toBeInTheDocument()
     // The cards carry no usage line: the badge says on or off, and that is all.
     expect(screen.queryByText(/live site\(s\)/)).not.toBeInTheDocument()
-    // CRM and Project management are on, HRMS is off for this role, and the other ten are not built yet.
+    // CRM and Project setup are on, HRMS is off for this role, and the other ten are not built yet.
     expect(screen.getAllByText('Module on')).toHaveLength(2)
     expect(screen.getAllByText('Module off')).toHaveLength(1)
     expect(screen.getAllByText('Not developed')).toHaveLength(10)
@@ -241,7 +241,7 @@ describe('OverviewPage', () => {
 
     expect(await screen.findByText('Cedar')).toBeInTheDocument()
     expect(screen.queryByText(/Workforce module active/)).not.toBeInTheDocument()
-    expect(screen.getAllByText('Module on')).toHaveLength(3) // CRM, Project management and HRMS
+    expect(screen.getAllByText('Module on')).toHaveLength(3) // CRM, Project setup and HRMS
     expect(screen.getAllByText('Not developed')).toHaveLength(10)
     expect(screen.queryByText('Module off')).not.toBeInTheDocument()
   })
@@ -257,24 +257,24 @@ describe('OverviewPage', () => {
     expect(screen.queryByText(/Not enabled for your role/)).not.toBeInTheDocument()
   })
 
-  it('turns Project management on for a role that manages projects, and it opens the page', async () => {
+  it('turns Project setup on for a role that manages projects, and it opens the page', async () => {
     mockAdminOverviewApi()
     renderOverview()
 
-    const card = await screen.findByRole('link', { name: 'Project management' })
+    const card = await screen.findByRole('link', { name: 'Project setup' })
     expect(within(card).getByText('Module on')).toBeVisible()
     // It has no settings or roles page of its own, so the card carries no such buttons.
     expect(within(card).queryByRole('button', { name: 'Configure' })).toBeNull()
     expect(within(card).queryByRole('button', { name: 'Roles' })).toBeNull()
   })
 
-  it('leaves Project management off for a role that manages neither projects nor inventory', async () => {
+  it('leaves Project setup off for a role that manages neither projects nor inventory', async () => {
     mockAdminOverviewApi(['users:manage', 'audit:view', 'dashboard:view'])
     renderOverview()
 
     expect(await screen.findByText('Cedar')).toBeInTheDocument()
     const card = screen
-      .getByRole('heading', { name: 'Project management' })
+      .getByRole('heading', { name: 'Project setup' })
       .closest('div[class*="group"]') as HTMLElement
     expect(within(card).getByText('Module off')).toBeVisible()
     expect(within(card).queryByText('Not developed')).toBeNull()

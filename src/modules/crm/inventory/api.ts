@@ -57,6 +57,16 @@ export type ApiStructure = {
   parking_summary?: ApiParkingLevel[]
   floor_facilities?: ApiFloorFacility[]
   site_roads?: ApiSiteRoad[]
+  site_shapes?: ApiSiteShape[]
+}
+
+/** The boundary wall or an amenity drawn on the site plan; the corners are [x, y] metres, as text. */
+export type ApiSiteShape = {
+  id: string
+  kind: 'boundary' | 'amenity'
+  category: string
+  name: string
+  points: [string, string][]
 }
 
 /** A named road on the site plan; coordinates are metres from the middle of the site, as text. */

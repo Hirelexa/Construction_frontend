@@ -1,7 +1,6 @@
 import { useEffect, useState, type PropsWithChildren } from 'react'
 import {
   ChevronDown,
-  LayoutDashboard,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -11,7 +10,7 @@ import {
   FolderKanban,
   X,
 } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { isModuleEnabled, onAccessReloaded, reloadAccess } from '../auth/access'
 import { useSession, type ModuleId } from '../auth/session'
 import { hasPermission } from '../auth/useCan'
@@ -36,6 +35,7 @@ import {
 } from './navigation'
 import Notifications from './Notifications'
 import SearchDialog from './SearchDialog'
+import ModuleNav from './ModuleNav'
 import SideNav from './SideNav'
 import ThemeToggle from './ThemeToggle'
 import UserMenu from './UserMenu'
@@ -136,34 +136,40 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   const isCrmPortalOnly = !inHrms && crmPortal !== 'admin'
   const isPortalOnly = isHrmsPortalOnly || isCrmPortalOnly
   const portalHome = inCrm ? crmLandingFor(session) : hrmsLandingFor(session)
+  // The modules, in the order to work in: the project is set up first, then CRM, then HRMS.
   const modules = [
-    ...(!isPortalOnly
-      ? [
-          {
-            to: '/overview',
-            match: '/overview',
-            label: 'Control center',
-            icon: LayoutDashboard,
-            on: !inCrm && !inHrms && !inProjectManagement,
-          },
-        ]
-      : []),
-    ...((railItems.some(allowed) || crmPortal === 'partner') && hasModule('crm')
-      ? [{ to: crmLandingFor(session), match: '/crm', label: 'CRM', icon: Building2, on: inCrm }]
-      : []),
     ...(!isPortalOnly && allowed({ anyPermission: ['roles:manage', 'inventory:manage'] })
       ? [
           {
             to: '/project-management',
             match: '/project-management',
-            label: 'Project management',
+            label: 'Project setup',
+            description: 'Set up the project, step by step',
             icon: FolderKanban,
-            on: inProjectManagement,
+          },
+        ]
+      : []),
+    ...((railItems.some(allowed) || crmPortal === 'partner') && hasModule('crm')
+      ? [
+          {
+            to: crmLandingFor(session),
+            match: '/crm',
+            label: 'CRM',
+            description: 'Leads, sales and collections',
+            icon: Building2,
           },
         ]
       : []),
     ...(hrmsItems.some(allowed) && hasModule('hrms')
-      ? [{ to: '/hrms', match: '/hrms', label: 'HRMS', icon: Users, on: inHrms }]
+      ? [
+          {
+            to: '/hrms',
+            match: '/hrms',
+            label: 'HRMS',
+            description: 'People, attendance and payroll',
+            icon: Users,
+          },
+        ]
       : []),
   ]
   const showRail =
@@ -221,62 +227,23 @@ export default function ProjectShell({ children }: PropsWithChildren) {
               inHrms
                 ? 'HRMS navigation'
                 : inProjectManagement
-                  ? 'Project management navigation'
+                  ? 'Project setup navigation'
                   : 'Main navigation'
             }
             collapsed={collapsed}
             onNavigate={closeMenu}
           />
         ) : (
-          // Outside CRM and HRMS the sidebar lists the modules themselves, so it is never empty.
-          <SideNav
-            items={modules.map((m) => ({
-              id: m.to,
-              label: m.label,
-              to: m.to,
-              match: m.match,
-              icon: m.icon,
-            }))}
+          // Outside the modules the sidebar lists the modules themselves, so it is never empty.
+          <ModuleNav
+            modules={modules}
             pathname={pathname}
             label="Workspace navigation"
             collapsed={collapsed}
+            organization={session?.organization}
+            role={session?.roleLabel}
             onNavigate={closeMenu}
           />
-        )}
-        {showRail && (!isPortalOnly || modules.length > 1) && (
-          <nav aria-label="Workspace" className="shrink-0 border-t border-line px-3 py-3">
-            <div
-              className={cn(
-                'px-3 pb-1 text-eyebrow tracking-[0.09em] text-foreground-off uppercase',
-                collapsed && 'lg:hidden',
-              )}
-            >
-              Workspace
-            </div>
-            <ul className="flex flex-col gap-[2px]">
-              {modules.map((m) => (
-                <li key={m.to}>
-                  <Link
-                    to={m.to}
-                    onClick={closeMenu}
-                    aria-current={m.on ? 'location' : undefined}
-                    aria-label={m.label}
-                    title={m.label}
-                    className={cn(
-                      'flex items-center gap-3 rounded-control px-3 py-[8px] text-nav font-medium transition-colors',
-                      collapsed && 'lg:justify-center lg:px-2',
-                      m.on
-                        ? 'bg-pale text-brand'
-                        : 'text-foreground-body hover:bg-hover hover:text-foreground-ink',
-                    )}
-                  >
-                    <m.icon size={17} strokeWidth={1.9} aria-hidden="true" className="shrink-0" />
-                    <span className={cn(collapsed && 'lg:hidden')}>{m.label}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
         )}
       </aside>
 
@@ -352,7 +319,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
               onClick={() => setSearchOpen(true)}
               aria-label="Search or jump to"
               title="Search (Ctrl K)"
-              className="ml-auto flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control bg-canvas text-left text-desc text-foreground-off ring-1 ring-line transition-colors hover:ring-brand/40 md:mx-auto md:ml-auto md:h-[40px] md:w-full md:max-w-[460px] md:justify-start md:px-3"
+              className="ml-auto flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control bg-canvas text-left text-desc text-foreground-off ring-1 ring-line transition-colors hover:ring-brand/40 md:mx-auto md:min-w-0 md:shrink md:ml-auto md:h-[40px] md:w-full md:max-w-[460px] md:justify-start md:px-3"
             >
               <Search size={16} className="shrink-0" />
               <span className="hidden min-w-0 flex-1 truncate md:block">

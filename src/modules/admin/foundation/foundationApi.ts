@@ -3,6 +3,7 @@
  * `roles:manage` only; the server enforces it, the screens only follow it.
  */
 import { authedFetch } from '@shared/auth/authedFetch'
+import { PAGE_SIZE } from '@shared/api/pagination'
 import type { ProjectStatus } from '@shared/projects/projectsApi'
 
 export type ImageKind = 'logo' | 'cover'
@@ -265,8 +266,8 @@ export async function loadAllRows(
   query: RegisterQuery = {},
 ): Promise<Row[]> {
   const rows: Row[] = []
-  for (let offset = 0; ; offset += 100) {
-    const page = await loadRegister(projectId, path, query, 100, offset)
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const page = await loadRegister(projectId, path, query, PAGE_SIZE, offset)
     rows.push(...page.items)
     if (rows.length >= page.total || page.items.length === 0) return rows
   }
@@ -318,9 +319,9 @@ export const generateFloors = (projectId: string, towerId: string): Promise<Gene
 export async function loadEmployeeOptions(): Promise<Row[]> {
   type EmployeeItem = { id: string; employee_code: string; full_name: string }
   const rows: Row[] = []
-  for (let offset = 0; ; offset += 100) {
+  for (let offset = 0; ; offset += PAGE_SIZE) {
     const page = await authedFetch<{ items: EmployeeItem[]; total: number }>(
-      `/hrms/employees${queryString({ status: 'active', limit: 100, offset })}`,
+      `/hrms/employees${queryString({ status: 'active', limit: PAGE_SIZE, offset })}`,
     )
     rows.push(...page.items.map((e) => ({ ...e })))
     if (rows.length >= page.total || page.items.length === 0) return rows

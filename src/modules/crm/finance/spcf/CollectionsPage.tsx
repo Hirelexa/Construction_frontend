@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 import { Card, EmptyState, FormField, PageHeader, Select } from '@shared/components'
+import { PAGE_SIZE } from '@shared/api/pagination'
 import { collectPages, forecasts, type Entry } from '@shared/api/planning'
 import {
   ProjectBoundary,
@@ -42,7 +43,12 @@ function Body({ projectId }: { projectId: string }) {
     () =>
       collectPages<Entry>(
         (cursor) =>
-          forecasts.collections(projectId, { forecast_id: forecastId, stage, cursor, limit: 100 }),
+          forecasts.collections(projectId, {
+            forecast_id: forecastId,
+            stage,
+            cursor,
+            limit: PAGE_SIZE,
+          }),
         2000,
       ),
     Boolean(forecastId),

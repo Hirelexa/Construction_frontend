@@ -7,16 +7,19 @@ Branch: `feat/sales-planning-payments-cashflow-fe` (from `main` f97028f, which a
 | Artifact | SHA-256 | Role |
 |---|---|---|
 | Bonsai_Sales_Payments_Cashflow_OpenAPI_rc2.json | `63bf2cf1819d8c9eeb619070c99054bb88f59b94b2c88c44d4effc78dcc761c9` (verified by the generator, which refuses any other file) | Design target for the 68 new operations. Copy kept byte-for-byte in `contract/`. |
-| Construction_Backend_OpenAPI_f70d631.json | `6396e1340985fc97985253e2d28f126b7962d01b807014a1dec9e67a88c22219` | Read-only baseline for the 872 existing operations. Not vendored; legacy callers keep their hand-written types. |
+| Construction_Backend_OpenAPI_f70d631.json | `6396e1340985fc97985253e2d28f126b7962d01b807014a1dec9e67a88c22219` | Baseline for the 872 existing operations. Not vendored. |
+| Backend runtime export (`Implementation_References/backend_runtime_export/openapi.json`) | `6c3d46660b8f872802e13ad227b79053f394e95d476a297435b8b3c549fafd86` (951 operations, migration head 0121). Earlier export `10c09906…cc04a` (940) is superseded. | Compared with RC2 on 2026-12-21; see FRONTEND_BACKEND_CONTRACT_DIFF.md. |
+| `rc2-supplement-1.json` | `b2f8870b85c036c21a2119ff72c7b9908dd5d256d7ede2e83b6078453062c431` | 11 additive operations (certificates, adjustments, cash reconciliation, user lookup, permission catalogue). Types in `supp1.generated.ts`. |
 
-- Generated: `src/shared/api/planning/rc2.generated.ts` via `node scripts/gen-rc2-types.mjs` (125 schemas, 68 operations).
-- Renames: `Performance` → `SalesPlanPerformance`, `RowIssue` → `PlanningImportRowIssue`. All wire fields and operation IDs unchanged. RC2 and legacy types are never merged.
-- The runtime export (`docs/sales-planning/openapi.json` from the backend session) does not exist yet, so the contract diff of the 68-operation subset is **not done**.
+- Generated: `src/shared/api/planning/rc2.generated.ts` via `node scripts/gen-rc2-types.mjs` (125 schemas, 68 operations, now with `requiredQuery`).
+- Renames: `Performance` → `SalesPlanPerformance`, `RowIssue` → `PlanningImportRowIssue`; the runtime export also renames duplicates to `app__core__planning_contract__*`.
+- **Contract diff** (`node scripts/contract-report.mjs`): all 68 RC2 operations exist at runtime; 65 are identical on method, path, parameters, request body, success response and idempotency header; 3 differ only in document encoding (multipart component with `contentMediaType`, `oneOf` vs `anyOf` for `SubmissionCreate`, media-type order). The 8 differences reported earlier were re-examined: 5 were parameter order, optional idempotency header and schema-name aliases. Every object schema matches on properties, required lists and enums. RC2 itself is unchanged, so none of the gaps listed under "Backend dependencies" has been published yet.
+- `contract-manifest.json` and `contract-validation.md` now exist in `backend_runtime_export/` and were read.
 
 ## Capability gating
 
-Every RC2 call goes through `call()` (`src/shared/api/planning/transport.ts`) → the existing `authedFetch` (one `/api/v1`, token refresh, 403 access reload). No operation is verified yet (`VERIFIED_OPERATIONS` is empty), so each rejects with `PendingCapabilityError` before any network call and screens show "waiting for the server". For local integration set `VITE_SPCF_VERIFIED_OPS=listSalesPlans,getSalesPlan,…`. Fixtures and the mock transport exist only in tests.
-Proposed permissions (`sales_planning:*` …) are read from `getPlanningAccess`; until it is verified they are all false, so write actions are disabled rather than offered and refused.
+All 68 operations are enabled (`VERIFIED_OPERATIONS` = the RC2 table) because the runtime export matches RC2. This is contract verification, not live verification: no request has been made to a running backend. `VITE_SPCF_DISABLED_OPS=a,b` switches single operations off (they then reject with `PendingCapabilityError` before any network call and screens say so). Required query parameters (`as_of`, `forecast_id`, `source_id`) are enforced in `buildPath`.
+Permissions are the registered backend keys (`sales_planning:*`, `marketing_planning:*`, `billing_rules:*`, `billing:*`, `payment_evidence:*`, `collections:*`, `loans:*`, `refunds:*`, `forecast:*`, `certification:*`, `planning:*`). `usePlanningCan` uses the server's `getPlanningAccess` list once loaded and the session's permissions before that; `actionPermission()` keeps maker (submit/issue/verify) apart from checker (approve/confirm).
 
 ## Screens and routes
 
@@ -43,28 +46,52 @@ Finance tabs added: Customer payments, Rolling forecast, Collection matrix, Scen
 ## Shared infrastructure
 `src/shared/api/planning/` (generated types, transport, adapters, month/money helpers, legacy mappers, capability registry), `src/shared/planning/` (project resolution, `useRc2Query`, boundaries, formatters, unsaved-changes warning, `usePlanningCan`). `ApiError` now carries `requestId` (body `request_id`, else `X-Request-ID`).
 
-## Verification (measured)
+## Verification (measured, 2026-12-21)
 - `npm run check` (format:check + lint + typecheck + build): passes.
-- `npx vitest run`: see "Commands run" below for the final numbers. 12 failures exist on the untouched base (date-dependent tests); none is caused by this work.
-- Not run: a live-backend or browser journey (plan → booking → payment → revised forecast). No backend implements these operations yet, so none could be.
+- `npm test`: **1538 passed, 12 failed** (1550). Baseline verified on a clean worktree of the actual branch base `f97028f`: the same 12 tests fail there (CRM top-nav order, campaign analytics ×2, dashboard analytics, partners navigation, HRMS ×5, overview ×2). No new regression.
+- New tests since the first pass: `spcfWorkflows.test.tsx` (10: billing preview/submit/approve/issue/reject-with-reason, tab visibility, payment rules read-only vs create vs blocked, refund reject/approve by permission), `rbacMatrix.test.tsx` (3 roles), idempotency contract test, plus the earlier `spcfCredit.test.tsx` (13).
+- Browser pass (mocked API): 16 pages × 6 widths, 96 loads, 0 overflow, 0 errors; 768 px shell overflow fixed. See RESPONSIVE_QA_REPORT.md.
+- **No test ran against a real backend**; none was reachable (see LIVE_INTEGRATION_REPORT.md).
 
-## Outstanding, honest list
-1. Contract diff against the backend's runtime export, and per-operation verification. Blocked on the backend session.
-2. Not built: collection follow-ups/promises/disputes UI, loan creation and disbursement requests, refund requests, bank disbursal packs, planning import (Excel mapping + row errors) and export screens, executive summaries/notification links, advisory explanations, revision-reason timeline, salesperson/partner split, inventory exclusion reasons (need the preview payload), tower → obligation drill beyond the entries list. Adapters exist for most.
-3. The PM "affected agreements" preview has no RC2 operation; it shows a pending notice.
-4. Booking statement link assumes the local booking ID equals the backend booking ID; verify when the backend lands.
-5. Owner and opening-source fields are plain ID inputs (no picker endpoint is defined in RC2).
-6. Sidebar: parent items (Sales, Marketing, Finance) also highlight on the group's child routes because matching is by prefix.
-7. Untested screens: compare, scenarios, statement, billing tab, payment rules, marketing editor interactions.
-8. Responsive widths were designed (overflow containers, stacked grids) but not checked in a browser at phone/tablet/desktop.
-9. `npm ci` was run in place to restore missing dependencies (jsqr, html2canvas, jspdf); the lockfile is unchanged.
+## New in this pass (screens)
+| Route | Component | Operations | Permission |
+|---|---|---|---|
+| `/crm/finance/payments?tab=followups` | `spcf/FollowupsTab` (register, ageing buckets, promise, next date, assign, dispute, escalate, resolve, activity history, reminder log) | ageing, listFollowups, createFollowup, actFollowup, financialPosition | collections:view/create/action/assign |
+| `…?tab=loans` | `spcf/LoansTab` (create, sanction, request documents, disbursement requests with demand splits, history) | listLoans, createLoan, actLoan, createDisbursement, listPlanningAudit | loans:* |
+| `…?tab=refunds` | `spcf/RefundsTab` (settlement-linked request, eligible amount, payment choice, approve/reject, record settlement with evidence, bank-line match). Never sends money. | listRefunds, createRefund, actRefund, uploadPlanningFile | refunds:* |
+| `/crm/sales/planning/transfer` | `PlanningTransferPage` (sales workbook: upload, column mapping incl. headingless columns, local duplicate/row checks, server preview, confirm → draft; marketing workbook read in the browser into the projection editor; exports xlsx/pdf) | uploadPlanningFile, previewImport, confirmImport, createExport, downloadPlanningFile | planning:import/export/upload |
+| `/crm/executive` | `ExecutivePage` (sales, marketing, payments, construction, cash; every card links only if the role may open the records; 13-week table when the forecast is weekly) | many reads | any planning view key |
+| `/crm/action-center` | `ActionCenterPage` (exceptions, approvals, derived funding-risk and construction-delay signals, planning notifications; Mark read only calls the notification endpoint) | listExceptions, listPlanningApprovals, actException (assign only), funding, getForecast | none required |
+| forecast page | `ExplainPanel` (deterministic "why these numbers" from periods, entries and source status, with source links) | listForecastEntries | forecast:view |
 
-## Commands run
-- `node scripts/gen-rc2-types.mjs` → schemas=125 operations=68 (hash verified).
-- `npm ci` (restored missing packages; lockfile untouched).
-- `npm run check` → pass.
-- `npx vitest run` → 1496 passed, 12 failed (1508 total). The same 12 tests fail on an untouched checkout of `main` (date-dependent analytics, HRMS and overview tests, plus the CRM top-nav order tests). Two tests this work did change (Finance tab list, sidebar items) were updated for the new tabs and items and pass.
-- New tests: `src/shared/api/planning/planning.test.ts` (24: hash/operation lock, month normalisation, exact money, acceptance fixture ₹302,628,000 and monthly receipts, payment-mode literals, proof_id removal, multipart, blob, auth refresh with the same idempotency key, request IDs, pending gating, intent keys), `planDraft.test.ts`, `forecastView.test.ts`, `collectionMatrix.test.ts`, `submissionState.test.ts`, `assumptions.test.ts`, `src/modules/crm/spcfScreens.test.tsx` (14). All fixture/mock-transport tests; none is a live integration test.
+Also: searchable pickers (`EntityPicker`/`PickerField`) replace raw ID inputs for booking, tower, unit, plan owner, bank account (forecast opening source), milestone/certificate, lead source, sales plan, marketing plan; named selects replace ID selects; tables show names via `useDirectory`. Booking IDs are validated as UUIDs (`isBackendId`) before the statement link or page is used; seeded/local IDs are refused. Permission catalogue (`admin/config.ts`) lists all 11 new modules; navigation, route guards (`PermissionGate`), finance/sales/marketing tabs and action buttons use them. Notification links from the server (`/finance/refunds`…) are mapped to real routes (`shared/notifications/links.ts`).
+
+## Supplement 1 integration (Phase 2)
+| Operation | Frontend use |
+|---|---|
+| lookupPlanningUsers | Plan owner and collector pickers and name display (replaces the admin members endpoint) |
+| listCertificates, createCertificate, previewCertificate, getCertificate, actCertificate, certificateImpact | Milestones → Certificates tab (preview impact, issue, revoke with reason); Billing tab now picks a certificate by reference and takes its version and scope from it (previously it wrongly used a milestone ID) |
+| listAdjustments, actAdjustment | "Adjustments to review" in the Certificates tab (`certification:adjust`) |
+| cashReconciliation, planningPermissionCatalogue | Typed adapters only (`cashReconciliation`, `planningLookups.permissionCatalogue`); **no screen yet** |
+Enabled with the 68 (79 operations). `certification:*` is in the role catalogue and gates the tab and actions. Not yet exercised against a server.
+
+## Backend dependencies found (exact)
+1. `previewImport` supports only `kind=sales`; `marketing` and `receivables` answer 422 "not available yet". Marketing workbooks are therefore read client-side into the editor; collection workbooks cannot be imported.
+2. No upload purpose for dispute evidence (`uploadPlanningFile` purposes: import_xlsx, payment_proof, settlement_evidence) and `FollowupAction` has no document field, so disputes cannot carry documents.
+3. `Refund` rows carry no `booking_id` (only settlement and payment IDs), so the refund list cannot show the customer.
+4. No operation lists or returns the latest forecast for a scenario; the app remembers the last forecast ID opened per browser (`forecastMemory`).
+5. (Resolved by supplement 1 `lookupPlanningUsers`; untested live.)
+6. Notification and action links written by the server (`/finance/payments`, `/finance/refunds`, `/finance/collections`, `/milestones/billing`, `/planning/actions`) are not app routes; mapped on the frontend.
+7. (Resolved by supplement 1 certificates; untested live.)
+8. Financial impact of delays is approximated from forecast entries whose expected date is later than the contract date; there is no server figure for it. "Expected receipts" and "Potential collections" rely on a forecast being opened first.
+9. Import columns are mapped by heading, or by column letter A–ZZ for a headingless column (matches the server's rule); marketing/receivables fields are undefined server-side.
+10. The PM "affected agreements" preview still has no RC2 operation.
+
+## Outstanding
+- No live-backend journey; `e2e/live-smoke.mjs` is written but has never run.
+- Salesperson/partner split, inventory exclusion reasons and a revision-reason timeline are not built (need payload fields not in RC2).
+- Sidebar parent items also highlight on child routes (prefix matching).
+- Pre-existing failing tests (see below) are untouched.
 
 ## RC2 operation tracker (68)
 | operationId | Method and path | Proposed capability | Screen | Backend verified |
@@ -137,3 +164,7 @@ Finance tabs added: Customer payments, Rolling forecast, Collection matrix, Scen
 | uploadPlanningFile | POST /planning-files | planning:upload | Payment proof form | pending |
 | downloadPlanningFile | GET /planning-files/{document_id}/download | planning:download | Adapter only (download helper) | pending |
 | getPaymentPlanVersion | GET /payment-plans/{plan_id}/version | finance:view | PM → Billing & payment rules | pending |
+
+## Commands run (this pass)
+- `node scripts/diff-rc2-runtime.mjs contract/…rc2.json ../Construction_backend/docs/sales-planning/openapi.json`
+- `node scripts/gen-rc2-types.mjs` (adds `requiredQuery`), `npm run check`, `npm test`.

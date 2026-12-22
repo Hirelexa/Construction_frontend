@@ -15,6 +15,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { UNIT_STATUS_LETTER } from '@shared/data/selectors'
 import type { UnitStatus } from '@shared/data/types'
 import { towerLabel } from '@shared/utils/format'
+import { categoryOf, insideShape, shapeArea, shapeBounds } from './sitePlan'
 import {
   blockColors,
   DESIGN_COLOR,
@@ -263,6 +264,73 @@ export default function TowerScene3D(props: Props) {
       strip.position.set(mx, 0.06, mz)
       world.add(strip)
       addLabel(road.id, new THREE.Vector3(mx, 1, mz), [road.name])
+    }
+
+    // The wall round the project stands on its edges; each amenity is flat on the ground in its
+    // own colour, named, with trees where it is a park.
+    for (const shape of model.shapes) {
+      const pts = shape.points
+      if (shape.kind === 'boundary') {
+        const wallMaterial = track(new THREE.MeshStandardMaterial({ color: '#8b93a7' }))
+        pts.forEach(([x1, z1], i) => {
+          const [x2, z2] = pts[(i + 1) % pts.length]
+          const length = Math.hypot(x2 - x1, z2 - z1)
+          const wall = new THREE.Mesh(
+            track(new THREE.BoxGeometry(length + 0.5, 2.4, 0.5)),
+            wallMaterial,
+          )
+          wall.position.set((x1 + x2) / 2, 1.2, (z1 + z2) / 2)
+          wall.rotation.y = -Math.atan2(z2 - z1, x2 - x1)
+          world.add(wall)
+        })
+        continue
+      }
+      const look = categoryOf(shape.category)
+      const flat = new THREE.Mesh(
+        track(
+          new THREE.ShapeGeometry(
+            new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z))),
+          ).rotateX(Math.PI / 2),
+        ),
+        track(new THREE.MeshStandardMaterial({ color: look.fill, side: THREE.DoubleSide })),
+      )
+      flat.position.y = 0.08
+      world.add(flat)
+      const edge = new THREE.LineLoop(
+        track(
+          new THREE.BufferGeometry().setFromPoints(
+            pts.map(([x, z]) => new THREE.Vector3(x, 0.12, z)),
+          ),
+        ),
+        track(new THREE.LineBasicMaterial({ color: look.stroke })),
+      )
+      world.add(edge)
+      const box = shapeBounds(pts)
+      if (shape.category === 'park') {
+        const trunk = track(new THREE.CylinderGeometry(0.2, 0.3, 1.6, 6))
+        const crown = track(new THREE.ConeGeometry(1.5, 3.4, 8))
+        const trunkMaterial = track(new THREE.MeshStandardMaterial({ color: '#7a5a3a' }))
+        const crownMaterial = track(new THREE.MeshStandardMaterial({ color: '#4f8f45' }))
+        let trees = 0
+        for (let x = Math.ceil(box.l / 8) * 8; x <= box.r && trees < 60; x += 8) {
+          for (let z = Math.ceil(box.t / 8) * 8; z <= box.b && trees < 60; z += 8) {
+            if (!insideShape(pts, x, z)) continue
+            const tree = new THREE.Group()
+            const stem = new THREE.Mesh(trunk, trunkMaterial)
+            stem.position.y = 0.8
+            const top = new THREE.Mesh(crown, crownMaterial)
+            top.position.y = 3.2
+            tree.add(stem, top)
+            tree.position.set(x, 0, z)
+            world.add(tree)
+            trees++
+          }
+        }
+      }
+      addLabel(shape.id, new THREE.Vector3((box.l + box.r) / 2, 1.5, (box.t + box.b) / 2), [
+        shape.name,
+        `${shapeArea(pts).toLocaleString('en-IN')} m²`,
+      ])
     }
 
     model.buildings.forEach((b) => {

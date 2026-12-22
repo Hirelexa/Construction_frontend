@@ -9,7 +9,7 @@ function resolveActiveModule(pathname: string): WorkspaceModule {
   if (pathname.startsWith('/crm')) return { id: 'crm', label: 'CRM' }
   if (pathname.startsWith('/hrms')) return { id: 'hrms', label: 'HRMS' }
   if (pathname.startsWith('/project-management')) {
-    return { id: 'projects', label: 'Project management' }
+    return { id: 'projects', label: 'Project setup' }
   }
   if (pathname.startsWith('/notifications')) return { id: 'alerts', label: 'Notifications' }
   if (pathname.startsWith('/profile')) return { id: 'account', label: 'Profile' }

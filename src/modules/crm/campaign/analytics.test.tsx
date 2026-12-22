@@ -8,7 +8,7 @@ import { resetProject } from '../../../shared/project/project'
 import { mockApi, type Call } from '../../../test/mockApi'
 
 const P = '/projects/pid/analytics'
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 const q = (p: Period, extra = '') => `?from=${p.from}&to=${p.to}${extra}`
 
 const funnel = (over: Record<string, unknown> = {}) => ({

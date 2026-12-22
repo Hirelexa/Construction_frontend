@@ -69,8 +69,11 @@ function CommHubWorkspace({ projectId, projectName }: { projectId: string; proje
   const refresh = () => setTick((t) => t + 1)
 
   const leadsPage = useAsync(`ch-leads:${projectId}`, () => loadMembers(projectId, { limit: 20 }))
-  const callsPage = useAsync(`ch-calls:${projectId}:${tick}`, () =>
-    listCallLogs(projectId, { limit: 20 }),
+  // Calls are logged as they happen: always ask again.
+  const callsPage = useAsync(
+    `ch-calls:${projectId}:${tick}`,
+    () => listCallLogs(projectId, { limit: 20 }),
+    { freshFor: 0 },
   )
   const historyPage = useAsync(`ch-history:${projectId}:${historyChannel}:${tick}`, () =>
     listCommHubHistory(projectId, { channel: historyChannel || undefined, limit: 20 }),

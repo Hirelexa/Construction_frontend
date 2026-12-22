@@ -64,7 +64,7 @@ export default function OverviewPage() {
           entry,
           entry.name === 'HRMS'
             ? hrmsEnabled
-            : entry.name === 'Project management'
+            : entry.name === 'Project setup'
               ? projectManagementEnabled
               : crmEnabled,
         )
@@ -317,7 +317,7 @@ export default function OverviewPage() {
                       : undefined
                   }
                   onRoles={on && roleTo ? () => navigate(roleTo) : undefined}
-                  actions={entry.name !== 'Project management'}
+                  actions={entry.name !== 'Project setup'}
                 />
               )
             })}

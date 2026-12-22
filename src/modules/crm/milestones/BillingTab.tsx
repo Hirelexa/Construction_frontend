@@ -6,7 +6,6 @@ import {
   Card,
   DataTable,
   FormField,
-  Input,
   Modal,
   Select,
   StatTile,
@@ -29,8 +28,9 @@ import {
   PendingNotice,
   PickerField,
   displayMoney,
+  useDirectory,
   usePlanningCan,
-  milestoneOptions,
+  certificateOptions,
   towerOptions,
   unitOptions,
 } from '@shared/planning'
@@ -46,6 +46,7 @@ const NEEDS_REASON = new Set(['return', 'reject'])
 export default function BillingTab({ projectId }: { projectId: string }) {
   const toast = useToast()
   const can = usePlanningCan(projectId)
+  const dir = useDirectory(projectId)
   const keys = useRef(new IntentKeys())
   const [f, setF] = useState({
     certificate_id: '',
@@ -147,20 +148,23 @@ export default function BillingTab({ projectId }: { projectId: string }) {
         <h2 className="text-subheading">Bill from a certificate</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <PickerField
-            label="Certified milestone"
+            label="Certificate"
             required
             value={f.certificate_id}
-            onChange={(id) => set('certificate_id', id)}
-            load={milestoneOptions(projectId, { approvedOnly: true })}
-            placeholder="Search approved milestones"
+            onChange={(id, o) => {
+              setF((c) => ({
+                ...c,
+                certificate_id: id,
+                certificate_version: String(o?.meta?.version ?? '1'),
+                kind: String(o?.meta?.kind ?? c.kind),
+                tower_id: String(o?.meta?.tower_id ?? ''),
+                unit_id: String(o?.meta?.unit_id ?? ''),
+              }))
+              setPreview(null)
+            }}
+            load={certificateOptions(projectId)}
+            placeholder="Search by reference"
           />
-          <FormField label="Certificate version" required>
-            <Input
-              inputMode="numeric"
-              value={f.certificate_version}
-              onChange={(e) => set('certificate_version', e.target.value.trim())}
-            />
-          </FormField>
           <FormField label="Scope">
             <Select
               options={['project', 'tower', 'unit']}
@@ -230,7 +234,7 @@ export default function BillingTab({ projectId }: { projectId: string }) {
               rows={lines}
               emptyMessage="Nothing eligible to bill."
               columns={[
-                { id: 'b', header: 'Booking', render: (l) => l.booking_id.slice(0, 8) },
+                { id: 'b', header: 'Booking', render: (l) => dir.bookingName(l.booking_id) },
                 {
                   id: 'e',
                   header: 'Eligible (cumulative)',

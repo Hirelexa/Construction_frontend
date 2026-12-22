@@ -1,4 +1,5 @@
 import { authedFetch } from '@shared/auth/authedFetch'
+import { fetchEveryPage } from '@shared/api/pagination'
 import { downloadBlob } from '@shared/utils/download'
 
 export type PageResponse<T> = {
@@ -178,9 +179,7 @@ export const getHrmsSummary = (projectId?: string) =>
   authedFetch<HrmsSummary>(`/hrms/summary${queryString({ project_id: projectId })}`)
 
 export const listContractors = (status?: ContractorStatus) =>
-  authedFetch<PageResponse<Contractor>>(
-    `/hrms/labour/contractors${queryString({ limit: 100, status })}`,
-  )
+  fetchEveryPage<PageResponse<Contractor>>(`/hrms/labour/contractors${queryString({ status })}`)
 
 export const createContractor = (body: ContractorCreateInput) =>
   authedFetch<Contractor>('/hrms/labour/contractors', { method: 'POST', body })
@@ -189,8 +188,8 @@ export const updateContractor = (id: string, body: { status?: ContractorStatus }
   authedFetch<Contractor>(`/hrms/labour/contractors/${id}`, { method: 'PATCH', body })
 
 export const listDeployments = (projectId?: string, status?: DeploymentStatus) =>
-  authedFetch<PageResponse<Deployment>>(
-    `/hrms/labour/deployments${queryString({ limit: 100, project_id: projectId, status })}`,
+  fetchEveryPage<PageResponse<Deployment>>(
+    `/hrms/labour/deployments${queryString({ project_id: projectId, status })}`,
   )
 
 export const createDeployment = (body: DeploymentCreateInput) =>
@@ -202,9 +201,8 @@ export const updateDeployment = (
 ) => authedFetch<Deployment>(`/hrms/labour/deployments/${id}`, { method: 'PATCH', body })
 
 export const listMusterRolls = (projectId?: string, workDate?: string) =>
-  authedFetch<PageResponse<MusterRoll>>(
+  fetchEveryPage<PageResponse<MusterRoll>>(
     `/hrms/labour/muster-rolls${queryString({
-      limit: 100,
       project_id: projectId,
       work_date: workDate,
     })}`,
@@ -214,8 +212,8 @@ export const createMusterRoll = (body: MusterRollCreateInput) =>
   authedFetch<MusterRoll>('/hrms/labour/muster-rolls', { method: 'POST', body })
 
 export const listPermits = (projectId?: string, status?: PermitStatus) =>
-  authedFetch<PageResponse<SafetyPermit>>(
-    `/hrms/safety/permits${queryString({ limit: 100, project_id: projectId, status })}`,
+  fetchEveryPage<PageResponse<SafetyPermit>>(
+    `/hrms/safety/permits${queryString({ project_id: projectId, status })}`,
   )
 
 export const createPermit = (body: PermitCreateInput) =>
@@ -227,16 +225,16 @@ export const updatePermit = (
 ) => authedFetch<SafetyPermit>(`/hrms/safety/permits/${id}`, { method: 'PATCH', body })
 
 export const listToolboxTalks = (projectId?: string) =>
-  authedFetch<PageResponse<ToolboxTalk>>(
-    `/hrms/safety/toolbox-talks${queryString({ limit: 100, project_id: projectId })}`,
+  fetchEveryPage<PageResponse<ToolboxTalk>>(
+    `/hrms/safety/toolbox-talks${queryString({ project_id: projectId })}`,
   )
 
 export const createToolboxTalk = (body: ToolboxTalkCreateInput) =>
   authedFetch<ToolboxTalk>('/hrms/safety/toolbox-talks', { method: 'POST', body })
 
 export const listIncidents = (projectId?: string, status?: IncidentStatus) =>
-  authedFetch<PageResponse<SafetyIncident>>(
-    `/hrms/safety/incidents${queryString({ limit: 100, project_id: projectId, status })}`,
+  fetchEveryPage<PageResponse<SafetyIncident>>(
+    `/hrms/safety/incidents${queryString({ project_id: projectId, status })}`,
   )
 
 export const createIncident = (body: SafetyIncidentCreateInput) =>
@@ -564,7 +562,7 @@ export type AppraisalCreateInput = {
 }
 
 export const listShifts = (status?: SimpleStatus) =>
-  authedFetch<PageResponse<Shift>>(`/hrms/shifts${queryString({ limit: 100, status })}`)
+  fetchEveryPage<PageResponse<Shift>>(`/hrms/shifts${queryString({ status })}`)
 
 export const createShift = (body: ShiftCreateInput) =>
   authedFetch<Shift>('/hrms/shifts', { method: 'POST', body })
@@ -575,8 +573,8 @@ export const updateShift = (
 ) => authedFetch<Shift>(`/hrms/shifts/${id}`, { method: 'PATCH', body })
 
 export const listRosters = (projectId?: string, status?: RosterStatus) =>
-  authedFetch<PageResponse<Roster>>(
-    `/hrms/rosters${queryString({ limit: 100, project_id: projectId, status })}`,
+  fetchEveryPage<PageResponse<Roster>>(
+    `/hrms/rosters${queryString({ project_id: projectId, status })}`,
   )
 
 export const createRoster = (body: RosterCreateInput) =>
@@ -598,15 +596,13 @@ export const updateRoster = (
 ) => authedFetch<Roster>(`/hrms/rosters/${id}`, { method: 'PATCH', body })
 
 export const listLeavePolicies = () =>
-  authedFetch<PageResponse<LeavePolicy>>('/hrms/leave/policies?limit=100')
+  fetchEveryPage<PageResponse<LeavePolicy>>('/hrms/leave/policies')
 
 export const createLeavePolicy = (body: LeavePolicyCreateInput) =>
   authedFetch<LeavePolicy>('/hrms/leave/policies', { method: 'POST', body })
 
 export const listLeaveRequests = (status?: LeaveStatus) =>
-  authedFetch<PageResponse<LeaveRequest>>(
-    `/hrms/leave/requests${queryString({ limit: 100, status })}`,
-  )
+  fetchEveryPage<PageResponse<LeaveRequest>>(`/hrms/leave/requests${queryString({ status })}`)
 
 export const createLeaveRequest = (body: LeaveRequestCreateInput) =>
   authedFetch<LeaveRequest>('/hrms/leave/requests', { method: 'POST', body })
@@ -620,8 +616,8 @@ export const reviewLeaveRequest = (
 ) => authedFetch<LeaveRequest>(`/hrms/leave/requests/${id}`, { method: 'PATCH', body })
 
 export const listTimesheets = (projectId?: string, status?: TimesheetStatus) =>
-  authedFetch<PageResponse<Timesheet>>(
-    `/hrms/timesheets${queryString({ limit: 100, project_id: projectId, status })}`,
+  fetchEveryPage<PageResponse<Timesheet>>(
+    `/hrms/timesheets${queryString({ project_id: projectId, status })}`,
   )
 
 export const createTimesheet = (body: TimesheetCreateInput) =>
@@ -633,20 +629,20 @@ export const updateTimesheetStatus = (
 ) => authedFetch<Timesheet>(`/hrms/timesheets/${id}`, { method: 'PATCH', body })
 
 export const listSalaryStructures = (status?: SimpleStatus) =>
-  authedFetch<PageResponse<SalaryStructure>>(
-    `/hrms/payroll/structures${queryString({ limit: 100, status })}`,
+  fetchEveryPage<PageResponse<SalaryStructure>>(
+    `/hrms/payroll/structures${queryString({ status })}`,
   )
 
 export const upsertSalaryStructure = (body: SalaryStructureCreateInput) =>
   authedFetch<SalaryStructure>('/hrms/payroll/structures', { method: 'POST', body })
 
-export const listPayRuns = () => authedFetch<PageResponse<PayRun>>('/hrms/payroll/runs?limit=100')
+export const listPayRuns = () => fetchEveryPage<PageResponse<PayRun>>('/hrms/payroll/runs')
 
 export const createPayRun = (payMonth: string) =>
   authedFetch<PayRun>('/hrms/payroll/runs', { method: 'POST', body: { pay_month: payMonth } })
 
 export const listPayslips = (payRunId: string) =>
-  authedFetch<PageResponse<Payslip>>(`/hrms/payroll/runs/${payRunId}/payslips?limit=100`)
+  fetchEveryPage<PageResponse<Payslip>>(`/hrms/payroll/runs/${payRunId}/payslips`)
 
 /** Who signs the payslips, or null when the organization has no signature yet. */
 export const loadPayslipSignatory = () =>
@@ -690,9 +686,7 @@ export const deletePayRun = (id: string) =>
   authedFetch<void>(`/hrms/payroll/runs/${id}`, { method: 'DELETE' })
 
 export const listAppraisals = (status?: AppraisalStatus) =>
-  authedFetch<PageResponse<Appraisal>>(
-    `/hrms/performance/appraisals${queryString({ limit: 100, status })}`,
-  )
+  fetchEveryPage<PageResponse<Appraisal>>(`/hrms/performance/appraisals${queryString({ status })}`)
 
 export const createAppraisal = (body: AppraisalCreateInput) =>
   authedFetch<Appraisal>('/hrms/performance/appraisals', { method: 'POST', body })

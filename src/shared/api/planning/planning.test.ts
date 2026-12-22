@@ -26,6 +26,8 @@ import {
   IntentKeys,
   PendingCapabilityError,
   buildPath,
+  call,
+  newIdempotencyKey,
   collectPages,
   operationOf,
 } from './transport'
@@ -205,6 +207,21 @@ describe('transport', () => {
   afterEach(() => {
     setVerifiedOperationsForTests(null)
     endSession()
+  })
+
+  it('requires an Idempotency-Key on every mutating command and sends it within the runtime range (8–100)', async () => {
+    const { calls } = mockApi({ [`/projects/${P}/x`]: { body: {} } })
+    expect(calls).toHaveLength(0)
+    const mutating = RC2_OPERATIONS.filter((o) => o.method !== 'GET')
+    expect(mutating.every((o) => o.idempotent)).toBe(true)
+    expect(RC2_OPERATIONS.filter((o) => o.method === 'GET').every((o) => !o.idempotent)).toBe(true)
+    for (const o of mutating.slice(0, 5))
+      await expect(
+        call(o.operationId, { projectId: P, path: Object.fromEntries(o.pathParams.map((n) => [n, 'x'])) }),
+      ).rejects.toThrow(/Idempotency-Key/)
+    const key = newIdempotencyKey()
+    expect(key.length).toBeGreaterThanOrEqual(8)
+    expect(key.length).toBeLessThanOrEqual(100)
   })
 
   it('builds project paths once and encodes parameters', () => {

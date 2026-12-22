@@ -21,6 +21,7 @@ import {
   salesPlans,
   type MarketingPlan,
   type MarketingResult,
+  everyPage,
 } from '@shared/api/planning'
 import {
   NamedSelect,
@@ -34,6 +35,7 @@ import {
   monthLabel,
   useRc2Query,
   useSpcfProject,
+  useDirectory,
   usePlanningCan,
 } from '@shared/planning'
 import { RATE_LABELS, emptyForm, toDraft, validate, type MarketingForm } from './assumptions'
@@ -64,7 +66,7 @@ export default function MarketingProjectionsPage() {
 
 function Body({ projectId }: { projectId: string }) {
   const plans = useRc2Query(`mkt-plans:${projectId}`, () =>
-    marketingPlans.list(projectId, { limit: 100 }),
+    everyPage((cursor, limit) => marketingPlans.list(projectId, { cursor, limit })),
   )
   const [editing, setEditing] = useState(false)
   const can = usePlanningCan(projectId)
@@ -128,7 +130,7 @@ function PlanCard({
   const can = usePlanningCan(projectId)
   const keys = useRef(new IntentKeys())
   const perf = useRc2Query(`mkt-perf:${projectId}:${plan.id}:${plan.version}`, () =>
-    marketingPlans.performance(projectId, plan.id, { limit: 100 }),
+    everyPage((cursor, limit) => marketingPlans.performance(projectId, plan.id, { cursor, limit })),
   )
   const [err, setErr] = useState<string | null>(null)
   const f = plan.funnel
@@ -197,13 +199,14 @@ function PlanCard({
         isEmpty={(d) => d.items.length === 0}
         emptyTitle="No results yet"
       >
-        {(d) => <ResultTable results={d.items} />}
+        {(d) => <ResultTable projectId={projectId} results={d.items} />}
       </QueryBoundary>
     </Card>
   )
 }
 
-function ResultTable({ results }: { results: MarketingResult[] }) {
+function ResultTable({ projectId, results }: { projectId: string; results: MarketingResult[] }) {
+  const dir = useDirectory(projectId)
   const drill = (c: string, kind: string) => `/crm/sales/${kind}?source=${c}`
   return (
     <DataTable
@@ -218,7 +221,7 @@ function ResultTable({ results }: { results: MarketingResult[] }) {
               className="text-brand hover:underline"
               to={`/crm/marketing/channels/${r.channel_id}`}
             >
-              {r.channel_id.slice(0, 8)}
+              {dir.sourceName(r.channel_id)}
             </Link>
           ),
         },
@@ -295,7 +298,7 @@ function Editor({
       : base
   })
   const salesPlanList = useRc2Query(`mkt-sales-plans:${projectId}`, () =>
-    salesPlans.list(projectId, { limit: 100 }),
+    everyPage((cursor, limit) => salesPlans.list(projectId, { cursor, limit })),
   )
   const problems = validate(form)
   const [shown, setShown] = useState(false)

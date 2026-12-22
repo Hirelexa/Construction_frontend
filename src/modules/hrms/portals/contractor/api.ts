@@ -1,4 +1,5 @@
 import { authedFetch } from '@shared/auth/authedFetch'
+import { fetchEveryPage } from '@shared/api/pagination'
 
 export type ContractorDashboard = {
   workers: number
@@ -75,8 +76,8 @@ export const loadContractorProfiles = () =>
   authedFetch<ContractorProfile[]>('/hrms/contractor/profile')
 export const loadContractorTrades = () => authedFetch<ContractorTrade[]>('/hrms/contractor/trades')
 export const loadContractorWorkers = (contractorId?: string) =>
-  authedFetch<Page<ContractorWorker>>(
-    `/hrms/contractor/workers?limit=100${contractorId ? `&contractor_id=${encodeURIComponent(contractorId)}` : ''}`,
+  fetchEveryPage<Page<ContractorWorker>>(
+    `/hrms/contractor/workers${contractorId ? `?contractor_id=${encodeURIComponent(contractorId)}` : ''}`,
   )
 export const registerContractorWorker = (body: {
   contractor_id: string
@@ -91,9 +92,9 @@ export const registerContractorWorker = (body: {
     body,
   })
 export const loadContractorAttendance = () =>
-  authedFetch<Page<ContractorAttendance>>('/hrms/contractor/attendance?limit=100')
+  fetchEveryPage<Page<ContractorAttendance>>('/hrms/contractor/attendance')
 export const loadContractorDisputes = () =>
-  authedFetch<Page<ContractorDispute>>('/hrms/contractor/disputes?limit=100')
+  fetchEveryPage<Page<ContractorDispute>>('/hrms/contractor/disputes')
 export const createContractorDispute = (body: {
   target_attendance_id: string
   proposed_changes: Partial<Record<'check_in_at' | 'check_out_at', string>>

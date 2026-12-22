@@ -1,5 +1,6 @@
 import { FormField, Select } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
+import { walkPages } from '@shared/api/pagination'
 import { useAsync } from '@shared/api/useAsync'
 import { listPartners, type PartnerFilter } from '../../marketing/partners/api'
 import { isLive } from '../liveLeads'
@@ -33,7 +34,9 @@ export default function PartnerSelect({
 }) {
   const live = isLive()
   const loaded = useAsync(`lead-partners:${live}`, () =>
-    live ? listPartners(ANY, 1, 100) : Promise.resolve(null),
+    live
+      ? walkPages((limit, offset) => listPartners(ANY, offset / limit + 1, limit))
+      : Promise.resolve(null),
   )
   if (!live) return null
 

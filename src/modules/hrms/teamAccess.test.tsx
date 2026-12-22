@@ -84,9 +84,9 @@ describe('HRMS team access (the module head)', () => {
   it('shows only HRMS roles and people, and keeps the Administrator out of reach', async () => {
     signIn(['hrms:view', 'hrms:access_manage'])
     mockApi({
-      '/projects?limit=100&offset=0': { body: page([]) },
+      '/projects?limit=20&offset=0': { body: page([]) },
       '/admin/module-roles?module_id=hrms': { body: ROLES },
-      '/admin/modules/hrms/members?limit=100&offset=0': { body: MEMBERS },
+      '/admin/modules/hrms/members?limit=20&offset=0': { body: MEMBERS },
     })
 
     renderAt('/hrms/access')
@@ -105,9 +105,9 @@ describe('HRMS team access (the module head)', () => {
   it('changes a role and invites into HRMS only', async () => {
     signIn(['hrms:view', 'hrms:access_manage'])
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: page([]) },
+      '/projects?limit=20&offset=0': { body: page([]) },
       '/admin/module-roles?module_id=hrms': { body: ROLES },
-      '/admin/modules/hrms/members?limit=100&offset=0': { body: MEMBERS },
+      '/admin/modules/hrms/members?limit=20&offset=0': { body: MEMBERS },
       '/admin/modules/hrms/members/u-site': { status: 204 },
       '/admin/invitations': { status: 201, body: { id: 'i1' } },
     })
@@ -148,7 +148,7 @@ describe('HRMS team access (the module head)', () => {
   it('has no Team access entry for someone who is not the head', async () => {
     signIn(['hrms:view'])
     mockApi({
-      '/projects?limit=100&offset=0': { body: page([]) },
+      '/projects?limit=20&offset=0': { body: page([]) },
       '/hrms/dashboard': { body: {} },
     })
     renderAt('/hrms/overview')

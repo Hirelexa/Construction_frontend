@@ -341,8 +341,10 @@ function EmployeeAttendance() {
   const [scanning, setScanning] = useState(false)
   const [busy, setBusy] = useState(false)
   const offset = (page - 1) * rowsPerPage
-  const result = useAsync(`hrms:me:attendance:${revision}:${page}:${rowsPerPage}`, () =>
-    loadMyAttendance({ limit: rowsPerPage, offset }),
+  const result = useAsync(
+    `hrms:me:attendance:${revision}:${page}:${rowsPerPage}`,
+    () => loadMyAttendance({ limit: rowsPerPage, offset }),
+    { freshFor: 0 },
   )
   if (result.error !== undefined) return <ErrorState error={result.error} />
   if (!result.data) return <PageShimmer label="Loading attendance" kpis={2} rows={5} />
@@ -1409,7 +1411,7 @@ function EmployeePerformance() {
 function EmployeeRegularisation() {
   const toast = useToast()
   const [revision, setRevision] = useState(0)
-  const attendance = useAsync('hrms:me:attendance', loadMyAttendance)
+  const attendance = useAsync('hrms:me:attendance', loadMyAttendance, { freshFor: 0 })
   const requests = useAsync(`hrms:me:regularisations:${revision}`, loadMyRegularisations)
   const [recordId, setRecordId] = useState('')
   const [punch, setPunch] = useState<'check_in_at' | 'check_out_at'>('check_in_at')

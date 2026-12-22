@@ -20,6 +20,7 @@ import {
   type Followup,
   type FollowupAction,
   type Receivable,
+  everyPage,
 } from '@shared/api/planning'
 import { useAsync } from '@shared/api/useAsync'
 import {
@@ -33,6 +34,7 @@ import {
   useRc2Query,
 } from '@shared/planning'
 import ActionDialog from './ActionDialog'
+import DisputeDocuments from './DisputeDocuments'
 import { reminderLogs } from './creditApi'
 
 const BUCKETS = ['future', 'today', '1-7', '8-15', '16-30', '31-60', '61-90', '91+']
@@ -68,14 +70,19 @@ export default function FollowupsTab({ projectId }: { projectId: string }) {
   const [creating, setCreating] = useState<Receivable | null>(null)
   const asOf = today()
   const ageing = useRc2Query(`fu-ageing:${projectId}:${bucket}:${disputed}`, () =>
-    receivables.ageing(projectId, {
-      as_of: asOf,
-      bucket,
-      disputed: disputed ? true : undefined,
-      limit: 100,
-    }),
+    everyPage((cursor, limit) =>
+      receivables.ageing(projectId, {
+        as_of: asOf,
+        bucket,
+        disputed: disputed ? true : undefined,
+        cursor,
+        limit,
+      }),
+    ),
   )
-  const list = useRc2Query(`fu-list:${projectId}`, () => followups.list(projectId, { limit: 100 }))
+  const list = useRc2Query(`fu-list:${projectId}`, () =>
+    everyPage((cursor, limit) => followups.list(projectId, { cursor, limit })),
+  )
   const byInvoice = new Map((list.data?.items ?? []).map((f) => [f.invoice_id, f]))
   const reload = () => {
     ageing.reload()
@@ -441,10 +448,7 @@ function FollowupDrawer({
             </ul>
           )}
         </section>
-        <p className="text-caption text-foreground-muted">
-          Supporting documents for a dispute cannot be attached yet: the server accepts uploads only
-          for imports, payment proof and settlement evidence. Describe the dispute in the reason.
-        </p>
+        <DisputeDocuments projectId={projectId} followupId={followup.id} />
       </div>
       {action && (
         <FollowupActionDialog

@@ -1,7 +1,10 @@
 import { authedFetch } from '@shared/auth/authedFetch'
 import { ApiError } from '../client'
 import { isOperationVerified } from './capabilities'
-import { RC2_OPERATIONS, type Rc2Operation, type Rc2OperationId } from './rc2.generated'
+import { RC2_OPERATIONS, type Rc2Operation } from './rc2.generated'
+import { RC3_OPERATIONS } from './rc3.generated'
+import { RC3_1_OPERATIONS } from './rc3_1.generated'
+import type { PlanningOperationId } from './operations'
 
 /** Raised when a screen calls an RC2 operation the backend has not been verified to implement. */
 export class PendingCapabilityError extends Error {
@@ -15,8 +18,10 @@ export class PendingCapabilityError extends Error {
 
 export const newIdempotencyKey = (): string => crypto.randomUUID()
 
-const BY_ID = new Map<string, Rc2Operation>(RC2_OPERATIONS.map((o) => [o.operationId, o]))
-export const operationOf = (id: Rc2OperationId): Rc2Operation => {
+const BY_ID = new Map<string, Rc2Operation>(
+  [...RC2_OPERATIONS, ...RC3_OPERATIONS, ...RC3_1_OPERATIONS].map((o) => [o.operationId, o]),
+)
+export const operationOf = (id: PlanningOperationId): Rc2Operation => {
   const op = BY_ID.get(id)
   if (!op) throw new Error(`Unknown RC2 operation ${id}`)
   return op
@@ -59,7 +64,7 @@ export function buildPath(op: Rc2Operation, args: CallArgs): string {
  * One RC2 call through the shared authed client (token refresh, 403 access reload, request IDs on
  * `ApiError.requestId`). Throws PendingCapabilityError before any network I/O for unverified ops.
  */
-export function call<T>(id: Rc2OperationId, args: CallArgs): Promise<T> {
+export function call<T>(id: PlanningOperationId, args: CallArgs): Promise<T> {
   if (!isOperationVerified(id)) return Promise.reject(new PendingCapabilityError(id))
   const op = operationOf(id)
   const headers: Record<string, string> = {}
@@ -70,7 +75,7 @@ export function call<T>(id: Rc2OperationId, args: CallArgs): Promise<T> {
     headers['Idempotency-Key'] = args.idempotencyKey
   }
   return authedFetch<T>(buildPath(op, args), {
-    method: op.method as 'GET' | 'POST' | 'PATCH',
+    method: op.method as 'GET' | 'POST' | 'PATCH' | 'PUT',
     body: args.body,
     headers,
     signal: args.signal,
@@ -120,3 +125,5 @@ export async function collectPages<T>(
   } while (cursor && out.length < max)
   return out
 }
+
+export { everyPage } from '../pagination'

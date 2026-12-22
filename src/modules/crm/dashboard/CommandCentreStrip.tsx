@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Layers } from 'lucide-react'
+import { useAsync } from '@shared/api/useAsync'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { useCan } from '@shared/auth/useCan'
 import { Card, StatTile } from '@shared/components'
@@ -29,22 +30,13 @@ type Level = 'management' | 'manager' | 'executive'
 export default function CommandCentreStrip({ projectId }: { projectId: string }) {
   const canView = useCan('marketing:view')
   const [level, setLevel] = useState<Level>('management')
-  const [data, setData] = useState<CommandCentreData | null>(null)
-
-  useEffect(() => {
-    if (!canView) return
-    let active = true
-    authedFetch<CommandCentreData>(`/projects/${projectId}/analytics/command-centre`)
-      .then((res) => {
-        if (active) setData(res)
-      })
-      .catch(() => {
-        // Non-blocking on dashboards where endpoint is not mocked.
-      })
-    return () => {
-      active = false
-    }
-  }, [canView, projectId])
+  // A slow summary: shared by project, so a quick return to the dashboard does not ask again.
+  // A failure just leaves the strip out (dashboards where the endpoint is not mocked).
+  const { data } = useAsync(
+    `command-centre:${projectId}`,
+    () => authedFetch<CommandCentreData>(`/projects/${projectId}/analytics/command-centre`),
+    { enabled: canView },
+  )
 
   if (!canView || !data) return null
 
@@ -92,10 +84,7 @@ export default function CommandCentreStrip({ projectId }: { projectId: string })
       {level === 'manager' && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatTile label="Milestone Approvals" value={String(data.pending_milestone_approvals)} />
-          <StatTile
-            label="Pending Demand Letters"
-            value={String(data.pending_demand_letters)}
-          />
+          <StatTile label="Pending Demand Letters" value={String(data.pending_demand_letters)} />
           <StatTile
             label="Open Snags (SLA Breached)"
             value={`${data.open_snags} (${data.sla_breached_snags})`}

@@ -10,7 +10,7 @@ const P = '/projects/pid'
 const T = `${P}/message-templates`
 const A = `${P}/campaign-assets`
 const S = `${P}/outreach-settings`
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 
 type Routes = NonNullable<Parameters<typeof mockApi>[0]>
 
@@ -68,7 +68,7 @@ const settings = (over: Record<string, unknown> = {}) => ({
 
 const routes = (over: Routes = {}): Routes => ({
   [PROJECTS]: { body: page([{ id: 'pid', name: 'Cedar' }]) },
-  [`${T}?limit=100`]: { body: page([template()]) },
+  [`${T}?limit=20&offset=0`]: { body: page([template()]) },
   [`${A}?archived=false&limit=20`]: { body: page([]) },
   [S]: { body: settings() },
   [`${T}/preview`]: { body: { subject: null, body: 'Preview', sample: true } },
@@ -107,7 +107,7 @@ beforeEach(() => {
 
 describe('Template approval', () => {
   it('shows only the empty-state action when there are no templates', async () => {
-    mockApi(routes({ [`${T}?limit=100`]: { body: page([]) } }))
+    mockApi(routes({ [`${T}?limit=20&offset=0`]: { body: page([]) } }))
     renderAt('/campaign/templates')
 
     expect(await screen.findByText('No templates yet')).toBeInTheDocument()
@@ -119,7 +119,7 @@ describe('Template approval', () => {
     let tries = 0
     const { calls } = mockApi(
       routes({
-        [`${T}?limit=100`]: () => ({ body: page([current]) }),
+        [`${T}?limit=20&offset=0`]: () => ({ body: page([current]) }),
         [`${T}/t1/approval`]: (init) => {
           const body = JSON.parse(String(init.body)) as { decision: string; note: string }
           tries += 1

@@ -104,7 +104,8 @@ export default function SiteAttendancePage({ musterOnly = false }: { musterOnly?
   const attendance = useAsync(
     `hrms:site:attendance:${date}:${rev}`,
     () => listSiteAttendance({ work_date: date }),
-    { enabled: canAttend },
+    // Attendance is marked all day, by others and by devices: always ask again.
+    { enabled: canAttend, freshFor: 0 },
   )
   const musters = useAsync(`hrms:site:muster:${rev}`, () => listMusters(), { enabled: canMuster })
   const workers = useAsync('hrms:site:workers', () => listWorkers({ status: 'active' }), {

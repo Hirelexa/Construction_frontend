@@ -12,7 +12,7 @@ import { headerOf, mockApi } from '../../test/mockApi'
  * they prove the screens' behaviour against the RC2 shapes, not a live backend.
  */
 const P = '/projects/pid'
-const PROJECTS = '/projects?limit=100&offset=0'
+const PROJECTS = '/projects?limit=20&offset=0'
 const PLAN_ID = '00000000-0000-4000-8000-000000000001'
 const plan = (over: Record<string, unknown> = {}) => ({
   id: PLAN_ID,
@@ -62,7 +62,10 @@ beforeEach(() => {
         'marketing:view',
         'milestones:view',
         'sales_planning:view',
+        'planning:view',
         'sales_planning:create',
+        'sales_planning:submit',
+        'sales_planning:action',
         'marketing_planning:view',
         'marketing_planning:create',
         'payment_evidence:view',
@@ -91,7 +94,7 @@ describe('Sales planning list', () => {
     setVerifiedOperationsForTests(['listSalesPlans'])
     mockApi({
       ...base,
-      [`${P}/sales-plans?limit=100`]: { body: { items: [plan()], next_cursor: null } },
+      [`${P}/sales-plans?limit=20`]: { body: { items: [plan()], next_cursor: null } },
     })
     renderAt('/crm/sales/planning')
     expect(await screen.findByRole('link', { name: 'Nov–Apr plan' })).toBeInTheDocument()
@@ -100,7 +103,7 @@ describe('Sales planning list', () => {
   })
   it('says an empty list is empty, not zero', async () => {
     setVerifiedOperationsForTests(['listSalesPlans'])
-    mockApi({ ...base, [`${P}/sales-plans?limit=100`]: { body: { items: [], next_cursor: null } } })
+    mockApi({ ...base, [`${P}/sales-plans?limit=20`]: { body: { items: [], next_cursor: null } } })
     renderAt('/crm/sales/planning')
     expect(await screen.findByText('No sales plans yet')).toBeInTheDocument()
   })
@@ -111,7 +114,7 @@ describe('Sales plan detail', () => {
   const routes = (act: Parameters<typeof mockApi>[0] = {}) => ({
     ...base,
     [`${P}/sales-plans/${PLAN_ID}`]: { body: plan() },
-    [`${P}/sales-plans/${PLAN_ID}/performance?limit=100`]: {
+    [`${P}/sales-plans/${PLAN_ID}/performance?limit=20`]: {
       body: {
         items: [
           {

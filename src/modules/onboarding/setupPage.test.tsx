@@ -60,7 +60,7 @@ function renderAt(path: string) {
 function backend() {
   let list: (typeof NEW)[] = []
   return mockApi({
-    '/projects?limit=100&offset=0': () => ({
+    '/projects?limit=20&offset=0': () => ({
       body: { items: list, total: list.length, limit: 100, offset: 0 },
     }),
     '/projects': (init: RequestInit) => {

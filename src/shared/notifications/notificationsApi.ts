@@ -68,18 +68,21 @@ export async function getUnreadCount(projectId: string): Promise<number> {
 export const markRead = (id: string): Promise<NotificationItem> =>
   authedFetch<NotificationItem>(`/notifications/${encodeURIComponent(id)}/read`, {
     method: 'POST',
+    quiet: true,
   })
 
 export const markAllRead = (projectId: string): Promise<{ updated: number }> =>
   authedFetch<{ updated: number }>(`/notifications/read-all${queryString(project(projectId))}`, {
     method: 'POST',
+    quiet: true,
   })
 
 /** Clears one notification for good (answered 204 with no body). */
 export const clearOne = (id: string): Promise<void> =>
-  authedFetch<void>(`/notifications/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  authedFetch<void>(`/notifications/${encodeURIComponent(id)}`, { method: 'DELETE', quiet: true })
 
 export const clearAll = (projectId: string): Promise<{ cleared: number }> =>
   authedFetch<{ cleared: number }>(`/notifications/clear-all${queryString(project(projectId))}`, {
     method: 'POST',
+    quiet: true,
   })

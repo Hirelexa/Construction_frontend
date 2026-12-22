@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { UserPlus } from 'lucide-react'
 import { Button, FormField, PageHeader, Select, useToast } from '@shared/components'
+import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
-import { loadAllProjects, type ProjectDetail } from '@shared/projects/projectsApi'
+import { loadAllProjects } from '@shared/projects/projectsApi'
 import { inviteUser } from '../users'
 import AccessMembers from './AccessMembers'
 import InviteModal from './InviteModal'
@@ -12,20 +13,20 @@ export default function ProjectMembersPage() {
   const toast = useToast()
   const canManage = useCan('users:manage')
   const canInvite = useCan('users:invite')
-  const [projects, setProjects] = useState<ProjectDetail[] | null>(null)
+  // The list the Control center and the project picker share (one request, not one per page).
+  const loaded = useAsync('projects:all', loadAllProjects)
   const [projectId, setProjectId] = useState('')
   const [inviting, setInviting] = useState(false)
 
+  const failed = loaded.error !== undefined
   useEffect(() => {
-    loadAllProjects().then(
-      (rows) => setProjects(rows.filter((p) => p.status !== 'archived')),
-      () => {
-        setProjects([])
-        toast('Could not load projects')
-      },
-    )
+    if (failed) toast('Could not load projects')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [failed])
+  const projects = useMemo(
+    () => (loaded.data ? loaded.data.filter((p) => p.status !== 'archived') : failed ? [] : null),
+    [loaded.data, failed],
+  )
 
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
 

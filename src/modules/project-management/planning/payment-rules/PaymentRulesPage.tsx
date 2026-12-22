@@ -21,6 +21,7 @@ import {
   paymentRules,
   type Mapping,
   type MappingDraft,
+  everyPage,
 } from '@shared/api/planning'
 import {
   NamedSelect,
@@ -71,7 +72,9 @@ function PaymentRules({ projectId }: { projectId: string }) {
   const plans = useAsync(`pr-plans:${projectId}`, () => loadPaymentPlans(projectId))
   const [planId, setPlanId] = useState('')
   const rules = useRc2Query(`pay-rules:${projectId}:${planId}`, () =>
-    paymentRules.list(projectId, { payment_plan_id: planId, limit: 100 }),
+    everyPage((cursor, limit) =>
+      paymentRules.list(projectId, { payment_plan_id: planId, cursor, limit }),
+    ),
   )
   const version = useRc2Query(
     `pay-plan-version:${projectId}:${planId}`,
@@ -106,11 +109,6 @@ function PaymentRules({ projectId }: { projectId: string }) {
             Edit the plan lines in Finance
           </Link>
         </div>
-        {(plans.data ?? []).length > 0 && (
-          <p className="mt-2 text-caption text-foreground-muted">
-            {(plans.data ?? []).map((p) => `${p.name}: ${p.id.slice(0, 8)}`).join(' · ')}
-          </p>
-        )}
       </Card>
       <QueryBoundary
         query={rules}

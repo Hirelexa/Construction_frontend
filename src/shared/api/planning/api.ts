@@ -1,5 +1,8 @@
 import { call, type CallArgs } from './transport'
 import type * as T from './rc2.generated'
+import type * as S from './rc3.generated'
+import type * as R31 from './rc3_1.generated'
+import type { PlanningOperationId } from './operations'
 
 /**
  * Typed adapters for the 68 RC2 operations. Each takes the project ID first. Mutations take an
@@ -11,14 +14,14 @@ const today = (): string => new Date().toISOString().slice(0, 10)
 type Page = { cursor?: string | null; limit?: number }
 type Q<K extends string> = Page & { [P in K]?: string | number | boolean | null }
 const get = <R>(
-  id: T.Rc2OperationId,
+  id: PlanningOperationId,
   p: string,
   path?: Record<string, string>,
   query?: CallArgs['query'],
   c?: Common,
 ) => call<R>(id, { projectId: p, path, query, ...c })
 const send = <R>(
-  id: T.Rc2OperationId,
+  id: PlanningOperationId,
   p: string,
   key: string,
   body: unknown,
@@ -210,4 +213,87 @@ export const planning = {
       responseAs: 'blob',
       ...c,
     }),
+}
+
+/** Supplement 1 (additive to RC2): certificates, adjustments, cash reconciliation, lookups. */
+export const certificates = {
+  list: (p: string, q: Q<never> = {}, c?: Common) =>
+    get<S.CertificatePage>('listCertificates', p, undefined, q, c),
+  preview: (p: string, key: string, b: S.CertificateDraft, c?: Common) =>
+    send<S.CertificateImpact>('previewCertificate', p, key, b, undefined, c),
+  create: (p: string, key: string, b: S.CertificateDraft) =>
+    send<S.Certificate>('createCertificate', p, key, b),
+  get: (p: string, id: string, c?: Common) =>
+    get<S.Certificate>('getCertificate', p, { id }, undefined, c),
+  act: (p: string, key: string, id: string, b: S.CertificateAction) =>
+    send<S.Certificate>('actCertificate', p, key, b, { id }),
+  impact: (p: string, id: string, c?: Common) =>
+    get<S.CertificateImpact>('certificateImpact', p, { id }, undefined, c),
+}
+export const adjustments = {
+  list: (p: string, q: Q<'status'> = {}, c?: Common) =>
+    get<S.AdjustmentPage>('listAdjustments', p, undefined, q, c),
+  act: (p: string, key: string, id: string, b: S.AdjustmentAction) =>
+    send<S.Adjustment>('actAdjustment', p, key, b, { id }),
+}
+export const cashReconciliation = (
+  p: string,
+  q: { date_from: string; date_to: string; opening_source_id?: string },
+  c?: Common,
+) => get<S.CashReconciliation>('cashReconciliation', p, undefined, q, c)
+export const planningLookups = {
+  users: (p: string, q: Q<'q'> = {}, c?: Common) =>
+    get<S.LookupPage>('lookupPlanningUsers', p, undefined, q, c),
+  permissionCatalogue: (p: string, c?: Common) =>
+    get<S.PermissionCatalogue>('planningPermissionCatalogue', p, undefined, undefined, c),
+}
+
+/** RC3 gap operations (backend 2026-12-21): plan allocations, exclusions, revisions, dispute documents… */
+export const planExtras = {
+  allocations: (p: string, plan_id: string, c?: Common) =>
+    get<S.PlanAllocations>('getPlanAllocations', p, { plan_id }, undefined, c),
+  setAllocations: (p: string, key: string, plan_id: string, b: S.AllocationSet) =>
+    send<S.PlanAllocations>('setPlanAllocations', p, key, b, { plan_id }),
+  exclusions: (p: string, plan_id: string, c?: Common) =>
+    get<S.PlanExclusions>('getPlanExclusions', p, { plan_id }, undefined, c),
+  setExclusions: (p: string, key: string, plan_id: string, b: S.ExclusionSet) =>
+    send<S.PlanExclusions>('setPlanExclusions', p, key, b, { plan_id }),
+  revisions: (p: string, plan_id: string, q: Q<never> = {}, c?: Common) =>
+    get<S.RevisionHistory>('listPlanRevisions', p, { plan_id }, q, c),
+}
+export const latestForecast = (p: string, scenario_id?: string, c?: Common) =>
+  get<T.Forecast>('getLatestForecast', p, undefined, { scenario_id }, c)
+export const refundLinks = {
+  list: (p: string, q: Q<'refund_id' | 'booking_id' | 'payment_id'> = {}, c?: Common) =>
+    get<S.RefundLinkPage>('listRefundLinks', p, undefined, q, c),
+}
+export const disputeDocuments = {
+  list: (p: string, followup_id: string, c?: Common) =>
+    get<S.DisputeDocumentPage>('listDisputeDocuments', p, { followup_id }, undefined, c),
+  upload: (p: string, key: string, followup_id: string, file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return send<S.DisputeDocument>('uploadDisputeDocument', p, key, form, { followup_id })
+  },
+}
+
+/**
+ * RC3.1 (outflows): what the forecast reads from the ERP, its runs and its settings. The organization-wide
+ * consolidated forecast (getConsolidatedForecast) is not project-scoped and has no screen yet.
+ */
+export const outflows = {
+  summary: (p: string, id: string, c?: Common) =>
+    get<R31.OutflowSummary>('getOutflowSummary', p, { id }, undefined, c),
+  entries: (
+    p: string,
+    id: string,
+    q: Q<'source_type' | 'source_id' | 'category' | 'basis'> = {},
+    c?: Common,
+  ) => get<R31.OutflowEntryPage>('listOutflowEntries', p, { id }, q, c),
+  runs: (p: string, q: Q<'scenario_id'> = {}, c?: Common) =>
+    get<R31.ForecastRunPage>('listForecastRuns', p, undefined, q, c),
+  settings: (p: string, c?: Common) =>
+    get<R31.ForecastSettingsOut>('getForecastSettings', p, undefined, undefined, c),
+  updateSettings: (p: string, key: string, b: R31.ForecastSettingsPatch) =>
+    send<R31.ForecastSettingsOut>('updateForecastSettings', p, key, b),
 }

@@ -6,14 +6,15 @@ import {
   QueryBoundary,
   displayMoney,
   monthLabel,
+  useDirectory,
   useRc2Query,
   useSpcfProject,
 } from '@shared/planning'
 import { comparePlans, type CompareRow } from './planCompare'
 
-const columns: Column<CompareRow>[] = [
+const columns = (dir: ReturnType<typeof useDirectory>): Column<CompareRow>[] => [
   { id: 'month', header: 'Month', render: (r) => monthLabel(r.month) },
-  { id: 'tower', header: 'Tower', render: (r) => r.tower_id.slice(0, 8) },
+  { id: 'tower', header: 'Tower', render: (r) => dir.towerName(r.tower_id) },
   { id: 'before', header: 'Earlier', render: (r) => r.before },
   { id: 'after', header: 'This revision', render: (r) => r.after },
   {
@@ -66,6 +67,7 @@ function Compare({
   planId: string
   withId: string
 }) {
+  const dir = useDirectory(projectId)
   const q = useRc2Query(`sales-compare:${projectId}:${planId}:${withId}`, async () => {
     const [after, before] = await Promise.all([
       salesPlans.get(projectId, planId),
@@ -84,7 +86,7 @@ function Compare({
           </p>
           <Card padded={false}>
             <DataTable
-              columns={columns}
+              columns={columns(dir)}
               rows={comparePlans(before, after)}
               rowKey={(r) => `${r.month}${r.tower_id}`}
               emptyMessage="Neither revision has lines."

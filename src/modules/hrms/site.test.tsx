@@ -98,7 +98,7 @@ describe('Site Manager portal', () => {
   it('opens on the site home and says who is deployed and who is not yet marked', async () => {
     signInAsSiteManager()
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       '/hrms/site/me/scope': { body: SCOPE },
       [`/hrms/site/home/summary?work_date=${localDate()}`]: { body: SUMMARY },
     })
@@ -130,8 +130,8 @@ describe('Site Manager portal', () => {
       created_at: '2026-12-09T08:00:00Z',
     }
     const { calls } = mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
-      '/hrms/leave/policies?limit=100': {
+      '/projects?limit=20&offset=0': { body: PROJECTS },
+      '/hrms/leave/policies?limit=20&offset=0': {
         body: {
           items: [
             {
@@ -149,7 +149,7 @@ describe('Site Manager portal', () => {
           offset: 0,
         },
       },
-      '/hrms/leave/requests?limit=100': {
+      '/hrms/leave/requests?limit=20&offset=0': {
         body: { items: [], total: 0, limit: 100, offset: 0 },
       },
       '/hrms/leave/my-requests': { status: 201, body: leaveRequest },
@@ -185,7 +185,7 @@ describe('Site Manager portal', () => {
   it('lists what still needs fixing today', async () => {
     signInAsSiteManager()
     mockApi({
-      '/projects?limit=100&offset=0': { body: PROJECTS },
+      '/projects?limit=20&offset=0': { body: PROJECTS },
       [`/hrms/site/exceptions?work_date=${localDate()}`]: {
         body: [
           {

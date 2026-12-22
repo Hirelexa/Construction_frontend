@@ -12,12 +12,18 @@ import {
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useSession } from '@shared/auth/session'
-import { IntentKeys, forecasts, planning, type ExceptionItem } from '@shared/api/planning'
+import {
+  IntentKeys,
+  forecasts,
+  planning,
+  type ExceptionItem,
+  everyPage,
+} from '@shared/api/planning'
 import {
   displayMoney,
   ProjectBoundary,
   QueryBoundary,
-  recallForecast,
+  useLatestForecast,
   useCanAny,
   useDirectory,
   usePlanningCan,
@@ -82,9 +88,15 @@ function Waiting({ projectId }: { projectId: string }) {
   const me = useSession()
   const can = usePlanningCan(projectId)
   const dir = useDirectory(projectId)
-  const q = useRc2Query(`ac-exc:${projectId}`, () => planning.exceptions(projectId, { limit: 100 }))
-  const approvals = useRc2Query(`ac-appr:${projectId}`, () =>
-    planning.approvals(projectId, { limit: 50 }),
+  const q = useRc2Query(
+    `ac-exc:${projectId}`,
+    () => everyPage((cursor, limit) => planning.exceptions(projectId, { cursor, limit })),
+    useCanAny(['planning:view']),
+  )
+  const approvals = useRc2Query(
+    `ac-appr:${projectId}`,
+    () => planning.approvals(projectId, { limit: 50 }),
+    useCanAny(['planning:review']),
   )
   const [keys] = useState(() => new IntentKeys())
   const [busy, setBusy] = useState('')
@@ -196,7 +208,7 @@ function Waiting({ projectId }: { projectId: string }) {
 
 /** Risks worked out from the latest forecast and the milestone schedule; each links to its source. */
 function Signals({ projectId }: { projectId: string }) {
-  const fid = recallForecast(projectId)
+  const fid = useLatestForecast(projectId).id
   const fund = useRc2Query(
     `ac-fund:${projectId}:${fid}`,
     () => forecasts.funding(projectId, fid),
@@ -207,9 +219,11 @@ function Signals({ projectId }: { projectId: string }) {
     () => forecasts.get(projectId, fid),
     Boolean(fid),
   )
-  const cons = useAsync(`ac-con:${projectId}`, () => loadConstruction(projectId))
   const canForecast = useCanAny(['forecast:view'])
   const canMs = useCanAny(['milestones:view'])
+  const cons = useAsync(`ac-con:${projectId}`, () => loadConstruction(projectId), {
+    enabled: canMs,
+  })
   const items: { id: string; label: string; text: string; to: string; ok: boolean }[] = []
   if (fc.status === 'ready') {
     const breach = firstBreach(fc.data.periods)
