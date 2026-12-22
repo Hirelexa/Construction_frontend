@@ -3,14 +3,8 @@ import { Link } from 'react-router-dom'
 import { Calculator, FileSpreadsheet } from 'lucide-react'
 import { useCan } from '@shared/auth/useCan'
 import { errorMessage } from '@shared/api/client'
-import {
-  Button,
-  Card,
-  EmptyState,
-  PageHeader,
-  Pagination,
-  useToast,
-} from '@shared/components'
+import { Button, Card, EmptyState, PageHeader, Pagination, useToast } from '@shared/components'
+import ExportButton from '@shared/export/ExportButton'
 import { fmtDay, inr } from '@shared/utils/format'
 import { liveProjectId } from '../liveLeads'
 import { loadCostSheetsApi, type ApiCostSheetRow } from '../salesApi'
@@ -49,13 +43,27 @@ export default function SalesCostSheetsPage() {
         title="Cost Sheets"
         subtitle="Saved unit quotations and interactive price configurations for active prospects."
         actions={
-          canEdit ? (
-            <Link to="/crm/inventory/pricing">
-              <Button variant="primary">
-                <Calculator size={14} className="mr-1.5" /> Open Cost Sheet Calculator
-              </Button>
-            </Link>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportButton
+              filename="cost-sheets"
+              rows={rows}
+              columns={[
+                { header: 'Sheet #', value: (r) => r.sheet_number },
+                { header: 'Unit', value: (r) => r.unit_number },
+                { header: 'Buyer / prospect', value: (r) => r.lead_name },
+                { header: 'Agreement value', value: (r) => Number(r.total_amount) },
+                { header: 'Valid until', value: (r) => r.valid_until },
+                { header: 'Created', value: (r) => r.created_at },
+              ]}
+            />
+            {canEdit ? (
+              <Link to="/crm/inventory/pricing">
+                <Button variant="primary">
+                  <Calculator size={14} className="mr-1.5" /> Open Cost Sheet Calculator
+                </Button>
+              </Link>
+            ) : null}
+          </div>
         }
       />
 
@@ -80,45 +88,45 @@ export default function SalesCostSheetsPage() {
       ) : (
         <>
           <Card className="overflow-x-auto p-0">
-          <table className="w-full text-left text-body">
-            <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
-              <tr>
-                <th className="px-4 py-3">Sheet #</th>
-                <th className="px-4 py-3">Unit</th>
-                <th className="px-4 py-3">Buyer / Prospect</th>
-                <th className="px-4 py-3">Agreement Value</th>
-                <th className="px-4 py-3">Valid Until</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((r) => (
-                <tr key={r.id} className="hover:bg-canvas/40">
-                  <td className="px-4 py-3 font-mono text-caption">{r.sheet_number}</td>
-                  <td className="px-4 py-3 font-medium">{r.unit_number}</td>
-                  <td className="px-4 py-3">{r.lead_name || '—'}</td>
-                  <td className="px-4 py-3 font-semibold tabular-nums">
-                    {inr(Number(r.total_amount))}
-                  </td>
-                  <td className="px-4 py-3 text-caption">
-                    {r.valid_until ? fmtDay(r.valid_until) : '—'}
-                  </td>
+            <table className="w-full text-left text-body">
+              <thead className="border-b border-line bg-canvas/60 text-caption font-semibold text-foreground-muted">
+                <tr>
+                  <th className="px-4 py-3">Sheet #</th>
+                  <th className="px-4 py-3">Unit</th>
+                  <th className="px-4 py-3">Buyer / Prospect</th>
+                  <th className="px-4 py-3">Agreement Value</th>
+                  <th className="px-4 py-3">Valid Until</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-        <Pagination
-          page={page}
-          rows={rowsPerPage}
-          total={rows.length}
-          rowOptions={[20, 50, 100]}
-          onPage={setPage}
-          onRows={(r) => {
-            setRowsPerPage(r)
-            setPage(1)
-          }}
-        />
-      </>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((r) => (
+                  <tr key={r.id} className="hover:bg-canvas/40">
+                    <td className="px-4 py-3 font-mono text-caption">{r.sheet_number}</td>
+                    <td className="px-4 py-3 font-medium">{r.unit_number}</td>
+                    <td className="px-4 py-3">{r.lead_name || '—'}</td>
+                    <td className="px-4 py-3 font-semibold tabular-nums">
+                      {inr(Number(r.total_amount))}
+                    </td>
+                    <td className="px-4 py-3 text-caption">
+                      {r.valid_until ? fmtDay(r.valid_until) : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+          <Pagination
+            page={page}
+            rows={rowsPerPage}
+            total={rows.length}
+            rowOptions={[20, 50, 100]}
+            onPage={setPage}
+            onRows={(r) => {
+              setRowsPerPage(r)
+              setPage(1)
+            }}
+          />
+        </>
       )}
     </div>
   )
