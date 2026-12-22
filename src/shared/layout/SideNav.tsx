@@ -68,10 +68,9 @@ function NavRow({
           nested ? 'h-[24px] w-[24px] rounded-[7px]' : 'h-[28px] w-[28px] rounded-[8px]',
         )}
         style={{
-          background:
-            on
-              ? 'rgb(255 255 255 / 0.22)'
-              : `color-mix(in srgb, var(--hue-${hue}) 14%, transparent)`,
+          background: on
+            ? 'rgb(255 255 255 / 0.22)'
+            : `color-mix(in srgb, var(--hue-${hue}) 14%, transparent)`,
           color: on ? '#ffffff' : `var(--hue-${hue})`,
         }}
       >
