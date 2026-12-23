@@ -157,6 +157,18 @@ for (const w of WIDTHS) {
     await pm.waitForTimeout(1200)
     await inspect(pm, w, 'payment-rules')
   }
+  if (ROLE === 'admin') {
+    await pm.goto(`${APP}/crm/finance/forecast?forecast=${IDS.legacy_forecast ?? ''}`, {
+      waitUntil: 'networkidle',
+    })
+    await pm.waitForTimeout(2500)
+    await inspect(pm, w, 'forecast-legacy-with-actual')
+    await pm.goto(`${APP}/crm/finance/collections?forecast=${IDS.legacy_forecast ?? ''}`, {
+      waitUntil: 'networkidle',
+    })
+    await pm.waitForTimeout(2000)
+    await inspect(pm, w, 'collection-matrix-historical')
+  }
   await pm.goto(`${base}/consolidated`, { waitUntil: 'networkidle' })
   const org = pm.getByRole('button', { name: 'Organization' })
   if (await org.count()) await org.click()

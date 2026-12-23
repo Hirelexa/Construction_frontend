@@ -5,7 +5,9 @@ import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 const APP = process.env.APP_URL ?? 'http://127.0.0.1:5173'
 const creds = JSON.parse(fs.readFileSync(process.env.LIVE_CREDENTIALS_FILE, 'utf8'))
-const SETUP = JSON.parse(fs.readFileSync('e2e/fpna-workbook-setup-ids.json', 'utf8')) // written by e2e/fpna-workbook-setup.py
+const SETUP = JSON.parse(
+  fs.readFileSync(process.env.SETUP_IDS ?? 'e2e/fpna-workbook-setup-ids.json', 'utf8'),
+) // written by e2e/fpna-workbook-setup.py
 const API = (process.env.VITE_API_URL ?? 'http://127.0.0.1:8099').replace(/\/$/, '') + '/api/v1'
 const SKIP = Boolean(process.env.SKIP_DECISIONS) // resume after the plan is already submitted, approved and active
 const MAKER = process.env.MAKER ?? 'admin'
@@ -416,4 +418,7 @@ if (ok)
     },
   )
 await browser.close()
-fs.writeFileSync('e2e/fpna-workbook-ui-results.json', JSON.stringify(results, null, 1))
+fs.writeFileSync(
+  process.env.RESULTS_OUT ?? 'e2e/fpna-workbook-ui-results.json',
+  JSON.stringify(results, null, 1),
+)

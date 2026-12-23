@@ -443,6 +443,7 @@ function History({ planId, mode }: { planId: string; mode: 'carry' | 'transfer' 
                       }}
                       noun="movement"
                       permission="fpna_transfer:act"
+                      submitPermission="fpna_transfer:submit"
                       run={(key, body) => fpna.adjustments.act(projectId, key, m.id, body)}
                       onDone={list.reload}
                     />

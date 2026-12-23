@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Badge, type BadgeTone } from '@shared/components'
 import { fpna, type rc4 } from '@shared/api/planning'
 import { useFpna } from './fpnaState'
+import { displayMoney } from '@shared/planning'
 import { useRc2Query } from './fpnaQuery'
 import { useNow } from './useNow'
 import { ago, coverageCounts, recalculationState, sourceSpan } from './forecastFreshness'
@@ -113,6 +114,17 @@ export function Freshness({
         </span>
         <Badge tone={tone[state.kind]}>{text[state.kind]}</Badge>
       </div>
+      <p className="mt-1" aria-label="What this forecast covers">
+        <span className="font-medium">Covers</span>{' '}
+        {forecast.data.scope === 'organization' ? 'the organization' : 'this project'}
+        {forecast.data.scenario_id
+          ? ', with a scenario applied'
+          : ', baseline (no scenario)'} · {forecast.data.start} to{' '}
+        {forecast.periods.at(-1)?.end ?? forecast.data.start} by {forecast.data.grain} · as of{' '}
+        {forecast.data.as_of} ·{' '}
+        {forecast.data.include_financing ? 'new financing included' : 'new financing not included'}{' '}
+        · reserve {displayMoney(forecast.data.reserve)}
+      </p>
       {'detail' in state && state.detail && <p className="mt-1">{state.detail}</p>}
       {state.kind === 'pending' && state.changed.length > 0 && (
         <p className="mt-1">

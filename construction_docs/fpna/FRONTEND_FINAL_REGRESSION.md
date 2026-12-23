@@ -42,3 +42,7 @@ No test was deleted, skipped or weakened. Tests this work changed: fixtures upda
 | `e2e/harness/`                                                           | F22 numeric reconciliation (HTTP API)                                                                                                                                                           |
 
 Sign-in limits (5 a minute, 40 a day per account) locked the Project Manager account for about 15 hours during this run, so browser checks that need it were redone with other accounts.
+
+## Re-run, evening of 23 December 2026
+
+`tsc -b` and `eslint src e2e scripts`: clean. Prettier: clean on every changed file. `npx vitest run`: 1,608 passed, 65 failed (1,673); the failing set is the same 65 as before, none new (compared by test name with the earlier run, itself compared with `8176003`). New tests this phase: newest-first listing, submit-only and act-less roles, tower, unit and stage selection, variance percentage, one-session cache isolation (`useAsync.test.tsx`: nothing one person loaded shows for the next).

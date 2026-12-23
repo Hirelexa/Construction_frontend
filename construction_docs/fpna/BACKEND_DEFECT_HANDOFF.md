@@ -2,6 +2,24 @@
 
 Local synthetic environment only: API `http://127.0.0.1:8099/api/v1`. Every case below was seen against the real running backend, not a mock. Account names refer to the synthetic accounts in the local credentials file. Nothing here was worked around by widening a permission.
 
+## Status after the backend's RC4.2 resolution (frontend re-test, 23 December 2026, evening)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Plan lines dated before activation lost from cash and the forecast | **Partly resolved.** The sales-plan collection forecast and the Collection matrix are now exact for a historical as-of date (checked in the browser). The FP&A "Rolling cash flow" forecast still reads the cash register and is short by ₹2,36,34,337.50 for November to January |
+| 2 | Milestone template apply returns 500 on a tower with milestones | **Resolved**: 409 with a clear message; the safe repeat is `POST …/add-missing`, a separate call. The defect note described an `add_missing` field of `/apply`, which the runtime rejects (422 extra input); the live `openapi.json` tags `add-missing` as RC4.3 |
+| 3 | Importer ignores tower-scoped plans | Not re-tested in the browser yet |
+| 4 | Forecast list oldest first | **Resolved** (newest first; the frontend no longer pages) |
+| 5 | `marketing_plan` mapping module | **Resolved** |
+| 6 | Edit cannot submit; Accounts Checker holds no act | Submit grants exist (`fpna_budget:submit`, `fpna_transfer:submit`); the frontend honours them. Match submit still needs `fpna_bank:act`; department scope not built (RC4.3) |
+| 7 | Queue offers an action the server refuses | Not re-tested |
+| 8 | Reversing a bank match needs versions that cannot be read | **Open** |
+| 9 | Organization cash register counts matched transfer legs | **Open** |
+| 10 | Forecast comparison 404 | **Resolved for the sales-plan collection forecast id**; it answers 404 for an FP&A forecast id. The contract text says "forecast"; please state which kind |
+| Q1 | Payment-rule milestone meaning | answered from the code; built; please confirm |
+
+The numbered sections below keep the original reproduction steps.
+
 ## 1. Plan lines dated before activation are dropped from cash and the forecast
 
 - **Project:** "Workbook Acceptance (synthetic)" (`2383ab15-faba-45f8-820b-8b8d328bddd8`), approved sales plan `91d2eb61-8164-40bc-aacc-301b351cf8cd` (November 2026 to April 2027), activated on 23 December 2026.

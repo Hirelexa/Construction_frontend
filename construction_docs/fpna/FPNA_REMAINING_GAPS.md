@@ -51,3 +51,18 @@ Test budgets in several fiscal years (including FY2034), extra facilities and dr
 | The older Finance "Collection matrix" and "Rolling forecast" screens were not exercised for F24 | frontend          | need a scenario from the plan page and a role that can create one |
 | Closed-period transfer checks were not repeated in the browser                                  | frontend          | covered by the backend's own tests                                |
 | Procurement and accounts payable                                                                | RC5               | F09                                                               |
+
+## Update, evening of 23 December 2026
+
+Closed: forecast list order, historical forecast for the collection forecast and matrix, `marketing_plan`, submit grants, milestone template repeat, lead sources for the Marketing Head, the destination-project approval workflow. Still open:
+
+| Gap | Owner |
+|---|---|
+| FP&A Rolling cash flow collections for November to January (cash register re-dates or drops past plan lines) | backend |
+| Reversing an approved bank match from the screen (versions cannot be read) | backend |
+| Organization cash register counts matched transfer legs | backend |
+| Match submit needs `fpna_bank:act` (an Accounts Maker cannot send their own match) | backend, RC4.3 |
+| Department scope; bank-reconciliation maker-checker screens; forecast versioning | backend, RC4.3 (not published) |
+| F03, F10, F11, Workflow A and E fixtures; four insight rules | backend |
+| The importer's tower plans, and the queue's `allowed_actions` for a non-Checker, not re-tested | frontend |
+| Procurement and accounts payable | RC5 |

@@ -165,6 +165,7 @@ function PlanDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
               }}
               noun="budget"
               permission="fpna_budget:act"
+              submitPermission="fpna_budget:submit"
               run={(key, body) => fpna.budgets.act(projectId, key, p.id, body)}
               onDone={() => {
                 q.reload()

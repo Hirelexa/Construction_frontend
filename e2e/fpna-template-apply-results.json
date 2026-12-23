@@ -1,0 +1,57 @@
+{
+ "at": "2026-12-23T12:38:50.152Z",
+ "posts": [
+  {
+   "status": 409,
+   "body": "{\"tower_id\":\"2935765a-2e92-470f-b773-de47db08554f\",\"start_date\":\"2026-12-23\"}",
+   "reply": "{\"error\":{\"code\":\"conflict\",\"message\":\"The tower already has milestones. Use the add-missing call to add only the steps it lacks, or replace_existing=true to start again.\",\"details\":null,\"request_id\":\"13d29e7d74af4e88bc8ff72e7f776121\"}}"
+  },
+  {
+   "status": 200,
+   "body": "{\"tower_id\":\"2935765a-2e92-470f-b773-de47db08554f\",\"start_date\":\"2026-12-23\"}",
+   "reply": "{\"tower_id\":\"2935765a-2e92-470f-b773-de47db08554f\",\"tower_milestones_created\":0,\"unit_milestones_created\":0,\"report\":{\"progress\":{\"total\":0,\"completed\":0,\"in_progress\":0,\"yet_to_start\":0,\"percent\":0,\"last_completed\":null,\"in_progress_name\":"
+  },
+  {
+   "status": 200,
+   "body": "{\"tower_id\":\"2935765a-2e92-470f-b773-de47db08554f\",\"start_date\":\"2026-12-23\"}",
+   "reply": "{\"tower_id\":\"2935765a-2e92-470f-b773-de47db08554f\",\"tower_milestones_created\":0,\"unit_milestones_created\":0,\"report\":{\"progress\":{\"total\":0,\"completed\":0,\"in_progress\":0,\"yet_to_start\":0,\"percent\":0,\"last_completed\":null,\"in_progress_name\":"
+  },
+  {
+   "status": 200,
+   "body": "{\"tower_id\":\"90e0ec1c-8635-48fc-a8d9-030c0318abb6\",\"start_date\":\"2026-12-23\"}",
+   "reply": "{\"tower_id\":\"90e0ec1c-8635-48fc-a8d9-030c0318abb6\",\"tower_milestones_created\":0,\"unit_milestones_created\":8,\"report\":{\"progress\":{\"total\":0,\"completed\":0,\"in_progress\":0,\"yet_to_start\":0,\"percent\":0,\"last_completed\":null,\"in_progress_name\":"
+  },
+  {
+   "status": 409,
+   "body": "{\"tower_id\":\"90e0ec1c-8635-48fc-a8d9-030c0318abb6\",\"start_date\":\"2026-12-23\"}",
+   "reply": "{\"error\":{\"code\":\"conflict\",\"message\":\"The tower already has milestones. Use the add-missing call to add only the steps it lacks, or replace_existing=true to start again.\",\"details\":null,\"request_id\":\"eca829c9b995465486f1fb86f71ef972\"}}"
+  }
+ ],
+ "results": [
+  {
+   "name": "an existing tower is refused, not a server error",
+   "result": "PASS",
+   "note": "409 {\"error\":{\"code\":\"conflict\",\"message\":\"The tower already has milestones. Use the add-missing call to add only the steps it lacks, or replace_existing=true to start again.\",\"details\":null,\"request_id\":\"13d29e7d74af4e88bc8ff72e7f776121\"}}"
+  },
+  {
+   "name": "adding only the missing stages is safe on a tower that has them all",
+   "result": "PASS",
+   "note": "200 {\"tower_id\":\"2935765a-2e92-470f-b773-de47db08554f\",\"tower_milestones_created\":0,\"unit_milestones_created\":0,\"report\":{\"progress\":{\"total\":0,\"completed\":0,\"in_progress\":0,\"yet_to_start\":0,\"percent\":0,\"last_completed\":null,\"in_progress_name\":"
+  },
+  {
+   "name": "and safe to repeat",
+   "result": "PASS",
+   "note": "200"
+  },
+  {
+   "name": "a fresh tower gets the whole schedule",
+   "result": "PASS",
+   "note": "200 {\"tower_id\":\"90e0ec1c-8635-48fc-a8d9-030c0318abb6\",\"tower_milestones_created\":0,\"unit_milestones_created\":8,\"report\":{\"progress\":{\"total\":0,\"completed\":0,\"in_progress\":0,\"yet_to_start\":0,\"percent\":0,\"last_completed\":null,\"in_progress_name\":"
+  },
+  {
+   "name": "applying again to that tower is refused with a clear message",
+   "result": "PASS",
+   "note": "409 {\"error\":{\"code\":\"conflict\",\"message\":\"The tower already has milestones. Use the add-missing call to add only the steps it lacks, or replace_existing=true to start again.\",\"details\":null,\"request_id\":\"eca829c9b995465486f1fb86f71ef972\"}}"
+  }
+ ]
+}

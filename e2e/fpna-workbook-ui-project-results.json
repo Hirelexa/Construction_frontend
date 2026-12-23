@@ -1,0 +1,57 @@
+[
+ {
+  "name": "setup is visible in the UI: payment rules map each tower's stages to milestones",
+  "result": "PASS",
+  "note": "payment rules page lists the workbook mappings"
+ },
+ {
+  "name": "setup is visible in the UI: the milestone templates and tower milestones exist",
+  "result": "PASS",
+  "note": "tower milestones list the applied stages"
+ },
+ {
+  "name": "import the original workbook and map its columns",
+  "result": "PASS"
+ },
+ {
+  "name": "preview the sales plan from the workbook",
+  "result": "PASS",
+  "note": "3 · Review the preview Accepted rows 18 Rejected rows 0 Units 18 Plan value ₹30,26,28,000 Create draft plan Creates a draft only. It does not approve or publish targets."
+ },
+ {
+  "name": "save the sales plan as a draft",
+  "result": "PASS",
+  "note": "http://127.0.0.1:5173/crm/sales/planning/1955787a-0fbb-4188-b548-2e10a818e655"
+ },
+ {
+  "name": "give tower C's lines their own payment plan (the import uses the project's default plan for every line)",
+  "result": "PASS",
+  "note": "plan lines now carry each tower's own payment plan"
+ },
+ {
+  "name": "totals: 18 units, 37,800 sq ft, ₹30,26,28,000",
+  "result": "PASS"
+ },
+ {
+  "name": "submit the plan (maker)",
+  "result": "PASS"
+ },
+ {
+  "name": "approve the plan (checker, a different person)",
+  "result": "PASS"
+ },
+ {
+  "name": "activate the approved plan (checker)",
+  "result": "PASS"
+ },
+ {
+  "name": "collections month by month (planned receipts of the approved plan), before and after a refresh",
+  "result": "PASS",
+  "note": "November to April: booking, agreement, construction-linked and total match the workbook to the paisa, before and after refresh"
+ },
+ {
+  "name": "generate the forecast and check every month of collections, to June, before and after a refresh",
+  "result": "PASS",
+  "note": "collected per month, November to June, equals the workbook to the paisa before and after refresh: through April ₹12,37,38,050 and through June ₹16,36,82,550"
+ }
+]

@@ -418,9 +418,14 @@ export const MODULES: ModuleDef[] = [
         hint: 'Preview, create and revise a budget',
       },
       {
+        id: 'submit',
+        label: 'Submit budgets',
+        hint: 'Send a prepared budget for approval, or withdraw it (separate from edit and from deciding)',
+      },
+      {
         id: 'act',
         label: 'Decide budgets',
-        hint: 'Submit, return, approve and activate (keep apart from edit)',
+        hint: 'Return, approve and activate (keep apart from edit)',
       },
     ],
   },
@@ -432,6 +437,11 @@ export const MODULES: ModuleDef[] = [
     permissions: [
       { id: 'view', label: 'View movements', hint: 'Movements and their status' },
       { id: 'create', label: 'Propose movements', hint: 'Preview and save a movement draft' },
+      {
+        id: 'submit',
+        label: 'Submit movements',
+        hint: 'Send a prepared movement for approval, or withdraw it',
+      },
       { id: 'act', label: 'Decide movements', hint: 'Approve or reject a movement' },
     ],
   },

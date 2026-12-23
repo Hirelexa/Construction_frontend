@@ -102,7 +102,7 @@ for (const [label, project] of [
     .locator('tr', { hasText: `₹${money}` })
     .filter({ hasText: 'Both bank rows match the transfer' })
     .first()
-  if (await row.getByRole('button', { name: 'submit', exact: true }).count())
+  if (await row.getByRole('button', { name: /^submit$/i }).count())
     await decideMatch(pm, 'submit', 'Submitted with the transfer', row)
   log(`${label}: match submitted`, true)
   const ap = await as(process.env.APPROVER ?? 'admin', project)

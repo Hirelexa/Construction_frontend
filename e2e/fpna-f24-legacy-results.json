@@ -1,0 +1,105 @@
+{
+ "at": "2026-12-23T12:31:23.807Z",
+ "runs": [
+  {
+   "payload": {
+    "sales_plan_id": "91d2eb61-8164-40bc-aacc-301b351cf8cd",
+    "scenario_id": "ace61fd5-b873-46bf-aac2-c426fbf425d5",
+    "as_of": "2026-11-01",
+    "date_from": "2026-11-01",
+    "date_to": "2027-07-01",
+    "grain": "month",
+    "reserve": "0.00",
+    "opening_source_id": "8ee2aa25-c2c8-434c-bdce-bc579925cb2e",
+    "currency": "INR"
+   },
+   "job": "7464d19b-f2b4-43f7-9414-b24672f6e035"
+  },
+  {
+   "payload": {
+    "sales_plan_id": "91d2eb61-8164-40bc-aacc-301b351cf8cd",
+    "scenario_id": "ace61fd5-b873-46bf-aac2-c426fbf425d5",
+    "as_of": "2026-11-01",
+    "date_from": "2026-11-01",
+    "date_to": "2027-07-01",
+    "grain": "month",
+    "reserve": "0.00",
+    "opening_source_id": "8ee2aa25-c2c8-434c-bdce-bc579925cb2e",
+    "currency": "INR"
+   },
+   "job": "4a89ee72-3432-4db5-812b-7f2ba142073d"
+  },
+  {
+   "payload": {
+    "sales_plan_id": "91d2eb61-8164-40bc-aacc-301b351cf8cd",
+    "scenario_id": "ace61fd5-b873-46bf-aac2-c426fbf425d5",
+    "as_of": "2026-12-23",
+    "date_from": "2026-11-01",
+    "date_to": "2027-07-01",
+    "grain": "month",
+    "reserve": "0.00",
+    "opening_source_id": "8ee2aa25-c2c8-434c-bdce-bc579925cb2e",
+    "currency": "INR"
+   },
+   "job": "a9562c24-2f59-4942-9c96-4f45d096d0ff"
+  }
+ ],
+ "historical": {
+  "id": "9d43ff3c-2ced-46fb-9207-5c894f1432bb",
+  "secondId": "9d43ff3c-2ced-46fb-9207-5c894f1432bb",
+  "rollingId": "9656ae35-90f9-4ee3-838d-135af875a0e0",
+  "detail": null
+ },
+ "results": [
+  {
+   "name": "historical forecast requested with the intended as-of date",
+   "result": "PASS",
+   "note": "{\"sales_plan_id\":\"91d2eb61-8164-40bc-aacc-301b351cf8cd\",\"scenario_id\":\"ace61fd5-b873-46bf-aac2-c426fbf425d5\",\"as_of\":\"2026-11-01\",\"date_from\":\"2026-11-01\",\"date_to\":\"2027-07-01\",\"grain\":\"month\",\"reserve\":\"0.00\",\"opening_source_id\":\"8ee2aa25-c2c8-434c-bdce-bc579925cb2e\",\"currency\":\"INR\"}"
+  },
+  {
+   "name": "the screen labels it historical",
+   "result": "PASS",
+   "note": "Historical: as of 2026-11-01"
+  },
+  {
+   "name": "collection matrix: all eight months, by stage, equal the workbook to ₹0.01",
+   "result": "PASS",
+   "note": "all 24 cells match"
+  },
+  {
+   "name": "cumulative through April ₹12,37,38,050 and through June ₹16,36,82,550",
+   "result": "PASS",
+   "note": "April 12373805000 paise, June 16368255000 paise"
+  },
+  {
+   "name": "after a browser refresh the same forecast shows the same matrix",
+   "result": "PASS",
+   "note": "9d43ff3c-2ced-46fb-9207-5c894f1432bb"
+  },
+  {
+   "name": "a second calculation with identical inputs and unchanged sources",
+   "result": "PASS",
+   "note": "the same forecast 9d43ff3c-2ced-46fb-9207-5c894f1432bb"
+  },
+  {
+   "name": "both forecasts hold identical figures, compared by exact id",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "a rolling forecast is labelled rolling",
+   "result": "PASS",
+   "note": "Rolling: as of 2026-12-23"
+  },
+  {
+   "name": "the rolling forecast differs from the historical one (overdue amounts move to today)",
+   "result": "PASS",
+   "note": "8 cells differ"
+  },
+  {
+   "name": "the historical forecast is unchanged after the rolling one",
+   "result": "PASS",
+   "note": ""
+  }
+ ]
+}
