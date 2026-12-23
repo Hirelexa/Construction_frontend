@@ -3,19 +3,21 @@
 Local synthetic environment only. UI: http://127.0.0.1:5173/crm/finance/fpna (use `127.0.0.1`, not `localhost`). API: http://127.0.0.1:8099. Contract RC4 sha256 `9113bc79f4a1c24958cb774765e0a15f00769b66ce4320430ce64774b081132e`; RC4.1 sha256 `67440c1a7c32888d80dd35c3ac5500b12c75f2be265b4a41e020bae0bf912954`.
 
 ## Signing in (synthetic accounts)
-| Account | Role | Use it to |
-|---|---|---|
-| admin@synthetic.test | Administrator | prepare and submit (maker); sees every screen, including the organization view and setup |
-| project.manager@synthetic.test | Project manager | decide (checker): approve, return, reject, activate, reopen |
-| accounts.maker@synthetic.test / accounts.checker@synthetic.test | Accounts | prepare budgets, movements, matches; read-only on decisions |
-| viewer@synthetic.test | Viewer | read-only on most screens, no buttons that change anything |
-| marketing.head@synthetic.test | Marketing Head | drafts budgets (`fpna_budget:edit`) and proposes movements; cannot submit, approve or run forecasts; may record marketing spend |
-| finance.head@synthetic.test | Finance Head | decides budgets, movements, bank matches, draws and closes (`act` grants), requests reopening and exports; cannot draft, record or run forecasts |
-| sales.exec@synthetic.test | Sales executive | no FP&A access (every FP&A screen says so) |
+
+| Account                                                         | Role            | Use it to                                                                                                                                        |
+| --------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| admin@synthetic.test                                            | Administrator   | prepare and submit (maker); sees every screen, including the organization view and setup                                                         |
+| project.manager@synthetic.test                                  | Project manager | decide (checker): approve, return, reject, activate, reopen                                                                                      |
+| accounts.maker@synthetic.test / accounts.checker@synthetic.test | Accounts        | prepare budgets, movements, matches; read-only on decisions                                                                                      |
+| viewer@synthetic.test                                           | Viewer          | read-only on most screens, no buttons that change anything                                                                                       |
+| marketing.head@synthetic.test                                   | Marketing Head  | drafts budgets (`fpna_budget:edit`) and proposes movements; cannot submit, approve or run forecasts; may record marketing spend                  |
+| finance.head@synthetic.test                                     | Finance Head    | decides budgets, movements, bank matches, draws and closes (`act` grants), requests reopening and exports; cannot draft, record or run forecasts |
+| sales.exec@synthetic.test                                       | Sales executive | no FP&A access (every FP&A screen says so)                                                                                                       |
 
 Passwords are **not** written in any document. They are in the local file `/private/tmp/claude-501/demo_credentials.json` on the machine that runs the test server (owner-only). Sign in once and stay signed in: logins are throttled (5 a minute, 40 a day per account). Pick the project **Cedar (synthetic)** in the header and fiscal year **2026** (April 2026 to March 2027) on the page. A person who submitted a record can never approve it: use two accounts.
 
 ## How the module fits together
+
 Financial planning sits inside **Finance & Collections**. Budgets are prepared by a maker and decided by a checker; money moves only through the ERP's own records (payments, bills, bank clearing). FP&A reads those records, shows budget against actual use, forecasts cash, and proposes — never silently performs — changes. Figures that cannot be known (for example recognized revenue, or procurement) are shown as unavailable, not zero.
 
 One screen per section below, in the order of the menu. Screenshots were taken from the local test server with synthetic data.
@@ -24,13 +26,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![CFO overview](screenshots/screen-overview.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Overview |
-| Screen | CFO overview |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/overview |
-| Menu | Sidebar: Finance & Collections › FP&A › FP&A Overview; or top tab Finance › FP&A; then section tabs **Overview › CFO overview**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_dashboard:view) |
+|                  |                                                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Overview                                                                                          |
+| Screen           | CFO overview                                                                                                                     |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/overview                                                                                  |
+| Menu             | Sidebar: Finance & Collections › FP&A › FP&A Overview; or top tab Finance › FP&A; then section tabs **Overview › CFO overview**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_dashboard:view)                                                    |
 
 **Purpose.** One-page view of the project's financial position for the chosen fiscal year: approved budget, consumed, open commitments, collections, financing received, actual outflow and cleared bank balance, plus a monthly cash chart and the sources the figures rest on.
 
@@ -54,13 +56,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Annual planner](screenshots/screen-budgets.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Budgets |
-| Screen | Annual planner |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/budgets |
-| Menu | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Annual planner**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view) |
+|                  |                                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Budgets                                                                                      |
+| Screen           | Annual planner                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/budgets                                                                              |
+| Menu             | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Annual planner**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view)                                                  |
 
 **Purpose.** List of annual budgets for the year and the place to open one, read its lines and decide on it (submit, return, approve, reject, activate, cancel). A draft is shown as a proposal, not spending authority.
 
@@ -84,13 +86,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Department allocations](screenshots/screen-departments.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Budgets |
-| Screen | Department allocations |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/departments |
-| Menu | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Department allocations**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view) |
+|                  |                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Budgets                                                                                              |
+| Screen           | Department allocations                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/departments                                                                                  |
+| Menu             | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Department allocations**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view)                                                          |
 
 **Purpose.** Department-wise view of the annual authority: how much each department was allocated, consumed and has left.
 
@@ -114,13 +116,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Project allocations](screenshots/screen-projects.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Budgets |
-| Screen | Project allocations |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/projects |
-| Menu | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Project allocations**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view) |
+|                  |                                                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Budgets                                                                                           |
+| Screen           | Project allocations                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/projects                                                                                  |
+| Menu             | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Project allocations**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view)                                                       |
 
 **Purpose.** Project-wise view of the annual authority (for organization scope, one row per authorized project).
 
@@ -144,13 +146,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Twelve-month grid](screenshots/screen-monthly.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Budgets |
-| Screen | Twelve-month grid |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/monthly |
-| Menu | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Twelve-month grid**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view) |
+|                  |                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Module           | Finance & Collections › FP&A › Budgets                                                                                         |
+| Screen           | Twelve-month grid                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/monthly                                                                                 |
+| Menu             | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Twelve-month grid**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view)                                                     |
 
 **Purpose.** Create or revise an annual budget as twelve monthly amounts per line (department, cost centre, category, optional campaign). Shows exactly what will be stored before anything is saved.
 
@@ -174,13 +176,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Budget utilisation](screenshots/screen-utilization.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Budgets |
-| Screen | Budget utilisation |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/utilization |
-| Menu | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Budget utilisation**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view) |
+|                  |                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Budgets                                                                                          |
+| Screen           | Budget utilisation                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/utilization                                                                              |
+| Menu             | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Budget utilisation**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view)                                                      |
 
 **Purpose.** Budget against actual use per line and month: baseline, approved movements, revised authority, consumed, open commitments, cleared cash, available and transferable.
 
@@ -204,13 +206,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Carry-forward and redistribution](screenshots/screen-carry.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Budgets |
-| Screen | Carry-forward and redistribution |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/carry |
-| Menu | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Carry-forward and redistribution**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_transfer:view) |
+|                  |                                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Budgets                                                                                                        |
+| Screen           | Carry-forward and redistribution                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/carry                                                                                                  |
+| Menu             | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Carry-forward and redistribution**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_transfer:view)                                                                  |
 
 **Purpose.** Propose and decide on moving unused budget between months: carry to next month, spread over remaining months, defer to a chosen month, reserve or lapse.
 
@@ -234,13 +236,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Transfers and supplements](screenshots/screen-transfers.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Budgets |
-| Screen | Transfers and supplements |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/transfers |
-| Menu | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Transfers and supplements**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_transfer:view) |
+|                  |                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Budgets                                                                                                 |
+| Screen           | Transfers and supplements                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/transfers                                                                                       |
+| Menu             | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Transfers and supplements**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_transfer:view)                                                           |
 
 **Purpose.** Move budget between departments or lines in the same project (net zero) and request supplements (additional authority).
 
@@ -264,13 +266,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Revision history](screenshots/screen-revisions.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Budgets |
-| Screen | Revision history |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/revisions |
-| Menu | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Revision history**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view) |
+|                  |                                                                                                                               |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Budgets                                                                                        |
+| Screen           | Revision history                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/revisions                                                                              |
+| Menu             | Sidebar: Finance & Collections › FP&A › Budgets; or top tab Finance › FP&A; then section tabs **Budgets › Revision history**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_budget:view)                                                    |
 
 **Purpose.** History of a budget: every version, the audit trail, and a line-by-line comparison of two versions.
 
@@ -294,13 +296,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Revenue planning](screenshots/screen-revenue.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Cash & treasury |
-| Screen | Revenue planning |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/revenue |
-| Menu | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Revenue planning**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_revenue:view) |
+|                  |                                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Cash & treasury                                                                                                |
+| Screen           | Revenue planning                                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/revenue                                                                                                |
+| Menu             | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Revenue planning**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_revenue:view)                                                                   |
 
 **Purpose.** Annual revenue plan against bookings, billed, planned and received amounts. Recognized revenue is shown only when an accounting source supplies it.
 
@@ -324,13 +326,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Cash inflows](screenshots/screen-inflows.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Cash & treasury |
-| Screen | Cash inflows |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/inflows |
-| Menu | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Cash inflows**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_cash:view) |
+|                  |                                                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Cash & treasury                                                                                            |
+| Screen           | Cash inflows                                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/inflows                                                                                            |
+| Menu             | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Cash inflows**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_cash:view)                                                                  |
 
 **Purpose.** Register of expected and actual customer and other receipts with stage (planned, committed, invoiced, recorded, cleared, reversed), headed by "How collections are calculated": bank-cleared collections, projected collections from the latest forecast, outstanding receivables by booking (with each booking's payment schedule by stage: booking, agreement, construction-linked), and the sales plan's planned receipts by month and stage with the payment plan's stages and triggers. Every amount opens the records behind it.
 
@@ -354,13 +356,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Cash outflows](screenshots/screen-outflows.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Cash & treasury |
-| Screen | Cash outflows |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/outflows |
-| Menu | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Cash outflows**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_cash:view) |
+|                  |                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Module           | Finance & Collections › FP&A › Cash & treasury                                                                                             |
+| Screen           | Cash outflows                                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/outflows                                                                                            |
+| Menu             | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Cash outflows**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_cash:view)                                                                   |
 
 **Purpose.** Register of expected and actual payments (contractor bills, payroll, marketing, expenses, loan interest) with stage.
 
@@ -384,13 +386,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Company facilities](screenshots/screen-facilities.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Cash & treasury |
-| Screen | Company facilities |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/facilities |
-| Menu | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Company facilities**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_debt:view) |
+|                  |                                                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Cash & treasury                                                                                                  |
+| Screen           | Company facilities                                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/facilities                                                                                               |
+| Menu             | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Company facilities**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_debt:view)                                                                        |
 
 **Purpose.** Company borrowing: sanction, terms, draws, repayments, fees, evidence and approval. Company debt is kept separate from customer loans.
 
@@ -414,13 +416,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Debt schedule](screenshots/screen-schedules.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Cash & treasury |
-| Screen | Debt schedule |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/schedules |
-| Menu | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Debt schedule**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_debt:view) |
+|                  |                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Module           | Finance & Collections › FP&A › Cash & treasury                                                                                             |
+| Screen           | Debt schedule                                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/schedules                                                                                           |
+| Menu             | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Debt schedule**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_debt:view)                                                                   |
 
 **Purpose.** Repayment schedule on record for a facility and a simulator for instalments, moratorium, partial draws and custom rows. A simulation is labelled indicative and saves nothing.
 
@@ -444,13 +446,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Bank reconciliation](screenshots/screen-matching.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Cash & treasury |
-| Screen | Bank reconciliation |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/matching |
-| Menu | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Bank reconciliation**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_bank:view) |
+|                  |                                                                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Module           | Finance & Collections › FP&A › Cash & treasury                                                                                                   |
+| Screen           | Bank reconciliation                                                                                                                              |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/matching                                                                                                  |
+| Menu             | Sidebar: Finance & Collections › FP&A › Cash & Treasury; or top tab Finance › FP&A; then section tabs **Cash & treasury › Bank reconciliation**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_bank:view)                                                                         |
 
 **Purpose.** Match bank statement rows to ERP records (split matches allowed) so cash is cleared exactly once; reverse a match with a reviewed compensating entry.
 
@@ -474,13 +476,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Budget reconciliation](screenshots/screen-reconciliation.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Controls |
-| Screen | Budget reconciliation |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/reconciliation |
-| Menu | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Budget reconciliation**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_reconcile:view) |
+|                  |                                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Controls                                                                                                       |
+| Screen           | Budget reconciliation                                                                                                                         |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/reconciliation                                                                                         |
+| Menu             | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Budget reconciliation**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_reconcile:view)                                                                 |
 
 **Purpose.** Budget-side checks that feed month close: budget against use, and open exceptions.
 
@@ -504,13 +506,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Rolling cash flow](screenshots/screen-forecast.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Forecasts |
-| Screen | Rolling cash flow |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/forecast |
-| Menu | Sidebar: Finance & Collections › FP&A › Forecasts & Insights; or top tab Finance › FP&A; then section tabs **Forecasts › Rolling cash flow**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_forecast:view) |
+|                  |                                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Forecasts                                                                                                      |
+| Screen           | Rolling cash flow                                                                                                                             |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/forecast                                                                                               |
+| Menu             | Sidebar: Finance & Collections › FP&A › Forecasts & Insights; or top tab Finance › FP&A; then section tabs **Forecasts › Rolling cash flow**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_forecast:view)                                                                  |
 
 **Purpose.** Rolling cash forecast: opening, collections, other receipts, financing, operating and investing outflows, principal, interest, fees, closing, restricted, available and gap to reserve, by month, week or day.
 
@@ -534,13 +536,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Consolidated forecast](screenshots/screen-consolidated.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Forecasts |
-| Screen | Consolidated forecast |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/consolidated |
-| Menu | Sidebar: Finance & Collections › FP&A › Forecasts & Insights; or top tab Finance › FP&A; then section tabs **Forecasts › Consolidated forecast**. |
-| Applicable roles | Administrator, Project manager (grant: fpna_access:organization + fpna_forecast:view, fpna_cash:view) |
+|                  |                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Forecasts                                                                                                          |
+| Screen           | Consolidated forecast                                                                                                                             |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/consolidated                                                                                               |
+| Menu             | Sidebar: Finance & Collections › FP&A › Forecasts & Insights; or top tab Finance › FP&A; then section tabs **Forecasts › Consolidated forecast**. |
+| Applicable roles | Administrator, Project manager (grant: fpna_access:organization + fpna_forecast:view, fpna_cash:view)                                             |
 
 **Purpose.** Organization-level forecast across all authorized projects: project-wise cash in and out, department budget use, funding gaps, with-funding versus operations-only comparison, project drill-down and source completeness.
 
@@ -564,13 +566,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Scenarios](screenshots/screen-scenarios.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Forecasts |
-| Screen | Scenarios |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/scenarios |
-| Menu | Sidebar: Finance & Collections › FP&A › Forecasts & Insights; or top tab Finance › FP&A; then section tabs **Forecasts › Scenarios**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_forecast:view) |
+|                  |                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Forecasts                                                                                              |
+| Screen           | Scenarios                                                                                                                             |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/scenarios                                                                                      |
+| Menu             | Sidebar: Finance & Collections › FP&A › Forecasts & Insights; or top tab Finance › FP&A; then section tabs **Forecasts › Scenarios**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_forecast:view)                                                          |
 
 **Purpose.** What-if forecasts built on a base forecast: collection delay, payable delay, sales and cost factors, hypothetical draws. Alternatives never change actuals or the base.
 
@@ -594,13 +596,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![AI insights](screenshots/screen-insights.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Forecasts |
-| Screen | AI insights |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/insights |
-| Menu | Sidebar: Finance & Collections › FP&A › Forecasts & Insights; or top tab Finance › FP&A; then section tabs **Forecasts › AI insights**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_insight:view) |
+|                  |                                                                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Forecasts                                                                                                |
+| Screen           | AI insights                                                                                                                             |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/insights                                                                                         |
+| Menu             | Sidebar: Finance & Collections › FP&A › Forecasts & Insights; or top tab Finance › FP&A; then section tabs **Forecasts › AI insights**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_insight:view)                                                             |
 
 **Purpose.** Rule-based financial insights (collection risk, underspend, shortage…) with evidence, assumptions and limits. They are advice for a person; nothing is posted until a human approves through the normal workflow.
 
@@ -624,13 +626,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Financial approvals](screenshots/screen-approvals.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Controls |
-| Screen | Financial approvals |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/approvals |
-| Menu | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Financial approvals**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_approval:view) |
+|                  |                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Controls                                                                                                     |
+| Screen           | Financial approvals                                                                                                                         |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/approvals                                                                                            |
+| Menu             | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Financial approvals**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_approval:view)                                                                |
 
 **Purpose.** Queue of financial decisions (budgets, movements, matches, facilities, closes) with level, status, assignee and due date. Opens the decision on the subject itself.
 
@@ -654,13 +656,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Month close](screenshots/screen-close.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Controls |
-| Screen | Month close |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/close |
-| Menu | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Month close**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_close:view) |
+|                  |                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Controls                                                                                             |
+| Screen           | Month close                                                                                                                         |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/close                                                                                        |
+| Menu             | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Month close**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_close:view)                                                           |
 
 **Purpose.** Month-end close: prepare a month, see blockers and checks, submit, approve, and (with an independent approval) reopen. A closed month locks legacy financial changes.
 
@@ -684,13 +686,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Audit and reports](screenshots/screen-reports.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Controls |
-| Screen | Audit and reports |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/reports |
-| Menu | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Audit and reports**. |
-| Applicable roles | Administrator, Project manager, Viewer (grant: fpna_audit:view, fpna_report:export) |
+|                  |                                                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Controls                                                                                                   |
+| Screen           | Audit and reports                                                                                                                         |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/reports                                                                                            |
+| Menu             | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Audit and reports**. |
+| Applicable roles | Administrator, Project manager, Viewer (grant: fpna_audit:view, fpna_report:export)                                                       |
 
 **Purpose.** Prepare exports (budget, revenue, cash, loan, forecast, reconciliation, audit) and browse the audit trail.
 
@@ -714,13 +716,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Lenders](screenshots/screen-lenders.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Controls |
-| Screen | Lenders |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/lenders |
-| Menu | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Lenders**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_setup:view) |
+|                  |                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Controls                                                                                         |
+| Screen           | Lenders                                                                                                                         |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/lenders                                                                                  |
+| Menu             | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Lenders**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_setup:view)                                                       |
 
 **Purpose.** Lender master (RC4.1): the banks and institutions company facilities are borrowed from.
 
@@ -744,13 +746,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 ![Financial sources](screenshots/screen-sources.png)
 
-| | |
-|---|---|
-| Module | Finance & Collections › FP&A › Controls |
-| Screen | Financial sources |
-| URL | http://127.0.0.1:5173/crm/finance/fpna/sources |
-| Menu | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Financial sources**. |
-| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_setup:view) |
+|                  |                                                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Module           | Finance & Collections › FP&A › Controls                                                                                                   |
+| Screen           | Financial sources                                                                                                                         |
+| URL              | http://127.0.0.1:5173/crm/finance/fpna/sources                                                                                            |
+| Menu             | Sidebar: Finance & Collections › FP&A › Close & Approvals; or top tab Finance › FP&A; then section tabs **Controls › Financial sources**. |
+| Applicable roles | Administrator, Project manager, Accounts, Viewer (grant: fpna_setup:view)                                                                 |
 
 **Purpose.** Financial source completeness (RC4.1) and which department, cost centre, category and campaign each source module feeds.
 
@@ -769,4 +771,3 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 **Expected result.** Unavailable sources list exactly what is missing (entities, APIs, workflow, recommendation).
 
 **Known limitations.** Listing mappings returns an HTTP 500 on the current test server (backend defect), so the table cannot be shown there.
-
