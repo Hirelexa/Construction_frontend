@@ -120,11 +120,14 @@ describe('the application against the backend runtime inventory', () => {
     )
   })
 
-  it('lists the RC4.3.2 operations that are still only proposed, so none is mistaken for a served one', () => {
+  it('serves every RC4.3.2 operation at runtime; any still only proposed would be listed, never counted as served', () => {
     const proposed = (inventory.proposed_not_yet_at_runtime as { id: string }[])
       .map((p) => p.id)
       .sort()
     const all32 = ids(RC4_3_2_OPERATIONS).sort()
+    // The runtime-verified RC4.3.2 contract has 25 operations and the live backend serves all of them.
+    expect(all32).toHaveLength(25)
+    expect(proposed).toEqual([])
     // Every RC4.3.2 operation is either proposed or served; when the backend verifies one it leaves this list.
     expect(all32.filter((i) => !proposed.includes(i))).toEqual(
       inventory.operations

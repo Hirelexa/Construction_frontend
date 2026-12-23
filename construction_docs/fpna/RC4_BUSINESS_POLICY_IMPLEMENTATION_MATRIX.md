@@ -21,3 +21,20 @@ Status: **Accepted** (implemented and verified live against the running backend)
 | D-15 | Distinct classifications                                                                                                                                            | Distinctions enforced; unavailable shown as unavailable; classification view                                                                                                                                                                          | Overview; registers                                                                                         | existing, `rc432ListClassifiedCash`                                                                                                                                                                                                   | all                                                                                     | none                                                   | F01 to F25                                                                                                                                   | no single page with all twenty-one measures                                                                                                                    | Accepted (existing)                                                                 |
 
 Totals: **Accepted** D-01, D-05, D-06, D-07 (totals), D-08, D-15; **Built, awaiting backend** D-04, D-10, D-13; **Partial** D-02, D-03, D-09, D-12, D-14; **Blocked** D-11.
+
+## Update 2026-12-24
+
+Implementation status changed from "built, awaiting backend" to **built against the runtime-verified contract; served by the live backend**. Live verification status is unchanged except where listed:
+
+| Item | Implemented | Live-verified |
+|---|---|---|
+| Employee register (D-10) | yes | yes (finance_head, 10 people) |
+| Collections by original date (D-02) | yes | yes (31 lines, overdue days, projections not overdue) |
+| By classification (D-07, D-15) | yes | yes (read) |
+| Your prepared reports (D-12) | yes | list only; download not exercised |
+| Annual reconciliation, recommendations, rule runs (D-14) | yes | yes (read) |
+| Approval policies (D-13), budget policies (D-14), access-request decisions (D-04) | yes | **no**: no account holds `fpna_policy:*`; refusal (403) verified |
+| Retain and surrender (D-14) | yes, via preview + adjustment operations | reserve/lapse verified (D-14 23/23); new preview route not run |
+| F24 worker refresh | n/a | yes, 18/18 |
+
+Nothing in the "not verified" rows is accepted.

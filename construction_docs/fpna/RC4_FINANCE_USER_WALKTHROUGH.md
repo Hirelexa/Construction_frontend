@@ -185,3 +185,7 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 | A screen "closed to you"            | you are limited to departments; it compares or combines departments                |
 | "No department is assigned to you"  | nothing is assigned to you on this project                                         |
 | A figure shows "—" or "unavailable" | the source is missing; the screen never fills it with zero                         |
+
+## Update 2026-12-24
+
+Steps that use RC4.3.2 screens (employee register, collections by original date, classification, prepared reports, recommendations, annual reconciliation) now read live data. The approval policy steps need an account with `fpna_policy:view` or `manage`; until one exists they cannot be walked through and show "You do not have access to this screen".

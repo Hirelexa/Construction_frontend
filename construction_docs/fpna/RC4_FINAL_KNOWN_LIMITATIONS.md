@@ -38,3 +38,11 @@ Limited-person budget list agreeing with the overview; the people lookup for the
 ## Business
 
 Open policy numbers: approval bands (D-13) and the carry-forward cap and expiry (D-14) have not been supplied, so nothing enforces them.
+
+## Update 2026-12-24
+
+- RC4.3.2 is served by the live backend; the proposed-only limitation is closed. The proposal's unused-action create/act operations were dropped by the backend.
+- **Open:** no role holds `fpna_policy:view` or `fpna_policy:manage`, so approval policy and unused-budget policy screens cannot be verified live. No dedicated policy manager or viewer account exists.
+- **Open:** `RUNTIME_READY.md`, the final permissions fixtures and synthetic account references for RC4.3.2 are not yet published.
+- Open as before: F03, F11, F17, F18 fixtures; browser walkthrough with separate Maker A, Maker B and Supervisor (an `accounts_supervisor` account now exists but has no FP&A reads, and Maker B can open only the F10 projects); Marketing Head budget list; own-export download; D-11 access-impact report.
+- **Closed:** F24 automatic worker refresh (18/18).

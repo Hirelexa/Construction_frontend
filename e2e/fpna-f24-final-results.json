@@ -1,154 +1,183 @@
 {
-  "at": "2026-12-23T18:08:31.382Z",
-  "project": "2383ab15-faba-45f8-820b-8b8d328bddd8",
-  "reference": "da2bb964-efb5-4e85-a742-ee096d50eeca",
-  "refreshed": [],
-  "table": [
-    {
-      "month": "2026-11",
-      "expected": "5252075.00",
-      "actual": "5252075.00",
-      "variance": "0.00",
-      "earlier_short_snapshot": "0.00",
-      "recovered": "5252075.00"
-    },
-    {
-      "month": "2026-12",
-      "expected": "10009925.00",
-      "actual": "10009925.00",
-      "variance": "0.00",
-      "earlier_short_snapshot": "4757850.00",
-      "recovered": "5252075.00"
-    },
-    {
-      "month": "2027-01",
-      "expected": "22806462.50",
-      "actual": "22806462.50",
-      "variance": "0.00",
-      "earlier_short_snapshot": "9676275.00",
-      "recovered": "13130187.50"
-    },
-    {
-      "month": "2027-02",
-      "expected": "24907450.00",
-      "actual": "24907450.00",
-      "variance": "0.00",
-      "earlier_short_snapshot": "24907450.00",
-      "recovered": "0.00"
-    },
-    {
-      "month": "2027-03",
-      "expected": "28319512.50",
-      "actual": "28319512.50",
-      "variance": "0.00",
-      "earlier_short_snapshot": "28319512.50",
-      "recovered": "0.00"
-    },
-    {
-      "month": "2027-04",
-      "expected": "32442625.00",
-      "actual": "32442625.00",
-      "variance": "0.00",
-      "earlier_short_snapshot": "32442625.00",
-      "recovered": "0.00"
-    },
-    {
-      "month": "2027-05",
-      "expected": "22079475.00",
-      "actual": "22079475.00",
-      "variance": "0.00",
-      "earlier_short_snapshot": "22079475.00",
-      "recovered": "0.00"
-    },
-    {
-      "month": "2027-06",
-      "expected": "17865025.00",
-      "actual": "17865025.00",
-      "variance": "0.00",
-      "earlier_short_snapshot": "17865025.00",
-      "recovered": "0.00"
-    }
-  ],
-  "results": [
-    {
-      "name": "the running backend answers (runtime openapi read)",
-      "result": "PASS",
-      "note": "Construction Backend 0.1.0; 802 paths, 83 under /fpna"
-    },
-    {
-      "name": "a historical reference snapshot exists (as of 2026-11-01, start 2026-11-01, financing included, pinned)",
-      "result": "PASS",
-      "note": "da2bb964 trigger automatic, scenario none, engine fpna-forecast/3, opening source 8ee2aa25"
-    },
-    {
-      "name": "the reference snapshot equals the workbook in all eight months",
-      "result": "PASS",
-      "note": "8/8"
-    },
-    {
-      "name": "a synthetic expense is recorded (a changed source)",
-      "result": "PASS",
-      "note": "status 201"
-    },
-    {
-      "name": "the worker made a new automatic historical snapshot by itself",
-      "result": "FAIL",
-      "note": "none within 7 minutes"
-    },
-    {
-      "name": "every automatic snapshot of this run is exact",
-      "result": "FAIL",
-      "note": ""
-    },
-    {
-      "name": "cumulative collections to April equal ₹12,37,38,050",
-      "result": "PASS",
-      "note": "123738050.00"
-    },
-    {
-      "name": "cumulative collections to June equal ₹16,36,82,550",
-      "result": "PASS",
-      "note": "163682550.00"
-    },
-    {
-      "name": "the ₹2,36,34,337.50 discrepancy is resolved: refreshed minus the earlier short snapshot",
-      "result": "PASS",
-      "note": "₹23634337.50 recovered"
-    },
-    {
-      "name": "the reference snapshot is unchanged by the refresh",
-      "result": "PASS",
-      "note": ""
-    },
-    {
-      "name": "the earlier short snapshot is kept exactly as it was (snapshots are never edited)",
-      "result": "PASS",
-      "note": ""
-    },
-    {
-      "name": "the current rolling forecast keeps today as its cutoff and is not forced to equal the workbook",
-      "result": "PASS",
-      "note": "none listed"
-    },
-    {
-      "name": "the browser comparison shows November 2026 rising from ₹0 to ₹52,52,075 with the variance",
-      "result": "PASS",
-      "note": "Nov 2026 ₹0 ₹52,52,075 +5252075.00"
-    },
-    {
-      "name": "and the comparison names the same cutoff and the same scenario for both",
-      "result": "PASS",
-      "note": "Same cutoff\nYes"
-    },
-    {
-      "name": "the refreshed snapshot reopens by its exact id, labelled Historical, with the November to January figures",
-      "result": "PASS",
-      "note": "Historical: figures as of 2026-11-01"
-    },
-    {
-      "name": "it survives a browser refresh",
-      "result": "PASS",
-      "note": ""
-    }
-  ]
+ "at": "2026-12-23T19:51:28.441Z",
+ "project": "2383ab15-faba-45f8-820b-8b8d328bddd8",
+ "reference": "e46e1e54-07eb-4f24-bb86-57f8f5fbf501",
+ "refreshed": [
+  {
+   "id": "ba02f196",
+   "parent": "7f763ba2",
+   "pinned": true,
+   "as_of": "2026-11-01",
+   "scenario": null,
+   "engine": "fpna-forecast/3",
+   "equal": 8
+  },
+  {
+   "id": "bdffb241",
+   "parent": "742097be",
+   "pinned": true,
+   "as_of": "2026-11-01",
+   "scenario": null,
+   "engine": "fpna-forecast/3",
+   "equal": 8
+  }
+ ],
+ "table": [
+  {
+   "month": "2026-11",
+   "expected": "5252075.00",
+   "actual": "5252075.00",
+   "variance": "0.00",
+   "earlier_short_snapshot": "0.00",
+   "recovered": "5252075.00"
+  },
+  {
+   "month": "2026-12",
+   "expected": "10009925.00",
+   "actual": "10009925.00",
+   "variance": "0.00",
+   "earlier_short_snapshot": "4757850.00",
+   "recovered": "5252075.00"
+  },
+  {
+   "month": "2027-01",
+   "expected": "22806462.50",
+   "actual": "22806462.50",
+   "variance": "0.00",
+   "earlier_short_snapshot": "9676275.00",
+   "recovered": "13130187.50"
+  },
+  {
+   "month": "2027-02",
+   "expected": "24907450.00",
+   "actual": "24907450.00",
+   "variance": "0.00",
+   "earlier_short_snapshot": "24907450.00",
+   "recovered": "0.00"
+  },
+  {
+   "month": "2027-03",
+   "expected": "28319512.50",
+   "actual": "28319512.50",
+   "variance": "0.00",
+   "earlier_short_snapshot": "28319512.50",
+   "recovered": "0.00"
+  },
+  {
+   "month": "2027-04",
+   "expected": "32442625.00",
+   "actual": "32442625.00",
+   "variance": "0.00",
+   "earlier_short_snapshot": "32442625.00",
+   "recovered": "0.00"
+  },
+  {
+   "month": "2027-05",
+   "expected": "22079475.00",
+   "actual": "22079475.00",
+   "variance": "0.00",
+   "earlier_short_snapshot": "22079475.00",
+   "recovered": "0.00"
+  },
+  {
+   "month": "2027-06",
+   "expected": "17865025.00",
+   "actual": "17865025.00",
+   "variance": "0.00",
+   "earlier_short_snapshot": "17865025.00",
+   "recovered": "0.00"
+  }
+ ],
+ "results": [
+  {
+   "name": "the running backend answers (runtime openapi read)",
+   "result": "PASS",
+   "note": "Construction Backend 0.1.0; 821 paths, 102 under /fpna"
+  },
+  {
+   "name": "a historical reference snapshot exists (as of 2026-11-01, start 2026-11-01, financing included, pinned)",
+   "result": "PASS",
+   "note": "e46e1e54 trigger automatic, scenario none, engine fpna-forecast/3, opening source 8ee2aa25"
+  },
+  {
+   "name": "the reference snapshot equals the workbook in all eight months",
+   "result": "PASS",
+   "note": "8/8"
+  },
+  {
+   "name": "a synthetic expense is recorded (a changed source)",
+   "result": "PASS",
+   "note": "status 201"
+  },
+  {
+   "name": "the worker made a new automatic historical snapshot by itself",
+   "result": "PASS",
+   "note": "2 new, first after 6 s"
+  },
+  {
+   "name": "refreshed snapshot ba02f196 keeps the cutoff, is pinned, follows a parent, and equals the workbook in 8 of 8 months",
+   "result": "PASS",
+   "note": "8/8, parent 7f763ba2"
+  },
+  {
+   "name": "refreshed snapshot bdffb241 keeps the cutoff, is pinned, follows a parent, and equals the workbook in 8 of 8 months",
+   "result": "PASS",
+   "note": "8/8, parent 742097be"
+  },
+  {
+   "name": "every automatic snapshot of this run is exact",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "cumulative collections to April equal ₹12,37,38,050",
+   "result": "PASS",
+   "note": "123738050.00"
+  },
+  {
+   "name": "cumulative collections to June equal ₹16,36,82,550",
+   "result": "PASS",
+   "note": "163682550.00"
+  },
+  {
+   "name": "the ₹2,36,34,337.50 discrepancy is resolved: refreshed minus the earlier short snapshot",
+   "result": "PASS",
+   "note": "₹23634337.50 recovered"
+  },
+  {
+   "name": "the reference snapshot is unchanged by the refresh",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the earlier short snapshot is kept exactly as it was (snapshots are never edited)",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the current rolling forecast keeps today as its cutoff and is not forced to equal the workbook",
+   "result": "PASS",
+   "note": "none listed"
+  },
+  {
+   "name": "the browser comparison shows November 2026 rising from ₹0 to ₹52,52,075 with the variance",
+   "result": "PASS",
+   "note": "Nov 2026 ₹0 ₹52,52,075 +5252075.00"
+  },
+  {
+   "name": "and the comparison names the same cutoff and the same scenario for both",
+   "result": "PASS",
+   "note": "Same cutoff\nYes"
+  },
+  {
+   "name": "the refreshed snapshot reopens by its exact id, labelled Historical, with the November to January figures",
+   "result": "PASS",
+   "note": "Historical: figures as of 2026-11-01"
+  },
+  {
+   "name": "it survives a browser refresh",
+   "result": "PASS",
+   "note": ""
+  }
+ ]
 }

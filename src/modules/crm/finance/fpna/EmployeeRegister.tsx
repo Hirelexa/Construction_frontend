@@ -252,22 +252,20 @@ export function AccessRequests() {
 }
 
 function Ask({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const { projectId, projectName } = useFpna()
+  const { projectId } = useFpna()
   const [user, setUser] = useState('')
   const [dept, setDept] = useState('')
-  const [scope, setScope] = useState<'project' | 'organization'>('project')
   const [reason, setReason] = useState('')
   const body: rc4_3_2.Rc432AccessRequestInput = {
     user_id: user,
     department_id: dept,
-    project_id: scope === 'project' ? projectId : null,
     reason: reason.trim(),
   }
   return (
     <ActionDialog
       title="Request department access"
-      subtitle="The request waits for a different person to decide it."
-      intent={`access-request-${user}-${dept}-${scope}`}
+      subtitle="For a department on every project. The request waits for a different person to decide it."
+      intent={`access-request-${user}-${dept}`}
       body={body}
       canConfirm={Boolean(user && dept) && reason.trim().length >= 3}
       confirmLabel="Send the request"
@@ -289,16 +287,6 @@ function Ask({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
         value={dept}
         onChange={(id) => setDept(id)}
       />
-      <FormField label="Applies to">
-        <NamedSelect
-          options={[
-            { id: 'project', label: `Only ${projectName}` },
-            { id: 'organization', label: 'Every project (organization-wide)' },
-          ]}
-          value={scope}
-          onChange={(v) => setScope(v as typeof scope)}
-        />
-      </FormField>
       <FormField label="Reason" required>
         <Textarea maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
       </FormField>

@@ -42,3 +42,7 @@ All fifteen business decisions are approved. Frontend: D-01, D-05, D-06, D-08 do
 ## Update, 24 December 2026 (RC4.3.2)
 
 The proposed RC4.3.2 contract (27 operations) is integrated; its screens (Approval policies, Employee register, Access requests, Collections by original date, By classification, Your prepared reports, Retain or surrender, Unused-budget policies, Budget recommendations, Insight rule runs, Annual reconciliation) wait for the backend to serve it. **Before RC5:** the backend publishes the runtime-verified RC4.3.2 contract and passes the acceptance scenarios; the frontend pins the new hash and verifies each screen live; a role is granted `fpna_policy:*`; the worker refresh is re-confirmed for F24; fixtures F03, F11, F17, F18 are loaded; dedicated Supervisor, Maker A and Maker B accounts exist with browser access to a common project. RC5 has not been started.
+
+## Update 2026-12-24
+
+RC4.3.2 is runtime-verified and integrated (217 unique operations). RC5 has not been started. Blocking RC4 acceptance: policy permission accounts for D-04, D-13 and the unused-budget policies; fixtures for F03, F11, F17, F18. F09 remains the RC5 dependency.
