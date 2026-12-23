@@ -1,5 +1,5 @@
 {
- "at": "2026-12-23T07:23:22.183Z",
+ "at": "2026-12-23T13:08:48.183Z",
  "results": [
   {
    "name": "with new borrowing: closing ₹85,00,000 in January",
@@ -24,7 +24,7 @@
   {
    "name": "difference is exactly ₹50,00,000 (closing, and the financing column)",
    "result": "PASS",
-   "note": "closing ₹85,00,000 − ₹35,00,000; financing in ₹50,00,000 − ₹0; 4s / 26s to calculate"
+   "note": "closing ₹85,00,000 − ₹35,00,000; financing in ₹50,00,000 − ₹0; 26s / 26s to calculate"
   },
   {
    "name": "after a browser refresh the figures persist",

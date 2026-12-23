@@ -1,0 +1,61 @@
+{
+ "at": "2026-12-23T13:34:54.089Z",
+ "historical": "9d43ff3c-2ced-46fb-9207-5c894f1432bb",
+ "results": [
+  {
+   "name": "the history lists snapshots with their calculation version, as-of date and how they were made",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "an older snapshot with no recorded version is labelled \"Version unknown\"",
+   "result": "PASS",
+   "note": "every listed snapshot has a version"
+  },
+  {
+   "name": "the snapshot details show the calculation version, cutoff, trigger, fingerprint and assumptions",
+   "result": "PASS",
+   "note": "Made by calculation version cashflow-forecast/4"
+  },
+  {
+   "name": "the historical snapshot is labelled historical (its cutoff is kept)",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "recalculation asks for confirmation and says the original is kept",
+   "result": "PASS",
+   "note": "Recalculate this forecast A new snapshot is made with the same cutoff, scenario and settings, from the records as they are now. The original snapshot is not cha"
+  },
+  {
+   "name": "a new snapshot appears after the worker pass, following the original",
+   "result": "PASS",
+   "note": "20aa9cb0"
+  },
+  {
+   "name": "the original snapshot is unchanged (same fingerprint, calculation time and engine)",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "its eight months still equal the workbook (read back by exact id)",
+   "result": "PASS",
+   "note": "2026-11:5252075.00|2026-12:10009925.00|2027-01:22806462.50|2027-02:24907450.00|2027-03:28319512.50|2027-04:32442625.00|2027-05:22079475.00|2027-06:17865025.00"
+  },
+  {
+   "name": "the new snapshot says what it follows and can lead back to the original",
+   "result": "PASS",
+   "note": "9d43ff3c"
+  },
+  {
+   "name": "two snapshots can be compared, with the server's flags",
+   "result": "PASS",
+   "note": "They differ"
+  },
+  {
+   "name": "cash flow forecast snapshots list too",
+   "result": "PASS",
+   "note": ""
+  }
+ ]
+}

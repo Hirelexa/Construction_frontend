@@ -359,6 +359,11 @@ export const MODULES: ModuleDef[] = [
         label: 'See organization totals',
         hint: 'Consolidated views across every project this person can access',
       },
+      {
+        id: 'all_departments',
+        label: 'Never limited to departments',
+        hint: 'A department limit never applies to this person; they see every department (RC4.3)',
+      },
     ],
   },
   {
@@ -496,8 +501,21 @@ export const MODULES: ModuleDef[] = [
     group: 'crm',
     permissions: [
       { id: 'view', label: 'View bank matching', hint: 'Bank rows and matches' },
-      { id: 'match', label: 'Propose matches', hint: 'Match a bank row to ERP records' },
-      { id: 'act', label: 'Decide matches', hint: 'Approve a match so it clears cash' },
+      {
+        id: 'match',
+        label: 'Propose matches',
+        hint: 'Match a bank row to ERP records, and correct a draft or returned match',
+      },
+      {
+        id: 'submit',
+        label: 'Submit matches',
+        hint: 'Send a prepared match for approval, or withdraw it (separate from deciding)',
+      },
+      {
+        id: 'act',
+        label: 'Decide matches',
+        hint: 'Approve, return or reject a match so it clears cash; never your own',
+      },
     ],
   },
   {

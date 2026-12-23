@@ -7,7 +7,7 @@ const APP = process.env.APP_URL ?? 'http://127.0.0.1:5173'
 const API = (process.env.VITE_API_URL ?? 'http://127.0.0.1:8099').replace(/\/$/, '') + '/api/v1'
 const creds = JSON.parse(fs.readFileSync(process.env.LIVE_CREDENTIALS_FILE, 'utf8'))
 const PROJECT = '2383ab15-faba-45f8-820b-8b8d328bddd8'
-const OUT = 'construction_docs/fpna/screenshots/live'
+const OUT = process.env.SHOT_DIR ?? 'construction_docs/fpna/screenshots/live-2'
 const EXPECTED = {
   '2026-11': '5252075.00',
   '2026-12': '10009925.00',

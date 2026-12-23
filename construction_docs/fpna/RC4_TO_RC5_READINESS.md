@@ -22,3 +22,7 @@ See the partial-case table in `RC4_FINAL_UAT_REPORT.md`, plus backend fixes D1, 
 - Still blocked on RC5, unchanged: F09 and the sources `procurement`, `supplier_payment_schedules`, `vendor_invoices`, `other_liabilities`. No procurement data was simulated.
 - Before RC5 starts, the open backend items that affect cash and approvals are defects 1, 8 and 9 and the question Q1 in `BACKEND_DEFECT_HANDOFF.md`; RC5 adds payables to the same cash register, so defect 9 (transfer legs counted as ordinary cash) should be settled first.
 - The frontend is ready to show payables as new sources: coverage, the freshness bar and the cash register take them from server data.
+
+## Update after RC4.3 (23 December 2026, evening)
+
+RC4.3 is integrated (`RC4_3_INTEGRATION_REPORT.md`). Still not started and still blocked on RC5: procurement and accounts payable, and with them F09. What RC5 should find in place: the bank match maker-checker (payables will be matched through the same workflow), department scope (a payables screen must be closed or filtered for a limited person), forecast versions (a payables source will appear in a snapshot's fingerprint and assumptions), and the Forecast history screen. Before RC5, settle backend defect 9 (transfer legs in the organization cash register) and defect 1 (past-dated plan lines in the FP&A forecast's automatic refreshes), and decide the business questions in `RC4_BUSINESS_SIGNOFF.md`.

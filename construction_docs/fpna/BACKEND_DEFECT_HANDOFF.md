@@ -4,19 +4,19 @@ Local synthetic environment only: API `http://127.0.0.1:8099/api/v1`. Every case
 
 ## Status after the backend's RC4.2 resolution (frontend re-test, 23 December 2026, evening)
 
-| # | Item | Status |
-|---|---|---|
-| 1 | Plan lines dated before activation lost from cash and the forecast | **Partly resolved.** The sales-plan collection forecast and the Collection matrix are now exact for a historical as-of date (checked in the browser). The FP&A "Rolling cash flow" forecast still reads the cash register and is short by ₹2,36,34,337.50 for November to January |
-| 2 | Milestone template apply returns 500 on a tower with milestones | **Resolved**: 409 with a clear message; the safe repeat is `POST …/add-missing`, a separate call. The defect note described an `add_missing` field of `/apply`, which the runtime rejects (422 extra input); the live `openapi.json` tags `add-missing` as RC4.3 |
-| 3 | Importer ignores tower-scoped plans | Not re-tested in the browser yet |
-| 4 | Forecast list oldest first | **Resolved** (newest first; the frontend no longer pages) |
-| 5 | `marketing_plan` mapping module | **Resolved** |
-| 6 | Edit cannot submit; Accounts Checker holds no act | Submit grants exist (`fpna_budget:submit`, `fpna_transfer:submit`); the frontend honours them. Match submit still needs `fpna_bank:act`; department scope not built (RC4.3) |
-| 7 | Queue offers an action the server refuses | Not re-tested |
-| 8 | Reversing a bank match needs versions that cannot be read | **Open** |
-| 9 | Organization cash register counts matched transfer legs | **Open** |
-| 10 | Forecast comparison 404 | **Resolved for the sales-plan collection forecast id**; it answers 404 for an FP&A forecast id. The contract text says "forecast"; please state which kind |
-| Q1 | Payment-rule milestone meaning | answered from the code; built; please confirm |
+| #   | Item                                                               | Status                                                                                                                                                                                                                                                                            |
+| --- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Plan lines dated before activation lost from cash and the forecast | **Partly resolved.** The sales-plan collection forecast and the Collection matrix are now exact for a historical as-of date (checked in the browser). The FP&A "Rolling cash flow" forecast still reads the cash register and is short by ₹2,36,34,337.50 for November to January |
+| 2   | Milestone template apply returns 500 on a tower with milestones    | **Resolved**: 409 with a clear message; the safe repeat is `POST …/add-missing`, a separate call. The defect note described an `add_missing` field of `/apply`, which the runtime rejects (422 extra input); the live `openapi.json` tags `add-missing` as RC4.3                  |
+| 3   | Importer ignores tower-scoped plans                                | Not re-tested in the browser yet                                                                                                                                                                                                                                                  |
+| 4   | Forecast list oldest first                                         | **Resolved** (newest first; the frontend no longer pages)                                                                                                                                                                                                                         |
+| 5   | `marketing_plan` mapping module                                    | **Resolved**                                                                                                                                                                                                                                                                      |
+| 6   | Edit cannot submit; Accounts Checker holds no act                  | Submit grants exist (`fpna_budget:submit`, `fpna_transfer:submit`); the frontend honours them. Match submit still needs `fpna_bank:act`; department scope not built (RC4.3)                                                                                                       |
+| 7   | Queue offers an action the server refuses                          | Not re-tested                                                                                                                                                                                                                                                                     |
+| 8   | Reversing a bank match needs versions that cannot be read          | **Open**                                                                                                                                                                                                                                                                          |
+| 9   | Organization cash register counts matched transfer legs            | **Open**                                                                                                                                                                                                                                                                          |
+| 10  | Forecast comparison 404                                            | **Resolved for the sales-plan collection forecast id**; it answers 404 for an FP&A forecast id. The contract text says "forecast"; please state which kind                                                                                                                        |
+| Q1  | Payment-rule milestone meaning                                     | answered from the code; built; please confirm                                                                                                                                                                                                                                     |
 
 The numbered sections below keep the original reproduction steps.
 
@@ -95,3 +95,13 @@ The numbered sections below keep the original reproduction steps.
 - **Resolved by the backend:** the `marketing_plan` mapping module; the source-mapping operations now in RC4.2 (contract revision hash `9f6d1d87…`); the missing `fpna_transfers` table (workers stalled for minutes); the missing `fpna_match` approval workflow on the isolation project (reconciliation now works).
 - **Marketing head** can now list `/lead-sources` (200); the earlier 403 is resolved.
 - **Login throttling** (5 a minute, 40 a day) locked the `admin` account for about 17 hours during testing; automated runs should use other accounts.
+
+## RC4.3 notes for the backend (23 December 2026, evening)
+
+1. **People and department rows.** `GET /department-scopes` returns user and department ids only. The Department access screen resolves names through the `user` and `department` lookups, which list the first 100 options; an organization with more people needs a lookup by id, or the names in the scope row.
+2. **Effective access of another person.** `rc43MyScope` answers only for the caller. An administrator cannot see another person's effective access (role grants plus `all_departments`), their employee code, other roles or assigned projects. The Department access screen therefore shows the rows and says that a person with no row is not limited. A read such as `GET /department-scopes/effective?user_id=` would complete the register the business asked for.
+3. **Draft ownership.** Any holder of `fpna_bank:match` can correct any draft (the backend's own note). If drafts must be private to their maker, `PUT /matches/{id}` needs an owner check and `actions` should reflect it.
+4. **Forecast versions carry metadata only.** No monthly collections, outflows or financing assumptions, and the comparison lists differing figures by key with no month structure.
+5. **Organization forecasts are stored under one project.** `GET /forecasts?scope=organization` returns forecasts under the project path where they were run; the Consolidated screen of another project shows none until one is run from it.
+6. **`add-missing`** is documented in RC4.2's defect note as a flag of `/apply`; the contract and the runtime have it as its own call. The frontend uses the call.
+7. **Accounts Checker and approvals.** In the synthetic organization the Accounts Checker holds `fpna_bank:act` and the all-departments grant, but the approver role of the bank-match workflow is the Project Manager and Finance Head role. The Finance Head decided every match in the browser runs.

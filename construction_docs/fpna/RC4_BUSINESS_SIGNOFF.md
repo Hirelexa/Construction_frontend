@@ -41,7 +41,7 @@ Distinctions checked: budget allocation is separate from cash spent; an approved
 ## Decisions needed from the business
 
 1. **Who is the Checker?** The account called Accounts Checker holds no approval grant; the approver role of the bank-match workflow is the Finance Head. Decide whether the Accounts Checker should approve, and give the grant if so.
-2. **Plan lines dated before activation.** Should a plan activated in December keep its November receipts as overdue amounts, move them to today, or refuse activation? Today they vanish from the forecast (₹2,36,34,337.50 for the workbook).
+2. **Plan lines dated before activation.** Should a plan activated in December keep its November receipts as overdue amounts, move them to today, or refuse activation? The sales-plan forecast and Collection matrix now keep them; the FP&A cash forecast's automatic refreshes still lose ₹2,36,34,337.50 for the workbook.
 3. **Payment-rule milestone.** A rule waits for one unit's stage and releases the line for everything the rule covers. Confirm that is the intended meaning (question Q1 in the backend handoff).
 4. **Marketing Head submission.** Should a person who drafts a budget be able to submit it?
 5. **Department scope.** No department scoping exists; a marketing user can see and draft every department's budget.
@@ -52,3 +52,13 @@ Distinctions checked: budget allocation is separate from cash spent; an approved
 | Name | Role | Decision | Date |
 | ---- | ---- | -------- | ---- |
 |      |      |          |      |
+
+## Added after RC4.3
+
+| Decision                                                                                              | Why                                                                           |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Who may set department limits (`fpna_setup:manage`) and whether a second person must approve a change | today it is one grant, audited by the server, with no second approval         |
+| Whether department-limited users may ever see forecasts                                               | the server closes them entirely (never filtered half way)                     |
+| Whether drafts of bank matches should be private to their maker                                       | the backend has no per-person ownership of a draft                            |
+| Whether the Accounts Checker should be the Checker of the bank-match workflow                         | the Finance Head and Project Manager role is the approver today               |
+| Which employee data the Department access register should show                                        | the backend publishes none of employee code, other roles or assigned projects |

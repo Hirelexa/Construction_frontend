@@ -6,7 +6,7 @@ const APP = process.env.APP_URL ?? 'http://127.0.0.1:5173'
 const creds = JSON.parse(fs.readFileSync(process.env.LIVE_CREDENTIALS_FILE, 'utf8'))
 const T = JSON.parse(fs.readFileSync(process.env.RECON_JSON, 'utf8'))
 const IDS = JSON.parse(fs.readFileSync(process.env.TRANSFERS_JSON, 'utf8'))
-const OUT = 'construction_docs/fpna/screenshots/live'
+const OUT = process.env.SHOT_DIR ?? 'construction_docs/fpna/screenshots/live-2'
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',

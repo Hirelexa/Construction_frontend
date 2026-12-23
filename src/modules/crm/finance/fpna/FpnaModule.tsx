@@ -33,12 +33,21 @@ const load = {
   reports: lazy(() => import('./screens/Reports')),
   lenders: lazy(() => import('./screens/Lenders')),
   sources: lazy(() => import('./screens/Sources')),
+  departmentaccess: lazy(() => import('./screens/DepartmentAccess')),
+  forecasthistory: lazy(() => import('./screens/ForecastHistory')),
 } as const
 
 /** Route guard: the server's own list of grants for this project decides, so a deep link to a screen the role lacks says so. */
 function Needs({ screen, children }: { screen: Screen; children: ReactNode }) {
-  const { can } = useFpna()
-  if (allowed(screen, can)) return <>{children}</>
+  const { can, limit } = useFpna()
+  if (allowed(screen, can, limit.limited)) return <>{children}</>
+  if (limit.limited && allowed(screen, can))
+    return (
+      <EmptyState
+        title="This screen is closed to you"
+        description={`You are limited to ${limit.departments.map((d) => d.name).join(', ') || 'some departments'}. This screen compares or combines departments, so the server does not open it to a limited role.`}
+      />
+    )
   return (
     <EmptyState
       title="You do not have access to this screen"
@@ -48,10 +57,10 @@ function Needs({ screen, children }: { screen: Screen; children: ReactNode }) {
 }
 
 function Shell() {
-  const { fy, setFy, ctx, scope, setScope, can, projectName } = useFpna()
+  const { fy, setFy, ctx, scope, setScope, can, projectName, limit } = useFpna()
   const { pathname } = useLocation()
   const here = SCREENS.find((s) => pathname.startsWith(`${BASE}/${s.path}`))
-  const visible = SCREENS.filter((s) => allowed(s, can))
+  const visible = SCREENS.filter((s) => allowed(s, can, limit.limited))
   const years = Array.from({ length: 5 }, (_, i) => fy - 2 + i)
   // The browser tab names the screen, and puts the previous title back when the person leaves.
   useEffect(() => {
@@ -100,7 +109,14 @@ function Shell() {
               value={String(fy)}
               onChange={(e) => setFy(Number(e.target.value))}
             />
-            {can('fpna_access:organization') && (
+            {limit.limited && (
+              <p role="status" className="rounded-control bg-pale px-3 py-2 text-body">
+                <span className="font-medium">Limited access.</span> You see and prepare only{' '}
+                {limit.departments.map((d) => d.name).join(', ') || 'some departments'} on this
+                project. Screens that compare or combine departments are closed to you.
+              </p>
+            )}
+            {can('fpna_access:organization') && !limit.limited && (
               <Segmented
                 label="Scope"
                 options={[

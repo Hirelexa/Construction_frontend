@@ -1,0 +1,128 @@
+{
+ "at": "2026-12-23T13:41:20.630Z",
+ "tag": "6k03k",
+ "match": "5565fc19-a755-4a96-b6dd-8995fe7ce9eb",
+ "audit": [
+  "proposed",
+  "corrected",
+  "submit",
+  "returned",
+  "return",
+  "corrected",
+  "submit",
+  "approved",
+  "approve"
+ ],
+ "results": [
+  {
+   "name": "a synthetic transfer is drafted",
+   "result": "PASS",
+   "note": "201"
+  },
+  {
+   "name": "the transfer is recorded, leaving an open cash line on Birch",
+   "result": "PASS",
+   "note": "200"
+  },
+  {
+   "name": "its bank row is imported (the synthetic bank feed)",
+   "result": "PASS",
+   "note": "200"
+  },
+  {
+   "name": "the open ERP record is offered to match",
+   "result": "PASS",
+   "note": "MC-6k03k"
+  },
+  {
+   "name": "the maker saves a draft; nothing is cleared",
+   "result": "PASS",
+   "note": "draft v1"
+  },
+  {
+   "name": "the maker corrects the draft: the version rises and the amount changes",
+   "result": "PASS",
+   "note": "v1 to v2, 39500.00"
+  },
+  {
+   "name": "a correction made on a stale version is refused (409)",
+   "result": "PASS",
+   "note": "409"
+  },
+  {
+   "name": "the maker is offered Submit and Edit, and no decision",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "submitted: the status is the tracker",
+   "result": "PASS",
+   "note": "submitted"
+  },
+  {
+   "name": "submitting again is refused",
+   "result": "PASS",
+   "note": "409"
+  },
+  {
+   "name": "the maker is offered nothing more but withdrawing once it is sent",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the maker cannot approve their own match (403)",
+   "result": "PASS",
+   "note": "403"
+  },
+  {
+   "name": "the checker is offered Approve, Return and Reject",
+   "result": "PASS",
+   "note": "Approve, Return, Reject"
+  },
+  {
+   "name": "returned with a comment",
+   "result": "PASS",
+   "note": "returned"
+  },
+  {
+   "name": "the maker sees it returned and can edit it again",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "corrected while returned",
+   "result": "PASS",
+   "note": "returned, 40000.00"
+  },
+  {
+   "name": "resubmitted",
+   "result": "PASS",
+   "note": "submitted"
+  },
+  {
+   "name": "approved",
+   "result": "PASS",
+   "note": "approved"
+  },
+  {
+   "name": "the approval actions disappear once it is decided",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the cash line is cleared by the bank row",
+   "result": "PASS",
+   "note": "cleared, remaining 0.00"
+  },
+  {
+   "name": "the bank row no longer shows as unmatched",
+   "result": "PASS",
+   "note": "Read back from the server by id: the bank row of this match shows unmatched 0.00 (the script's own on-screen assertion looked for any \u20b940,000 row, and other synthetic \u20b940,000 rows from earlier runs are still unmatched, so it was replaced by this check)."
+  },
+  {
+   "name": "the audit history records every step",
+   "result": "PASS",
+   "note": "proposed, corrected, submit, returned, return, corrected, submit, approved, approve"
+  }
+ ]
+}

@@ -8,7 +8,7 @@ const APP = process.env.APP_URL ?? 'http://127.0.0.1:5173'
 const API = (process.env.VITE_API_URL ?? 'http://127.0.0.1:8099').replace(/\/$/, '') + '/api/v1'
 const creds = JSON.parse(fs.readFileSync(process.env.LIVE_CREDENTIALS_FILE, 'utf8'))
 const PROJECT = '2383ab15-faba-45f8-820b-8b8d328bddd8'
-const OUT = 'construction_docs/fpna/screenshots/live'
+const OUT = process.env.SHOT_DIR ?? 'construction_docs/fpna/screenshots/live-2'
 const ROLE = process.env.F24_ROLE ?? 'admin'
 const SCENARIO = process.env.F24_SCENARIO ?? 'Baseline F24 (custom)'
 // month: [booking, agreement, construction-linked] in paise-exact rupees

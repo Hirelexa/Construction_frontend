@@ -16,9 +16,29 @@ export type Screen = {
   operations: readonly string[]
 }
 
-/** Whether a role may open a screen: one of `needs`, and every grant in `requires`. */
-export const allowed = (s: Screen, can: (key: string) => boolean): boolean =>
-  s.needs.some(can) && (s.requires ?? []).every(can)
+/**
+ * Screens the server closes (403) to a person limited to some departments, because they mix departments
+ * (RC4.3 permissions matrix): forecasts and their versions, bank, debt, revenue, transfers, closes and the
+ * budget exceptions. They are not offered, and a link to one says why. The server refuses them regardless.
+ */
+export const CLOSED_TO_LIMITED: ReadonlySet<string> = new Set([
+  'revenue',
+  'facilities',
+  'schedules',
+  'fundtransfers',
+  'matching',
+  'reconciliation',
+  'forecast',
+  'consolidated',
+  'scenarios',
+  'close',
+  'lenders',
+  'forecasthistory',
+])
+
+/** Whether a role may open a screen: one of `needs`, every grant in `requires`, and not closed by a department limit. */
+export const allowed = (s: Screen, can: (key: string) => boolean, limited = false): boolean =>
+  s.needs.some(can) && (s.requires ?? []).every(can) && !(limited && CLOSED_TO_LIMITED.has(s.id))
 
 export const SCREENS: readonly Screen[] = [
   {
@@ -391,6 +411,34 @@ export const SCREENS: readonly Screen[] = [
       'rc41CreateMapping',
       'rc41UpdateMapping',
       'rc41DeleteMapping',
+    ],
+  },
+  {
+    id: 'departmentaccess',
+    code: 'S27',
+    title: 'Department access',
+    path: 'department-access',
+    group: 'Controls',
+    needs: ['fpna_setup:view'],
+    operations: [
+      'rc43MyScope',
+      'rc43ListDepartmentScopes',
+      'rc43CreateDepartmentScope',
+      'rc43DeleteDepartmentScope',
+    ],
+  },
+  {
+    id: 'forecasthistory',
+    code: 'S28',
+    title: 'Forecast history',
+    path: 'forecast-history',
+    group: 'Forecasts',
+    needs: ['fpna_forecast:view'],
+    operations: [
+      'rc43ListForecastVersions',
+      'rc43GetForecastVersion',
+      'rc43RecalculateForecast',
+      'rc43CompareForecasts',
     ],
   },
 ] as const

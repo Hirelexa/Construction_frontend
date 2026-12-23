@@ -20,8 +20,10 @@ export function Freshness({
   forecast,
   runs = [],
   onNewer,
+  original,
 }: {
   forecast: rc4.Rc4Forecast
+  original?: { id: string; at: string }
   runs?: readonly RunState[]
   /** Called while a recalculation is pending or running, so the screen can look for the newer forecast. */
   onNewer?: () => void
@@ -114,6 +116,17 @@ export function Freshness({
         </span>
         <Badge tone={tone[state.kind]}>{text[state.kind]}</Badge>
       </div>
+      {original && original.id !== forecast.id && (
+        <p className="mt-1" role="status">
+          <Badge tone="info">Refreshed automatically</Badge> This is a later snapshot, made by the
+          server after a source changed. Your own calculation (made {fmt(original.at)}) is kept
+          unchanged:{' '}
+          <Link className="text-brand hover:underline" to={`?forecast=${original.id}`}>
+            open your original calculation
+          </Link>
+          .
+        </p>
+      )}
       <p className="mt-1" aria-label="What this forecast covers">
         <span className="font-medium">Covers</span>{' '}
         {forecast.data.scope === 'organization' ? 'the organization' : 'this project'}

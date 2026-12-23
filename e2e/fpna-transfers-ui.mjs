@@ -8,7 +8,7 @@ const creds = JSON.parse(fs.readFileSync(process.env.LIVE_CREDENTIALS_FILE, 'utf
 const IDS = JSON.parse(fs.readFileSync(process.env.TRANSFERS_JSON, 'utf8'))
 const SETUP = JSON.parse(fs.readFileSync('e2e/fpna-workbook-setup-ids.json', 'utf8'))
 const WIDTHS = (process.env.WIDTHS ?? '375,390,768,1024,1440,1920').split(',').map(Number)
-const OUT = process.env.SHOT_DIR ?? 'construction_docs/fpna/screenshots/live'
+const OUT = process.env.SHOT_DIR ?? 'construction_docs/fpna/screenshots/live-2'
 const SHOT_AT = [375, 1440]
 const browser = await chromium.launch({
   executablePath:
@@ -169,6 +169,14 @@ for (const w of WIDTHS) {
     await pm.waitForTimeout(2000)
     await inspect(pm, w, 'collection-matrix-historical')
   }
+  await pm.goto(`${base}/department-access`, { waitUntil: 'networkidle' })
+  await inspect(pm, w, 'department-access')
+  await pm.goto(`${base}/forecast-history`, { waitUntil: 'networkidle' })
+  await pm.waitForTimeout(1500)
+  await inspect(pm, w, 'forecast-history')
+  await pm.goto(`${base}/matching`, { waitUntil: 'networkidle' })
+  await pm.waitForTimeout(1500)
+  await inspect(pm, w, 'bank-reconciliation')
   await pm.goto(`${base}/consolidated`, { waitUntil: 'networkidle' })
   const org = pm.getByRole('button', { name: 'Organization' })
   if (await org.count()) await org.click()

@@ -56,13 +56,17 @@ Test budgets in several fiscal years (including FY2034), extra facilities and dr
 
 Closed: forecast list order, historical forecast for the collection forecast and matrix, `marketing_plan`, submit grants, milestone template repeat, lead sources for the Marketing Head, the destination-project approval workflow. Still open:
 
-| Gap | Owner |
-|---|---|
-| FP&A Rolling cash flow collections for November to January (cash register re-dates or drops past plan lines) | backend |
-| Reversing an approved bank match from the screen (versions cannot be read) | backend |
-| Organization cash register counts matched transfer legs | backend |
-| Match submit needs `fpna_bank:act` (an Accounts Maker cannot send their own match) | backend, RC4.3 |
-| Department scope; bank-reconciliation maker-checker screens; forecast versioning | backend, RC4.3 (not published) |
-| F03, F10, F11, Workflow A and E fixtures; four insight rules | backend |
-| The importer's tower plans, and the queue's `allowed_actions` for a non-Checker, not re-tested | frontend |
-| Procurement and accounts payable | RC5 |
+| Gap                                                                                                          | Owner                          |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| FP&A Rolling cash flow collections for November to January (cash register re-dates or drops past plan lines) | backend                        |
+| Reversing an approved bank match from the screen (versions cannot be read)                                   | backend                        |
+| Organization cash register counts matched transfer legs                                                      | backend                        |
+| Match submit needs `fpna_bank:act` (an Accounts Maker cannot send their own match)                           | backend, RC4.3                 |
+| Department scope; bank-reconciliation maker-checker screens; forecast versioning                             | backend, RC4.3 (not published) |
+| F03, F10, F11, Workflow A and E fixtures; four insight rules                                                 | backend                        |
+| The importer's tower plans, and the queue's `allowed_actions` for a non-Checker, not re-tested               | frontend                       |
+| Procurement and accounts payable                                                                             | RC5                            |
+
+## After RC4.3 (evening of 23 December 2026)
+
+Closed: bank match maker-checker screens, department access (screen and enforcement of what the server closes), forecast versioning (history, recalculation, comparison), reversal of an approved match from the screen, the Reverse dialog's stale versions. Open on the frontend: export, search and browser-history checks for a department-limited person, multiple role assignments on one person, the Consolidated screen for a transfer run from a project with no organization forecast, and the dashboard totals in the browser for a limited person. Open on the backend: the employee register columns and effective access of another person, a per-person draft owner for matches, monthly figures in forecast versions, and defects 1 and 9 of `BACKEND_DEFECT_HANDOFF.md`.

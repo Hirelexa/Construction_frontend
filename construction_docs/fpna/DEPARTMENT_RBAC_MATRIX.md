@@ -1,31 +1,33 @@
-# Department and role access matrix (RC4.2, with RC4.3 department scope pending)
+# Department and role access matrix (superseded by RC4_ROLE_ACCESS_MATRIX.md)
+
+> RC4.3 is published and integrated; the current matrix, read from the live backend, is `RC4_ROLE_ACCESS_MATRIX.md`, and the guide is `DEPARTMENT_ACCESS_USER_GUIDE.md`. What follows is the earlier text.
 
 Grants read from the live backend on 23 December 2026 (`GET /projects/{project}/fpna/context`, the synthetic accounts, Birch for the Marketing and Finance Heads who belong to that project only, Cedar for the others). The permission names for the new submit keys follow `RC4_2/permissions-matrix.md`; the synthetic accounts had not been granted them when this was read, so "Submit" shows as not granted for every role except where noted below.
 
-| Grant | what it allows | Administrator | Marketing Head | Finance Head | Accounts Maker | Accounts Checker | Viewer | Sales |
-|---|---|---|---|---|---|---|---|---|
-| `fpna_budget:view` | View budgets | yes | yes | yes | yes | yes | yes | — |
-| `fpna_budget:edit` | Draft budgets | yes | yes | — | yes | yes | — | — |
-| `fpna_budget:submit` | Submit budgets | — | yes | — | — | — | — | — |
-| `fpna_budget:act` | Decide budgets | yes | — | yes | — | — | — | — |
-| `fpna_transfer:create` | Propose movements | yes | yes | — | yes | yes | — | — |
-| `fpna_transfer:submit` | Submit movements | — | yes | — | — | — | — | — |
-| `fpna_transfer:act` | Decide movements | yes | — | yes | — | — | — | — |
-| `fpna_fundtransfer:view` | View project transfers | yes | yes | yes | yes | yes | yes | — |
-| `fpna_fundtransfer:create` | Create and submit project transfers | yes | — | — | yes | yes | — | — |
-| `fpna_fundtransfer:act` | Decide project transfers | yes | — | yes | — | — | — | — |
-| `fpna_fundtransfer:record` | Record transfers | yes | — | yes | yes | yes | — | — |
-| `fpna_fundtransfer:reverse` | Reverse transfers | yes | — | yes | — | — | — | — |
-| `fpna_bank:view` | View bank rows | yes | — | yes | yes | yes | yes | — |
-| `fpna_bank:match` | Propose matches | yes | — | — | yes | yes | — | — |
-| `fpna_bank:act` | Submit and decide matches | yes | — | yes | — | — | — | — |
-| `fpna_debt:record` | Record debt events | yes | — | — | yes | yes | — | — |
-| `fpna_debt:act` | Decide debt | yes | — | yes | — | — | — | — |
-| `fpna_close:prepare` | Prepare a close | yes | — | — | yes | yes | — | — |
-| `fpna_close:act` | Decide close and reopening | yes | — | yes | — | — | — | — |
-| `fpna_report:export` | Export | yes | — | yes | — | — | — | — |
-| `fpna_setup:manage` | Manage sources and lenders | yes | — | yes | — | — | — | — |
-| `fpna_access:organization` | Organization scope | yes | — | — | — | — | — | — |
+| Grant                       | what it allows                      | Administrator | Marketing Head | Finance Head | Accounts Maker | Accounts Checker | Viewer | Sales |
+| --------------------------- | ----------------------------------- | ------------- | -------------- | ------------ | -------------- | ---------------- | ------ | ----- |
+| `fpna_budget:view`          | View budgets                        | yes           | yes            | yes          | yes            | yes              | yes    | —     |
+| `fpna_budget:edit`          | Draft budgets                       | yes           | yes            | —            | yes            | yes              | —      | —     |
+| `fpna_budget:submit`        | Submit budgets                      | —             | yes            | —            | —              | —                | —      | —     |
+| `fpna_budget:act`           | Decide budgets                      | yes           | —              | yes          | —              | —                | —      | —     |
+| `fpna_transfer:create`      | Propose movements                   | yes           | yes            | —            | yes            | yes              | —      | —     |
+| `fpna_transfer:submit`      | Submit movements                    | —             | yes            | —            | —              | —                | —      | —     |
+| `fpna_transfer:act`         | Decide movements                    | yes           | —              | yes          | —              | —                | —      | —     |
+| `fpna_fundtransfer:view`    | View project transfers              | yes           | yes            | yes          | yes            | yes              | yes    | —     |
+| `fpna_fundtransfer:create`  | Create and submit project transfers | yes           | —              | —            | yes            | yes              | —      | —     |
+| `fpna_fundtransfer:act`     | Decide project transfers            | yes           | —              | yes          | —              | —                | —      | —     |
+| `fpna_fundtransfer:record`  | Record transfers                    | yes           | —              | yes          | yes            | yes              | —      | —     |
+| `fpna_fundtransfer:reverse` | Reverse transfers                   | yes           | —              | yes          | —              | —                | —      | —     |
+| `fpna_bank:view`            | View bank rows                      | yes           | —              | yes          | yes            | yes              | yes    | —     |
+| `fpna_bank:match`           | Propose matches                     | yes           | —              | —            | yes            | yes              | —      | —     |
+| `fpna_bank:act`             | Submit and decide matches           | yes           | —              | yes          | —              | —                | —      | —     |
+| `fpna_debt:record`          | Record debt events                  | yes           | —              | —            | yes            | yes              | —      | —     |
+| `fpna_debt:act`             | Decide debt                         | yes           | —              | yes          | —              | —                | —      | —     |
+| `fpna_close:prepare`        | Prepare a close                     | yes           | —              | —            | yes            | yes              | —      | —     |
+| `fpna_close:act`            | Decide close and reopening          | yes           | —              | yes          | —              | —                | —      | —     |
+| `fpna_report:export`        | Export                              | yes           | —              | yes          | —              | —                | —      | —     |
+| `fpna_setup:manage`         | Manage sources and lenders          | yes           | —              | yes          | —              | —                | —      | —     |
+| `fpna_access:organization`  | Organization scope                  | yes           | —              | —            | —              | —                | —      | —     |
 
 Sales has no FP&A access at all (context 403). The Marketing Head can read `/lead-sources` (it needs `marketing:view`).
 

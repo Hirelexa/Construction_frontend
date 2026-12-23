@@ -85,7 +85,7 @@ for (const [tower, seq, pct] of RULES) {
 }
 await p.goto(`${APP}/project-management/payment-rules`, { waitUntil: 'networkidle' })
 await p.screenshot({
-  path: 'construction_docs/fpna/screenshots/live/payment-rules-tower-scope.png',
+  path: 'construction_docs/fpna/screenshots/live-2/payment-rules-tower-scope.png',
   fullPage: true,
 })
 console.log('created', made, 'of', RULES.length)

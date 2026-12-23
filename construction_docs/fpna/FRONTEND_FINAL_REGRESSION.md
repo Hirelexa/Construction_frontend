@@ -45,4 +45,16 @@ Sign-in limits (5 a minute, 40 a day per account) locked the Project Manager acc
 
 ## Re-run, evening of 23 December 2026
 
-`tsc -b` and `eslint src e2e scripts`: clean. Prettier: clean on every changed file. `npx vitest run`: 1,608 passed, 65 failed (1,673); the failing set is the same 65 as before, none new (compared by test name with the earlier run, itself compared with `8176003`). New tests this phase: newest-first listing, submit-only and act-less roles, tower, unit and stage selection, variance percentage, one-session cache isolation (`useAsync.test.tsx`: nothing one person loaded shows for the next).
+`tsc -b` and `eslint src e2e scripts`: clean. Prettier: clean on every changed file (two untouched files, `e2e/live-flows.mjs` and `e2e/live-smoke.mjs`, are flagged as before). `npm run build`: succeeds. `npx vitest run`: 1,609 passed, 65 failed (1,674). The failing set is the same 65 as in the earlier run: no new failure (compared by test name; the 65 were compared with `8176003` earlier, where 93 failed). New tests this phase: newest-first listing, a role holding only submit, a role without the act grant, tower, unit and stage selection, variance percentage, and one-session cache isolation (`useAsync.test.tsx`: nothing one person loaded shows for the next).
+
+One change was tried and reverted: making a refused write (4xx) not trigger a re-read in `authedFetch`. It kept the Reverse dialog open, but `management.test.tsx` (the 3D view) then failed 2 runs in 9, against 0 in 15 with the original behaviour, so it was removed; the Reverse dialog now lives above the table and survives the re-read instead.
+
+Live checks re-run: F14 (6 of 6), automatic refresh (pass), responsive sweep of the changed screens at six widths (19 views, 0 flagged), template apply (5 of 5), F24 Collection matrix (10 of 10), the clean-project workbook replay (12 of 12), F22 in the browser (see `F22_NUMERIC_ELIMINATION.md`).
+
+## Final re-run with RC4.3 (evening of 23 December 2026)
+
+`tsc -b`, `eslint src e2e scripts` and Prettier on every changed file: clean. `npm run build`: succeeds. `npx vitest run`: 1,612 passed, 65 failed (1,677): the same 65 failures as before, none new (class 1 existing baseline failures from upstream commit `113ce12` and class 3 the intermittent `workerDocuments`, see above). New tests this phase: the operation registry (every operation resolves; 61 + 11 + 17 + 10 listed, 94 distinct in the RC4 family, 188 in all), a role holding only the submit grant, a role without the act grant, the newest-first listing, and cache isolation between people.
+
+Intermittency check: changing a shared transport function made an unrelated test file (`management.test.tsx`, the 3D view) fail 2 runs in 9; it passed 15 of 15 with the original function, so the change was reverted and the affected dialog was fixed in its own screen instead.
+
+Responsive sweep, 19 views (including Department access, Forecast history and Bank reconciliation) at 375, 390, 768, 1024, 1440 and 1920: nothing flagged for overflow, raw identifiers, unnamed controls or script errors.

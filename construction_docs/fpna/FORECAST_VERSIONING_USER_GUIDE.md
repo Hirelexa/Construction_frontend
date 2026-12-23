@@ -1,33 +1,36 @@
-# Forecast history and comparison user guide
+# Forecast history and versions user guide (RC4.3)
 
-What exists today (RC4.2). Version numbers, the calculation engine version, source snapshots and version-to-version comparison come with RC4.3 and are not shown until its contract is published; a forecast made before then has no version information and says so by showing none.
+FP&A, Forecasts, **Forecast history** (`/crm/finance/fpna/forecast-history`). Needs `fpna_forecast:view`; recalculating needs `fpna_forecast:run`. Closed to a department-limited person.
 
-## Where
+## What it shows
 
-- FP&A, Forecasts, **Rolling cash flow** (`/crm/finance/fpna/forecast`): the projections of the whole project's cash, with a freshness bar above them.
-- Finance & Collections, **Rolling forecast** and **Collection matrix**: the sales-plan collection forecast, by month and stage.
-- **Consolidated forecast** and **Scenarios**: organization scope and what-if cases.
+Every forecast snapshot of the project, newest first, in two kinds: **cash flow forecasts** (the FP&A Rolling cash flow) and **sales-plan collection forecasts** (Finance Rolling forecast and Collection matrix). For each:
 
-## Reading the freshness bar
+| Column              | Meaning                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reference           | the first eight characters of the snapshot id; click to open its details                                                                          |
+| Calculation version | the engine that made it, for example `cashflow-forecast/4`. **Version unknown** for a snapshot made before versions were kept: nothing is guessed |
+| As of               | the date the figures are taken, with "Historical" (the date is kept when refreshed) or "Rolling" (follows the day)                                |
+| Calculated          | when it was made                                                                                                                                  |
+| How it was made     | manual, automatic or recalculation                                                                                                                |
+| Follows             | the snapshot it was recalculated from                                                                                                             |
 
-| Item | Meaning |
-|---|---|
-| Calculated | when the forecast was made, and how long ago |
-| Forecast `abcd1234` | its reference; "open exactly this one" keeps that forecast on screen |
-| Historical / Rolling | Historical: the figures are taken as of a past date and keep that date when refreshed. Rolling: as of the day it was calculated; it follows the day |
-| Sources read | the span of times the sources were read |
-| Covers | this project or the organization, baseline or scenario, the period and grain, the as-of date, whether new financing is included, the reserve |
-| Recalculation badge | up to date, pending (a source changed), in progress, completed or failed; the page checks every 15 seconds and shows the new forecast on its own |
-| Sources | how many sources are complete, partial, missing or unavailable, and which |
+## A snapshot's details
 
-## Choosing the as-of date
+Calculation version, as-of date and whether it is historical or rolling, when it was calculated, how it was made, whether a scenario was applied, opening and closing cash (cash flow forecasts; incomplete sources are flagged), the source fingerprint (a hash of the records it read), the assumptions it was made with, the versions of the source records, and what it follows. "Open this snapshot exactly as it was calculated" opens it on its own screen (Rolling cash flow, or the Collection matrix), pinned: nothing newer replaces it.
 
-Rolling cash flow: "As of (the date the figures are taken)" on the run panel. Finance Rolling forecast: "As of (actuals up to)". Today gives a rolling forecast; an earlier date a historical one. The server never moves a historical date: a refresh adds a new snapshot beside it.
+## Recalculate
 
-## Keeping a forecast in view
+**Recalculate** asks for confirmation and explains that a **new snapshot** is made with the same cutoff, scenario and settings, from the records as they are now. The original is never changed or replaced. The new snapshot appears after the server's next pass (the drawer looks again every few seconds and offers it when it appears); from it you can go back to the original through "Follows". A historical snapshot keeps its cutoff.
 
-After you run a forecast the screen follows that run's inputs: a newer automatic recalculation with the same inputs replaces it, but the server's own rolling forecast (other inputs) does not. `?forecast=<reference>` pins one forecast; nothing newer replaces it, and the screen says so with a link to follow the newest again.
+## Compare
+
+Tick two snapshots of the same kind and choose **Compare the two selected**. The server says whether they are identical, and whether they share the cutoff, the scenario, the source records and the calculation version ("Unknown" for an older snapshot), then lists the figures that differ. A percentage is shown only where both figures are amounts and the earlier one is not zero.
 
 ## Forecast against actual
 
-On the Finance Rolling forecast, under the chart: month by month the forecast collections, the customer payments really recorded, the difference and the difference as a percentage of the forecast ("—" when nothing was forecast). A historical forecast is compared with everything since its date; a rolling one only with months that are over. Planned (budget) figures are not part of this comparison; the backend does not supply them.
+On the Finance Rolling forecast, under the chart: the collections expected each month beside the customer payments really recorded, with the difference and its percentage of the forecast.
+
+## What is not shown, and why
+
+The version API does not return the monthly collections, expenditure or financing of a snapshot, or a comparison month by month; the screen does not invent them. Open the snapshot to read them; compare two snapshots for the differences the server reports.

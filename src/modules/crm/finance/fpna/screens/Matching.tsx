@@ -32,7 +32,7 @@ const addDays = (iso: string, n: number) =>
  * reconciliation screen is unchanged and still the way rows arrive.
  */
 export default function Matching() {
-  const { projectId, today } = useFpna()
+  const { projectId, today, can } = useFpna()
   const [chosen, setChosen] = useState('')
   // With a single bank account there is nothing to choose: it is used straight away.
   const accounts = useRc2Query(`fpna-bank-accounts:${projectId}`, () =>
@@ -44,6 +44,10 @@ export default function Matching() {
   const [from, setFrom] = useState(addDays(today, -90))
   const [to, setTo] = useState(today)
   const [row, setRow] = useState<rc4.Rc4BankRow | null>(null)
+  // The reversal dialog lives here, not in the table row, so reading the list again cannot close it before it says why.
+  const [reversing, setReversing] = useState<rc4.Rc4Match | null>(null)
+  // Likewise the correction dialog for a draft or returned match.
+  const [editing, setEditing] = useState<rc4.Rc4Match | null>(null)
   const valid = Boolean(account) && to >= from
   const rows = usePagedList(
     `fpna-bank:${projectId}:${account}:${from}:${to}`,
@@ -213,6 +217,7 @@ export default function Matching() {
                             }}
                             noun="match"
                             permission="fpna_bank:act"
+                            submitPermission="fpna_bank:submit"
                             run={(key, body) => fpna.bank.act(projectId, key, m.id, body)}
                             onDone={matches.reload}
                           />
@@ -224,7 +229,12 @@ export default function Matching() {
                         render: (m) =>
                           (m.status === 'approved' || m.status === 'active') &&
                           !m.data.reversal_of ? (
-                            <Reverse match={m} onDone={matches.reload} />
+                            <ReverseButton onOpen={() => setReversing(m)} />
+                          ) : (m.status === 'draft' || m.status === 'returned') &&
+                            can('fpna_bank:match') ? (
+                            <Button size="sm" variant="outline" onClick={() => setEditing(m)}>
+                              Edit
+                            </Button>
                           ) : (
                             '—'
                           ),
@@ -240,6 +250,28 @@ export default function Matching() {
             <ExceptionPanel kind="bank" start={from} end={to} />
           </Panel>
         </>
+      )}
+      {editing && (
+        <EditMatchDialog
+          match={editing}
+          onClose={() => setEditing(null)}
+          onDone={() => {
+            setEditing(null)
+            matches.reload()
+          }}
+        />
+      )}
+      {reversing && (
+        <ReverseDialog
+          match={reversing}
+          account={account}
+          range={{ start: from, end: to }}
+          onClose={() => setReversing(null)}
+          onDone={() => {
+            setReversing(null)
+            matches.reload()
+          }}
+        />
       )}
     </div>
   )
@@ -395,36 +427,122 @@ function MatchBuilder({
   )
 }
 
-function Reverse({ match, onDone }: { match: rc4.Rc4Match; onDone: () => void }) {
+function ReverseButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <Button size="sm" variant="danger" onClick={onOpen}>
+      Reverse
+    </Button>
+  )
+}
+
+function ReverseDialog({
+  match,
+  account,
+  range,
+  onClose,
+  onDone,
+}: {
+  match: rc4.Rc4Match
+  account: string
+  range: { start: string; end: string }
+  onClose: () => void
+  onDone: () => void
+}) {
   const { projectId } = useFpna()
-  const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const body: rc4.Rc4MatchInput = { ...match.data, reversal_of: match.id, reason: reason.trim() }
+  // The proposal must quote the versions as they are now: the bank row and each cash entry changed when the match was
+  // approved. They are read just before sending, never taken from the match as it was proposed.
+  const run = async (key: string) => {
+    const [states, rows] = await Promise.all([
+      Promise.all(match.data.allocations.map((a) => fpna.setup.cashState(projectId, a.cash_id))),
+      fpna.bank.rows(projectId, { ...range, account_id: account, limit: 100 }),
+    ])
+    const row = rows.items.find((r) => r.id === match.data.bank_row_id)
+    if (!row)
+      throw new Error('The bank row is outside the dates shown. Widen the dates and try again.')
+    return fpna.bank.propose(projectId, key, {
+      ...body,
+      bank_version: row.version,
+      allocations: match.data.allocations.map((a, i) => ({ ...a, version: states[i].version })),
+    })
+  }
   return (
-    <>
-      <Button size="sm" variant="danger" onClick={() => setOpen(true)}>
-        Reverse
-      </Button>
-      {open && (
-        <ActionDialog
-          title="Reverse this match"
-          subtitle="A compensating entry restores the unmatched balance; the original stays in the audit trail."
-          intent={`rev:${match.id}`}
-          body={body}
-          run={(key) => fpna.bank.propose(projectId, key, body)}
-          canConfirm={reason.trim().length >= 3}
-          danger
-          onClose={() => setOpen(false)}
-          onDone={() => {
-            setOpen(false)
-            onDone()
-          }}
-        >
-          <FormField label="Reason" required>
-            <Textarea maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </FormField>
-        </ActionDialog>
-      )}
-    </>
+    <ActionDialog
+      title="Reverse this match"
+      subtitle="A compensating entry restores the unmatched balance; the original stays in the audit trail."
+      intent={`rev:${match.id}`}
+      body={body}
+      run={run}
+      canConfirm={reason.trim().length >= 3}
+      danger
+      onClose={onClose}
+      onDone={onDone}
+    >
+      <FormField label="Reason" required>
+        <Textarea maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </FormField>
+    </ActionDialog>
+  )
+}
+
+/**
+ * Correct a draft or returned match (RC4.3): change the amounts of its parts, with a reason. The server accepts it
+ * only from someone who may prepare matches, only while the match is a draft or returned, and only at the version
+ * shown (a stale version is refused); sending it again for approval is a separate step.
+ */
+function EditMatchDialog({
+  match,
+  onClose,
+  onDone,
+}: {
+  match: rc4.Rc4Match
+  onClose: () => void
+  onDone: () => void
+}) {
+  const { projectId } = useFpna()
+  const [parts, setParts] = useState(match.data.allocations.map((a) => ({ ...a })))
+  const [reason, setReason] = useState('')
+  const valid = parts.every((p) => moneyInput(p.amount) !== null) && reason.trim().length >= 3
+  const body = {
+    expected_version: match.version,
+    reason: reason.trim(),
+    allocations: parts.map((p) => ({ ...p, amount: moneyInput(p.amount) ?? p.amount })),
+  }
+  // Each part quotes its cash entry's current version, read just before sending.
+  const run = async (key: string) => {
+    const states = await Promise.all(parts.map((p) => fpna.setup.cashState(projectId, p.cash_id)))
+    return fpna.bank.update(projectId, key, match.id, {
+      ...body,
+      allocations: body.allocations.map((a, i) => ({ ...a, version: states[i].version })),
+    })
+  }
+  return (
+    <ActionDialog
+      title="Correct this match"
+      subtitle={`It is ${match.status === 'returned' ? 'returned to you' : 'still a draft'}; sending it again for approval is a separate step.`}
+      intent={`edit-match-${match.id}`}
+      body={body}
+      canConfirm={valid}
+      confirmLabel="Save the correction"
+      run={run}
+      onClose={onClose}
+      onDone={onDone}
+    >
+      {parts.map((p, i) => (
+        <FormField key={p.cash_id} label={`Amount of part ${i + 1} (₹)`} required>
+          <Input
+            inputMode="decimal"
+            value={p.amount}
+            onChange={(e) =>
+              setParts(parts.map((x, j) => (j === i ? { ...x, amount: e.target.value.trim() } : x)))
+            }
+          />
+        </FormField>
+      ))}
+      <FormField label="Reason for the correction" required>
+        <Textarea maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </FormField>
+    </ActionDialog>
   )
 }

@@ -5,6 +5,7 @@ import type * as R31 from './rc3_1.generated'
 import type * as R4 from './rc4.generated'
 import type * as R41 from './rc4_1.generated'
 import type * as R42 from './rc4_2.generated'
+import type * as R43 from './rc4_3.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -147,6 +148,32 @@ export const refunds = {
   act: (p: string, key: string, id: string, b: T.RefundAction) =>
     send<T.Refund>('actRefund', p, key, b, { id }),
 }
+/** RC4.3: department limits and what the signed-in person is limited to. */
+export const departmentScope = {
+  me: (p: string, c?: Common) => get<R43.Rc43MyScope>('rc43MyScope', p, undefined, undefined, c),
+  list: (p: string, q: Q<'user_id'> = {}, c?: Common) =>
+    get<R43.Rc43ScopePage>('rc43ListDepartmentScopes', p, undefined, q, c),
+  create: (p: string, key: string, b: R43.Rc43ScopeInput) =>
+    send<R43.Rc43Scope>('rc43CreateDepartmentScope', p, key, b),
+  remove: (p: string, key: string, id: string) =>
+    send<R43.Rc43Scope>('rc43DeleteDepartmentScope', p, key, undefined, { id }),
+}
+
+/** RC4.3: the history of forecast snapshots, how each was made, recalculation and comparison. */
+export const forecastVersions = {
+  list: (
+    p: string,
+    q: { kind?: 'planning' | 'collections'; cursor?: string; limit?: number } = {},
+    c?: Common,
+  ) => get<R43.Rc43VersionPage>('rc43ListForecastVersions', p, undefined, q, c),
+  get: (p: string, id: string, c?: Common) =>
+    get<R43.Rc43Version>('rc43GetForecastVersion', p, { id }, undefined, c),
+  recalculate: (p: string, key: string, id: string) =>
+    send<R43.Rc43Recalculation>('rc43RecalculateForecast', p, key, undefined, { id }),
+  compare: (p: string, left: string, right: string, c?: Common) =>
+    get<R43.Rc43Comparison>('rc43CompareForecasts', p, undefined, { left, right }, c),
+}
+
 export const forecasts = {
   /** Forecast against what was actually received, month by month (RC4.2). */
   compare: (p: string, forecast_id: string, c?: Common) =>
@@ -311,6 +338,10 @@ export const outflows = {
  */
 type Page4 = Q<'cursor' | 'limit'>
 export const fpna = {
+  /** Department limits (RC4.3). */
+  scope: departmentScope,
+  /** Forecast snapshot history (RC4.3). */
+  versions: forecastVersions,
   context: (p: string, c?: Common) =>
     get<R4.Rc4Context>('rc4GetContext', p, undefined, undefined, c),
   lookups: (p: string, q: { kind: string; search?: string } & Page4, c?: Common) =>
@@ -492,6 +523,9 @@ export const fpna = {
     ) => get<R4.Rc4BankRowPage>('rc4ListBankRows', p, undefined, q, c),
     propose: (p: string, key: string, b: R4.Rc4MatchInput) =>
       send<R4.Rc4Match>('rc4ProposeMatch', p, key, b),
+    /** Corrects a draft or returned match (RC4.3); not while it waits for a decision. */
+    update: (p: string, key: string, id: string, b: R43.Rc43MatchEdit) =>
+      send<R4.Rc4Match>('rc43UpdateMatch', p, key, b, { id }),
     matches: (
       p: string,
       q: { start: string; end: string; account_id: string } & Page4,

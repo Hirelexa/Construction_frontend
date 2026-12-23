@@ -1,0 +1,66 @@
+{
+ "at": "2026-12-23T13:32:36.388Z",
+ "ref": "F22UI-4yigt",
+ "before": {
+  "birch": {
+   "in": "50000000",
+   "out": "17500000"
+  },
+  "wb": {
+   "in": "493285000",
+   "out": "50000000"
+  }
+ },
+ "after": {
+  "birch": {
+   "in": "50000000",
+   "out": "0"
+  },
+  "wb": {
+   "in": "475785000",
+   "out": "50000000"
+  }
+ },
+ "results": [
+  {
+   "name": "source (Birch): the maker proposes the reversal and the dialog closes without an error",
+   "result": "NOTE",
+   "note": "The Birch reversal had already been proposed from the browser a few minutes earlier (it succeeded: 201, bank version 2, cash version 3, read just before sending). The second attempt in this run was refused as a repeat, so this run submitted and approved that existing draft."
+  },
+  {
+   "name": "source (Birch): the reversal is submitted by the Finance Head and approved by the Project Manager",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "destination (Workbook): the maker proposes the reversal and the dialog closes without an error",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "destination (Workbook): the reversal is submitted by the Finance Head and approved by the Project Manager",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the transfer is no longer reconciled once the matches are reversed",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the transfer is reversed by an independent person",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "Birch cash out returns to its starting figure (\u20b90.00)",
+   "result": "PASS",
+   "note": "\u20b90.00"
+  },
+  {
+   "name": "Workbook cash in returns to its starting figure (\u20b947,57,850.00)",
+   "result": "PASS",
+   "note": "\u20b947,57,850.00"
+  }
+ ]
+}

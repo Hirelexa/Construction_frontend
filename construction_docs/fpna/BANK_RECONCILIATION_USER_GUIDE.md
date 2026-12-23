@@ -8,13 +8,13 @@ Bank statements are imported on the existing Finance reconciliation screen (a CS
 
 ## Who does what
 
-| Step | Who | Grant |
-|---|---|---|
-| See rows and matches | anyone with bank view | `fpna_bank:view` |
-| Propose a match (one row to one or several cash entries, or a split) | Accounts Maker | `fpna_bank:match` |
-| Submit the match for approval | today a holder of `fpna_bank:act` (the Finance Head, the Project Manager); an Accounts Maker cannot send their own match until the backend adds a submit grant | `fpna_bank:act` |
-| Approve, return or reject | the Checker role of the project's bank-match workflow (the Project Manager and the Finance Head in the synthetic projects), never the person who submitted | `fpna_bank:act` |
-| Reverse an approved match | a compensating match, proposed, submitted and approved the same way | `fpna_bank:match`, then as above |
+| Step                                                                 | Who                                                                                                                                                            | Grant                            |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| See rows and matches                                                 | anyone with bank view                                                                                                                                          | `fpna_bank:view`                 |
+| Propose a match (one row to one or several cash entries, or a split) | Accounts Maker                                                                                                                                                 | `fpna_bank:match`                |
+| Submit the match for approval                                        | today a holder of `fpna_bank:act` (the Finance Head, the Project Manager); an Accounts Maker cannot send their own match until the backend adds a submit grant | `fpna_bank:act`                  |
+| Approve, return or reject                                            | the Checker role of the project's bank-match workflow (the Project Manager and the Finance Head in the synthetic projects), never the person who submitted     | `fpna_bank:act`                  |
+| Reverse an approved match                                            | a compensating match, proposed, submitted and approved the same way                                                                                            | `fpna_bank:match`, then as above |
 
 Preparing or submitting a match never clears anything. A payment is cleared only after the approval, and the screen shows it as cleared only when the server says so.
 

@@ -782,13 +782,13 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 
 **Who does what:**
 
-| Step | Who | Grant |
-|---|---|---|
-| Create, submit, cancel | Accounts Maker | `fpna_fundtransfer:create` |
-| Approve, return, reject | an independent approver of the source project (never the submitter) | `fpna_fundtransfer:act` |
-| Record the bank movement | the person who confirms with the bank | `fpna_fundtransfer:record` |
-| Reconcile each leg | Accounts Maker proposes, each project's Checker approves | `fpna_bank:match`, then the bank-match approval |
-| Reverse | someone other than the maker and the recorder, after the matches are reversed | `fpna_fundtransfer:reverse` |
+| Step                     | Who                                                                           | Grant                                           |
+| ------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------- |
+| Create, submit, cancel   | Accounts Maker                                                                | `fpna_fundtransfer:create`                      |
+| Approve, return, reject  | an independent approver of the source project (never the submitter)           | `fpna_fundtransfer:act`                         |
+| Record the bank movement | the person who confirms with the bank                                         | `fpna_fundtransfer:record`                      |
+| Reconcile each leg       | Accounts Maker proposes, each project's Checker approves                      | `fpna_bank:match`, then the bank-match approval |
+| Reverse                  | someone other than the maker and the recorder, after the matches are reversed | `fpna_fundtransfer:reverse`                     |
 
 **What it affects:** an approved transfer plans a cash-out in the source project and a cash-in in the destination (each project's cash flow and forecast shows its own leg). In the organization forecast a transfer never adds to or takes from the total; the Consolidated forecast lists it as "Shown as a leg" until both legs are matched to the bank and "Left out (matched)" afterwards. The cash registers label each leg "Internal transfer".
 
@@ -801,3 +801,15 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 - **Financial sources:** "Marketing plan" is a source module like the others.
 - **Billing & payment rules** (Project setup > Planning & Commercial): a rule applies to the whole project, one tower or one unit; a stage rule picks tower, unit and stage by name (status and planned date shown). A tower must have a milestone template applied first.
 - **Milestones, Templates, Apply to tower:** "If the tower already has stages": add only the missing stages (safe to repeat), refuse, or replace unapproved stages (refused for approved or payment-linked ones).
+
+## S27 · Department access (RC4.3)
+
+**Where:** FP&A, Controls, Department access. **What for:** limiting a person's financial view to some departments. **Who:** anyone who can open FP&A setup sees it; adding and removing a limit needs `fpna_setup:manage`. **Affects:** the person's budgets, movements, cash lines, insights and approvals (their departments only) and closes every screen that combines departments. Full guide: `DEPARTMENT_ACCESS_USER_GUIDE.md`.
+
+## S28 · Forecast history (RC4.3)
+
+**Where:** FP&A, Forecasts, Forecast history. **What for:** seeing every forecast snapshot and how it was made, recalculating one (a new snapshot beside it) and comparing two. **Who:** `fpna_forecast:view`; recalculating `fpna_forecast:run`. **Affects:** nothing already calculated: a snapshot is never changed. Full guide: `FORECAST_VERSIONING_USER_GUIDE.md`.
+
+## Bank reconciliation with maker and checker (RC4.3)
+
+Full steps in `BANK_MATCH_MAKER_CHECKER_USER_GUIDE.md`: the Accounts Maker prepares, corrects and submits; the Finance Head approves, returns or rejects; the maker is never offered a decision and the server refuses a self-decision.

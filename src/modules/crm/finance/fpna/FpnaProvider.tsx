@@ -1,6 +1,7 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { fpna, rc4, addMonths } from '@shared/api/planning'
+import { fpna, rc4, rc4_3, addMonths } from '@shared/api/planning'
+import { Card } from '@shared/components'
 import { ProjectBoundary, QueryBoundary, useSpcfProject } from '@shared/planning'
 import { useRc2Query } from './fpnaQuery'
 import { FpnaCtx, fiscalYearOf, type FpnaState, type Scope } from './fpnaState'
@@ -41,26 +42,55 @@ function Inner({
   children: ReactNode
 }) {
   const q = useRc2Query(`fpna-context:${projectId}`, () => fpna.context(projectId))
+  // The department limit is read with the context, so a limited person is never shown a screen that is then closed.
+  // If the server does not answer, the person is treated as not limited and the server's own refusals still apply.
+  const scope = useRc2Query(`fpna-scope:${projectId}`, () => fpna.scope.me(projectId))
+  // Only the first read holds the screen back: a later re-read (after any save) must never tear down what is open.
+  const [known, setKnown] = useState('')
+  const settled = scope.status !== 'loading' || scope.data !== undefined
+  if (settled && known !== projectId) setKnown(projectId)
   return (
     <QueryBoundary query={q} what="Financial planning" operations={['rc4GetContext']}>
-      {(ctx) => (
-        <Ready projectId={projectId} projectName={projectName} ctx={ctx}>
-          {children}
-        </Ready>
-      )}
+      {(ctx) =>
+        known !== projectId ? (
+          <Card>
+            <p role="status" className="text-body text-foreground-muted">
+              Loading…
+            </p>
+          </Card>
+        ) : (
+          <Ready
+            projectId={projectId}
+            projectName={projectName}
+            ctx={ctx}
+            limit={scope.status === 'ready' ? scope.data : NOT_LIMITED}
+          >
+            {children}
+          </Ready>
+        )
+      }
     </QueryBoundary>
   )
+}
+
+const NOT_LIMITED: rc4_3.Rc43MyScope = {
+  limited: false,
+  all_departments_grant: false,
+  departments: [],
+  note: '',
 }
 
 function Ready({
   projectId,
   projectName,
   ctx,
+  limit,
   children,
 }: {
   projectId: string
   projectName: string
   ctx: rc4.Rc4Context
+  limit: rc4_3.Rc43MyScope
   children: ReactNode
 }) {
   const [search, setSearch] = useSearchParams()
@@ -95,10 +125,11 @@ function Ready({
       fiscalStart: start,
       months,
       range: { start, end: lastDayOf(addMonths(start.slice(0, 7), 11)) },
-      scope,
+      scope: limit.limited ? 'project' : scope,
       setScope: (s) => set('scope', s === 'project' ? null : s),
+      limit,
       today,
     }
-  }, [projectId, projectName, ctx, fy, scope, today, setSearch])
+  }, [projectId, projectName, ctx, limit, fy, scope, today, setSearch])
   return <FpnaCtx.Provider value={value}>{children}</FpnaCtx.Provider>
 }

@@ -1,8 +1,47 @@
 # F22 numeric elimination (live, synthetic)
 
-Run on 23 December 2026 against the local backend. Transfer `F22N-6a7876`, ₹3,28,000, Cedar (synthetic) to Isolation test (synthetic), executed 2026-12-23. The scripts (`f22_numeric.py`, `f22_reverse.py`) live with the synthetic harness outside the repository; the same steps are covered in the browser by `e2e/fpna-transfer-recon-ui.mjs` and `e2e/fpna-roles-ui.mjs`. All numbers are December 2026. Forecasts were run with as-of 2026-12-23, start 2026-12-01, financing included, once per state and project.
+Two runs on 23 December 2026 against the local backend, no mocks:
 
-## Result
+1. **Through the browser, ₹1,75,000, Birch to Workbook Acceptance (synthetic)** (`e2e/fpna-f22-ui.mjs`, reference `F22UI-4yigt`), each step by the role that owns it, numbers read from the live API around every state. This is the primary evidence.
+2. **Through the HTTP API, ₹3,28,000, Cedar to Isolation** (`e2e/harness/f22_numeric.py`, `f22_reverse.py`, reference `F22N-6a7876`), which also carries the reversal to the end and the cash-register view (below).
+
+## Result: partial
+
+The forecast behaves as accepted and every control passes. Two things stop a full pass: the Matching screen cannot reverse an approved match (backend defect 8), so the transfer could not be reversed from the browser, and the organization cash register counts matched legs as ordinary cash (backend defect 9). The Consolidated screen was not run for this transfer from Birch (an organization forecast is listed under one project only); the elimination is shown by the organization forecast numbers instead, and the Cedar run on the screen showed "Left out (matched)" for `UI-REC-6c2945`.
+
+## Run 1: browser, ₹1,75,000 (December 2026)
+
+| State                             |           Birch cash out |          Workbook cash in | Organization forecast: other_in | operating_out |      closing |
+| --------------------------------- | -----------------------: | ------------------------: | ------------------------------: | ------------: | -----------: |
+| S0 before                         |                    ₹0.00 |             ₹47,57,850.00 |                       ₹5,00,000 |    ₹14,97,000 | ₹5,25,39,099 |
+| S1 approved, legs planned         | ₹1,75,000.00 (+1,75,000) | ₹49,32,850.00 (+1,75,000) |                       ₹5,00,000 |    ₹14,97,000 | ₹5,25,39,099 |
+| S3 both legs matched and approved |             ₹1,75,000.00 |             ₹49,32,850.00 |                       ₹5,00,000 |    ₹14,97,000 | ₹5,25,39,099 |
+
+- Source project movement −₹1,75,000; destination +₹1,75,000; organization effect ₹0 (the organization forecast, taken automatically after each change, is identical in all three states; it keeps following the as-of-today, financing-included family).
+- A draft changed no cash (Birch out stayed ₹0.00 until approval).
+- `internal_transfers` coverage stays partial throughout: "19 transfer(s) are not fully reconciled to the bank" (other synthetic transfers).
+
+| Step                                                                                           | Who             | Result                                                                                                   |
+| ---------------------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------- |
+| Create with a server preview: two cash effects, organization net ₹0                            | Accounts Maker  | pass                                                                                                     |
+| Save as a draft that moves no money                                                            | Accounts Maker  | pass                                                                                                     |
+| Submit                                                                                         | Accounts Maker  | pass                                                                                                     |
+| Independent approval                                                                           | Finance Head    | pass, legs planned                                                                                       |
+| Record the bank movement                                                                       | Accounts Maker  | pass                                                                                                     |
+| Import both bank statements (synthetic feed, API)                                              |                 | 200 / 200                                                                                                |
+| Reconcile: each leg offers only its own project's rows; both matches proposed, nothing cleared | Accounts Maker  | pass                                                                                                     |
+| Source and destination match: submitted by the Finance Head, approved by the Project Manager   |                 | pass (each project's own workflow)                                                                       |
+| Transfer reads "Reconciled", nothing remaining                                                 |                 | pass                                                                                                     |
+| Reverse while a leg is matched                                                                 | Project Manager | refused with "reverse those matches first" (pass)                                                        |
+| Audit history                                                                                  |                 | created, submit, approved, approve, recorded, reconcile_proposed (pass)                                  |
+| Reverse a matched leg on the Matching screen                                                   | Accounts Maker  | **fail**: the dialog stays open with "This record changed on the server" (409 `stale_version`); defect 8 |
+| Consolidated screen                                                                            | Project Manager | not run from Birch (see above)                                                                           |
+
+Also covered by run 2 and the roles walkthrough: duplicate submission 409, stale version refused, self-approval 403, a role without the act grant 403, a decision from the receiving side 403, an Administrator refused as bank-match approver (403), and a stray bank row left unmatched.
+
+## Run 2: API, ₹3,28,000 (full cycle including reversal)
+
+## Result of run 2
 
 **F22 stays partial.** The forecast behaves as accepted. The organization cash register does not: it counts both legs of a matched transfer as ordinary operating cash (backend defect 9).
 
