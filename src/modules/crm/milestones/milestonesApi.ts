@@ -107,8 +107,8 @@ export type UnitMilestone = {
 }
 
 export type ApprovalQueueItem = {
+  id: string
   scope: 'tower' | 'unit'
-  item_id: string
   tower_id: string
   tower_name: string
   unit_id: string | null
@@ -272,7 +272,7 @@ export const rejectUnitMilestone = (
     body,
   })
 
-export const listApprovalsQueue = (projectId: string, statusFilter?: string) =>
+export const listApprovalsQueue = (projectId: string, statusFilter = 'submitted') =>
   authedFetch<ApprovalQueueItem[]>(
-    `${base(projectId)}/milestones/approvals${statusFilter ? `?approval_status=${encodeURIComponent(statusFilter)}` : ''}`,
+    `${base(projectId)}/milestones/approvals?approval_status=${encodeURIComponent(statusFilter)}`,
   )

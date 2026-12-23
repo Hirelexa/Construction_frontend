@@ -70,7 +70,7 @@ export default function TemplatesTab({
   const [applying, setApplying] = useState<MilestoneTemplate | null>(null)
   const [towerName, setTowerName] = useState(towers[0]?.name ?? '')
   const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10))
-  const [replaceExisting, setReplaceExisting] = useState(true)
+  const [replaceExisting, setReplaceExisting] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const handleSeed = async () => {
@@ -224,6 +224,7 @@ export default function TemplatesTab({
                       onClick={() => {
                         setApplying(tpl)
                         setTowerName(towers[0]?.name ?? '')
+                        setReplaceExisting(false)
                       }}
                     >
                       <Play size={13} className="mr-1" /> Apply to tower
@@ -449,6 +450,13 @@ export default function TemplatesTab({
           }
         >
           <div className="flex flex-col gap-3">
+            <p
+              role="note"
+              className="rounded-control bg-warning-soft px-3 py-2 text-caption text-warning"
+            >
+              Existing milestones are preserved by default. Replacing them deletes the tower and
+              unit milestones that have not been approved. Approved milestones cannot be replaced.
+            </p>
             <FormField label="Target tower" required>
               <Select
                 options={towers.map((t) => t.name)}
@@ -460,7 +468,7 @@ export default function TemplatesTab({
               <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
             </FormField>
             <Checkbox
-              label="Replace unapproved existing milestones on this tower"
+              label="Replace and delete unapproved milestones on this tower"
               checked={replaceExisting}
               onChange={(e) => setReplaceExisting(e.target.checked)}
             />
