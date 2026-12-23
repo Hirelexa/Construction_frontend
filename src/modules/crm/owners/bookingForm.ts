@@ -38,6 +38,8 @@ export const PARKING_TYPES = ['No parking', 'Side by side', 'Back to back'] as c
 export const PARKING_LEVELS: readonly ParkingLevel[] = ['B1', 'B2']
 /** The parking value of a form that picked one of the project's priced packages (B1, B1+B2 ...). */
 export const PARKING_PACKAGE = 'Package'
+/** The parking value of a form whose buyer picked exact bays; the server prices each bay. */
+export const PARKING_BAYS = 'Chosen bays'
 const BAY_WIRE: Record<string, BayType> = {
   'Side by side': 'side_by_side',
   'Back to back': 'back_to_back',
@@ -115,6 +117,8 @@ export type BookingForm = {
   parking: string
   /** The priced package chosen from the project's parking price list; the server sets its price. */
   parkingOptionId: string
+  /** The exact bays picked in the flat's tower (only with `PARKING_BAYS`). */
+  parkingBayIds: string[]
   parkingLevel: string
   /** The bay's size for the Agreement of Sale, for example "9 x 18 ft". */
   parkingSize: string
@@ -169,6 +173,7 @@ export const emptyForm = (projectId: string): BookingForm => ({
   extraCharges: [],
   parking: PARKING_TYPES[0],
   parkingOptionId: '',
+  parkingBayIds: [],
   parkingLevel: PARKING_LEVELS[0],
   parkingSize: '',
   slots: '1',
@@ -334,6 +339,9 @@ export function bookingRequest(f: BookingForm, can: Abilities = ALL_ABILITIES): 
   if (chargeLines.length > 0) body.charge_lines = chargeLines
   if (f.parking === PARKING_PACKAGE && f.parkingOptionId) {
     body.cost.parking_option_id = f.parkingOptionId
+  } else if (f.parking === PARKING_BAYS) {
+    // The bays go as they are; the server prices each one and adds them to the agreement value.
+    if (f.parkingBayIds.length > 0) body.parking_slot_ids = f.parkingBayIds
   } else if (f.parking !== PARKING_TYPES[0]) {
     body.cost.parking = {
       type: BAY_WIRE[f.parking] ?? 'side_by_side',
@@ -466,9 +474,11 @@ export function readDraft(
   }
   if (!(PAYMENT_MODES as readonly string[]).includes(form.mode)) form.mode = PAYMENT_MODES[0]
   const packaged = form.parking === PARKING_PACKAGE && form.parkingOptionId !== ''
-  if (!packaged && !(PARKING_TYPES as readonly string[]).includes(form.parking)) {
+  const baysPicked = form.parking === PARKING_BAYS && form.parkingBayIds.length > 0
+  if (!packaged && !baysPicked && !(PARKING_TYPES as readonly string[]).includes(form.parking)) {
     form.parking = PARKING_TYPES[0]
     form.parkingOptionId = ''
+    form.parkingBayIds = []
   }
   if (!(PARKING_LEVELS as readonly string[]).includes(form.parkingLevel)) {
     form.parkingLevel = PARKING_LEVELS[0]
@@ -544,11 +554,15 @@ export function validate(f: BookingForm, can: Abilities = ALL_ABILITIES): Record
     ? (['unitCost', 'parkingAmount', 'corpusFund', 'cautionDeposit'] as const)
     : (['unitCost', 'parkingAmount'] as const)
   for (const key of amounts) {
-    if (key === 'parkingAmount' && f.parking === PARKING_PACKAGE) continue // the list's price
+    if (key === 'parkingAmount' && (f.parking === PARKING_PACKAGE || f.parking === PARKING_BAYS)) {
+      continue // the list's price, or each bay's own
+    }
     if (!isAmount(f[key])) cost[key] = 'Enter an amount'
   }
   if (f.parking === PARKING_PACKAGE) {
     if (!f.parkingOptionId) cost.parkingAmount = 'Choose a parking package'
+  } else if (f.parking === PARKING_BAYS) {
+    if (f.parkingBayIds.length === 0) cost.parkingAmount = 'Choose at least one bay'
   } else if (f.parking !== PARKING_TYPES[0]) {
     if (num(f.parkingAmount) <= 0) cost.parkingAmount = 'Enter the parking amount'
     const slots = Number(f.slots)

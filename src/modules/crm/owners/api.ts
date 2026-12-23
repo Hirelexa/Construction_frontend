@@ -777,6 +777,8 @@ export type NewBookingBody = {
   /** Only without a `payment` section (a role that may not record payments). */
   token_amount?: string
   charge_lines?: { name: string; amount: string }[]
+  /** Exact parking bays chosen for the flat; the server prices them. */
+  parking_slot_ids?: string[]
   applicants?: ApplicantBody[]
   cost?: {
     unit_cost?: string
