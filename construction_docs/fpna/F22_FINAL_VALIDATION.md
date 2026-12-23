@@ -1,39 +1,45 @@
-# F22 final validation (23 December 2026, after RC4.3.1)
+# F22 final validation (23 December 2026, corrected backend)
 
-**Status: PARTIAL. Not marked passed.** The forecast and every control behave as accepted. The organization cash register still counts matched internal transfer legs as ordinary cash (backend defect 9).
+**Status: PASSED.** The backend corrected defect 9 (`RC4_runtime/F22_ROOT_CAUSE_ANALYSIS.md`); the corrected runtime was verified before testing (`e2e/fpna-f22-final-ui.mjs`, 29 of 29). This replaces the earlier "partial" result.
 
-The brief asked for F22 to be repeated with a fresh internal transfer "after the updated backend is available". The backend notes published so far do not list a fix for defect 9, so the full F22 flow was **not** repeated as a new transfer cycle; the complete browser run with reversal passed earlier on 23 December (₹1,75,000, Birch to Workbook Acceptance; `F22_NUMERIC_ELIMINATION.md`). What was done today is a fresh read of the register after the RC4.3.1 ownership runs, which created and matched new synthetic transfer legs on Birch, and it shows the defect unchanged.
+## What was verified, and against what
 
-## Today's evidence: organization register, 23 December 2026 window, read as the Project Manager
+- **Running backend:** Construction Backend 0.1.0, 802 paths, answering at `http://127.0.0.1:8099`. The backend's own analysis says the fix is the rule `Rc4Base.internal_transfer_legs`; the behaviour below was observed live, not assumed.
+- **Fresh synthetic transfer:** ₹1,75,000.00, Birch (synthetic) to Workbook Acceptance (synthetic), reference `F22FINAL-djp68`, date 2026-12-23. Maker: Project Manager. Approver: Finance Head (the maker's own approval was refused, 403). Recorder: Accounts Checker. Both bank statement rows imported; each project's match proposed by the maker and approved by the Finance Head; reversal of both matches; reversal of the transfer by the Finance Head (neither maker nor recorder).
+- **Two kinds of figure are kept apart**, as the backend defines them:
+  - **Audit-register transactions** (every leg, for history): `GET /cash?scope=project`, or `scope=organization&source_module=fpna`.
+  - **Consolidated external totals** (what leaves or enters the group): `GET /cash?scope=organization` without `source_module=fpna`, the organization overview and the organization export.
 
-`GET /projects/{birch}/fpna/cash?start=2026-12-23&end=2026-12-23&scope=…&direction=…` (all pages):
+## Numbers at every state (23 December 2026, ₹)
 
-| Scope        | Direction | Rows |   Total (₹) | Transfer legs listed | Of which matched (stage cleared) | Total without matched legs (₹) |
-| ------------ | --------- | ---: | ----------: | -------------------: | -------------------------------: | -----------------------------: |
-| Project      | in        |    1 |    5,00,000 |                    1 |                           0 (₹0) |                       5,00,000 |
-| Project      | out       |    8 |    3,26,000 |                    7 |                    3 (₹1,23,000) |                       2,03,000 |
-| Organization | in        |   36 | 1,37,81,700 |                   28 |                    3 (₹7,52,000) |                    1,30,29,700 |
-| Organization | out       |   30 |   38,56,000 |                   28 |                   7 (₹10,00,000) |                      28,56,000 |
+Birch and Workbook columns are the project registers (`scope=project`); the organization columns are the consolidated external figures.
 
-The organization view is expected to leave a fully matched pair out. It lists the matched legs, class `operating`, for example `OW1-ansq6` ₹41,000 and `OW2-ansq6` ₹42,000 (both cleared, both still listed). Taking external inflows and outflows from this register overstates them by the matched transfer amounts (₹7,52,000 of inflow and ₹10,00,000 of outflow in this window).
+| State                             | Birch cash out | Workbook cash in | Legs listed (Birch / Workbook) | Org external out | Org external in | Org audit legs | Org overview actual out |
+| --------------------------------- | -------------: | ---------------: | :----------------------------: | ---------------: | --------------: | -------------: | ----------------------: |
+| S0 before                         |      501000.00 |       5218850.00 |             0 / 0              |        191000.00 |     13615700.00 |              0 |              1652000.00 |
+| S0b draft (no cash effect)        |      501000.00 |       5218850.00 |             0 / 0              |        191000.00 |     13615700.00 |              0 |              1652000.00 |
+| S1 approved, legs planned         |      676000.00 |       5393850.00 |             1 / 1              |        191000.00 |     13615700.00 |              2 |              1652000.00 |
+| S2 recorded                       |      676000.00 |       5393850.00 |             1 / 1              |        191000.00 |     13615700.00 |              2 |              1652000.00 |
+| S3 both legs matched and approved |      676000.00 |       5393850.00 |             1 / 1              |        191000.00 |     13615700.00 |              2 |              1652000.00 |
+| S4 matches reversed               |      676000.00 |       5393850.00 |             1 / 1              |        191000.00 |     13615700.00 |              2 |              1652000.00 |
+| S5 transfer reversed              |      501000.00 |       5218850.00 |             0 / 0              |        191000.00 |     13615700.00 |              0 |              1652000.00 |
 
-## Required checks
+Reading it:
 
-| Check                                                       | Result                                                                                                                                                                                                                         |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Fresh synthetic internal transfer                           | two fresh transfers created, approved and recorded today (₹41,000 and ₹42,000, Birch to Workbook Acceptance) as fixtures of the ownership run; the full ₹1,75,000 flow with browser reconciliation of both legs passed earlier |
-| Both project registers (source out, destination in)         | pass: source project outflow and destination inflow rise by the transfer amount; organization forecast unchanged (earlier run, numbers in `F22_NUMERIC_ELIMINATION.md`)                                                        |
-| Consolidated management totals                              | the organization forecast leaves matched pairs out (other_in, operating_out and closing unchanged in every state); the Consolidated screen was not run from Birch (organization forecasts are stored under one project)        |
-| External inflows and outflows exclude eligible matched legs | **FAIL** in the cash register (table above); pass in the forecast                                                                                                                                                              |
-| Transaction details preserved for audit                     | pass: history lists created, submit, approved, approve, recorded, reconcile_proposed; the legs keep `obligation_key transfer:<reference>` and stay listed, labelled "Internal transfer"                                        |
-| Reversal restores the original balances                     | pass (earlier run: both matches, then the transfer, reversed; Birch out back to ₹0.00, Workbook in back to ₹47,57,850.00)                                                                                                      |
-| Reversal while a leg is matched                             | refused with "reverse those matches first" (pass)                                                                                                                                                                              |
-| Bank-match reversal from the browser (defect 8)             | fixed in the frontend: the dialog reads the current bank-row and cash versions, stays open with the server's message                                                                                                           |
+- **Source and destination move by exactly the transfer.** Birch out and Workbook in each rise by ₹1,75,000.00 at approval (S1) and fall back at reversal (S5): `501000.00` and `5218850.00` before and after. A draft moves nothing (S0b equals S0).
+- **Matched internal transfers do not inflate gross financial activity.** The organization external outflow (`191000.00`), external inflow (`13615700.00`) and overview actual outflow (`1652000.00`) are **identical in all seven states**, including while both legs are approved and matched (S3). No leg of this transfer is counted in them. Before the correction the register counted both legs (the earlier run: ₹7,52,000 of inflow and ₹10,00,000 of outflow of matched legs in one window were included).
+- **Audit is preserved.** From approval to the end the organization audit listing shows both legs (2); after reversal the legs no longer exist (0). Each project's own register lists its leg, labelled "Internal transfer". The transfer history reads created, submit, approved, approve, recorded, reconcile_proposed, reversed.
+- **Reversal restores the original balances** (S5 equals the state before this transfer, to the paisa), and it is refused while a leg is matched (409), as before.
 
-## What the frontend does about it
+## In the browser (Project Manager, 23 December 2026)
 
-The Cash register labels legs "Internal transfer" and says that the subtotal includes them, so nobody reads the figure as external cash. It does not filter or recompute the server's rows. **F22 can be marked passed only when the organization register leaves matched pairs out of external inflow and outflow totals** (business decision D-07, `RC4_PENDING_BUSINESS_DECISIONS.md`).
+- **Cash outflows, this project, 23 December:** lists the leg, labelled "Internal transfer" (`screenshots/live-2/f22-final-project-register.png`).
+- **Cash outflows, scope Organization, same day:** the leg is **not** listed (`f22-final-organization-register.png`).
+
+## Not changed by this validation
+
+The earlier browser run (₹1,75,000 including bank reconciliation of both legs on the Matching screen, defect 8 fix) and its numbers are kept in `F22_NUMERIC_ELIMINATION.md`. A synthetic residue of the first, failed attempt of this script is left in place (a second ₹1,75,000 transfer, `F22FINAL-dj4d1`, approved and matched, not reversed); it is why the "before" balance of this run is ₹5,01,000, and it never moves the organization figures.
 
 ## Evidence files
 
-`F22_NUMERIC_ELIMINATION.md`, `e2e/fpna-f22-ui-results.json`, `e2e/fpna-f22-reverse-ui-results.json`, `e2e/fpna-transfer-elimination-ui.mjs`, `e2e/fpna-rc431-ownership-results.json` (the two fresh transfers), `e2e/harness/`, screenshots in `screenshots/live/` and `screenshots/live-2/`.
+`e2e/fpna-f22-final-ui.mjs`, `e2e/fpna-f22-final-results.json`, `F22_NUMERIC_ELIMINATION.md`, `screenshots/live-2/f22-final-*.png`, the backend's `F22_ROOT_CAUSE_ANALYSIS.md`.

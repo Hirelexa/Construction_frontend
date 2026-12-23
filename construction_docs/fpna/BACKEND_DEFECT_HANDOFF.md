@@ -116,3 +116,10 @@ The numbered sections below keep the original reproduction steps.
 6. **Contract silence.** RC4.1 `rc41CreateLender`, `rc41GetCashState`, `rc41ListBasisSnapshots`, `rc41ListLenders`, `rc41ListSources`, `rc41UpdateLender` state no permission; the runtime enforces one.
 7. **Permissions matrix** named for RC4.3.1 was not published (three files in `RC4_3_1/`).
 8. **Login throttle.** The Administrator account is locked for about 8.7 hours and Accounts reached its limit; a higher limit for synthetic accounts would help automated runs.
+
+## Verification of the corrected runtime and open items (23 December 2026, night)
+
+- **Defect 1 and defect 9: confirmed fixed** in the running backend. F24: 8 of 8 months after a worker refresh, the earlier short snapshot differs by ₹2,36,34,337.50; F22: organization external totals unchanged in every state, legs kept in the audit listing. F10 fixture verified.
+- **Announced as already changed but not visible in the running instance** (please check the running process uses the new code): (a) Marketing Head budget list still empty while overview and utilization show ₹1,20,00,000 (`MARKETING_BUDGET_VISIBILITY_EVIDENCE.md`); (b) Finance Head and Accounts Checker still get 403 on `GET /fpna/lookups?kind=user`; (c) their own export download still 403.
+- **Three projects named "F10 Acceptance (synthetic)"** exist (two empty). Names are not unique; the frontend now selects by id.
+- **Still needed:** a non-administrator holder of `fpna_bank:assign`, a second Accounts Maker, F03 and F11 as demo projects, the six insight rules on the demo project.

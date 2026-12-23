@@ -4,6 +4,12 @@ Prepared 23 December 2026, after RC4.3.1. It collects every unresolved question 
 
 "Blocks implementation" means the frontend or backend cannot finish the item until the answer is given. "No" means the present behaviour is safe and complete; the decision only confirms or changes it.
 
+## Status after the corrected backend (23 December 2026, night)
+
+- **D-02 and D-07:** the backend corrected the underlying defects (historical cutoff reproduces what that day saw; matched internal transfer pairs are left out of every consolidated total, with the legs kept for audit). F22 and F24 now pass. The remaining policy questions are the **rolling** forecast's treatment of plan dates before today (the backend notes a rolling forecast reads the rescheduled date) and whether "matched" or "approved" pairs are excluded (the backend excludes in every state). They are still the business's to confirm.
+- **D-09, D-10, D-12:** the backend's `RC4_BUSINESS_POLICY_GAP_ANALYSIS.md` says it already changed limited-person budget reconciliation, widened the people lookup for access management and made an export downloadable by its creator. **The running backend did not show these changes when re-checked** (Marketing Head budget list still empty with the overview showing ₹1,20,00,000; Finance Head and Accounts Checker people lookup still 403; own export download still 403). They are therefore still open until they are live.
+- The backend's analysis also states a proposed rule for each decision (for example an Accounts Supervisor role for D-06). None has been confirmed to the frontend, so none is treated as decided.
+
 ## Summary
 
 | ID   | Decision                                                                | Area                 | Blocks implementation               |
