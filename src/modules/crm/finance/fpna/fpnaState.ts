@@ -1,0 +1,38 @@
+import { createContext, useContext } from 'react'
+import type { rc4 } from '@shared/api/planning'
+
+export type Scope = 'project' | 'organization'
+
+export type FpnaState = {
+  projectId: string
+  projectName: string
+  ctx: rc4.Rc4Context
+  /** Granted by the server for this project (context.permissions), not by the session alone. */
+  can: (key: string) => boolean
+  /** Fiscal year as its starting calendar year, e.g. 2027 for April 2027 – March 2028. */
+  fy: number
+  setFy: (year: number) => void
+  /** First day of the fiscal year, YYYY-MM-01. */
+  fiscalStart: string
+  /** The twelve `YYYY-MM-01` months of the year. */
+  months: string[]
+  /** Inclusive start and exclusive end dates of the fiscal year. */
+  range: { start: string; end: string }
+  scope: Scope
+  setScope: (s: Scope) => void
+  /** Today as a business date (the server's clock is authoritative for postings). */
+  today: string
+}
+
+export const FpnaCtx = createContext<FpnaState | null>(null)
+export const useFpna = (): FpnaState => {
+  const v = useContext(FpnaCtx)
+  if (!v) throw new Error('useFpna must be used inside FpnaProvider')
+  return v
+}
+
+/** The fiscal year that contains `today`, given the organization's first month of the year. */
+export function fiscalYearOf(today: string, startMonth: number): number {
+  const [y, m] = today.split('-').map(Number)
+  return m >= startMonth ? y : y - 1
+}

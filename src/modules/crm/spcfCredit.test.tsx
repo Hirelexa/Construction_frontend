@@ -13,7 +13,7 @@ const BOOKING = '11111111-1111-4111-8111-111111111111'
 const INVOICE = '22222222-2222-4222-8222-222222222222'
 const today = new Date().toISOString().slice(0, 10)
 const base = {
-  '/projects?limit=100&offset=0': {
+  '/projects?limit=20&offset=0': {
     body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
   },
   [`${P}/planning-access`]: { status: 404, body: { code: 'not_found', message: 'x' } },

@@ -1,0 +1,422 @@
+import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  FormField,
+  Input,
+  Textarea,
+  useToast,
+} from '@shared/components'
+import { errorMessage } from '@shared/api/client'
+import { IntentKeys, fpna, fromPaise, moneyInput, toPaise, type rc4 } from '@shared/api/planning'
+import { QueryBoundary, displayMoney } from '@shared/planning'
+import { useFpna } from '../fpnaState'
+import { LookupField } from '../LookupField'
+import ExceptionPanel from '../ExceptionPanel'
+import { usePagedList } from '../usePagedList'
+import { DecisionBar, LoadMore, Money, Panel, StatusBadge } from '../ui'
+import ActionDialog from '../../spcf/ActionDialog'
+import { label } from '../format'
+
+const addDays = (iso: string, n: number) =>
+  new Date(new Date(`${iso}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10)
+
+/**
+ * S15 Bank reconciliation. A bank row can be matched to one or several ERP records (a split), each
+ * for part of its remaining amount; approval clears only the matched portions, exactly once. An
+ * undo is a reviewed compensating reversal, never a deletion. The statement import of the existing
+ * reconciliation screen is unchanged and still the way rows arrive.
+ */
+export default function Matching() {
+  const { projectId, today } = useFpna()
+  const [account, setAccount] = useState('')
+  const [from, setFrom] = useState(addDays(today, -90))
+  const [to, setTo] = useState(addDays(today, 1))
+  const [row, setRow] = useState<rc4.Rc4BankRow | null>(null)
+  const valid = Boolean(account) && to > from
+  const rows = usePagedList(
+    `fpna-bank:${projectId}:${account}:${from}:${to}`,
+    (cursor) =>
+      fpna.bank.rows(projectId, {
+        start: from,
+        end: to,
+        account_id: account,
+        unmatched_only: true,
+        limit: 50,
+        cursor,
+      }),
+    valid,
+  )
+  const matches = usePagedList(
+    `fpna-matches:${projectId}:${account}:${from}:${to}`,
+    (cursor) =>
+      fpna.bank.matches(projectId, {
+        start: from,
+        end: to,
+        account_id: account,
+        limit: 50,
+        cursor,
+      }),
+    valid,
+  )
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <LookupField
+            kind="bank_account"
+            label="Bank account"
+            required
+            value={account}
+            onChange={(id) => {
+              setAccount(id)
+              setRow(null)
+            }}
+          />
+          <FormField label="From">
+            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </FormField>
+          <FormField label="To (exclusive)">
+            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          </FormField>
+        </div>
+        <p className="mt-2 text-caption text-foreground-muted">
+          Statements are imported on the{' '}
+          <Link className="text-brand hover:underline" to="/crm/finance/reconciliation">
+            existing reconciliation screen
+          </Link>
+          ; this screen matches those rows to ERP records.
+        </p>
+      </Card>
+      {!valid ? (
+        <p className="text-body text-foreground-muted">
+          Choose a bank account to see its unmatched rows.
+        </p>
+      ) : (
+        <>
+          <Panel title="Unmatched bank rows">
+            <QueryBoundary
+              query={rows.query}
+              what="Bank rows"
+              operations={['rc4ListBankRows']}
+              isEmpty={(d) => d.items.length === 0}
+              emptyTitle="Every row in this range is matched"
+            >
+              {() => (
+                <>
+                  <DataTable
+                    embedded
+                    rowKey={(r) => r.id}
+                    rows={rows.items}
+                    columns={[
+                      { id: 'd', header: 'Date', render: (r) => r.on },
+                      {
+                        id: 'k',
+                        header: 'Direction',
+                        render: (r) => (r.direction === 'in' ? 'Money in' : 'Money out'),
+                      },
+                      { id: 'a', header: 'Amount', render: (r) => <Money value={r.amount} /> },
+                      {
+                        id: 'u',
+                        header: 'Still unmatched',
+                        render: (r) => <Money value={r.unmatched} strong />,
+                      },
+                      { id: 'r', header: 'Reference', render: (r) => r.masked_reference },
+                      {
+                        id: 'x',
+                        header: 'Action',
+                        render: (r) => (
+                          <Button size="sm" onClick={() => setRow(r)}>
+                            Match
+                          </Button>
+                        ),
+                      },
+                    ]}
+                  />
+                  <LoadMore list={rows} />
+                </>
+              )}
+            </QueryBoundary>
+          </Panel>
+          {row && (
+            <MatchBuilder
+              key={row.id}
+              row={row}
+              onClose={() => setRow(null)}
+              onDone={() => {
+                setRow(null)
+                rows.reload()
+                matches.reload()
+              }}
+            />
+          )}
+          <Panel title="Matches">
+            <QueryBoundary
+              query={matches.query}
+              what="Matches"
+              operations={['rc4ListMatches']}
+              isEmpty={(d) => d.items.length === 0}
+              emptyTitle="No matches in this range"
+            >
+              {() => (
+                <>
+                  <DataTable
+                    embedded
+                    rowKey={(m) => m.id}
+                    rows={matches.items}
+                    columns={[
+                      {
+                        id: 'a',
+                        header: 'Allocated',
+                        render: (m) => (
+                          <Money
+                            value={fromPaise(
+                              m.data.allocations.reduce((a, p) => a + toPaise(p.amount), 0n),
+                            )}
+                          />
+                        ),
+                      },
+                      { id: 'n', header: 'Parts', render: (m) => m.data.allocations.length },
+                      {
+                        id: 'r',
+                        header: 'Reason',
+                        render: (m) =>
+                          m.data.reversal_of ? `Reversal: ${m.data.reason}` : m.data.reason,
+                      },
+                      {
+                        id: 's',
+                        header: 'Status',
+                        render: (m) => <StatusBadge status={m.status} />,
+                      },
+                      {
+                        id: 'd',
+                        header: 'Decision',
+                        render: (m) => (
+                          <DecisionBar
+                            record={{
+                              id: m.id,
+                              version: m.version,
+                              status: m.status,
+                              approval_id: m.approval_id,
+                              actions: m.actions,
+                            }}
+                            noun="match"
+                            permission="fpna_bank:act"
+                            run={(key, body) => fpna.bank.act(projectId, key, m.id, body)}
+                            onDone={matches.reload}
+                          />
+                        ),
+                      },
+                      {
+                        id: 'v',
+                        header: 'Undo',
+                        render: (m) =>
+                          (m.status === 'approved' || m.status === 'active') &&
+                          !m.data.reversal_of ? (
+                            <Reverse match={m} onDone={matches.reload} />
+                          ) : (
+                            '—'
+                          ),
+                      },
+                    ]}
+                  />
+                  <LoadMore list={matches} />
+                </>
+              )}
+            </QueryBoundary>
+          </Panel>
+          <Panel title="Bank exceptions">
+            <ExceptionPanel kind="bank" start={from} end={to} />
+          </Panel>
+        </>
+      )}
+    </div>
+  )
+}
+
+function MatchBuilder({
+  row,
+  onClose,
+  onDone,
+}: {
+  row: rc4.Rc4BankRow
+  onClose: () => void
+  onDone: () => void
+}) {
+  const { projectId } = useFpna()
+  const toast = useToast()
+  const keys = useRef(new IntentKeys())
+  const [alloc, setAlloc] = useState<Record<string, string>>({})
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const cash = usePagedList(`fpna-match-cash:${projectId}:${row.id}`, (cursor) =>
+    fpna.cash.list(projectId, {
+      start: addDays(row.on, -45),
+      end: addDays(row.on, 46),
+      scope: 'project',
+      direction: row.direction,
+      limit: 50,
+      cursor,
+    }),
+  )
+  const open = cash.items.filter(
+    (c) => c.stage !== 'cleared' && c.stage !== 'reversed' && toPaise(c.remaining) > 0n,
+  )
+  const parts = open
+    .map((c) => ({ c, amt: moneyInput(alloc[c.id] ?? '') }))
+    .filter((p) => p.amt && toPaise(p.amt) > 0n)
+  const total = parts.reduce((a, p) => a + toPaise(p.amt as string), 0n)
+  const problems = [
+    parts.length === 0 && 'Enter an amount against at least one record.',
+    total > toPaise(row.unmatched) &&
+      `The parts add up to more than the ${displayMoney(row.unmatched)} still unmatched on this bank row.`,
+    parts.some((p) => toPaise(p.amt as string) > toPaise(p.c.remaining)) &&
+      'A part is more than that record still has remaining.',
+    reason.trim().length < 3 && 'Give the reason.',
+  ].filter(Boolean) as string[]
+  const save = async () => {
+    if (problems.length) return
+    setBusy(true)
+    setError(null)
+    try {
+      // The version a part must quote is the cash entry's own, which changes whenever it is
+      // rebuilt or matched: read it now rather than trusting the list that was loaded earlier.
+      const states = await Promise.all(parts.map((p) => fpna.setup.cashState(projectId, p.c.id)))
+      const short = parts.findIndex(
+        (p, n) => toPaise(p.amt as string) > toPaise(states[n].remaining),
+      )
+      if (short >= 0) {
+        setError(
+          `${parts[short].c.source.reference} now has only ${displayMoney(states[short].remaining)} left to match. Reload the records and try again.`,
+        )
+        setBusy(false)
+        return
+      }
+      const body: rc4.Rc4MatchInput = {
+        bank_row_id: row.id,
+        bank_version: row.version,
+        allocations: parts.map((p, n) => ({
+          cash_id: p.c.id,
+          version: states[n].version,
+          amount: p.amt as string,
+        })),
+        reason: reason.trim(),
+      }
+      await fpna.bank.propose(projectId, keys.current.keyFor('match', body), body)
+      toast('Match proposed. Nothing is cleared until it is approved.')
+      onDone()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Panel
+      title={`Match ${displayMoney(row.unmatched)} from ${row.on}`}
+      actions={
+        <Button size="sm" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
+      <QueryBoundary
+        query={cash.query}
+        what="ERP records"
+        operations={['rc4ListCash']}
+        isEmpty={() => open.length === 0}
+        emptyTitle="No open ERP records near this date"
+        emptyHint="Record the invoice, bill or receipt at its source first."
+      >
+        {() => (
+          <>
+            <DataTable
+              embedded
+              rowKey={(c) => c.id}
+              rows={open}
+              columns={[
+                {
+                  id: 's',
+                  header: 'Record',
+                  render: (c) => `${label(c.source.module)} · ${c.source.reference}`,
+                },
+                { id: 'g', header: 'Stage', render: (c) => <Badge>{label(c.stage)}</Badge> },
+                { id: 'd', header: 'Due', render: (c) => c.due_on ?? '—' },
+                { id: 'r', header: 'Remaining', render: (c) => <Money value={c.remaining} /> },
+                {
+                  id: 'a',
+                  header: 'Match (₹)',
+                  render: (c) => (
+                    <Input
+                      aria-label={`Amount for ${c.source.reference}`}
+                      inputMode="decimal"
+                      value={alloc[c.id] ?? ''}
+                      onChange={(e) => setAlloc({ ...alloc, [c.id]: e.target.value.trim() })}
+                    />
+                  ),
+                },
+              ]}
+            />
+            <LoadMore list={cash} />
+          </>
+        )}
+      </QueryBoundary>
+      <p className="mt-2 text-body">
+        Matched {displayMoney(fromPaise(total))} of {displayMoney(row.unmatched)};{' '}
+        {displayMoney(fromPaise(toPaise(row.unmatched) - total))} stays unmatched.
+      </p>
+      <FormField label="Reason" required>
+        <Textarea maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </FormField>
+      {error && (
+        <p role="alert" className="mt-2 text-danger">
+          {error}
+        </p>
+      )}
+      {problems[0] && <p className="mt-2 text-caption text-foreground-muted">{problems[0]}</p>}
+      <div className="mt-3">
+        <Button variant="primary" disabled={busy || problems.length > 0} onClick={save}>
+          {busy ? 'Proposing…' : 'Propose match'}
+        </Button>
+      </div>
+    </Panel>
+  )
+}
+
+function Reverse({ match, onDone }: { match: rc4.Rc4Match; onDone: () => void }) {
+  const { projectId } = useFpna()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const body: rc4.Rc4MatchInput = { ...match.data, reversal_of: match.id, reason: reason.trim() }
+  return (
+    <>
+      <Button size="sm" variant="danger" onClick={() => setOpen(true)}>
+        Reverse
+      </Button>
+      {open && (
+        <ActionDialog
+          title="Reverse this match"
+          subtitle="A compensating entry restores the unmatched balance; the original stays in the audit trail."
+          intent={`rev:${match.id}`}
+          body={body}
+          run={(key) => fpna.bank.propose(projectId, key, body)}
+          canConfirm={reason.trim().length >= 3}
+          danger
+          onClose={() => setOpen(false)}
+          onDone={() => {
+            setOpen(false)
+            onDone()
+          }}
+        >
+          <FormField label="Reason" required>
+            <Textarea maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </FormField>
+        </ActionDialog>
+      )}
+    </>
+  )
+}
