@@ -1,14 +1,16 @@
 import { useState } from 'react'
+import { newestForecasts } from '../newestForecasts'
 import { Badge, Button, Card, DataTable, FormField, Input, StatTile } from '@shared/components'
 import { fpna, moneyInput, type rc4 } from '@shared/api/planning'
-import { QueryBoundary, monthLabel, useRc2Query } from '@shared/planning'
+import { QueryBoundary, monthLabel } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useProjects } from '@shared/project/project'
 import { isBackendId } from '@shared/planning'
 import { useFpna } from '../fpnaState'
 import { LookupField } from '../LookupField'
 import { useLabels } from '../lookupApi'
 import { usePagedList } from '../usePagedList'
-import { useForecastRun } from '../useForecastRun'
+import { useForecastRun, type RunState } from '../useForecastRun'
 import { ForecastView } from '../ForecastView'
 import { CoverageStrip, LoadMore, Money, Panel } from '../ui'
 import {
@@ -25,7 +27,7 @@ const SCOPE = 'organization' as const
 /** The newest successful organization forecast with (or without) new funding. */
 function useLatest(projectId: string, financing: boolean) {
   return useRc2Query(`fpna-consol:${projectId}:${financing}`, async () => {
-    const page = await fpna.forecasts.list(projectId, { scope: SCOPE, limit: 20 })
+    const page = await newestForecasts(projectId, { scope: SCOPE }, 20)
     const hit = page.items.find((f) => f.data.include_financing === financing)
     return hit ?? null
   })
@@ -127,6 +129,7 @@ export default function Consolidated() {
         {(f) =>
           f ? (
             <Body
+              runs={[a.state, b.state]}
               forecast={f}
               without={without.status === 'ready' ? without.data : null}
               authorized={projects.map((p) => p.id)}
@@ -150,6 +153,7 @@ export default function Consolidated() {
 }
 
 function Body({
+  runs,
   forecast,
   without,
   authorized,
@@ -158,6 +162,7 @@ function Body({
   setDrill,
   range,
 }: {
+  runs: readonly RunState[]
   forecast: rc4.Rc4Forecast
   without: rc4.Rc4Forecast | null
   authorized: string[]
@@ -224,7 +229,8 @@ function Body({
           value={forecast.complete ? String(gaps.length) : 'Unknown'}
         />
       </div>
-      <ForecastView forecast={forecast} />
+      <ForecastView forecast={forecast} runs={runs} />
+      <TransferElimination forecast={forecast} />
       <Panel title="Funding gaps by month">
         {!forecast.complete ? (
           <p className="text-body text-foreground-muted">
@@ -398,6 +404,80 @@ function Body({
         </p>
       </Panel>
     </div>
+  )
+}
+
+/**
+ * Transfers between projects inside a consolidation. A transfer whose two legs are both matched to
+ * the bank is left out of the organization figures (the money did not leave the organization); any
+ * other transfer stays visible as the leg it is, and the forecast says so in its coverage. This
+ * panel lists them and what the server reports; it removes nothing itself.
+ */
+function TransferElimination({ forecast }: { forecast: rc4.Rc4Forecast }) {
+  const { projectId, can } = useFpna()
+  const projects = useProjects()
+  const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? 'Another project'
+  const list = useRc2Query(
+    `fpna-consol-transfers:${projectId}`,
+    () => fpna.transfers.list(projectId, { direction: 'all', limit: 100 }),
+    can('fpna_fundtransfer:view'),
+  )
+  const cov = forecast.coverage.find((c) => c.source === 'internal_transfers')
+  if (!can('fpna_fundtransfer:view')) return null
+  return (
+    <Panel title="Transfers between projects in this consolidation">
+      <QueryBoundary
+        query={list}
+        what="Transfers"
+        operations={['rc42ListTransfers']}
+        isEmpty={(d) => d.items.length === 0}
+        emptyTitle="No transfers between projects"
+      >
+        {(d) => {
+          const live = d.items.filter((t) => ['approved', 'recorded'].includes(t.status))
+          const left = live.filter((t) => t.reconciliation_status === 'reconciled')
+          return (
+            <div className="flex flex-col gap-2">
+              <p className="text-body">
+                {live.length} transfer{live.length === 1 ? '' : 's'} in effect: {left.length} fully
+                matched to the bank (left out of the organization totals),{' '}
+                {live.length - left.length} still visible as a cash leg until both sides are
+                matched.
+              </p>
+              {cov && (
+                <p className="text-caption text-warning">
+                  The forecast reports: {cov.status} — {cov.reason ?? 'no reason given'}
+                </p>
+              )}
+              <DataTable
+                embedded
+                rowKey={(t) => t.id}
+                rows={live}
+                emptyMessage="No transfer is in effect."
+                columns={[
+                  { id: 'r', header: 'Reference', render: (t) => t.reference },
+                  {
+                    id: 'p',
+                    header: 'From → to',
+                    render: (t) =>
+                      `${nameOf(t.source_project_id)} → ${nameOf(t.destination_project_id)}`,
+                  },
+                  { id: 'a', header: 'Amount', render: (t) => <Money value={t.amount} /> },
+                  {
+                    id: 'e',
+                    header: 'In the organization total',
+                    render: (t) =>
+                      t.reconciliation_status === 'reconciled'
+                        ? 'Left out (matched)'
+                        : 'Shown as a leg',
+                  },
+                ]}
+              />
+            </div>
+          )
+        }}
+      </QueryBoundary>
+    </Panel>
   )
 }
 

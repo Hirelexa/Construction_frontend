@@ -1,14 +1,17 @@
 import { useRef, useState } from 'react'
+import { newestForecasts } from '../newestForecasts'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card, DataTable, FormField, Textarea, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { IntentKeys, fpna, type rc4 } from '@shared/api/planning'
-import { NamedSelect, QueryBoundary, monthLabel, useRc2Query } from '@shared/planning'
+import { NamedSelect, QueryBoundary, monthLabel } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { usePagedList } from '../usePagedList'
 import { useNow } from '../useNow'
 import ActionDialog from '../../spcf/ActionDialog'
 import { LoadMore, Panel, SourceList, StatusBadge } from '../ui'
+import { prose, valueText } from '../humanize'
 import { label } from '../format'
 import { route } from '../screens'
 
@@ -24,7 +27,7 @@ export default function Insights() {
     fpna.insights.list(projectId, { limit: 20, cursor }),
   )
   const forecasts = useRc2Query(`fpna-ins-fc:${projectId}:${scope}`, () =>
-    fpna.forecasts.list(projectId, { scope, limit: 20 }),
+    newestForecasts(projectId, { scope }, 20),
   )
   const toast = useToast()
   const keys = useRef(new IntentKeys())
@@ -141,8 +144,8 @@ function InsightCard({
         </Badge>
         {expired && <Badge tone="warning">Expired</Badge>}
       </div>
-      <h3 className="mt-2 text-subheading">{i.title}</h3>
-      <p className="text-body">{i.rationale}</p>
+      <h3 className="mt-2 text-subheading">{prose(i.title)}</h3>
+      <p className="text-body">{prose(i.rationale)}</p>
       <p className="mt-1 text-caption text-foreground-muted">
         Generated {new Date(i.generated_at).toLocaleString('en-IN')} · valid until{' '}
         {new Date(i.expires_at).toLocaleString('en-IN')} · confidence {i.confidence ?? 'not stated'}
@@ -155,8 +158,17 @@ function InsightCard({
           emptyMessage="No evidence was returned."
           columns={[
             { id: 'm', header: 'Evidence', render: (e) => label(e.metric) },
-            { id: 'v', header: 'Value', render: (e) => `${e.value} ${e.unit}` },
-            { id: 'a', header: 'As of', render: (e) => e.as_of },
+            {
+              id: 'v',
+              header: 'Value',
+              render: (e) =>
+                e.unit === 'INR' ? valueText(e.value) : `${valueText(e.value)} ${e.unit}`,
+            },
+            {
+              id: 'a',
+              header: 'As of',
+              render: (e) => new Date(e.as_of).toLocaleDateString('en-IN'),
+            },
             { id: 's', header: 'Source', render: (e) => <SourceList sources={[e.source]} /> },
           ]}
         />
@@ -164,7 +176,7 @@ function InsightCard({
       {i.limitations.length > 0 && (
         <ul className="mt-2 list-disc pl-5 text-caption text-foreground-muted">
           {i.limitations.map((l) => (
-            <li key={l}>{l}</li>
+            <li key={l}>{prose(l)}</li>
           ))}
         </ul>
       )}

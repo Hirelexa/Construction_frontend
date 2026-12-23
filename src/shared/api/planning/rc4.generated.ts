@@ -3,7 +3,8 @@
 // SHA-256: 9113bc79f4a1c24958cb774765e0a15f00769b66ce4320430ce64774b081132e
 // RC2 names that collide with the legacy runtime contract: Performance -> SalesPlanPerformance, RowIssue -> PlanningImportRowIssue.
 
-export const RC4_CONTRACT_SHA256 = '9113bc79f4a1c24958cb774765e0a15f00769b66ce4320430ce64774b081132e'
+export const RC4_CONTRACT_SHA256 =
+  '9113bc79f4a1c24958cb774765e0a15f00769b66ce4320430ce64774b081132e'
 export const RC4_VERSION = '1.0.0-rc.4'
 
 export interface Rc4Error {
@@ -30,7 +31,7 @@ export interface Rc4Source {
 
 export interface Rc4Coverage {
   source: string
-  status: "complete" | "partial" | "missing" | "stale" | "unavailable"
+  status: 'complete' | 'partial' | 'missing' | 'stale' | 'unavailable'
   as_of: string | null
   reason: string | null
 }
@@ -39,7 +40,7 @@ export interface Rc4Context {
   project_id: string
   organization_id: string
   fiscal_start_month: number
-  currency: "INR"
+  currency: 'INR'
   timezone: string
   permissions: string[]
   feeds: Rc4Coverage[]
@@ -55,7 +56,7 @@ export interface Rc4Option {
 
 export interface Rc4Decision {
   expected_version: number
-  action: "submit" | "return" | "reject" | "approve" | "activate" | "cancel"
+  action: 'submit' | 'return' | 'reject' | 'approve' | 'activate' | 'cancel'
   reason: string
   approval_id?: string
 }
@@ -77,7 +78,15 @@ export interface Rc4Line {
   key: string
   dimensions: Rc4Dims
   annual: string
-  method: "equal" | "manual" | "percentage" | "seasonal" | "sales" | "milestone" | "history" | "recommendation"
+  method:
+    | 'equal'
+    | 'manual'
+    | 'percentage'
+    | 'seasonal'
+    | 'sales'
+    | 'milestone'
+    | 'history'
+    | 'recommendation'
   months: Rc4Bucket[] | Rc4Bucket[]
   basis?: Rc4Source
 }
@@ -86,8 +95,8 @@ export interface Rc4PlanInput {
   name: string
   fiscal_start: string
   owner_id: string
-  currency: "INR"
-  policy: "approval" | "lapse" | "reserve" | "carry_next"
+  currency: 'INR'
+  policy: 'approval' | 'lapse' | 'reserve' | 'carry_next'
   lines: Rc4Line[]
 }
 
@@ -103,7 +112,16 @@ export interface Rc4Plan {
   id: string
   project_id: string
   version: number
-  status: "draft" | "submitted" | "returned" | "approved" | "active" | "rejected" | "superseded" | "cancelled" | "closed"
+  status:
+    | 'draft'
+    | 'submitted'
+    | 'returned'
+    | 'approved'
+    | 'active'
+    | 'rejected'
+    | 'superseded'
+    | 'cancelled'
+    | 'closed'
   approval_id: string | null
   data: Rc4PlanInput
   total: string
@@ -150,7 +168,7 @@ export interface Rc4Leg {
 }
 
 export interface Rc4MoveInput {
-  kind: "carry_next" | "spread" | "transfer" | "reserve" | "defer" | "lapse" | "supplement"
+  kind: 'carry_next' | 'spread' | 'transfer' | 'reserve' | 'defer' | 'lapse' | 'supplement'
   reason: string
   legs: Rc4Leg[]
   reserve_delta: string
@@ -176,7 +194,16 @@ export interface Rc4Move {
   id: string
   project_id: string
   version: number
-  status: "draft" | "submitted" | "returned" | "approved" | "active" | "rejected" | "superseded" | "cancelled" | "closed"
+  status:
+    | 'draft'
+    | 'submitted'
+    | 'returned'
+    | 'approved'
+    | 'active'
+    | 'rejected'
+    | 'superseded'
+    | 'cancelled'
+    | 'closed'
   approval_id: string | null
   data: Rc4MoveInput
   actions: string[]
@@ -187,11 +214,11 @@ export interface Rc4Cash {
   id: string
   source: Rc4Source
   obligation_key: string
-  direction: "in" | "out"
-  class: "operating" | "investing" | "financing"
-  stage: "planned" | "committed" | "invoiced" | "recorded" | "cleared" | "reversed"
+  direction: 'in' | 'out'
+  class: 'operating' | 'investing' | 'financing'
+  stage: 'planned' | 'committed' | 'invoiced' | 'recorded' | 'cleared' | 'reversed'
   amount: string
-  currency: "INR"
+  currency: 'INR'
   due_on: string | null
   cleared_on: string | null
   remaining: string
@@ -224,7 +251,16 @@ export interface Rc4RevenuePlan {
   id: string
   project_id: string
   version: number
-  status: "draft" | "submitted" | "returned" | "approved" | "active" | "rejected" | "superseded" | "cancelled" | "closed"
+  status:
+    | 'draft'
+    | 'submitted'
+    | 'returned'
+    | 'approved'
+    | 'active'
+    | 'rejected'
+    | 'superseded'
+    | 'cancelled'
+    | 'closed'
   approval_id: string | null
   data: Rc4RevenueInput
   actions: string[]
@@ -235,13 +271,13 @@ export interface Rc4FacilityInput {
   reference: string
   purpose: string
   sanctioned: string
-  currency: "INR"
+  currency: 'INR'
   annual_rate: string
   term_months: number
   first_due: string
-  method: "emi" | "equal_principal" | "bullet" | "custom"
+  method: 'emi' | 'equal_principal' | 'bullet' | 'custom'
   moratorium_months: number
-  interest_treatment: "pay" | "capitalize"
+  interest_treatment: 'pay' | 'capitalize'
   fees: string
   schedule?: Rc4Instalment[]
 }
@@ -250,7 +286,16 @@ export interface Rc4Facility {
   id: string
   project_id: string
   version: number
-  status: "draft" | "submitted" | "returned" | "approved" | "active" | "rejected" | "superseded" | "cancelled" | "closed"
+  status:
+    | 'draft'
+    | 'submitted'
+    | 'returned'
+    | 'approved'
+    | 'active'
+    | 'rejected'
+    | 'superseded'
+    | 'cancelled'
+    | 'closed'
   approval_id: string | null
   terms: Rc4FacilityInput
   drawn: string
@@ -275,7 +320,7 @@ export interface Rc4Instalment {
 
 export interface Rc4Schedule {
   facility_id: string | null
-  basis: "indicative" | "contractual" | "actual"
+  basis: 'indicative' | 'contractual' | 'actual'
   rows: Rc4Instalment[]
   total_principal: string
   total_interest: string
@@ -295,7 +340,7 @@ export interface Rc4Simulation {
 
 export interface Rc4LoanEventInput {
   expected_version: number
-  kind: "draw" | "repayment" | "prepayment" | "fee" | "reversal"
+  kind: 'draw' | 'repayment' | 'prepayment' | 'fee' | 'reversal'
   on: string
   principal: string
   interest: string
@@ -310,7 +355,16 @@ export interface Rc4LoanEvent {
   id: string
   project_id: string
   version: number
-  status: "draft" | "submitted" | "returned" | "approved" | "active" | "rejected" | "superseded" | "cancelled" | "closed"
+  status:
+    | 'draft'
+    | 'submitted'
+    | 'returned'
+    | 'approved'
+    | 'active'
+    | 'rejected'
+    | 'superseded'
+    | 'cancelled'
+    | 'closed'
   approval_id: string | null
   facility_id: string
   data: Rc4LoanEventInput
@@ -324,7 +378,7 @@ export interface Rc4BankRow {
   account_id: string
   on: string
   amount: string
-  direction: "in" | "out"
+  direction: 'in' | 'out'
   masked_reference: string
   unmatched: string
 }
@@ -347,14 +401,23 @@ export interface Rc4Match {
   id: string
   project_id: string
   version: number
-  status: "draft" | "submitted" | "returned" | "approved" | "active" | "rejected" | "superseded" | "cancelled" | "closed"
+  status:
+    | 'draft'
+    | 'submitted'
+    | 'returned'
+    | 'approved'
+    | 'active'
+    | 'rejected'
+    | 'superseded'
+    | 'cancelled'
+    | 'closed'
   approval_id: string | null
   data: Rc4MatchInput
   actions: string[]
 }
 
 export interface Rc4Check {
-  kind: "bank" | "budget" | "forecast"
+  kind: 'bank' | 'budget' | 'forecast'
   month: string
   expected: string | null
   observed: string | null
@@ -379,17 +442,26 @@ export interface Rc4Scenario {
   id: string
   project_id: string
   version: number
-  status: "draft" | "submitted" | "returned" | "approved" | "active" | "rejected" | "superseded" | "cancelled" | "closed"
+  status:
+    | 'draft'
+    | 'submitted'
+    | 'returned'
+    | 'approved'
+    | 'active'
+    | 'rejected'
+    | 'superseded'
+    | 'cancelled'
+    | 'closed'
   approval_id: string | null
   data: Rc4ScenarioInput
 }
 
 export interface Rc4Run {
-  scope: "project" | "organization"
+  scope: 'project' | 'organization'
   as_of: string
   start: string
   months: number
-  grain: "day" | "week" | "month"
+  grain: 'day' | 'week' | 'month'
   scenario_id?: string
   opening_source_id: string
   reserve: string
@@ -398,7 +470,7 @@ export interface Rc4Run {
 
 export interface Rc4Job {
   id: string
-  state: "queued" | "running" | "succeeded" | "failed"
+  state: 'queued' | 'running' | 'succeeded' | 'failed'
   result_id: string | null
   error: string | null
   updated_at: string
@@ -438,8 +510,8 @@ export interface Rc4Forecast {
 
 export interface Rc4Overview {
   as_of: string
-  scope: "project" | "organization"
-  currency: "INR"
+  scope: 'project' | 'organization'
+  currency: 'INR'
   approved: string | null
   consumed: string | null
   committed: string | null
@@ -463,14 +535,15 @@ export interface Rc4Evidence {
 export interface Rc4Insight {
   id: string
   version: number
-  kind: "underspend" | "overrun" | "collection_risk" | "shortage" | "channel_cost" | "debt_dependency"
-  status: "new" | "reviewed" | "dismissed" | "converted"
+  kind:
+    'underspend' | 'overrun' | 'collection_risk' | 'shortage' | 'channel_cost' | 'debt_dependency'
+  status: 'new' | 'reviewed' | 'dismissed' | 'converted'
   title: string
   rationale: string
   evidence: Rc4Evidence[]
   confidence: string | null
   limitations: string[]
-  generated_by: "rules" | "model"
+  generated_by: 'rules' | 'model'
   model_version: string
   generated_at: string
   expires_at: string
@@ -486,7 +559,7 @@ export interface Rc4Analyse {
 
 export interface Rc4Review {
   expected_version: number
-  action: "review" | "dismiss"
+  action: 'review' | 'dismiss'
   reason: string
 }
 
@@ -494,7 +567,16 @@ export interface Rc4Closure {
   id: string
   project_id: string
   version: number
-  status: "draft" | "submitted" | "returned" | "approved" | "active" | "rejected" | "superseded" | "cancelled" | "closed"
+  status:
+    | 'draft'
+    | 'submitted'
+    | 'returned'
+    | 'approved'
+    | 'active'
+    | 'rejected'
+    | 'superseded'
+    | 'cancelled'
+    | 'closed'
   approval_id: string | null
   month: string
   blockers: string[]
@@ -538,11 +620,11 @@ export interface Rc4Change {
 }
 
 export interface Rc4Export {
-  report: "budget" | "revenue" | "cash" | "loan" | "forecast" | "reconciliation" | "audit"
-  scope: "project" | "organization"
+  report: 'budget' | 'revenue' | 'cash' | 'loan' | 'forecast' | 'reconciliation' | 'audit'
+  scope: 'project' | 'organization'
   start: string
   end: string
-  format: "csv" | "xlsx"
+  format: 'csv' | 'xlsx'
   forecast_id?: string
 }
 
@@ -661,7 +743,7 @@ export interface Rc4Resolution {
   expected_version: number
   reason: string
   owner_id?: string
-  action: "assign" | "resolve" | "reopen"
+  action: 'assign' | 'resolve' | 'reopen'
   source: Rc4Source
 }
 
@@ -669,10 +751,10 @@ export interface Rc4Exception {
   id: string
   version: number
   month: string
-  state: "open" | "assigned" | "resolved"
+  state: 'open' | 'assigned' | 'resolved'
   owner_id: string | null
   source: Rc4Source
-  kind: "bank" | "budget" | "forecast"
+  kind: 'bank' | 'budget' | 'forecast'
   detail: string
   blocking: boolean
 }
@@ -690,1052 +772,841 @@ export interface Rc4Reopen {
 import type { Rc2Operation } from './rc2.generated'
 export const RC4_OPERATIONS = [
   {
-    "operationId": "rc4GetContext",
-    "method": "GET",
-    "path": "/fpna/context",
-    "permission": "fpna_access:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Context"
+    operationId: 'rc4GetContext',
+    method: 'GET',
+    path: '/fpna/context',
+    permission: 'fpna_access:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4Context',
   },
   {
-    "operationId": "rc4ListLookups",
-    "method": "GET",
-    "path": "/fpna/lookups",
-    "permission": "fpna_access:view",
-    "idempotent": false,
-    "query": [
-      "kind",
-      "search",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "kind"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4OptionPage"
+    operationId: 'rc4ListLookups',
+    method: 'GET',
+    path: '/fpna/lookups',
+    permission: 'fpna_access:view',
+    idempotent: false,
+    query: ['kind', 'search', 'cursor', 'limit'],
+    requiredQuery: ['kind'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4OptionPage',
   },
   {
-    "operationId": "rc4GetOverview",
-    "method": "GET",
-    "path": "/fpna/overview",
-    "permission": "fpna_dashboard:view",
-    "idempotent": false,
-    "query": [
-      "start",
-      "end",
-      "scope",
-      "as_of",
-      "department_id",
-      "cost_center_id",
-      "category_id",
-      "campaign_id"
+    operationId: 'rc4GetOverview',
+    method: 'GET',
+    path: '/fpna/overview',
+    permission: 'fpna_dashboard:view',
+    idempotent: false,
+    query: [
+      'start',
+      'end',
+      'scope',
+      'as_of',
+      'department_id',
+      'cost_center_id',
+      'category_id',
+      'campaign_id',
     ],
-    "requiredQuery": [
-      "start",
-      "end",
-      "scope",
-      "as_of"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Overview"
+    requiredQuery: ['start', 'end', 'scope', 'as_of'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4Overview',
   },
   {
-    "operationId": "rc4ListBudgets",
-    "method": "GET",
-    "path": "/fpna/budgets",
-    "permission": "fpna_budget:view",
-    "idempotent": false,
-    "query": [
-      "fiscal_start",
-      "status",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "fiscal_start"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4PlanPage"
+    operationId: 'rc4ListBudgets',
+    method: 'GET',
+    path: '/fpna/budgets',
+    permission: 'fpna_budget:view',
+    idempotent: false,
+    query: ['fiscal_start', 'status', 'cursor', 'limit'],
+    requiredQuery: ['fiscal_start'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4PlanPage',
   },
   {
-    "operationId": "rc4CreateBudget",
-    "method": "POST",
-    "path": "/fpna/budgets",
-    "permission": "fpna_budget:edit",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4Create",
-    "status": 201,
-    "response": "Rc4Plan"
+    operationId: 'rc4CreateBudget',
+    method: 'POST',
+    path: '/fpna/budgets',
+    permission: 'fpna_budget:edit',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4Create',
+    status: 201,
+    response: 'Rc4Plan',
   },
   {
-    "operationId": "rc4PreviewBudget",
-    "method": "POST",
-    "path": "/fpna/budgets/preview",
-    "permission": "fpna_budget:edit",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4PlanInput",
-    "status": 200,
-    "response": "Rc4Preview"
+    operationId: 'rc4PreviewBudget',
+    method: 'POST',
+    path: '/fpna/budgets/preview',
+    permission: 'fpna_budget:edit',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4PlanInput',
+    status: 200,
+    response: 'Rc4Preview',
   },
   {
-    "operationId": "rc4GetBudget",
-    "method": "GET",
-    "path": "/fpna/budgets/{id}",
-    "permission": "fpna_budget:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Plan"
+    operationId: 'rc4GetBudget',
+    method: 'GET',
+    path: '/fpna/budgets/{id}',
+    permission: 'fpna_budget:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4Plan',
   },
   {
-    "operationId": "rc4ReviseBudget",
-    "method": "POST",
-    "path": "/fpna/budgets/{id}/revisions",
-    "permission": "fpna_budget:edit",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Revise",
-    "status": 201,
-    "response": "Rc4Plan"
+    operationId: 'rc4ReviseBudget',
+    method: 'POST',
+    path: '/fpna/budgets/{id}/revisions',
+    permission: 'fpna_budget:edit',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Revise',
+    status: 201,
+    response: 'Rc4Plan',
   },
   {
-    "operationId": "rc4ListVersions",
-    "method": "GET",
-    "path": "/fpna/budgets/{id}/versions",
-    "permission": "fpna_budget:view",
-    "idempotent": false,
-    "query": [
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4PlanPage"
+    operationId: 'rc4ListVersions',
+    method: 'GET',
+    path: '/fpna/budgets/{id}/versions',
+    permission: 'fpna_budget:view',
+    idempotent: false,
+    query: ['cursor', 'limit'],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4PlanPage',
   },
   {
-    "operationId": "rc4ActBudget",
-    "method": "POST",
-    "path": "/fpna/budgets/{id}/actions",
-    "permission": "fpna_budget:act",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Decision",
-    "status": 200,
-    "response": "Rc4Plan"
+    operationId: 'rc4ActBudget',
+    method: 'POST',
+    path: '/fpna/budgets/{id}/actions',
+    permission: 'fpna_budget:act',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Decision',
+    status: 200,
+    response: 'Rc4Plan',
   },
   {
-    "operationId": "rc4ListUtilization",
-    "method": "GET",
-    "path": "/fpna/utilization",
-    "permission": "fpna_budget:view",
-    "idempotent": false,
-    "query": [
-      "start",
-      "end",
-      "scope",
-      "plan_id",
-      "department_id",
-      "cost_center_id",
-      "category_id",
-      "campaign_id",
-      "cursor",
-      "limit"
+    operationId: 'rc4ListUtilization',
+    method: 'GET',
+    path: '/fpna/utilization',
+    permission: 'fpna_budget:view',
+    idempotent: false,
+    query: [
+      'start',
+      'end',
+      'scope',
+      'plan_id',
+      'department_id',
+      'cost_center_id',
+      'category_id',
+      'campaign_id',
+      'cursor',
+      'limit',
     ],
-    "requiredQuery": [
-      "start",
-      "end",
-      "scope"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4UsePage"
+    requiredQuery: ['start', 'end', 'scope'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4UsePage',
   },
   {
-    "operationId": "rc4PreviewAdjustment",
-    "method": "POST",
-    "path": "/fpna/adjustments/preview",
-    "permission": "fpna_transfer:create",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4MoveInput",
-    "status": 200,
-    "response": "Rc4MovePreview"
+    operationId: 'rc4PreviewAdjustment',
+    method: 'POST',
+    path: '/fpna/adjustments/preview',
+    permission: 'fpna_transfer:create',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4MoveInput',
+    status: 200,
+    response: 'Rc4MovePreview',
   },
   {
-    "operationId": "rc4CreateAdjustment",
-    "method": "POST",
-    "path": "/fpna/adjustments",
-    "permission": "fpna_transfer:create",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4MoveCreate",
-    "status": 201,
-    "response": "Rc4Move"
+    operationId: 'rc4CreateAdjustment',
+    method: 'POST',
+    path: '/fpna/adjustments',
+    permission: 'fpna_transfer:create',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4MoveCreate',
+    status: 201,
+    response: 'Rc4Move',
   },
   {
-    "operationId": "rc4ListAdjustments",
-    "method": "GET",
-    "path": "/fpna/adjustments",
-    "permission": "fpna_transfer:view",
-    "idempotent": false,
-    "query": [
-      "plan_id",
-      "month",
-      "status",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4MovePage"
+    operationId: 'rc4ListAdjustments',
+    method: 'GET',
+    path: '/fpna/adjustments',
+    permission: 'fpna_transfer:view',
+    idempotent: false,
+    query: ['plan_id', 'month', 'status', 'cursor', 'limit'],
+    requiredQuery: [],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4MovePage',
   },
   {
-    "operationId": "rc4GetAdjustment",
-    "method": "GET",
-    "path": "/fpna/adjustments/{id}",
-    "permission": "fpna_transfer:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Move"
+    operationId: 'rc4GetAdjustment',
+    method: 'GET',
+    path: '/fpna/adjustments/{id}',
+    permission: 'fpna_transfer:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4Move',
   },
   {
-    "operationId": "rc4ActAdjustment",
-    "method": "POST",
-    "path": "/fpna/adjustments/{id}/actions",
-    "permission": "fpna_transfer:act",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Decision",
-    "status": 200,
-    "response": "Rc4Move"
+    operationId: 'rc4ActAdjustment',
+    method: 'POST',
+    path: '/fpna/adjustments/{id}/actions',
+    permission: 'fpna_transfer:act',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Decision',
+    status: 200,
+    response: 'Rc4Move',
   },
   {
-    "operationId": "rc4ListRevenue",
-    "method": "GET",
-    "path": "/fpna/revenue",
-    "permission": "fpna_revenue:view",
-    "idempotent": false,
-    "query": [
-      "start",
-      "end",
-      "scope",
-      "department_id",
-      "cost_center_id",
-      "category_id",
-      "campaign_id",
-      "cursor",
-      "limit"
+    operationId: 'rc4ListRevenue',
+    method: 'GET',
+    path: '/fpna/revenue',
+    permission: 'fpna_revenue:view',
+    idempotent: false,
+    query: [
+      'start',
+      'end',
+      'scope',
+      'department_id',
+      'cost_center_id',
+      'category_id',
+      'campaign_id',
+      'cursor',
+      'limit',
     ],
-    "requiredQuery": [
-      "start",
-      "end",
-      "scope"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4RevenuePage"
+    requiredQuery: ['start', 'end', 'scope'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4RevenuePage',
   },
   {
-    "operationId": "rc4CreateRevenuePlan",
-    "method": "POST",
-    "path": "/fpna/revenue-plans",
-    "permission": "fpna_revenue:edit",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4RevenueInput",
-    "status": 201,
-    "response": "Rc4RevenuePlan"
+    operationId: 'rc4CreateRevenuePlan',
+    method: 'POST',
+    path: '/fpna/revenue-plans',
+    permission: 'fpna_revenue:edit',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4RevenueInput',
+    status: 201,
+    response: 'Rc4RevenuePlan',
   },
   {
-    "operationId": "rc4ListRevenuePlans",
-    "method": "GET",
-    "path": "/fpna/revenue-plans",
-    "permission": "fpna_revenue:view",
-    "idempotent": false,
-    "query": [
-      "fiscal_start",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "fiscal_start"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4RevenuePlanPage"
+    operationId: 'rc4ListRevenuePlans',
+    method: 'GET',
+    path: '/fpna/revenue-plans',
+    permission: 'fpna_revenue:view',
+    idempotent: false,
+    query: ['fiscal_start', 'cursor', 'limit'],
+    requiredQuery: ['fiscal_start'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4RevenuePlanPage',
   },
   {
-    "operationId": "rc4ActRevenuePlan",
-    "method": "POST",
-    "path": "/fpna/revenue-plans/{id}/actions",
-    "permission": "fpna_revenue:act",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Decision",
-    "status": 200,
-    "response": "Rc4RevenuePlan"
+    operationId: 'rc4ActRevenuePlan',
+    method: 'POST',
+    path: '/fpna/revenue-plans/{id}/actions',
+    permission: 'fpna_revenue:act',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Decision',
+    status: 200,
+    response: 'Rc4RevenuePlan',
   },
   {
-    "operationId": "rc4ListCash",
-    "method": "GET",
-    "path": "/fpna/cash",
-    "permission": "fpna_cash:view",
-    "idempotent": false,
-    "query": [
-      "start",
-      "end",
-      "scope",
-      "direction",
-      "source_module",
-      "stage",
-      "department_id",
-      "cost_center_id",
-      "category_id",
-      "campaign_id",
-      "cursor",
-      "limit"
+    operationId: 'rc4ListCash',
+    method: 'GET',
+    path: '/fpna/cash',
+    permission: 'fpna_cash:view',
+    idempotent: false,
+    query: [
+      'start',
+      'end',
+      'scope',
+      'direction',
+      'source_module',
+      'stage',
+      'department_id',
+      'cost_center_id',
+      'category_id',
+      'campaign_id',
+      'cursor',
+      'limit',
     ],
-    "requiredQuery": [
-      "start",
-      "end",
-      "scope",
-      "direction"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4CashPage"
+    requiredQuery: ['start', 'end', 'scope', 'direction'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4CashPage',
   },
   {
-    "operationId": "rc4GetCash",
-    "method": "GET",
-    "path": "/fpna/cash/{id}",
-    "permission": "fpna_cash:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Cash"
+    operationId: 'rc4GetCash',
+    method: 'GET',
+    path: '/fpna/cash/{id}',
+    permission: 'fpna_cash:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4Cash',
   },
   {
-    "operationId": "rc4ListFacilities",
-    "method": "GET",
-    "path": "/fpna/facilities",
-    "permission": "fpna_debt:view",
-    "idempotent": false,
-    "query": [
-      "status",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4FacilityPage"
+    operationId: 'rc4ListFacilities',
+    method: 'GET',
+    path: '/fpna/facilities',
+    permission: 'fpna_debt:view',
+    idempotent: false,
+    query: ['status', 'cursor', 'limit'],
+    requiredQuery: [],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4FacilityPage',
   },
   {
-    "operationId": "rc4CreateFacility",
-    "method": "POST",
-    "path": "/fpna/facilities",
-    "permission": "fpna_debt:create",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4FacilityInput",
-    "status": 201,
-    "response": "Rc4Facility"
+    operationId: 'rc4CreateFacility',
+    method: 'POST',
+    path: '/fpna/facilities',
+    permission: 'fpna_debt:create',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4FacilityInput',
+    status: 201,
+    response: 'Rc4Facility',
   },
   {
-    "operationId": "rc4GetFacility",
-    "method": "GET",
-    "path": "/fpna/facilities/{id}",
-    "permission": "fpna_debt:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Facility"
+    operationId: 'rc4GetFacility',
+    method: 'GET',
+    path: '/fpna/facilities/{id}',
+    permission: 'fpna_debt:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4Facility',
   },
   {
-    "operationId": "rc4ActFacility",
-    "method": "POST",
-    "path": "/fpna/facilities/{id}/actions",
-    "permission": "fpna_debt:act",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Decision",
-    "status": 200,
-    "response": "Rc4Facility"
+    operationId: 'rc4ActFacility',
+    method: 'POST',
+    path: '/fpna/facilities/{id}/actions',
+    permission: 'fpna_debt:act',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Decision',
+    status: 200,
+    response: 'Rc4Facility',
   },
   {
-    "operationId": "rc4SimulateDebt",
-    "method": "POST",
-    "path": "/fpna/facilities/simulate",
-    "permission": "fpna_debt:view",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4Simulation",
-    "status": 200,
-    "response": "Rc4Schedule"
+    operationId: 'rc4SimulateDebt',
+    method: 'POST',
+    path: '/fpna/facilities/simulate',
+    permission: 'fpna_debt:view',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4Simulation',
+    status: 200,
+    response: 'Rc4Schedule',
   },
   {
-    "operationId": "rc4GetSchedule",
-    "method": "GET",
-    "path": "/fpna/facilities/{id}/schedule",
-    "permission": "fpna_debt:view",
-    "idempotent": false,
-    "query": [
-      "as_of"
-    ],
-    "requiredQuery": [
-      "as_of"
-    ],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Schedule"
+    operationId: 'rc4GetSchedule',
+    method: 'GET',
+    path: '/fpna/facilities/{id}/schedule',
+    permission: 'fpna_debt:view',
+    idempotent: false,
+    query: ['as_of'],
+    requiredQuery: ['as_of'],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4Schedule',
   },
   {
-    "operationId": "rc4CreateDebtEvent",
-    "method": "POST",
-    "path": "/fpna/facilities/{id}/events",
-    "permission": "fpna_debt:record",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4LoanEventInput",
-    "status": 201,
-    "response": "Rc4LoanEvent"
+    operationId: 'rc4CreateDebtEvent',
+    method: 'POST',
+    path: '/fpna/facilities/{id}/events',
+    permission: 'fpna_debt:record',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4LoanEventInput',
+    status: 201,
+    response: 'Rc4LoanEvent',
   },
   {
-    "operationId": "rc4ListDebtEvents",
-    "method": "GET",
-    "path": "/fpna/facilities/{id}/events",
-    "permission": "fpna_debt:view",
-    "idempotent": false,
-    "query": [
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4LoanEventPage"
+    operationId: 'rc4ListDebtEvents',
+    method: 'GET',
+    path: '/fpna/facilities/{id}/events',
+    permission: 'fpna_debt:view',
+    idempotent: false,
+    query: ['cursor', 'limit'],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4LoanEventPage',
   },
   {
-    "operationId": "rc4ActDebtEvent",
-    "method": "POST",
-    "path": "/fpna/debt-events/{id}/actions",
-    "permission": "fpna_debt:act",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Decision",
-    "status": 200,
-    "response": "Rc4LoanEvent"
+    operationId: 'rc4ActDebtEvent',
+    method: 'POST',
+    path: '/fpna/debt-events/{id}/actions',
+    permission: 'fpna_debt:act',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Decision',
+    status: 200,
+    response: 'Rc4LoanEvent',
   },
   {
-    "operationId": "rc4ListBankRows",
-    "method": "GET",
-    "path": "/fpna/bank-rows",
-    "permission": "fpna_bank:view",
-    "idempotent": false,
-    "query": [
-      "start",
-      "end",
-      "account_id",
-      "unmatched_only",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "start",
-      "end",
-      "account_id"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4BankRowPage"
+    operationId: 'rc4ListBankRows',
+    method: 'GET',
+    path: '/fpna/bank-rows',
+    permission: 'fpna_bank:view',
+    idempotent: false,
+    query: ['start', 'end', 'account_id', 'unmatched_only', 'cursor', 'limit'],
+    requiredQuery: ['start', 'end', 'account_id'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4BankRowPage',
   },
   {
-    "operationId": "rc4ProposeMatch",
-    "method": "POST",
-    "path": "/fpna/matches",
-    "permission": "fpna_bank:match",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4MatchInput",
-    "status": 201,
-    "response": "Rc4Match"
+    operationId: 'rc4ProposeMatch',
+    method: 'POST',
+    path: '/fpna/matches',
+    permission: 'fpna_bank:match',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4MatchInput',
+    status: 201,
+    response: 'Rc4Match',
   },
   {
-    "operationId": "rc4ListMatches",
-    "method": "GET",
-    "path": "/fpna/matches",
-    "permission": "fpna_bank:view",
-    "idempotent": false,
-    "query": [
-      "start",
-      "end",
-      "account_id",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "start",
-      "end",
-      "account_id"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4MatchPage"
+    operationId: 'rc4ListMatches',
+    method: 'GET',
+    path: '/fpna/matches',
+    permission: 'fpna_bank:view',
+    idempotent: false,
+    query: ['start', 'end', 'account_id', 'cursor', 'limit'],
+    requiredQuery: ['start', 'end', 'account_id'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4MatchPage',
   },
   {
-    "operationId": "rc4ActMatch",
-    "method": "POST",
-    "path": "/fpna/matches/{id}/actions",
-    "permission": "fpna_bank:act",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Decision",
-    "status": 200,
-    "response": "Rc4Match"
+    operationId: 'rc4ActMatch',
+    method: 'POST',
+    path: '/fpna/matches/{id}/actions',
+    permission: 'fpna_bank:act',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Decision',
+    status: 200,
+    response: 'Rc4Match',
   },
   {
-    "operationId": "rc4ListChecks",
-    "method": "GET",
-    "path": "/fpna/checks",
-    "permission": "fpna_reconcile:view",
-    "idempotent": false,
-    "query": [
-      "start",
-      "end",
-      "kind",
-      "forecast_id",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "start",
-      "end",
-      "kind"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4CheckPage"
+    operationId: 'rc4ListChecks',
+    method: 'GET',
+    path: '/fpna/checks',
+    permission: 'fpna_reconcile:view',
+    idempotent: false,
+    query: ['start', 'end', 'kind', 'forecast_id', 'cursor', 'limit'],
+    requiredQuery: ['start', 'end', 'kind'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4CheckPage',
   },
   {
-    "operationId": "rc4CreateScenario",
-    "method": "POST",
-    "path": "/fpna/scenarios",
-    "permission": "fpna_forecast:create",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4ScenarioInput",
-    "status": 201,
-    "response": "Rc4Scenario"
+    operationId: 'rc4CreateScenario',
+    method: 'POST',
+    path: '/fpna/scenarios',
+    permission: 'fpna_forecast:create',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4ScenarioInput',
+    status: 201,
+    response: 'Rc4Scenario',
   },
   {
-    "operationId": "rc4ListScenarios",
-    "method": "GET",
-    "path": "/fpna/scenarios",
-    "permission": "fpna_forecast:view",
-    "idempotent": false,
-    "query": [
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4ScenarioPage"
+    operationId: 'rc4ListScenarios',
+    method: 'GET',
+    path: '/fpna/scenarios',
+    permission: 'fpna_forecast:view',
+    idempotent: false,
+    query: ['cursor', 'limit'],
+    requiredQuery: [],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4ScenarioPage',
   },
   {
-    "operationId": "rc4RunForecast",
-    "method": "POST",
-    "path": "/fpna/forecasts/run",
-    "permission": "fpna_forecast:run",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4Run",
-    "status": 202,
-    "response": "Rc4Job"
+    operationId: 'rc4RunForecast',
+    method: 'POST',
+    path: '/fpna/forecasts/run',
+    permission: 'fpna_forecast:run',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4Run',
+    status: 202,
+    response: 'Rc4Job',
   },
   {
-    "operationId": "rc4GetJob",
-    "method": "GET",
-    "path": "/fpna/jobs/{id}",
-    "permission": "fpna_forecast:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Job"
+    operationId: 'rc4GetJob',
+    method: 'GET',
+    path: '/fpna/jobs/{id}',
+    permission: 'fpna_forecast:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4Job',
   },
   {
-    "operationId": "rc4ListForecasts",
-    "method": "GET",
-    "path": "/fpna/forecasts",
-    "permission": "fpna_forecast:view",
-    "idempotent": false,
-    "query": [
-      "scope",
-      "scenario_id",
-      "as_of",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "scope"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4ForecastPage"
+    operationId: 'rc4ListForecasts',
+    method: 'GET',
+    path: '/fpna/forecasts',
+    permission: 'fpna_forecast:view',
+    idempotent: false,
+    query: ['scope', 'scenario_id', 'as_of', 'cursor', 'limit'],
+    requiredQuery: ['scope'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4ForecastPage',
   },
   {
-    "operationId": "rc4GetForecast",
-    "method": "GET",
-    "path": "/fpna/forecasts/{id}",
-    "permission": "fpna_forecast:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Forecast"
+    operationId: 'rc4GetForecast',
+    method: 'GET',
+    path: '/fpna/forecasts/{id}',
+    permission: 'fpna_forecast:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4Forecast',
   },
   {
-    "operationId": "rc4ListEntries",
-    "method": "GET",
-    "path": "/fpna/forecasts/{id}/entries",
-    "permission": "fpna_forecast:view",
-    "idempotent": false,
-    "query": [
-      "start",
-      "end",
-      "direction",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "start",
-      "end"
-    ],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4CashPage"
+    operationId: 'rc4ListEntries',
+    method: 'GET',
+    path: '/fpna/forecasts/{id}/entries',
+    permission: 'fpna_forecast:view',
+    idempotent: false,
+    query: ['start', 'end', 'direction', 'cursor', 'limit'],
+    requiredQuery: ['start', 'end'],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4CashPage',
   },
   {
-    "operationId": "rc4Analyse",
-    "method": "POST",
-    "path": "/fpna/insights/analyse",
-    "permission": "fpna_insight:run",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4Analyse",
-    "status": 200,
-    "response": "Rc4InsightPage"
+    operationId: 'rc4Analyse',
+    method: 'POST',
+    path: '/fpna/insights/analyse',
+    permission: 'fpna_insight:run',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4Analyse',
+    status: 200,
+    response: 'Rc4InsightPage',
   },
   {
-    "operationId": "rc4ListInsights",
-    "method": "GET",
-    "path": "/fpna/insights",
-    "permission": "fpna_insight:view",
-    "idempotent": false,
-    "query": [
-      "forecast_id",
-      "month",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4InsightPage"
+    operationId: 'rc4ListInsights',
+    method: 'GET',
+    path: '/fpna/insights',
+    permission: 'fpna_insight:view',
+    idempotent: false,
+    query: ['forecast_id', 'month', 'cursor', 'limit'],
+    requiredQuery: [],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4InsightPage',
   },
   {
-    "operationId": "rc4GetInsight",
-    "method": "GET",
-    "path": "/fpna/insights/{id}",
-    "permission": "fpna_insight:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Insight"
+    operationId: 'rc4GetInsight',
+    method: 'GET',
+    path: '/fpna/insights/{id}',
+    permission: 'fpna_insight:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4Insight',
   },
   {
-    "operationId": "rc4ReviewInsight",
-    "method": "POST",
-    "path": "/fpna/insights/{id}/review",
-    "permission": "fpna_insight:review",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Review",
-    "status": 200,
-    "response": "Rc4Insight"
+    operationId: 'rc4ReviewInsight',
+    method: 'POST',
+    path: '/fpna/insights/{id}/review',
+    permission: 'fpna_insight:review',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Review',
+    status: 200,
+    response: 'Rc4Insight',
   },
   {
-    "operationId": "rc4ListClosures",
-    "method": "GET",
-    "path": "/fpna/closures",
-    "permission": "fpna_close:view",
-    "idempotent": false,
-    "query": [
-      "start",
-      "end",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "start",
-      "end"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4ClosurePage"
+    operationId: 'rc4ListClosures',
+    method: 'GET',
+    path: '/fpna/closures',
+    permission: 'fpna_close:view',
+    idempotent: false,
+    query: ['start', 'end', 'cursor', 'limit'],
+    requiredQuery: ['start', 'end'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4ClosurePage',
   },
   {
-    "operationId": "rc4PrepareClose",
-    "method": "POST",
-    "path": "/fpna/closures",
-    "permission": "fpna_close:prepare",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4CloseInput",
-    "status": 201,
-    "response": "Rc4Closure"
+    operationId: 'rc4PrepareClose',
+    method: 'POST',
+    path: '/fpna/closures',
+    permission: 'fpna_close:prepare',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4CloseInput',
+    status: 201,
+    response: 'Rc4Closure',
   },
   {
-    "operationId": "rc4ActClosure",
-    "method": "POST",
-    "path": "/fpna/closures/{id}/actions",
-    "permission": "fpna_close:act",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Decision",
-    "status": 200,
-    "response": "Rc4Closure"
+    operationId: 'rc4ActClosure',
+    method: 'POST',
+    path: '/fpna/closures/{id}/actions',
+    permission: 'fpna_close:act',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Decision',
+    status: 200,
+    response: 'Rc4Closure',
   },
   {
-    "operationId": "rc4ListApprovals",
-    "method": "GET",
-    "path": "/fpna/approvals",
-    "permission": "fpna_approval:view",
-    "idempotent": false,
-    "query": [
-      "mine",
-      "status",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4ApprovalPage"
+    operationId: 'rc4ListApprovals',
+    method: 'GET',
+    path: '/fpna/approvals',
+    permission: 'fpna_approval:view',
+    idempotent: false,
+    query: ['mine', 'status', 'cursor', 'limit'],
+    requiredQuery: [],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4ApprovalPage',
   },
   {
-    "operationId": "rc4ListAudit",
-    "method": "GET",
-    "path": "/fpna/audit",
-    "permission": "fpna_audit:view",
-    "idempotent": false,
-    "query": [
-      "start",
-      "end",
-      "subject_id",
-      "actor_id",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "start",
-      "end"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4AuditPage"
+    operationId: 'rc4ListAudit',
+    method: 'GET',
+    path: '/fpna/audit',
+    permission: 'fpna_audit:view',
+    idempotent: false,
+    query: ['start', 'end', 'subject_id', 'actor_id', 'cursor', 'limit'],
+    requiredQuery: ['start', 'end'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4AuditPage',
   },
   {
-    "operationId": "rc4CreateExport",
-    "method": "POST",
-    "path": "/fpna/exports",
-    "permission": "fpna_report:export",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc4Export",
-    "status": 201,
-    "response": "Rc4File"
+    operationId: 'rc4CreateExport',
+    method: 'POST',
+    path: '/fpna/exports',
+    permission: 'fpna_report:export',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc4Export',
+    status: 201,
+    response: 'Rc4File',
   },
   {
-    "operationId": "rc4ListAllocations",
-    "method": "GET",
-    "path": "/fpna/allocations",
-    "permission": "fpna_budget:view",
-    "idempotent": false,
-    "query": [
-      "scope",
-      "fiscal_start",
-      "group",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "scope",
-      "fiscal_start",
-      "group"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4GroupPage"
+    operationId: 'rc4ListAllocations',
+    method: 'GET',
+    path: '/fpna/allocations',
+    permission: 'fpna_budget:view',
+    idempotent: false,
+    query: ['scope', 'fiscal_start', 'group', 'cursor', 'limit'],
+    requiredQuery: ['scope', 'fiscal_start', 'group'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4GroupPage',
   },
   {
-    "operationId": "rc4GetRevenuePlan",
-    "method": "GET",
-    "path": "/fpna/revenue-plans/{id}",
-    "permission": "fpna_revenue:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4RevenuePlan"
+    operationId: 'rc4GetRevenuePlan',
+    method: 'GET',
+    path: '/fpna/revenue-plans/{id}',
+    permission: 'fpna_revenue:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4RevenuePlan',
   },
   {
-    "operationId": "rc4GetMatch",
-    "method": "GET",
-    "path": "/fpna/matches/{id}",
-    "permission": "fpna_bank:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Match"
+    operationId: 'rc4GetMatch',
+    method: 'GET',
+    path: '/fpna/matches/{id}',
+    permission: 'fpna_bank:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4Match',
   },
   {
-    "operationId": "rc4GetDebtEvent",
-    "method": "GET",
-    "path": "/fpna/debt-events/{id}",
-    "permission": "fpna_debt:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4LoanEvent"
+    operationId: 'rc4GetDebtEvent',
+    method: 'GET',
+    path: '/fpna/debt-events/{id}',
+    permission: 'fpna_debt:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4LoanEvent',
   },
   {
-    "operationId": "rc4GetClosure",
-    "method": "GET",
-    "path": "/fpna/closures/{id}",
-    "permission": "fpna_close:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc4Closure"
+    operationId: 'rc4GetClosure',
+    method: 'GET',
+    path: '/fpna/closures/{id}',
+    permission: 'fpna_close:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc4Closure',
   },
   {
-    "operationId": "rc4ListExceptions",
-    "method": "GET",
-    "path": "/fpna/exceptions",
-    "permission": "fpna_reconcile:view",
-    "idempotent": false,
-    "query": [
-      "start",
-      "end",
-      "kind",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [
-      "start",
-      "end"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc4ExceptionPage"
+    operationId: 'rc4ListExceptions',
+    method: 'GET',
+    path: '/fpna/exceptions',
+    permission: 'fpna_reconcile:view',
+    idempotent: false,
+    query: ['start', 'end', 'kind', 'cursor', 'limit'],
+    requiredQuery: ['start', 'end'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc4ExceptionPage',
   },
   {
-    "operationId": "rc4ActException",
-    "method": "POST",
-    "path": "/fpna/exceptions/{id}/actions",
-    "permission": "fpna_reconcile:resolve",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Resolution",
-    "status": 200,
-    "response": "Rc4Exception"
+    operationId: 'rc4ActException',
+    method: 'POST',
+    path: '/fpna/exceptions/{id}/actions',
+    permission: 'fpna_reconcile:resolve',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Resolution',
+    status: 200,
+    response: 'Rc4Exception',
   },
   {
-    "operationId": "rc4RequestReopen",
-    "method": "POST",
-    "path": "/fpna/closures/{id}/reopen-requests",
-    "permission": "fpna_close:reopen",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Reopen",
-    "status": 200,
-    "response": "Rc4Closure"
-  }
+    operationId: 'rc4RequestReopen',
+    method: 'POST',
+    path: '/fpna/closures/{id}/reopen-requests',
+    permission: 'fpna_close:reopen',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Reopen',
+    status: 200,
+    response: 'Rc4Closure',
+  },
 ] as const satisfies readonly Rc2Operation[]
 
 export type Rc4OperationId = (typeof RC4_OPERATIONS)[number]['operationId']

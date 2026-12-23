@@ -1,0 +1,228 @@
+{
+ "at": "2026-12-23T07:18:21.686Z",
+ "tag": "stzdz",
+ "log": [
+  {
+   "role": "marketing_head",
+   "step": "transfers register",
+   "result": "SEEN",
+   "note": "5 rows; New transfer button: no"
+  },
+  {
+   "role": "finance_head",
+   "step": "transfers register",
+   "result": "SEEN",
+   "note": "5 rows; New transfer button: no"
+  },
+  {
+   "role": "pm",
+   "step": "transfers register",
+   "result": "SEEN",
+   "note": "20 rows; New transfer button: yes"
+  },
+  {
+   "role": "accounts",
+   "step": "transfers register",
+   "result": "SEEN",
+   "note": "20 rows; New transfer button: yes"
+  },
+  {
+   "role": "accounts_checker",
+   "step": "transfers register",
+   "result": "SEEN",
+   "note": "20 rows; New transfer button: yes"
+  },
+  {
+   "role": "viewer",
+   "step": "transfers register",
+   "result": "SEEN",
+   "note": "20 rows; New transfer button: no"
+  },
+  {
+   "role": "sales",
+   "step": "transfers register",
+   "result": "DENIED",
+   "note": "access page shown"
+  },
+  {
+   "role": "accounts",
+   "step": "create approve draft in the form, then submit",
+   "result": "PASS",
+   "note": "draft shown as \"Draft\"; after submit buttons: none"
+  },
+  {
+   "role": "accounts",
+   "step": "maker cannot approve own transfer (approve)",
+   "result": "PASS",
+   "note": "Approve not offered"
+  },
+  {
+   "role": "accounts",
+   "step": "create return draft in the form, then submit",
+   "result": "PASS",
+   "note": "draft shown as \"Draft\"; after submit buttons: none"
+  },
+  {
+   "role": "accounts",
+   "step": "maker cannot approve own transfer (return)",
+   "result": "PASS",
+   "note": "Approve not offered"
+  },
+  {
+   "role": "accounts",
+   "step": "create reject draft in the form, then submit",
+   "result": "PASS",
+   "note": "draft shown as \"Draft\"; after submit buttons: none"
+  },
+  {
+   "role": "accounts",
+   "step": "maker cannot approve own transfer (reject)",
+   "result": "PASS",
+   "note": "Approve not offered"
+  },
+  {
+   "role": "accounts_checker",
+   "step": "actions offered on a submitted transfer",
+   "result": "SEEN",
+   "note": "none"
+  },
+  {
+   "role": "finance_head",
+   "step": "actions offered on a submitted transfer",
+   "result": "SEEN",
+   "note": "Approve, Return, Reject"
+  },
+  {
+   "role": "marketing_head",
+   "step": "actions offered on a submitted transfer",
+   "result": "SEEN",
+   "note": "none"
+  },
+  {
+   "role": "pm",
+   "step": "actions offered on a submitted transfer",
+   "result": "SEEN",
+   "note": "Approve, Return, Reject"
+  },
+  {
+   "role": "viewer",
+   "step": "actions offered on a submitted transfer",
+   "result": "SEEN",
+   "note": "none"
+  },
+  {
+   "role": "accounts_checker",
+   "step": "approve the approve transfer",
+   "result": "FINDING",
+   "note": "not offered; buttons: none"
+  },
+  {
+   "role": "finance_head",
+   "step": "approve the approve transfer",
+   "result": "PASS",
+   "note": "status now \"Approved, not yet confirmed at the bank\""
+  },
+  {
+   "role": "pm",
+   "step": "return the return transfer",
+   "result": "PASS",
+   "note": "status now \"Returned to the maker\""
+  },
+  {
+   "role": "finance_head",
+   "step": "reject the reject transfer",
+   "result": "PASS",
+   "note": "status now \"Rejected\""
+  },
+  {
+   "role": "accounts",
+   "step": "resubmit the returned transfer",
+   "result": "PASS",
+   "note": "status \"Waiting for approval\""
+  },
+  {
+   "role": "finance_head",
+   "step": "approve the resubmitted transfer",
+   "result": "BLOCKED",
+   "note": "transfer not visible to the finance head"
+  },
+  {
+   "role": "pm",
+   "step": "approve the resubmitted transfer",
+   "result": "PASS",
+   "note": "status \"Approved, not yet confirmed at the bank\""
+  },
+  {
+   "role": "accounts",
+   "step": "actions on an approved transfer",
+   "result": "SEEN",
+   "note": "Record, Reconcile"
+  },
+  {
+   "role": "accounts",
+   "step": "record the bank movement",
+   "result": "PASS",
+   "note": "status \"Recorded: the bank movement is confirmed\""
+  },
+  {
+   "role": "accounts",
+   "step": "recorder cannot reverse",
+   "result": "PASS",
+   "note": "Reconcile"
+  },
+  {
+   "role": "pm",
+   "step": "actions on a recorded transfer",
+   "result": "SEEN",
+   "note": "Reconcile, Reverse"
+  },
+  {
+   "role": "pm",
+   "step": "independent reversal",
+   "result": "PASS",
+   "note": "status \"Reversed\""
+  },
+  {
+   "role": "marketing_head",
+   "step": "budgets and approvals",
+   "result": "SEEN",
+   "note": "New annual budget: enabled; approval buttons on the queue: 0"
+  },
+  {
+   "role": "finance_head",
+   "step": "budgets and approvals",
+   "result": "SEEN",
+   "note": "New annual budget: disabled (shown with a reason); approval buttons on the queue: 0"
+  },
+  {
+   "role": "pm",
+   "step": "budgets and approvals",
+   "result": "SEEN",
+   "note": "New annual budget: enabled; approval buttons on the queue: 0"
+  },
+  {
+   "role": "accounts",
+   "step": "budgets and approvals",
+   "result": "SEEN",
+   "note": "New annual budget: enabled; approval buttons on the queue: 0"
+  },
+  {
+   "role": "accounts_checker",
+   "step": "budgets and approvals",
+   "result": "SEEN",
+   "note": "New annual budget: enabled; approval buttons on the queue: 0"
+  },
+  {
+   "role": "viewer",
+   "step": "budgets and approvals",
+   "result": "SEEN",
+   "note": "New annual budget: disabled (shown with a reason); approval buttons on the queue: 0"
+  },
+  {
+   "role": "sales",
+   "step": "budgets",
+   "result": "DENIED",
+   "note": ""
+  }
+ ]
+}

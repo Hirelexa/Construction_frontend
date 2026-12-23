@@ -362,6 +362,27 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   {
+    id: 'fpna_fundtransfer',
+    label: 'Transfers between projects',
+    summary: 'Moving funds between two projects of the organization (RC4.2)',
+    group: 'crm',
+    permissions: [
+      { id: 'view', label: 'View transfers', hint: 'The register, the two sides and the history' },
+      { id: 'create', label: 'Prepare transfers', hint: 'Draft, submit and cancel a transfer' },
+      { id: 'act', label: 'Decide transfers', hint: 'Approve, return or reject (never your own)' },
+      {
+        id: 'record',
+        label: 'Record the bank movement',
+        hint: 'Confirm that the bank moved the money',
+      },
+      {
+        id: 'reverse',
+        label: 'Reverse transfers',
+        hint: 'Needs someone other than the maker and the recorder',
+      },
+    ],
+  },
+  {
     id: 'fpna_setup',
     label: 'FP&A setup',
     summary: 'Lenders and which budget line each financial source feeds (RC4.1)',

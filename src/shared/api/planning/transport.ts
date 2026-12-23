@@ -6,6 +6,7 @@ import { RC3_OPERATIONS } from './rc3.generated'
 import { RC3_1_OPERATIONS } from './rc3_1.generated'
 import { RC4_OPERATIONS } from './rc4.generated'
 import { RC4_1_OPERATIONS } from './rc4_1.generated'
+import { RC4_2_OPERATIONS } from './rc4_2.generated'
 import type { PlanningOperationId } from './operations'
 
 /** Raised when a screen calls an RC2 operation the backend has not been verified to implement. */
@@ -27,6 +28,7 @@ const BY_ID = new Map<string, Rc2Operation>(
     ...RC3_1_OPERATIONS,
     ...RC4_OPERATIONS,
     ...RC4_1_OPERATIONS,
+    ...RC4_2_OPERATIONS,
   ].map((o) => [o.operationId, o]),
 )
 export const operationOf = (id: PlanningOperationId): Rc2Operation => {
@@ -39,7 +41,8 @@ export type CallArgs = {
   projectId: string
   /** Path parameters other than project_id, e.g. { plan_id }. */
   path?: Record<string, string>
-  query?: Record<string, string | number | boolean | null | undefined>
+  /** An array value is sent as repeated parameters (`ids=a&ids=b`). */
+  query?: Record<string, string | number | boolean | readonly string[] | null | undefined>
   /** JSON body, or FormData for multipart. Money stays a string. */
   body?: unknown
   /** Reuse the same key for an identical retry; never mint a new one for a financial retry. */
@@ -60,7 +63,8 @@ export function buildPath(op: Rc2Operation, args: CallArgs): string {
   for (const [k, v] of Object.entries(args.query ?? {})) {
     if (v === undefined || v === null || v === '') continue
     if (!op.query.includes(k)) throw new Error(`${op.operationId}: unknown query parameter ${k}`)
-    q.set(k, String(v))
+    if (Array.isArray(v)) for (const x of v) q.append(k, String(x))
+    else q.set(k, String(v))
   }
   for (const k of op.requiredQuery)
     if (!q.has(k)) throw new Error(`${op.operationId}: missing required query parameter ${k}`)

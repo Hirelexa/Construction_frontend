@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Badge, type BadgeTone, Button, DataTable, FormField } from '@shared/components'
 import { fpna, type rc4_1 } from '@shared/api/planning'
-import { NamedSelect, QueryBoundary, useRc2Query } from '@shared/planning'
+import { NamedSelect, QueryBoundary } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { useLabels } from '../lookupApi'
 import { LookupField } from '../LookupField'
@@ -240,7 +241,10 @@ function Mappings() {
           <div className="grid gap-3">
             <FormField label="Source module" required>
               <NamedSelect
-                options={MODULES.map((m) => ({ id: m, label: label(m) }))}
+                // The server may list a module the contract does not enumerate (marketing plan): keep it choosable when editing it.
+                options={(MODULES as string[])
+                  .concat(MODULES.includes(d.module) ? [] : [d.module])
+                  .map((m) => ({ id: m, label: label(m) }))}
                 value={d.module}
                 onChange={(m) => setD({ ...d, module: m as Draft['module'] })}
               />
@@ -283,7 +287,7 @@ function Mappings() {
           danger
           confirmLabel="Remove"
           doneMessage="Mapping removed"
-          run={(key) => fpna.setup.mappings.remove(projectId, key, del.id)}
+          run={(key) => fpna.setup.mappings.remove(projectId, key, del.id, del.version)}
           onClose={() => setDel(null)}
           onDone={done}
         >

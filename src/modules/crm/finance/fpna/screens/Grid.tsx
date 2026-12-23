@@ -14,13 +14,8 @@ import {
 } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { IntentKeys, fpna, isStaleVersion, sumMoney, type rc4 } from '@shared/api/planning'
-import {
-  QueryBoundary,
-  displayMoney,
-  monthLabel,
-  useRc2Query,
-  useUnsavedWarning,
-} from '@shared/planning'
+import { QueryBoundary, displayMoney, monthLabel, useUnsavedWarning } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { useNow } from '../useNow'
 import { LookupField } from '../LookupField'

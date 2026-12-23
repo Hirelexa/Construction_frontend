@@ -3,6 +3,8 @@ import { Badge, Card, DataTable, StatTile } from '@shared/components'
 import { fpna, type rc4 } from '@shared/api/planning'
 import { QueryBoundary, displayMoney } from '@shared/planning'
 import { useFpna } from './fpnaState'
+import { Freshness } from './Freshness'
+import type { RunState } from './useForecastRun'
 import { GroupedBars } from './charts'
 import { usePagedList } from './usePagedList'
 import { CoverageStrip, LoadMore, Money, Panel } from './ui'
@@ -13,10 +15,19 @@ import { CoverageStrip, LoadMore, Money, Panel } from './ui'
  * shortfall. An unknown figure is "—" (never ₹0), a missing opening or material source makes the
  * result incomplete with no definitive balance, and a negative keeps its sign.
  */
-export function ForecastView({ forecast }: { forecast: rc4.Rc4Forecast }) {
+export function ForecastView({
+  forecast,
+  runs,
+  onNewer,
+}: {
+  forecast: rc4.Rc4Forecast
+  runs?: readonly RunState[]
+  onNewer?: () => void
+}) {
   const periods = forecast.periods
   return (
     <div className="flex flex-col gap-4">
+      <Freshness forecast={forecast} runs={runs} onNewer={onNewer} />
       {!forecast.complete && (
         <p role="alert" className="rounded-control bg-warning-soft px-3 py-2 text-body font-medium">
           Incomplete: a source or the opening balance is missing, so closing balances are not
@@ -98,7 +109,7 @@ export function ForecastView({ forecast }: { forecast: rc4.Rc4Forecast }) {
                 <tr key={p.start} className="border-t border-line">
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 bg-surface px-2 py-2 text-left font-medium"
+                    className="sticky left-0 z-10 whitespace-nowrap bg-surface px-2 py-2 text-left font-medium"
                   >
                     {p.start}
                   </th>

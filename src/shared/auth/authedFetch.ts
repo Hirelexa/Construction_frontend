@@ -25,7 +25,7 @@ export async function authedFetch<T>(path: string, options: Options = {}): Promi
     return await send<T>(path, request)
   } finally {
     // A write that failed may still have changed something, so it counts too.
-    if (write) noteWrite()
+    if (write) noteWrite(path)
   }
 }
 

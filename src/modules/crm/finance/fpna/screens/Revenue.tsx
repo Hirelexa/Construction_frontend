@@ -11,7 +11,8 @@ import {
   fromPaise,
   type rc4,
 } from '@shared/api/planning'
-import { NamedSelect, QueryBoundary, displayMoney, monthLabel, useRc2Query } from '@shared/planning'
+import { NamedSelect, QueryBoundary, displayMoney, monthLabel } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { GroupedBars } from '../charts'
 import { usePagedList } from '../usePagedList'

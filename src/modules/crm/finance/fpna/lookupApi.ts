@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { fpna } from '@shared/api/planning'
-import { useRc2Query, type PickOption } from '@shared/planning'
+import { type PickOption } from '@shared/planning'
+import { useRc2Query } from './fpnaQuery'
 import { useSession } from '@shared/auth/session'
 import { useFpna } from './fpnaState'
 
@@ -42,20 +43,36 @@ export function useLabels() {
   }, [dep, cc, cat, camp])
 }
 
+const known = new Map<string, string>()
 /**
- * Names of people (owners, actors, assignees) from the RC4 user lookup. Asked only by screens that
- * show a person; a role the server does not allow to list users sees "A colleague", never an ID.
+ * Names of people (owners, actors, assignees), asked of the people lookup for exactly the ids a
+ * screen shows (RC4.1.1). It needs only the FP&A access grant and returns names for people a record
+ * of this project names, so a read-only role sees names without being given a user directory. Until a
+ * name arrives, or if the lookup is not available, a person is "A colleague", never an identifier.
  */
 export function useUserNames() {
+  const { projectId } = useFpna()
   const me = useSession()
-  const usr = useKindOptions('user')
-  return useMemo(() => {
-    const m = new Map<string, string>()
-    if (usr.status === 'ready') for (const o of usr.data.items) m.set(o.id, o.label)
-    return (id: string | null | undefined): string => {
-      if (!id) return 'Unassigned'
-      if (id === me?.id) return `${me.name} (you)`
-      return m.get(id) ?? 'A colleague'
-    }
-  }, [usr, me])
+  const [, bump] = useState(0)
+  const wanted = useRef(new Set<string>())
+  const asked = useRef(new Set<string>())
+  const k = (id: string) => `${me?.id}:${projectId}:${id}`
+  useEffect(() => {
+    const need = [...wanted.current].filter((id) => !known.has(k(id)) && !asked.current.has(id))
+    for (const id of need) asked.current.add(id)
+    for (let i = 0; i < need.length; i += 100)
+      fpna.setup
+        .people(projectId, need.slice(i, i + 100))
+        .then((r) => {
+          for (const p of r.items) known.set(k(p.id), p.name)
+          bump((n) => n + 1)
+        })
+        .catch(() => undefined)
+  })
+  return (id: string | null | undefined): string => {
+    if (!id) return 'Unassigned'
+    if (id === me?.id) return `${me.name} (you)`
+    wanted.current.add(id)
+    return known.get(k(id)) ?? 'A colleague'
+  }
 }

@@ -17,6 +17,8 @@ const PINS = {
   '846a87295a9f888f94a8b8395fba6dd25ad1e1bd310230d7fd67d13c3ee22603': 'rc3_1',
   '9113bc79f4a1c24958cb774765e0a15f00769b66ce4320430ce64774b081132e': 'rc4',
   '67440c1a7c32888d80dd35c3ac5500b12c75f2be265b4a41e020bae0bf912954': 'rc4_1',
+  // RC4.2 (approved 2026-12-23): fund transfers between projects, people lookup, forecast freshness. Additive to RC4 and RC4.1.
+  '888319521a30e36939a941d9c948fe90f210c936b68e468ed498213089731e3a': 'rc4_2',
 }
 const KEY = PINS[createHash('sha256').update(readFileSync(SRC)).digest('hex')]
 if (!KEY) throw new Error('Unknown contract file (not a pinned RC2, RC3 or RC3.1 document)')
@@ -25,7 +27,7 @@ const CONST = KEY.toUpperCase()
 // RC4.1 extends RC4: the schemas it shares with RC4 are re-exported from rc4.generated. The other
 // supplements share names with RC2 and get an Rc2 prefix.
 const BASE =
-  KEY === 'rc4_1'
+  KEY === 'rc4_1' || KEY === 'rc4_2'
     ? { file: 'construction_docs/fpna/contract/Bonsai_RC4_OpenAPI.json', mod: 'rc4', prefix: '' }
     : {
         file: 'construction_docs/sales-planning/contract/Bonsai_Sales_Payments_Cashflow_OpenAPI_rc2.json',
@@ -95,7 +97,7 @@ if (SUPP && [...Object.keys(schemas)].some((n) => rc2Names.has(n)))
   out += `import type * as Base from './${BASE.mod}.generated'\n\n`
 for (const [n, s] of Object.entries(schemas)) {
   if (SUPP && rc2Names.has(n)) {
-    out += `export type ${BASE.prefix}${n} = Base.${KEY === 'rc4_1' ? n : (RENAME[n] ?? n)}\n\n`
+    out += `export type ${BASE.prefix}${n} = Base.${KEY === 'rc4_1' || KEY === 'rc4_2' ? n : (RENAME[n] ?? n)}\n\n`
     continue
   }
   const body = ts(s)

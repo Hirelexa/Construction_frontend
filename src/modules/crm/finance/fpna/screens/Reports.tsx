@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react'
+import { newestForecasts } from '../newestForecasts'
 import { useSearchParams } from 'react-router-dom'
 import { Button, Card, DataTable, FormField, Input, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { IntentKeys, fpna, planning, type rc4 } from '@shared/api/planning'
-import { NamedSelect, QueryBoundary, useRc2Query } from '@shared/planning'
+import { NamedSelect, QueryBoundary } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { downloadBlob } from '@shared/utils/download'
 import { useFpna } from '../fpnaState'
 import { useUserNames } from '../lookupApi'
+import { valueText } from '../humanize'
 import { LookupField } from '../LookupField'
 import { usePagedList } from '../usePagedList'
 import { useNow } from '../useNow'
@@ -52,7 +55,7 @@ function Audit() {
   const [d, setD] = useState({ start: range.start, end: range.end, actor: '' })
   const f = { ...d, subject }
   const setF = (n: typeof f) => setD({ start: n.start, end: n.end, actor: n.actor })
-  const valid = f.end > f.start
+  const valid = f.end >= f.start
   const list = usePagedList(
     `fpna-audit:${projectId}:${JSON.stringify(f)}`,
     (cursor) =>
@@ -76,7 +79,7 @@ function Audit() {
             onChange={(e) => setF({ ...f, start: e.target.value })}
           />
         </FormField>
-        <FormField label="To (exclusive)">
+        <FormField label="To">
           <Input type="date" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} />
         </FormField>
         <div className="flex items-end text-body">
@@ -102,7 +105,7 @@ function Audit() {
       </div>
       {!valid && (
         <p role="alert" className="mt-2 text-caption text-danger">
-          The end date must be after the start date.
+          The end date cannot be before the start date.
         </p>
       )}
       {valid && (
@@ -135,7 +138,10 @@ function Audit() {
                     render: (a) =>
                       a.changes.length
                         ? a.changes
-                            .map((c) => `${label(c.field)}: ${c.before ?? '—'} → ${c.after ?? '—'}`)
+                            .map(
+                              (c) =>
+                                `${label(c.field)}: ${valueText(c.before)} → ${valueText(c.after)}`,
+                            )
                             .join('; ')
                         : '—',
                   },
@@ -157,7 +163,7 @@ function Export() {
   const keys = useRef(new IntentKeys())
   const now = useNow()
   const forecasts = useRc2Query(`fpna-exp-fc:${projectId}:${scope}`, () =>
-    fpna.forecasts.list(projectId, { scope, limit: 20 }),
+    newestForecasts(projectId, { scope }, 20),
   )
   const [f, setF] = useState({
     report: 'budget' as rc4.Rc4Export['report'],
@@ -170,7 +176,7 @@ function Export() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const problems = [
-    f.end <= f.start && 'The end date must be after the start date.',
+    f.end < f.start && 'The end date cannot be before the start date.',
     f.report === 'forecast' && !f.forecast && 'Choose the forecast to export.',
   ].filter(Boolean) as string[]
   const expired = file ? new Date(file.expires_at).getTime() < now : false
@@ -222,7 +228,7 @@ function Export() {
             onChange={(e) => setF({ ...f, start: e.target.value })}
           />
         </FormField>
-        <FormField label="To (exclusive)">
+        <FormField label="To">
           <Input type="date" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} />
         </FormField>
         <FormField label="Format">

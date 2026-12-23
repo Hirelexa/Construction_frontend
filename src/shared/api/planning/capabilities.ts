@@ -3,6 +3,7 @@ import { RC3_OPERATIONS } from './rc3.generated'
 import { RC3_1_OPERATIONS } from './rc3_1.generated'
 import { RC4_OPERATIONS } from './rc4.generated'
 import { RC4_1_OPERATIONS } from './rc4_1.generated'
+import { RC4_2_OPERATIONS } from './rc4_2.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -45,7 +46,7 @@ const rc4Enabled = (id: string): boolean => {
   )
 }
 const RC4_IDS: ReadonlySet<string> = new Set(
-  [...RC4_OPERATIONS, ...RC4_1_OPERATIONS].map((o) => o.operationId),
+  [...RC4_OPERATIONS, ...RC4_1_OPERATIONS, ...RC4_2_OPERATIONS].map((o) => o.operationId),
 )
 let override: Set<string> | null = null
 /** Tests only: pretend these operations are verified. */
