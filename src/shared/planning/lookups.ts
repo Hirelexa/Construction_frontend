@@ -69,6 +69,28 @@ export const bookingOptions =
     }))
   }
 
+/** Cancelled bookings only: the picker above hides them, and a settlement or refund starts from one. */
+export const cancelledBookingOptions =
+  (projectId: string) =>
+  async (q: string): Promise<PickOption[]> => {
+    const rows = await authedFetch<
+      {
+        id: string
+        booking_number: number
+        buyer_name: string
+        unit_number: string
+        status: string
+      }[]
+    >(`/projects/${projectId}/finance/bookings${qs({ q, limit: 20, include_cancelled: 'true' })}`)
+    return rows
+      .filter((b) => b.status === 'cancelled')
+      .map((b) => ({
+        id: b.id,
+        label: `Booking #${b.booking_number} · ${b.buyer_name}`,
+        hint: `Unit ${b.unit_number} · cancelled`,
+      }))
+  }
+
 export const customerOptions =
   (projectId: string) =>
   async (q: string): Promise<PickOption[]> => {

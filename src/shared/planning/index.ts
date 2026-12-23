@@ -10,6 +10,7 @@ export {
   isBackendId,
   isRefused,
   bookingOptions,
+  cancelledBookingOptions,
   customerOptions,
   unitOptions,
   towerOptions,

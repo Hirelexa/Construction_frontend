@@ -22,6 +22,7 @@ import BuyerFinancialsCard from './BuyerFinancialsCard'
 import InvoiceDetail from './InvoiceDetail'
 import { MilestonesDrawer, RaiseInvoiceDrawer, RecordPaymentDrawer } from './paymentDrawers'
 import { STATUS_LABEL, STATUS_TONE } from './status'
+import UnappliedReceipts from './UnappliedReceipts'
 
 const FILTERS: { id: InvoiceFilter['status']; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -291,6 +292,8 @@ export default function InvoicesPage() {
           tone="text-danger"
         />
       </Card>
+
+      <UnappliedReceipts projectId={projectId} rev={rev} canApply={canPay} onChanged={changed} />
 
       <div className="grid items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
         <Card

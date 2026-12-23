@@ -16,9 +16,12 @@ const thisMonth = () => new Date().toISOString().slice(0, 7)
  */
 export default function ClearanceEvidence({
   projectId,
+  amount,
   onChange,
 }: {
   projectId: string
+  /** The receipt's amount: the bank refuses any other line, so only those are offered. */
+  amount?: string
   onChange: (c: Clearance) => void
 }) {
   const keys = useRef(new IntentKeys())
@@ -33,7 +36,12 @@ export default function ClearanceEvidence({
     () => bankLines(projectId, account, month),
     { enabled: Boolean(account) && /^\d{4}-\d{2}$/.test(month) },
   )
-  const credits = (lines.data ?? []).filter((l) => toPaise(l.credit) > 0n)
+  const credits = (lines.data ?? []).filter(
+    (l) =>
+      toPaise(l.credit) > 0n &&
+      l.state !== 'matched' &&
+      (amount === undefined || toPaise(l.credit) === toPaise(amount)),
+  )
   const emit = (e: string, l: string) =>
     onChange({ ...(e ? { evidence_id: e } : {}), ...(l ? { bank_transaction_id: l } : {}) })
   const upload = async (f: File) => {
@@ -92,7 +100,9 @@ export default function ClearanceEvidence({
               account
                 ? credits.length
                   ? 'Choose the credit'
-                  : 'No credits that month'
+                  : amount === undefined
+                    ? 'No credits that month'
+                    : `No unused credit of ${displayMoney(amount)} that month`
                 : 'Choose an account first'
             }
             value={lineId}

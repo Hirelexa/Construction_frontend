@@ -315,7 +315,9 @@ function ActionModal({
           Confirm the bank has cleared this money. A suggested bank match alone is not clearance.
         </p>
       )}
-      {needsBank && <ClearanceEvidence projectId={projectId} onChange={setClearance} />}
+      {needsBank && (
+        <ClearanceEvidence projectId={projectId} amount={s.amount} onChange={setClearance} />
+      )}
       {needsReason && (
         <FormField label="Reason (3–300 characters)" required>
           <Textarea maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
