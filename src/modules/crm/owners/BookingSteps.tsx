@@ -10,6 +10,7 @@ import {
   costSheet,
   leadName,
   PARKING_LEVELS,
+  PARKING_BAYS,
   PARKING_PACKAGE,
   PARKING_TYPES,
   PAYMENT_MODES,
@@ -21,6 +22,7 @@ import {
   type Errors,
 } from './bookingForm'
 import { OptionSelect, type Option } from './controls'
+import BayPicker from './BayPicker'
 import ParkingPicker from './ParkingPicker'
 import { KYC_LABEL, KYC_TONE } from './labels'
 
@@ -634,6 +636,7 @@ export function CostStep({
   const c = costSheet(form)
   const noParking = form.parking === PARKING_TYPES[0]
   const byPackage = form.parking === PARKING_PACKAGE
+  const byBays = form.parking === PARKING_BAYS
   const extras = form.extraCharges ?? []
   const addExtra = () => patch({ extraCharges: [...extras, { reason: '', amount: '' }] })
   const editExtra = (index: number, patchRow: Partial<{ reason: string; amount: string }>) =>
@@ -725,17 +728,41 @@ export function CostStep({
                 ? {
                     parking: PARKING_PACKAGE,
                     parkingOptionId: chosen.id,
+                    parkingBayIds: [],
                     parkingAmount: chosen.price,
                     slots: String(chosen.code.split('+').length),
                   }
-                : { parking: PARKING_TYPES[0], parkingOptionId: '', parkingAmount: '' },
+                : {
+                    parking: PARKING_TYPES[0],
+                    parkingOptionId: '',
+                    parkingBayIds: [],
+                    parkingAmount: '',
+                  },
+            )
+          }
+        />
+        <BayPicker
+          projectId={form.projectId}
+          unitId={form.unitId}
+          value={byBays ? form.parkingBayIds : []}
+          onChange={(ids, total) =>
+            patch(
+              ids.length > 0
+                ? {
+                    parking: PARKING_BAYS,
+                    parkingBayIds: ids,
+                    parkingOptionId: '',
+                    parkingAmount: total,
+                    slots: String(ids.length),
+                  }
+                : { parking: PARKING_TYPES[0], parkingBayIds: [], parkingAmount: '' },
             )
           }
         />
         <div
           className={cn(
             'grid grid-cols-1 gap-4 sm:grid-cols-4',
-            (noParking || byPackage) && 'hidden',
+            (noParking || byPackage || byBays) && 'hidden',
           )}
         >
           <SelectField
@@ -768,7 +795,7 @@ export function CostStep({
             error={errors.parkingAmount}
           />
         </div>
-        {!noParking && !byPackage && (
+        {!noParking && !byPackage && !byBays && (
           <FormField label="Bay size (for the AOS, e.g. 9 x 18 ft)">
             <Input
               value={form.parkingSize}

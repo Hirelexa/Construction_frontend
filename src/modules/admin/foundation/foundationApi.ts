@@ -334,24 +334,29 @@ export async function loadEmployeeOptions(): Promise<Row[]> {
   }
 }
 
-// --- the uploaded file of a design deliverable ---------------------------------------------------
+// --- the uploaded file of a record (a design deliverable, a legal record or a statutory approval) ---
 
-const documentPath = (projectId: string, id: string): string =>
-  `/projects/${projectId}/design-deliverables/${id}/document`
+const documentPath = (projectId: string, path: string, id: string): string =>
+  `/projects/${projectId}/${path}/${id}/document`
 
-export function uploadDeliverableDocument(projectId: string, id: string, file: File): Promise<Row> {
+export function uploadRecordDocument(
+  projectId: string,
+  path: string,
+  id: string,
+  file: File,
+): Promise<Row> {
   const body = new FormData()
   body.append('file', file)
-  return authedFetch<Row>(documentPath(projectId, id), {
+  return authedFetch<Row>(documentPath(projectId, path, id), {
     method: 'POST',
     body,
     timeoutMs: UPLOAD_TIMEOUT_MS,
   })
 }
 
-export const removeDeliverableDocument = (projectId: string, id: string): Promise<Row> =>
-  authedFetch<Row>(documentPath(projectId, id), { method: 'DELETE' })
+export const removeRecordDocument = (projectId: string, path: string, id: string): Promise<Row> =>
+  authedFetch<Row>(documentPath(projectId, path, id), { method: 'DELETE' })
 
 /** The file's bytes: the request needs the sign-in, so a plain link cannot load it. */
-export const loadDeliverableDocument = (projectId: string, id: string): Promise<Blob> =>
-  authedFetch<Blob>(documentPath(projectId, id), { responseAs: 'blob' })
+export const loadRecordDocument = (projectId: string, path: string, id: string): Promise<Blob> =>
+  authedFetch<Blob>(documentPath(projectId, path, id), { responseAs: 'blob' })

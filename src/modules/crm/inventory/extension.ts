@@ -313,10 +313,7 @@ export type ParkingAreaOut = {
   sort_order: number
 }
 
-export const createParkingArea = (
-  projectId: string,
-  body: { name: string; sort_order?: number },
-) =>
+export const createParkingArea = (projectId: string, body: { name: string; sort_order?: number }) =>
   authedFetch<ParkingAreaOut>(`${base(projectId)}/parking-areas`, {
     method: 'POST',
     body: { name: body.name, sort_order: body.sort_order ?? 0 },
@@ -328,8 +325,7 @@ export const setFloorFacility = (
   towerId: string,
   floor: number,
   body: { name: string; kind: string; notes: string | null },
-) =>
-  authedFetch(`${base(projectId)}/towers/${towerId}/floors/${floor}`, { method: 'PUT', body })
+) => authedFetch(`${base(projectId)}/towers/${towerId}/floors/${floor}`, { method: 'PUT', body })
 
 /** Take the name off a floor again. */
 export const clearFloorFacility = (projectId: string, towerId: string, floor: number) =>
@@ -422,3 +418,52 @@ export type ParkingOption = {
 /** The project's packages for this flat, with what is free now in the flat's own tower. */
 export const loadParkingOptions = (projectId: string, unitId: string) =>
   authedFetch<ParkingOption[]>(`${base(projectId)}/units/${unitId}/parking-options`)
+
+// --- bays made from the number of flats ---------------------------------------------------------
+
+export type BaysFromFlats = {
+  bays_per_flat: number
+  extra_percent: number
+  levels?: number
+  extra_price?: string
+  preview?: boolean
+}
+
+export type BaysPlan = {
+  tower: { id: string; parking_levels: number }
+  flats: number
+  levels: number
+  included_wanted: number
+  extra_wanted: number
+  included_have: number
+  extra_have: number
+  included_added: number
+  extra_added: number
+  unpriced_levels: string[]
+  applied: boolean
+}
+
+/** Size a tower's bays from its flats: some come with a flat, some are for sale. Only adds. */
+export const setTowerBaysFromFlats = (projectId: string, towerId: string, body: BaysFromFlats) =>
+  authedFetch<BaysPlan>(`${base(projectId)}/towers/${towerId}/parking-from-flats`, {
+    method: 'POST',
+    body,
+  })
+
+// --- the bays a flat can be booked with ---------------------------------------------------------
+
+export type UnitBay = {
+  id: string
+  bay_number: number
+  level_code: string
+  floor: number | null
+  vehicle_type: 'car' | 'bike'
+  /** True for a bay offered for separate sale; false for one that comes with a flat. */
+  for_sale: boolean
+  /** What the bay adds to the price (decimal string): the common price, or its own. */
+  charge: string
+}
+
+/** The free and for-sale bays in the flat's own tower, each with what it would cost. */
+export const loadUnitBays = (projectId: string, unitId: string) =>
+  authedFetch<UnitBay[]>(`${base(projectId)}/units/${unitId}/parking-bays`)

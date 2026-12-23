@@ -13,8 +13,28 @@ import {
   type DetailsInput,
   type LoanStatus,
 } from './api'
+import { parkingSummary } from '../inventory/parkingSummary'
 import { Fact, OptionSelect } from './controls'
 import { LOAN_LABEL, LOAN_STATUSES } from './labels'
+
+/** The bays of the flat (or that none is allotted yet), what was sold, and what it cost. */
+function ParkingFact({ details }: { details: Details }) {
+  const s = parkingSummary({
+    type: details.parking_type,
+    level: details.parking_level,
+    size: details.parking_size,
+    bays: details.parking_bays,
+    allotted: details.parking_slots,
+  })
+  const price = money(details.parking_amount)
+  const sold = [s.detail, price ? inr(price) : ''].filter(Boolean).join(' · ')
+  return (
+    <>
+      <span className={s.state === 'pending' ? 'text-warning' : undefined}>{s.headline}</span>
+      {sold && <span className="block text-caption font-normal text-foreground-muted">{sold}</span>}
+    </>
+  )
+}
 
 type Props = {
   projectId: string
@@ -71,7 +91,7 @@ export default function DetailsSection(props: Props) {
           <Fact label="Caution deposit" value={rupees(details.caution_deposit)} />
           <Fact label="Relationship manager" value={details.relationship_manager} />
           <Fact label="Possession (est.)" value={day(details.possession_date)} />
-          <Fact label="Parking" value={details.parking_slots.join(', ')} />
+          <Fact label="Parking" value={<ParkingFact details={details} />} />
           <Fact label="Lead source" value={details.lead_source} />
         </dl>
       )}

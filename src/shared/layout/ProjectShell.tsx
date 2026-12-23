@@ -240,8 +240,6 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             pathname={pathname}
             label="Workspace navigation"
             collapsed={collapsed}
-            organization={session?.organization}
-            role={session?.roleLabel}
             onNavigate={closeMenu}
           />
         )}

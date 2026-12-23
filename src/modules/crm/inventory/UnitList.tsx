@@ -54,9 +54,8 @@ export default function UnitList({
 
   const towerName = useMemo(() => new Map(towers.map((t) => [t.id, t.name])), [towers])
   const typeNames = useMemo(() => new Map(unitTypes.map((t) => [t.id, t.name])), [unitTypes])
-  const result = useAsync(
-    `unit-list:${projectId}:${filterKey}:${page}:${rows}:${rev}`,
-    () => loadUnitsPage(projectId, { statuses, typeIds, facings, page, limit: rows, typeNames }),
+  const result = useAsync(`unit-list:${projectId}:${filterKey}:${page}:${rows}:${rev}`, () =>
+    loadUnitsPage(projectId, { statuses, typeIds, facings, page, limit: rows, typeNames }),
   )
   const slice = result.data?.items ?? []
   const total = result.data?.total ?? 0
