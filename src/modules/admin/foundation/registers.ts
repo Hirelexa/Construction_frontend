@@ -32,10 +32,14 @@ export type Field = {
   label: string
   type: FieldType
   options?: readonly Option[]
+  /** What a new record may choose, when that is less than a saved one may (a new one starts here). */
+  addOptions?: readonly Option[]
   required?: boolean
   max?: number
   /** Shown under the box. */
   help?: string
+  /** Shown under the box instead of `help` while a new record is being added. */
+  addHelp?: string
   /** For `number`: the box is an amount or a percentage, shown with this prefix or suffix. */
   unit?: string
 }
@@ -1357,7 +1361,17 @@ export const WORKFLOWS: Register = {
       options: ENABLED,
       required: true,
     },
-    { key: 'status', label: 'Status', type: 'select', options: WORKFLOW_STATUS, required: true },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      options: WORKFLOW_STATUS,
+      // Levels can only be added to a workflow that exists, so a new one starts as a draft.
+      addOptions: [['draft', 'Draft']],
+      addHelp:
+        'A new workflow starts as a draft. Save it, add an approval level in “Approval levels”, then set it to Active.',
+      required: true,
+    },
     { key: 'required_attachments', label: 'Required attachments', type: 'text', max: 300 },
     { key: 'conditions', label: 'Conditions', type: 'textarea', max: 4000 },
   ],

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { errorMessage } from '@shared/api/client'
 import { Button, Drawer, FormField, Input, Select, Textarea, useToast } from '@shared/components'
+import { assignableEmployees } from './teamPeople'
 import DocumentField from './DocumentField'
 import {
   addRow,
@@ -183,13 +184,14 @@ export default function RecordDrawer({
       return <Textarea rows={3} maxLength={field.max} value={value} onChange={change} />
     }
     if (field.type === 'select') {
+      const options = (adding && field.addOptions) || field.options
       return (
         <Select
-          options={(field.options ?? []).map(([, label]) => label)}
+          options={(options ?? []).map(([, label]) => label)}
           placeholder={field.required ? 'Select…' : 'None'}
-          value={field.options?.find(([v]) => v === value)?.[1] ?? ''}
+          value={options?.find(([v]) => v === value)?.[1] ?? ''}
           onChange={(e) =>
-            set(field.key, field.options?.find(([, l]) => l === e.target.value)?.[0] ?? '')
+            set(field.key, options?.find(([, l]) => l === e.target.value)?.[0] ?? '')
           }
         />
       )
@@ -217,13 +219,28 @@ export default function RecordDrawer({
       field.type === 'employee' ||
       field.type === 'workflow'
     ) {
-      const rows = pickRows(field, ctx, row)
+      const teamPick = spec.path === 'team-members' && field.key === 'employee_id'
+      const rows = teamPick
+        ? assignableEmployees(
+            ctx.employees ?? [],
+            ctx.members ?? [],
+            ctx.roles ?? [],
+            values.role_id ?? '',
+            row?.id,
+          )
+        : pickRows(field, ctx, row)
       const label = (r: Row) => pickLabel(field, r)
       const labels = rows.map(label)
       return (
         <Select
           options={labels}
-          placeholder={field.required ? 'Select…' : 'None'}
+          placeholder={
+            !field.required
+              ? 'None'
+              : teamPick && rows.length === 0
+                ? 'Everyone is already on the team'
+                : 'Select…'
+          }
           value={labels[rows.findIndex((r) => r.id === value)] ?? ''}
           onChange={(e) => set(field.key, rows[labels.indexOf(e.target.value)]?.id ?? '')}
         />
@@ -300,8 +317,10 @@ export default function RecordDrawer({
               <FormField label={field.label} required={field.required} error={errors[field.key]}>
                 {control(field)}
               </FormField>
-              {field.help && !readOnly && (
-                <p className="mt-1 text-caption text-foreground-muted">{field.help}</p>
+              {(adding && field.addHelp ? field.addHelp : field.help) && !readOnly && (
+                <p className="mt-1 text-caption text-foreground-muted">
+                  {adding && field.addHelp ? field.addHelp : field.help}
+                </p>
               )}
             </div>
           ))}
@@ -351,8 +370,10 @@ function pickLabel(field: Field, r: Row): string {
     case 'unitType':
     case 'role':
       return String(r.name)
-    case 'employee':
-      return `${String(r.employee_code)} • ${String(r.full_name)}`
+    case 'employee': {
+      const department = typeof r.department_name === 'string' ? r.department_name : ''
+      return `${String(r.employee_code)} • ${String(r.full_name)}${department ? ` · ${department}` : ''}`
+    }
     case 'workflow':
       return `${String(r.code)} • ${String(r.name)}`
     case 'member':
