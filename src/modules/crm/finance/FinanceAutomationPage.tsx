@@ -20,6 +20,12 @@ import {
   type Column,
 } from '@shared/components'
 import { fmtDay, inr } from '@shared/utils/format'
+import {
+  addSuggestedRules,
+  canSuggestRules,
+  setRuleActive,
+  type ReminderRule,
+} from './reminderRules'
 import { useFinance } from './useFinance'
 
 type DemandLetter = {
@@ -33,16 +39,6 @@ type DemandLetter = {
   bank_disbursal_pack_url: string | null
   /** Who created the letter; that person cannot review it. */
   created_by?: string | null
-}
-
-type ReminderRule = {
-  id: string
-  name: string
-  stage: string
-  offset_days: number
-  channel: string
-  template_body: string
-  is_active: boolean
 }
 
 type InflowProjection = {
@@ -70,6 +66,8 @@ export default function FinanceAutomationPage() {
   const [loading, setLoading] = useState(true)
   const [busyLetters, setBusyLetters] = useState<string[]>([])
   const [runningReminders, setRunningReminders] = useState(false)
+  const [addingSuggested, setAddingSuggested] = useState(false)
+  const [busyRules, setBusyRules] = useState<string[]>([])
   const [savingRule, setSavingRule] = useState(false)
   const [creatingRule, setCreatingRule] = useState(false)
   const [ruleName, setRuleName] = useState('')
@@ -163,6 +161,36 @@ export default function FinanceAutomationPage() {
       await showFailure(err)
     } finally {
       setSavingRule(false)
+    }
+  }
+
+  const suggestRules = async () => {
+    setAddingSuggested(true)
+    try {
+      const added = await addSuggestedRules(projectId)
+      toast(
+        added.length > 0
+          ? `${added.length} email reminder ${added.length === 1 ? 'rule' : 'rules'} added, paused. Turn on the ones you want to use.`
+          : 'Nothing to add: every suggested stage already has a rule.',
+      )
+      await reload()
+    } catch (e) {
+      await showFailure(e)
+    } finally {
+      setAddingSuggested(false)
+    }
+  }
+
+  const switchRule = async (rule: ReminderRule) => {
+    setBusyRules((ids) => [...ids, rule.id])
+    try {
+      const changed = await setRuleActive(projectId, rule.id, !rule.is_active)
+      setRules((all) => all.map((r) => (r.id === changed.id ? changed : r)))
+      toast(`${changed.name} ${changed.is_active ? 'turned on' : 'paused'}.`)
+    } catch (e) {
+      await showFailure(e)
+    } finally {
+      setBusyRules((ids) => ids.filter((x) => x !== rule.id))
     }
   }
 
@@ -285,7 +313,12 @@ export default function FinanceAutomationPage() {
             <span>Multi-Stage Payment Reminder Rules</span>
           </div>
           {canRecord && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {!loading && canSuggestRules(rules) && (
+                <Button disabled={addingSuggested} onClick={() => void suggestRules()}>
+                  {addingSuggested ? 'Adding…' : 'Add suggested rules'}
+                </Button>
+              )}
               <Button disabled={runningReminders} onClick={() => void runReminders()}>
                 <Play size={14} className="mr-1.5" /> Run reminder check
               </Button>
@@ -297,7 +330,9 @@ export default function FinanceAutomationPage() {
         </div>
         {rules.length === 0 ? (
           <p className="text-body text-foreground-muted">
-            No reminder rules configured yet. Add T-3, Due Today, or Overdue rules.
+            No reminder rules configured yet. The suggested rules cover the due date and 7, 15 and
+            30 days overdue. They are set to email and start paused, so the reminder check skips
+            them until you turn them on.
           </p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -312,9 +347,21 @@ export default function FinanceAutomationPage() {
                     Stage: {r.stage} · Offset: {r.offset_days}d · Channel: {r.channel}
                   </div>
                 </div>
-                <Badge tone={r.is_active ? 'success' : 'neutral'}>
-                  {r.is_active ? 'Active' : 'Paused'}
-                </Badge>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Badge tone={r.is_active ? 'success' : 'neutral'}>
+                    {r.is_active ? 'Active' : 'Paused'}
+                  </Badge>
+                  {canRecord && (
+                    <Button
+                      size="sm"
+                      aria-label={`${r.is_active ? 'Pause' : 'Turn on'} ${r.name}`}
+                      disabled={busyRules.includes(r.id)}
+                      onClick={() => void switchRule(r)}
+                    >
+                      {r.is_active ? 'Pause' : 'Turn on'}
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </div>

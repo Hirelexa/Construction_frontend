@@ -21,6 +21,7 @@ import {
   paymentRules,
   type Mapping,
   type MappingDraft,
+  type MappingUpdate,
   everyPage,
 } from '@shared/api/planning'
 import {
@@ -30,12 +31,16 @@ import {
   PickerField,
   QueryBoundary,
   loadPaymentPlans,
+  loadTowers,
   loadUnitMilestones,
   milestoneOptions,
+  towerOptions,
   unitMilestoneLabel,
   useRc2Query,
 } from '@shared/planning'
 import { useCan } from '@shared/auth/useCan'
+import { towerTitle } from '@modules/crm/milestones/milestonesApi'
+import { loadTowerMilestones, towerMilestoneLabel, towerMilestoneOptions } from './towerMilestones'
 
 const TRIGGER_LABEL: Record<string, string> = {
   on_booking: 'On booking',
@@ -65,8 +70,11 @@ const blank = {
   offset_days: '0',
   percentage: '',
   certificate_policy: 'required',
+  /** What a stage rule covers; `keep` leaves an existing rule's scope and milestone as they are. */
+  target: 'unit' as 'unit' | 'tower' | 'keep',
   milestone_id: '',
   unit_id: '',
+  tower_id: '',
 }
 
 /**
@@ -85,7 +93,7 @@ export default function PaymentRulesPage({ projectId }: { projectId: string }) {
 function PaymentRules({ projectId }: { projectId: string }) {
   const canCreate = useCan('billing_rules:create')
   const canEdit = useCan('billing_rules:edit')
-  const canManage = canCreate || canEdit
+  const [editing, setEditing] = useState<Mapping | null>(null)
   const plans = useAsync(`pr-plans:${projectId}`, () => loadPaymentPlans(projectId))
   const [planId, setPlanId] = useState('')
   const rules = useRc2Query(`pay-rules:${projectId}:${planId}`, () =>
@@ -95,10 +103,35 @@ function PaymentRules({ projectId }: { projectId: string }) {
   )
   // Names for the rules' milestones. Without access to them the scope is still shown.
   const milestones = useAsync(`pr-milestones:${projectId}`, () => loadUnitMilestones(projectId))
+  const towers = useAsync(`pr-towers:${projectId}`, () => loadTowers(projectId))
+  const ruleTowers = [
+    ...new Set((rules.data?.items ?? []).flatMap((m) => m.scope.tower_id ?? [])),
+  ].sort()
+  const towerMilestones = useAsync(
+    `pr-tower-milestones:${projectId}:${ruleTowers.join(',')}`,
+    async () =>
+      (
+        await Promise.all(
+          ruleTowers.map((id) => loadTowerMilestones(projectId, id).catch(() => [])),
+        )
+      ).flat(),
+    { enabled: ruleTowers.length > 0 },
+  )
   const appliesTo = (m: Mapping) => {
     const milestone = milestones.data?.find((x) => x.id === m.milestone_id)
+    if (m.scope.kind === 'tower') {
+      const name = towers.data?.find((t) => t.id === m.scope.tower_id)?.name
+      const whole = name ? `Whole of ${towerTitle(name)}` : 'One whole tower'
+      const stage = towerMilestones.data?.find((x) => x.id === m.milestone_id)
+      const after = stage
+        ? towerMilestoneLabel(stage)
+        : milestone
+          ? unitMilestoneLabel(milestone)
+          : ''
+      return after ? `${whole}, after ${after}` : whole
+    }
     if (milestone && m.scope.kind === 'unit') return unitMilestoneLabel(milestone)
-    const scope = { project: 'Whole project', tower: 'One tower', unit: 'One unit' }[m.scope.kind]
+    const scope = m.scope.kind === 'unit' ? 'One unit' : 'Whole project'
     return milestone ? `${scope}, after ${unitMilestoneLabel(milestone)}` : scope
   }
   const version = useRc2Query(
@@ -120,7 +153,10 @@ function PaymentRules({ projectId }: { projectId: string }) {
               options={(plans.data ?? []).map((p) => ({ id: p.id, label: p.name }))}
               placeholder="Choose a plan"
               value={planId}
-              onChange={setPlanId}
+              onChange={(id) => {
+                setPlanId(id)
+                setEditing(null)
+              }}
             />
           </FormField>
           <p className="text-caption text-foreground-muted">
@@ -168,19 +204,46 @@ function PaymentRules({ projectId }: { projectId: string }) {
                   ),
                 },
                 { id: 'ver', header: 'Plan version', render: (m) => `v${m.plan_version}` },
+                ...(canEdit && planId && version.status === 'ready'
+                  ? [
+                      {
+                        id: 'edit',
+                        header: <span className="sr-only">Actions</span>,
+                        headerLabel: 'Actions',
+                        // A rule of an older plan version still serves the agreements accepted
+                        // under it, and saving would move it to the current version.
+                        render: (m: Mapping) =>
+                          m.plan_version === version.data.plan_version ? (
+                            <Button
+                              size="sm"
+                              aria-label={`Edit the rule for line ${m.sequence}`}
+                              onClick={() => setEditing(m)}
+                            >
+                              Edit
+                            </Button>
+                          ) : null,
+                      },
+                    ]
+                  : []),
               ]}
             />
           </Card>
         )}
       </QueryBoundary>
-      {canManage && planId && version.status === 'ready' && (
+      {planId && version.status === 'ready' && (editing ? canEdit : canCreate) && (
         <RuleForm
-          key={`${planId}:${version.data.plan_version}`}
+          key={`${planId}:${version.data.plan_version}:${editing?.id ?? 'new'}`}
+          rule={editing}
+          covers={editing ? appliesTo(editing) : ''}
+          onCancel={() => setEditing(null)}
           lines={plans.data?.find((p) => p.id === planId)?.milestones ?? []}
           projectId={projectId}
           planId={planId}
           planVersion={version.data.plan_version}
-          onSaved={rules.reload}
+          onSaved={() => {
+            setEditing(null)
+            rules.reload()
+          }}
         />
       )}
     </div>
@@ -188,12 +251,20 @@ function PaymentRules({ projectId }: { projectId: string }) {
 }
 
 function RuleForm({
+  rule,
+  covers,
+  onCancel,
   lines,
   projectId,
   planId,
   planVersion,
   onSaved,
 }: {
+  /** The rule being edited, or null to add one. */
+  rule: Mapping | null
+  /** What the edited rule covers now, in words. */
+  covers: string
+  onCancel: () => void
   lines: PlanLine[]
   projectId: string
   planId: string
@@ -202,7 +273,22 @@ function RuleForm({
 }) {
   const toast = useToast()
   const keys = useRef(new IntentKeys())
-  const [f, setF] = useState(() => (lines[0] ? { ...blank, ...fromLine(lines[0]) } : blank))
+  const canSeeStages = useCan('inventory:view') // the server's permission for tower schedules
+  const [f, setF] = useState(() =>
+    rule
+      ? {
+          ...blank,
+          sequence: String(rule.sequence),
+          trigger: rule.trigger as string,
+          offset_days: String(rule.offset_days),
+          percentage: rule.percentage,
+          certificate_policy: rule.certificate_policy as string,
+          target: 'keep' as const,
+        }
+      : lines[0]
+        ? { ...blank, ...fromLine(lines[0]) }
+        : blank,
+  )
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof blank, v: string) => setF((c) => ({ ...c, [k]: v }))
   const problems = [
@@ -212,35 +298,59 @@ function RuleForm({
     !(/^\d+$/.test(f.offset_days) && Number(f.offset_days) <= 365) &&
       'Offset runs from 0 to 365 days.',
     f.trigger === 'on_stage' &&
+      f.target === 'unit' &&
       !f.milestone_id &&
       'A stage trigger needs the unit milestone it waits for.',
+    f.trigger === 'on_stage' && f.target === 'tower' && !f.tower_id && 'Choose the tower.',
+    f.trigger === 'on_stage' &&
+      f.target === 'tower' &&
+      f.tower_id &&
+      !f.milestone_id &&
+      'Choose the tower milestone the rule waits for.',
     f.trigger === 'on_stage' &&
       f.certificate_policy !== 'required' &&
       'A stage trigger requires a certificate.',
   ].filter(Boolean) as string[]
+  // A milestone releases what it belongs to: a unit milestone that unit, a tower milestone every
+  // unit of that tower. A project-wide stage rule would also stop the normal billing of the rest.
+  const stage: Pick<MappingDraft, 'scope' | 'milestone_id'> = {
+    scope:
+      f.target === 'tower'
+        ? { kind: 'tower', tower_id: f.tower_id }
+        : { kind: 'unit', unit_id: f.unit_id },
+    milestone_id: f.milestone_id,
+  }
   const save = async () => {
-    const body: MappingDraft = {
+    setError(null)
+    const change: MappingUpdate | null = rule && {
+      expected_version: rule.version,
+      offset_days: Number(f.offset_days),
+      certificate_policy: f.certificate_policy as MappingDraft['certificate_policy'],
+      percentage: f.percentage,
+      ...(f.trigger === 'on_stage' && f.target !== 'keep' ? stage : {}),
+    }
+    const draft: MappingDraft = {
       payment_plan_id: planId,
       plan_version: planVersion,
       sequence: Number(f.sequence),
       trigger: f.trigger as MappingDraft['trigger'],
-      // Approving a unit milestone releases that unit only, so the rule covers that unit. A
-      // project-wide rule would also stop the normal billing of every other unit.
-      scope: f.trigger === 'on_stage' ? { kind: 'unit', unit_id: f.unit_id } : { kind: 'project' },
+      scope: { kind: 'project' },
       offset_days: Number(f.offset_days),
       certificate_policy: f.certificate_policy as MappingDraft['certificate_policy'],
       percentage: f.percentage,
-      ...(f.trigger === 'on_stage' ? { milestone_id: f.milestone_id } : {}),
+      ...(f.trigger === 'on_stage' ? stage : {}),
     }
     try {
-      await paymentRules.create(projectId, keys.current.keyFor('create', body), body)
-      keys.current.settle('create')
+      if (rule && change)
+        await paymentRules.update(projectId, keys.current.keyFor('save', change), rule.id, change)
+      else await paymentRules.create(projectId, keys.current.keyFor('save', draft), draft)
+      keys.current.settle('save')
       toast('Rule saved')
       onSaved()
     } catch (e) {
       setError(
         isStaleVersion(e)
-          ? 'The plan changed since you opened it. Reload and try again.'
+          ? `The ${rule ? 'rule or its plan' : 'plan'} changed since you opened it. Reload and try again.`
           : isPending(e)
             ? 'The server has not confirmed payment rules yet.'
             : errorMessage(e),
@@ -249,11 +359,14 @@ function RuleForm({
   }
   return (
     <Card>
-      <h2 className="text-subheading">Add a rule</h2>
+      <h2 className="text-subheading">
+        {rule ? `Edit the rule for line ${rule.sequence}` : 'Add a rule'}
+      </h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <FormField label="Plan line">
           {lines.length > 0 ? (
             <NamedSelect
+              disabled={rule !== null}
               options={lines.map((l) => ({ id: String(l.seq), label: `${l.seq}. ${l.name}` }))}
               value={f.sequence}
               onChange={(seq) => {
@@ -264,6 +377,7 @@ function RuleForm({
           ) : (
             <Input
               inputMode="numeric"
+              disabled={rule !== null}
               value={f.sequence}
               onChange={(e) => set('sequence', e.target.value.trim())}
             />
@@ -272,6 +386,7 @@ function RuleForm({
         <FormField label="Trigger">
           <Select
             options={LEGACY_TRIGGERS}
+            disabled={rule !== null}
             value={f.trigger}
             onChange={(e) => set('trigger', e.target.value)}
           />
@@ -298,6 +413,53 @@ function RuleForm({
           />
         </FormField>
         {f.trigger === 'on_stage' && (
+          <FormField label="Applies to">
+            <NamedSelect
+              options={[
+                ...(rule ? [{ id: 'keep', label: `As now: ${covers}` }] : []),
+                { id: 'unit', label: 'One unit' },
+                { id: 'tower', label: 'Whole tower' },
+              ]}
+              value={f.target}
+              onChange={(target) =>
+                setF((c) => ({
+                  ...c,
+                  target: target as typeof blank.target,
+                  milestone_id: '',
+                  unit_id: '',
+                  tower_id: '',
+                }))
+              }
+            />
+          </FormField>
+        )}
+        {f.trigger === 'on_stage' && f.target === 'tower' && !canSeeStages && (
+          <p role="alert" className="self-end text-body text-danger">
+            Your role cannot read tower construction milestones, so a rule for a whole tower cannot
+            be set up here. Ask an administrator for access to inventory.
+          </p>
+        )}
+        {f.trigger === 'on_stage' && f.target === 'tower' && canSeeStages && (
+          <PickerField
+            label="Tower"
+            required
+            value={f.tower_id}
+            onChange={(id) => setF((c) => ({ ...c, tower_id: id, milestone_id: '' }))}
+            load={towerOptions(projectId)}
+          />
+        )}
+        {f.trigger === 'on_stage' && f.target === 'tower' && f.tower_id && (
+          <PickerField
+            key={f.tower_id}
+            label="Tower milestone"
+            required
+            value={f.milestone_id}
+            onChange={(id) => set('milestone_id', id)}
+            load={towerMilestoneOptions(projectId, f.tower_id)}
+            placeholder="Search by milestone"
+          />
+        )}
+        {f.trigger === 'on_stage' && f.target === 'unit' && (
           <PickerField
             label="Unit milestone"
             required
@@ -314,9 +476,11 @@ function RuleForm({
           />
         )}
       </div>
-      {f.trigger === 'on_stage' && (
+      {f.trigger === 'on_stage' && f.target !== 'keep' && (
         <p className="mt-2 text-caption text-foreground-muted">
-          The rule covers the unit of the milestone you choose. Add one rule for each unit.
+          {f.target === 'tower'
+            ? 'One rule covers every unit of the tower. A unit with its own rule for this line follows that rule instead.'
+            : 'The rule covers only the unit of the milestone you choose, and overrides a whole-tower rule for that unit. To cover every unit of a tower with one rule, choose Whole tower.'}
         </p>
       )}
       {error && (
@@ -328,6 +492,7 @@ function RuleForm({
         <Button variant="primary" disabled={problems.length > 0} onClick={save}>
           Save rule
         </Button>
+        {rule && <Button onClick={onCancel}>Cancel</Button>}
         {problems[0] && <span className="text-caption text-foreground-muted">{problems[0]}</span>}
       </div>
     </Card>

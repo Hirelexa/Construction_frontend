@@ -137,6 +137,10 @@ export type TowerRef = { id: string; name: string; floors: number; sort_order: n
 export const loadTowers = (projectId: string) =>
   authedFetch<{ towers: TowerRef[] }>(`${base(projectId)}/structure`).then((r) => r.towers)
 
+/** A tower's name as it is read in a sentence. */
+export const towerTitle = (name: string): string =>
+  /^(tower|block|wing)/i.test(name) ? name : `Tower ${name}`
+
 export const listTemplates = (projectId: string) =>
   authedFetch<MilestoneTemplate[]>(`${base(projectId)}/milestone-templates`)
 

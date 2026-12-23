@@ -34,6 +34,7 @@ import {
   voidInvoice,
   type DemandLetterHtmlOut,
 } from './api'
+import { bookingCode } from './bookingNumber'
 import InvoiceAdminActions from './InvoiceAdminActions'
 import InvoicePdfModal from './InvoicePdfModal'
 import { withPdfStyle, withPrintStyle, withWordStyle } from './printStyle'
@@ -299,7 +300,7 @@ export default function InvoiceDetail({
               <div className="text-eyebrow uppercase text-foreground-muted">Agreement value</div>
               <div className="text-subheading">{inr(v.agreementValue)}</div>
               <div className="text-caption text-foreground-muted">
-                {v.unit ? `Flat ${v.unit} · ` : ''}Booking {v.bookingNumber}
+                {v.unit ? `Flat ${v.unit} · ` : ''}Booking {bookingCode(v.bookingNumber)}
               </div>
             </div>
           </div>
