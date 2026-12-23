@@ -2,8 +2,9 @@
 // RC3 extensions and the backend runtime export. Usage: node scripts/contract-report.mjs <runtime.json> <supplement.json>
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
-const [rtPath, suppPath] = process.argv.slice(2)
-const RC2 = 'construction_docs/sales-planning/contract/Bonsai_Sales_Payments_Cashflow_OpenAPI_rc2.json'
+const [rtPath, suppPath, rc31Path] = process.argv.slice(2)
+const RC2 =
+  'construction_docs/sales-planning/contract/Bonsai_Sales_Payments_Cashflow_OpenAPI_rc2.json'
 const sha = (p) => createHash('sha256').update(fs.readFileSync(p)).digest('hex')
 const rc = JSON.parse(fs.readFileSync(RC2, 'utf8'))
 const rt = JSON.parse(fs.readFileSync(rtPath, 'utf8'))
@@ -11,49 +12,118 @@ const sp = JSON.parse(fs.readFileSync(suppPath, 'utf8'))
 const ops = (d) => {
   const o = {}
   for (const [p, item] of Object.entries(d.paths))
-    for (const [m, op] of Object.entries(item)) if (op?.operationId) o[op.operationId] = { p, m, op }
+    for (const [m, op] of Object.entries(item))
+      if (op?.operationId) o[op.operationId] = { p, m, op }
   return o
 }
-const A = ops(rc), B = ops(rt), S = ops(sp)
+const A = ops(rc),
+  B = ops(rt),
+  S = ops(sp)
+const T = rc31Path ? ops(JSON.parse(fs.readFileSync(rc31Path, 'utf8'))) : {}
+const tOk = Object.keys(T).map((id) =>
+  B[id]
+    ? `${id}: ${B[id].m.toUpperCase()} ${B[id].p === T[id].p ? 'path same' : 'PATH DIFFERS'}`
+    : `${id}: MISSING at runtime`,
+)
+const known = new Set([...Object.keys(A), ...Object.keys(S), ...Object.keys(T)])
+const unaccounted = Object.keys(B).filter((id) => !known.has(id)).length
 const idem = (x) => (x.op.parameters ?? []).find((q) => q.name === 'Idempotency-Key')
-const strip = (v) => (Array.isArray(v) ? v.map(strip) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter((k) => !['description', 'summary', 'title', 'example', 'tags'].includes(k)).map((k) => [k, strip(v[k])])) : v)
-const bodyRef = (x) => JSON.stringify(strip(x.op.requestBody?.content?.['application/json']?.schema ?? x.op.requestBody?.content?.['multipart/form-data']?.schema ?? null)).replace(/app__core__planning_contract__/g, '')
-const okRef = (x) => JSON.stringify(strip(Object.entries(x.op.responses).filter(([c]) => c[0] === '2').map(([c, r]) => [c, r.content?.['application/json']?.schema ?? Object.keys(r.content ?? {})]))).replace(/app__core__planning_contract__/g, '')
-const prm = (x) => (x.op.parameters ?? []).filter((q) => q.name !== 'Idempotency-Key').map((q) => `${q.in}:${q.name}:${!!q.required}`).sort().join(',')
-const rows = [], diffs = []
-let identical = 0, idemOk = 0, idemMissing = []
+const strip = (v) =>
+  Array.isArray(v)
+    ? v.map(strip)
+    : v && typeof v === 'object'
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .filter((k) => !['description', 'summary', 'title', 'example', 'tags'].includes(k))
+            .map((k) => [k, strip(v[k])]),
+        )
+      : v
+const bodyRef = (x) =>
+  JSON.stringify(
+    strip(
+      x.op.requestBody?.content?.['application/json']?.schema ??
+        x.op.requestBody?.content?.['multipart/form-data']?.schema ??
+        null,
+    ),
+  ).replace(/app__core__planning_contract__/g, '')
+const okRef = (x) =>
+  JSON.stringify(
+    strip(
+      Object.entries(x.op.responses)
+        .filter(([c]) => c[0] === '2')
+        .map(([c, r]) => [
+          c,
+          r.content?.['application/json']?.schema ?? Object.keys(r.content ?? {}),
+        ]),
+    ),
+  ).replace(/app__core__planning_contract__/g, '')
+const prm = (x) =>
+  (x.op.parameters ?? [])
+    .filter((q) => q.name !== 'Idempotency-Key')
+    .map((q) => `${q.in}:${q.name}:${!!q.required}`)
+    .sort()
+    .join(',')
+const rows = [],
+  diffs = []
+let identical = 0,
+  idemOk = 0,
+  idemMissing = []
 for (const [id, a] of Object.entries(A)) {
   const b = B[id]
-  if (!b) { rows.push(`| ${id} | MISSING | | | |`); continue }
+  if (!b) {
+    rows.push(`| ${id} | MISSING | | | |`)
+    continue
+  }
   const issues = []
   if (a.p !== b.p) issues.push(`path ${a.p} → ${b.p}`)
   if (a.m !== b.m) issues.push(`method ${a.m} → ${b.m}`)
   if (prm(a) !== prm(b)) issues.push('parameters differ')
   if (bodyRef(a) !== bodyRef(b)) issues.push('request body encoding differs')
   if (okRef(a) !== okRef(b)) issues.push('success response differs')
-  const ia = idem(a), ib = idem(b)
+  const ia = idem(a),
+    ib = idem(b)
   if (!!ia !== !!ib) idemMissing.push(id)
   else if (ia) idemOk++
-  if (issues.length) diffs.push(`| ${id} | ${a.m.toUpperCase()} ${a.p.replace('/api/v1/projects/{project_id}', '')} | ${issues.join('; ')} |`)
+  if (issues.length)
+    diffs.push(
+      `| ${id} | ${a.m.toUpperCase()} ${a.p.replace('/api/v1/projects/{project_id}', '')} | ${issues.join('; ')} |`,
+    )
   else identical++
 }
 const schemaDiffs = []
-const find = (n) => rt.components.schemas[n] ?? rt.components.schemas['app__core__planning_contract__' + n]
+const find = (n) =>
+  rt.components.schemas[n] ?? rt.components.schemas['app__core__planning_contract__' + n]
 const ren = { Performance: 'SalesPlanPerformance', RowIssue: 'PlanningImportRowIssue' }
 for (const [n, s] of Object.entries(rc.components.schemas)) {
   if (!s.properties && !s.enum) continue
   const r = find(ren[n] ?? n)
-  if (!r) { if (s.properties) schemaDiffs.push(`${n}: missing at runtime`); continue }
-  const ap = Object.keys(s.properties ?? {}), bp = Object.keys(r.properties ?? {})
-  const m = ap.filter((x) => !bp.includes(x)), e = bp.filter((x) => !ap.includes(x))
-  const rq = JSON.stringify([...(s.required ?? [])].sort()) !== JSON.stringify([...(r.required ?? [])].sort())
-  const en = JSON.stringify([...(s.enum ?? [])].sort()) !== JSON.stringify([...(r.enum ?? [])].sort())
-  if (m.length || e.length || rq || en) schemaDiffs.push(`${n}: ${m.length ? 'missing ' + m : ''} ${e.length ? 'extra ' + e : ''} ${rq ? 'required differs' : ''} ${en ? 'enum differs' : ''}`)
+  if (!r) {
+    if (s.properties) schemaDiffs.push(`${n}: missing at runtime`)
+    continue
+  }
+  const ap = Object.keys(s.properties ?? {}),
+    bp = Object.keys(r.properties ?? {})
+  const m = ap.filter((x) => !bp.includes(x)),
+    e = bp.filter((x) => !ap.includes(x))
+  const rq =
+    JSON.stringify([...(s.required ?? [])].sort()) !==
+    JSON.stringify([...(r.required ?? [])].sort())
+  const en =
+    JSON.stringify([...(s.enum ?? [])].sort()) !== JSON.stringify([...(r.enum ?? [])].sort())
+  if (m.length || e.length || rq || en)
+    schemaDiffs.push(
+      `${n}: ${m.length ? 'missing ' + m : ''} ${e.length ? 'extra ' + e : ''} ${rq ? 'required differs' : ''} ${en ? 'enum differs' : ''}`,
+    )
 }
-const sOk = Object.keys(S).map((id) => (B[id] ? `${id}: ${B[id].m.toUpperCase()} ${B[id].p === S[id].p ? 'path same' : 'PATH DIFFERS'}` : `${id}: MISSING at runtime`))
+const sOk = Object.keys(S).map((id) =>
+  B[id]
+    ? `${id}: ${B[id].m.toUpperCase()} ${B[id].p === S[id].p ? 'path same' : 'PATH DIFFERS'}`
+    : `${id}: MISSING at runtime`,
+)
 const md = `# Frontend ↔ backend contract diff
 
-Generated by \`node scripts/contract-report.mjs\` on ${new Date().toISOString().slice(0, 10)}. Static comparison of documents; **no live request was made**.
+Generated by \`node scripts/contract-report.mjs\` on ${new Date().toISOString().slice(0, 10)}. Static comparison of documents (the contract itself); behaviour against a running server is in LIVE_INTEGRATION_REPORT.md.
 
 | Document | SHA-256 |
 |---|---|
@@ -89,12 +159,17 @@ Only the last three rows still show in the table above because their documents a
 ## Idempotency (RC2 requires \`Idempotency-Key\` on every mutating command)
 - Operations carrying the header in both documents: ${idemOk}. Header present in one document only: ${idemMissing.length ? idemMissing.join(', ') : 'none'}.
 - Runtime accepts the header as **optional** with length **8–100**; RC2 says required, length 1–128. The frontend always sends one UUID (36 characters) per command intent, reusing it for an identical retry and minting a new one when the body changes (tested in \`planning.test.ts\`). That sits inside both ranges.
-- Runtime behaviour per the backend's own report: a replay of a keyed write returns the stored answer; a changed body under the same key is 409. **Not yet verified live by the frontend** (see LIVE_INTEGRATION_REPORT.md).
+- **Verified live against the local backend (2026-12-22, synthetic data):** createSalesPlan replayed with the same key returned the same record (HTTP 201, same id); the same key with a changed body returned 409 \`idempotency_mismatch\`; createBillingBatch replayed returned the same batch; the billing \`issue\` action replayed with its key returned the same issued batch without a second set of invoices; createPaymentSubmission replayed returned the same submission, and a different key with the same reference and amount was refused (409). Not exercised live: replay after a network timeout in a browser, and keyed uploads beyond the above.
 
 ## RC3 extensions (${Object.keys(S).length} operations, additive)
 ${sOk.map((x) => `- ${x}`).join('\n')}
 
 Types are generated into \`src/shared/api/planning/rc3.generated.ts\` (\`node scripts/gen-rc2-types.mjs --supplement …\`). Names that RC2 already defines are re-exported as \`Rc2…\`, not redefined.
+
+## RC3.1 (outflows, ${Object.keys(T).length} operations, published after the RC3 brief)
+${tOk.map((x) => `- ${x}`).join('\n')}
+
+The live server's own /openapi.json was compared with the shared file in a separate check (same operation set).
 
 ## What the frontend relies on that is NOT in either contract
 Nothing. Where a screen needs a field the contract lacks, it is listed in IMPLEMENTATION_STATUS.md as a backend dependency instead of being guessed.

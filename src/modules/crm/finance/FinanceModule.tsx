@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { useSession } from '@shared/auth/session'
 import { hasPermission } from '@shared/auth/useCan'
@@ -14,6 +15,27 @@ import ForecastPage from './spcf/ForecastPage'
 import PaymentsPage from './spcf/PaymentsPage'
 import ScenariosPage from './spcf/ScenariosPage'
 import StatementPage from './spcf/StatementPage'
+
+/** Any grant of the FP&A extension (RC4) opens its section. */
+const FPNA_ANY = [
+  'fpna_access:view',
+  'fpna_dashboard:view',
+  'fpna_budget:view',
+  'fpna_transfer:view',
+  'fpna_revenue:view',
+  'fpna_cash:view',
+  'fpna_debt:view',
+  'fpna_bank:view',
+  'fpna_reconcile:view',
+  'fpna_forecast:view',
+  'fpna_insight:view',
+  'fpna_close:view',
+  'fpna_approval:view',
+  'fpna_audit:view',
+  'fpna_report:export',
+] as const
+
+const FpnaModule = lazy(() => import('./fpna/FpnaModule'))
 
 const PAYMENT_PERMISSIONS = [
   'payment_evidence:view',
@@ -37,6 +59,7 @@ const TABS: readonly { label: string; to: string; needs?: readonly string[] }[] 
   { label: 'Cash reconciliation', to: '/crm/finance/cash-reconciliation', needs: ['finance:view'] },
   { label: 'Reconciliation', to: '/crm/finance/reconciliation' },
   { label: 'Automation', to: '/crm/finance/automation' },
+  { label: 'FP&A', to: '/crm/finance/fpna/overview', needs: FPNA_ANY },
 ]
 
 /** Finance routes, mounted at /finance/* by the app. */
@@ -114,6 +137,16 @@ export default function FinanceModule() {
             element={
               <PermissionGate any={['finance:view']}>
                 <CashReconciliationPage />
+              </PermissionGate>
+            }
+          />
+          <Route
+            path="fpna/*"
+            element={
+              <PermissionGate any={FPNA_ANY}>
+                <Suspense fallback={<p role="status">Loading…</p>}>
+                  <FpnaModule />
+                </Suspense>
               </PermissionGate>
             }
           />

@@ -88,7 +88,10 @@ export default function WorkflowPage({ projectId, onChanged }: WorkflowPageProps
       ) : (
         <RequestsPanel
           projectId={projectId}
-          workflows={(workflows.data ?? []).filter((w) => w.status === 'active')}
+          // The activation is asked for from Readiness & Activation, which checks the gates first.
+          workflows={(workflows.data ?? []).filter(
+            (w) => w.status === 'active' && w.subject_type !== 'project_activation',
+          )}
           canManage
           onChanged={changed}
         />
