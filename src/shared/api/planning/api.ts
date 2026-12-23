@@ -250,10 +250,6 @@ export const exportRegister = {
 export const unusedActions = {
   preview: (p: string, key: string, b: R432.Rc432UnusedInput) =>
     send<R432.Rc432UnusedPreview>('rc432PreviewUnusedAction', p, key, b),
-  create: (p: string, key: string, b: R432.Rc432UnusedCreate) =>
-    send<R432.Rc432Unused>('rc432CreateUnusedAction', p, key, b),
-  act: (p: string, key: string, id: string, b: R432.Rc432UnusedDecision) =>
-    send<R432.Rc432Unused>('rc432ActUnusedAction', p, key, b, { id }),
 }
 export const budgetPolicies = {
   list: (p: string, q: { status?: string } & Cur = {}, c?: Common) =>

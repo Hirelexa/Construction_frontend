@@ -32,10 +32,10 @@ export default function UnusedActions({
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   const [preview, setPreview] = useState<rc4_3_2.Rc432UnusedPreview | null>(null)
-  const [created, setCreated] = useState<rc4_3_2.Rc432Unused | null>(null)
+  const [created, setCreated] = useState<rc4.Rc4Move | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [deciding, setDeciding] = useState<rc4_3_2.Rc432Unused['actions'][number] | null>(null)
+  const [deciding, setDeciding] = useState<string | null>(null)
   const row = candidates.find((r) => `${r.line_key}:${r.month}` === line)
   const amt = moneyInput(amount)
   const body = (): rc4_3_2.Rc432UnusedInput | null =>
@@ -72,12 +72,18 @@ export default function UnusedActions({
     setBusy(true)
     setError(null)
     try {
+      // The ready movement the server returned is carried by the ordinary adjustment operations (retain = reserve,
+      // surrender = lapse); its digest comes from the adjustment preview.
+      const move = await fpna.adjustments.preview(
+        projectId,
+        keys.keyFor('unused-move-preview', preview.data),
+        preview.data,
+      )
       setCreated(
-        await fpna.unused.create(
-          projectId,
-          keys.keyFor('unused-create', { b, d: preview.digest }),
-          { data: b, digest: preview.digest },
-        ),
+        await fpna.adjustments.create(projectId, keys.keyFor('unused-create', { d: move.digest }), {
+          data: move.data,
+          digest: move.digest,
+        }),
       )
     } catch (e) {
       setError(errorMessage(e))
@@ -177,7 +183,7 @@ export default function UnusedActions({
         <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Saved adjustment">
           <Badge tone="info">{created.status}</Badge>
           <span className="text-body">
-            {created.data.kind === 'retain' ? 'Retain' : 'Surrender'} saved as a draft.
+            {kind === 'retain' ? 'Retain' : 'Surrender'} saved as a draft.
           </span>
           {created.actions.map((a) => (
             <Button key={a} size="sm" variant="outline" onClick={() => setDeciding(a)}>
@@ -207,22 +213,19 @@ function UnusedDecide({
   onClose,
   onDone,
 }: {
-  item: rc4_3_2.Rc432Unused
-  action: rc4_3_2.Rc432Unused['actions'][number]
+  item: rc4.Rc4Move
+  action: string
   onClose: () => void
-  onDone: (next: rc4_3_2.Rc432Unused) => void
+  onDone: (next: rc4.Rc4Move) => void
 }) {
   const { projectId } = useFpna()
   const [reason, setReason] = useState('')
-  const body: rc4_3_2.Rc432UnusedDecision = {
-    action,
+  const body: rc4.Rc4Decision = {
+    action: action as rc4.Rc4Decision['action'],
     expected_version: item.version,
     reason: reason.trim(),
-    ...(item.approval_id && !['submit', 'cancel'].includes(action)
-      ? { approval_id: item.approval_id }
-      : {}),
   }
-  const result = useRef<rc4_3_2.Rc432Unused | null>(null)
+  const result = useRef<rc4.Rc4Move | null>(null)
   return (
     <ActionDialog
       title={action.charAt(0).toUpperCase() + action.slice(1)}
@@ -231,7 +234,7 @@ function UnusedDecide({
       danger={action === 'reject' || action === 'cancel'}
       canConfirm={reason.trim().length >= 3}
       run={async (key) => {
-        const next = await fpna.unused.act(projectId, key, item.id, body)
+        const next = await fpna.adjustments.act(projectId, key, item.id, body)
         result.current = next
         return next
       }}

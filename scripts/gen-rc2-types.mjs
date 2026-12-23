@@ -25,8 +25,8 @@ const PINS = {
   '207a8b64a1db2ccd1d3f153c2728543a1a567665ead79441816eb92f6f064234': 'rc4_3',
   // RC4.3.1 (published 2026-12-23): default-deny department access, bank-match ownership and reassignment, effective access and change history.
   c527264c432445613bf02ab0764689cd8ad07b4a85d9de878549095e2ca7ad75: 'rc4_3_1',
-  // RC4.3.2 (PROPOSED 2026-12-23: 27 operations marked x-status PROPOSED). The runtime-verified file replaces it and its hash must then be pinned.
-  e74dd4659771f733990bf511cc2fb8d30969c68b3b91ef9d7eb52dcc144e5a0f: 'rc4_3_2',
+  // RC4.3.2 (RUNTIME-VERIFIED 2026-12-24: 25 operations). The earlier proposal (27 operations) is kept for comparison.
+  '6f53a2fd88e432011eb113f6e584e308ad183b290ca4b447e57adb5c30b5e9c0': 'rc4_3_2',
 }
 const KEY = PINS[createHash('sha256').update(readFileSync(SRC)).digest('hex')]
 if (!KEY) throw new Error('Unknown contract file (not a pinned RC2, RC3 or RC3.1 document)')
