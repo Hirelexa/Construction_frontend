@@ -267,7 +267,9 @@ function CreateDialog({
           <Select
             options={['project', 'tower', 'unit']}
             value={f.kind}
-            onChange={(e) => setF({ ...f, kind: e.target.value, tower_id: '', unit_id: '' })}
+            onChange={(e) =>
+              setF({ ...f, kind: e.target.value, tower_id: '', unit_id: '', milestone_id: '' })
+            }
           />
         </FormField>
         {f.kind === 'tower' && (
@@ -275,7 +277,7 @@ function CreateDialog({
             label="Tower"
             required
             value={f.tower_id}
-            onChange={(id) => setF({ ...f, tower_id: id })}
+            onChange={(id) => setF({ ...f, tower_id: id, milestone_id: '' })}
             load={towerOptions(projectId)}
           />
         )}
@@ -284,7 +286,7 @@ function CreateDialog({
             label="Unit"
             required
             value={f.unit_id}
-            onChange={(id) => setF({ ...f, unit_id: id })}
+            onChange={(id) => setF({ ...f, unit_id: id, milestone_id: '' })}
             load={unitOptions(projectId)}
           />
         )}
@@ -292,7 +294,11 @@ function CreateDialog({
           label="Approved milestone"
           value={f.milestone_id}
           onChange={(id) => setF({ ...f, milestone_id: id })}
-          load={milestoneOptions(projectId, { approvedOnly: true })}
+          load={milestoneOptions(projectId, {
+            approvedOnly: true,
+            towerId: f.tower_id || undefined,
+            unitId: f.unit_id || undefined,
+          })}
         />
       </div>
       {impact.status === 'ready' && <ImpactView impact={impact.data} />}
