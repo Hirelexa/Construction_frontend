@@ -4,6 +4,7 @@ import { Button, FormField, Input, Modal, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { towerLabel } from '@shared/utils/format'
 import type { ApiParkingLevel, ApiTower } from './api'
+import BaysFromFlats from './BaysFromFlats'
 import { setTowerParking } from './extension'
 
 const MAX_LEVELS = 10
@@ -118,6 +119,10 @@ function Form({
       }
     >
       <div className="flex flex-col gap-3">
+        <BaysFromFlats tower={tower} projectId={projectId} onDone={onDone} onClose={onClose} />
+        <p className="text-eyebrow tracking-[0.09em] text-foreground-off uppercase">
+          Or set each level by hand
+        </p>
         {rows.map((value, index) => (
           <FormField
             key={index}

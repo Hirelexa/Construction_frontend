@@ -5,11 +5,11 @@ import { assignableEmployees } from './teamPeople'
 import DocumentField from './DocumentField'
 import {
   addRow,
-  loadDeliverableDocument,
-  removeDeliverableDocument,
+  loadRecordDocument,
+  removeRecordDocument,
   removeRow,
   replaceRow,
-  uploadDeliverableDocument,
+  uploadRecordDocument,
   type Row,
 } from './foundationApi'
 import { parcelLabel, type Context, type Field, type Register } from './registers'
@@ -123,8 +123,8 @@ export default function RecordDrawer({
         : await addRow(projectId, spec.path, body)
       toast(adding ? `${cap(spec.noun)} added` : `${cap(spec.noun)} saved`)
       try {
-        if (chosen) await uploadDeliverableDocument(projectId, saved.id, chosen)
-        else if (removingFile && row) await removeDeliverableDocument(projectId, row.id)
+        if (chosen) await uploadRecordDocument(projectId, spec.path, saved.id, chosen)
+        else if (removingFile && row) await removeRecordDocument(projectId, spec.path, row.id)
       } catch (e) {
         // The record is saved already; saving again would add it twice, so close and say so.
         toast(`The ${spec.noun} was saved, but the file was not: ${errorMessage(e)}`)
@@ -171,7 +171,7 @@ export default function RecordDrawer({
           }
           chosen={chosen}
           removing={removingFile}
-          loadSaved={() => loadDeliverableDocument(projectId, String(row?.id))}
+          loadSaved={() => loadRecordDocument(projectId, spec.path, String(row?.id))}
           onChoose={setChosen}
           onRemove={setRemovingFile}
           disabled={busy}

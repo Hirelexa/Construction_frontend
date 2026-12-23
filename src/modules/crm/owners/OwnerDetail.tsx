@@ -171,24 +171,21 @@ export default function OwnerDetail({ customerId, projectId, onCustomer }: Props
 function OwnerPayments({ owner }: { owner: CustomerDetail }) {
   const res = useAsync<
     (BookingFinance & { bookingId: string; unitNumber: string; bookingNumber: number })[]
-  >(
-    `owner-payments:${owner.id}:${owner.units.map((u) => u.booking_id).join(',')}`,
-    async () => {
-      if (owner.units.length === 0) return []
-      const settled = await Promise.all(
-        owner.units.map(async (u) => {
-          const fin = await loadBookingFinance(u.project_id, u.booking_id)
-          return {
-            ...fin,
-            bookingId: u.booking_id,
-            unitNumber: u.unit_number,
-            bookingNumber: u.booking_number,
-          }
-        }),
-      )
-      return settled
-    },
-  )
+  >(`owner-payments:${owner.id}:${owner.units.map((u) => u.booking_id).join(',')}`, async () => {
+    if (owner.units.length === 0) return []
+    const settled = await Promise.all(
+      owner.units.map(async (u) => {
+        const fin = await loadBookingFinance(u.project_id, u.booking_id)
+        return {
+          ...fin,
+          bookingId: u.booking_id,
+          unitNumber: u.unit_number,
+          bookingNumber: u.booking_number,
+        }
+      }),
+    )
+    return settled
+  })
 
   if (owner.units.length === 0) {
     return (

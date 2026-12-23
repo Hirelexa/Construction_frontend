@@ -138,9 +138,7 @@ export default function BookingWorkflowPage({ projectId }: { projectId: string }
       )
       setWorkflow(wf)
       toast(
-        completeHandover
-          ? 'Key handover completed.'
-          : 'Registration & handover checklist saved.',
+        completeHandover ? 'Key handover completed.' : 'Registration & handover checklist saved.',
       )
     } catch (e) {
       toast(errorMessage(e))

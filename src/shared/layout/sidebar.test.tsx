@@ -245,7 +245,7 @@ describe('main navigation in the left sidebar', () => {
     expect(within(workspace).queryByRole('link', { name: 'Control center' })).toBeNull()
   })
 
-  it('shows each module as a card with a line about it, and who is signed in', () => {
+  it('shows each module as a card with a line about it, and no company card at the bottom', () => {
     signInWith(['roles:manage', 'users:manage', 'dashboard:view'], 'Administrator')
     renderApp('/overview')
     const workspace = screen.getByRole('navigation', { name: 'Workspace navigation' })
@@ -254,10 +254,10 @@ describe('main navigation in the left sidebar', () => {
     expect(within(workspace).getByText('Leads, sales and collections')).toBeInTheDocument()
     // The links are still named by the module alone, not by the line under it.
     expect(within(workspace).getByRole('link', { name: 'Project setup' })).toBeInTheDocument()
-    // The organization and role come from the sign-in, with two letters as its picture.
-    expect(within(workspace).getByText('Demo Constructions')).toBeInTheDocument()
-    expect(within(workspace).getByText('Administrator')).toBeInTheDocument()
-    expect(within(workspace).getByText('DC')).toBeInTheDocument()
+    // The company and role show on the top bar, so the sidebar carries no card for them.
+    expect(within(workspace).queryByText('Demo Constructions')).toBeNull()
+    expect(within(workspace).queryByText('Administrator')).toBeNull()
+    expect(within(workspace).queryByText('DC')).toBeNull()
   })
 
   it('leaves Project setup out for a role that manages neither projects nor inventory', () => {

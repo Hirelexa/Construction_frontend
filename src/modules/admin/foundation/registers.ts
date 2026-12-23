@@ -455,6 +455,8 @@ export const LEGAL_RECORDS: Register = {
     { key: 'effective_date', label: 'Effective date', type: 'date' },
     { key: 'expiry_date', label: 'Expiry date', type: 'date' },
     { key: 'file_reference', label: 'File reference', type: 'text', max: 200 },
+    // The file itself is uploaded separately (it has no value in the form): see DocumentField.
+    { key: 'document_file', label: 'Or upload a file', type: 'document' },
     { key: 'observations', label: 'Observations', type: 'textarea', max: 4000 },
     { key: 'approval_history', label: 'Approval history', type: 'textarea', max: 500 },
   ],
@@ -576,6 +578,7 @@ export const APPROVALS: Register = {
     { key: 'expiry_date', label: 'Expiry date', type: 'date' },
     { key: 'liaison_officer', label: 'Assigned liaison officer', type: 'text', max: 120 },
     { key: 'supporting_documents', label: 'Supporting documents', type: 'text', max: 300 },
+    { key: 'document_file', label: 'Or upload a file', type: 'document' },
     { key: 'remarks', label: 'Remarks', type: 'textarea', max: 4000 },
   ],
 }
