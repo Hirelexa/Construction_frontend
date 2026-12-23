@@ -29,8 +29,9 @@ import { achievement, cancellationRate, constructionView, delayedMoney } from '.
 import { loadBookingStats, loadConstruction, loadInventory } from './executiveApi'
 import { firstBreach, peakGap } from '../finance/spcf/forecastView'
 import ExplainPanel from '../finance/spcf/ExplainPanel'
+import { todayIso } from '@shared/utils/format'
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = todayIso
 
 type KpiProps = {
   label: string
@@ -439,11 +440,11 @@ function PaymentsSection({ projectId }: { projectId: string }) {
         needs={['collections:view']}
       />
       <Kpi
-        label="Recorded receipts"
+        label="Receipts with proof, recorded"
         value={
           subs.status === 'ready' ? displayMoney(sumOf(by((x) => x.payment_id !== null))) : '—'
         }
-        note="Payments entered in the ledger"
+        note="Payment proofs entered in the ledger. Receipts with no proof are not in this figure."
         to="/crm/finance/payments"
         needs={['payment_evidence:view']}
       />

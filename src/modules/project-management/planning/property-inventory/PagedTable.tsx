@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { errorMessage } from '@shared/api/client'
 import { Button, Card, EmptyState } from '@shared/components'
 import { PAGE } from './inventoryLogic'
+import { TableShimmer } from '@shared/components/LoadingShimmer'
 
 export type Col<T> = { label: string; render: (row: T) => ReactNode }
 
@@ -47,11 +48,7 @@ export default function PagedTable<T extends { id: string }>({
       </p>
     )
   if (!data)
-    return (
-      <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-        Loading…
-      </p>
-    )
+    return <TableShimmer label={`Loading ${title.toLowerCase()}`} columns={columns.length} />
   if (total === 0)
     return (
       <EmptyState

@@ -16,6 +16,7 @@ import {
 } from './feasibilityApi'
 import { scenarioKpis } from './kpis'
 import ScenarioCalculator from './ScenarioCalculator'
+import { InlineShimmer, SectionShimmer } from '@shared/components/LoadingShimmer'
 
 const TABS = [
   { id: 'lines', label: 'Budget estimates' },
@@ -96,7 +97,11 @@ export default function FeasibilityBudgetPage({ projectId }: { projectId: string
       }
       onClick={() => void seed()}
     >
-      {seeding ? 'Loading…' : 'Load standard categories'}
+      {seeding ? (
+        <InlineShimmer label="Loading standard categories" className="h-4 w-28" />
+      ) : (
+        'Load standard categories'
+      )}
     </Button>
   )
 
@@ -118,9 +123,7 @@ export default function FeasibilityBudgetPage({ projectId }: { projectId: string
           onSaved={changed}
         />
       ) : (
-        <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-          Loading…
-        </p>
+        <SectionShimmer label="Loading feasibility scenario" rows={3} />
       )}
       <Tabs
         variant="line"

@@ -20,7 +20,8 @@ import ExportButton from '@shared/export/ExportButton'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { useCan } from '@shared/auth/useCan'
-import { fmtDayYear, inr, inrShort, pct, toCr } from '@shared/utils/format'
+import { barLabel, chartMax } from './cashChartScale'
+import { fmtDayYear, inr, inrShort, pct, toCr, todayIso } from '@shared/utils/format'
 import {
   createCompletion,
   createExpense,
@@ -44,7 +45,7 @@ const HEAD_COLOR = [
   'bg-grid-off',
 ]
 const SELECT = 'h-[38px] w-full rounded-control border border-line-input bg-surface px-3 text-input'
-const today = () => new Date().toISOString().slice(0, 10)
+const today = todayIso
 const isAmount = (text: string) => /^\d+(\.\d{1,2})?$/.test(text.trim()) && Number(text) > 0
 
 const Strip = ({
@@ -89,10 +90,10 @@ function CashChart({ groups }: { groups: readonly Group[] }) {
   const W = 640
   const H = 320
   const mid = 150
-  const maxUp = Math.max(1, ...groups.map((g) => Math.max(g.investment, g.moneyIn)))
-  const maxDown = Math.max(1, ...groups.map((g) => g.moneyOut))
-  const up = (v: number) => (v / maxUp) * (mid - 30)
-  const down = (v: number) => (v / maxDown) * (H - mid - 60)
+  // One scale for both sides, so money in and money out can be compared by eye.
+  const perRupee = Math.min(mid - 30, H - mid - 60) / chartMax(groups)
+  const up = (v: number) => v * perRupee
+  const down = (v: number) => v * perRupee
   const slot = (W - 20) / Math.max(1, groups.length)
   const bw = Math.min(26, slot / 4)
   const { ref, hover, bind, clear } = useChartHover<number>(96)
@@ -124,7 +125,7 @@ function CashChart({ groups }: { groups: readonly Group[] }) {
                     textAnchor="middle"
                     fill="var(--color-foreground-body)"
                   >
-                    {toCr(g.investment, 1)}
+                    {barLabel(g.investment)}
                   </text>
                 </>
               )}
@@ -143,7 +144,7 @@ function CashChart({ groups }: { groups: readonly Group[] }) {
                 textAnchor="middle"
                 fill="var(--color-foreground-body)"
               >
-                {toCr(g.moneyIn, 1)}
+                {barLabel(g.moneyIn)}
               </text>
               <rect
                 x={cx - bw / 2}
@@ -160,7 +161,7 @@ function CashChart({ groups }: { groups: readonly Group[] }) {
                 textAnchor="middle"
                 fill="var(--color-foreground-body)"
               >
-                {toCr(g.moneyOut, 1)}
+                {barLabel(g.moneyOut)}
               </text>
               <text
                 x={cx}
@@ -533,6 +534,22 @@ export default function CashFlowPage() {
             <Download size={13} className="mr-2" /> Statement
           </Button>
         </div>
+        {p && p.completion === null && (
+          <div
+            role="alert"
+            className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-control bg-warning-soft px-3 py-2 text-body"
+          >
+            <span>
+              Completion % is not set, so revenue shows nothing and the result below is not a real
+              loss. Enter how far construction has got.
+            </span>
+            {canManage && (
+              <Button size="sm" onClick={() => setPanel('progress')}>
+                Enter completion %
+              </Button>
+            )}
+          </div>
+        )}
         {p ? (
           <>
             <Waterfall rows={rows} />

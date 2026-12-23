@@ -25,6 +25,7 @@ import {
   type Row,
 } from '@modules/admin/foundation/foundationApi'
 import { labelOf } from '@modules/admin/foundation/registers'
+import { InlineShimmer, TableShimmer } from '@shared/components/LoadingShimmer'
 import {
   ACTIVITY_PATH,
   ACTIVITY_STATUS,
@@ -154,7 +155,11 @@ export default function ActivityRegister({
         <div>
           <h3 className="text-subheading">{TITLE}</h3>
           <p className="text-caption text-foreground-muted">
-            {data ? `${total} ${total === 1 ? 'record' : 'records'}` : 'Loading…'}
+            {data ? (
+              `${total} ${total === 1 ? 'record' : 'records'}`
+            ) : loaded.error === undefined ? (
+              <InlineShimmer label="Loading record count" className="h-3 w-16" />
+            ) : null}
           </p>
         </div>
         <div className="flex gap-2">
@@ -210,9 +215,7 @@ export default function ActivityRegister({
           Could not load the records. {errorMessage(loaded.error)}
         </p>
       ) : !data ? (
-        <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-          Loading…
-        </p>
+        <TableShimmer label="Loading activity baseline" columns={columns.length} />
       ) : total === 0 ? (
         <EmptyState
           title={filtered ? 'No records found' : 'No activities yet'}

@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { Calculator, Plus } from 'lucide-react'
-import { Button, Card, EmptyState, FormField, Input, PageHeader, useToast } from '@shared/components'
+import {
+  Button,
+  Card,
+  EmptyState,
+  FormField,
+  Input,
+  PageHeader,
+  useToast,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { useAsync } from '@shared/api/useAsync'
@@ -92,17 +100,15 @@ export default function PriceConfigurationPage({ projectId }: { projectId: strin
           gst_percent: Number(gstPercent || 5),
           parking_amount: Number(parkingAmt || 0),
           discount_amount: Number(discountAmt || 0),
-          components:
-            configs.data?.[0]?.components ??
-            [
-              {
-                code: 'AMENITIES',
-                label: 'Clubhouse & Amenities',
-                calc_type: 'flat',
-                rate_or_amount: Number(amenitiesFlat || 0),
-                taxable: true,
-              },
-            ],
+          components: configs.data?.[0]?.components ?? [
+            {
+              code: 'AMENITIES',
+              label: 'Clubhouse & Amenities',
+              calc_type: 'flat',
+              rate_or_amount: Number(amenitiesFlat || 0),
+              taxable: true,
+            },
+          ],
         },
       })
       setCalc(res)
@@ -128,7 +134,11 @@ export default function PriceConfigurationPage({ projectId }: { projectId: strin
               <Input type="number" value={baseRate} onChange={(e) => setBaseRate(e.target.value)} />
             </FormField>
             <FormField label="GST (%)">
-              <Input type="number" value={gstPercent} onChange={(e) => setGstPercent(e.target.value)} />
+              <Input
+                type="number"
+                value={gstPercent}
+                onChange={(e) => setGstPercent(e.target.value)}
+              />
             </FormField>
             <FormField label="Clubhouse / Amenities (₹)">
               <Input
@@ -175,10 +185,18 @@ export default function PriceConfigurationPage({ projectId }: { projectId: strin
               <Input type="number" value={floorNo} onChange={(e) => setFloorNo(e.target.value)} />
             </FormField>
             <FormField label="Parking allocation (₹)">
-              <Input type="number" value={parkingAmt} onChange={(e) => setParkingAmt(e.target.value)} />
+              <Input
+                type="number"
+                value={parkingAmt}
+                onChange={(e) => setParkingAmt(e.target.value)}
+              />
             </FormField>
             <FormField label="Discount (₹)">
-              <Input type="number" value={discountAmt} onChange={(e) => setDiscountAmt(e.target.value)} />
+              <Input
+                type="number"
+                value={discountAmt}
+                onChange={(e) => setDiscountAmt(e.target.value)}
+              />
             </FormField>
           </div>
           <div className="flex justify-end">

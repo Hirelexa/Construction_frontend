@@ -1,5 +1,6 @@
 import { authedFetch } from '@shared/auth/authedFetch'
 import { ApiError } from '../client'
+import { ADDED_OPERATIONS } from './additions'
 import { isOperationVerified } from './capabilities'
 import { RC2_OPERATIONS, type Rc2Operation } from './rc2.generated'
 import { RC3_OPERATIONS } from './rc3.generated'
@@ -35,6 +36,7 @@ const BY_ID = new Map<string, Rc2Operation>(
     ...RC4_3_OPERATIONS,
     ...RC4_3_1_OPERATIONS,
     ...RC4_3_2_OPERATIONS,
+    ...ADDED_OPERATIONS,
   ].map((o) => [o.operationId, o]),
 )
 export const operationOf = (id: PlanningOperationId): Rc2Operation => {

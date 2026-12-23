@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import {
   Badge,
@@ -12,6 +13,8 @@ import {
   StatTile,
   Textarea,
 } from '@shared/components'
+import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
 import { adjustments, certificates, rc3, everyPage } from '@shared/api/planning'
 import {
   PickerField,
@@ -24,9 +27,21 @@ import {
   useRc2Query,
 } from '@shared/planning'
 import ActionDialog from '../finance/spcf/ActionDialog'
+import { billableIds, certificateName, certifiedTowers, stageNames } from './billing'
 
 const label = (s: string) => s.replaceAll('_', ' ')
 const today = () => new Date().toISOString().slice(0, 10)
+
+function ReadyToBill({ id }: { id: string }) {
+  return (
+    <Link
+      className="text-brand hover:underline"
+      to={`/crm/milestones?tab=billing&focus=${encodeURIComponent(id)}`}
+    >
+      Ready to bill
+    </Link>
+  )
+}
 
 /**
  * Construction certificates release billing. Preview shows what a certificate, a revision or a
@@ -35,6 +50,7 @@ const today = () => new Date().toISOString().slice(0, 10)
  */
 export default function CertificatesTab({ projectId }: { projectId: string }) {
   const canCertify = useCanAny(['certification:certify'])
+  const canBill = useCan('finance:invoice')
   const [creating, setCreating] = useState(false)
   const [open, setOpen] = useState<rc3.Certificate | null>(null)
   const q = useRc2Query(`certs:${projectId}`, () =>
@@ -43,6 +59,15 @@ export default function CertificatesTab({ projectId }: { projectId: string }) {
   const adj = useRc2Query(`adjustments:${projectId}`, () =>
     everyPage((cursor, limit) => adjustments.list(projectId, { cursor, limit })),
   )
+  // Older versions stay in the list as certified; only the current one releases billing.
+  const billable = canBill ? billableIds(q.data?.items ?? []) : new Set<string>()
+  const towerIds = certifiedTowers(q.data?.items ?? [])
+  const stages = useAsync(
+    `cert-stages:${projectId}:${towerIds.join(',')}`,
+    () => stageNames(projectId, towerIds),
+    { enabled: towerIds.length > 0 },
+  )
+  const nameOf = (c: rc3.Certificate) => certificateName(c, stages.data ?? new Map())
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -81,7 +106,7 @@ export default function CertificatesTab({ projectId }: { projectId: string }) {
                       className="text-left text-brand hover:underline"
                       onClick={() => setOpen(c)}
                     >
-                      {c.reference ?? 'Certificate'}
+                      {nameOf(c)}
                     </button>
                   ),
                 },
@@ -95,6 +120,16 @@ export default function CertificatesTab({ projectId }: { projectId: string }) {
                     <Badge tone={c.status === 'certified' ? 'success' : 'danger'}>{c.status}</Badge>
                   ),
                 },
+                ...(canBill
+                  ? [
+                      {
+                        id: 'bill',
+                        header: 'Billing',
+                        render: (c: rc3.Certificate) =>
+                          billable.has(c.id) ? <ReadyToBill id={c.id} /> : '—',
+                      },
+                    ]
+                  : []),
               ]}
             />
           </Card>
@@ -136,6 +171,8 @@ export default function CertificatesTab({ projectId }: { projectId: string }) {
         <CertificateDrawer
           projectId={projectId}
           cert={open}
+          name={nameOf(open)}
+          billable={billable.has(open.id)}
           onClose={() => setOpen(null)}
           onChanged={() => {
             setOpen(null)
@@ -267,7 +304,9 @@ function CreateDialog({
           <Select
             options={['project', 'tower', 'unit']}
             value={f.kind}
-            onChange={(e) => setF({ ...f, kind: e.target.value, tower_id: '', unit_id: '' })}
+            onChange={(e) =>
+              setF({ ...f, kind: e.target.value, tower_id: '', unit_id: '', milestone_id: '' })
+            }
           />
         </FormField>
         {f.kind === 'tower' && (
@@ -275,7 +314,7 @@ function CreateDialog({
             label="Tower"
             required
             value={f.tower_id}
-            onChange={(id) => setF({ ...f, tower_id: id })}
+            onChange={(id) => setF({ ...f, tower_id: id, milestone_id: '' })}
             load={towerOptions(projectId)}
           />
         )}
@@ -284,7 +323,7 @@ function CreateDialog({
             label="Unit"
             required
             value={f.unit_id}
-            onChange={(id) => setF({ ...f, unit_id: id })}
+            onChange={(id) => setF({ ...f, unit_id: id, milestone_id: '' })}
             load={unitOptions(projectId)}
           />
         )}
@@ -292,7 +331,11 @@ function CreateDialog({
           label="Approved milestone"
           value={f.milestone_id}
           onChange={(id) => setF({ ...f, milestone_id: id })}
-          load={milestoneOptions(projectId, { approvedOnly: true })}
+          load={milestoneOptions(projectId, {
+            approvedOnly: true,
+            towerId: f.tower_id || undefined,
+            unitId: f.unit_id || undefined,
+          })}
         />
       </div>
       {impact.status === 'ready' && <ImpactView impact={impact.data} />}
@@ -337,11 +380,16 @@ function ImpactView({ impact }: { impact: rc3.CertificateImpact }) {
 function CertificateDrawer({
   projectId,
   cert,
+  name,
+  billable,
   onClose,
   onChanged,
 }: {
   projectId: string
   cert: rc3.Certificate
+  name: string
+  /** The current certified version, and this person may preview billing. */
+  billable: boolean
   onClose: () => void
   onChanged: () => void
 }) {
@@ -359,7 +407,7 @@ function CertificateDrawer({
   return (
     <Drawer
       open
-      title={cert.reference ?? 'Certificate'}
+      title={name}
       subtitle={`Version ${cert.version} · ${cert.status}`}
       onClose={onClose}
     >
@@ -367,6 +415,11 @@ function CertificateDrawer({
         <p className="text-body">
           {cert.scope.kind} scope, certified on {cert.certified_on}.
         </p>
+        {billable && (
+          <p className="text-body">
+            <ReadyToBill id={cert.id} />
+          </p>
+        )}
         {impact.status === 'ready' && <ImpactView impact={impact.data} />}
         {cert.status === 'certified' && cert.allowed_actions.includes('revoke') && (
           <Button variant="danger" disabled={!can} onClick={() => setRevoking(true)}>

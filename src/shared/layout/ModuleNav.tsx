@@ -18,33 +18,21 @@ function matchesRoute(pathname: string, match: string): boolean {
   return pathname === normalized || pathname.startsWith(`${normalized}/`)
 }
 
-/** Two letters for the picture beside the organization's name. */
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  const letters = words.length > 1 ? `${words[0][0]}${words[1][0]}` : (words[0] ?? '').slice(0, 2)
-  return letters.toUpperCase()
-}
-
 /**
  * The sidebar of the Control center: the modules, each as a card with a coloured icon, its name and
- * a line about it, then who is signed in. Folded to icons, only the coloured tiles remain.
+ * a line about it. Who is signed in shows on the top bar. Folded to icons, only the coloured tiles remain.
  */
 export default function ModuleNav({
   modules,
   pathname,
   label,
   collapsed = false,
-  organization,
-  role,
   onNavigate,
 }: {
   modules: readonly ModuleLink[]
   pathname: string
   label: string
   collapsed?: boolean
-  /** The organization the person works in, and their role there; both from the sign-in. */
-  organization?: string
-  role?: string
   onNavigate: () => void
 }) {
   return (
@@ -112,30 +100,6 @@ export default function ModuleNav({
           )
         })}
       </ul>
-      {organization && (
-        <div
-          className={cn(
-            'mt-auto flex items-center gap-3 rounded-card bg-pale px-3 py-3',
-            collapsed && 'lg:justify-center lg:bg-transparent lg:px-0',
-          )}
-          title={role ? `${organization} · ${role}` : organization}
-        >
-          <span
-            aria-hidden="true"
-            className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-brand text-tag font-semibold text-white"
-          >
-            {initials(organization)}
-          </span>
-          <span className={cn('min-w-0', collapsed && 'lg:hidden')}>
-            <span className="block truncate text-nav font-semibold text-foreground-ink">
-              {organization}
-            </span>
-            {role && (
-              <span className="block truncate text-caption text-foreground-muted">{role}</span>
-            )}
-          </span>
-        </div>
-      )}
     </nav>
   )
 }

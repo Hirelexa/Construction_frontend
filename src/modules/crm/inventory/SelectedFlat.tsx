@@ -21,6 +21,7 @@ import { cn } from '@shared/utils/cn'
 import {
   cancelBookingOfUnit,
   transition,
+  loadBookedParking,
   loadUnitDetail,
   updateUnitAdditionalPrice,
   type Action,
@@ -29,6 +30,7 @@ import {
 } from './api'
 import { useAsync } from '@shared/api/useAsync'
 import { listMedia, type Media } from './mediaApi'
+import { parkingSummary } from './parkingSummary'
 import UnitVisualsSection from './UnitVisualsSection'
 import NewBookingModal from '../owners/NewBookingModal'
 import { PERM } from '../owners/api'
@@ -129,6 +131,21 @@ export default function SelectedFlat({
     enabled,
   ).data
   const detail = own ?? facts ?? null
+  // What a booked flat was sold for parking: the bays are allotted later when only a type and a
+  // number of bays were chosen, so "no bay" must not read as "no parking".
+  const booked = unit.status === 'booked' || unit.status === 'registered'
+  const sold = useAsync(
+    `unit-booked-parking:${projectId}:${unit.id}:${rev}`,
+    () => loadBookedParking(projectId, unit.id),
+    { enabled: settled && booked, freshFor: 60_000 },
+  ).data
+  const parking = parkingSummary({
+    type: sold?.type,
+    level: sold?.level,
+    size: sold?.size,
+    bays: sold?.bays,
+    allotted: detail?.parking,
+  })
   const switchable = unit.status === 'open' || unit.status === 'not_released'
 
   /** Send one transition for this flat, then refresh. The server decides whether it is allowed. */
@@ -210,27 +227,30 @@ export default function SelectedFlat({
         )}
         <hr className="border-line" />
         <Row label="Total" value={inr(detail?.breakup.total ?? unit.price)} strong />
-        {canManage && unit.status !== 'booked' && unit.status !== 'registered' && detail?.version && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="mt-1 self-start"
-            onClick={() => {
-              setAddAmount(
-                (detail.breakup.additionalPrice ?? 0) > 0
-                  ? String(detail.breakup.additionalPrice)
-                  : '',
-              )
-              setAddReason(detail.breakup.additionalPriceReason ?? '')
-              setEditingPrice(true)
-            }}
-          >
-            <Plus size={13} className="mr-1" />
-            {(detail.breakup.additionalPrice ?? 0) > 0
-              ? 'Edit additional price'
-              : 'Add additional price'}
-          </Button>
-        )}
+        {canManage &&
+          unit.status !== 'booked' &&
+          unit.status !== 'registered' &&
+          detail?.version && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-1 self-start"
+              onClick={() => {
+                setAddAmount(
+                  (detail.breakup.additionalPrice ?? 0) > 0
+                    ? String(detail.breakup.additionalPrice)
+                    : '',
+                )
+                setAddReason(detail.breakup.additionalPriceReason ?? '')
+                setEditingPrice(true)
+              }}
+            >
+              <Plus size={13} className="mr-1" />
+              {(detail.breakup.additionalPrice ?? 0) > 0
+                ? 'Edit additional price'
+                : 'Add additional price'}
+            </Button>
+          )}
       </div>
 
       {switchable && (
@@ -267,12 +287,22 @@ export default function SelectedFlat({
         </div>
       )}
 
-      <p className="flex items-center gap-2 text-body text-foreground-muted">
-        <Car size={15} aria-hidden="true" />
-        {detail && detail.parking.length > 0
-          ? `Comes with parking ${detail.parking.join(', ')}`
-          : 'No parking linked'}
-      </p>
+      <div className="flex items-start gap-2 text-body text-foreground-muted">
+        <Car size={15} className="mt-[3px] shrink-0" aria-hidden="true" />
+        <div>
+          {parking.state === 'none' ? (
+            'No parking linked'
+          ) : parking.state === 'pending' ? (
+            <span className="text-warning">Parking sold, bays not allotted yet</span>
+          ) : (
+            `Comes with parking ${parking.headline}`
+          )}
+          {parking.detail && <div className="text-caption">{parking.detail}</div>}
+          {sold?.amount ? (
+            <div className="text-caption">Parking charged {inr(sold.amount)}</div>
+          ) : null}
+        </div>
+      </div>
 
       {/* Visual layouts: Floor Plan, Parking Lot, Parking Grid & Customer View */}
       <UnitVisualsSection
@@ -401,8 +431,8 @@ export default function SelectedFlat({
                 busy ||
                 Boolean(
                   (addAmount.trim() && nonNegativeNumberError(addAmount)) ||
-                    optionalTextError(addReason, 120, 'Reason') ||
-                    (Number(addAmount || 0) > 0 && !addReason.trim()),
+                  optionalTextError(addReason, 120, 'Reason') ||
+                  (Number(addAmount || 0) > 0 && !addReason.trim()),
                 )
               }
               onClick={() => {

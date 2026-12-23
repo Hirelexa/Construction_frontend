@@ -33,11 +33,11 @@ type Props = {
 }
 
 const STATUS_CHIPS = [
+  ['all', 'All'],
   ['submitted', 'Awaiting review'],
   ['pending', 'Pending'],
   ['approved', 'Approved'],
   ['rejected', 'Rejected'],
-  ['', 'All'],
 ] as const
 
 const TONE: Record<string, 'neutral' | 'warning' | 'success' | 'danger'> = {
@@ -71,9 +71,9 @@ export default function ApprovalsQueueTab({
     try {
       const payload = { actual_approved_date: actualDate || null, notes: notes.trim() || undefined }
       if (approving.scope === 'tower') {
-        await approveTowerMilestone(projectId, approving.item_id, payload)
+        await approveTowerMilestone(projectId, approving.id, payload)
       } else {
-        await approveUnitMilestone(projectId, approving.item_id, payload)
+        await approveUnitMilestone(projectId, approving.id, payload)
       }
       toast(`Approved "${approving.name}" and queued milestone.approved outbox event.`)
       setApproving(null)
@@ -93,9 +93,9 @@ export default function ApprovalsQueueTab({
     setBusy(true)
     try {
       if (rejecting.scope === 'tower') {
-        await rejectTowerMilestone(projectId, rejecting.item_id, { reason: reason.trim() })
+        await rejectTowerMilestone(projectId, rejecting.id, { reason: reason.trim() })
       } else {
-        await rejectUnitMilestone(projectId, rejecting.item_id, { reason: reason.trim() })
+        await rejectUnitMilestone(projectId, rejecting.id, { reason: reason.trim() })
       }
       toast(`Returned "${rejecting.name}" for rework.`)
       setRejecting(null)
@@ -134,7 +134,7 @@ export default function ApprovalsQueueTab({
         <div className="flex flex-col gap-3">
           {items.map((row) => (
             <Card
-              key={`${row.scope}:${row.item_id}`}
+              key={`${row.scope}:${row.id}`}
               className="flex flex-wrap items-center justify-between gap-4"
             >
               <div className="min-w-0 flex-1">

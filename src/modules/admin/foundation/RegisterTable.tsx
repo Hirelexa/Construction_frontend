@@ -3,6 +3,7 @@ import { ChevronRight, Download, Plus, type LucideIcon } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { Badge, Button, Card, EmptyState, SearchField, Select, useToast } from '@shared/components'
+import { InlineShimmer, TableShimmer } from '@shared/components/LoadingShimmer'
 import { loadAllRows, loadRegister, type Row } from './foundationApi'
 import RecordDrawer from './RecordDrawer'
 import { labelOf, toneOf, type Context, type Register } from './registers'
@@ -101,7 +102,11 @@ export default function RegisterTable({
       )}
     </>
   )
-  const count = data ? `${total} ${total === 1 ? 'record' : 'records'}` : 'Loading…'
+  const count = data ? (
+    `${total} ${total === 1 ? 'record' : 'records'}`
+  ) : loaded.error === undefined ? (
+    <InlineShimmer label={`Loading ${spec.title.toLowerCase()} count`} className="h-3 w-16" />
+  ) : null
 
   const toolbar = (
     <div
@@ -180,7 +185,14 @@ export default function RegisterTable({
                 {spec.columns.map((c, i) => (
                   <td key={c.label} className="px-4 py-3">
                     {c.status ? (
-                      <Badge tone={toneOf(c.status(row))}>{c.text(row, ctx)}</Badge>
+                      <>
+                        <Badge tone={toneOf(c.status(row))}>{c.text(row, ctx)}</Badge>
+                        {c.sub?.(row, ctx) && (
+                          <div className="mt-1 text-caption text-foreground-muted">
+                            {c.sub(row, ctx)}
+                          </div>
+                        )}
+                      </>
                     ) : (
                       <>
                         <div className={i === 0 ? 'text-subheading' : undefined}>
@@ -233,9 +245,10 @@ export default function RegisterTable({
         Could not load the records. {errorMessage(loaded.error)}
       </p>
     ) : !data ? (
-      <p role="status" className="px-1 py-6 text-center text-body text-foreground-muted">
-        Loading…
-      </p>
+      <TableShimmer
+        label={`Loading ${spec.title.toLowerCase()}`}
+        columns={spec.columns.length + 1}
+      />
     ) : total === 0 ? (
       <EmptyState
         title={filtered ? 'No records found' : `No ${spec.title.toLowerCase()} yet`}

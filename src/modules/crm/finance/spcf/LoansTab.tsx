@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import {
@@ -7,6 +7,7 @@ import {
   Card,
   DataTable,
   Drawer,
+  FileDrop,
   FormField,
   Input,
   StatTile,
@@ -14,8 +15,9 @@ import {
   type Column,
 } from '@shared/components'
 import ExportButton from '@shared/export/ExportButton'
+import { errorMessage } from '@shared/api/client'
 import {
-  fromPaise,
+  IntentKeys,
   loans,
   moneyInput,
   planning,
@@ -39,6 +41,7 @@ import {
 } from '@shared/planning'
 import ActionDialog from './ActionDialog'
 import { openInvoices } from './creditApi'
+import { todayIso } from '@shared/utils/format'
 
 const label = (s: string) => s.replaceAll('_', ' ')
 const LOAN_TONE: Record<Loan['status'], 'info' | 'warning' | 'success' | 'danger' | 'neutral'> = {
@@ -60,7 +63,7 @@ const DISB_TONE: Record<Disbursement['status'], 'info' | 'warning' | 'success' |
   received: 'success',
   rejected: 'danger',
 }
-const today = () => new Date().toISOString().slice(0, 10)
+const today = todayIso
 
 /**
  * Customer home-loan tracking: application, sanction, documents, disbursement requests and the
@@ -194,37 +197,28 @@ function CreateLoanDialog({
     booking_id: '',
     bank: '',
     application_reference: '',
-    sanction_amount: '',
-    sanction_on: '',
   })
   const position = useRc2Query(
     `loan-pos:${projectId}:${f.booking_id}`,
     () => receivables.position(projectId, f.booking_id),
     Boolean(f.booking_id),
   )
-  const sanction = f.sanction_amount ? moneyInput(f.sanction_amount) : null
   const body = {
     booking_id: f.booking_id,
     bank: f.bank.trim(),
     currency: 'INR',
     application_reference: f.application_reference.trim(),
-    ...(sanction && sanction !== '0.00' ? { sanction_amount: sanction } : {}),
-    ...(f.sanction_on ? { sanction_on: f.sanction_on } : {}),
   }
   const contract = position.status === 'ready' ? position.data.contractual : null
-  const exceeds = Boolean(sanction && contract && toPaise(sanction) > toPaise(contract))
   const problems = [
     !f.booking_id && 'Choose the booking.',
     !f.bank.trim() && 'Enter the bank or lender.',
     !f.application_reference.trim() && 'Enter the loan application reference.',
-    f.sanction_amount && !sanction && 'Enter the sanction as a rupee amount (up to two decimals).',
-    exceeds && 'The sanction is more than the agreement value.',
-    f.sanction_amount && !f.sanction_on && 'Enter the sanction date.',
   ].filter(Boolean) as string[]
   return (
     <ActionDialog
       title="New customer loan"
-      subtitle="Tracks the bank's process. It does not record any money."
+      subtitle="Tracks the bank's process. It does not record any money. The sanction is recorded later, with the bank's letter."
       intent="create-loan"
       body={body}
       run={(key) => loans.create(projectId, key, body)}
@@ -251,27 +245,10 @@ function CreateLoanDialog({
             onChange={(e) => setF({ ...f, application_reference: e.target.value })}
           />
         </FormField>
-        <FormField label="Sanctioned amount (₹)">
-          <Input
-            inputMode="decimal"
-            value={f.sanction_amount}
-            onChange={(e) => setF({ ...f, sanction_amount: e.target.value })}
-          />
-        </FormField>
-        <FormField label="Sanction date">
-          <Input
-            type="date"
-            value={f.sanction_on}
-            onChange={(e) => setF({ ...f, sanction_on: e.target.value })}
-          />
-        </FormField>
       </div>
       {contract && (
-        <p className="text-body" aria-label="Customer contribution">
+        <p className="text-body" aria-label="Agreement value">
           Agreement value {displayMoney(contract)}
-          {sanction && !exceeds
-            ? ` · customer contribution ${displayMoney(fromPaise(toPaise(contract) - toPaise(sanction)))} (calculated, not stored)`
-            : ''}
         </p>
       )}
       {problems.length > 0 && (
@@ -474,18 +451,44 @@ function LoanActionDialog({
   onClose: () => void
   onDone: () => void
 }) {
+  const keys = useRef(new IntentKeys())
   const [f, setF] = useState({ reason: '', amount: '', on: '' })
+  const [evidenceId, setEvidenceId] = useState('')
+  const [fileName, setFileName] = useState('')
+  const [uploadError, setUploadError] = useState<string | null>(null)
   const amount = moneyInput(f.amount)
+  const upload = async (file: File) => {
+    setUploadError(null)
+    setFileName(file.name)
+    setEvidenceId('')
+    try {
+      const doc = await planning.upload(
+        projectId,
+        keys.current.keyFor('upload', { n: file.name, s: file.size, m: file.lastModified }),
+        'settlement_evidence',
+        file,
+      )
+      setEvidenceId(doc.document_id)
+    } catch (e) {
+      setUploadError(errorMessage(e))
+    }
+  }
   const needsReason = action === 'reject' || action === 'request_documents' || action === 'close'
   const body: LoanAction = {
     action,
     expected_version: loan.version,
     ...(f.reason.trim() ? { reason: f.reason.trim() } : {}),
     ...(action === 'sanction' && amount ? { sanction_amount: amount, sanction_on: f.on } : {}),
+    ...(action === 'sanction' && evidenceId ? { evidence_id: evidenceId } : {}),
   }
   const ok =
     (!needsReason || f.reason.trim().length >= 3) &&
-    (action !== 'sanction' || (Boolean(amount) && amount !== '0.00' && Boolean(f.on)))
+    (action !== 'sanction' ||
+      (Boolean(amount) &&
+        amount !== '0.00' &&
+        Boolean(f.on) &&
+        f.on <= today() &&
+        Boolean(evidenceId)))
   return (
     <ActionDialog
       title={label(action).replace(/^./, (c) => c.toUpperCase())}
@@ -508,9 +511,34 @@ function LoanActionDialog({
             />
           </FormField>
           <FormField label="Sanction date" required>
-            <Input type="date" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} />
+            <Input
+              type="date"
+              max={today()}
+              value={f.on}
+              onChange={(e) => setF({ ...f, on: e.target.value })}
+            />
           </FormField>
         </div>
+      )}
+      {action === 'sanction' && (
+        <FormField label="Bank's sanction letter" required>
+          <FileDrop
+            multiple={false}
+            accept="application/pdf,image/png,image/jpeg"
+            label="Attach the sanction letter (PDF, PNG or JPEG)"
+            onFiles={(fs) => fs[0] && void upload(fs[0])}
+          />
+          {fileName && !uploadError && (
+            <p className="text-caption text-foreground-muted">
+              {fileName} {evidenceId ? 'attached' : 'uploading…'}
+            </p>
+          )}
+          {uploadError && (
+            <p role="alert" className="text-caption text-danger">
+              {uploadError}
+            </p>
+          )}
+        </FormField>
       )}
       <FormField
         label={action === 'request_documents' ? 'Documents pending' : 'Reason'}

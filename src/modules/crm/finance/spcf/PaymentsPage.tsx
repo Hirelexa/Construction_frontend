@@ -45,6 +45,7 @@ import LoansTab from './LoansTab'
 import RefundsTab from './RefundsTab'
 import SubmissionForm from './SubmissionForm'
 import { submissionStage } from './submissionState'
+import { todayIso } from '@shared/utils/format'
 
 const TABS = [
   { id: 'evidence', label: 'Payment evidence' },
@@ -314,7 +315,9 @@ function ActionModal({
           Confirm the bank has cleared this money. A suggested bank match alone is not clearance.
         </p>
       )}
-      {needsBank && <ClearanceEvidence projectId={projectId} onChange={setClearance} />}
+      {needsBank && (
+        <ClearanceEvidence projectId={projectId} amount={s.amount} onChange={setClearance} />
+      )}
       {needsReason && (
         <FormField label="Reason (3–300 characters)" required>
           <Textarea maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -336,7 +339,7 @@ function Ageing({ projectId }: { projectId: string }) {
   const q = useRc2Query(`ageing:${projectId}:${bucket}`, () =>
     everyPage((cursor, limit) =>
       receivables.ageing(projectId, {
-        as_of: new Date().toISOString().slice(0, 10),
+        as_of: todayIso(),
         bucket,
         cursor,
         limit,

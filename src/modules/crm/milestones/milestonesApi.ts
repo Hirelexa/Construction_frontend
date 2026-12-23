@@ -107,8 +107,8 @@ export type UnitMilestone = {
 }
 
 export type ApprovalQueueItem = {
+  id: string
   scope: 'tower' | 'unit'
-  item_id: string
   tower_id: string
   tower_name: string
   unit_id: string | null
@@ -136,6 +136,10 @@ export type TowerRef = { id: string; name: string; floors: number; sort_order: n
 
 export const loadTowers = (projectId: string) =>
   authedFetch<{ towers: TowerRef[] }>(`${base(projectId)}/structure`).then((r) => r.towers)
+
+/** A tower's name as it is read in a sentence. */
+export const towerTitle = (name: string): string =>
+  /^(tower|block|wing)/i.test(name) ? name : `Tower ${name}`
 
 export const listTemplates = (projectId: string) =>
   authedFetch<MilestoneTemplate[]>(`${base(projectId)}/milestone-templates`)
@@ -286,7 +290,7 @@ export const rejectUnitMilestone = (
     body,
   })
 
-export const listApprovalsQueue = (projectId: string, statusFilter?: string) =>
+export const listApprovalsQueue = (projectId: string, statusFilter = 'submitted') =>
   authedFetch<ApprovalQueueItem[]>(
-    `${base(projectId)}/milestones/approvals${statusFilter ? `?approval_status=${encodeURIComponent(statusFilter)}` : ''}`,
+    `${base(projectId)}/milestones/approvals?approval_status=${encodeURIComponent(statusFilter)}`,
   )

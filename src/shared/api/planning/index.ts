@@ -1,5 +1,6 @@
 export * from './rc2.generated'
 export * from './api'
+export type { BillingBatchPage, BillingBatchSummary } from './additions'
 export * from './dates'
 export * from './legacy'
 export { isOperationVerified, allVerified, VERIFIED_OPERATIONS } from './capabilities'

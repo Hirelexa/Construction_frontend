@@ -237,4 +237,42 @@ describe('parking for a tower that already exists', () => {
     expect(screen.getByText(/2 to add/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save parking' })).toBeEnabled()
   })
+
+  it('creates the bays from the flats after showing what will be added', async () => {
+    const plan = {
+      tower: { id: 't1', parking_levels: 2 },
+      flats: 20,
+      levels: 2,
+      included_wanted: 20,
+      extra_wanted: 10,
+      included_have: 0,
+      extra_have: 0,
+      included_added: 20,
+      extra_added: 10,
+      unpriced_levels: ['B2'],
+      applied: false,
+    }
+    const { calls } = mockApi({ [`${P}/towers/t1/parking-from-flats`]: { body: plan } })
+    const done = renderModal(noParking, false)
+    fireEvent.change(screen.getByLabelText('Basement levels'), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText(/Price of each extra bay/), {
+      target: { value: '40000' },
+    })
+    expect(
+      await screen.findByText(/Will add 20 with the flats and 10 for sale/),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/No price is listed for B2/)).toBeInTheDocument()
+    const create = screen.getByRole('button', { name: 'Create 30 bays' })
+    fireEvent.click(create)
+    await waitFor(() => expect(done).toEqual(['done', 'closed']))
+    const posts = calls.filter((c) => c.init.method === 'POST').map((c) => bodyOf(c))
+    expect(posts[posts.length - 1]).toEqual({
+      bays_per_flat: 1,
+      extra_percent: 50,
+      levels: 2,
+      extra_price: '40000',
+      preview: false,
+    })
+    expect(posts.some((b) => (b as { preview?: boolean }).preview === true)).toBe(true)
+  })
 })

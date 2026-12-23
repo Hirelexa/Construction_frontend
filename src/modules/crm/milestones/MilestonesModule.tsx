@@ -25,7 +25,8 @@ type Props = {
   projectName?: string
 }
 
-type TabId = 'templates' | 'tower' | 'unit' | 'approvals' | 'billing' | 'certificates'
+const TAB_IDS = ['templates', 'tower', 'unit', 'approvals', 'billing', 'certificates'] as const
+type TabId = (typeof TAB_IDS)[number]
 
 /**
  * Milestones Workspace (S19, S20):
@@ -73,14 +74,25 @@ function MilestonesWorkspace({
 }) {
   const canBill = useCan('finance:invoice')
   const canCerts = useCan('certification:view')
-  const [search] = useSearchParams()
-  const [tab, setTab] = useState<TabId>(() =>
-    search.get('tab') === 'billing' && canBill
-      ? 'billing'
-      : search.get('tab') === 'certificates' && canCerts
-        ? 'certificates'
-        : 'templates',
-  )
+  // The tab is in the URL, so a link to another tab works while this page is already open.
+  const [search, setSearch] = useSearchParams()
+  const wanted = TAB_IDS.find((id) => id === search.get('tab')) ?? 'templates'
+  const tab: TabId =
+    (wanted === 'billing' && !canBill) || (wanted === 'certificates' && !canCerts)
+      ? 'templates'
+      : wanted
+  const setTab = (next: TabId) =>
+    setSearch(
+      (current) => {
+        const params = new URLSearchParams(current)
+        params.set('tab', next)
+        // What was open on the billing tab belongs to that tab only.
+        params.delete('batch')
+        params.delete('focus')
+        return params
+      },
+      { replace: true },
+    )
   const [selectedTowerId, setSelectedTowerId] = useState('')
   const [approvalFilter, setApprovalFilter] = useState('submitted')
   const [tick, setTick] = useState(0)
@@ -101,7 +113,7 @@ function MilestonesWorkspace({
   // The approvals queue is filled by other people: always ask again.
   const queueRows = useAsync(
     `ms-approvals:${projectId}:${approvalFilter}:${tick}`,
-    () => listApprovalsQueue(projectId, approvalFilter || undefined),
+    () => listApprovalsQueue(projectId, approvalFilter),
     { freshFor: 0 },
   )
 

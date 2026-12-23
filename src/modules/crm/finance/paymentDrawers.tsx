@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Badge, Button, Drawer, FormField, Input, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
@@ -22,6 +23,7 @@ import {
   type Plan,
   type PaymentMode,
 } from './api'
+import { bookingCode } from './bookingNumber'
 import BuyerPicker from './BuyerPicker'
 import PlanEditor from './PlanEditor'
 import { useAttemptKey } from './useAttemptKey'
@@ -80,6 +82,7 @@ function RecordForm({
 }: Omit<Common, 'open'> & { invoice?: InvoiceRow; booking?: BookingPick; onDone: () => void }) {
   const toast = useToast()
   const keyFor = useAttemptKey()
+  const canAddAccount = useCan('finance:manage')
   const [picked, setPicked] = useState<BookingPick | null>(booking ?? null)
   const [invoiceId, setInvoiceId] = useState(invoice?.id ?? '')
   const [amount, setAmount] = useState('')
@@ -96,6 +99,15 @@ function RecordForm({
     bookingId ? loadBookingFinance(projectId, bookingId) : Promise.resolve(null),
   )
   const accounts = useAsync(`accounts:${projectId}`, () => loadBankAccounts(projectId))
+  // Money that reached a bank can only be reconciled against the account it was paid into.
+  const needsAccount = mode !== 'cash'
+  const active = (accounts.data ?? []).filter((a) => a.isActive)
+  const offered = needsAccount ? active : (accounts.data ?? [])
+  const accountId = offered.some((a) => a.id === bankAccountId)
+    ? bankAccountId
+    : needsAccount && active.length === 1
+      ? active[0].id
+      : ''
   const owing = (book.data?.invoices ?? []).filter((i) => i.balance > 0 && i.status !== 'void')
   const chosen = owing.find((i) => i.id === invoiceId)
   // What "Fill balance" enters: the chosen invoice's balance, or all that is invoiced and unpaid.
@@ -114,13 +126,19 @@ function RecordForm({
       : undefined)
   const referenceErr =
     mode !== 'cash' ? optionalTextError(reference, FIELD_MAX.reference, 'Reference') : undefined
+  // Said once the rest is being filled in, not on a form nobody has touched.
+  const accountErr =
+    needsAccount && !accountId && (amount.trim() !== '' || reference.trim() !== '')
+      ? 'Choose the bank account the money was paid into'
+      : undefined
   const valid =
     Boolean(bookingId) &&
     isAmount(amount) &&
     !problem &&
     !referenceErr &&
     (mode === 'cash' || reference.trim() !== '') &&
-    (!dated || instrumentDate !== '')
+    (!dated || instrumentDate !== '') &&
+    (!needsAccount || accountId !== '')
 
   const submit = async () => {
     if (!bookingId || !valid) return
@@ -131,7 +149,7 @@ function RecordForm({
       reference,
       instrumentDate: dated ? instrumentDate : undefined,
       receivedOn,
-      bankAccountId: bankAccountId || undefined,
+      bankAccountId: accountId || undefined,
       invoiceId: invoiceId || undefined,
     }
     setSaving(true)
@@ -168,7 +186,8 @@ function RecordForm({
           <div className="rounded-control border border-line px-3 py-2">
             <div className="text-subheading">{invoice.buyer}</div>
             <div className="text-caption text-foreground-muted">
-              {invoice.unit ? `Flat ${invoice.unit} · ` : ''}Booking {invoice.bookingNumber}
+              {invoice.unit ? `Flat ${invoice.unit} · ` : ''}Booking{' '}
+              {bookingCode(invoice.bookingNumber)}
             </div>
           </div>
         ) : (
@@ -312,22 +331,48 @@ function RecordForm({
             />
           </FormField>
         )}
-        {(accounts.data ?? []).length > 0 && (
-          <FormField label="Paid into">
+        {offered.length > 0 && (
+          <FormField label="Paid into" required={needsAccount} error={accountErr}>
             <select
               aria-label="Bank account"
-              value={bankAccountId}
+              value={accountId}
               onChange={(e) => setBankAccountId(e.target.value)}
               className={SELECT}
             >
-              <option value="">Not recorded</option>
-              {(accounts.data ?? []).map((a) => (
+              {!needsAccount ? (
+                <option value="">Not recorded</option>
+              ) : (
+                active.length > 1 && <option value="">Choose the bank account</option>
+              )}
+              {offered.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name} ••{a.last4}
                 </option>
               ))}
             </select>
           </FormField>
+        )}
+        {needsAccount && accounts.data && active.length === 0 && (
+          <Problem>
+            This project has no active bank account, so only cash can be recorded.{' '}
+            {canAddAccount ? (
+              <>
+                Add the account first in{' '}
+                <Link to="/crm/finance/reconciliation" className="font-semibold underline">
+                  Finance → Reconciliation
+                </Link>
+                .
+              </>
+            ) : (
+              'Ask someone who manages finance to add it in Finance → Reconciliation.'
+            )}
+          </Problem>
+        )}
+        {needsAccount && accounts.error !== undefined && !accounts.data && (
+          <Problem>
+            The bank accounts could not be loaded, so only cash can be recorded.{' '}
+            {errorMessage(accounts.error)}
+          </Problem>
         )}
         {error && <Problem>{error}</Problem>}
       </div>

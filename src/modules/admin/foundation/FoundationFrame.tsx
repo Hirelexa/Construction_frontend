@@ -30,7 +30,7 @@ export default function FoundationFrame({
   status,
   figures,
   note,
-  tips = false,
+  tips = true,
   children,
   look,
   icon,
@@ -62,7 +62,7 @@ export default function FoundationFrame({
       </div>
       {figures &&
         (setup ? (
-          <FigureCards figures={figures} />
+          <FigureCards figures={figures} noteAsTip={tips} />
         ) : (
           <div
             className={cn(

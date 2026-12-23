@@ -229,6 +229,7 @@ export default function TemplatesTab({
                       onClick={() => {
                         setApplying(tpl)
                         setTowerName(towers[0]?.name ?? '')
+                        setApplyMode('add_missing')
                       }}
                     >
                       <Play size={13} className="mr-1" /> Apply to tower
@@ -454,6 +455,13 @@ export default function TemplatesTab({
           }
         >
           <div className="flex flex-col gap-3">
+            <p
+              role="note"
+              className="rounded-control bg-warning-soft px-3 py-2 text-caption text-warning"
+            >
+              Existing milestones are preserved by default. Replacing them deletes the tower and
+              unit milestones that have not been approved. Approved milestones cannot be replaced.
+            </p>
             <FormField label="Target tower" required>
               <Select
                 options={towers.map((t) => t.name)}

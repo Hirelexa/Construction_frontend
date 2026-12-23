@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link2, type LucideIcon } from 'lucide-react'
+import { InfoTip } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 
 /**
@@ -52,7 +53,7 @@ export function CardHeader({
   icon: LucideIcon
   tone?: Tone
   title: string
-  subtitle?: string
+  subtitle?: ReactNode
   actions?: ReactNode
   className?: string
 }) {
@@ -71,7 +72,13 @@ export function CardHeader({
 export type SetupFigure = { label: string; value: string; note?: string; icon?: LucideIcon }
 
 /** Four figure cards, each with its own icon tile, a large value and a note. */
-export function FigureCards({ figures }: { figures: readonly SetupFigure[] }) {
+export function FigureCards({
+  figures,
+  noteAsTip = false,
+}: {
+  figures: readonly SetupFigure[]
+  noteAsTip?: boolean
+}) {
   return (
     <div
       className={cn(
@@ -89,9 +96,14 @@ export function FigureCards({ figures }: { figures: readonly SetupFigure[] }) {
               <IconTile icon={f.icon} tone={FIGURE_TONES[i % FIGURE_TONES.length]} size={30} />
             )}
             <span className="truncate">{f.label}</span>
+            {noteAsTip && f.note && (
+              <InfoTip text={f.note} label={`${f.label} information`} size={13} />
+            )}
           </div>
           <div className="mt-2 text-stat tabular-nums text-foreground-ink">{f.value}</div>
-          {f.note && <div className="mt-[2px] text-caption text-foreground-muted">{f.note}</div>}
+          {f.note && !noteAsTip && (
+            <div className="mt-[2px] text-caption text-foreground-muted">{f.note}</div>
+          )}
         </div>
       ))}
     </div>

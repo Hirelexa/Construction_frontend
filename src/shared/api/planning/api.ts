@@ -1,4 +1,5 @@
 import { call, type CallArgs } from './transport'
+import type * as A from './additions'
 import type * as T from './rc2.generated'
 import type * as S from './rc3.generated'
 import type * as R31 from './rc3_1.generated'
@@ -87,6 +88,8 @@ export const paymentRules = {
     get<T.PaymentPlanVersion>('getPaymentPlanVersion', p, { plan_id }, undefined, c),
 }
 export const billing = {
+  list: (p: string, q: Q<'status'> = {}, c?: Common) =>
+    get<A.BillingBatchPage>('listBillingBatches', p, undefined, q, c),
   preview: (p: string, key: string, b: T.BillingInput, c?: Common) =>
     send<T.BillingPreview>('previewBilling', p, key, b, undefined, c),
   create: (p: string, key: string, b: T.BatchCreate) =>

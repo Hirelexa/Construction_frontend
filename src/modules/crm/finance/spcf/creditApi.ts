@@ -26,6 +26,18 @@ export async function getSettlement(
   }
 }
 
+/** What a cancelled booking keeps and why. The server works out the refund and refuses a booking
+ * that is not cancelled, or one that already has a settlement. */
+export const createSettlement = (
+  projectId: string,
+  bookingId: string,
+  body: { forfeited_amount: string; reason: string },
+) =>
+  authedFetch<Settlement>(`/projects/${projectId}/bookings/${bookingId}/settlement`, {
+    method: 'POST',
+    body,
+  })
+
 export type PaymentLite = {
   id: string
   receipt_number: string
