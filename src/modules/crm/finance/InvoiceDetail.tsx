@@ -40,6 +40,10 @@ import { withPdfStyle, withPrintStyle, withWordStyle } from './printStyle'
 import { useFinance } from './useFinance'
 import { RECON_LABEL, RECON_TONE, STATUS_LABEL, STATUS_TONE } from './status'
 
+/** `account_missing`: the project has no complete collection account, so the letter has no bank
+ * details. A backend that does not send it yet counts as not missing. */
+type LetterPreview = DemandLetterHtmlOut & { account_missing?: boolean }
+
 type Props = {
   invoiceId: string
   /** Goes up after every change, so the invoice is read again. */
@@ -90,7 +94,7 @@ export default function InvoiceDetail({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [letterModal, setLetterModal] = useState<
-    (DemandLetterHtmlOut & { signature: Signature | null }) | null
+    (LetterPreview & { signature: Signature | null }) | null
   >(null)
   const [signed, setSigned] = useState(true)
   const [pdfOpen, setPdfOpen] = useState(false)
@@ -145,7 +149,7 @@ export default function InvoiceDetail({
     setBusy(true)
     setError(undefined)
     try {
-      const [preview, signature] = await Promise.all([
+      const [preview, signature]: [LetterPreview, Signature | null] = await Promise.all([
         demandLetterHtml(projectId, v.id),
         loadSignature(projectId),
       ])
@@ -176,6 +180,7 @@ export default function InvoiceDetail({
       setBusy(false)
     }
   }
+  const accountMissing = letterModal?.account_missing ?? false
   const letterHtml =
     letterModal && withSignature(letterModal.html, signed ? letterModal.signature : null)
   const downloadLetterWord = () => {
@@ -475,7 +480,7 @@ export default function InvoiceDetail({
               {canInvoice && (
                 <Button
                   variant="primary"
-                  disabled={emailSending || !emailTo.trim()}
+                  disabled={accountMissing || emailSending || !emailTo.trim()}
                   onClick={() => void sendLetterEmail()}
                 >
                   <Send size={13} className="mr-1.5" />
@@ -484,10 +489,13 @@ export default function InvoiceDetail({
               )}
             </div>
             <div className="flex items-center gap-2">
-              <Button onClick={downloadLetterWord}>
+              <Button disabled={accountMissing} onClick={downloadLetterWord}>
                 <Download size={13} className="mr-1.5" /> Word
               </Button>
-              <Button disabled={letterSaving} onClick={() => void downloadLetterPdf()}>
+              <Button
+                disabled={accountMissing || letterSaving}
+                onClick={() => void downloadLetterPdf()}
+              >
                 <Download size={13} className="mr-1.5" /> {letterSaving ? 'Preparing PDF…' : 'PDF'}
               </Button>
               <Button onClick={() => setLetterModal(null)}>Close</Button>
@@ -495,6 +503,15 @@ export default function InvoiceDetail({
           </div>
         }
       >
+        {accountMissing && (
+          <p
+            role="alert"
+            className="mb-3 rounded-control bg-warning-soft px-3 py-2 text-body font-medium print:hidden"
+          >
+            The project&apos;s collection account is not filled in, so this letter has no bank
+            details. Add it in the project settings before you send or download it.
+          </p>
+        )}
         {letterModal && (
           <iframe
             title="Demand letter preview"

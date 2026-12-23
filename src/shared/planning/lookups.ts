@@ -23,6 +23,13 @@ export type PaymentPlanRef = {
   is_default: boolean
   is_active: boolean
   tower_id: string | null
+  milestones?: {
+    seq: number
+    name: string
+    percent: string
+    trigger: string
+    due_in_days: number
+  }[]
 }
 
 export const loadTowers = async (projectId: string): Promise<TowerRef[]> =>
@@ -138,36 +145,43 @@ export const memberOptions =
       label: u.name,
     }))
 
+export type UnitMilestoneRef = {
+  id: string
+  unit_id: string
+  unit_number: string | null
+  code: string
+  name: string
+  status: string
+}
+
+/** The milestones a payment rule or certificate can wait for. They belong to one unit each. */
+export const loadUnitMilestones = (
+  projectId: string,
+  scope: { towerId?: string; unitId?: string } = {},
+) =>
+  authedFetch<UnitMilestoneRef[]>(
+    `/projects/${projectId}/unit-milestones${qs({ tower_id: scope.towerId, unit_id: scope.unitId })}`,
+  )
+
+export const unitMilestoneLabel = (m: UnitMilestoneRef) =>
+  `Unit ${m.unit_number ?? '—'} · ${m.code} · ${m.name}`
+
+/** Unit milestones, not tower ones: the server accepts only these on a rule or a certificate. */
 export const milestoneOptions =
-  (projectId: string, opts: { towerId?: string; approvedOnly?: boolean } = {}) =>
-  async (q: string): Promise<PickOption[]> => {
-    type Item = {
-      id: string
-      code: string
-      name: string
-      approval_status: string
-      status: string
-      seq: number
-    }
-    // The server needs a tower for this read, so without one every tower is read.
-    const towerIds = opts.towerId ? [opts.towerId] : (await loadTowers(projectId)).map((t) => t.id)
-    const reports = await Promise.all(
-      towerIds.map((id) =>
-        authedFetch<{ items: Item[] }>(`/projects/${projectId}/milestones${qs({ tower_id: id })}`),
-      ),
-    )
-    return reports
-      .flatMap((r) => r.items)
+  (projectId: string, opts: { towerId?: string; unitId?: string; approvedOnly?: boolean } = {}) =>
+  async (q: string): Promise<PickOption[]> =>
+    (await loadUnitMilestones(projectId, opts))
       .filter(
         (m) =>
-          (!opts.approvedOnly || m.approval_status === 'approved') && has(`${m.code} ${m.name}`, q),
+          (!opts.approvedOnly || m.status === 'approved') && has(unitMilestoneLabel(m), q.trim()),
       )
+      .slice(0, 20)
       .map((m) => ({
         id: m.id,
-        label: `${m.code} · ${m.name}`,
-        hint: `${m.approval_status.replaceAll('_', ' ')} · ${m.status.replaceAll('_', ' ')}`,
+        label: unitMilestoneLabel(m),
+        hint: m.status.replaceAll('_', ' '),
+        meta: { unit_id: m.unit_id },
       }))
-  }
 
 /** True when a lookup failed because this user may not browse it (as opposed to a fault). */
 export const isRefused = (e: unknown): boolean => e instanceof ApiError && e.status === 403

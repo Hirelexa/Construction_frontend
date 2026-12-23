@@ -24,13 +24,15 @@ import {
   everyPage,
 } from '@shared/api/planning'
 import {
+  type PaymentPlanRef,
   NamedSelect,
-  PendingNotice,
   PermissionGate,
   PickerField,
   QueryBoundary,
   loadPaymentPlans,
+  loadUnitMilestones,
   milestoneOptions,
+  unitMilestoneLabel,
   useRc2Query,
 } from '@shared/planning'
 import { useCan } from '@shared/auth/useCan'
@@ -42,6 +44,20 @@ const TRIGGER_LABEL: Record<string, string> = {
   on_date: 'On a date',
   on_stage: 'On a construction stage',
 }
+/** Older plans store their triggers under these names; the server reads them the same way. */
+const OLDER_TRIGGER: Record<string, string> = {
+  booking: 'on_booking',
+  registration_handover: 'on_registration',
+  date: 'on_date',
+}
+type PlanLine = NonNullable<PaymentPlanRef['milestones']>[number]
+/** The server refuses a rule whose trigger, percent or days differ from its plan line. */
+const fromLine = (l: PlanLine) => ({
+  trigger: TRIGGER_LABEL[l.trigger] ? l.trigger : (OLDER_TRIGGER[l.trigger] ?? 'on_stage'),
+  sequence: String(l.seq),
+  offset_days: String(l.due_in_days),
+  percentage: Number(l.percent).toFixed(2),
+})
 const blank = {
   payment_plan_id: '',
   sequence: '1',
@@ -50,6 +66,7 @@ const blank = {
   percentage: '',
   certificate_policy: 'required',
   milestone_id: '',
+  unit_id: '',
 }
 
 /**
@@ -76,6 +93,14 @@ function PaymentRules({ projectId }: { projectId: string }) {
       paymentRules.list(projectId, { payment_plan_id: planId, cursor, limit }),
     ),
   )
+  // Names for the rules' milestones. Without access to them the scope is still shown.
+  const milestones = useAsync(`pr-milestones:${projectId}`, () => loadUnitMilestones(projectId))
+  const appliesTo = (m: Mapping) => {
+    const milestone = milestones.data?.find((x) => x.id === m.milestone_id)
+    if (milestone && m.scope.kind === 'unit') return unitMilestoneLabel(milestone)
+    const scope = { project: 'Whole project', tower: 'One tower', unit: 'One unit' }[m.scope.kind]
+    return milestone ? `${scope}, after ${unitMilestoneLabel(milestone)}` : scope
+  }
   const version = useRc2Query(
     `pay-plan-version:${projectId}:${planId}`,
     () => paymentRules.planVersion(projectId, planId),
@@ -130,6 +155,7 @@ function PaymentRules({ projectId }: { projectId: string }) {
                   header: 'Trigger',
                   render: (m) => TRIGGER_LABEL[m.trigger] ?? m.trigger,
                 },
+                { id: 'scope', header: 'Applies to', render: appliesTo },
                 { id: 'pct', header: 'Percent', render: (m) => `${m.percentage}%` },
                 { id: 'off', header: 'Offset', render: (m) => `${m.offset_days} days` },
                 {
@@ -149,26 +175,26 @@ function PaymentRules({ projectId }: { projectId: string }) {
       </QueryBoundary>
       {canManage && planId && version.status === 'ready' && (
         <RuleForm
+          key={`${planId}:${version.data.plan_version}`}
+          lines={plans.data?.find((p) => p.id === planId)?.milestones ?? []}
           projectId={projectId}
           planId={planId}
           planVersion={version.data.plan_version}
           onSaved={rules.reload}
         />
       )}
-      <PendingNotice
-        what="Affected-agreement preview (future versus frozen)"
-        operations={['previewBilling']}
-      />
     </div>
   )
 }
 
 function RuleForm({
+  lines,
   projectId,
   planId,
   planVersion,
   onSaved,
 }: {
+  lines: PlanLine[]
   projectId: string
   planId: string
   planVersion: number
@@ -176,7 +202,7 @@ function RuleForm({
 }) {
   const toast = useToast()
   const keys = useRef(new IntentKeys())
-  const [f, setF] = useState(blank)
+  const [f, setF] = useState(() => (lines[0] ? { ...blank, ...fromLine(lines[0]) } : blank))
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof blank, v: string) => setF((c) => ({ ...c, [k]: v }))
   const problems = [
@@ -187,7 +213,7 @@ function RuleForm({
       'Offset runs from 0 to 365 days.',
     f.trigger === 'on_stage' &&
       !f.milestone_id &&
-      'A stage trigger needs the construction milestone.',
+      'A stage trigger needs the unit milestone it waits for.',
     f.trigger === 'on_stage' &&
       f.certificate_policy !== 'required' &&
       'A stage trigger requires a certificate.',
@@ -198,11 +224,13 @@ function RuleForm({
       plan_version: planVersion,
       sequence: Number(f.sequence),
       trigger: f.trigger as MappingDraft['trigger'],
-      scope: { kind: 'project' },
+      // Approving a unit milestone releases that unit only, so the rule covers that unit. A
+      // project-wide rule would also stop the normal billing of every other unit.
+      scope: f.trigger === 'on_stage' ? { kind: 'unit', unit_id: f.unit_id } : { kind: 'project' },
       offset_days: Number(f.offset_days),
       certificate_policy: f.certificate_policy as MappingDraft['certificate_policy'],
       percentage: f.percentage,
-      ...(f.milestone_id ? { milestone_id: f.milestone_id } : {}),
+      ...(f.trigger === 'on_stage' ? { milestone_id: f.milestone_id } : {}),
     }
     try {
       await paymentRules.create(projectId, keys.current.keyFor('create', body), body)
@@ -223,12 +251,23 @@ function RuleForm({
     <Card>
       <h2 className="text-subheading">Add a rule</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <FormField label="Plan line (sequence)">
-          <Input
-            inputMode="numeric"
-            value={f.sequence}
-            onChange={(e) => set('sequence', e.target.value.trim())}
-          />
+        <FormField label="Plan line">
+          {lines.length > 0 ? (
+            <NamedSelect
+              options={lines.map((l) => ({ id: String(l.seq), label: `${l.seq}. ${l.name}` }))}
+              value={f.sequence}
+              onChange={(seq) => {
+                const line = lines.find((l) => String(l.seq) === seq)
+                if (line) setF((c) => ({ ...c, ...fromLine(line) }))
+              }}
+            />
+          ) : (
+            <Input
+              inputMode="numeric"
+              value={f.sequence}
+              onChange={(e) => set('sequence', e.target.value.trim())}
+            />
+          )}
         </FormField>
         <FormField label="Trigger">
           <Select
@@ -260,15 +299,26 @@ function RuleForm({
         </FormField>
         {f.trigger === 'on_stage' && (
           <PickerField
-            label="Construction milestone"
+            label="Unit milestone"
             required
             value={f.milestone_id}
-            onChange={(id) => set('milestone_id', id)}
+            onChange={(id, option) =>
+              setF((c) => ({
+                ...c,
+                milestone_id: id,
+                unit_id: String(option?.meta?.unit_id ?? ''),
+              }))
+            }
             load={milestoneOptions(projectId)}
-            placeholder="Search milestones"
+            placeholder="Search by unit or milestone"
           />
         )}
       </div>
+      {f.trigger === 'on_stage' && (
+        <p className="mt-2 text-caption text-foreground-muted">
+          The rule covers the unit of the milestone you choose. Add one rule for each unit.
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-danger">
           {error}
