@@ -101,7 +101,7 @@ function MilestonesWorkspace({
   // The approvals queue is filled by other people: always ask again.
   const queueRows = useAsync(
     `ms-approvals:${projectId}:${approvalFilter}:${tick}`,
-    () => listApprovalsQueue(projectId, approvalFilter || undefined),
+    () => listApprovalsQueue(projectId, approvalFilter),
     { freshFor: 0 },
   )
 
