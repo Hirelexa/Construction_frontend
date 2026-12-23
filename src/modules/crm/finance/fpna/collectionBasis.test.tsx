@@ -119,7 +119,7 @@ describe('Collections basis', () => {
     }
     const { fetchMock } = mockApi({
       ...routes,
-      [`${P}/sales-plans?status=active&limit=20`]: {
+      [`${P}/sales-plans?limit=50`]: {
         body: {
           items: [
             {

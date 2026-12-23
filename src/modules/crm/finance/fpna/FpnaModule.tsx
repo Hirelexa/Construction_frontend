@@ -22,6 +22,7 @@ const load = {
   facilities: lazy(() => import('./screens/Facilities')),
   schedules: lazy(() => import('./screens/Schedule')),
   matching: lazy(() => import('./screens/Matching')),
+  fundtransfers: lazy(() => import('./screens/FundTransfers')),
   reconciliation: lazy(() => import('./screens/BudgetRecon')),
   forecast: lazy(() => import('./screens/Forecast')),
   consolidated: lazy(() => import('./screens/Consolidated')),

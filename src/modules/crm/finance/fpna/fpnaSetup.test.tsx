@@ -80,6 +80,7 @@ beforeEach(() => {
     'rc41CreateLender',
     'rc41UpdateLender',
     'rc4GetForecast',
+    'rc41GetForecastFreshness',
     'rc4ListExceptions',
     'rc41ListSources',
     'rc41CreateMapping',
@@ -337,5 +338,38 @@ describe('Forecast freshness', () => {
     expect(
       within(bar).getByText(/whether a forecast was started by a person or by the server/),
     ).toBeInTheDocument()
+  })
+
+  it('follows the server: a recalculation that is running is shown as running, with the attempt', async () => {
+    const f = forecast({
+      id: 'f8',
+      generated_at: '2026-12-22T10:00:00Z',
+      complete: true,
+      coverage: [],
+    })
+    mockApi({
+      ...base(),
+      [`${P}/forecasts?scope=project&limit=100`]: { body: { items: [f], next_cursor: null } },
+      [`${P}/forecasts/f8`]: { body: f },
+      [`${P}/forecasts/f8/freshness`]: {
+        body: {
+          forecast_id: 'f8',
+          generated_at: f.generated_at,
+          stale: true,
+          stale_projects: ['pid'],
+          reason: 'A payment was recorded.',
+          refresh: { id: 'j1', state: 'running', attempts: 2, error: null },
+          source_versions: {},
+        },
+      },
+      [`${P}/exceptions?start=2026-04-01&end=2027-03-31&kind=forecast`]: {
+        body: { items: [], next_cursor: null },
+      },
+      [`${P}/sources`]: { body: { items: [] } },
+    })
+    renderAt('/crm/finance/fpna/forecast?fy=2026')
+    const bar = await screen.findByRole('region', { name: 'Forecast freshness' })
+    expect(await within(bar).findByText('Recalculation in progress')).toBeInTheDocument()
+    expect(within(bar).getByText(/recalculating \(attempt 2\)/)).toBeInTheDocument()
   })
 })

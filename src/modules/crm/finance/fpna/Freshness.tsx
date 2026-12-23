@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Badge, type BadgeTone } from '@shared/components'
 import { fpna, type rc4 } from '@shared/api/planning'
 import { useFpna } from './fpnaState'
@@ -16,9 +17,12 @@ const fmt = (iso: string) => new Date(iso).toLocaleString('en-IN')
 export function Freshness({
   forecast,
   runs = [],
+  onNewer,
 }: {
   forecast: rc4.Rc4Forecast
   runs?: readonly RunState[]
+  /** Called while a recalculation is pending or running, so the screen can look for the newer forecast. */
+  onNewer?: () => void
 }) {
   const { projectId, can } = useFpna()
   const now = useNow()
@@ -27,8 +31,28 @@ export function Freshness({
     () => fpna.setup.sources(projectId),
     can('fpna_setup:view'),
   )
+  const fresh = useRc2Query(
+    `fpna-fresh-state:${projectId}:${forecast.id}`,
+    () => fpna.setup.freshness(projectId, forecast.id),
+    can('fpna_forecast:view'),
+  )
   const list = sources.status === 'ready' ? sources.data.items : null
-  const state = recalculationState(forecast, runs, list)
+  const server = fresh.status === 'ready' ? fresh.data : null
+  const state = recalculationState(forecast, runs, list, server)
+  // While the server says a recalculation is waiting or running, look again every few seconds: the
+  // server does the work (it is event-driven); this only learns that it finished.
+  const waiting = state.kind === 'pending' || state.kind === 'running'
+  const reloadFresh = fresh.reload
+  useEffect(() => {
+    // Always ask the server whether this forecast is still current (a change can arrive at any time, from
+    // anyone); once it says a recalculation is waiting or running, also look for the newer forecast.
+    const t = setInterval(() => {
+      if (document.visibilityState === 'hidden') return
+      reloadFresh()
+      if (waiting) onNewer?.()
+    }, 15_000)
+    return () => clearInterval(t)
+  }, [waiting, reloadFresh, onNewer])
   const span = sourceSpan(forecast.coverage)
   const counts = coverageCounts(forecast.coverage)
   const t = Date.parse(forecast.generated_at)
@@ -37,6 +61,7 @@ export function Freshness({
     failed: 'danger',
     queued: 'warning',
     pending: 'warning',
+    completed: 'success',
     current: 'success',
   }
   const text: Record<typeof state.kind, string> = {
@@ -44,6 +69,7 @@ export function Freshness({
     failed: 'Recalculation failed',
     queued: 'Recalculation waiting for a worker',
     pending: 'Recalculation pending',
+    completed: 'Recalculation completed',
     current: 'Up to date with its sources',
   }
   return (
@@ -57,6 +83,12 @@ export function Freshness({
           {ago(t, now)})
         </span>
         <span>
+          <span className="font-medium">Forecast</span>{' '}
+          <span data-testid="forecast-ref" className="tabular-nums">
+            {forecast.id.slice(0, 8)}
+          </span>
+        </span>
+        <span>
           <span className="font-medium">Sources read</span>{' '}
           {span
             ? span.from === span.to
@@ -66,12 +98,12 @@ export function Freshness({
         </span>
         <Badge tone={tone[state.kind]}>{text[state.kind]}</Badge>
       </div>
-      {'detail' in state && <p className="mt-1">{state.detail}</p>}
-      {state.kind === 'pending' && (
+      {'detail' in state && state.detail && <p className="mt-1">{state.detail}</p>}
+      {state.kind === 'pending' && state.changed.length > 0 && (
         <p className="mt-1">
           Changed after this forecast was calculated:{' '}
-          {state.changed.map((c) => `${c.label} (${fmt(c.at)})`).join('; ')}. Run the forecast again
-          to include the changes.
+          {state.changed.map((c) => `${c.label} (${fmt(c.at)})`).join('; ')}. The server
+          recalculates on its own; this page shows the new forecast when it is ready.
         </p>
       )}
       {(counts.missing > 0 ||
@@ -94,9 +126,9 @@ export function Freshness({
         </p>
       )}
       <p className="mt-1 text-foreground-muted">
-        The contract does not say whether a forecast was started by a person or by the server. A
-        newer one, whoever started it, is shown as soon as this page reads again (when you return to
-        the tab or save a change here).
+        The contract does not say whether a forecast was started by a person or by the server. This
+        page checks every 15 seconds and shows a newer forecast as soon as one exists, whoever
+        started it.
       </p>
     </section>
   )

@@ -18,14 +18,16 @@ import { CoverageStrip, LoadMore, Money, Panel } from './ui'
 export function ForecastView({
   forecast,
   runs,
+  onNewer,
 }: {
   forecast: rc4.Rc4Forecast
   runs?: readonly RunState[]
+  onNewer?: () => void
 }) {
   const periods = forecast.periods
   return (
     <div className="flex flex-col gap-4">
-      <Freshness forecast={forecast} runs={runs} />
+      <Freshness forecast={forecast} runs={runs} onNewer={onNewer} />
       {!forecast.complete && (
         <p role="alert" className="rounded-control bg-warning-soft px-3 py-2 text-body font-medium">
           Incomplete: a source or the opening balance is missing, so closing balances are not
@@ -107,7 +109,7 @@ export function ForecastView({
                 <tr key={p.start} className="border-t border-line">
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 bg-surface px-2 py-2 text-left font-medium"
+                    className="sticky left-0 z-10 whitespace-nowrap bg-surface px-2 py-2 text-left font-medium"
                   >
                     {p.start}
                   </th>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { newestForecasts } from '../newestForecasts'
+import { newestForecasts, newestOfRun } from '../newestForecasts'
 import { fpna } from '@shared/api/planning'
 import { QueryBoundary } from '@shared/planning'
 import { useRc2Query } from '../fpnaQuery'
@@ -10,16 +10,38 @@ import { useForecastRun } from '../useForecastRun'
 import ExceptionPanel from '../ExceptionPanel'
 import { Panel } from '../ui'
 
+const lastRunKey = (projectId: string) => `fpna-last-run:${projectId}`
+/** The forecast this person last ran in this browser tab (kept over a refresh); a per-viewer convenience only. */
+const readLastRun = (projectId: string): string => {
+  try {
+    return window.sessionStorage.getItem(lastRunKey(projectId)) ?? ''
+  } catch {
+    return ''
+  }
+}
+const writeLastRun = (projectId: string, id: string) => {
+  try {
+    window.sessionStorage.setItem(lastRunKey(projectId), id)
+  } catch {
+    /* storage unavailable: the run is simply not remembered over a refresh */
+  }
+}
+
 /**
  * S17 Rolling cash flow. On return it shows the latest successful run (labelled with when it was
  * generated), not an empty page; a new run is a job that finishes only when a worker processes it.
  */
 export default function Forecast() {
   const { projectId, scope, range } = useFpna()
-  const [fresh, setFresh] = useState('')
+  const [fresh, setFresh] = useState(() => readLastRun(projectId))
+  const [freshFor, setFreshFor] = useState(projectId)
+  if (freshFor !== projectId) {
+    setFreshFor(projectId)
+    setFresh(readLastRun(projectId))
+  }
   const run = useForecastRun(projectId)
   const latest = useRc2Query(`fpna-forecast-latest:${projectId}:${scope}`, () =>
-    newestForecasts(projectId, { scope }, 1),
+    newestForecasts(projectId, { scope }, 100),
   )
   const reloadLatest = latest.reload
   // Coming back to the tab reads the list again, so a forecast calculated meanwhile (by this person
@@ -34,7 +56,17 @@ export default function Forecast() {
     }
   }, [reloadLatest])
   const newest = latest.data?.items[0]?.id ?? ''
-  const shownId = fresh || newest
+  // The person's own run, so its parameters can be followed.
+  const own = useRc2Query(
+    `fpna-forecast:${projectId}:${fresh}`,
+    () => fpna.forecasts.get(projectId, fresh),
+    Boolean(fresh),
+  )
+  // After a run, the newest calculation with the same parameters is shown (the server refreshes it by itself when a
+  // source changes); before any run, the newest calculation whoever started it.
+  const shownId =
+    (own.status === 'ready' ? newestOfRun(latest.data?.items ?? [], own.data) : null) ??
+    (newest || fresh)
   const one = useRc2Query(
     `fpna-forecast:${projectId}:${shownId}`,
     () => fpna.forecasts.get(projectId, shownId),
@@ -46,17 +78,10 @@ export default function Forecast() {
         run={run}
         onDone={(id) => {
           setFresh(id)
+          writeLastRun(projectId, id)
           latest.reload()
         }}
       />
-      {fresh && newest && newest !== fresh && (
-        <p role="status" className="rounded-control bg-pale px-3 py-2 text-body">
-          A newer forecast has been calculated.{' '}
-          <button className="text-brand hover:underline" onClick={() => setFresh('')}>
-            Show it
-          </button>
-        </p>
-      )}
       {!shownId ? (
         <QueryBoundary
           query={latest}
@@ -70,7 +95,7 @@ export default function Forecast() {
         </QueryBoundary>
       ) : (
         <QueryBoundary query={one} what="Forecast" operations={['rc4GetForecast']}>
-          {(f) => <ForecastView forecast={f} runs={[run.state]} />}
+          {(f) => <ForecastView forecast={f} runs={[run.state]} onNewer={reloadLatest} />}
         </QueryBoundary>
       )}
       <Panel title="Forecast exceptions">

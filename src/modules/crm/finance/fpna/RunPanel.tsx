@@ -32,6 +32,7 @@ export default function RunPanel({
   const [f, setF] = useState({
     preset: 'twelve',
     start: today,
+    asOf: today,
     reserve: '0.00',
     opening: '',
     financing: true,
@@ -42,13 +43,14 @@ export default function RunPanel({
     !f.opening && 'Choose the opening source (the reconciled bank account).',
     !reserve && 'Enter the reserve (zero if none).',
     !f.start && 'Choose the start date.',
+    !f.asOf && 'Choose the as-of date.',
   ].filter(Boolean) as string[]
   const busy = run.state.phase === 'starting' || run.state.phase === 'waiting'
   const body: rc4.Rc4Run | null =
     problems.length === 0
       ? {
           scope,
-          as_of: today,
+          as_of: f.asOf,
           start: f.start,
           months: p.months,
           grain: p.grain,
@@ -80,6 +82,13 @@ export default function RunPanel({
               </option>
             ))}
           </select>
+        </FormField>
+        <FormField label="As of (the date the figures are taken)">
+          <Input
+            type="date"
+            value={f.asOf}
+            onChange={(e) => setF({ ...f, asOf: e.target.value })}
+          />
         </FormField>
         <FormField label="Start">
           <Input

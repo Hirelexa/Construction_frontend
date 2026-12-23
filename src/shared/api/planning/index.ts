@@ -23,3 +23,4 @@ export type { RefundLink, DisputeDocument, Certificate, Adjustment } from './rc3
 export * as rc3_1 from './rc3_1.generated'
 export * as rc4 from './rc4.generated'
 export * as rc4_1 from './rc4_1.generated'
+export * as rc4_2 from './rc4_2.generated'

@@ -6,6 +6,8 @@ export type SubjectKind =
 /** Which kind of record an approval is for, from its subject's entity type. Unknown types return null. */
 export function subjectKind(entityType: string): SubjectKind | null {
   const t = entityType.toLowerCase()
+  // A fund transfer between projects is decided on the Fund transfers screen, from its source project.
+  if (t.includes('fpna_transfer') || t.includes('fund_transfer')) return null
   if (t.includes('debt_event') || t.includes('loan_event')) return 'debt_event'
   if (t.includes('facility')) return 'facility'
   if (t.includes('revenue')) return 'revenue_plan'

@@ -149,6 +149,7 @@ type Decidable = {
   approval_id: string | null
   actions: string[]
 }
+const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const NEEDS_REASON = new Set(['return', 'reject', 'cancel'])
 
 /**
@@ -210,13 +211,13 @@ export function DecisionBar({
               setAction(a)
             }}
           >
-            {label(a)}
+            {sentence(label(a))}
           </Button>
         ))}
       </div>
       {action && (
         <ActionDialog
-          title={`${label(action)} this ${noun}`}
+          title={`${sentence(label(action))} this ${noun}`}
           subtitle={`Version ${record.version}`}
           intent={`${record.id}:${action}`}
           body={body}

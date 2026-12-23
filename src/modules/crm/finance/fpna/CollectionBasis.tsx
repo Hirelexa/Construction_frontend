@@ -303,10 +303,14 @@ function planDraft(p: Plan): PlanDraft {
 function PlanStages() {
   const { projectId } = useFpna()
   const plans = useRc2Query(`fpna-basis-plans:${projectId}`, () =>
-    salesPlans.list(projectId, { status: 'active', limit: 20 }),
+    salesPlans.list(projectId, { limit: 50 }),
   )
   const [chosen, setChosen] = useState('')
-  const list = plans.status === 'ready' ? plans.data.items : []
+  // Only plans that are approved or in force produce planned receipts; a draft is a proposal.
+  const list =
+    plans.status === 'ready'
+      ? plans.data.items.filter((p) => p.status === 'approved' || p.status === 'active')
+      : []
   const plan = list.find((p) => p.id === (chosen || list[0]?.id))
   const preview = useRc2Query(
     `fpna-basis-preview:${projectId}:${plan?.id}:${plan?.version}`,
@@ -316,9 +320,14 @@ function PlanStages() {
   const payPlans = useRc2Query(`fpna-basis-payplans:${projectId}`, () =>
     authedFetch<PaymentPlanFull[]>(`/projects/${projectId}/payment-plans`),
   )
-  const towers = useRc2Query(`fpna-basis-towers:${projectId}`, () => loadTowers(projectId))
   const [through, setThrough] = useState('')
   const [drill, setDrill] = useState<string | null>(null)
+  // Tower names are read only when a month is opened: the tower list needs a permission some finance roles lack.
+  const towers = useRc2Query(
+    `fpna-basis-towers:${projectId}`,
+    () => loadTowers(projectId),
+    drill !== null,
+  )
   const tName = (id: string) =>
     towers.status === 'ready' ? (towers.data.find((t) => t.id === id)?.name ?? 'Tower') : 'Tower'
   return (
@@ -328,9 +337,9 @@ function PlanStages() {
         query={plans}
         what="Sales plans"
         operations={['listSalesPlans']}
-        isEmpty={(d) => d.items.length === 0}
-        emptyTitle="No active sales plan"
-        emptyHint="Planned collections come from an approved sales plan."
+        isEmpty={() => list.length === 0}
+        emptyTitle="No approved sales plan"
+        emptyHint="Planned collections come from an approved or active sales plan."
       >
         {() => (
           <div className="flex flex-col gap-3">

@@ -289,7 +289,7 @@ describe('Month close', () => {
       'href',
       expect.stringContaining('/fpna/matching'),
     )
-    expect(screen.queryByRole('button', { name: 'approve' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   })
   it('keeps a month locked while reopening is pending', async () => {
     const c = closure({
@@ -355,7 +355,7 @@ describe('Financial decisions', () => {
           : { body: plan({ status: 'approved' }) },
     })
     renderAt('/crm/finance/fpna/budgets?fy=2027&plan=b1')
-    fireEvent.click(await screen.findByRole('button', { name: 'approve' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
     const dialog = await screen.findByRole('dialog')
     const confirm = within(dialog).getByRole('button', { name: /Confirm/ })
     expect(confirm).toBeDisabled()
@@ -396,7 +396,7 @@ describe('Financial decisions', () => {
       '/crm/finance/fpna/budgets?fy=2027&plan=b1',
       ALL.filter((p) => p !== 'fpna_budget:act'),
     )
-    expect(await screen.findByRole('button', { name: 'approve' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeDisabled()
   })
   it('says a draft is a proposal, not spending authority', async () => {
     mockApi({

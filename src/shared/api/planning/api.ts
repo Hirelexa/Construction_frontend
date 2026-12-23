@@ -4,6 +4,7 @@ import type * as S from './rc3.generated'
 import type * as R31 from './rc3_1.generated'
 import type * as R4 from './rc4.generated'
 import type * as R41 from './rc4_1.generated'
+import type * as R42 from './rc4_2.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -421,20 +422,40 @@ export const fpna = {
     },
     basis: (p: string, q: { method: string; fiscal_start: string }, c?: Common) =>
       get<R41.Rc41BasisPage>('rc41ListBasisSnapshots', p, undefined, q, c),
+    /** Names of people a record of this project names (1 to 100 ids); needs only `fpna_access:view`. */
+    people: (p: string, ids: readonly string[], c?: Common) =>
+      get<R42.Rc41PersonPage>('rc41ResolvePeople', p, undefined, { ids }, c),
+    /** Whether a forecast is stale, and the refresh job that is bringing it up to date. */
+    freshness: (p: string, id: string, c?: Common) =>
+      get<R42.Rc41Freshness>('rc41GetForecastFreshness', p, { id }, undefined, c),
     cashState: (p: string, id: string, c?: Common) =>
       get<R41.Rc41CashState>('rc41GetCashState', p, { id }, undefined, c),
     uploadEvidence: (p: string, key: string, id: string, file: File) => {
       const form = new FormData()
       form.append('file', file)
-      // The contract leaves this response schema empty; the runtime returns these three fields.
-      return send<{ document_id: string; file_name: string; media_type: string }>(
-        'rc41UploadDebtEvidence',
-        p,
-        key,
-        form,
-        { id },
-      )
+      return send<R42.Document>('rc41UploadDebtEvidence', p, key, form, { id })
     },
+  },
+  /** RC4.2: transfers of funds between two projects of one organization. Nothing here instructs a bank. */
+  transfers: {
+    list: (p: string, q: Q<'direction' | 'status'> = {}, c?: Common) =>
+      get<R42.Rc42TransferPage>('rc42ListTransfers', p, undefined, q, c),
+    get: (p: string, id: string, c?: Common) =>
+      get<R42.Rc42Transfer>('rc42GetTransfer', p, { id }, undefined, c),
+    history: (p: string, id: string, c?: Common) =>
+      get<R42.Rc42History>('rc42TransferHistory', p, { id }, undefined, c),
+    preview: (p: string, key: string, b: R42.Rc42TransferInput, c?: Common) =>
+      send<R42.Rc42Preview>('rc42PreviewTransfer', p, key, b, undefined, c),
+    create: (p: string, key: string, b: R42.Rc42TransferInput) =>
+      send<R42.Rc42Transfer>('rc42CreateTransfer', p, key, b),
+    act: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
+      send<R42.Rc42Transfer>('rc42ActTransfer', p, key, b, { id }),
+    record: (p: string, key: string, id: string, b: R42.Rc42Record) =>
+      send<R42.Rc42Transfer>('rc42RecordTransfer', p, key, b, { id }),
+    reconcile: (p: string, key: string, id: string, b: R42.Rc42Reconcile) =>
+      send<R42.Rc42Reconciled>('rc42ReconcileTransfer', p, key, b, { id }),
+    reverse: (p: string, key: string, id: string, b: R42.Rc42Reverse) =>
+      send<R42.Rc42Transfer>('rc42ReverseTransfer', p, key, b, { id }),
   },
   facilities: {
     list: (p: string, q: Q<'status'> = {}, c?: Common) =>

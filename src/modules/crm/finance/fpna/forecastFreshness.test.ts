@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { rc4, rc4_1 } from '@shared/api/planning'
+import type { rc4, rc4_1, rc4_2 } from '@shared/api/planning'
 import { ago, coverageCounts, recalculationState, sourceSpan } from './forecastFreshness'
 
 const fc = (generated_at: string, coverage: rc4.Rc4Coverage[] = []): rc4.Rc4Forecast =>
@@ -71,5 +71,50 @@ describe('forecast freshness', () => {
     expect(ago(n - 5 * 60_000, n)).toBe('5 minutes ago')
     expect(ago(n - 3 * 3_600_000, n)).toBe('3 hours ago')
     expect(ago(n - 4 * 86_400_000, n)).toBe('4 days ago')
+  })
+  it("uses the server's own freshness answer first: stale, refresh queued, running, failed, fresh", () => {
+    const f = fc('2026-12-22T10:00:00Z')
+    const fresh = (over: Partial<rc4_2.Rc41Freshness>): rc4_2.Rc41Freshness => ({
+      forecast_id: 'f',
+      generated_at: '2026-12-22T10:00:00Z',
+      stale: false,
+      stale_projects: [],
+      reason: null,
+      refresh: null,
+      source_versions: {},
+      ...over,
+    })
+    const job = (state: string, error: string | null = null) => ({
+      id: 'j',
+      state,
+      attempts: 2,
+      error,
+    })
+    expect(recalculationState(f, [], null, fresh({})).kind).toBe('current')
+    const queued = recalculationState(
+      f,
+      [],
+      null,
+      fresh({ stale: true, reason: 'Expenses changed.', refresh: job('queued') }),
+    )
+    expect(queued.kind).toBe('pending')
+    expect(queued.kind === 'pending' && queued.detail).toMatch(
+      /Expenses changed\. A refresh is queued/,
+    )
+    expect(
+      recalculationState(f, [], null, fresh({ stale: true, refresh: job('running') })).kind,
+    ).toBe('running')
+    expect(
+      recalculationState(
+        f,
+        [],
+        null,
+        fresh({ stale: true, refresh: job('failed', 'worker down') }),
+      ),
+    ).toEqual({ kind: 'failed', detail: 'worker down' })
+    // a source changed after the forecast, but the server says it is fresh: the server wins
+    expect(
+      recalculationState(f, [], [src('payments', '2026-12-22T11:00:00Z')], fresh({})).kind,
+    ).toBe('current')
   })
 })

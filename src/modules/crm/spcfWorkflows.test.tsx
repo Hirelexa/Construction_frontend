@@ -285,6 +285,20 @@ describe('Payment rules', () => {
       screen.getByText('Percent is above zero, up to 100, with two decimals at most.'),
     ).toBeInTheDocument()
   })
+  it('lets a rule apply to one tower, and says so until the tower is chosen', async () => {
+    mockApi({
+      ...rules,
+      [`${P}/structure`]: { body: { towers: [{ id: 't1', name: 'A', floors: 12 }] } },
+    })
+    open(['billing_rules:view', 'billing_rules:create'])
+    await screen.findByRole('option', { name: 'Standard' })
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'pp1' } })
+    await screen.findByRole('button', { name: 'Save rule' })
+    expect(screen.getAllByText('Whole project').length).toBeGreaterThan(0)
+    fireEvent.change(screen.getByLabelText('Percent'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Applies to'), { target: { value: 'One tower' } })
+    expect(await screen.findByText('Choose the tower this rule is for.')).toBeInTheDocument()
+  })
   it('blocks the whole page for a role with neither billing_rules:view nor roles:manage', async () => {
     mockApi(rules)
     open(['sales:view'])

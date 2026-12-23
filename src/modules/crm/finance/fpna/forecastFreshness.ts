@@ -1,4 +1,4 @@
-import type { rc4, rc4_1 } from '@shared/api/planning'
+import type { rc4, rc4_1, rc4_2 } from '@shared/api/planning'
 import type { RunState } from './useForecastRun'
 
 /**
@@ -10,13 +10,15 @@ export type Recalculation =
   | { kind: 'running'; detail: string }
   | { kind: 'failed'; detail: string }
   | { kind: 'queued'; detail: string }
-  | { kind: 'pending'; changed: { source: string; label: string; at: string }[] }
+  | { kind: 'pending'; changed: { source: string; label: string; at: string }[]; detail?: string }
+  | { kind: 'completed'; detail: string }
   | { kind: 'current' }
 
 export function recalculationState(
   forecast: rc4.Rc4Forecast,
   runs: readonly RunState[],
   sources: readonly rc4_1.Rc41FinancialSource[] | null,
+  freshness: rc4_2.Rc41Freshness | null = null,
 ): Recalculation {
   for (const r of runs) {
     if (r.phase === 'starting') return { kind: 'running', detail: 'The request is being sent.' }
@@ -27,6 +29,27 @@ export function recalculationState(
   const stuck = runs.find((r) => r.phase === 'gave-up')
   if (stuck && stuck.phase === 'gave-up')
     return { kind: 'queued', detail: `Still ${stuck.job.state}: a worker has to pick it up.` }
+  // The server's own answer comes first: it knows every source the forecast read, and the job that is refreshing it.
+  if (freshness) {
+    const job = freshness.refresh
+    if (job && (job.state === 'running' || job.state === 'started'))
+      return { kind: 'running', detail: `The server is recalculating (attempt ${job.attempts}).` }
+    if (job && job.state === 'failed')
+      return {
+        kind: 'failed',
+        detail: job.error ?? 'The server could not recalculate this forecast.',
+      }
+    if (freshness.stale) {
+      const queued = job && (job.state === 'queued' || job.state === 'pending')
+      return {
+        kind: 'pending',
+        changed: [],
+        detail: `${freshness.reason ?? 'A source changed after this forecast was calculated.'}${queued ? ' A refresh is queued.' : ''}`,
+      }
+    }
+    if (job && job.state === 'succeeded' && !freshness.stale) return { kind: 'current' }
+    return { kind: 'current' }
+  }
   const t = Date.parse(forecast.generated_at)
   const changed = (sources ?? [])
     .filter((s) => s.last_changed_at !== null && Date.parse(s.last_changed_at) > t)

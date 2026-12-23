@@ -1,16 +1,26 @@
 [
  {
-  "name": "import the original workbook and map its columns",
+  "name": "setup is visible in the UI: payment rules map each tower's stages to milestones",
+  "result": "BLOCKED",
+  "note": "BLOCKED: no workbook payment rules are mapped yet (run e2e/fpna-workbook-setup.py)"
+ },
+ {
+  "name": "setup is visible in the UI: the milestone templates and tower milestones exist",
+  "result": "PASS",
+  "note": "tower milestones list the applied stages"
+ },
+ {
+  "name": "totals: 18 units, 37,800 sq ft, ₹30,26,28,000",
   "result": "PASS"
  },
  {
-  "name": "preview the sales plan from the workbook",
+  "name": "collections month by month (planned receipts of the approved plan), before and after a refresh",
   "result": "PASS",
-  "note": "3 · Review the preview Accepted rows 18 Rejected rows 1 Units 18 Plan value ₹30,26,28,000 Rows with problems Row Field Severity Problem 6 lines blocking The plan sells 6 flats of a tower that has 4 le"
+  "note": "November to April: booking, agreement, construction-linked and total match the workbook to the paisa, before and after refresh"
  },
  {
-  "name": "save the sales plan as a draft",
+  "name": "generate the forecast and check every month of collections, to June, before and after a refresh",
   "result": "BLOCKED",
-  "note": "BLOCKED: the server did not save the plan: Fix the rows with problems in the file and preview it again. The plan sells 6 flats of a tower that has 4 left."
+  "note": "BLOCKED by backend defect D1 (collections before today are shifted as overdue; February to June match): the forecast of this run differs: 2026-11: 0.00 ≠ 5252075.00; 2026-12: 4757850.00 ≠ 10009925.00; 2027-01: 9676275.00"
  }
 ]

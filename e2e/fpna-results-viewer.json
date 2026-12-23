@@ -1,358 +1,8 @@
 {
  "role": "viewer",
- "at": "2026-12-22T13:35:50.800Z",
+ "at": "2026-12-23T03:58:42.128Z",
  "out": [
   {
-   "w": 375,
-   "id": "overview",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "CFO overview",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "budgets",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Annual planner",
-   "bad": null,
-   "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
-  },
-  {
-   "w": 375,
-   "id": "departments",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Department allocations",
-   "bad": null,
-   "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
-  },
-  {
-   "w": 375,
-   "id": "projects",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Project allocations",
-   "bad": null,
-   "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
-  },
-  {
-   "w": 375,
-   "id": "monthly",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Twelve-month grid",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "utilization",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Budget utilisation",
-   "bad": null,
-   "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
-  },
-  {
-   "w": 375,
-   "id": "carry",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Carry-forward and redistribution",
-   "bad": null,
-   "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
-  },
-  {
-   "w": 375,
-   "id": "transfers",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Transfers and supplements",
-   "bad": null,
-   "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
-  },
-  {
-   "w": 375,
-   "id": "revisions",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Revision history",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "revenue",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Revenue planning",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "inflows",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Cash inflows",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "outflows",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Cash outflows",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "facilities",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Company facilities",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "schedules",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Debt schedule",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "matching",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Bank reconciliation",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "reconciliation",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Budget reconciliation",
-   "bad": null,
-   "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
-  },
-  {
-   "w": 375,
-   "id": "forecast",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Rolling cash flow",
-   "bad": null,
-   "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
-  },
-  {
-   "w": 375,
-   "id": "scenarios",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Scenarios",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "insights",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "AI insights",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "approvals",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Financial approvals",
-   "bad": null,
-   "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/structure",
-    "403 GET /api/v1/lead-sources"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
-  },
-  {
-   "w": 375,
-   "id": "close",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Month close",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "reports",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Audit and reports",
-   "bad": null,
-   "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/structure",
-    "403 GET /api/v1/lead-sources"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
-  },
-  {
-   "w": 375,
-   "id": "consolidated",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Consolidated forecast",
-   "bad": "do not have access",
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "lenders",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Lenders",
-   "bad": null,
-   "overflow": false,
-   "failed": [],
-   "errors": []
-  },
-  {
-   "w": 375,
-   "id": "sources",
-   "sw": 375,
-   "cw": 375,
-   "over": [],
-   "h": "Financial sources",
-   "bad": "Cannot reach",
-   "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
-    "console: Access to fetch at 'http://127.0.0.1:8099/api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/source-mappings?limit=50' from origin 'http://127.0.0.1:5173",
-    "console: Failed to load resource: net::ERR_FAILED"
-   ]
-  },
-  {
    "w": 1440,
    "id": "overview",
    "sw": 1440,
@@ -373,12 +23,8 @@
    "h": "Annual planner",
    "bad": null,
    "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
+   "failed": [],
+   "errors": []
   },
   {
    "w": 1440,
@@ -389,12 +35,8 @@
    "h": "Department allocations",
    "bad": null,
    "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
+   "failed": [],
+   "errors": []
   },
   {
    "w": 1440,
@@ -405,12 +47,8 @@
    "h": "Project allocations",
    "bad": null,
    "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
+   "failed": [],
+   "errors": []
   },
   {
    "w": 1440,
@@ -433,12 +71,8 @@
    "h": "Budget utilisation",
    "bad": null,
    "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
+   "failed": [],
+   "errors": []
   },
   {
    "w": 1440,
@@ -449,12 +83,8 @@
    "h": "Carry-forward and redistribution",
    "bad": null,
    "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
+   "failed": [],
+   "errors": []
   },
   {
    "w": 1440,
@@ -465,12 +95,8 @@
    "h": "Transfers and supplements",
    "bad": null,
    "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
+   "failed": [],
+   "errors": []
   },
   {
    "w": 1440,
@@ -505,8 +131,18 @@
    "h": "Cash inflows",
    "bad": null,
    "overflow": false,
-   "failed": [],
-   "errors": []
+   "failed": [
+    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/structure",
+    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/payment-plans",
+    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/receivables/ageing?as_of=2026-12-23&limit=50",
+    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/sales-plans?status=active&limit=20"
+   ],
+   "errors": [
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   ]
   },
   {
    "w": 1440,
@@ -565,12 +201,8 @@
    "h": "Budget reconciliation",
    "bad": null,
    "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
+   "failed": [],
+   "errors": []
   },
   {
    "w": 1440,
@@ -581,12 +213,8 @@
    "h": "Rolling cash flow",
    "bad": null,
    "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
+   "failed": [],
+   "errors": []
   },
   {
    "w": 1440,
@@ -621,14 +249,8 @@
    "h": "Financial approvals",
    "bad": null,
    "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/structure",
-    "403 GET /api/v1/lead-sources"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
+   "failed": [],
+   "errors": []
   },
   {
    "w": 1440,
@@ -651,14 +273,8 @@
    "h": "Audit and reports",
    "bad": null,
    "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/structure",
-    "403 GET /api/v1/lead-sources"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
-   ]
+   "failed": [],
+   "errors": []
   },
   {
    "w": 1440,
@@ -691,16 +307,10 @@
    "cw": 1440,
    "over": [],
    "h": "Financial sources",
-   "bad": "Cannot reach",
+   "bad": null,
    "overflow": false,
-   "failed": [
-    "403 GET /api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/lookups?kind=user&limit=100"
-   ],
-   "errors": [
-    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
-    "console: Access to fetch at 'http://127.0.0.1:8099/api/v1/projects/aa3f7a34-0e23-4989-ad4e-b1b13823fc86/fpna/source-mappings?limit=50' from origin 'http://127.0.0.1:5173",
-    "console: Failed to load resource: net::ERR_FAILED"
-   ]
+   "failed": [],
+   "errors": []
   }
  ]
 }

@@ -256,17 +256,16 @@ function RecordForm({
                 {Number(amount) > Math.max(0, book.data.agreementValue - book.data.received) ? (
                   <span className="text-warning">
                     Exceeds balance left by{' '}
-                    {inr(Number(amount) - Math.max(0, book.data.agreementValue - book.data.received))}
+                    {inr(
+                      Number(amount) - Math.max(0, book.data.agreementValue - book.data.received),
+                    )}
                   </span>
                 ) : (
                   <>
                     Remaining after this payment:{' '}
                     <strong className="text-foreground-ink">
                       {inr(
-                        Math.max(
-                          0,
-                          book.data.agreementValue - book.data.received - Number(amount),
-                        ),
+                        Math.max(0, book.data.agreementValue - book.data.received - Number(amount)),
                       )}
                     </strong>
                   </>
