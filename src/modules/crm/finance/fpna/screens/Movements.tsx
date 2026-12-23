@@ -17,9 +17,9 @@ import {
   QueryBoundary,
   displayMoney,
   monthLabel,
-  useRc2Query,
   useUnsavedWarning,
 } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { useLabels } from '../lookupApi'
 import { usePagedList } from '../usePagedList'

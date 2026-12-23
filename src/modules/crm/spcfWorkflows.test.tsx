@@ -19,10 +19,10 @@ const CERT = '66666666-6666-4666-8666-666666666666'
 const BATCH = '77777777-7777-4777-8777-777777777777'
 const base = {
   '/projects?limit=20&offset=0': {
-    body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
+    body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 20, offset: 0 },
   },
   [`${P}/planning-access`]: { status: 404, body: { code: 'not_found', message: 'x' } },
-  [`${P}/bookings?limit=100`]: {
+  [`${P}/bookings?limit=20`]: {
     body: {
       items: [
         {
@@ -110,7 +110,7 @@ const cert = {
 }
 const billingRoutes = (status: string, allowed: string[]) => ({
   ...base,
-  [`${P}/billing-certificates?limit=100`]: { body: { items: [cert], next_cursor: null } },
+  [`${P}/billing-certificates?limit=20`]: { body: { items: [cert], next_cursor: null } },
   [`${P}/billing-batches/preview`]: {
     status: 200,
     body: {
@@ -223,8 +223,8 @@ describe('Payment rules', () => {
     [`${P}/payment-plans/pp1/version`]: {
       body: { payment_plan_id: 'pp1', plan_version: 3, source_digest: 'd'.repeat(64) },
     },
-    [`${P}/payment-milestone-mappings?limit=100`]: { body: { items: [], next_cursor: null } },
-    [`${P}/payment-milestone-mappings?payment_plan_id=pp1&limit=100`]: {
+    [`${P}/payment-milestone-mappings?limit=20`]: { body: { items: [], next_cursor: null } },
+    [`${P}/payment-milestone-mappings?payment_plan_id=pp1&limit=20`]: {
       body: {
         items: [
           {
@@ -308,7 +308,7 @@ describe('Refund and payment decisions', () => {
   it('rejects a refund only with a reason, using refunds:approve', async () => {
     const { calls } = mockApi({
       ...base,
-      [`${P}/refund-requests?limit=100`]: {
+      [`${P}/refund-requests?limit=20`]: {
         body: { items: [refund('requested')], next_cursor: null },
       },
       [`${P}/planning-audit?source_id=r1&limit=50`]: { body: { items: [], next_cursor: null } },
@@ -342,7 +342,7 @@ describe('Refund and payment decisions', () => {
   it('disables approval for a role that can only view refunds', async () => {
     mockApi({
       ...base,
-      [`${P}/refund-requests?limit=100`]: {
+      [`${P}/refund-requests?limit=20`]: {
         body: { items: [refund('requested')], next_cursor: null },
       },
       [`${P}/planning-audit?source_id=r1&limit=50`]: { body: { items: [], next_cursor: null } },
@@ -357,8 +357,8 @@ describe('Certificates', () => {
   it('lists certificates, and only a role with certification:certify can add one', async () => {
     mockApi({
       ...base,
-      [`${P}/billing-certificates?limit=100`]: { body: { items: [cert], next_cursor: null } },
-      [`${P}/billing-adjustments?limit=100`]: { body: { items: [], next_cursor: null } },
+      [`${P}/billing-certificates?limit=20`]: { body: { items: [cert], next_cursor: null } },
+      [`${P}/billing-adjustments?limit=20`]: { body: { items: [], next_cursor: null } },
     })
     openMilestones('certificates', ['inventory:view', 'milestones:view', 'certification:view'])
     expect(await screen.findByRole('button', { name: 'CERT-PLINTH-1' })).toBeInTheDocument()

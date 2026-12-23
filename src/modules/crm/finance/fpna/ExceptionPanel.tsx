@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Badge, Button, DataTable, FormField, Textarea } from '@shared/components'
 import { fpna, type rc4 } from '@shared/api/planning'
 import { QueryBoundary } from '@shared/planning'
+import { prose } from './humanize'
 import { useFpna } from './fpnaState'
 import { LookupField } from './LookupField'
 import { useUserNames } from './lookupApi'
@@ -55,7 +56,7 @@ export default function ExceptionPanel({
                 header: 'What',
                 render: (e) => (
                   <span>
-                    {e.detail} {e.blocking && <Badge tone="danger">Blocks close</Badge>}
+                    {prose(e.detail)} {e.blocking && <Badge tone="danger">Blocks close</Badge>}
                   </span>
                 ),
               },
@@ -132,7 +133,7 @@ function Resolve({
   return (
     <ActionDialog
       title={`${label(action)} exception`}
-      subtitle={e.detail}
+      subtitle={prose(e.detail)}
       intent={`exc:${e.id}:${action}`}
       body={body}
       run={(key) => fpna.exceptions.act(projectId, key, e.id, body)}

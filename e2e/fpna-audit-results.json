@@ -1,0 +1,372 @@
+[
+ {
+  "id": "overview",
+  "title": "CFO overview · FP&A · Cedar (synthetic)",
+  "h1": "CFO overview",
+  "breadcrumb": true,
+  "filters": 1,
+  "tables": 0,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 6,
+  "states": [
+   "No "
+  ]
+ },
+ {
+  "id": "budgets",
+  "title": "Annual planner · FP&A · Cedar (synthetic)",
+  "h1": "Annual planner",
+  "breadcrumb": true,
+  "filters": 2,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 0,
+  "states": []
+ },
+ {
+  "id": "departments",
+  "title": "Department allocations · FP&A · Cedar (synthetic)",
+  "h1": "Department allocations",
+  "breadcrumb": true,
+  "filters": 1,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 3,
+  "dash": 0,
+  "states": []
+ },
+ {
+  "id": "projects",
+  "title": "Project allocations · FP&A · Cedar (synthetic)",
+  "h1": "Project allocations",
+  "breadcrumb": true,
+  "filters": 1,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 0,
+  "states": []
+ },
+ {
+  "id": "monthly",
+  "title": "Twelve-month grid · FP&A · Cedar (synthetic)",
+  "h1": "Twelve-month grid",
+  "breadcrumb": true,
+  "filters": 10,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 39,
+  "states": []
+ },
+ {
+  "id": "utilization",
+  "title": "Budget utilisation · FP&A · Cedar (synthetic)",
+  "h1": "Budget utilisation",
+  "breadcrumb": true,
+  "filters": 7,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 168,
+  "dash": 0,
+  "states": []
+ },
+ {
+  "id": "carry",
+  "title": "Carry-forward and redistribution · FP&A · Cedar (synthetic)",
+  "h1": "Carry-forward and redistribution",
+  "breadcrumb": true,
+  "filters": 2,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 0,
+  "states": [
+   "No "
+  ]
+ },
+ {
+  "id": "transfers",
+  "title": "Transfers and supplements · FP&A · Cedar (synthetic)",
+  "h1": "Transfers and supplements",
+  "breadcrumb": true,
+  "filters": 2,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 0,
+  "states": [
+   "No "
+  ]
+ },
+ {
+  "id": "revisions",
+  "title": "Revision history · FP&A · Cedar (synthetic)",
+  "h1": "Revision history",
+  "breadcrumb": true,
+  "filters": 2,
+  "tables": 0,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 0,
+  "states": []
+ },
+ {
+  "id": "revenue",
+  "title": "Revenue planning · FP&A · Cedar (synthetic)",
+  "h1": "Revenue planning",
+  "breadcrumb": true,
+  "filters": 1,
+  "tables": 2,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 55,
+  "dash": 37,
+  "states": [
+   "No "
+  ]
+ },
+ {
+  "id": "inflows",
+  "title": "Cash inflows · FP&A · Cedar (synthetic)",
+  "h1": "Cash inflows",
+  "breadcrumb": true,
+  "filters": 8,
+  "tables": 4,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 6,
+  "dash": 53,
+  "states": []
+ },
+ {
+  "id": "outflows",
+  "title": "Cash outflows · FP&A · Cedar (synthetic)",
+  "h1": "Cash outflows",
+  "breadcrumb": true,
+  "filters": 6,
+  "tables": 2,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 7,
+  "dash": 51,
+  "states": []
+ },
+ {
+  "id": "facilities",
+  "title": "Company facilities · FP&A · Cedar (synthetic)",
+  "h1": "Company facilities",
+  "breadcrumb": true,
+  "filters": 1,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 6,
+  "dash": 0,
+  "states": []
+ },
+ {
+  "id": "schedules",
+  "title": "Debt schedule · FP&A · Cedar (synthetic)",
+  "h1": "Debt schedule",
+  "breadcrumb": true,
+  "filters": 10,
+  "tables": 0,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 0,
+  "states": []
+ },
+ {
+  "id": "matching",
+  "title": "Bank reconciliation · FP&A · Cedar (synthetic)",
+  "h1": "Bank reconciliation",
+  "breadcrumb": true,
+  "filters": 3,
+  "tables": 2,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 2,
+  "states": [
+   "No "
+  ]
+ },
+ {
+  "id": "reconciliation",
+  "title": "Budget reconciliation · FP&A · Cedar (synthetic)",
+  "h1": "Budget reconciliation",
+  "breadcrumb": true,
+  "filters": 1,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 8,
+  "dash": 0,
+  "states": [
+   "No "
+  ]
+ },
+ {
+  "id": "forecast",
+  "title": "Rolling cash flow · FP&A · Cedar (synthetic)",
+  "h1": "Rolling cash flow",
+  "breadcrumb": true,
+  "filters": 6,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 63,
+  "dash": 9,
+  "states": [
+   "No "
+  ]
+ },
+ {
+  "id": "consolidated",
+  "title": "Consolidated forecast · FP&A · Cedar (synthetic)",
+  "h1": "Consolidated forecast",
+  "breadcrumb": true,
+  "filters": 3,
+  "tables": 4,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 90,
+  "dash": 11,
+  "states": [
+   "No "
+  ]
+ },
+ {
+  "id": "scenarios",
+  "title": "Scenarios · FP&A · Cedar (synthetic)",
+  "h1": "Scenarios",
+  "breadcrumb": true,
+  "filters": 3,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 0,
+  "states": []
+ },
+ {
+  "id": "insights",
+  "title": "AI insights · FP&A · Cedar (synthetic)",
+  "h1": "AI insights",
+  "breadcrumb": true,
+  "filters": 3,
+  "tables": 5,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 0,
+  "states": [
+   "No "
+  ]
+ },
+ {
+  "id": "approvals",
+  "title": "Financial approvals · FP&A · Cedar (synthetic)",
+  "h1": "Financial approvals",
+  "breadcrumb": true,
+  "filters": 3,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 0,
+  "states": []
+ },
+ {
+  "id": "close",
+  "title": "Month close · FP&A · Cedar (synthetic)",
+  "h1": "Month close",
+  "breadcrumb": true,
+  "filters": 2,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 2,
+  "states": []
+ },
+ {
+  "id": "reports",
+  "title": "Audit and reports · FP&A · Cedar (synthetic)",
+  "h1": "Audit and reports",
+  "breadcrumb": true,
+  "filters": 8,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 37,
+  "states": []
+ },
+ {
+  "id": "lenders",
+  "title": "Lenders · FP&A · Cedar (synthetic)",
+  "h1": "Lenders",
+  "breadcrumb": true,
+  "filters": 1,
+  "tables": 1,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 0,
+  "states": []
+ },
+ {
+  "id": "sources",
+  "title": "Financial sources · FP&A · Cedar (synthetic)",
+  "h1": "Financial sources",
+  "breadcrumb": true,
+  "filters": 1,
+  "tables": 2,
+  "uuids": [],
+  "bareMoney": [],
+  "broken": [],
+  "zeroRs": 0,
+  "dash": 10,
+  "states": [
+   "No "
+  ]
+ }
+]

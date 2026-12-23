@@ -1,6 +1,7 @@
 import { Card, DataTable } from '@shared/components'
 import { fpna } from '@shared/api/planning'
 import { QueryBoundary, monthLabel } from '@shared/planning'
+import { prose } from '../humanize'
 import { useFpna } from '../fpnaState'
 import ExceptionPanel from '../ExceptionPanel'
 import { usePagedList } from '../usePagedList'
@@ -38,7 +39,7 @@ export default function BudgetRecon() {
                 { id: 'o', header: 'Observed', render: (c) => <Money value={c.observed} /> },
                 { id: 'v', header: 'Variance', render: (c) => <Money value={c.variance} strong /> },
                 { id: 'x', header: 'Open exceptions', render: (c) => c.exception_count },
-                { id: 'n', header: 'Explanation', render: (c) => c.explanation },
+                { id: 'n', header: 'Explanation', render: (c) => prose(c.explanation) },
                 { id: 's', header: 'Records', render: (c) => <SourceList sources={c.sources} /> },
               ]}
             />

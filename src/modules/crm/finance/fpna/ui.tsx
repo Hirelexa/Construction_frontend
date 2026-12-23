@@ -15,6 +15,7 @@ import ActionDialog from '../spcf/ActionDialog'
 import { compactInr } from './money'
 import { useFpna } from './fpnaState'
 import { label } from './format'
+import { entityName, maskIds } from './humanize'
 import { sourceHref } from './sourceLink'
 
 const STATUS_TONE: Record<string, BadgeTone> = {
@@ -271,7 +272,7 @@ export function SourceList({ sources }: { sources: readonly rc4.Rc4Source[] }) {
     <ul className="flex flex-col gap-1 text-caption">
       {sources.map((s) => {
         const href = sourceHref(s)
-        const text = `${label(s.module)} · ${label(s.entity_type)} · ${s.reference} (v${s.version})`
+        const text = `${entityName(s.entity_type)} · ${maskIds(s.reference)} (v${s.version})`
         return (
           <li key={`${s.entity_type}:${s.entity_id}:${s.version}`}>
             {href ? (

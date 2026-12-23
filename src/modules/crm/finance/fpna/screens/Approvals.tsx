@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card, DataTable } from '@shared/components'
 import { fpna, type rc4 } from '@shared/api/planning'
-import { NamedSelect, QueryBoundary, useRc2Query } from '@shared/planning'
+import { NamedSelect, QueryBoundary } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { useUserNames } from '../lookupApi'
 import { usePagedList } from '../usePagedList'
+import { subjectText } from '../humanize'
 import { SUBJECT_TEXT, subjectKind, subjectOps } from '../approvalSubjects'
 import { DecisionBar, LoadMore, Panel, SourceList, StatusBadge } from '../ui'
 import { label } from '../format'
@@ -21,7 +23,8 @@ export default function Approvals() {
   const { projectId } = useFpna()
   const userName = useUserNames()
   const [mine, setMine] = useState(true)
-  const [status, setStatus] = useState('')
+  // A decision queue opens on what still needs deciding; the history is one choice away.
+  const [status, setStatus] = useState('pending')
   const [open, setOpen] = useState<rc4.Rc4Approval | null>(null)
   const list = usePagedList(`fpna-approvals:${projectId}:${mine}:${status}`, (cursor) =>
     fpna.approvals(projectId, { mine, ...(status ? { status } : {}), limit: 20, cursor }),
@@ -76,7 +79,7 @@ export default function Approvals() {
                       className="text-left text-brand hover:underline"
                       onClick={() => setOpen(a)}
                     >
-                      {label(a.subject.entity_type)} · {a.subject.reference}
+                      {subjectText(a.subject.entity_type, a.subject.reference)}
                     </button>
                   ),
                 },
@@ -144,7 +147,7 @@ function Subject({
   const userName = useUserNames()
   return (
     <Panel
-      title={`${label(approval.subject.entity_type)} · ${approval.subject.reference}`}
+      title={subjectText(approval.subject.entity_type, approval.subject.reference)}
       actions={
         <Button size="sm" onClick={onClose}>
           Close

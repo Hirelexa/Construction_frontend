@@ -35,8 +35,18 @@ let lastWrite = 0
  * Something was changed on the server, so no answer asked before now may be used without asking
  * again. `authedFetch` calls this after every write; a page never has to.
  */
-export function noteWrite(): void {
+export function noteWrite(path = ''): void {
   lastWrite = Date.now()
+  for (const listen of writeListeners) listen(path)
+}
+
+const writeListeners = new Set<(path: string) => void>()
+/** Be told (with the request path) after every write; returns the way to stop listening. */
+export function subscribeWrites(listen: (path: string) => void): () => void {
+  writeListeners.add(listen)
+  return () => {
+    writeListeners.delete(listen)
+  }
 }
 
 function remember(key: string, entry: Entry): void {

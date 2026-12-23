@@ -1,0 +1,16 @@
+[
+ {
+  "name": "import the original workbook and map its columns",
+  "result": "PASS"
+ },
+ {
+  "name": "preview the sales plan from the workbook",
+  "result": "PASS",
+  "note": "3 · Review the preview Accepted rows 18 Rejected rows 1 Units 18 Plan value ₹30,26,28,000 Rows with problems Row Field Severity Problem 6 lines blocking The plan sells 6 flats of a tower that has 4 le"
+ },
+ {
+  "name": "save the sales plan as a draft",
+  "result": "BLOCKED",
+  "note": "BLOCKED: the server did not save the plan: Fix the rows with problems in the file and preview it again. The plan sells 6 flats of a tower that has 4 left."
+ }
+]

@@ -14,10 +14,10 @@ const INVOICE = '22222222-2222-4222-8222-222222222222'
 const today = new Date().toISOString().slice(0, 10)
 const base = {
   '/projects?limit=20&offset=0': {
-    body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
+    body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 20, offset: 0 },
   },
   [`${P}/planning-access`]: { status: 404, body: { code: 'not_found', message: 'x' } },
-  [`${P}/bookings?limit=100`]: {
+  [`${P}/bookings?limit=20`]: {
     body: {
       items: [
         {
@@ -79,7 +79,7 @@ afterEach(() => setVerifiedOperationsForTests(null))
 describe('Collection follow-ups', () => {
   const routes = () => ({
     ...base,
-    [`${P}/receivables/ageing?as_of=${today}&limit=100`]: {
+    [`${P}/receivables/ageing?as_of=${today}&limit=20`]: {
       body: {
         items: [
           {
@@ -98,7 +98,7 @@ describe('Collection follow-ups', () => {
         next_cursor: null,
       },
     },
-    [`${P}/collection-followups?limit=100`]: { body: { items: [], next_cursor: null } },
+    [`${P}/collection-followups?limit=20`]: { body: { items: [], next_cursor: null } },
   })
   it('lists receivables with customer names and asks for the date and a comment before starting', async () => {
     mockApi(routes())
@@ -124,7 +124,7 @@ describe('Customer loans', () => {
   it('requires booking, bank and reference before a loan can be registered', async () => {
     mockApi({
       ...base,
-      [`${P}/customer-loans?limit=100`]: { body: { items: [], next_cursor: null } },
+      [`${P}/customer-loans?limit=20`]: { body: { items: [], next_cursor: null } },
     })
     renderAt('/crm/finance/payments?tab=loans')
     fireEvent.click(await screen.findByRole('button', { name: /New loan/ }))
@@ -135,7 +135,7 @@ describe('Customer loans', () => {
   it('shows a sanction as outstanding, never as received', async () => {
     mockApi({
       ...base,
-      [`${P}/customer-loans?limit=100`]: {
+      [`${P}/customer-loans?limit=20`]: {
         body: {
           items: [
             {
@@ -168,7 +168,7 @@ describe('Refunds', () => {
   it('says a booking without a settlement cannot be refunded yet', async () => {
     mockApi({
       ...base,
-      [`${P}/refund-requests?limit=100`]: { body: { items: [], next_cursor: null } },
+      [`${P}/refund-requests?limit=20`]: { body: { items: [], next_cursor: null } },
       [`${P}/finance/bookings?limit=10`]: {
         body: [
           {
@@ -221,7 +221,7 @@ describe('Import and export', () => {
 
 describe('Management overview and action center', () => {
   it('links a card to its records only when the role may open them', async () => {
-    mockApi({ ...base, [`${P}/sales-plans?limit=100`]: { body: { items: [], next_cursor: null } } })
+    mockApi({ ...base, [`${P}/sales-plans?limit=20`]: { body: { items: [], next_cursor: null } } })
     renderAt('/crm/executive', ['sales_planning:view', 'sales:view'])
     expect(await screen.findByRole('heading', { name: 'Management overview' })).toBeInTheDocument()
     await waitFor(() =>
@@ -235,7 +235,7 @@ describe('Management overview and action center', () => {
   it('marking a notification read never calls an action endpoint', async () => {
     const { calls } = mockApi({
       ...base,
-      [`${P}/planning-exceptions?limit=100`]: { body: { items: [], next_cursor: null } },
+      [`${P}/planning-exceptions?limit=20`]: { body: { items: [], next_cursor: null } },
       [`${P}/planning-approvals?limit=50`]: { body: { items: [], next_cursor: null } },
       '/notifications?limit=50&unread_only=false&project_id=pid': {
         body: {
@@ -328,7 +328,7 @@ describe('Statements, scenarios, comparison, payment rules', () => {
   it('lists scenarios and keeps New scenario off until a plan is chosen', async () => {
     mockApi({
       ...base,
-      [`${P}/forecast-scenarios?limit=100`]: { body: { items: [], next_cursor: null } },
+      [`${P}/forecast-scenarios?limit=20`]: { body: { items: [], next_cursor: null } },
     })
     renderAt('/crm/finance/scenarios')
     expect(await screen.findByRole('button', { name: 'New scenario' })).toBeDisabled()
@@ -348,7 +348,7 @@ describe('Statements, scenarios, comparison, payment rules', () => {
     const { unmount } = renderAt('/crm/sales/planning', ['sales:view'])
     expect(await screen.findByText('You do not have access to this page')).toBeInTheDocument()
     unmount()
-    mockApi({ ...base, [`${P}/sales-plans?limit=100`]: { body: { items: [], next_cursor: null } } })
+    mockApi({ ...base, [`${P}/sales-plans?limit=20`]: { body: { items: [], next_cursor: null } } })
     renderAt('/crm/sales/planning', ['sales:view', 'sales_planning:view'])
     expect(await screen.findByText(/No sales plans yet|Sales plans/i)).toBeInTheDocument()
   })

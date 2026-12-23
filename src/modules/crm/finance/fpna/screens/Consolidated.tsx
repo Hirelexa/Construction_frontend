@@ -1,14 +1,16 @@
 import { useState } from 'react'
+import { newestForecasts } from '../newestForecasts'
 import { Badge, Button, Card, DataTable, FormField, Input, StatTile } from '@shared/components'
 import { fpna, moneyInput, type rc4 } from '@shared/api/planning'
-import { QueryBoundary, monthLabel, useRc2Query } from '@shared/planning'
+import { QueryBoundary, monthLabel } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useProjects } from '@shared/project/project'
 import { isBackendId } from '@shared/planning'
 import { useFpna } from '../fpnaState'
 import { LookupField } from '../LookupField'
 import { useLabels } from '../lookupApi'
 import { usePagedList } from '../usePagedList'
-import { useForecastRun } from '../useForecastRun'
+import { useForecastRun, type RunState } from '../useForecastRun'
 import { ForecastView } from '../ForecastView'
 import { CoverageStrip, LoadMore, Money, Panel } from '../ui'
 import {
@@ -25,7 +27,7 @@ const SCOPE = 'organization' as const
 /** The newest successful organization forecast with (or without) new funding. */
 function useLatest(projectId: string, financing: boolean) {
   return useRc2Query(`fpna-consol:${projectId}:${financing}`, async () => {
-    const page = await fpna.forecasts.list(projectId, { scope: SCOPE, limit: 20 })
+    const page = await newestForecasts(projectId, { scope: SCOPE }, 20)
     const hit = page.items.find((f) => f.data.include_financing === financing)
     return hit ?? null
   })
@@ -127,6 +129,7 @@ export default function Consolidated() {
         {(f) =>
           f ? (
             <Body
+              runs={[a.state, b.state]}
               forecast={f}
               without={without.status === 'ready' ? without.data : null}
               authorized={projects.map((p) => p.id)}
@@ -150,6 +153,7 @@ export default function Consolidated() {
 }
 
 function Body({
+  runs,
   forecast,
   without,
   authorized,
@@ -158,6 +162,7 @@ function Body({
   setDrill,
   range,
 }: {
+  runs: readonly RunState[]
   forecast: rc4.Rc4Forecast
   without: rc4.Rc4Forecast | null
   authorized: string[]
@@ -224,7 +229,7 @@ function Body({
           value={forecast.complete ? String(gaps.length) : 'Unknown'}
         />
       </div>
-      <ForecastView forecast={forecast} />
+      <ForecastView forecast={forecast} runs={runs} />
       <Panel title="Funding gaps by month">
         {!forecast.complete ? (
           <p className="text-body text-foreground-muted">

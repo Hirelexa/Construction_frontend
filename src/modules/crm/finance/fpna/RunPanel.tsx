@@ -3,7 +3,7 @@ import { Button, FormField, Input } from '@shared/components'
 import { moneyInput, type rc4 } from '@shared/api/planning'
 import { useFpna } from './fpnaState'
 import { LookupField } from './LookupField'
-import { useForecastRun } from './useForecastRun'
+import type { useForecastRun } from './useForecastRun'
 import { Panel } from './ui'
 
 const PRESETS = [
@@ -18,16 +18,17 @@ const PRESETS = [
  * while keeping existing debt service; it never erases financing already in the reconciled opening.
  */
 export default function RunPanel({
+  run,
   scenarioId,
   onDone,
   title = 'Run a forecast',
 }: {
+  run: ReturnType<typeof useForecastRun>
   scenarioId?: string
   onDone: (forecastId: string) => void
   title?: string
 }) {
-  const { projectId, scope, can, today } = useFpna()
-  const run = useForecastRun(projectId)
+  const { scope, can, today } = useFpna()
   const [f, setF] = useState({
     preset: 'twelve',
     start: today,

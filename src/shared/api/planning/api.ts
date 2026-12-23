@@ -410,8 +410,14 @@ export const fpna = {
         send<R41.Rc41Mapping>('rc41CreateMapping', p, key, b),
       update: (p: string, key: string, id: string, b: R41.Rc41MappingChange) =>
         send<R41.Rc41Mapping>('rc41UpdateMapping', p, key, b, { id }),
-      remove: (p: string, key: string, id: string) =>
-        send<null>('rc41DeleteMapping', p, key, undefined, { id }),
+      /** The server requires the version being removed, as a query parameter. */
+      remove: (p: string, key: string, id: string, expected_version: number) =>
+        call<null>('rc41DeleteMapping', {
+          projectId: p,
+          path: { id },
+          query: { expected_version },
+          idempotencyKey: key,
+        }),
     },
     basis: (p: string, q: { method: string; fiscal_start: string }, c?: Common) =>
       get<R41.Rc41BasisPage>('rc41ListBasisSnapshots', p, undefined, q, c),

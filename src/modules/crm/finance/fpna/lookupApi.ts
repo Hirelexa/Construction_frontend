@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { fpna } from '@shared/api/planning'
-import { useRc2Query, type PickOption } from '@shared/planning'
+import { type PickOption } from '@shared/planning'
+import { useRc2Query } from './fpnaQuery'
 import { useSession } from '@shared/auth/session'
 import { useFpna } from './fpnaState'
 

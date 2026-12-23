@@ -1,0 +1,47 @@
+[
+ {
+  "id": "F03",
+  "name": "identities hold on every utilisation row",
+  "ok": true
+ },
+ {
+  "id": "F03",
+  "name": "worked example (10L allocation, 6L paid, 1L unpaid, 1L committed => 2L transferable)",
+  "ok": false
+ },
+ {
+  "id": "F14",
+  "name": "closing = opening + inflows - outflows - debt service in every period",
+  "ok": true
+ },
+ {
+  "id": "F14",
+  "name": "closing with funding minus closing without equals the new funding exactly",
+  "ok": false
+ },
+ {
+  "id": "F22",
+  "name": "a complete organization forecast exists and lists every authorized project",
+  "ok": true
+ },
+ {
+  "id": "F22",
+  "name": "a role without the organization grant is refused",
+  "ok": true
+ },
+ {
+  "id": "F24",
+  "name": "18 units, 37,800 sq ft, ₹30,26,28,000",
+  "ok": true
+ },
+ {
+  "id": "F24",
+  "name": "booking and agreement ₹3,02,62,800 each; construction-linked ₹10,31,56,950",
+  "ok": false
+ },
+ {
+  "id": "F24",
+  "name": "collections through April ₹12,37,38,050 and through June ₹16,36,82,550",
+  "ok": false
+ }
+]
