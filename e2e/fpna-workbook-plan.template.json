@@ -1,0 +1,190 @@
+{
+ "name": "F24 workbook UAT",
+ "date_from": "2026-11-01",
+ "date_to": "2027-07-01",
+ "currency": "INR",
+ "owner_id": "<owner user id>",
+ "method": "tower",
+ "lines": [
+  {
+   "month": "2026-11-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2450",
+   "rate_per_sqft": "7900",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2026-11-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2285",
+   "rate_per_sqft": "7950",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2026-11-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "1875",
+   "rate_per_sqft": "8000",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2026-12-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2070",
+   "rate_per_sqft": "8000",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2026-12-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2070",
+   "rate_per_sqft": "8000",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2026-12-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "1785",
+   "rate_per_sqft": "8100",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-01-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2285",
+   "rate_per_sqft": "7950",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-01-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2070",
+   "rate_per_sqft": "8000",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-01-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "1785",
+   "rate_per_sqft": "8100",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-02-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2285",
+   "rate_per_sqft": "8000",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-02-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2070",
+   "rate_per_sqft": "8000",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-02-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2055",
+   "rate_per_sqft": "8100",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-03-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2450",
+   "rate_per_sqft": "7900",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-03-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2070",
+   "rate_per_sqft": "8000",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-03-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "1785",
+   "rate_per_sqft": "8100",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-04-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2070",
+   "rate_per_sqft": "8000",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-04-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2285",
+   "rate_per_sqft": "8000",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  },
+  {
+   "month": "2027-04-01",
+   "tower_id": "<tower id by name A/B/C>",
+   "quantity": 1,
+   "area_per_unit_sqft": "2055",
+   "rate_per_sqft": "8100",
+   "premium_per_unit": "0.00",
+   "discount_per_unit": "0.00",
+   "payment_plan_id": "<default payment plan id>"
+  }
+ ]
+}

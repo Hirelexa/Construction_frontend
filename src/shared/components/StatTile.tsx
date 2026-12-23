@@ -45,7 +45,9 @@ export default function StatTile({
           )}
         </span>
       </div>
-      <div className="mt-1 text-stat tabular-nums text-foreground-ink">{value}</div>
+      <div className="mt-1 text-stat tabular-nums text-foreground-ink [overflow-wrap:anywhere]">
+        {value}
+      </div>
       {note && !noteAsTip && (
         <div className="mt-[2px] text-caption text-foreground-muted">{note}</div>
       )}

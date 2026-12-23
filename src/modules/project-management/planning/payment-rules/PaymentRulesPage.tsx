@@ -30,7 +30,9 @@ import {
   PickerField,
   QueryBoundary,
   loadPaymentPlans,
+  loadTowers,
   milestoneOptions,
+  towerOptions,
   useRc2Query,
 } from '@shared/planning'
 import { useCan } from '@shared/auth/useCan'
@@ -50,6 +52,7 @@ const blank = {
   percentage: '',
   certificate_policy: 'required',
   milestone_id: '',
+  tower_id: '',
 }
 
 /**
@@ -70,6 +73,8 @@ function PaymentRules({ projectId }: { projectId: string }) {
   const canEdit = useCan('billing_rules:edit')
   const canManage = canCreate || canEdit
   const plans = useAsync(`pr-plans:${projectId}`, () => loadPaymentPlans(projectId))
+  const towers = useAsync(`pr-towers:${projectId}`, () => loadTowers(projectId))
+  const towerName = (id?: string) => (towers.data ?? []).find((t) => t.id === id)?.name ?? 'a tower'
   const [planId, setPlanId] = useState('')
   const rules = useRc2Query(`pay-rules:${projectId}:${planId}`, () =>
     everyPage((cursor, limit) =>
@@ -130,6 +135,16 @@ function PaymentRules({ projectId }: { projectId: string }) {
                   header: 'Trigger',
                   render: (m) => TRIGGER_LABEL[m.trigger] ?? m.trigger,
                 },
+                {
+                  id: 'scope',
+                  header: 'Applies to',
+                  render: (m: Mapping) =>
+                    m.scope.kind === 'tower'
+                      ? `Tower ${towerName(m.scope.tower_id)}`
+                      : m.scope.kind === 'unit'
+                        ? 'One unit'
+                        : 'Whole project',
+                },
                 { id: 'pct', header: 'Percent', render: (m) => `${m.percentage}%` },
                 { id: 'off', header: 'Offset', render: (m) => `${m.offset_days} days` },
                 {
@@ -185,6 +200,7 @@ function RuleForm({
       'Percent is above zero, up to 100, with two decimals at most.',
     !(/^\d+$/.test(f.offset_days) && Number(f.offset_days) <= 365) &&
       'Offset runs from 0 to 365 days.',
+    f.tower_id === '?' && 'Choose the tower this rule is for.',
     f.trigger === 'on_stage' &&
       !f.milestone_id &&
       'A stage trigger needs the construction milestone.',
@@ -198,7 +214,7 @@ function RuleForm({
       plan_version: planVersion,
       sequence: Number(f.sequence),
       trigger: f.trigger as MappingDraft['trigger'],
-      scope: { kind: 'project' },
+      scope: f.tower_id ? { kind: 'tower', tower_id: f.tower_id } : { kind: 'project' },
       offset_days: Number(f.offset_days),
       certificate_policy: f.certificate_policy as MappingDraft['certificate_policy'],
       percentage: f.percentage,
@@ -237,6 +253,23 @@ function RuleForm({
             onChange={(e) => set('trigger', e.target.value)}
           />
         </FormField>
+        <FormField label="Applies to">
+          <Select
+            options={['Whole project', 'One tower']}
+            value={f.tower_id ? 'One tower' : 'Whole project'}
+            onChange={(e) => set('tower_id', e.target.value === 'One tower' ? '?' : '')}
+          />
+        </FormField>
+        {f.tower_id !== '' && (
+          <PickerField
+            label="Tower"
+            required
+            value={f.tower_id === '?' ? '' : f.tower_id}
+            onChange={(id) => set('tower_id', id || '?')}
+            load={towerOptions(projectId)}
+            placeholder="Search towers"
+          />
+        )}
         <FormField label="Percent">
           <Input
             inputMode="decimal"
@@ -264,7 +297,10 @@ function RuleForm({
             required
             value={f.milestone_id}
             onChange={(id) => set('milestone_id', id)}
-            load={milestoneOptions(projectId)}
+            load={milestoneOptions(
+              projectId,
+              f.tower_id && f.tower_id !== '?' ? { towerId: f.tower_id } : {},
+            )}
             placeholder="Search milestones"
           />
         )}

@@ -32,10 +32,14 @@ export type Field = {
   label: string
   type: FieldType
   options?: readonly Option[]
+  /** What a new record may choose, when that is less than a saved one may (a new one starts here). */
+  addOptions?: readonly Option[]
   required?: boolean
   max?: number
   /** Shown under the box. */
   help?: string
+  /** Shown under the box instead of `help` while a new record is being added. */
+  addHelp?: string
   /** For `number`: the box is an amount or a percentage, shown with this prefix or suffix. */
   unit?: string
 }
@@ -1192,6 +1196,22 @@ export const TEAM_ROLES: Register = {
 
 const memberName = (row: Row): string => str(row, 'employee_name') || '—'
 
+/** Whether a member can act on the approvals of their role, as the server works it out. */
+const APPROVAL_ACCESS: Record<string, { text: string; status: string; sub: string }> = {
+  ready: { text: 'Yes', status: 'clear', sub: '' },
+  no_login: {
+    text: 'No login',
+    status: 'restricted',
+    sub: 'Give them a login in HRMS to approve',
+  },
+  no_project_access: {
+    text: 'No project access',
+    status: 'restricted',
+    sub: 'Add them to this project in Users & roles',
+  },
+}
+const approvalAccess = (row: Row) => APPROVAL_ACCESS[str(row, 'approval_access')]
+
 /** The people on the project: an employee (the HRMS keeps the record) holding a role. */
 export const TEAM_MEMBERS: Register = {
   path: 'team-members',
@@ -1216,6 +1236,12 @@ export const TEAM_MEMBERS: Register = {
         const total = Number(str(r, 'total_allocation_percent'))
         return total > 100 ? `${number(String(total))}% across projects — over 100%` : ''
       },
+    },
+    {
+      label: 'Can approve',
+      text: (r) => approvalAccess(r)?.text ?? '—',
+      sub: (r) => approvalAccess(r)?.sub ?? '',
+      status: (r) => approvalAccess(r)?.status ?? '',
     },
     {
       label: 'Status',
@@ -1360,7 +1386,17 @@ export const WORKFLOWS: Register = {
       options: ENABLED,
       required: true,
     },
-    { key: 'status', label: 'Status', type: 'select', options: WORKFLOW_STATUS, required: true },
+    {
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      options: WORKFLOW_STATUS,
+      // Levels can only be added to a workflow that exists, so a new one starts as a draft.
+      addOptions: [['draft', 'Draft']],
+      addHelp:
+        'A new workflow starts as a draft. Save it, add an approval level in “Approval levels”, then set it to Active.',
+      required: true,
+    },
     { key: 'required_attachments', label: 'Required attachments', type: 'text', max: 300 },
     { key: 'conditions', label: 'Conditions', type: 'textarea', max: 4000 },
   ],

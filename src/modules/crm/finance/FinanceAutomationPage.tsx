@@ -157,7 +157,9 @@ export default function FinanceAutomationPage() {
       header: 'Status',
       width: 110,
       render: (r) => (
-        <Badge tone={r.status === 'sent' ? 'success' : r.status === 'reviewed' ? 'info' : 'warning'}>
+        <Badge
+          tone={r.status === 'sent' ? 'success' : r.status === 'reviewed' ? 'info' : 'warning'}
+        >
           {r.status}
         </Badge>
       ),

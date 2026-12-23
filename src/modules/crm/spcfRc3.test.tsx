@@ -12,12 +12,12 @@ const P = '/projects/pid'
 const PLAN = '33333333-3333-4333-8333-333333333333'
 const BOOKING = '11111111-1111-4111-8111-111111111111'
 const base = {
-  '/projects?limit=100&offset=0': {
-    body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 },
+  '/projects?limit=20&offset=0': {
+    body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 20, offset: 0 },
   },
   [`${P}/planning-access`]: { status: 404, body: { code: 'not_found', message: 'x' } },
-  [`${P}/bookings?limit=100`]: { body: { items: [], next_cursor: null } },
-  [`${P}/planning-lookups/users?limit=100`]: { body: { items: [], next_cursor: null } },
+  [`${P}/bookings?limit=20`]: { body: { items: [], next_cursor: null } },
+  [`${P}/planning-lookups/users?limit=20`]: { body: { items: [], next_cursor: null } },
 }
 const ALL = [
   'sales:view',
@@ -78,11 +78,11 @@ const plan = {
 const planRoutes = (extra: Record<string, unknown> = {}) => ({
   ...base,
   [`${P}/sales-plans/${PLAN}`]: { body: plan },
-  [`${P}/sales-plans/${PLAN}/performance?limit=100`]: { body: { items: [], next_cursor: null } },
+  [`${P}/sales-plans/${PLAN}/performance?limit=20`]: { body: { items: [], next_cursor: null } },
   [`${P}/planning-approvals?source_id=${PLAN}&limit=50`]: {
     body: { items: [], next_cursor: null },
   },
-  [`${P}/sales-plans/${PLAN}/revisions?limit=100`]: {
+  [`${P}/sales-plans/${PLAN}/revisions?limit=20`]: {
     body: {
       family_id: 'f',
       plan_ids: [PLAN],
@@ -184,7 +184,7 @@ describe('Refund linkage, dispute documents, cash reconciliation, latest forecas
   it('shows the customer and unit on each refund', async () => {
     mockApi({
       ...base,
-      [`${P}/refund-requests?limit=100`]: {
+      [`${P}/refund-requests?limit=20`]: {
         body: {
           items: [
             {
@@ -203,7 +203,7 @@ describe('Refund linkage, dispute documents, cash reconciliation, latest forecas
           next_cursor: null,
         },
       },
-      [`${P}/refund-links?limit=100`]: {
+      [`${P}/refund-links?limit=20`]: {
         body: {
           items: [
             {
@@ -299,7 +299,7 @@ describe('Refund linkage, dispute documents, cash reconciliation, latest forecas
           periods: [],
         },
       },
-      [`${P}/forecast-scenarios?limit=100`]: { body: { items: [], next_cursor: null } },
+      [`${P}/forecast-scenarios?limit=20`]: { body: { items: [], next_cursor: null } },
     })
     renderAt('/crm/finance/forecast')
     expect(await screen.findByText('Why these numbers')).toBeInTheDocument()
@@ -339,7 +339,7 @@ describe('Refund linkage, dispute documents, cash reconciliation, latest forecas
     const FU = 'fu1'
     mockApi({
       ...base,
-      [`${P}/receivables/ageing?as_of=${new Date().toISOString().slice(0, 10)}&limit=100`]: {
+      [`${P}/receivables/ageing?as_of=${new Date().toISOString().slice(0, 10)}&limit=20`]: {
         body: {
           items: [
             {
@@ -358,7 +358,7 @@ describe('Refund linkage, dispute documents, cash reconciliation, latest forecas
           next_cursor: null,
         },
       },
-      [`${P}/collection-followups?limit=100`]: {
+      [`${P}/collection-followups?limit=20`]: {
         body: {
           items: [
             {

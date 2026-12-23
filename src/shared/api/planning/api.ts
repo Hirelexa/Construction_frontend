@@ -2,6 +2,9 @@ import { call, type CallArgs } from './transport'
 import type * as T from './rc2.generated'
 import type * as S from './rc3.generated'
 import type * as R31 from './rc3_1.generated'
+import type * as R4 from './rc4.generated'
+import type * as R41 from './rc4_1.generated'
+import type * as R42 from './rc4_2.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -296,4 +299,267 @@ export const outflows = {
     get<R31.ForecastSettingsOut>('getForecastSettings', p, undefined, undefined, c),
   updateSettings: (p: string, key: string, b: R31.ForecastSettingsPatch) =>
     send<R31.ForecastSettingsOut>('updateForecastSettings', p, key, b),
+}
+
+/**
+ * RC4 (FP&A and treasury). One typed method per operation of Bonsai_RC4_OpenAPI.json (sha256 9113bc79…).
+ * Every call is gated: an operation the backend has not been verified to serve rejects with
+ * PendingCapabilityError before any network I/O.
+ */
+type Page4 = Q<'cursor' | 'limit'>
+export const fpna = {
+  context: (p: string, c?: Common) =>
+    get<R4.Rc4Context>('rc4GetContext', p, undefined, undefined, c),
+  lookups: (p: string, q: { kind: string; search?: string } & Page4, c?: Common) =>
+    get<R4.Rc4OptionPage>('rc4ListLookups', p, undefined, q, c),
+  overview: (
+    p: string,
+    q: { start: string; end: string; scope: string; as_of: string } & Q<
+      'department_id' | 'cost_center_id' | 'category_id' | 'campaign_id'
+    >,
+    c?: Common,
+  ) => get<R4.Rc4Overview>('rc4GetOverview', p, undefined, q, c),
+  budgets: {
+    list: (p: string, q: { fiscal_start: string } & Q<'status'>, c?: Common) =>
+      get<R4.Rc4PlanPage>('rc4ListBudgets', p, undefined, q, c),
+    preview: (p: string, key: string, b: R4.Rc4PlanInput, c?: Common) =>
+      send<R4.Rc4Preview>('rc4PreviewBudget', p, key, b, undefined, c),
+    create: (p: string, key: string, b: R4.Rc4Create) =>
+      send<R4.Rc4Plan>('rc4CreateBudget', p, key, b),
+    get: (p: string, id: string, c?: Common) =>
+      get<R4.Rc4Plan>('rc4GetBudget', p, { id }, undefined, c),
+    revise: (p: string, key: string, id: string, b: R4.Rc4Revise) =>
+      send<R4.Rc4Plan>('rc4ReviseBudget', p, key, b, { id }),
+    versions: (p: string, id: string, q: Page4 = {}, c?: Common) =>
+      get<R4.Rc4PlanPage>('rc4ListVersions', p, { id }, q, c),
+    act: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
+      send<R4.Rc4Plan>('rc4ActBudget', p, key, b, { id }),
+  },
+  allocations: (
+    p: string,
+    q: { scope: string; fiscal_start: string; group: string } & Page4,
+    c?: Common,
+  ) => get<R4.Rc4GroupPage>('rc4ListAllocations', p, undefined, q, c),
+  utilization: (
+    p: string,
+    q: { start: string; end: string; scope: string } & Q<
+      'plan_id' | 'department_id' | 'cost_center_id' | 'category_id' | 'campaign_id'
+    >,
+    c?: Common,
+  ) => get<R4.Rc4UsePage>('rc4ListUtilization', p, undefined, q, c),
+  adjustments: {
+    preview: (p: string, key: string, b: R4.Rc4MoveInput, c?: Common) =>
+      send<R4.Rc4MovePreview>('rc4PreviewAdjustment', p, key, b, undefined, c),
+    create: (p: string, key: string, b: R4.Rc4MoveCreate) =>
+      send<R4.Rc4Move>('rc4CreateAdjustment', p, key, b),
+    list: (p: string, q: Q<'plan_id' | 'month' | 'status'> = {}, c?: Common) =>
+      get<R4.Rc4MovePage>('rc4ListAdjustments', p, undefined, q, c),
+    get: (p: string, id: string, c?: Common) =>
+      get<R4.Rc4Move>('rc4GetAdjustment', p, { id }, undefined, c),
+    act: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
+      send<R4.Rc4Move>('rc4ActAdjustment', p, key, b, { id }),
+  },
+  revenue: {
+    list: (
+      p: string,
+      q: { start: string; end: string; scope: string } & Q<
+        'department_id' | 'cost_center_id' | 'category_id' | 'campaign_id'
+      >,
+      c?: Common,
+    ) => get<R4.Rc4RevenuePage>('rc4ListRevenue', p, undefined, q, c),
+    plans: (p: string, q: { fiscal_start: string } & Page4, c?: Common) =>
+      get<R4.Rc4RevenuePlanPage>('rc4ListRevenuePlans', p, undefined, q, c),
+    createPlan: (p: string, key: string, b: R4.Rc4RevenueInput) =>
+      send<R4.Rc4RevenuePlan>('rc4CreateRevenuePlan', p, key, b),
+    getPlan: (p: string, id: string, c?: Common) =>
+      get<R4.Rc4RevenuePlan>('rc4GetRevenuePlan', p, { id }, undefined, c),
+    actPlan: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
+      send<R4.Rc4RevenuePlan>('rc4ActRevenuePlan', p, key, b, { id }),
+  },
+  cash: {
+    list: (
+      p: string,
+      q: { start: string; end: string; scope: string; direction: string } & Q<
+        | 'source_module'
+        | 'stage'
+        | 'department_id'
+        | 'cost_center_id'
+        | 'category_id'
+        | 'campaign_id'
+      >,
+      c?: Common,
+    ) => get<R4.Rc4CashPage>('rc4ListCash', p, undefined, q, c),
+    get: (p: string, id: string, c?: Common) =>
+      get<R4.Rc4Cash>('rc4GetCash', p, { id }, undefined, c),
+  },
+  /** RC4.1: lender master, financial sources and their mappings, allocation basis snapshots. */
+  setup: {
+    lenders: {
+      list: (p: string, q: Q<'active'> = {}, c?: Common) =>
+        get<R41.Rc41LenderPage>('rc41ListLenders', p, undefined, q, c),
+      create: (p: string, key: string, b: R41.Rc41LenderInput) =>
+        send<R41.Rc41Lender>('rc41CreateLender', p, key, b),
+      update: (p: string, key: string, id: string, b: R41.Rc41LenderPatch) =>
+        send<R41.Rc41Lender>('rc41UpdateLender', p, key, b, { id }),
+    },
+    sources: (p: string, c?: Common) =>
+      get<R41.Rc41FinancialSourcePage>('rc41ListSources', p, undefined, undefined, c),
+    mappings: {
+      list: (p: string, q: Q<'module'> = {}, c?: Common) =>
+        get<R41.Rc41MappingPage>('rc41ListMappings', p, undefined, q, c),
+      create: (p: string, key: string, b: R41.Rc41MappingInput) =>
+        send<R41.Rc41Mapping>('rc41CreateMapping', p, key, b),
+      update: (p: string, key: string, id: string, b: R41.Rc41MappingChange) =>
+        send<R41.Rc41Mapping>('rc41UpdateMapping', p, key, b, { id }),
+      /** The server requires the version being removed, as a query parameter. */
+      remove: (p: string, key: string, id: string, expected_version: number) =>
+        call<null>('rc41DeleteMapping', {
+          projectId: p,
+          path: { id },
+          query: { expected_version },
+          idempotencyKey: key,
+        }),
+    },
+    basis: (p: string, q: { method: string; fiscal_start: string }, c?: Common) =>
+      get<R41.Rc41BasisPage>('rc41ListBasisSnapshots', p, undefined, q, c),
+    /** Names of people a record of this project names (1 to 100 ids); needs only `fpna_access:view`. */
+    people: (p: string, ids: readonly string[], c?: Common) =>
+      get<R42.Rc41PersonPage>('rc41ResolvePeople', p, undefined, { ids }, c),
+    /** Whether a forecast is stale, and the refresh job that is bringing it up to date. */
+    freshness: (p: string, id: string, c?: Common) =>
+      get<R42.Rc41Freshness>('rc41GetForecastFreshness', p, { id }, undefined, c),
+    cashState: (p: string, id: string, c?: Common) =>
+      get<R41.Rc41CashState>('rc41GetCashState', p, { id }, undefined, c),
+    uploadEvidence: (p: string, key: string, id: string, file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      return send<R42.Document>('rc41UploadDebtEvidence', p, key, form, { id })
+    },
+  },
+  /** RC4.2: transfers of funds between two projects of one organization. Nothing here instructs a bank. */
+  transfers: {
+    list: (p: string, q: Q<'direction' | 'status'> = {}, c?: Common) =>
+      get<R42.Rc42TransferPage>('rc42ListTransfers', p, undefined, q, c),
+    get: (p: string, id: string, c?: Common) =>
+      get<R42.Rc42Transfer>('rc42GetTransfer', p, { id }, undefined, c),
+    history: (p: string, id: string, c?: Common) =>
+      get<R42.Rc42History>('rc42TransferHistory', p, { id }, undefined, c),
+    preview: (p: string, key: string, b: R42.Rc42TransferInput, c?: Common) =>
+      send<R42.Rc42Preview>('rc42PreviewTransfer', p, key, b, undefined, c),
+    create: (p: string, key: string, b: R42.Rc42TransferInput) =>
+      send<R42.Rc42Transfer>('rc42CreateTransfer', p, key, b),
+    act: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
+      send<R42.Rc42Transfer>('rc42ActTransfer', p, key, b, { id }),
+    record: (p: string, key: string, id: string, b: R42.Rc42Record) =>
+      send<R42.Rc42Transfer>('rc42RecordTransfer', p, key, b, { id }),
+    reconcile: (p: string, key: string, id: string, b: R42.Rc42Reconcile) =>
+      send<R42.Rc42Reconciled>('rc42ReconcileTransfer', p, key, b, { id }),
+    reverse: (p: string, key: string, id: string, b: R42.Rc42Reverse) =>
+      send<R42.Rc42Transfer>('rc42ReverseTransfer', p, key, b, { id }),
+  },
+  facilities: {
+    list: (p: string, q: Q<'status'> = {}, c?: Common) =>
+      get<R4.Rc4FacilityPage>('rc4ListFacilities', p, undefined, q, c),
+    create: (p: string, key: string, b: R4.Rc4FacilityInput) =>
+      send<R4.Rc4Facility>('rc4CreateFacility', p, key, b),
+    get: (p: string, id: string, c?: Common) =>
+      get<R4.Rc4Facility>('rc4GetFacility', p, { id }, undefined, c),
+    act: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
+      send<R4.Rc4Facility>('rc4ActFacility', p, key, b, { id }),
+    simulate: (p: string, key: string, b: R4.Rc4Simulation, c?: Common) =>
+      send<R4.Rc4Schedule>('rc4SimulateDebt', p, key, b, undefined, c),
+    schedule: (p: string, id: string, as_of: string, c?: Common) =>
+      get<R4.Rc4Schedule>('rc4GetSchedule', p, { id }, { as_of }, c),
+    createEvent: (p: string, key: string, id: string, b: R4.Rc4LoanEventInput) =>
+      send<R4.Rc4LoanEvent>('rc4CreateDebtEvent', p, key, b, { id }),
+    events: (p: string, id: string, q: Page4 = {}, c?: Common) =>
+      get<R4.Rc4LoanEventPage>('rc4ListDebtEvents', p, { id }, q, c),
+  },
+  debtEvents: {
+    get: (p: string, id: string, c?: Common) =>
+      get<R4.Rc4LoanEvent>('rc4GetDebtEvent', p, { id }, undefined, c),
+    act: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
+      send<R4.Rc4LoanEvent>('rc4ActDebtEvent', p, key, b, { id }),
+  },
+  bank: {
+    rows: (
+      p: string,
+      q: { start: string; end: string; account_id: string } & Q<'unmatched_only'> & Page4,
+      c?: Common,
+    ) => get<R4.Rc4BankRowPage>('rc4ListBankRows', p, undefined, q, c),
+    propose: (p: string, key: string, b: R4.Rc4MatchInput) =>
+      send<R4.Rc4Match>('rc4ProposeMatch', p, key, b),
+    matches: (
+      p: string,
+      q: { start: string; end: string; account_id: string } & Page4,
+      c?: Common,
+    ) => get<R4.Rc4MatchPage>('rc4ListMatches', p, undefined, q, c),
+    getMatch: (p: string, id: string, c?: Common) =>
+      get<R4.Rc4Match>('rc4GetMatch', p, { id }, undefined, c),
+    act: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
+      send<R4.Rc4Match>('rc4ActMatch', p, key, b, { id }),
+  },
+  checks: (
+    p: string,
+    q: { start: string; end: string; kind: string } & Q<'forecast_id'> & Page4,
+    c?: Common,
+  ) => get<R4.Rc4CheckPage>('rc4ListChecks', p, undefined, q, c),
+  exceptions: {
+    list: (p: string, q: { start: string; end: string } & Q<'kind'> & Page4, c?: Common) =>
+      get<R4.Rc4ExceptionPage>('rc4ListExceptions', p, undefined, q, c),
+    act: (p: string, key: string, id: string, b: R4.Rc4Resolution) =>
+      send<R4.Rc4Exception>('rc4ActException', p, key, b, { id }),
+  },
+  scenarios: {
+    list: (p: string, q: Page4 = {}, c?: Common) =>
+      get<R4.Rc4ScenarioPage>('rc4ListScenarios', p, undefined, q, c),
+    create: (p: string, key: string, b: R4.Rc4ScenarioInput) =>
+      send<R4.Rc4Scenario>('rc4CreateScenario', p, key, b),
+  },
+  forecasts: {
+    run: (p: string, key: string, b: R4.Rc4Run) => send<R4.Rc4Job>('rc4RunForecast', p, key, b),
+    job: (p: string, id: string, c?: Common) =>
+      get<R4.Rc4Job>('rc4GetJob', p, { id }, undefined, c),
+    list: (p: string, q: { scope: string } & Q<'scenario_id' | 'as_of'> & Page4, c?: Common) =>
+      get<R4.Rc4ForecastPage>('rc4ListForecasts', p, undefined, q, c),
+    get: (p: string, id: string, c?: Common) =>
+      get<R4.Rc4Forecast>('rc4GetForecast', p, { id }, undefined, c),
+    entries: (
+      p: string,
+      id: string,
+      q: { start: string; end: string } & Q<'direction'> & Page4,
+      c?: Common,
+    ) => get<R4.Rc4CashPage>('rc4ListEntries', p, { id }, q, c),
+  },
+  insights: {
+    analyse: (p: string, key: string, b: R4.Rc4Analyse) =>
+      send<R4.Rc4InsightPage>('rc4Analyse', p, key, b),
+    list: (p: string, q: Q<'forecast_id' | 'month'> & Page4 = {}, c?: Common) =>
+      get<R4.Rc4InsightPage>('rc4ListInsights', p, undefined, q, c),
+    get: (p: string, id: string, c?: Common) =>
+      get<R4.Rc4Insight>('rc4GetInsight', p, { id }, undefined, c),
+    review: (p: string, key: string, id: string, b: R4.Rc4Review) =>
+      send<R4.Rc4Insight>('rc4ReviewInsight', p, key, b, { id }),
+  },
+  closures: {
+    list: (p: string, q: { start: string; end: string } & Page4, c?: Common) =>
+      get<R4.Rc4ClosurePage>('rc4ListClosures', p, undefined, q, c),
+    prepare: (p: string, key: string, b: R4.Rc4CloseInput) =>
+      send<R4.Rc4Closure>('rc4PrepareClose', p, key, b),
+    get: (p: string, id: string, c?: Common) =>
+      get<R4.Rc4Closure>('rc4GetClosure', p, { id }, undefined, c),
+    act: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
+      send<R4.Rc4Closure>('rc4ActClosure', p, key, b, { id }),
+    reopen: (p: string, key: string, id: string, b: R4.Rc4Reopen) =>
+      send<R4.Rc4Closure>('rc4RequestReopen', p, key, b, { id }),
+  },
+  approvals: (p: string, q: Q<'mine' | 'status'> = {}, c?: Common) =>
+    get<R4.Rc4ApprovalPage>('rc4ListApprovals', p, undefined, q, c),
+  audit: (
+    p: string,
+    q: { start: string; end: string } & Q<'subject_id' | 'actor_id'> & Page4,
+    c?: Common,
+  ) => get<R4.Rc4AuditPage>('rc4ListAudit', p, undefined, q, c),
+  exportReport: (p: string, key: string, b: R4.Rc4Export) =>
+    send<R4.Rc4File>('rc4CreateExport', p, key, b),
 }
