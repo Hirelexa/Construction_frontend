@@ -105,6 +105,8 @@ export type InvoiceStats = {
   overdue: number
   count: number
   overdueCount: number
+  /** Receipts not yet applied to any invoice (project-wide). */
+  unapplied: number
 }
 
 export async function loadInvoiceStats(
@@ -118,6 +120,7 @@ export async function loadInvoiceStats(
     overdue: string
     invoice_count: number
     overdue_count: number
+    unapplied?: string
   }>(`${base(projectId)}/invoices/stats${query({ status: filter.status, q: filter.q.trim() })}`)
   return {
     invoiced: n(s.invoiced),
@@ -126,6 +129,7 @@ export async function loadInvoiceStats(
     overdue: n(s.overdue),
     count: s.invoice_count,
     overdueCount: s.overdue_count,
+    unapplied: n(s.unapplied ?? '0'),
   }
 }
 
@@ -416,6 +420,68 @@ export async function recordPayment(
     amount: n(r.amount),
     allocated: n(r.allocated_amount),
     unallocated: n(r.unallocated),
+  }
+}
+
+// --- receipts not yet applied to an invoice ---------------------------------------------------------
+
+export type UnappliedReceipt = {
+  id: string
+  receiptNumber: string
+  bookingId: string
+  bookingNumber: number
+  payer: string
+  amount: number
+  /** The part of the receipt no invoice has been paid from yet. */
+  unapplied: number
+  mode: string
+  reference: string | null
+  receivedOn: string
+}
+
+export const UNAPPLIED_PAGE = 20
+
+/** Recorded receipts with money still unapplied, newest first, for the whole project. */
+export async function loadUnappliedReceipts(
+  projectId: string,
+  cursor?: string,
+): Promise<{ items: UnappliedReceipt[]; next: string | null }> {
+  const page = await authedFetch<{
+    items: {
+      id: string
+      receipt_number: string
+      booking_id: string
+      booking_number: number
+      payer_name: string
+      amount: string
+      unallocated: string
+      mode: string
+      reference: string | null
+      received_on: string
+    }[]
+    next_cursor: string | null
+  }>(
+    `${base(projectId)}/payments${query({
+      unallocated: 'true',
+      status: 'recorded',
+      cursor,
+      limit: UNAPPLIED_PAGE,
+    })}`,
+  )
+  return {
+    items: page.items.map((p) => ({
+      id: p.id,
+      receiptNumber: p.receipt_number,
+      bookingId: p.booking_id,
+      bookingNumber: p.booking_number,
+      payer: p.payer_name,
+      amount: n(p.amount),
+      unapplied: n(p.unallocated),
+      mode: p.mode,
+      reference: p.reference,
+      receivedOn: p.received_on,
+    })),
+    next: page.next_cursor,
   }
 }
 

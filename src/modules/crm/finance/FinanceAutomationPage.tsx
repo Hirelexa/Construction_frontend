@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BellRing, FileSpreadsheet, Play, Plus, Send } from 'lucide-react'
-import { errorMessage } from '@shared/api/client'
+import { ApiError, errorMessage } from '@shared/api/client'
 import { authedFetch } from '@shared/auth/authedFetch'
+import { useSession } from '@shared/auth/session'
 import { useCan } from '@shared/auth/useCan'
 import {
   Badge,
@@ -19,6 +20,12 @@ import {
   type Column,
 } from '@shared/components'
 import { fmtDay, inr } from '@shared/utils/format'
+import {
+  addSuggestedRules,
+  canSuggestRules,
+  setRuleActive,
+  type ReminderRule,
+} from './reminderRules'
 import { useFinance } from './useFinance'
 
 type DemandLetter = {
@@ -30,16 +37,8 @@ type DemandLetter = {
   due_date: string
   status: string
   bank_disbursal_pack_url: string | null
-}
-
-type ReminderRule = {
-  id: string
-  name: string
-  stage: string
-  offset_days: number
-  channel: string
-  template_body: string
-  is_active: boolean
+  /** Who created the letter; that person cannot review it. */
+  created_by?: string | null
 }
 
 type InflowProjection = {
@@ -58,12 +57,18 @@ type InflowProjection = {
 export default function FinanceAutomationPage() {
   const { projectId } = useFinance()
   const canRecord = useCan('finance:payments')
+  const me = useSession()
   const toast = useToast()
 
   const [letters, setLetters] = useState<DemandLetter[]>([])
   const [rules, setRules] = useState<ReminderRule[]>([])
   const [inflow, setInflow] = useState<InflowProjection | null>(null)
   const [loading, setLoading] = useState(true)
+  const [busyLetters, setBusyLetters] = useState<string[]>([])
+  const [runningReminders, setRunningReminders] = useState(false)
+  const [addingSuggested, setAddingSuggested] = useState(false)
+  const [busyRules, setBusyRules] = useState<string[]>([])
+  const [savingRule, setSavingRule] = useState(false)
   const [creatingRule, setCreatingRule] = useState(false)
   const [ruleName, setRuleName] = useState('')
   const [ruleStage, setRuleStage] = useState('t_minus_3')
@@ -108,43 +113,100 @@ export default function FinanceAutomationPage() {
     }
   }, [projectId, toast])
 
-  const reviewLetter = async (id: string) => {
-    await authedFetch(`/projects/${projectId}/demand-letters/${id}/review`, { method: 'POST' })
-    toast('Demand letter marked reviewed.')
-    await refresh()
+  const reload = () => refresh().catch((e) => toast(errorMessage(e)))
+
+  /** Says why a request was refused. A 409 means the list on screen is out of date: read it again. */
+  const showFailure = async (e: unknown) => {
+    toast(errorMessage(e))
+    if (e instanceof ApiError && e.status === 409) await reload()
   }
 
-  const sendLetter = async (id: string) => {
-    await authedFetch(`/projects/${projectId}/demand-letters/${id}/send`, { method: 'POST' })
-    toast('Demand letter dispatched & bank disbursal pack generated.')
-    await refresh()
+  const actOnLetter = async (id: string, action: 'review' | 'send', done: string) => {
+    setBusyLetters((ids) => [...ids, id])
+    try {
+      await authedFetch(`/projects/${projectId}/demand-letters/${id}/${action}`, { method: 'POST' })
+      toast(done)
+      await reload()
+    } catch (e) {
+      await showFailure(e)
+    } finally {
+      setBusyLetters((ids) => ids.filter((x) => x !== id))
+    }
   }
+
+  const reviewLetter = (id: string) => actOnLetter(id, 'review', 'Demand letter marked reviewed.')
+
+  const sendLetter = (id: string) =>
+    actOnLetter(id, 'send', 'Demand letter dispatched & bank disbursal pack generated.')
 
   const addRule = async (e: React.FormEvent) => {
     e.preventDefault()
-    await authedFetch(`/projects/${projectId}/payment-reminders/rules`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: ruleName.trim(),
-        stage: ruleStage,
-        offset_days: Number(ruleOffset) || 0,
-        channel: ruleChannel,
-        template_body: ruleTemplate,
-      }),
-    })
-    toast('Payment reminder rule created.')
-    setRuleName('')
-    setCreatingRule(false)
-    await refresh()
+    setSavingRule(true)
+    try {
+      await authedFetch(`/projects/${projectId}/payment-reminders/rules`, {
+        method: 'POST',
+        body: {
+          name: ruleName.trim(),
+          stage: ruleStage,
+          offset_days: Number(ruleOffset) || 0,
+          channel: ruleChannel,
+          template_body: ruleTemplate,
+        },
+      })
+      toast('Payment reminder rule created.')
+      setRuleName('')
+      setCreatingRule(false)
+      await reload()
+    } catch (err) {
+      await showFailure(err)
+    } finally {
+      setSavingRule(false)
+    }
+  }
+
+  const suggestRules = async () => {
+    setAddingSuggested(true)
+    try {
+      const added = await addSuggestedRules(projectId)
+      toast(
+        added.length > 0
+          ? `${added.length} email reminder ${added.length === 1 ? 'rule' : 'rules'} added, paused. Turn on the ones you want to use.`
+          : 'Nothing to add: every suggested stage already has a rule.',
+      )
+      await reload()
+    } catch (e) {
+      await showFailure(e)
+    } finally {
+      setAddingSuggested(false)
+    }
+  }
+
+  const switchRule = async (rule: ReminderRule) => {
+    setBusyRules((ids) => [...ids, rule.id])
+    try {
+      const changed = await setRuleActive(projectId, rule.id, !rule.is_active)
+      setRules((all) => all.map((r) => (r.id === changed.id ? changed : r)))
+      toast(`${changed.name} ${changed.is_active ? 'turned on' : 'paused'}.`)
+    } catch (e) {
+      await showFailure(e)
+    } finally {
+      setBusyRules((ids) => ids.filter((x) => x !== rule.id))
+    }
   }
 
   const runReminders = async () => {
-    const res = await authedFetch<{ evaluated_invoices: number; reminders_sent: number }>(
-      `/projects/${projectId}/payment-reminders/run`,
-      { method: 'POST' },
-    )
-    toast(`Evaluated ${res.evaluated_invoices} invoices, sent ${res.reminders_sent} reminders.`)
+    setRunningReminders(true)
+    try {
+      const res = await authedFetch<{ evaluated_invoices: number; reminders_sent: number }>(
+        `/projects/${projectId}/payment-reminders/run`,
+        { method: 'POST' },
+      )
+      toast(`Evaluated ${res.evaluated_invoices} invoices, sent ${res.reminders_sent} reminders.`)
+    } catch (e) {
+      await showFailure(e)
+    } finally {
+      setRunningReminders(false)
+    }
   }
 
   const letterCols: Column<DemandLetter>[] = [
@@ -171,13 +233,25 @@ export default function FinanceAutomationPage() {
       render: (r) =>
         canRecord ? (
           <div className="flex gap-1.5">
-            {r.status === 'draft' && (
-              <Button size="sm" onClick={() => void reviewLetter(r.id)}>
-                Review
-              </Button>
-            )}
+            {r.status === 'draft' &&
+              (me && r.created_by === me.id ? (
+                <span className="text-caption text-foreground-muted">Someone else must review</span>
+              ) : (
+                <Button
+                  size="sm"
+                  disabled={busyLetters.includes(r.id)}
+                  onClick={() => void reviewLetter(r.id)}
+                >
+                  Review
+                </Button>
+              ))}
             {r.status === 'reviewed' && (
-              <Button size="sm" variant="primary" onClick={() => void sendLetter(r.id)}>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={busyLetters.includes(r.id)}
+                onClick={() => void sendLetter(r.id)}
+              >
                 <Send size={12} className="mr-1" /> Send
               </Button>
             )}
@@ -239,8 +313,13 @@ export default function FinanceAutomationPage() {
             <span>Multi-Stage Payment Reminder Rules</span>
           </div>
           {canRecord && (
-            <div className="flex gap-2">
-              <Button onClick={() => void runReminders()}>
+            <div className="flex flex-wrap gap-2">
+              {!loading && canSuggestRules(rules) && (
+                <Button disabled={addingSuggested} onClick={() => void suggestRules()}>
+                  {addingSuggested ? 'Adding…' : 'Add suggested rules'}
+                </Button>
+              )}
+              <Button disabled={runningReminders} onClick={() => void runReminders()}>
                 <Play size={14} className="mr-1.5" /> Run reminder check
               </Button>
               <Button variant="primary" onClick={() => setCreatingRule(true)}>
@@ -251,7 +330,9 @@ export default function FinanceAutomationPage() {
         </div>
         {rules.length === 0 ? (
           <p className="text-body text-foreground-muted">
-            No reminder rules configured yet. Add T-3, Due Today, or Overdue rules.
+            No reminder rules configured yet. The suggested rules cover the due date and 7, 15 and
+            30 days overdue. They are set to email and start paused, so the reminder check skips
+            them until you turn them on.
           </p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -266,9 +347,21 @@ export default function FinanceAutomationPage() {
                     Stage: {r.stage} · Offset: {r.offset_days}d · Channel: {r.channel}
                   </div>
                 </div>
-                <Badge tone={r.is_active ? 'success' : 'neutral'}>
-                  {r.is_active ? 'Active' : 'Paused'}
-                </Badge>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Badge tone={r.is_active ? 'success' : 'neutral'}>
+                    {r.is_active ? 'Active' : 'Paused'}
+                  </Badge>
+                  {canRecord && (
+                    <Button
+                      size="sm"
+                      aria-label={`${r.is_active ? 'Pause' : 'Turn on'} ${r.name}`}
+                      disabled={busyRules.includes(r.id)}
+                      onClick={() => void switchRule(r)}
+                    >
+                      {r.is_active ? 'Pause' : 'Turn on'}
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -351,7 +444,7 @@ export default function FinanceAutomationPage() {
             <Button type="button" onClick={() => setCreatingRule(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" disabled={savingRule}>
               Save rule
             </Button>
           </div>

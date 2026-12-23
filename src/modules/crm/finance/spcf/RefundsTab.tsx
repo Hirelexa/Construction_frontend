@@ -35,13 +35,14 @@ import {
   PickerField,
   QueryBoundary,
   bankAccountOptions,
-  bookingOptions,
+  cancelledBookingOptions,
   displayMoney,
   useDirectory,
   usePlanningCan,
   useRc2Query,
 } from '@shared/planning'
 import ActionDialog from './ActionDialog'
+import SettlementDialog from './SettlementDialog'
 import { bankLines, bookingPayments, getSettlement } from './creditApi'
 
 const label = (s: string) => s.replaceAll('_', ' ')
@@ -62,6 +63,7 @@ const thisMonth = () => new Date().toISOString().slice(0, 7)
 export default function RefundsTab({ projectId }: { projectId: string }) {
   const can = usePlanningCan(projectId)
   const [creating, setCreating] = useState(false)
+  const [settling, setSettling] = useState(false)
   const [open, setOpen] = useState<Refund | null>(null)
   const q = useRc2Query(`refunds:${projectId}`, () =>
     everyPage((cursor, limit) => refunds.list(projectId, { cursor, limit })),
@@ -139,6 +141,13 @@ export default function RefundsTab({ projectId }: { projectId: string }) {
             ]}
           />
           <Button
+            disabled={!can('finance:manage')}
+            title={can('finance:manage') ? undefined : 'Your role cannot record settlements'}
+            onClick={() => setSettling(true)}
+          >
+            Record settlement
+          </Button>
+          <Button
             variant="primary"
             disabled={!can('refunds:create')}
             title={can('refunds:create') ? undefined : 'Your role cannot raise refunds'}
@@ -168,6 +177,16 @@ export default function RefundsTab({ projectId }: { projectId: string }) {
           onClose={() => setCreating(false)}
           onDone={() => {
             setCreating(false)
+            q.reload()
+          }}
+        />
+      )}
+      {settling && (
+        <SettlementDialog
+          projectId={projectId}
+          onClose={() => setSettling(false)}
+          onDone={() => {
+            setSettling(false)
             q.reload()
           }}
         />
@@ -258,7 +277,7 @@ function CreateRefundDialog({
           setBookingId(id)
           setPaymentId('')
         }}
-        load={bookingOptions(projectId)}
+        load={cancelledBookingOptions(projectId)}
         placeholder="Search by buyer, booking or unit"
       />
       {s && (
@@ -452,7 +471,10 @@ function RefundActionDialog({
     () => bankLines(projectId, account, month),
     { enabled: action === 'reconcile' && Boolean(account) && /^\d{4}-\d{2}$/.test(month) },
   )
-  const debits = (lines.data ?? []).filter((l) => toPaise(l.debit) > 0n && l.state !== 'matched')
+  // The bank refuses any line but an unused debit of the refund's own amount.
+  const debits = (lines.data ?? []).filter(
+    (l) => toPaise(l.debit) === toPaise(refund.amount) && l.state !== 'matched',
+  )
   const needsReason = action === 'reject'
   const body: RefundAction = {
     action,

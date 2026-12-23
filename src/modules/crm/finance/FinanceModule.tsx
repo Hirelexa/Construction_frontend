@@ -153,7 +153,7 @@ export default function FinanceModule() {
           />
           <Route path="reconciliation" element={<ReconciliationPage />} />
           <Route path="automation" element={<FinanceAutomationPage />} />
-          <Route path="*" element={<Navigate to="invoices" replace />} />
+          <Route path="*" element={<Navigate to="/crm/finance/invoices" replace />} />
         </Routes>
       </FinanceProject>
     </div>

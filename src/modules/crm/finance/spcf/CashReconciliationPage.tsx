@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Badge, Card, DataTable, FormField, Input, PageHeader, StatTile } from '@shared/components'
 import { cashReconciliation } from '@shared/api/planning'
+import { localIso, tomorrowIso } from '@shared/utils/format'
 import {
   PickerField,
   ProjectBoundary,
@@ -11,8 +12,7 @@ import {
   useSpcfProject,
 } from '@shared/planning'
 
-const iso = (d: Date) => d.toISOString().slice(0, 10)
-const daysAgo = (n: number) => iso(new Date(Date.now() - n * 86_400_000))
+const daysAgo = (n: number) => localIso(new Date(Date.now() - n * 86_400_000))
 
 /**
  * Why the legacy cash-flow report and the forecast's actual cash differ. The legacy report counts
@@ -34,7 +34,7 @@ export default function CashReconciliationPage() {
 
 function Body({ projectId }: { projectId: string }) {
   const [from, setFrom] = useState(daysAgo(90))
-  const [to, setTo] = useState(iso(new Date()))
+  const [to, setTo] = useState(tomorrowIso())
   const [account, setAccount] = useState('')
   const valid = Boolean(from && to && to > from)
   const q = useRc2Query(
