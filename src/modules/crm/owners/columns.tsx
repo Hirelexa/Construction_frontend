@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Badge } from '@shared/components'
 import { fmtDayYear, inr, towerLabel } from '@shared/utils/format'
 import { money, type BookingRow } from './api'
+import ParkingCell from './ParkingCell'
 import {
   BOOKING_STATUS_LABEL,
   BOOKING_STATUS_TONE,
@@ -162,7 +163,7 @@ export const BOOKING_COLUMNS: readonly BookingColumn[] = [
     id: 'parking',
     label: 'Parking',
     group: 'extended',
-    render: (b) => (b.parking_slots?.length ? b.parking_slots.join(', ') : '—'),
+    render: (b) => <ParkingCell b={b} />,
   },
   {
     id: 'rm',

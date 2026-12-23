@@ -236,7 +236,14 @@ export type ExtendedFields = {
   relationship_manager_id: string | null
   relationship_manager: string | null
   possession_date: string | null
+  /** The bays allotted to the flat. Parking can be sold with no bay allotted yet. */
   parking_slots: string[]
+  /** What was sold with the flat (the booking's entitlement); null when no parking was sold. */
+  parking_type: string | null
+  parking_level: string | null
+  parking_size: string | null
+  parking_bays: number | null
+  parking_amount: string | null
   /** Read from the booking's lead; not editable here. */
   lead_source: string | null
   lead_sub_source: string | null

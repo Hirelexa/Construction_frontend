@@ -443,6 +443,36 @@ export async function transition(
   }
 }
 
+/** What the booking of a flat sold for parking (the bays themselves come with the flat's detail). */
+export type BookedParking = {
+  type: string | null
+  level: string | null
+  size: string | null
+  bays: number | null
+  amount: number | null
+}
+
+/** The newest booking of a flat, for the parking it was sold with. */
+export async function loadBookedParking(projectId: string, unitId: string): Promise<BookedParking> {
+  const found = await authedFetch<{
+    items: {
+      parking_type: string | null
+      parking_level: string | null
+      parking_size: string | null
+      parking_slots: number | null
+      parking_amount: string
+    }[]
+  }>(`/projects/${projectId}/bookings?unit_id=${unitId}&limit=1`)
+  const b = found.items[0]
+  return {
+    type: b?.parking_type ?? null,
+    level: b?.parking_level ?? null,
+    size: b?.parking_size ?? null,
+    bays: b?.parking_slots ?? null,
+    amount: b && b.parking_type ? Number(b.parking_amount) : null,
+  }
+}
+
 /**
  * Cancel the booking on a flat. The booking is found from the flat, and its current version is read
  * first because the server wants the version the cancel is based on. The server frees the flat and
