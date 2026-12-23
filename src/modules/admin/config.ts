@@ -362,7 +362,7 @@ export const MODULES: ModuleDef[] = [
       {
         id: 'all_departments',
         label: 'Never limited to departments',
-        hint: 'A department limit never applies to this person; they see every department (RC4.3)',
+        hint: 'Sees every department and the screens that combine them. Without this or an assigned department a person sees nothing departmental (RC4.3.1)',
       },
     ],
   },
@@ -515,6 +515,11 @@ export const MODULES: ModuleDef[] = [
         id: 'act',
         label: 'Decide matches',
         hint: 'Approve, return or reject a match so it clears cash; never your own',
+      },
+      {
+        id: 'assign',
+        label: 'Reassign matches',
+        hint: 'Hand a draft or returned match to another preparer, with a reason (RC4.3.1)',
       },
     ],
   },

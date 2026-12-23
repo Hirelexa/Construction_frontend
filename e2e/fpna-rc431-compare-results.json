@@ -1,0 +1,90 @@
+{
+  "at": "2026-12-23T15:47:20.658Z",
+  "results": [
+    {
+      "name": "snapshots whose stored months cannot be read are noted, not guessed",
+      "result": "PASS",
+      "note": "8810d37d:404, 7ce4f358:404, 39a520dc:404"
+    },
+    {
+      "name": "two stored planning snapshots with different figures exist",
+      "result": "PASS",
+      "note": "dcde4442 and a789e53d"
+    },
+    {
+      "name": "the comparison shows a Month by month section",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "the customer collections total of each snapshot equals the sum of its stored months",
+      "result": "PASS",
+      "note": "₹1,03,47,000 then ₹4,21,35,337.50; on screen: Customer collections(total of the months) ₹1,03,47,000 ₹4,21,35,337.50 +31788337.50 (+307.2%)"
+    },
+    {
+      "name": "the variance amount equals later minus earlier, recomputed independently",
+      "result": "PASS",
+      "note": "expected ₹3,17,88,337.50"
+    },
+    {
+      "name": "the closing balance is the last stored month of each snapshot",
+      "result": "PASS",
+      "note": "Closing balance(last month) ₹2,96,24,358.96 ₹4,36,65,841.91 +14041482.95 (+47.3%)"
+    },
+    {
+      "name": "the closing balance variance and its percentage are the independently computed change",
+      "result": "PASS",
+      "note": "expected +14041482.95 (47.3%) in: Closing balance(last month) ₹2,96,24,358.96 ₹4,36,65,841.91 +14041482.95 (+47.3%)"
+    },
+    {
+      "name": "marketing and contractor expenditure are marked not available, with the reason",
+      "result": "PASS",
+      "note": "Marketing expenditure: not available. The stored forecast keeps one operating outflow per month; it is not split by marketing. Contractor ex"
+    },
+    {
+      "name": "every month of customer collections on screen equals the stored figure of each snapshot",
+      "result": "PASS",
+      "note": "12 months"
+    },
+    {
+      "name": "collection snapshots exist",
+      "result": "PASS",
+      "note": "18 listed, 18 with a version"
+    },
+    {
+      "name": "the collection comparison also shows the months",
+      "result": "PASS",
+      "note": "8 months stored for the first"
+    },
+    {
+      "name": "operating, marketing, contractor, loan and interest are marked not available for a collection forecast",
+      "result": "PASS",
+      "note": "Operating, marketing and contractor expenditure, loan repayments and interest: not available. A collection forecast stor"
+    },
+    {
+      "name": "the server comparison and the monthly section agree on which is earlier",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "collection snapshots made before versions were kept are not among those of this project",
+      "result": "PASS",
+      "note": "see the Cedar and F14 checks below"
+    },
+    {
+      "name": "older planning snapshots with no recorded version exist (F14)",
+      "result": "PASS",
+      "note": "4"
+    },
+    {
+      "name": "two older snapshots are compared and their versions are marked unknown, not invented",
+      "result": "PASS",
+      "note": "Same calculation version\nUnknown (an older snapshot)"
+    },
+    {
+      "name": "their stored months are shown as stored",
+      "result": "PASS",
+      "note": "12 and 12 months stored"
+    }
+  ]
+}

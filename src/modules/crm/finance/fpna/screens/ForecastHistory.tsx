@@ -10,6 +10,7 @@ import { useFpna } from '../fpnaState'
 import { usePagedList } from '../usePagedList'
 import { LoadMore, Panel } from '../ui'
 import { differenceText, humanKey, openLink, shortRef } from '../forecastHistoryModel'
+import MonthlyComparison from './MonthlyComparison'
 
 type Kind = 'planning' | 'collections'
 const KIND_WORDS: Record<Kind, string> = {
@@ -485,6 +486,11 @@ function Comparison({
               Only what the server reports as different is listed; a percentage is shown only where
               both figures are amounts and the earlier one is not zero.
             </p>
+            <MonthlyComparison
+              kind={c.kind}
+              earlier={c.left.forecast_id}
+              later={c.right.forecast_id}
+            />
           </div>
         )}
       </QueryBoundary>

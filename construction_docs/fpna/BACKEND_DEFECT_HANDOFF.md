@@ -105,3 +105,14 @@ The numbered sections below keep the original reproduction steps.
 5. **Organization forecasts are stored under one project.** `GET /forecasts?scope=organization` returns forecasts under the project path where they were run; the Consolidated screen of another project shows none until one is run from it.
 6. **`add-missing`** is documented in RC4.2's defect note as a flag of `/apply`; the contract and the runtime have it as its own call. The frontend uses the call.
 7. **Accounts Checker and approvals.** In the synthetic organization the Accounts Checker holds `fpna_bank:act` and the all-departments grant, but the approver role of the bank-match workflow is the Project Manager and Finance Head role. The Finance Head decided every match in the browser runs.
+
+## RC4.3.1 notes for the backend (23 December 2026, night)
+
+1. **Defects 1 and 9 unchanged.** FP&A automatic refresh of the Workbook forecast: newest automatic historical snapshot `2c248793` has 5 of 8 months equal (Nov 0.00, Dec 47,57,850, Jan 96,76,275); cumulative April ₹10,01,03,712.50 and June ₹14,00,48,212.50, each short ₹2,36,34,337.50. Organization register, 23 Dec window: 7 matched legs (₹10,00,000) in outflows and 3 (₹7,52,000) in inflows still listed as `operating`.
+2. **Export without download.** Finance Head and Accounts Checker hold `fpna_report:export` and get 201 from `POST /fpna/exports`, then 403 from `GET /planning-files/{id}/download` on their own file (no `planning:download`).
+3. **People lookup.** Finance Head and Accounts Checker hold `fpna_setup:manage` but get 403 on `GET /fpna/lookups?kind=user`, so they cannot find a person to assign and see assigned people as "A colleague". A lookup by id or names in scope rows would fix it.
+4. **`fpna_bank:assign`** is held only by the Administrator role; no other synthetic account can reassign. Please give it to a supervisor role, and add a second Accounts Maker account.
+5. **Mixed-department budget.** Marketing Head: overview and utilization show the Marketing slice (₹1,20,00,000 of ₹7,80,00,000) but `GET /budgets` returns none and `GET /budgets/{id}` is 404. Reproducible request table: `MARKETING_BUDGET_VISIBILITY_EVIDENCE.md`.
+6. **Contract silence.** RC4.1 `rc41CreateLender`, `rc41GetCashState`, `rc41ListBasisSnapshots`, `rc41ListLenders`, `rc41ListSources`, `rc41UpdateLender` state no permission; the runtime enforces one.
+7. **Permissions matrix** named for RC4.3.1 was not published (three files in `RC4_3_1/`).
+8. **Login throttle.** The Administrator account is locked for about 8.7 hours and Accounts reached its limit; a higher limit for synthetic accounts would help automated runs.

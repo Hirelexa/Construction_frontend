@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { fpna, rc4, rc4_3, addMonths } from '@shared/api/planning'
 import { Card } from '@shared/components'
 import { ProjectBoundary, QueryBoundary, useSpcfProject } from '@shared/planning'
@@ -43,8 +43,11 @@ function Inner({
 }) {
   const q = useRc2Query(`fpna-context:${projectId}`, () => fpna.context(projectId))
   // The department limit is read with the context, so a limited person is never shown a screen that is then closed.
-  // If the server does not answer, the person is treated as not limited and the server's own refusals still apply.
-  const scope = useRc2Query(`fpna-scope:${projectId}`, () => fpna.scope.me(projectId))
+  // Access is default-deny (RC4.3.1): a failed read shows an error with Retry, never "not limited". Only an operation the
+  // app has not been told the server implements falls back, and the server's own refusals still apply.
+  // It is read again on every screen change, so an assignment taken away while a screen is open is noticed at the next click.
+  const { pathname } = useLocation()
+  const scope = useRc2Query(`fpna-scope:${projectId}:${pathname}`, () => fpna.scope.me(projectId))
   // Only the first read holds the screen back: a later re-read (after any save) must never tear down what is open.
   const [known, setKnown] = useState('')
   const settled = scope.status !== 'loading' || scope.data !== undefined
@@ -52,7 +55,13 @@ function Inner({
   return (
     <QueryBoundary query={q} what="Financial planning" operations={['rc4GetContext']}>
       {(ctx) =>
-        known !== projectId ? (
+        scope.status === 'error' && scope.data === undefined ? (
+          // Access is default-deny: if the server's answer about this person's departments cannot be read, nothing
+          // financial is shown on a guess.
+          <QueryBoundary query={scope} what="Your department access">
+            {() => null}
+          </QueryBoundary>
+        ) : known !== projectId ? (
           <Card>
             <p role="status" className="text-body text-foreground-muted">
               Loading…

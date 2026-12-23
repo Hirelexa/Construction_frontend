@@ -17,7 +17,7 @@ Frontend: http://127.0.0.1:5173/crm/finance/fpna (use 127.0.0.1, not localhost).
 | finance.head@synthetic.test                                     | Finance Head    | decides budgets, movements, bank matches, draws and closes (`act` grants), requests reopening and exports; cannot draft, record or run forecasts |
 | sales.exec@synthetic.test                                       | Sales executive | no FP&A access (every FP&A screen says so)                                                                                                       |
 
-Passwords are **not** written in any document. They are in the local file `/private/tmp/claude-501/demo_credentials.json` on the machine that runs the test server (owner-only). Sign in once and stay signed in: logins are throttled (5 a minute, 40 a day per account). Pick the project **Cedar (synthetic)** in the header and fiscal year **2026** (April 2026 to March 2027) on the page. A person who submitted a record can never approve it: use two accounts.
+Passwords are **not** written in any document. They are in the local file the local credentials file on the machine that runs the test server (owner-only). Sign in once and stay signed in: logins are throttled (5 a minute, 40 a day per account). Pick the project **Cedar (synthetic)** in the header and fiscal year **2026** (April 2026 to March 2027) on the page. A person who submitted a record can never approve it: use two accounts.
 
 ## Workflow 1: annual marketing budget to month-end, by the roles that are meant to do each step
 

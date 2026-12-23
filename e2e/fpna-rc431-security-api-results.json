@@ -1,0 +1,331 @@
+{
+  "project": "Birch (synthetic)",
+  "ran_at": "2026-12-23T16:01:51.356Z",
+  "results": [
+    {
+      "name": "departments",
+      "result": "INFO",
+      "note": "[\"Sales (synthetic)\",\"Construction (synthetic)\",\"Marketing (synthetic)\"]"
+    },
+    {
+      "name": "own scope by account",
+      "result": "INFO",
+      "note": "{\"viewer\":{\"limited\":true,\"deps\":[],\"grant\":false},\"marketing_head\":{\"limited\":true,\"deps\":[\"Marketing (synthetic)\"],\"grant\":false},\"accounts_checker\":{\"limited\":false,\"deps\":[],\"grant\":true},\"finance_head\":{\"limited\":false,\"deps\":[],\"grant\":true},\"pm\":{\"limited\":false,\"deps\":[],\"grant\":true}}"
+    },
+    {
+      "name": "Viewer (no assignment) is mode none: limited with no departments",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Marketing Head is limited to Marketing",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Finance Head holds the all-departments grant explicitly",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "read matrix: status (items) per account",
+      "result": "INFO",
+      "note": "{\"viewer\":{\"budgets 2026\":\"200 (0)\",\"budgets 2027\":\"200 (0)\",\"cash in\":\"200 (0)\",\"cash out\":\"200 (0)\",\"forecasts\":\"403\",\"forecast versions\":\"403\",\"insights\":\"200 (0)\",\"approvals\":\"200 (0)\",\"audit\":\"403\",\"overview\":\"200 (13)\",\"lookup departments\":\"200 (0)\",\"lookup users\":\"403\",\"lookup bank accounts\":\"403\",\"department scopes list\":\"403\"},\"marketing_head\":{\"budgets 2026\":\"200 (0)\",\"budgets 2027\":\"200 (0)\",\"cash in\":\"200 (0)\",\"cash out\":\"200 (0)\",\"forecasts\":\"403\",\"forecast versions\":\"403\",\"insights\":\"200 (0)\",\"approvals\":\"200 (0)\",\"audit\":\"403\",\"overview\":\"200 (13)\",\"lookup departments\":\"200 (1)\",\"lookup users\":\"200 (8)\",\"lookup bank accounts\":\"403\",\"department scopes list\":\"403\"},\"accounts_checker\":{\"budgets 2026\":\"200 (0)\",\"budgets 2027\":\"200 (0)\",\"cash in\":\"200 (1)\",\"cash out\":\"200 (8)\",\"forecasts\":\"200 (0)\",\"forecast versions\":\"200 (0)\",\"insights\":\"200 (0)\",\"approvals\":\"200 (19)\",\"audit\":\"200 (20)\",\"overview\":\"200 (13)\",\"lookup departments\":\"200 (3)\",\"lookup users\":\"403\",\"lookup bank accounts\":\"200 (1)\",\"department scopes list\":\"200 (1)\"},\"finance_head\":{\"budgets 2026\":\"200 (0)\",\"budgets 2027\":\"200 (0)\",\"cash in\":\"200 (1)\",\"cash out\":\"200 (8)\",\"forecasts\":\"200 (0)\",\"forecast versions\":\"200 (0)\",\"insights\":\"200 (0)\",\"approvals\":\"200 (19)\",\"audit\":\"200 (20)\",\"overview\":\"200 (13)\",\"lookup departments\":\"200 (3)\",\"lookup users\":\"403\",\"lookup bank accounts\":\"200 (1)\",\"department scopes list\":\"200 (1)\"},\"pm\":{\"budgets 2026\":\"200 (0)\",\"budgets 2027\":\"200 (0)\",\"cash in\":\"200 (1)\",\"cash out\":\"200 (8)\",\"forecasts\":\"200 (0)\",\"forecast versions\":\"200 (0)\",\"insights\":\"200 (0)\",\"approvals\":\"200 (19)\",\"audit\":\"200 (20)\",\"overview\":\"200 (13)\",\"lookup departments\":\"200 (3)\",\"lookup users\":\"200 (8)\",\"lookup bank accounts\":\"200 (1)\",\"department scopes list\":\"200 (1)\"}}"
+    },
+    {
+      "name": "Viewer with no assignment gets no budgets, cash or departmental data",
+      "result": "PASS",
+      "note": "{\"budgets 2026\":\"200 (0)\",\"budgets 2027\":\"200 (0)\",\"cash in\":\"200 (0)\",\"cash out\":\"200 (0)\",\"forecasts\":\"403\",\"forecast versions\":\"403\",\"insights\":\"200 (0)\",\"approvals\":\"200 (0)\",\"audit\":\"403\",\"overview\":\"200 (13)\",\"lookup departments\":\"200 (0)\",\"lookup users\":\"403\",\"lookup bank accounts\":\"403\",\"department scopes list\":\"403\"}"
+    },
+    {
+      "name": "Viewer cannot list department assignments, forecast versions or audit",
+      "result": "PASS",
+      "note": "403 403 403"
+    },
+    {
+      "name": "Marketing Head is refused the cross-department reads (versions, audit, scopes)",
+      "result": "PASS",
+      "note": "{\"a\":\"403\",\"b\":\"403\",\"c\":\"403\"}"
+    },
+    {
+      "name": "Accounts Checker and Finance Head (all-departments grant) read the cross-department screens",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "direct budget read",
+      "result": "INFO",
+      "note": "no budget exists on Birch to try"
+    },
+    {
+      "name": "export matrix (file or HTTP status)",
+      "result": "INFO",
+      "note": "{\"viewer\":{\"budget.csv\":\"403\",\"budget.xlsx\":\"403\",\"revenue.csv\":\"403\",\"revenue.xlsx\":\"403\",\"cash.csv\":\"403\",\"cash.xlsx\":\"403\",\"loan.csv\":\"403\",\"loan.xlsx\":\"403\",\"forecast.csv\":\"403\",\"forecast.xlsx\":\"403\",\"reconciliation.csv\":\"403\",\"reconciliation.xlsx\":\"403\",\"audit.csv\":\"403\",\"audit.xlsx\":\"403\"},\"marketing_head\":{\"budget.csv\":\"403\",\"budget.xlsx\":\"403\",\"revenue.csv\":\"403\",\"revenue.xlsx\":\"403\",\"cash.csv\":\"403\",\"cash.xlsx\":\"403\",\"loan.csv\":\"403\",\"loan.xlsx\":\"403\",\"forecast.csv\":\"403\",\"forecast.xlsx\":\"403\",\"reconciliation.csv\":\"403\",\"reconciliation.xlsx\":\"403\",\"audit.csv\":\"403\",\"audit.xlsx\":\"403\"},\"accounts_checker\":{\"budget.csv\":\"file\",\"budget.xlsx\":\"file\",\"revenue.csv\":\"file\",\"revenue.xlsx\":\"file\",\"cash.csv\":\"file\",\"cash.xlsx\":\"file\",\"loan.csv\":\"file\",\"loan.xlsx\":\"file\",\"forecast.csv\":\"422\",\"forecast.xlsx\":\"422\",\"reconciliation.csv\":\"file\",\"reconciliation.xlsx\":\"file\",\"audit.csv\":\"file\",\"audit.xlsx\":\"file\"},\"finance_head\":{\"budget.csv\":\"file\",\"budget.xlsx\":\"file\",\"revenue.csv\":\"file\",\"revenue.xlsx\":\"file\",\"cash.csv\":\"file\",\"cash.xlsx\":\"file\",\"loan.csv\":\"file\",\"loan.xlsx\":\"file\",\"forecast.csv\":\"422\",\"forecast.xlsx\":\"422\",\"reconciliation.csv\":\"file\",\"reconciliation.xlsx\":\"file\",\"audit.csv\":\"file\",\"audit.xlsx\":\"file\"},\"pm\":{\"budget.csv\":\"file\",\"budget.xlsx\":\"file\",\"revenue.csv\":\"file\",\"revenue.xlsx\":\"file\",\"cash.csv\":\"file\",\"cash.xlsx\":\"file\",\"loan.csv\":\"file\",\"loan.xlsx\":\"file\",\"forecast.csv\":\"422\",\"forecast.xlsx\":\"422\",\"reconciliation.csv\":\"file\",\"reconciliation.xlsx\":\"file\",\"audit.csv\":\"file\",\"audit.xlsx\":\"file\"}}"
+    },
+    {
+      "name": "Viewer with no assignment obtains no export file",
+      "result": "PASS",
+      "note": "0 files"
+    },
+    {
+      "name": "Marketing Head obtains no cross-department export (revenue, loan, forecast, reconciliation, audit)",
+      "result": "PASS",
+      "note": "{}"
+    },
+    {
+      "name": "budget CSV",
+      "result": "INFO",
+      "note": "Marketing Head 403, Finance Head 403"
+    },
+    {
+      "name": "cash CSV",
+      "result": "INFO",
+      "note": "Marketing Head 403, Finance Head 403"
+    },
+    {
+      "name": "A file link without a session is refused",
+      "result": "PASS",
+      "note": "status 401"
+    },
+    {
+      "name": "Cedar overview figures by state",
+      "result": "INFO",
+      "note": "{\"viewer\":{\"approved\":\"0.00\",\"consumed\":\"0.00\",\"collected\":null,\"financing\":null},\"marketing_head\":{\"approved\":\"12000000.00\",\"consumed\":\"350000.00\",\"collected\":null,\"financing\":null},\"finance_head\":{\"approved\":\"78000000.00\",\"consumed\":\"2057001.00\",\"collected\":\"750000.00\",\"financing\":\"25750000.00\"}}"
+    },
+    {
+      "name": "No-assignment person sees none of Cedar budget totals (zero, not the project total)",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Marketing Head sees only the Marketing slice of the approved budget (less than the Finance Head)",
+      "result": "PASS",
+      "note": "12000000.00 of 78000000.00"
+    },
+    {
+      "name": "Cross-department figures (collected, financing) are withheld from the Marketing Head",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Cedar budgets visible by state",
+      "result": "INFO",
+      "note": "{\"viewer\":0,\"marketing_head\":0,\"finance_head\":1}"
+    },
+    {
+      "name": "No-assignment person lists no Cedar budget",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Finance Head lists the Cedar budget",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Direct read of that budget by id is hidden from the no-assignment person",
+      "result": "PASS",
+      "note": "status 404"
+    },
+    {
+      "name": "Marketing Head reads the same budget by id",
+      "result": "INFO",
+      "note": "status 404"
+    },
+    {
+      "name": "Project Manager prepares a budget CSV",
+      "result": "PASS",
+      "note": "status 201"
+    },
+    {
+      "name": "The maker opens their own file",
+      "result": "PASS",
+      "note": "status 200, 37 rows"
+    },
+    {
+      "name": "finance_head opens the Project Manager file by its link",
+      "result": "INFO",
+      "note": "status 403"
+    },
+    {
+      "name": "viewer opens the Project Manager file by its link",
+      "result": "INFO",
+      "note": "status 403"
+    },
+    {
+      "name": "marketing_head opens the Project Manager file by its link",
+      "result": "INFO",
+      "note": "status 403"
+    },
+    {
+      "name": "A Cedar file is not served through another project path",
+      "result": "PASS",
+      "note": "status 404"
+    },
+    {
+      "name": "Excel export works for an authorized person",
+      "result": "PASS",
+      "note": "fpna-budget-2026-04-01.xlsx"
+    },
+    {
+      "name": "PDF is not an offered format (the server rejects it)",
+      "result": "PASS",
+      "note": "status 422"
+    },
+    {
+      "name": "global search \"budget\" as viewer",
+      "result": "INFO",
+      "note": "status 200; kinds none; keys query,groups"
+    },
+    {
+      "name": "global search \"budget\" as marketing_head",
+      "result": "INFO",
+      "note": "status 200; kinds none; keys query,groups"
+    },
+    {
+      "name": "global search \"budget\" as finance_head",
+      "result": "INFO",
+      "note": "status 200; kinds none; keys query,groups"
+    },
+    {
+      "name": "planning user lookup as Viewer",
+      "result": "INFO",
+      "note": "status 403; 1"
+    },
+    {
+      "name": "FP&A people lookup as Viewer",
+      "result": "INFO",
+      "note": "status 403; 1 items"
+    },
+    {
+      "name": "Viewer before: effective access",
+      "result": "INFO",
+      "note": "{\"mode\":\"none\",\"departments\":[],\"assignments\":0,\"grant\":false}"
+    },
+    {
+      "name": "Administrator assigns Marketing to the Viewer on Birch (201)",
+      "result": "PASS",
+      "note": "status 201"
+    },
+    {
+      "name": "Effective access is now mode departments with one department",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "The Viewer own scope agrees (limited to Marketing)",
+      "result": "PASS",
+      "note": "{\"limited\":true,\"deps\":[\"Marketing (synthetic)\"],\"grant\":false}"
+    },
+    {
+      "name": "A duplicate assignment is refused (409)",
+      "result": "PASS",
+      "note": "status 409"
+    },
+    {
+      "name": "A second department is assigned (multiple departments)",
+      "result": "PASS",
+      "note": "status 201"
+    },
+    {
+      "name": "Effective access lists both departments",
+      "result": "PASS",
+      "note": "Marketing (synthetic), Sales (synthetic)"
+    },
+    {
+      "name": "Removing one of two assignments keeps the other",
+      "result": "PASS",
+      "note": "status 200"
+    },
+    {
+      "name": "departments a limited Viewer may look up",
+      "result": "INFO",
+      "note": "[\"Marketing (synthetic)\"]"
+    },
+    {
+      "name": "A limited Viewer sees only the authorized departments in the lookup",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Removing the last assignment (200)",
+      "result": "PASS",
+      "note": "status 200"
+    },
+    {
+      "name": "After the last assignment is removed the person has NO access, not all",
+      "result": "PASS",
+      "note": "none"
+    },
+    {
+      "name": "The Viewer own scope is limited with no departments again",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Budget read after revocation is empty or refused",
+      "result": "PASS",
+      "note": "status 200 (0)"
+    },
+    {
+      "name": "An administrator cannot grant themselves access (403)",
+      "result": "PASS",
+      "note": "status 403"
+    },
+    {
+      "name": "Own access cannot be removed either (no row, or 403 on delete)",
+      "result": "PASS",
+      "note": "0 rows of their own"
+    },
+    {
+      "name": "A department-limited person cannot reach scope management (403)",
+      "result": "PASS",
+      "note": "status 403"
+    },
+    {
+      "name": "A person with no department cannot manage access (403)",
+      "result": "PASS",
+      "note": "status 403"
+    },
+    {
+      "name": "Effective access of an unknown person is 404",
+      "result": "PASS",
+      "note": "status 404"
+    },
+    {
+      "name": "Finance Head with the explicit grant: mode all",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Finance Head reads another person effective access (200)",
+      "result": "PASS",
+      "note": "status 200"
+    },
+    {
+      "name": "Change history shows the grants and the revocations, newest first",
+      "result": "PASS",
+      "note": "revoked,revoked,granted,granted,revoked,revoked"
+    },
+    {
+      "name": "Every change names who made it",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "A person with no department cannot read the change log",
+      "result": "PASS",
+      "note": "status 403"
+    },
+    {
+      "name": "project roles endpoint",
+      "result": "INFO",
+      "note": "status blocked (login admin: 429); 0 entries"
+    },
+    {
+      "name": "each user holds one organization role",
+      "result": "INFO",
+      "note": "not read: the Administrator account cannot sign in (login admin: 429)"
+    }
+  ]
+}

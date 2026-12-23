@@ -1,0 +1,30 @@
+{
+ "at": "2026-12-23T16:03:39.540Z",
+ "results": [
+  {
+   "name": "the Project Manager (export and download grants) prepares and downloads a file",
+   "result": "PASS",
+   "note": "file fpna-budget-2026-04-01.xlsx"
+  },
+  {
+   "name": "and is not told that download is missing",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the Finance Head (export grant only) can prepare a report",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "their Download button is disabled and the screen says why",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the Marketing Head (no export grant) is not offered the export panel",
+   "result": "PASS",
+   "note": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Controls › Audit and r"
+  }
+ ]
+}

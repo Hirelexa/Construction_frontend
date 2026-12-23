@@ -1,0 +1,160 @@
+{
+ "at": "2026-12-23T16:01:03.850Z",
+ "results": [
+  {
+   "name": "person with no assignment is told that none is assigned",
+   "result": "PASS",
+   "note": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "name": "no financial list is requested for that person",
+   "result": "PASS",
+   "note": "calls: GET context, GET department-scopes/me"
+  },
+  {
+   "name": "no navigation to financial screens is offered",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "a direct link to another screen shows the same message",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "Department access shows the register and the own-access panel",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "all-departments is shown for the Administrator as a role grant",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "effective access of the Viewer: no department assigned",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "a read-only person sees the effective access but no Assign button",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "a person who manages access cannot grant themselves access (403)",
+   "result": "PASS",
+   "note": "status 403"
+  },
+  {
+   "name": "the manager assigns Marketing to the Viewer (201)",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the register lists the assigned person and the effective panel shows assigned departments only",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the register shows when access last changed",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the change history names the assignment",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the Viewer is now limited to Marketing, and told so",
+   "result": "PASS",
+   "note": "Limited access. You see and prepare only Marketing (synthetic) on this project. Screens that compare or combine departme"
+  },
+  {
+   "name": "screens that mix departments are not offered to them",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "with two departments the panel lists both",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "removing one of two says the person keeps the other",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "removing the last assignment warns that the person then has no departmental access",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the effective panel then reads \"No department assigned\" (never everything)",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the server agrees: limited with no departments",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the change history records both the assignments and the removals",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "after revocation the open page shows no Marketing figures and, at the next click, says no department is assigned",
+   "result": "PASS",
+   "note": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental financial access on"
+  },
+  {
+   "name": "after a reload the Viewer is told that no department is assigned",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "and no list was requested after the reload",
+   "result": "PASS",
+   "note": "only the context and the own-access read"
+  },
+  {
+   "name": "a direct link to a closed screen says it is closed",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "Back then Forward shows the same refusal, not cached closed-screen content",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the Marketing Head cannot open Department access",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "a person with no assignment on another project is told so there",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "after another person signs in, nothing of the previous person is shown (Finance Head: all departments)",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "Back after the change of person does not restore the previous person page",
+   "result": "PASS",
+   "note": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance Invoi"
+  },
+  {
+   "name": "the Finance Head reads the effective access of another person (the Marketing Head)",
+   "result": "PASS",
+   "note": ""
+  }
+ ]
+}

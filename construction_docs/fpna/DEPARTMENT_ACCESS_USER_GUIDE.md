@@ -1,31 +1,44 @@
-# Department access user guide (RC4.3)
+# Department access user guide (RC4.3.1, default-deny)
 
-## What a department limit is
+## The three states
 
-A limit narrows a person's financial view to some departments. One row is one person and one department, optionally on one project. A person can have several rows (all apply). A person with **no row is not limited** (they see everything their role allows). A person whose rows are all for other projects sees nothing on this project. A person who holds the **all-departments grant** is never limited, even if a row exists.
+On every project a person is in exactly one state. The server decides it; the screen only reports it.
 
-## What a limited person sees
+| State                    | When                                                                       | What they see                                                                                                              |
+| ------------------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **All departments**      | their role holds the all-departments grant (`fpna_access:all_departments`) | every department and the screens that compare or combine departments                                                       |
+| **Assigned departments** | one or more department assignments, for every project or for this one      | only those departments, and only the screens that work department by department                                            |
+| **No department**        | neither of the above                                                       | nothing departmental: lists are empty, a direct link to a record is refused, and the screen says no department is assigned |
 
-| They see and prepare                                                                                                                                                                                                                                                    | Closed to them (the server answers 403)                                                                                                                                        |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| budgets whose every line is theirs, their movements and carry-forwards, use of budget, the dashboard figures for their lines, cash lines coded to their departments, insights about their lines, their approvals, lookups of their departments, budget and cash exports | forecasts and forecast history, scenarios, bank reconciliation, company facilities and debt, revenue plans, fund transfers, month close, exceptions, audit, organization views |
+**An assignment opens a department; it never narrows anyone to "everything else".** A person with nothing assigned does not see everything. Removing someone's last assignment leaves them with nothing, not with everything. The all-departments grant belongs to a role; no screen in the application grants or removes it.
 
-The screens do not offer what is closed; a link to one says "This screen is closed to you" and names the departments the person is limited to. A banner on every screen says "Limited access" and lists them. The browser never filters departments itself: every answer comes from the server, which filters or refuses.
+## What a person sees
+
+- **No department:** one message, "No department is assigned to you on this project", whatever address they opened. No financial list is requested at all. Ask an administrator.
+- **Assigned departments:** a banner on every screen names the departments ("Limited access. You see and prepare only Marketing on this project."). Budgets, movements, carry-forwards, use of budget, cash lines, insights and approvals are offered for those departments. Screens that compare or combine departments (forecasts and their history, scenarios, bank reconciliation, company facilities, revenue plans, fund transfers, month close, audit, organization views) are not offered, and a link to one says "This screen is closed to you".
+- **All departments:** no banner, every screen their role allows.
+
+The access answer is read again at every screen change, so an assignment taken away while someone has a screen open is noticed at their next click. If the answer cannot be read, the screen shows an error with Retry and nothing financial; it never assumes the person is unrestricted.
 
 ## Where to manage it
 
-FP&A, Controls, **Department access** (`/crm/finance/fpna/department-access`). Anyone who can open FP&A setup sees it; adding and removing a limit needs the financial setup grant (`fpna_setup:manage`).
+FP&A, Controls, **Department access** (`/crm/finance/fpna/department-access`). Opening it needs the financial setup view grant; assigning and removing needs the setup manage grant (`fpna_setup:manage`). A person who is limited, or has no department, cannot open it.
 
-1. **Your own access on this project:** whether you are limited, to which departments, or whether you hold the all-departments grant. This is the server's answer for you.
-2. **Look up a person** to list that person's rows, or leave it empty to list everyone's.
-3. **Add a limit:** choose the person, the department and "Every project" or only this project. Adding narrows a person; it never gives access. You cannot change your own access.
-4. **Remove** a limit: the person is no longer limited by that row; with no rows left they see every department again.
-5. Under the list, a plain sentence says what the rows mean for the person you looked up, including "Not limited" when there is no row (with the warning that the all-departments grant also overrides any row).
+1. **Your own access on this project:** which of the three states you are in.
+2. **People with a department assigned:** the register. Each row shows the person, the departments assigned, whether the assignment is for every project or this one, and when their access last changed. **Assign a department** adds one (you choose the person, the department and "Only this project" or "Every project"). You cannot assign yourself anything; the server refuses it too.
+3. **Check a person's effective access:** look a person up (or use _Effective access_ beside a row) to see exactly what the server applies to them on this project: the state, the departments, every assignment with its project, the financial areas open and closed to them, and the **access change history** (who assigned or removed what, and when).
+   - _No department assigned_ says that nothing departmental is visible and that the person is not unrestricted.
+   - _All departments_ warns that the access comes from the person's role; assigning or removing a department here does not change it.
+4. **Remove** an assignment from the effective-access panel. If it is the person's last one, the dialog says they will then have no departmental access at all.
 
-## What the screen does not show
+## What the screen cannot show
 
-The backend does not publish a person's effective access from their role, their employee code, their other roles or their assigned projects, so the screen shows only the rows and your own access. If you need the full picture for another person, ask the person to open this screen (they see their own answer).
+The backend returns people and departments by name only. It does not return employee codes, other roles or the projects a person is assigned to beyond the assignment rows, so the register shows what the API publishes and says so. A role that can manage access but cannot search people (today the Finance Head and the Accounts Checker) sees each person as "A colleague" until their name appears in a record, and can open _Effective access_ only from the register; searching for a person needs a role that can look people up. This is recorded for the backend in `BACKEND_DEFECT_HANDOFF.md`.
 
-## Who approves what
+## Who decides
 
-Setting or removing a limit is audited by the server. Nothing needs a second approval today; the grant `fpna_setup:manage` is the control, and it is a decision for the business (see `RC4_BUSINESS_SIGNOFF.md`).
+Assigning and removing is audited by the server (the change history). Nothing needs a second approval today; the grant `fpna_setup:manage` is the control. Whether that is enough is a decision for the business (`RC4_PENDING_BUSINESS_DECISIONS.md`, D-04).
+
+## Checked in a real browser
+
+`e2e/fpna-rc431-access-ui.mjs` (31 of 31) and `e2e/fpna-rc431-security-api.mjs` (43 of 43): nothing assigned, assignment from the register, two departments, removal of one and then the last, the page a person already had open, sign-out and another person's sign-in, Back and Forward, a closed screen by direct link, another project, self-grant. See `RC4_3_1_INTEGRATION_REPORT.md`.

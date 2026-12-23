@@ -21,6 +21,7 @@ import { usePagedList } from '../usePagedList'
 import { DecisionBar, LoadMore, Money, Panel, StatusBadge } from '../ui'
 import ActionDialog from '../../spcf/ActionDialog'
 import { label } from '../format'
+import { HeldBy, HistoryDrawer, OwnershipActions, ReassignDialog } from './MatchOwnership'
 
 const addDays = (iso: string, n: number) =>
   new Date(new Date(`${iso}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10)
@@ -32,7 +33,7 @@ const addDays = (iso: string, n: number) =>
  * reconciliation screen is unchanged and still the way rows arrive.
  */
 export default function Matching() {
-  const { projectId, today, can } = useFpna()
+  const { projectId, today } = useFpna()
   const [chosen, setChosen] = useState('')
   // With a single bank account there is nothing to choose: it is used straight away.
   const accounts = useRc2Query(`fpna-bank-accounts:${projectId}`, () =>
@@ -48,6 +49,9 @@ export default function Matching() {
   const [reversing, setReversing] = useState<rc4.Rc4Match | null>(null)
   // Likewise the correction dialog for a draft or returned match.
   const [editing, setEditing] = useState<rc4.Rc4Match | null>(null)
+  // Ownership: who holds a draft, handing it to someone else (supervisors) and the history of the match.
+  const [reassigning, setReassigning] = useState<rc4.Rc4Match | null>(null)
+  const [history, setHistory] = useState<rc4.Rc4Match | null>(null)
   const valid = Boolean(account) && to >= from
   const rows = usePagedList(
     `fpna-bank:${projectId}:${account}:${from}:${to}`,
@@ -230,14 +234,26 @@ export default function Matching() {
                           (m.status === 'approved' || m.status === 'active') &&
                           !m.data.reversal_of ? (
                             <ReverseButton onOpen={() => setReversing(m)} />
-                          ) : (m.status === 'draft' || m.status === 'returned') &&
-                            can('fpna_bank:match') ? (
-                            <Button size="sm" variant="outline" onClick={() => setEditing(m)}>
-                              Edit
-                            </Button>
                           ) : (
                             '—'
                           ),
+                      },
+                      {
+                        id: 'o',
+                        header: 'Held by',
+                        render: (m) => <HeldBy match={m} />,
+                      },
+                      {
+                        id: 'w',
+                        header: 'Ownership',
+                        render: (m) => (
+                          <OwnershipActions
+                            match={m}
+                            onEdit={() => setEditing(m)}
+                            onReassign={() => setReassigning(m)}
+                            onHistory={() => setHistory(m)}
+                          />
+                        ),
                       },
                     ]}
                   />
@@ -261,6 +277,17 @@ export default function Matching() {
           }}
         />
       )}
+      {reassigning && (
+        <ReassignDialog
+          match={reassigning}
+          onClose={() => setReassigning(null)}
+          onDone={() => {
+            setReassigning(null)
+            matches.reload()
+          }}
+        />
+      )}
+      {history && <HistoryDrawer match={history} onClose={() => setHistory(null)} />}
       {reversing && (
         <ReverseDialog
           match={reversing}

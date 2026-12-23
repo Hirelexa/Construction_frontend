@@ -6,6 +6,7 @@ import type * as R4 from './rc4.generated'
 import type * as R41 from './rc4_1.generated'
 import type * as R42 from './rc4_2.generated'
 import type * as R43 from './rc4_3.generated'
+import type * as R431 from './rc4_3_1.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -157,6 +158,12 @@ export const departmentScope = {
     send<R43.Rc43Scope>('rc43CreateDepartmentScope', p, key, b),
   remove: (p: string, key: string, id: string) =>
     send<R43.Rc43Scope>('rc43DeleteDepartmentScope', p, key, undefined, { id }),
+  /** RC4.3.1: one person's access on this project as the server applies it. */
+  effective: (p: string, user_id: string, c?: Common) =>
+    get<R431.Rc431Access>('rc431GetEffectiveAccess', p, undefined, { user_id }, c),
+  /** RC4.3.1: who granted or revoked what, newest first. */
+  changes: (p: string, q: { user_id?: string; limit?: number } = {}, c?: Common) =>
+    get<R431.Rc431ChangePage>('rc431ListAccessChanges', p, undefined, q, c),
 }
 
 /** RC4.3: the history of forecast snapshots, how each was made, recalculation and comparison. */
@@ -533,6 +540,12 @@ export const fpna = {
     ) => get<R4.Rc4MatchPage>('rc4ListMatches', p, undefined, q, c),
     getMatch: (p: string, id: string, c?: Common) =>
       get<R4.Rc4Match>('rc4GetMatch', p, { id }, undefined, c),
+    /** RC4.3.1: owner, creator, sender and the append-only ownership and decision history. */
+    history: (p: string, id: string, c?: Common) =>
+      get<R431.Rc431History>('rc431MatchHistory', p, { id }, undefined, c),
+    /** RC4.3.1: a supervisor hands a draft or returned match to another preparer; the reason is mandatory. */
+    reassign: (p: string, key: string, id: string, b: R431.Rc431Reassign) =>
+      send<R431.Rc431History>('rc431ReassignMatch', p, key, b, { id }),
     act: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
       send<R4.Rc4Match>('rc4ActMatch', p, key, b, { id }),
   },

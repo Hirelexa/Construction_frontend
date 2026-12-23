@@ -3,7 +3,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-route
 import { Card, EmptyState, PageHeader, Segmented, Select } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import { FpnaProvider } from './FpnaProvider'
-import { useFpna } from './fpnaState'
+import { accessModeOf, useFpna } from './fpnaState'
 import { BASE, GROUPS, SCREENS, allowed, type Screen } from './screens'
 
 const load = {
@@ -45,7 +45,7 @@ function Needs({ screen, children }: { screen: Screen; children: ReactNode }) {
     return (
       <EmptyState
         title="This screen is closed to you"
-        description={`You are limited to ${limit.departments.map((d) => d.name).join(', ') || 'some departments'}. This screen compares or combines departments, so the server does not open it to a limited role.`}
+        description={`You are limited to ${limit.departments.map((d) => d.name).join(', ')}. This screen compares or combines departments, so the server does not open it to a limited role.`}
       />
     )
   return (
@@ -109,13 +109,6 @@ function Shell() {
               value={String(fy)}
               onChange={(e) => setFy(Number(e.target.value))}
             />
-            {limit.limited && (
-              <p role="status" className="rounded-control bg-pale px-3 py-2 text-body">
-                <span className="font-medium">Limited access.</span> You see and prepare only{' '}
-                {limit.departments.map((d) => d.name).join(', ') || 'some departments'} on this
-                project. Screens that compare or combine departments are closed to you.
-              </p>
-            )}
             {can('fpna_access:organization') && !limit.limited && (
               <Segmented
                 label="Scope"
@@ -130,6 +123,13 @@ function Shell() {
           </div>
         }
       />
+      {limit.limited && (
+        <p role="status" className="rounded-control bg-pale px-3 py-2 text-body">
+          <span className="font-medium">Limited access.</span> You see and prepare only{' '}
+          {limit.departments.map((d) => d.name).join(', ')} on this project. Screens that compare or
+          combine departments are closed to you.
+        </p>
+      )}
       <nav aria-label="Financial planning sections" className="flex flex-col gap-2">
         {GROUPS.map((g) => {
           const items = visible.filter((s) => s.group === g)
@@ -191,11 +191,27 @@ function Shell() {
   )
 }
 
+/**
+ * A person with no department assigned on this project (mode "none") is shown one message and no lists, whatever address
+ * they opened: the server answers 404 or 403 to every departmental read, so none is made.
+ */
+function Gate() {
+  const { limit, projectName } = useFpna()
+  if (accessModeOf(limit) === 'none')
+    return (
+      <EmptyState
+        title="No department is assigned to you on this project"
+        description={`You have no departmental financial access on ${projectName}. Ask an administrator to assign you a department.`}
+      />
+    )
+  return <Shell />
+}
+
 /** FP&A and treasury, mounted at /crm/finance/fpna/* inside Finance. */
 export default function FpnaModule() {
   return (
     <FpnaProvider>
-      <Shell />
+      <Gate />
     </FpnaProvider>
   )
 }

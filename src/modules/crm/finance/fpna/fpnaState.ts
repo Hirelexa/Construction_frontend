@@ -37,6 +37,14 @@ export const useFpna = (): FpnaState => {
   return v
 }
 
+/**
+ * What the server applies to a person on a project (RC4.3.1, default-deny): every department (the role grant), only the
+ * departments assigned to them, or nothing departmental. Never "everything because no row exists".
+ */
+export type AccessMode = 'all' | 'departments' | 'none'
+export const accessModeOf = (l: Pick<rc4_3.Rc43MyScope, 'limited' | 'departments'>): AccessMode =>
+  !l.limited ? 'all' : l.departments.length > 0 ? 'departments' : 'none'
+
 /** The fiscal year that contains `today`, given the organization's first month of the year. */
 export function fiscalYearOf(today: string, startMonth: number): number {
   const [y, m] = today.split('-').map(Number)

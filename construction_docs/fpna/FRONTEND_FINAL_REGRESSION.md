@@ -1,5 +1,50 @@
 # Frontend final regression
 
+## Update after RC4.3.1 (23 December 2026, evening)
+
+Baseline: the untouched commit `8176003` (93 failures in `npx vitest run`, list kept). Same commands as below.
+
+| Check                    | Result                                                                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript               | `npx tsc --noEmit`: no errors                                                                                                                                             |
+| ESLint                   | `npx eslint .`: no errors                                                                                                                                                 |
+| Prettier                 | clean on every file changed in this phase (the published contract copy `Bonsai_RC4_3_1_OpenAPI.json` is kept byte-identical to the backend's file and is not reformatted) |
+| Production build         | `npx vite build`: succeeds                                                                                                                                                |
+| Unit and component tests | `npx vitest run`: **65 failed, 1,637 passed (1,702 tests; 16 failed files of 157)**                                                                                       |
+| New tests in this phase  | `fpnaAccess.test.tsx` 13, `monthlyCompareModel.test.ts` 5, `operationRegistry.test.ts` 10 (rewritten to read the runtime inventory)                                       |
+| Operation inventory      | `node scripts/api-inventory.mjs`: 192 distinct operations, 0 missing at runtime, 0 renamed, 0 FP&A server-only                                                            |
+
+### The 65 failures (failure IDs and baseline evidence)
+
+Method: every failing test name of this run was compared with the failing names of the untouched baseline run (`8176003`, 93 failures, kept in the scratchpad as `base93.txt`). Result: **65 of 65 are in the baseline; 0 are new.** The 28 baseline failures that no longer fail are the `spcf*` tests whose fixtures this work updated for the 20-row page size (the same 29 as in the earlier run, one of them the intermittent `workerDocuments` test, which passed this time).
+
+| File (failing tests)                                                                         | First error                                                             | Cause                                                                  |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `crm/dashboard/dashboard.test.tsx` (31)                                                      | cannot find "Here is where Cedar stands today"                          | dashboard copy changed upstream; fixtures are stale (commit `113ce12`) |
+| `crm/owners/owners.test.tsx` (16)                                                            | cannot find option "B-0502"                                             | list paging changed upstream (20 rows per page); fixtures not updated  |
+| `hrms/hrms.test.tsx` (3)                                                                     | `toHaveTextContent` mismatch                                            | same                                                                   |
+| `crm/campaign/automations.test.tsx` (2), `analytics.test.tsx` (2)                            | `toHaveTextContent` mismatch; cannot find "1,240"                       | same                                                                   |
+| `overview/data.test.ts` (1), `OverviewPage.test.tsx` (1)                                     | expected "1 in planning"; cannot find option "Post-Sales CRM"           | same                                                                   |
+| `hrms/workforce.test.tsx`, `workerSearch.test.tsx`, `contractor.test.tsx` (1 each)           | cannot find "2 present · 1 absent"; "Kiran Patil"; table headers differ | same                                                                   |
+| `crm/spcfScreens.test.tsx` (1)                                                               | cannot find "No payment evidence yet"                                   | same                                                                   |
+| `crm/sales/leadPartner.test.tsx`, `marketing/partners/partners.test.tsx` (1 each)            | `toBeEnabled`; sidebar items differ                                     | same                                                                   |
+| `admin/projectForm.test.tsx` (1), `admin/access/access.test.tsx` (1), `app/App.test.tsx` (1) | "Cannot reach the server"; "CRM access only"; top-nav items             | same                                                                   |
+
+None of these files is touched by this work. Verified independently: the same set fails with this work's changes absent (the baseline worktree); the intermittent `workerDocuments > adds a document of a listed type with its scanned copy` (2 of 5 runs failing on this branch, 5 of 6 on the baseline when run alone) passed in this full run. No test was deleted, skipped or weakened.
+
+### Live scripts added in this phase
+
+| Script                             | Result                                                   | Covers                                                                                                                                                                                                             |
+| ---------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `e2e/fpna-rc431-access-ui.mjs`     | 31 of 31                                                 | none state, assignment, two departments, removal of one and last, open page after revocation, sign-out and sign-in, Back and Forward, project switch, self-grant                                                   |
+| `e2e/fpna-rc431-security-api.mjs`  | 43 of 43 (22 observations recorded)                      | read matrix per account, exports (CSV, Excel; PDF refused), file links, search, lookups, access lifecycle, direct reads                                                                                            |
+| `e2e/fpna-rc431-ownership-ui.mjs`  | 37 passed, 6 blocked, 0 failed                           | draft ownership, Held by, other maker refused, stale and simultaneous corrections, return, correction, resubmission, approval, history, self-approval refused; reassignment blocked (Administrator account locked) |
+| `e2e/fpna-rc431-compare-ui.mjs`    | 17 of 17                                                 | month-by-month comparison against the stored months, variance recomputed, unavailable figures, older snapshots                                                                                                     |
+| `e2e/fpna-rc431-export-ui.mjs`     | 5 of 5                                                   | Project Manager prepares and downloads; Finance Head prepares and is told download needs another grant; Marketing Head has no export panel                                                                         |
+| `e2e/fpna-rc431-responsive-ui.mjs` | 42 views; 7 flagged (all at 320 px, application top bar) | six widths over the changed screens                                                                                                                                                                                |
+
+Earlier regression text follows unchanged.
+
 Date: 23 December 2026. Baseline for comparison: the untouched commit `8176003` in an isolated worktree (the repository's own node_modules linked, nothing disturbed). Commands are the repository's own.
 
 | Check                       | Command                                                                                                       | Result                                                                                                                                                                                                     |
