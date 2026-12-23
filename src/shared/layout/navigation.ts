@@ -161,7 +161,13 @@ export const railItems: readonly RailItem[] = [
     match: '/crm/finance/fpna/inflows',
     group: 'FP&A',
     icon: Wallet,
-    anyPermission: ['fpna_cash:view', 'fpna_debt:view', 'fpna_bank:view', 'fpna_revenue:view'],
+    anyPermission: [
+      'fpna_cash:view',
+      'fpna_debt:view',
+      'fpna_bank:view',
+      'fpna_revenue:view',
+      'fpna_fundtransfer:view',
+    ],
   },
   {
     id: 'fpna-forecasts',

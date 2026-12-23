@@ -3,7 +3,7 @@ import { Button, FormField, Input } from '@shared/components'
 import { moneyInput, type rc4 } from '@shared/api/planning'
 import { useFpna } from './fpnaState'
 import { LookupField } from './LookupField'
-import { useForecastRun } from './useForecastRun'
+import type { useForecastRun } from './useForecastRun'
 import { Panel } from './ui'
 
 const PRESETS = [
@@ -18,19 +18,21 @@ const PRESETS = [
  * while keeping existing debt service; it never erases financing already in the reconciled opening.
  */
 export default function RunPanel({
+  run,
   scenarioId,
   onDone,
   title = 'Run a forecast',
 }: {
+  run: ReturnType<typeof useForecastRun>
   scenarioId?: string
   onDone: (forecastId: string) => void
   title?: string
 }) {
-  const { projectId, scope, can, today } = useFpna()
-  const run = useForecastRun(projectId)
+  const { scope, can, today } = useFpna()
   const [f, setF] = useState({
     preset: 'twelve',
     start: today,
+    asOf: today,
     reserve: '0.00',
     opening: '',
     financing: true,
@@ -41,13 +43,14 @@ export default function RunPanel({
     !f.opening && 'Choose the opening source (the reconciled bank account).',
     !reserve && 'Enter the reserve (zero if none).',
     !f.start && 'Choose the start date.',
+    !f.asOf && 'Choose the as-of date.',
   ].filter(Boolean) as string[]
   const busy = run.state.phase === 'starting' || run.state.phase === 'waiting'
   const body: rc4.Rc4Run | null =
     problems.length === 0
       ? {
           scope,
-          as_of: today,
+          as_of: f.asOf,
           start: f.start,
           months: p.months,
           grain: p.grain,
@@ -79,6 +82,13 @@ export default function RunPanel({
               </option>
             ))}
           </select>
+        </FormField>
+        <FormField label="As of (the date the figures are taken)">
+          <Input
+            type="date"
+            value={f.asOf}
+            onChange={(e) => setF({ ...f, asOf: e.target.value })}
+          />
         </FormField>
         <FormField label="Start">
           <Input

@@ -346,11 +346,7 @@ export const demandLetterHtml = (projectId: string, invoiceId: string) =>
 export const loadSignature = (projectId: string): Promise<Signature | null> =>
   authedFetch<Signature | null>(`${base(projectId)}/signature`).catch(() => null)
 
-export const sendDemandLetterEmail = (
-  projectId: string,
-  invoiceId: string,
-  toEmail?: string,
-) =>
+export const sendDemandLetterEmail = (projectId: string, invoiceId: string, toEmail?: string) =>
   authedFetch<{ sent_to: string }>(
     `${base(projectId)}/invoices/${invoiceId}/demand-letter/email${
       toEmail ? `?to_email=${encodeURIComponent(toEmail)}` : ''

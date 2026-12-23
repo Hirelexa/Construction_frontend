@@ -1,5 +1,5 @@
-import { lazy, Suspense, type ReactNode } from 'react'
-import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { Card, EmptyState, PageHeader, Segmented, Select } from '@shared/components'
 import { cn } from '@shared/utils/cn'
 import { FpnaProvider } from './FpnaProvider'
@@ -22,6 +22,7 @@ const load = {
   facilities: lazy(() => import('./screens/Facilities')),
   schedules: lazy(() => import('./screens/Schedule')),
   matching: lazy(() => import('./screens/Matching')),
+  fundtransfers: lazy(() => import('./screens/FundTransfers')),
   reconciliation: lazy(() => import('./screens/BudgetRecon')),
   forecast: lazy(() => import('./screens/Forecast')),
   consolidated: lazy(() => import('./screens/Consolidated')),
@@ -52,8 +53,41 @@ function Shell() {
   const here = SCREENS.find((s) => pathname.startsWith(`${BASE}/${s.path}`))
   const visible = SCREENS.filter((s) => allowed(s, can))
   const years = Array.from({ length: 5 }, (_, i) => fy - 2 + i)
+  // The browser tab names the screen, and puts the previous title back when the person leaves.
+  useEffect(() => {
+    const before = document.title
+    document.title = `${here ? here.title : 'Financial planning'} · FP&A · ${projectName}`
+    return () => {
+      document.title = before
+    }
+  }, [here, projectName])
   return (
     <div className="flex flex-col gap-4">
+      <nav aria-label="Breadcrumb" className="text-caption text-foreground-muted">
+        <ol className="flex flex-wrap items-center gap-1">
+          <li>
+            <Link className="hover:underline" to="/crm/finance/invoices">
+              Finance &amp; Collections
+            </Link>
+          </li>
+          <li aria-hidden="true">›</li>
+          <li>
+            <Link className="hover:underline" to={`${BASE}/overview`}>
+              FP&amp;A
+            </Link>
+          </li>
+          {here && (
+            <>
+              <li aria-hidden="true">›</li>
+              <li>{here.group}</li>
+              <li aria-hidden="true">›</li>
+              <li aria-current="page" className="font-medium text-foreground-ink">
+                {here.title}
+              </li>
+            </>
+          )}
+        </ol>
+      </nav>
       <PageHeader
         eyebrow="Financial planning"
         title={here ? here.title : 'Financial planning'}

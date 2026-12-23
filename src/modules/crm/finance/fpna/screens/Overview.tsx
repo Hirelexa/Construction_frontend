@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
+import { newestForecasts } from '../newestForecasts'
 import { Card } from '@shared/components'
 import { fpna, fromPaise, toPaise, type rc4 } from '@shared/api/planning'
-import { QueryBoundary, useRc2Query } from '@shared/planning'
+import { QueryBoundary } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { GroupedBars } from '../charts'
 import { CoverageStrip, Money, Panel } from '../ui'
@@ -31,7 +33,7 @@ export default function Overview() {
     fpna.overview(projectId, { start: range.start, end: range.end, scope, as_of: today }),
   )
   const latest = useRc2Query(`fpna-ov-forecast:${projectId}:${scope}`, () =>
-    fpna.forecasts.list(projectId, { scope, limit: 1 }),
+    newestForecasts(projectId, { scope }, 1),
   )
   const fid = latest.data?.items[0]?.id ?? ''
   const fc = useRc2Query(

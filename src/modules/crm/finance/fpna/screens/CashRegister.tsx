@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button, Card, DataTable, Drawer, FormField, Input } from '@shared/components'
 import { fpna, fromPaise, toPaise, type rc4 } from '@shared/api/planning'
-import { NamedSelect, QueryBoundary, displayMoney, useRc2Query } from '@shared/planning'
+import { NamedSelect, QueryBoundary, displayMoney } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { LookupField } from '../LookupField'
 import { usePagedList } from '../usePagedList'
 import { LoadMore, Money, SourceList } from '../ui'
 import { label } from '../format'
 import { sourceHref } from '../sourceLink'
+import { CollectionBasis } from '../CollectionBasis'
 
 const STAGES = ['planned', 'committed', 'invoiced', 'recorded', 'cleared', 'reversed']
 
@@ -40,7 +42,7 @@ export default function CashRegister({ direction }: { direction: 'in' | 'out' })
       },
       { replace: true },
     )
-  const valid = f.end > f.start
+  const valid = f.end >= f.start
   const list = usePagedList(
     `fpna-cash:${projectId}:${scope}:${direction}:${JSON.stringify(f)}`,
     (cursor) =>
@@ -80,12 +82,13 @@ export default function CashRegister({ direction }: { direction: 'in' | 'out' })
   ]
   return (
     <div className="flex flex-col gap-4">
+      {direction === 'in' && <CollectionBasis />}
       <Card>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <FormField label="From (inclusive)">
             <Input type="date" value={f.start} onChange={(e) => set('start', e.target.value)} />
           </FormField>
-          <FormField label="To (exclusive)">
+          <FormField label="To">
             <Input type="date" value={f.end} onChange={(e) => set('end', e.target.value)} />
           </FormField>
           <FormField label="Stage">
@@ -112,7 +115,7 @@ export default function CashRegister({ direction }: { direction: 'in' | 'out' })
         </div>
         {!valid && (
           <p role="alert" className="mt-2 text-caption text-danger">
-            The end date must be after the start date.
+            The end date cannot be before the start date.
           </p>
         )}
       </Card>

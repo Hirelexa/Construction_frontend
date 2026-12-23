@@ -79,7 +79,13 @@ beforeEach(() => {
     'rc41ListLenders',
     'rc41CreateLender',
     'rc41UpdateLender',
+    'rc4GetForecast',
+    'rc41GetForecastFreshness',
+    'rc4ListExceptions',
     'rc41ListSources',
+    'rc41CreateMapping',
+    'rc41UpdateMapping',
+    'rc41DeleteMapping',
     'rc41ListMappings',
   ])
 })
@@ -137,7 +143,7 @@ const forecast = (over: Partial<rc4.Rc4Forecast> = {}): rc4.Rc4Forecast => ({
 describe('Consolidated forecast', () => {
   const routes = (f: rc4.Rc4Forecast) => ({
     ...base(),
-    [`${P}/forecasts?scope=organization&limit=20`]: { body: { items: [f], next_cursor: null } },
+    [`${P}/forecasts?scope=organization&limit=100`]: { body: { items: [f], next_cursor: null } },
     [`${P}/forecasts/f1/entries?start=2027-04-01&end=2027-04-01&limit=100`]: {
       body: { items: [], next_cursor: null },
     },
@@ -266,5 +272,104 @@ describe('Financial sources (RC4.1)', () => {
     expect(await screen.findByText(/1 of 2 sources are not complete/)).toBeInTheDocument()
     expect(screen.getByText(/Missing workflow: Purchase approval/)).toBeInTheDocument()
     expect(screen.getByText('No mappings yet')).toBeInTheDocument()
+  })
+
+  it('removes a mapping with the version being removed as a query parameter', async () => {
+    const mapping: rc4_1.Rc41Mapping = {
+      id: 'm1',
+      version: 2,
+      module: 'refund_request',
+      department_id: 'd1',
+      cost_center_id: 'c1',
+      category_id: 'k1',
+      campaign_id: null,
+    }
+    const { calls } = mockApi({
+      ...base(),
+      [`${P}/sources`]: { body: { items: [] } },
+      [`${P}/source-mappings?limit=50`]: { body: { items: [mapping], next_cursor: null } },
+      [`${P}/source-mappings/m1?expected_version=2`]: { body: null },
+    })
+    renderAt('/crm/finance/fpna/sources')
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }),
+    )
+    await waitFor(() => expect(calls.some((c) => c.init.method === 'DELETE')).toBe(true))
+    const del = calls.find((c) => c.init.method === 'DELETE')!
+    expect(del.url).toContain('/source-mappings/m1?expected_version=2')
+    expect(headerOf(del, 'Idempotency-Key')).toBeTruthy()
+  })
+})
+
+describe('Forecast freshness', () => {
+  it('says a recalculation is pending when a source changed after the forecast, and what is incomplete', async () => {
+    const f = forecast({ id: 'f9', generated_at: '2026-12-22T10:00:00Z' })
+    mockApi({
+      ...base(),
+      [`${P}/forecasts?scope=project&limit=100`]: { body: { items: [f], next_cursor: null } },
+      [`${P}/forecasts/f9`]: { body: f },
+      [`${P}/exceptions?start=2026-04-01&end=2027-03-31&kind=forecast`]: {
+        body: { items: [], next_cursor: null },
+      },
+      [`${P}/sources`]: {
+        body: {
+          items: [
+            {
+              source: 'payments',
+              label: 'Customer receipts',
+              status: 'complete',
+              records: 3,
+              last_changed_at: '2026-12-22T11:30:00Z',
+              feeds: [],
+              reason: null,
+              dependency: null,
+            },
+          ],
+        },
+      },
+    })
+    renderAt('/crm/finance/fpna/forecast?fy=2026')
+    const bar = await screen.findByRole('region', { name: 'Forecast freshness' })
+    expect(await within(bar).findByText('Recalculation pending')).toBeInTheDocument()
+    expect(within(bar).getByText(/Customer receipts/)).toBeInTheDocument()
+    expect(within(bar).getByText(/Incomplete projection/)).toBeInTheDocument()
+    expect(within(bar).getByText(/Missing: opening balance/)).toBeInTheDocument()
+    expect(
+      within(bar).getByText(/whether a forecast was started by a person or by the server/),
+    ).toBeInTheDocument()
+  })
+
+  it('follows the server: a recalculation that is running is shown as running, with the attempt', async () => {
+    const f = forecast({
+      id: 'f8',
+      generated_at: '2026-12-22T10:00:00Z',
+      complete: true,
+      coverage: [],
+    })
+    mockApi({
+      ...base(),
+      [`${P}/forecasts?scope=project&limit=100`]: { body: { items: [f], next_cursor: null } },
+      [`${P}/forecasts/f8`]: { body: f },
+      [`${P}/forecasts/f8/freshness`]: {
+        body: {
+          forecast_id: 'f8',
+          generated_at: f.generated_at,
+          stale: true,
+          stale_projects: ['pid'],
+          reason: 'A payment was recorded.',
+          refresh: { id: 'j1', state: 'running', attempts: 2, error: null },
+          source_versions: {},
+        },
+      },
+      [`${P}/exceptions?start=2026-04-01&end=2027-03-31&kind=forecast`]: {
+        body: { items: [], next_cursor: null },
+      },
+      [`${P}/sources`]: { body: { items: [] } },
+    })
+    renderAt('/crm/finance/fpna/forecast?fy=2026')
+    const bar = await screen.findByRole('region', { name: 'Forecast freshness' })
+    expect(await within(bar).findByText('Recalculation in progress')).toBeInTheDocument()
+    expect(within(bar).getByText(/recalculating \(attempt 2\)/)).toBeInTheDocument()
   })
 })

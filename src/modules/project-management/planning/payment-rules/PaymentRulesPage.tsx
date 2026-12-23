@@ -301,7 +301,7 @@ function RuleForm({
       f.target === 'unit' &&
       !f.milestone_id &&
       'A stage trigger needs the unit milestone it waits for.',
-    f.trigger === 'on_stage' && f.target === 'tower' && !f.tower_id && 'Choose the tower.',
+    f.target === 'tower' && !f.tower_id && 'Choose the tower.',
     f.trigger === 'on_stage' &&
       f.target === 'tower' &&
       f.tower_id &&
@@ -334,7 +334,8 @@ function RuleForm({
       plan_version: planVersion,
       sequence: Number(f.sequence),
       trigger: f.trigger as MappingDraft['trigger'],
-      scope: { kind: 'project' },
+      // Any other trigger covers the whole project, or one tower.
+      scope: f.target === 'tower' ? { kind: 'tower', tower_id: f.tower_id } : { kind: 'project' },
       offset_days: Number(f.offset_days),
       certificate_policy: f.certificate_policy as MappingDraft['certificate_policy'],
       percentage: f.percentage,
@@ -433,13 +434,33 @@ function RuleForm({
             />
           </FormField>
         )}
+        {f.trigger !== 'on_stage' && !rule && (
+          <FormField label="Applies to">
+            <NamedSelect
+              options={[
+                { id: 'unit', label: 'Whole project' },
+                { id: 'tower', label: 'One tower' },
+              ]}
+              value={f.target}
+              onChange={(target) =>
+                setF((c) => ({
+                  ...c,
+                  target: target as typeof blank.target,
+                  milestone_id: '',
+                  unit_id: '',
+                  tower_id: '',
+                }))
+              }
+            />
+          </FormField>
+        )}
         {f.trigger === 'on_stage' && f.target === 'tower' && !canSeeStages && (
           <p role="alert" className="self-end text-body text-danger">
             Your role cannot read tower construction milestones, so a rule for a whole tower cannot
             be set up here. Ask an administrator for access to inventory.
           </p>
         )}
-        {f.trigger === 'on_stage' && f.target === 'tower' && canSeeStages && (
+        {f.target === 'tower' && (f.trigger !== 'on_stage' || canSeeStages) && (
           <PickerField
             label="Tower"
             required

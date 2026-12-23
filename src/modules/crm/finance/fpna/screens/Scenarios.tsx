@@ -1,13 +1,16 @@
 import { useRef, useState } from 'react'
+import { newestForecasts } from '../newestForecasts'
 import { Plus, Trash2 } from 'lucide-react'
 import { Badge, Button, Card, DataTable, FormField, Input, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { IntentKeys, fpna, moneyInput, type rc4 } from '@shared/api/planning'
-import { NamedSelect, QueryBoundary, displayMoney, useRc2Query } from '@shared/planning'
+import { NamedSelect, QueryBoundary, displayMoney } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { alignForecasts, financingTotal } from '../compareForecasts'
 import { usePagedList } from '../usePagedList'
 import RunPanel from '../RunPanel'
+import { useForecastRun } from '../useForecastRun'
 import { LoadMore, Money, Panel, StatusBadge } from '../ui'
 
 const factor = (s: string) =>
@@ -21,11 +24,12 @@ const factor = (s: string) =>
  */
 export default function Scenarios() {
   const { projectId, scope } = useFpna()
+  const run = useForecastRun(projectId)
   const scenarios = usePagedList(`fpna-scenarios:${projectId}`, (cursor) =>
     fpna.scenarios.list(projectId, { limit: 20, cursor }),
   )
   const forecasts = useRc2Query(`fpna-scn-forecasts:${projectId}:${scope}`, () =>
-    fpna.forecasts.list(projectId, { scope, limit: 50 }),
+    newestForecasts(projectId, { scope }, 50),
   )
   const [creating, setCreating] = useState(false)
   const [scenarioId, setScenarioId] = useState('')
@@ -112,6 +116,7 @@ export default function Scenarios() {
 
       {scenarioId && (
         <RunPanel
+          run={run}
           scenarioId={scenarioId}
           title="Run the selected scenario as a separate forecast"
           onDone={(id) => {

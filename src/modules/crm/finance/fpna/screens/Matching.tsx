@@ -13,6 +13,7 @@ import {
 import { errorMessage } from '@shared/api/client'
 import { IntentKeys, fpna, fromPaise, moneyInput, toPaise, type rc4 } from '@shared/api/planning'
 import { QueryBoundary, displayMoney } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { LookupField } from '../LookupField'
 import ExceptionPanel from '../ExceptionPanel'
@@ -32,11 +33,18 @@ const addDays = (iso: string, n: number) =>
  */
 export default function Matching() {
   const { projectId, today } = useFpna()
-  const [account, setAccount] = useState('')
+  const [chosen, setChosen] = useState('')
+  // With a single bank account there is nothing to choose: it is used straight away.
+  const accounts = useRc2Query(`fpna-bank-accounts:${projectId}`, () =>
+    fpna.lookups(projectId, { kind: 'bank_account', limit: 5 }),
+  )
+  const only =
+    accounts.status === 'ready' && accounts.data.items.length === 1 ? accounts.data.items[0].id : ''
+  const account = chosen || only
   const [from, setFrom] = useState(addDays(today, -90))
-  const [to, setTo] = useState(addDays(today, 1))
+  const [to, setTo] = useState(today)
   const [row, setRow] = useState<rc4.Rc4BankRow | null>(null)
-  const valid = Boolean(account) && to > from
+  const valid = Boolean(account) && to >= from
   const rows = usePagedList(
     `fpna-bank:${projectId}:${account}:${from}:${to}`,
     (cursor) =>
@@ -72,14 +80,14 @@ export default function Matching() {
             required
             value={account}
             onChange={(id) => {
-              setAccount(id)
+              setChosen(id)
               setRow(null)
             }}
           />
           <FormField label="From">
             <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
           </FormField>
-          <FormField label="To (exclusive)">
+          <FormField label="To">
             <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </FormField>
         </div>
@@ -256,7 +264,7 @@ function MatchBuilder({
   const cash = usePagedList(`fpna-match-cash:${projectId}:${row.id}`, (cursor) =>
     fpna.cash.list(projectId, {
       start: addDays(row.on, -45),
-      end: addDays(row.on, 46),
+      end: addDays(row.on, 45),
       scope: 'project',
       direction: row.direction,
       limit: 50,

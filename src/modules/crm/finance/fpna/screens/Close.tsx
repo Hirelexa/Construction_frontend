@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import { Badge, Button, Card, DataTable, FormField, Textarea, useToast } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { IntentKeys, fpna, type rc4 } from '@shared/api/planning'
-import { NamedSelect, QueryBoundary, monthLabel, useRc2Query } from '@shared/planning'
+import { NamedSelect, QueryBoundary, monthLabel } from '@shared/planning'
+import { useRc2Query } from '../fpnaQuery'
+import { prose } from '../humanize'
 import { useFpna } from '../fpnaState'
 import ExceptionPanel from '../ExceptionPanel'
 import { usePagedList } from '../usePagedList'
@@ -151,7 +153,7 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
                 <ul className="mt-1 list-disc pl-5 text-body">
                   {c.blockers.map((b) => (
                     <li key={b}>
-                      {b} —{' '}
+                      {prose(b)} —{' '}
                       <Link className="text-brand hover:underline" to={blockerRoute(b)}>
                         fix it here
                       </Link>
@@ -178,7 +180,7 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
                     render: (k) => <Money value={k.variance} strong />,
                   },
                   { id: 'x', header: 'Open exceptions', render: (k) => k.exception_count },
-                  { id: 'n', header: 'Why', render: (k) => k.explanation },
+                  { id: 'n', header: 'Why', render: (k) => prose(k.explanation) },
                 ]}
               />
             </div>

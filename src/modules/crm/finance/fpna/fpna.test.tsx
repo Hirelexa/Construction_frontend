@@ -124,6 +124,38 @@ describe('FP&A shell', () => {
   })
 })
 
+describe('Navigation and titles', () => {
+  it('shows a breadcrumb to the current screen and names the browser tab after it', async () => {
+    mockApi({
+      ...base(),
+      [`${P}/overview?start=2027-04-01&end=2028-03-31&scope=project&as_of=${new Date().toISOString().slice(0, 10)}`]:
+        {
+          body: {
+            as_of: '2027-04-10',
+            scope: 'project',
+            currency: 'INR',
+            approved: '0.00',
+            consumed: '0.00',
+            committed: '0.00',
+            collected: '0.00',
+            recognized_revenue: null,
+            financing_received: '0.00',
+            actual_out: null,
+            cleared_balance: null,
+            forecast_id: null,
+            coverage: [],
+          },
+        },
+      [`${P}/forecasts?scope=project&limit=100`]: { body: { items: [], next_cursor: null } },
+    })
+    renderAt('/crm/finance/fpna/overview?fy=2027')
+    const crumbs = await screen.findByRole('navigation', { name: 'Breadcrumb' })
+    expect(within(crumbs).getByRole('link', { name: 'FP&A' })).toBeInTheDocument()
+    expect(within(crumbs).getByText('CFO overview')).toHaveAttribute('aria-current', 'page')
+    await waitFor(() => expect(document.title).toMatch(/^CFO overview · FP&A/))
+  })
+})
+
 describe('CFO overview', () => {
   const overview = (over: Partial<rc4.Rc4Overview> = {}): rc4.Rc4Overview => ({
     as_of: '2027-04-10',
@@ -146,7 +178,7 @@ describe('CFO overview', () => {
       ...base(['fpna_access:view', 'fpna_dashboard:view', 'fpna_budget:view']),
       [`${P}/overview?start=2027-04-01&end=2028-03-31&scope=project&as_of=${new Date().toISOString().slice(0, 10)}`]:
         { body: overview() },
-      [`${P}/forecasts?scope=project&limit=1`]: { body: { items: [], next_cursor: null } },
+      [`${P}/forecasts?scope=project&limit=100`]: { body: { items: [], next_cursor: null } },
     })
     renderAt('/crm/finance/fpna/overview?fy=2027', [
       'fpna_access:view',
@@ -159,7 +191,7 @@ describe('CFO overview', () => {
       'href',
       expect.stringContaining('/fpna/budgets'),
     )
-    expect(screen.queryByRole('link', { name: /Collections/ })).toBeNull() // no fpna_cash:view
+    expect(screen.queryByRole('link', { name: /^Collections/ })).toBeNull() // no fpna_cash:view
     expect(screen.getByText('Loans are not revenue')).toBeInTheDocument()
     expect(screen.getByText(/payroll/)).toBeInTheDocument()
   })
@@ -257,7 +289,7 @@ describe('Month close', () => {
       'href',
       expect.stringContaining('/fpna/matching'),
     )
-    expect(screen.queryByRole('button', { name: 'approve' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   })
   it('keeps a month locked while reopening is pending', async () => {
     const c = closure({
@@ -323,7 +355,7 @@ describe('Financial decisions', () => {
           : { body: plan({ status: 'approved' }) },
     })
     renderAt('/crm/finance/fpna/budgets?fy=2027&plan=b1')
-    fireEvent.click(await screen.findByRole('button', { name: 'approve' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
     const dialog = await screen.findByRole('dialog')
     const confirm = within(dialog).getByRole('button', { name: /Confirm/ })
     expect(confirm).toBeDisabled()
@@ -339,6 +371,17 @@ describe('Financial decisions', () => {
     })
     expect(headerOf(act, 'Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/)
     expect(await within(dialog).findByText(/changed on the server/)).toBeInTheDocument()
+    // A saved (or refused) decision makes the screen read the budget and its list again.
+    await waitFor(() =>
+      expect(
+        calls.filter(
+          (c) =>
+            c.url.includes('/budgets/b1') &&
+            !c.url.includes('actions') &&
+            (c.init.method ?? 'GET') === 'GET',
+        ).length,
+      ).toBeGreaterThan(1),
+    )
     stale = false
   })
   it('offers no action to a role without fpna_budget:act, even if the server lists one', async () => {
@@ -353,7 +396,7 @@ describe('Financial decisions', () => {
       '/crm/finance/fpna/budgets?fy=2027&plan=b1',
       ALL.filter((p) => p !== 'fpna_budget:act'),
     )
-    expect(await screen.findByRole('button', { name: 'approve' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeDisabled()
   })
   it('says a draft is a proposal, not spending authority', async () => {
     mockApi({
@@ -400,7 +443,7 @@ describe('AI insights', () => {
   const mk = (i: rc4.Rc4Insight) => ({
     ...base(),
     [`${P}/insights?limit=20`]: { body: { items: [i], next_cursor: null } },
-    [`${P}/forecasts?scope=project&limit=20`]: { body: { items: [], next_cursor: null } },
+    [`${P}/forecasts?scope=project&limit=100`]: { body: { items: [], next_cursor: null } },
   })
   it('F17/F18: shows evidence, limits and that it is rule-based; never invents a confidence', async () => {
     mockApi(mk(insight()))
@@ -409,7 +452,7 @@ describe('AI insights', () => {
     expect(screen.getByText('Calculated by rules')).toBeInTheDocument()
     expect(screen.getByText(/confidence not stated/)).toBeInTheDocument()
     expect(screen.getByText('Outflows feed missing')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /finance · invoice · INV-1/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Invoice · INV-1/ })).toBeInTheDocument()
   })
   it('blocks review and conversion of an expired suggestion', async () => {
     mockApi(

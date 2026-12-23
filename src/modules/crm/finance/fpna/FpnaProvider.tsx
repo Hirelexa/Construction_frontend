@@ -1,7 +1,8 @@
 import { useMemo, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { fpna, rc4, addMonths } from '@shared/api/planning'
-import { ProjectBoundary, QueryBoundary, useRc2Query, useSpcfProject } from '@shared/planning'
+import { ProjectBoundary, QueryBoundary, useSpcfProject } from '@shared/planning'
+import { useRc2Query } from './fpnaQuery'
 import { FpnaCtx, fiscalYearOf, type FpnaState, type Scope } from './fpnaState'
 
 const pad = (n: number) => String(n).padStart(2, '0')

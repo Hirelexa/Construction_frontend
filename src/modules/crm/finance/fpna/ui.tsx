@@ -15,6 +15,7 @@ import ActionDialog from '../spcf/ActionDialog'
 import { compactInr } from './money'
 import { useFpna } from './fpnaState'
 import { label } from './format'
+import { entityName, maskIds } from './humanize'
 import { sourceHref } from './sourceLink'
 
 const STATUS_TONE: Record<string, BadgeTone> = {
@@ -148,6 +149,7 @@ type Decidable = {
   approval_id: string | null
   actions: string[]
 }
+const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const NEEDS_REASON = new Set(['return', 'reject', 'cancel'])
 
 /**
@@ -209,13 +211,13 @@ export function DecisionBar({
               setAction(a)
             }}
           >
-            {label(a)}
+            {sentence(label(a))}
           </Button>
         ))}
       </div>
       {action && (
         <ActionDialog
-          title={`${label(action)} this ${noun}`}
+          title={`${sentence(label(action))} this ${noun}`}
           subtitle={`Version ${record.version}`}
           intent={`${record.id}:${action}`}
           body={body}
@@ -271,7 +273,7 @@ export function SourceList({ sources }: { sources: readonly rc4.Rc4Source[] }) {
     <ul className="flex flex-col gap-1 text-caption">
       {sources.map((s) => {
         const href = sourceHref(s)
-        const text = `${label(s.module)} · ${label(s.entity_type)} · ${s.reference} (v${s.version})`
+        const text = `${entityName(s.entity_type)} · ${maskIds(s.reference)} (v${s.version})`
         return (
           <li key={`${s.entity_type}:${s.entity_id}:${s.version}`}>
             {href ? (

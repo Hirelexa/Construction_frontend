@@ -982,7 +982,13 @@ describe('Finance: cash flow and profit and loss', () => {
       within(tabs)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Invoices & payments', 'Cash flow & P&L', 'Cash reconciliation', 'Reconciliation', 'Automation'])
+    ).toEqual([
+      'Invoices & payments',
+      'Cash flow & P&L',
+      'Cash reconciliation',
+      'Reconciliation',
+      'Automation',
+    ])
   })
 
   it('shows where the money came from, as parts of the inflow', async () => {

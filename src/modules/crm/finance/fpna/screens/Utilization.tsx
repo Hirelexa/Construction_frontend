@@ -38,7 +38,7 @@ export default function Utilization() {
       },
       { replace: true },
     )
-  const valid = f.start && f.end && f.end > f.start
+  const valid = f.start && f.end && f.end >= f.start
   const list = usePagedList(
     `fpna-use:${projectId}:${scope}:${JSON.stringify(f)}`,
     (cursor) =>
@@ -63,7 +63,7 @@ export default function Utilization() {
           <FormField label="From (inclusive)">
             <Input type="date" value={f.start} onChange={(e) => set('start', e.target.value)} />
           </FormField>
-          <FormField label="To (exclusive)">
+          <FormField label="To">
             <Input type="date" value={f.end} onChange={(e) => set('end', e.target.value)} />
           </FormField>
           <LookupField
@@ -93,7 +93,7 @@ export default function Utilization() {
         </div>
         {!valid && (
           <p role="alert" className="mt-2 text-caption text-danger">
-            The end date must be after the start date.
+            The end date cannot be before the start date.
           </p>
         )}
       </Card>

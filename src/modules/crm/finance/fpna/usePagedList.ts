@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '@shared/api/client'
-import { useRc2Query, type QueryState } from '@shared/planning'
+import { type QueryState } from '@shared/planning'
+import { useRc2Query } from './fpnaQuery'
 
 type Page<T> = { items: T[]; next_cursor: string | null }
 

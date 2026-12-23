@@ -22,6 +22,7 @@ const FPNA_ANY = [
   'fpna_dashboard:view',
   'fpna_budget:view',
   'fpna_transfer:view',
+  'fpna_fundtransfer:view',
   'fpna_revenue:view',
   'fpna_cash:view',
   'fpna_debt:view',

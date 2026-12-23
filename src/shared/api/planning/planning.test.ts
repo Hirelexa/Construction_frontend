@@ -217,7 +217,10 @@ describe('transport', () => {
     expect(RC2_OPERATIONS.filter((o) => o.method === 'GET').every((o) => !o.idempotent)).toBe(true)
     for (const o of mutating.slice(0, 5))
       await expect(
-        call(o.operationId, { projectId: P, path: Object.fromEntries(o.pathParams.map((n) => [n, 'x'])) }),
+        call(o.operationId, {
+          projectId: P,
+          path: Object.fromEntries(o.pathParams.map((n) => [n, 'x'])),
+        }),
       ).rejects.toThrow(/Idempotency-Key/)
     const key = newIdempotencyKey()
     expect(key.length).toBeGreaterThanOrEqual(8)

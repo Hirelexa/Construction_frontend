@@ -1,0 +1,13 @@
+{
+ "project_id": "2383ab15-faba-45f8-820b-8b8d328bddd8",
+ "towers": {
+  "A": "6d677f1d-6ed5-4e1c-a83a-51fe3c31b73c",
+  "B": "3b8a3ca1-2e69-4dc3-b63a-1787086d9dfe",
+  "C": "d426c4d4-32ad-4011-b209-5b3ef69f2b12"
+ },
+ "plans": {
+  "A": "f0b085ca-3d7d-494d-b3e9-9577655eb25c",
+  "B": "12206b50-7528-4c75-a396-8775673f4d01",
+  "C": "5ba7babd-aeff-4ff8-a359-dfcc39d89c45"
+ }
+}
