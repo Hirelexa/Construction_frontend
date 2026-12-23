@@ -296,7 +296,7 @@ describe('Payment rules', () => {
     await screen.findByRole('button', { name: 'Save rule' })
     expect(screen.getAllByText('Whole project').length).toBeGreaterThan(0)
     fireEvent.change(screen.getByLabelText('Percent'), { target: { value: '10' } })
-    fireEvent.change(screen.getByLabelText('Applies to'), { target: { value: 'One tower' } })
+    fireEvent.change(screen.getByLabelText('Applies to'), { target: { value: 'tower' } })
     expect(await screen.findByText('Choose the tower this rule is for.')).toBeInTheDocument()
   })
   it('blocks the whole page for a role with neither billing_rules:view nor roles:manage', async () => {

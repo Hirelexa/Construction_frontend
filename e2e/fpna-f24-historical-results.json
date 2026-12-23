@@ -1,0 +1,255 @@
+{
+ "at": "2026-12-23T08:11:16.001Z",
+ "runs": [
+  {
+   "payload": {
+    "scope": "project",
+    "as_of": "2026-11-01",
+    "start": "2026-11-01",
+    "months": 12,
+    "grain": "month",
+    "opening_source_id": "8ee2aa25-c2c8-434c-bdce-bc579925cb2e",
+    "reserve": "0.00",
+    "include_financing": true
+   },
+   "at": "2026-12-23T08:10:17.570Z",
+   "job": {
+    "id": "4a7c51c5-1130-456e-a79b-9f2d9083e039",
+    "state": "queued"
+   },
+   "forecast_id": "fd45888c-0e35-4ee1-9c54-68b9d14df9d8"
+  },
+  {
+   "payload": {
+    "scope": "project",
+    "as_of": "2026-11-01",
+    "start": "2026-11-01",
+    "months": 12,
+    "grain": "month",
+    "opening_source_id": "8ee2aa25-c2c8-434c-bdce-bc579925cb2e",
+    "reserve": "0.00",
+    "include_financing": true
+   },
+   "at": "2026-12-23T08:10:58.122Z",
+   "job": {
+    "id": "179197f5-d9e7-4243-83e0-127a7daf2401",
+    "state": "queued"
+   },
+   "forecast_id": "9590d76a-cbb6-4fae-8117-b512d01edc8b"
+  }
+ ],
+ "forecasts": {
+  "run1": {
+   "id": "fd45888c-0e35-4ee1-9c54-68b9d14df9d8",
+   "generated_at": "2026-12-23T08:10:16.207686Z",
+   "data": {
+    "scope": "project",
+    "as_of": "2026-11-01",
+    "start": "2026-11-01",
+    "months": 12,
+    "grain": "month",
+    "opening_source_id": "8ee2aa25-c2c8-434c-bdce-bc579925cb2e",
+    "reserve": "0.00",
+    "include_financing": true
+   },
+   "months": {
+    "2026-11": "0.00",
+    "2026-12": "4757850.00",
+    "2027-01": "9676275.00",
+    "2027-02": "24907450.00",
+    "2027-03": "28319512.50",
+    "2027-04": "32442625.00",
+    "2027-05": "22079475.00",
+    "2027-06": "17865025.00",
+    "2027-07": "0.00",
+    "2027-08": "0.00",
+    "2027-09": "0.00",
+    "2027-10": "0.00"
+   },
+   "unscheduled": "138945450.00",
+   "coverage": [
+    {
+     "source": "invoices",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219541Z"
+    },
+    {
+     "source": "payments",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219548Z"
+    },
+    {
+     "source": "sales_plan",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219549Z"
+    },
+    {
+     "source": "customer_loans",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219551Z"
+    },
+    {
+     "source": "refunds",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219552Z"
+    },
+    {
+     "source": "contractor_bills",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219553Z"
+    },
+    {
+     "source": "contractor_work_orders",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219554Z"
+    },
+    {
+     "source": "site_labour",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219555Z"
+    },
+    {
+     "source": "wage_registers",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219556Z"
+    },
+    {
+     "source": "payroll",
+     "status": "partial",
+     "as_of": "2026-12-23T08:10:16.219558Z"
+    },
+    {
+     "source": "marketing_budget",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219558Z"
+    },
+    {
+     "source": "loan_interest",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219560Z"
+    },
+    {
+     "source": "loan_repayments",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219561Z"
+    },
+    {
+     "source": "procurement",
+     "status": "unavailable",
+     "as_of": "2026-12-23T08:10:16.219563Z"
+    },
+    {
+     "source": "supplier_payment_schedules",
+     "status": "unavailable",
+     "as_of": "2026-12-23T08:10:16.219564Z"
+    },
+    {
+     "source": "vendor_invoices",
+     "status": "unavailable",
+     "as_of": "2026-12-23T08:10:16.219565Z"
+    },
+    {
+     "source": "other_liabilities",
+     "status": "unavailable",
+     "as_of": "2026-12-23T08:10:16.219566Z"
+    },
+    {
+     "source": "expenses",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219567Z"
+    },
+    {
+     "source": "marketing_spend",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219568Z"
+    },
+    {
+     "source": "financing",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.219569Z"
+    },
+    {
+     "source": "opening_balance",
+     "status": "complete",
+     "as_of": "2026-12-23T08:10:16.221070Z"
+    }
+   ]
+  },
+  "run2": {
+   "id": "9590d76a-cbb6-4fae-8117-b512d01edc8b",
+   "generated_at": "2026-12-23T08:11:06.056921Z",
+   "data": {
+    "scope": "project",
+    "as_of": "2026-11-01",
+    "start": "2026-11-01",
+    "months": 12,
+    "grain": "month",
+    "opening_source_id": "8ee2aa25-c2c8-434c-bdce-bc579925cb2e",
+    "reserve": "0.00",
+    "include_financing": true
+   },
+   "months": {
+    "2026-11": "0.00",
+    "2026-12": "4757850.00",
+    "2027-01": "9676275.00",
+    "2027-02": "24907450.00",
+    "2027-03": "28319512.50",
+    "2027-04": "32442625.00",
+    "2027-05": "22079475.00",
+    "2027-06": "17865025.00",
+    "2027-07": "0.00",
+    "2027-08": "0.00",
+    "2027-09": "0.00",
+    "2027-10": "0.00"
+   },
+   "unscheduled": "138945450.00"
+  }
+ },
+ "results": [
+  {
+   "name": "run 1 is labelled historical, not rolling",
+   "result": "PASS",
+   "note": "Historical: figures as of 2026-11-01"
+  },
+  {
+   "name": "run 1 request payload and ids captured",
+   "result": "PASS",
+   "note": "{\"payload\":{\"scope\":\"project\",\"as_of\":\"2026-11-01\",\"start\":\"2026-11-01\",\"months\":12,\"grain\":\"month\",\"opening_source_id\":\"8ee2aa25-c2c8-434c-bdce-bc579925cb2e\",\"reserve\":\"0.00\",\"include_financing\":true},\"job\":\"4a7c51c5-1130-456e-a79b-9f2d9083e039\",\"forecast\":\"fd45888c-0e35-4ee1-9c54-68b9d14df9d8\"}"
+  },
+  {
+   "name": "run 1: all eight months equal the workbook",
+   "result": "FAIL",
+   "note": "2026-11: 0.00 ≠ 5252075.00; 2026-12: 4757850.00 ≠ 10009925.00; 2027-01: 9676275.00 ≠ 22806462.50"
+  },
+  {
+   "name": "after a refresh the screen still shows a forecast of the same inputs",
+   "result": "PASS",
+   "note": "shows fd45888c; the run made fd45888c"
+  },
+  {
+   "name": "reopening by id shows exactly that forecast",
+   "result": "PASS",
+   "note": "fd45888c-0e35-4ee1-9c54-68b9d14df9d8"
+  },
+  {
+   "name": "the reopened screen shows the saved figures month by month",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "run 2 is a different forecast with an identical request",
+   "result": "PASS",
+   "note": "fd45888c vs 9590d76a"
+  },
+  {
+   "name": "run 2 equals run 1 month by month (deterministic for the same inputs)",
+   "result": "PASS",
+   "note": "identical"
+  },
+  {
+   "name": "run 2: all eight months equal the workbook",
+   "result": "FAIL",
+   "note": "2026-11: 0.00 ≠ 5252075.00; 2026-12: 4757850.00 ≠ 10009925.00; 2027-01: 9676275.00 ≠ 22806462.50"
+  }
+ ]
+}

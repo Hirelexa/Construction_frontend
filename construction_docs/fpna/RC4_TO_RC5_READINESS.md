@@ -16,3 +16,9 @@ Nothing from RC5 is implemented. F09 and every procurement-dependent case stay b
 ## Needed before the partial cases close
 
 See the partial-case table in `RC4_FINAL_UAT_REPORT.md`, plus backend fixes D1, D2, D3, D5, D6 and D7.
+
+## Update, 23 December 2026 (later)
+
+- Still blocked on RC5, unchanged: F09 and the sources `procurement`, `supplier_payment_schedules`, `vendor_invoices`, `other_liabilities`. No procurement data was simulated.
+- Before RC5 starts, the open backend items that affect cash and approvals are defects 1, 8 and 9 and the question Q1 in `BACKEND_DEFECT_HANDOFF.md`; RC5 adds payables to the same cash register, so defect 9 (transfer legs counted as ordinary cash) should be settled first.
+- The frontend is ready to show payables as new sources: coverage, the freshness bar and the cash register take them from server data.

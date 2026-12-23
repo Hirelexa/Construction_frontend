@@ -19,6 +19,8 @@ const PINS = {
   '67440c1a7c32888d80dd35c3ac5500b12c75f2be265b4a41e020bae0bf912954': 'rc4_1',
   // RC4.2 (approved 2026-12-23): fund transfers between projects, people lookup, forecast freshness. Additive to RC4 and RC4.1.
   '888319521a30e36939a941d9c948fe90f210c936b68e468ed498213089731e3a': 'rc4_2',
+  // RC4.2 revision of 2026-12-23 (later): adds the source-mapping operations (with marketing_plan) and forecast comparison.
+  '9f6d1d8714f5efb2613a1883b45ef4d8dd9b72ff098459d954326a24c90bb019': 'rc4_2',
 }
 const KEY = PINS[createHash('sha256').update(readFileSync(SRC)).digest('hex')]
 if (!KEY) throw new Error('Unknown contract file (not a pinned RC2, RC3 or RC3.1 document)')

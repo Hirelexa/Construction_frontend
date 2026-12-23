@@ -148,6 +148,9 @@ export const refunds = {
     send<T.Refund>('actRefund', p, key, b, { id }),
 }
 export const forecasts = {
+  /** Forecast against what was actually received, month by month (RC4.2). */
+  compare: (p: string, forecast_id: string, c?: Common) =>
+    get<R42.Rc42Comparison>('rc42CompareForecast', p, undefined, { forecast_id }, c),
   scenarios: {
     list: (p: string, q: Q<'sales_plan_id'> = {}, c?: Common) =>
       get<T.ScenarioPage>('listScenarios', p, undefined, q, c),
@@ -406,11 +409,11 @@ export const fpna = {
       get<R41.Rc41FinancialSourcePage>('rc41ListSources', p, undefined, undefined, c),
     mappings: {
       list: (p: string, q: Q<'module'> = {}, c?: Common) =>
-        get<R41.Rc41MappingPage>('rc41ListMappings', p, undefined, q, c),
-      create: (p: string, key: string, b: R41.Rc41MappingInput) =>
-        send<R41.Rc41Mapping>('rc41CreateMapping', p, key, b),
-      update: (p: string, key: string, id: string, b: R41.Rc41MappingChange) =>
-        send<R41.Rc41Mapping>('rc41UpdateMapping', p, key, b, { id }),
+        get<R42.Rc41MappingPage>('rc41ListMappings', p, undefined, q, c),
+      create: (p: string, key: string, b: R42.Rc41MappingInput) =>
+        send<R42.Rc41Mapping>('rc41CreateMapping', p, key, b),
+      update: (p: string, key: string, id: string, b: R42.Rc41MappingChange) =>
+        send<R42.Rc41Mapping>('rc41UpdateMapping', p, key, b, { id }),
       /** The server requires the version being removed, as a query parameter. */
       remove: (p: string, key: string, id: string, expected_version: number) =>
         call<null>('rc41DeleteMapping', {

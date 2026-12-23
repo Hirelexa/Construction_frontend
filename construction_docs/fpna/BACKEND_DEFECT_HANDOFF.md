@@ -2,13 +2,15 @@
 
 Local synthetic environment only: API `http://127.0.0.1:8099/api/v1`. Every case below was seen against the real running backend, not a mock. Account names refer to the synthetic accounts in the local credentials file. Nothing here was worked around by widening a permission.
 
-## 1. Forecasts move amounts dated before today, whatever `as_of` says
+## 1. Plan lines dated before activation are dropped from cash and the forecast
 
-- **Project:** "Workbook Acceptance (synthetic)" (`2383ab15-faba-45f8-820b-8b8d328bddd8`), approved sales plan `91d2eb61-8164-40bc-aacc-301b351cf8cd` (November 2026 to April 2027).
-- **Request:** `POST /projects/{project}/fpna/forecasts/run` with `{"scope":"project","as_of":"2026-11-01","start":"2026-11-01","months":8,"grain":"month","opening_source_id":"<bank account>","reserve":"0.00","include_financing":true}`, then `GET /projects/{project}/fpna/forecasts/{result_id}`.
-- **Expected:** with `as_of` 2026-11-01 the collected amounts equal the sales plan's receipts: Nov 52,52,075; Dec 1,00,09,925; Jan 2,28,06,462.50; Feb 2,49,07,450; Mar 2,83,19,512.50; Apr 3,24,42,625; May 2,20,79,475; Jun 1,78,65,025.
-- **Actual:** the first run (23 Dec 2026, 04:22) matched all eight months. The same request run later returns Nov 0.00, Dec 47,57,850, Jan 96,76,275 (Feb to Jun still match). The server appears to use the real clock to decide what is overdue and shifts those amounts, ignoring `as_of`. Automatic recalculations repeat the request with the same parameters and show the same shifted values.
-- **Impact:** F24 forecast for November to January cannot be accepted. The frontend asserts all eight months and reports BLOCKED.
+- **Project:** "Workbook Acceptance (synthetic)" (`2383ab15-faba-45f8-820b-8b8d328bddd8`), approved sales plan `91d2eb61-8164-40bc-aacc-301b351cf8cd` (November 2026 to April 2027), activated on 23 December 2026.
+- **Request:** `POST /projects/{project}/fpna/forecasts/run` with `{"scope":"project","as_of":"2026-11-01","start":"2026-11-01","months":12,"grain":"month","opening_source_id":"8ee2aa25-c2c8-434c-bdce-bc579925cb2e","reserve":"0.00","include_financing":true}`, then `GET …/forecasts/{result_id}`. Browser evidence: jobs `4a7c51c5-1130-456e-a79b-9f2d9083e039` and `179197f5-d9e7-4243-83e0-127a7daf2401`, forecasts `fd45888c-0e35-4ee1-9c54-68b9d14df9d8` and `9590d76a-cbb6-4fae-8117-b512d01edc8b`.
+- **Expected:** collected per month equals the plan: Nov 52,52,075; Dec 1,00,09,925; Jan 2,28,06,462.50; Feb 2,49,07,450; Mar 2,83,19,512.50; Apr 3,24,42,625; May 2,20,79,475; Jun 1,78,65,025 (through April 12,37,38,050; through June 16,36,82,550).
+- **Actual:** Nov 0.00; Dec 47,57,850; Jan 96,76,275; Feb to Jun exact. Both runs identical. The same request matched all eight months once, a few seconds before the plan was activated (04:22 UTC); every later run differs.
+- **Evidence of cause:** `GET …/fpna/cash?start=2026-11-01&end=2027-01-31&scope=project&direction=in` after activation lists "planned sales of Dec 2026: booking receipts" ₹47,57,850 with `due_on` **2026-12-23** (the plan date is 2026-12-01) and nothing for November. So plan lines dated before the activation date are moved to the activation date or not created, and ₹2,36,34,337.50 of planned receipts disappear from the forecast. They are in neither a month nor `unscheduled` (₹13,89,45,450, unchanged).
+- **Impact:** F24's November to January cannot pass. The frontend asserts all eight months and reports BLOCKED.
+- **Needed:** keep the plan date for overdue amounts (as overdue), or refuse activation, and make the behaviour documented.
 
 ## 2. Applying a milestone template to a tower that already has milestones returns 500
 
@@ -28,11 +30,9 @@ Local synthetic environment only: API `http://127.0.0.1:8099/api/v1`. Every case
 - **Expected (contract):** newest first.
 - **Actual:** the oldest forecast. The frontend reads up to 10 pages of 100 and sorts by `generated_at`; with hundreds of automatic forecasts per project this is costly. A `sort`/`order` parameter or a real newest-first order is needed.
 
-## 5. The RC4.1 mapping enum has no `marketing_plan`
+## 5. (Resolved) The RC4.1 mapping enum had no `marketing_plan`
 
-- **Operations:** `rc41ListMappings`, `rc41CreateMapping`.
-- **Expected:** `marketing_plan` is a valid module (the RC4.2 correction was promised).
-- **Actual:** still absent from the enum; the RC4.2 file contains no mapping operations.
+- **Resolved:** the revised RC4.2 contract and the runtime both list `marketing_plan`; the Sources screen offers it.
 
 ## 6. Edit and submit grants do not line up
 
@@ -49,12 +49,31 @@ Local synthetic environment only: API `http://127.0.0.1:8099/api/v1`. Every case
 - **Expected:** `allowed_actions` omit actions the caller cannot take.
 - **Same pattern on transfers:** `POST …/transfers/{id}/actions` from the destination project returns 403 "A transfer is decided from its source project." (request id `91eb8a4f6f2b4752af2c73b6db7ae18a`) while the transfer is listed with actions there. The frontend now hides decisions on the receiving side.
 
-## Question for the backend
+## 8. Reversing a bank match needs versions that no read returns
 
-- **Q1. Payment rules and milestones.** `POST …/payment-milestone-mappings` accepts a unit-milestone id (created by applying a template to a tower), one per tower in the setup script. The application's rule form lists tower milestones from `GET …/milestones?tower_id=` (empty for these towers), so those rules cannot be created in the browser. Which id should a rule reference, and should it be one per unit, one per tower, or a template item?
+- **Steps:** approve a bank match (a transfer leg, project Cedar), then propose its reversal with the `data` of the original (`POST …/fpna/matches` with `reversal_of`, as the Matching screen does).
+- **Expected:** the reversal is accepted, or the current versions can be read.
+- **Actual:** 409 `stale_version` "The bank row changed since you opened it." (the row version rose from 1 to 2); after correcting it, 409 "A cash entry changed since you opened it." The cash entry's current version is not returned by `GET …/cash/{id}` or the list (no `version` field). It succeeded only with the cash version set to the original plus one.
+- **Impact:** the Matching screen's Reverse cannot succeed for an approved match.
+
+## 9. The organization cash register counts matched transfer legs as ordinary cash
+
+- **Steps:** record a ₹3,28,000 transfer from Cedar to Isolation, match both legs and approve both matches; then `GET /projects/{cedar}/fpna/cash?start=2026-12-01&end=2026-12-31&scope=organization&direction=in` and `direction=out`.
+- **Expected (changelog):** "the organization view leaves a matched pair out".
+- **Actual:** both legs stay listed with `class: operating` (`obligation_key: transfer:<reference>`), raising organization inflows and outflows by ₹3,28,000 each, before and after matching. The organization forecast does leave them out (other_in, operating_out and closing unchanged); only the register does not. See `F22_NUMERIC_ELIMINATION.md`.
+
+## 10. `GET /fpna/forecast-comparison` answers 404 for every forecast
+
+- **Request:** `GET /projects/{project}/fpna/forecast-comparison?forecast_id=<an existing forecast of the project>` (tried the F14 fixture forecast and the workbook forecast, as the Project Manager).
+- **Expected:** 200 with `months` of forecast, actual and difference.
+- **Actual:** 404 "Forecast not found." (request ids `2f976867d3744cfdbfd1c427982f9c60`, `adfe225c321641e2b6a92acce20e3d7d`). The route is served and listed in the runtime contract.
+
+## Question Q1 (payment rules and milestones): answered from the code, please confirm
+
+`PaymentMilestoneMapping.milestone_id` must be a `unit_milestones.id` of the project (the validator selects from `unit_milestones`). A billing certificate carries the same id and releases every booking the rule's scope (project, tower or unit) covers for that plan line. So a tower rule waits for the certificate of one unit's stage. The frontend now chooses tower, then unit, then stage, and shows names, status and dates, never ids. Please confirm that one reference unit per tower is the intended design, or add a template-item reference that spans units.
 
 ## Also observed
 
-- **Resolved by the backend:** the missing `fpna_transfers` table (workers stalled for minutes); the missing `fpna_match` approval workflow on the isolation project (reconciliation now works).
-- **Marketing head** cannot list `/lead-sources` (403).
+- **Resolved by the backend:** the `marketing_plan` mapping module; the source-mapping operations now in RC4.2 (contract revision hash `9f6d1d87…`); the missing `fpna_transfers` table (workers stalled for minutes); the missing `fpna_match` approval workflow on the isolation project (reconciliation now works).
+- **Marketing head** can now list `/lead-sources` (200); the earlier 403 is resolved.
 - **Login throttling** (5 a minute, 40 a day) locked the `admin` account for about 17 hours during testing; automated runs should use other accounts.

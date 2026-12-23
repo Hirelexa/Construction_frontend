@@ -8,7 +8,7 @@ const creds = JSON.parse(fs.readFileSync(process.env.LIVE_CREDENTIALS_FILE, 'utf
 const IDS = JSON.parse(fs.readFileSync(process.env.TRANSFERS_JSON, 'utf8'))
 const SETUP = JSON.parse(fs.readFileSync('e2e/fpna-workbook-setup-ids.json', 'utf8'))
 const WIDTHS = (process.env.WIDTHS ?? '375,390,768,1024,1440,1920').split(',').map(Number)
-const OUT = 'construction_docs/fpna/screenshots/live'
+const OUT = process.env.SHOT_DIR ?? 'construction_docs/fpna/screenshots/live'
 const SHOT_AT = [375, 1440]
 const browser = await chromium.launch({
   executablePath:
@@ -94,7 +94,8 @@ async function inspect(page, w, name, scope = 'body') {
 }
 const base = `${APP}/crm/finance/fpna`
 // --- Project Manager on the sending project
-const pm = await session('pm', IDS.cedar)
+const ROLE = process.env.SWEEP_ROLE ?? 'pm'
+const pm = await session(ROLE, IDS.cedar)
 for (const w of WIDTHS) {
   await pm.setViewportSize({ width: w, height: 900 })
   await pm.goto(`${base}/fund-transfers`, { waitUntil: 'networkidle' })
@@ -140,6 +141,22 @@ for (const w of WIDTHS) {
     .waitFor()
     .catch(() => {})
   await inspect(pm, w, 'collection-basis')
+  await pm.goto(`${base}/forecast?forecast=${IDS.pinned_forecast ?? ''}`, {
+    waitUntil: 'networkidle',
+  })
+  await inspect(pm, w, 'forecast-pinned')
+  await pm.goto(`${base}/sources`, { waitUntil: 'networkidle' })
+  await inspect(pm, w, 'sources')
+  if (ROLE === 'admin') {
+    await pm.goto(`${APP}/project-management/payment-rules`, { waitUntil: 'networkidle' })
+    await pm
+      .locator('select')
+      .first()
+      .selectOption({ index: 1 })
+      .catch(() => {})
+    await pm.waitForTimeout(1200)
+    await inspect(pm, w, 'payment-rules')
+  }
   await pm.goto(`${base}/consolidated`, { waitUntil: 'networkidle' })
   const org = pm.getByRole('button', { name: 'Organization' })
   if (await org.count()) await org.click()
@@ -147,7 +164,7 @@ for (const w of WIDTHS) {
   await inspect(pm, w, 'consolidated-elimination')
 }
 // --- Receiving project (incoming direction) and an empty register
-const empty = await session('pm', SETUP.project_id)
+const empty = await session(ROLE, SETUP.project_id)
 for (const w of WIDTHS) {
   await empty.setViewportSize({ width: w, height: 900 })
   await empty.goto(`${base}/fund-transfers`, { waitUntil: 'networkidle' })

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { Badge, type BadgeTone } from '@shared/components'
 import { fpna, type rc4 } from '@shared/api/planning'
 import { useFpna } from './fpnaState'
@@ -24,7 +25,7 @@ export function Freshness({
   /** Called while a recalculation is pending or running, so the screen can look for the newer forecast. */
   onNewer?: () => void
 }) {
-  const { projectId, can } = useFpna()
+  const { projectId, can, today } = useFpna()
   const now = useNow()
   const sources = useRc2Query(
     `fpna-fresh-sources:${projectId}`,
@@ -84,9 +85,23 @@ export function Freshness({
         </span>
         <span>
           <span className="font-medium">Forecast</span>{' '}
-          <span data-testid="forecast-ref" className="tabular-nums">
+          <span data-testid="forecast-ref" className="tabular-nums" title={forecast.id}>
             {forecast.id.slice(0, 8)}
-          </span>
+          </span>{' '}
+          <Link
+            className="text-brand hover:underline"
+            to={`?forecast=${forecast.id}`}
+            aria-label={`Open exactly forecast ${forecast.id.slice(0, 8)}`}
+          >
+            open exactly this one
+          </Link>
+        </span>
+        <span>
+          <Badge tone={forecast.data.as_of < today ? 'warning' : 'neutral'}>
+            {forecast.data.as_of < today
+              ? `Historical: figures as of ${forecast.data.as_of}`
+              : `Rolling: as of ${forecast.data.as_of}`}
+          </Badge>
         </span>
         <span>
           <span className="font-medium">Sources read</span>{' '}

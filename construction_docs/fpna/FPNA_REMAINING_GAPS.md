@@ -36,3 +36,18 @@ Test budgets in several fiscal years (including FY2034), extra facilities and dr
 ## Tests
 
 - Failing tests are classified in `FPNA_UAT_RESULTS.md` section 6; none is a regression from this work. Several FP&A screens (departments, projects, revenue, cash registers, reconciliation, reports) are covered by live checks and the text audit but have no dedicated component test.
+
+## Gaps after the final stabilisation phase (23 December 2026)
+
+| Gap                                                                                             | Owner             | Detail                                                            |
+| ----------------------------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------- |
+| Plan lines dated before activation are dropped from the forecast                                | backend           | defect 1; F24                                                     |
+| Reversing an approved bank match from the Matching screen is refused                            | backend           | defect 8                                                          |
+| The organization cash register counts matched transfer legs as cash                             | backend           | defect 9; F22                                                     |
+| Forecast comparison returns 404                                                                 | backend           | defect 10; no screen uses it                                      |
+| Four insight rules missing                                                                      | backend           | F17                                                               |
+| F03, F10, F11 exact fixtures                                                                    | backend           | `FRONTEND_FIXTURE_REQUESTS.md`                                    |
+| The Accounts Checker holds no approval grant; edit does not include submit                      | business decision | `RC4_BUSINESS_SIGNOFF.md`                                         |
+| The older Finance "Collection matrix" and "Rolling forecast" screens were not exercised for F24 | frontend          | need a scenario from the plan page and a role that can create one |
+| Closed-period transfer checks were not repeated in the browser                                  | frontend          | covered by the backend's own tests                                |
+| Procurement and accounts payable                                                                | RC5               | F09                                                               |

@@ -85,3 +85,11 @@ Marketing Head (`fpna_budget:edit`, `fpna_transfer:create`, view grants, `fpna_s
 - **Workflow:** draft, submit, approve (an independent person), record the bank movement, reconcile each leg on its own project's bank reconciliation, then the transfer is "reconciled".
 - **Downstream impact:** an approved transfer plans one cash-out in the source project and one cash-in in the destination, both visible in each project's cash flow. Until both legs are matched to bank rows the consolidated forecast shows them as legs; once matched they are eliminated from the organization totals (Consolidated forecast, "Transfers between projects in this consolidation"). A reversal restores both sides.
 - **Reconciliation, step by step (verified live):** the maker picks one bank row per leg (rows are read in each leg's own project and account) and proposes the matches; the Project Manager submits each match on Bank reconciliation (the maker is offered no action on it); an approver holding the Checker role approves each match in its project; the transfer then shows as reconciled with nothing remaining.
+
+## Changes in the final stabilisation phase
+
+- **S11 Cash inflows and S12 Cash outflows:** a leg of a transfer between projects is labelled "Internal transfer", and a line under the table says how many legs the list includes and that they are neither income nor spending.
+- **S17 Rolling cash flow:** the freshness bar shows the forecast reference with a link that opens exactly that forecast (`?forecast=<id>`, which no newer calculation replaces), a "Historical: figures as of <date>" or "Rolling: as of <date>" label, and polls every 15 seconds. After a run the screen follows that run's own parameters.
+- **S25 Financial sources:** `marketing_plan` is a normal source module.
+- **S20 Financial approvals:** decision buttons are capitalised; a fund transfer approval is never handled as a budget movement.
+- **Payment rules** (Project setup > Planning & Commercial > Billing & payment rules, outside the 26): a rule applies to the whole project, one tower or one unit; a stage rule picks tower, unit and stage by name with status and planned date.

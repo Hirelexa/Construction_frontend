@@ -8,7 +8,6 @@ import {
   FormField,
   Input,
   PageHeader,
-  Select,
   useToast,
 } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
@@ -31,11 +30,11 @@ import {
   QueryBoundary,
   loadPaymentPlans,
   loadTowers,
-  milestoneOptions,
-  towerOptions,
+  unitOptions,
   useRc2Query,
 } from '@shared/planning'
 import { useCan } from '@shared/auth/useCan'
+import { listUnitMilestones, type UnitMilestone } from '@modules/crm/milestones/milestonesApi'
 
 const TRIGGER_LABEL: Record<string, string> = {
   on_booking: 'On booking',
@@ -52,7 +51,11 @@ const blank = {
   percentage: '',
   certificate_policy: 'required',
   milestone_id: '',
+  scope: 'project',
   tower_id: '',
+  unit_id: '',
+  milestone_tower: '',
+  milestone_unit: '',
 }
 
 /**
@@ -74,6 +77,11 @@ function PaymentRules({ projectId }: { projectId: string }) {
   const canManage = canCreate || canEdit
   const plans = useAsync(`pr-plans:${projectId}`, () => loadPaymentPlans(projectId))
   const towers = useAsync(`pr-towers:${projectId}`, () => loadTowers(projectId))
+  const stageNames = useAsync(`pr-stage-names:${projectId}`, async () => {
+    const ts = await loadTowers(projectId)
+    const all = await Promise.all(ts.map((t) => listUnitMilestones(projectId, t.id)))
+    return new Map(all.flat().map((m) => [m.id, `${m.name} · unit ${m.unit_number ?? '?'}`]))
+  })
   const towerName = (id?: string) => (towers.data ?? []).find((t) => t.id === id)?.name ?? 'a tower'
   const [planId, setPlanId] = useState('')
   const rules = useRc2Query(`pay-rules:${projectId}:${planId}`, () =>
@@ -136,6 +144,12 @@ function PaymentRules({ projectId }: { projectId: string }) {
                   render: (m) => TRIGGER_LABEL[m.trigger] ?? m.trigger,
                 },
                 {
+                  id: 'stage',
+                  header: 'Waits for',
+                  render: (m: Mapping) =>
+                    m.milestone_id ? (stageNames.data?.get(m.milestone_id) ?? 'A stage') : '—',
+                },
+                {
                   id: 'scope',
                   header: 'Applies to',
                   render: (m: Mapping) =>
@@ -178,6 +192,10 @@ function PaymentRules({ projectId }: { projectId: string }) {
   )
 }
 
+/** One stage of one unit, as a person reads it. */
+const stageLabel = (m: UnitMilestone) =>
+  `${m.name} (${m.code}) · ${m.status.replaceAll('_', ' ')}${m.baseline_date ? ` · planned ${m.baseline_date}` : ''}`
+
 function RuleForm({
   projectId,
   planId,
@@ -194,16 +212,43 @@ function RuleForm({
   const [f, setF] = useState(blank)
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof blank, v: string) => setF((c) => ({ ...c, [k]: v }))
+  const towers = useAsync(`pr-towers:${projectId}`, () => loadTowers(projectId))
+  // A certificate for one unit's stage releases the plan line for everything the rule covers, so the stage is chosen
+  // as tower, then unit, then stage: the server accepts the milestone of one unit, never a template or a tower stage.
+  const stages = useAsync(
+    `pr-unit-stages:${projectId}:${f.milestone_tower}`,
+    () => listUnitMilestones(projectId, f.milestone_tower),
+    { enabled: Boolean(f.milestone_tower) },
+  )
+  const stageRows = f.milestone_tower ? (stages.data ?? []) : []
+  const units = [
+    ...new Map(stageRows.map((m) => [m.unit_id, m.unit_number ?? 'a unit'])).entries(),
+  ].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }))
+  const unitStages = stageRows
+    .filter((m) => m.unit_id === f.milestone_unit)
+    .sort((a, b) => a.seq - b.seq)
+  const chosen = unitStages.find((m) => m.id === f.milestone_id)
+  const towerName = (id: string) =>
+    (towers.data ?? []).find((t) => t.id === id)?.name ?? 'the tower'
   const problems = [
     !/^(?:[1-9]|[12]\d|30)$/.test(f.sequence) && 'Line number runs from 1 to 30.',
     !/^(100(\.0{1,2})?|[1-9]\d?(\.\d{1,2})?|0\.(0[1-9]|[1-9]\d?))$/.test(f.percentage) &&
       'Percent is above zero, up to 100, with two decimals at most.',
     !(/^\d+$/.test(f.offset_days) && Number(f.offset_days) <= 365) &&
       'Offset runs from 0 to 365 days.',
-    f.tower_id === '?' && 'Choose the tower this rule is for.',
+    f.scope === 'tower' && !f.tower_id && 'Choose the tower this rule is for.',
+    f.scope === 'unit' && !f.unit_id && 'Choose the unit this rule is for.',
     f.trigger === 'on_stage' &&
+      !f.milestone_tower &&
+      'Choose the tower of the stage the rule waits for.',
+    f.trigger === 'on_stage' &&
+      f.milestone_tower &&
+      !f.milestone_unit &&
+      'Choose the unit whose stage the rule waits for.',
+    f.trigger === 'on_stage' &&
+      f.milestone_unit &&
       !f.milestone_id &&
-      'A stage trigger needs the construction milestone.',
+      'Choose the stage the rule waits for.',
     f.trigger === 'on_stage' &&
       f.certificate_policy !== 'required' &&
       'A stage trigger requires a certificate.',
@@ -214,11 +259,16 @@ function RuleForm({
       plan_version: planVersion,
       sequence: Number(f.sequence),
       trigger: f.trigger as MappingDraft['trigger'],
-      scope: f.tower_id ? { kind: 'tower', tower_id: f.tower_id } : { kind: 'project' },
+      scope:
+        f.scope === 'tower'
+          ? { kind: 'tower', tower_id: f.tower_id }
+          : f.scope === 'unit'
+            ? { kind: 'unit', unit_id: f.unit_id }
+            : { kind: 'project' },
       offset_days: Number(f.offset_days),
       certificate_policy: f.certificate_policy as MappingDraft['certificate_policy'],
       percentage: f.percentage,
-      ...(f.milestone_id ? { milestone_id: f.milestone_id } : {}),
+      ...(f.trigger === 'on_stage' && f.milestone_id ? { milestone_id: f.milestone_id } : {}),
     }
     try {
       await paymentRules.create(projectId, keys.current.keyFor('create', body), body)
@@ -247,29 +297,12 @@ function RuleForm({
           />
         </FormField>
         <FormField label="Trigger">
-          <Select
-            options={LEGACY_TRIGGERS}
+          <NamedSelect
+            options={LEGACY_TRIGGERS.map((t) => ({ id: t, label: TRIGGER_LABEL[t] ?? t }))}
             value={f.trigger}
-            onChange={(e) => set('trigger', e.target.value)}
+            onChange={(t) => set('trigger', t)}
           />
         </FormField>
-        <FormField label="Applies to">
-          <Select
-            options={['Whole project', 'One tower']}
-            value={f.tower_id ? 'One tower' : 'Whole project'}
-            onChange={(e) => set('tower_id', e.target.value === 'One tower' ? '?' : '')}
-          />
-        </FormField>
-        {f.tower_id !== '' && (
-          <PickerField
-            label="Tower"
-            required
-            value={f.tower_id === '?' ? '' : f.tower_id}
-            onChange={(id) => set('tower_id', id || '?')}
-            load={towerOptions(projectId)}
-            placeholder="Search towers"
-          />
-        )}
         <FormField label="Percent">
           <Input
             inputMode="decimal"
@@ -285,26 +318,114 @@ function RuleForm({
           />
         </FormField>
         <FormField label="Certificate">
-          <Select
-            options={['required', 'contract_only']}
+          <NamedSelect
+            options={[
+              { id: 'required', label: 'Required: a certificate releases it' },
+              { id: 'contract_only', label: 'Contract only: its date releases it' },
+            ]}
             value={f.certificate_policy}
-            onChange={(e) => set('certificate_policy', e.target.value)}
+            onChange={(v) => set('certificate_policy', v)}
           />
         </FormField>
-        {f.trigger === 'on_stage' && (
+        <FormField label="Applies to">
+          <NamedSelect
+            options={[
+              { id: 'project', label: 'Whole project' },
+              { id: 'tower', label: 'One tower' },
+              { id: 'unit', label: 'One unit' },
+            ]}
+            value={f.scope}
+            onChange={(scope) => setF((c) => ({ ...c, scope, tower_id: '', unit_id: '' }))}
+          />
+        </FormField>
+        {f.scope === 'tower' && (
+          <FormField label="Tower this rule covers">
+            <NamedSelect
+              options={(towers.data ?? []).map((t) => ({ id: t.id, label: t.name }))}
+              placeholder="Choose a tower"
+              value={f.tower_id}
+              onChange={(id) =>
+                setF((c) => ({
+                  ...c,
+                  tower_id: id,
+                  milestone_tower: c.trigger === 'on_stage' ? id : c.milestone_tower,
+                  milestone_unit: '',
+                  milestone_id: '',
+                }))
+              }
+            />
+          </FormField>
+        )}
+        {f.scope === 'unit' && (
           <PickerField
-            label="Construction milestone"
+            label="Unit this rule covers"
             required
-            value={f.milestone_id}
-            onChange={(id) => set('milestone_id', id)}
-            load={milestoneOptions(
-              projectId,
-              f.tower_id && f.tower_id !== '?' ? { towerId: f.tower_id } : {},
-            )}
-            placeholder="Search milestones"
+            value={f.unit_id}
+            onChange={(id) => set('unit_id', id)}
+            load={unitOptions(projectId)}
+            placeholder="Search units"
           />
         )}
       </div>
+      {f.trigger === 'on_stage' && (
+        <fieldset className="mt-3 rounded-card border border-line p-3">
+          <legend className="px-1 text-label font-medium">Stage the rule waits for</legend>
+          <p className="mb-2 text-caption text-foreground-muted">
+            A certificate for this stage of this unit releases the plan line
+            {f.scope === 'tower' && f.tower_id
+              ? ` for every booking in ${towerName(f.tower_id)}`
+              : f.scope === 'unit'
+                ? ' for the unit chosen above'
+                : ' for every booking the rule covers'}
+            . Stages come from the milestone template applied to the tower.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <FormField label="Tower of the stage">
+              <NamedSelect
+                options={(towers.data ?? []).map((t) => ({ id: t.id, label: t.name }))}
+                placeholder="Choose a tower"
+                value={f.milestone_tower}
+                onChange={(id) =>
+                  setF((c) => ({ ...c, milestone_tower: id, milestone_unit: '', milestone_id: '' }))
+                }
+              />
+            </FormField>
+            <FormField label="Unit whose stage it is">
+              <NamedSelect
+                options={units.map(([id, number]) => ({ id, label: `Unit ${number}` }))}
+                placeholder={f.milestone_tower ? 'Choose a unit' : 'Choose a tower first'}
+                value={f.milestone_unit}
+                onChange={(id) => setF((c) => ({ ...c, milestone_unit: id, milestone_id: '' }))}
+              />
+            </FormField>
+            <FormField label="Stage">
+              <NamedSelect
+                options={unitStages.map((m) => ({ id: m.id, label: stageLabel(m) }))}
+                placeholder={f.milestone_unit ? 'Choose a stage' : 'Choose a unit first'}
+                value={f.milestone_id}
+                onChange={(id) => set('milestone_id', id)}
+              />
+            </FormField>
+          </div>
+          {f.milestone_tower && stages.data && stageRows.length === 0 && (
+            <p role="status" className="mt-2 text-caption text-warning">
+              {towerName(f.milestone_tower)} has no stages yet. Apply a milestone template to the
+              tower on the Milestones screen first.
+            </p>
+          )}
+          {chosen && (
+            <p className="mt-2 text-caption text-foreground-muted">
+              {chosen.name} is {chosen.status.replaceAll('_', ' ')}
+              {chosen.actual_approved_date
+                ? `, approved on ${chosen.actual_approved_date}`
+                : chosen.revised_forecast_date
+                  ? `, now expected ${chosen.revised_forecast_date}`
+                  : ''}
+              .
+            </p>
+          )}
+        </fieldset>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-danger">
           {error}

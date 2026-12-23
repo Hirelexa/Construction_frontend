@@ -21,6 +21,9 @@ const STAGES = ['planned', 'committed', 'invoiced', 'recorded', 'cleared', 'reve
  * receipt), so this screen links there and offers no second posting form. Financing (loans) is shown
  * apart from operating money and is never revenue.
  */
+/** A cash entry that is one leg of a transfer between projects. */
+const isTransferLeg = (c: rc4.Rc4Cash) => c.source.entity_type === 'transfer'
+
 export default function CashRegister({ direction }: { direction: 'in' | 'out' }) {
   const { projectId, range, scope } = useFpna()
   const [search, setSearch] = useSearchParams()
@@ -67,7 +70,7 @@ export default function CashRegister({ direction }: { direction: 'in' | 'out' })
       header: 'Source',
       render: (c: rc4.Rc4Cash) => (
         <button className="text-left text-brand hover:underline" onClick={() => setOpen(c.id)}>
-          {label(c.source.module)} · {c.source.reference}
+          {isTransferLeg(c) ? 'Internal transfer' : label(c.source.module)} · {c.source.reference}
         </button>
       ),
     },
@@ -155,6 +158,15 @@ export default function CashRegister({ direction }: { direction: 'in' | 'out' })
                     Amount {displayMoney(sum(operating, 'amount'))} · remaining{' '}
                     {displayMoney(sum(operating, 'remaining'))}
                   </p>
+                  {operating.some(isTransferLeg) && (
+                    <p className="px-4 pb-2 text-caption text-foreground-muted">
+                      Includes {operating.filter(isTransferLeg).length} internal transfer leg
+                      {operating.filter(isTransferLeg).length === 1 ? '' : 's'} (
+                      {displayMoney(sum(operating.filter(isTransferLeg), 'amount'))}). Money moved
+                      between projects is neither income nor spending; the consolidated forecast
+                      leaves a transfer out once both legs are matched to the bank.
+                    </p>
+                  )}
                   <LoadMore list={list} />
                 </Card>
                 <Card padded={false}>

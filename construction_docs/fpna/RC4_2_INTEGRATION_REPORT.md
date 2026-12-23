@@ -17,3 +17,16 @@ Contract sha256 `888319521a30e36939a941d9c948fe90f210c936b68e468ed498213089731e3
 Same-project and wrong-account previews return blocking issues; duplicate reference 409; maker cannot approve (403); return, resubmit and independent approval give two planned legs and status `committed`; viewer cannot record (403); record makes both legs `recorded`; maker or recorder cannot reverse (403) while an independent reversal works; history is recorded; the destination project shows its own leg; a matched source leg gives `partially_reconciled`; reverse is refused (409) while a leg is matched. Destination match is blocked by a missing approval workflow (503 `approval_unavailable`).
 
 Gating: `VITE_RC4_OPERATIONS=all` covers RC4, RC4.1 and RC4.2. New permission module `fpna_fundtransfer` (view, create, act, record, reverse) added to admin config; `fpna_access` gained `organization`.
+
+## Revision of the RC4.2 contract (later on 23 December 2026)
+
+The backend republished `Implementation_References/RC4_2/Bonsai_RC4_2_OpenAPI.json` (sha256 `9f6d1d8714f5efb2613a1883b45ef4d8dd9b72ff098459d954326a24c90bb019`, 17 operations). Both hashes are pinned in `scripts/gen-rc2-types.mjs`; the repository copy and `rc4_2.generated.ts` are regenerated. Added: `rc41ListMappings`, `rc41CreateMapping`, `rc41UpdateMapping`, `rc41DeleteMapping` (module enum now includes `marketing_plan`) and `rc42CompareForecast`.
+
+| Change                          | Frontend                                                                             | Result                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `marketing_plan` mapping module | Sources screen lists it like any other module; the workaround for editing it is gone | works against the runtime                                     |
+| Mapping types from RC4.2        | `fpna.setup.mappings` uses the RC4.2 types                                           | tests pass                                                    |
+| `rc42CompareForecast`           | wired as `fpna.forecasts.compare`; no screen yet                                     | the server answers 404 for every forecast (backend defect 10) |
+| Transfer operations             | marked "runtime-verified by backend tests"; no shape change                          | unchanged behaviour                                           |
+
+Also this phase: the forecast screen reopens an exact forecast by id and labels historical forecasts; the cash register marks internal transfer legs; the payment-rule form chooses tower, unit and stage; transfer decisions are offered only from the source project.

@@ -1,4 +1,5 @@
-// STATUS: blocked at the milestone step. The rule form can set the plan line, trigger, percent, offset and (now) a tower, but
+// STATUS: works since the rule form chooses tower, unit and stage (the server accepts the milestone of one unit).
+// Earlier it was blocked at the milestone step. The rule form can set the plan line, trigger, percent, offset and (now) a tower, but
 // its milestone picker lists tower milestones, while the rules the workbook needs point at the unit milestones that a
 // milestone template creates. Those cannot be chosen in the application today (see BACKEND_DEFECT_HANDOFF.md, question Q1).
 // F24 setup through the application: the payment-milestone rules of the workbook project, created on Billing & payment
@@ -49,29 +50,36 @@ for (const [tower, seq, pct] of RULES) {
     console.log('exists', tower, seq)
     continue
   }
-  await p.getByLabel('Plan line (sequence)').fill(String(seq))
-  await p.getByLabel('Percent').fill(pct)
-  await p.getByLabel('Due after (days)').fill('7')
-  await p.getByLabel('Applies to').selectOption('One tower')
-  await p.getByPlaceholder('Search towers').click()
-  await p
-    .locator('[role=listbox] [role=option]', { hasText: new RegExp(`^${tower}$`) })
+  await p.getByRole('textbox', { name: 'Plan line (sequence)' }).fill(String(seq))
+  await p.getByRole('textbox', { name: 'Percent' }).fill(pct)
+  await p.getByRole('textbox', { name: 'Due after (days)' }).fill('7')
+  await p.getByRole('combobox', { name: 'Applies to' }).selectOption('tower')
+  await p.getByLabel('Tower this rule covers').selectOption({ label: tower })
+  await p.getByLabel('Tower of the stage').selectOption({ label: tower })
+  await p.getByLabel('Unit whose stage it is').selectOption({ label: `Unit WK-${tower}-01` })
+  const stageSelect = p.locator('fieldset select').nth(2)
+  console.log('stage options:', await stageSelect.locator('option').allInnerTexts())
+  const stageValue = await stageSelect
+    .locator('option', { hasText: `(S0${seq})` })
     .first()
-    .click()
-  await p.getByPlaceholder('Search milestones').click()
-  await p.waitForTimeout(1200)
-  const opts = await p.locator('[role=listbox] [role=option]').allInnerTexts()
-  const want = p
-    .locator('[role=listbox] [role=option]')
-    .filter({ hasText: new RegExp(`S0${seq}\\b|Stage ${seq}\\b`) })
-    .first()
-  if (!(await want.count()))
-    throw new Error(
-      `no milestone for stage ${seq} on tower ${tower}; offered: ${opts.slice(0, 6).join(' / ')}`,
-    )
-  await want.click()
+    .getAttribute('value')
+  await stageSelect.selectOption(stageValue)
   await p.getByRole('button', { name: 'Save rule' }).click()
-  await p.getByText('Rule saved').waitFor({ timeout: 15000 })
+  const saved = await p
+    .getByText('Rule saved')
+    .waitFor({ timeout: 15000 })
+    .then(
+      () => true,
+      () => false,
+    )
+  if (!saved) {
+    const alert = (await p.getByRole('alert').allInnerTexts()).join(' ')
+    if (/already has a rule/.test(alert)) {
+      console.log('exists', tower, seq)
+      continue
+    }
+    throw new Error(`rule not saved: ${alert}`)
+  }
   made += 1
   console.log('PASS rule created in the UI: tower', tower, 'line', seq, pct + '%')
 }
