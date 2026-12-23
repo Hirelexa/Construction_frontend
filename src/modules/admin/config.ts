@@ -495,6 +495,24 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   {
+    id: 'fpna_policy',
+    label: 'Approval policies',
+    summary: 'Configurable amount-based approval policies and budget policies (RC4.3.2)',
+    group: 'crm',
+    permissions: [
+      {
+        id: 'view',
+        label: 'View policies',
+        hint: 'Read policies, their versions and simulate an approval path',
+      },
+      {
+        id: 'manage',
+        label: 'Manage policies',
+        hint: 'Create, edit, validate, activate and retire policies',
+      },
+    ],
+  },
+  {
     id: 'fpna_bank',
     label: 'Bank matching',
     summary: 'Matching bank rows to ERP records',

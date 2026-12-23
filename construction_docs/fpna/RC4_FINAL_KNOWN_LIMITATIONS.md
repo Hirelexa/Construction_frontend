@@ -1,0 +1,40 @@
+# RC4 final known limitations (24 December 2026, after the RC4.3.2 integration)
+
+## RC4.3.2 is proposed, not served
+
+The frontend integrated the 27 proposed RC4.3.2 operations (types, registry, adapters) and built their screens and panels. **The running backend serves none of them** (checked against its runtime `openapi.json`), and the backend's tracker lists the work as TODO. Nothing built on them has been verified against a running backend; the screens say "waiting for the server". When the backend publishes the runtime-verified contract, its hash must be pinned, the types regenerated and each screen verified (list in `RC4_BUSINESS_POLICY_IMPLEMENTATION_MATRIX.md`). No role holds `fpna_policy:view` or `fpna_policy:manage` yet, so even the Administrator is not offered the Approval policies screen.
+
+## Environment (new)
+
+- **The F24 worker refresh did not repeat:** after a source change, no new automatic historical snapshot appeared within seven minutes in two runs on 24 December (it appeared in 12 seconds earlier). Both Cedar and Workbook showed no new snapshot for about twenty minutes, which suggests the demo worker is idle or blocked while the backend's regression runs. The step is therefore recorded as unconfirmed on the latest run, not passed again.
+- The Administrator no longer holds `fpna_bank:assign` (43 grants); the Accounts Checker and Finance Head do.
+
+## Needs a backend contract (RC4.3.2 not yet published)
+
+- **Approval Policy screens** (register, create and edit, validation, simulation, history): no operations exist. The frontend has not invented any.
+- **Employee register fields** (code, roles, projects, designation), a lookup the access managers may use, **pending access requests**, independent authorization of organization-wide access changes, and a before-and-after effective-access preview.
+- **Original planned date and overdue days** on a cash entry; revised expected date as its own field.
+- **An access-impact report** (migration 0130) and a **list of earlier exports**.
+- **Movement kinds** retain and surrender, redistribution by chosen percentages, and a policy check (cap, expiry) on a movement.
+
+## Backend behaviour announced but not live when checked
+
+Limited-person budget list agreeing with the overview; the people lookup for the Finance Head and Accounts Checker; own-export download for them. (`BACKEND_DEFECT_HANDOFF.md`.)
+
+## Environment
+
+- Accounts Maker Two can open only the three "F10 Acceptance (synthetic)" projects in the browser, not Birch or Cedar; the reassignment journey used the API for that maker.
+- Marketing spend cannot be dated more than 730 days in the past or in the future, so the original D-14 example (April spend against a ₹1,20,00,000 budget) cannot be reproduced on an old or a future fiscal year; the carry-forward mechanics were verified without spend.
+- F03 and F11 are not loaded as demo projects; F17 runs two insight rules on the demo; F18 has no model provider.
+- Three projects are named "F10 Acceptance (synthetic)" (two empty).
+- Login throttling (5 a minute, 40 a day per account) locked the Administrator and Accounts accounts earlier; browser sessions now reuse saved cookies.
+
+## Frontend
+
+- No separate "Accounts Supervisor" role exists to log in as; the Accounts Checker holds the reassign grant.
+- The dedicated transfer filters (external, internal, all, unmatched, reversed) and the exports register are not built.
+- The 65 baseline test failures belong to unrelated modules (dashboard, owners, HRMS, partners, admin access) and predate this work.
+
+## Business
+
+Open policy numbers: approval bands (D-13) and the carry-forward cap and expiry (D-14) have not been supplied, so nothing enforces them.

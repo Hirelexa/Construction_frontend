@@ -9,6 +9,7 @@ import { useRc2Query } from '../fpnaQuery'
 import { downloadBlob } from '@shared/utils/download'
 import { useCan } from '@shared/auth/useCan'
 import { useFpna } from '../fpnaState'
+import ExportRegister from '../ExportRegister'
 import { useUserNames } from '../lookupApi'
 import { valueText } from '../humanize'
 import { LookupField } from '../LookupField'
@@ -38,6 +39,7 @@ export default function Reports() {
   return (
     <div className="flex flex-col gap-4">
       {can('fpna_report:export') && <Export />}
+      {can('fpna_report:export') && <ExportRegister />}
       {can('fpna_audit:view') && <Audit />}
       {!can('fpna_report:export') && !can('fpna_audit:view') && (
         <p role="alert" className="text-body">

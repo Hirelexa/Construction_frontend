@@ -1,27 +1,8 @@
 {
-  "at": "2026-12-23T16:54:31.139Z",
+  "at": "2026-12-23T18:08:31.382Z",
   "project": "2383ab15-faba-45f8-820b-8b8d328bddd8",
-  "reference": "14f80d65-bdc8-4205-80a7-01b017c91c22",
-  "refreshed": [
-    {
-      "id": "5c19f453",
-      "parent": "f0606a9a",
-      "pinned": true,
-      "as_of": "2026-11-01",
-      "scenario": null,
-      "engine": "fpna-forecast/3",
-      "equal": 8
-    },
-    {
-      "id": "e713df36",
-      "parent": "a6633f2c",
-      "pinned": true,
-      "as_of": "2026-11-01",
-      "scenario": null,
-      "engine": "fpna-forecast/3",
-      "equal": 8
-    }
-  ],
+  "reference": "da2bb964-efb5-4e85-a742-ee096d50eeca",
+  "refreshed": [],
   "table": [
     {
       "month": "2026-11",
@@ -97,7 +78,7 @@
     {
       "name": "a historical reference snapshot exists (as of 2026-11-01, start 2026-11-01, financing included, pinned)",
       "result": "PASS",
-      "note": "14f80d65 trigger automatic, scenario none, engine fpna-forecast/3, opening source 8ee2aa25"
+      "note": "da2bb964 trigger automatic, scenario none, engine fpna-forecast/3, opening source 8ee2aa25"
     },
     {
       "name": "the reference snapshot equals the workbook in all eight months",
@@ -111,22 +92,12 @@
     },
     {
       "name": "the worker made a new automatic historical snapshot by itself",
-      "result": "PASS",
-      "note": "2 new, first after 24 s"
-    },
-    {
-      "name": "refreshed snapshot 5c19f453 keeps the cutoff, is pinned, follows a parent, and equals the workbook in 8 of 8 months",
-      "result": "PASS",
-      "note": "8/8, parent f0606a9a"
-    },
-    {
-      "name": "refreshed snapshot e713df36 keeps the cutoff, is pinned, follows a parent, and equals the workbook in 8 of 8 months",
-      "result": "PASS",
-      "note": "8/8, parent a6633f2c"
+      "result": "FAIL",
+      "note": "none within 7 minutes"
     },
     {
       "name": "every automatic snapshot of this run is exact",
-      "result": "PASS",
+      "result": "FAIL",
       "note": ""
     },
     {
@@ -157,7 +128,7 @@
     {
       "name": "the current rolling forecast keeps today as its cutoff and is not forced to equal the workbook",
       "result": "PASS",
-      "note": "5c6e526c as of 2026-12-23; Feb 23407450.00"
+      "note": "none listed"
     },
     {
       "name": "the browser comparison shows November 2026 rising from ₹0 to ₹52,52,075 with the variance",

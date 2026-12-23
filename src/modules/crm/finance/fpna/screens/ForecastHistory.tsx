@@ -50,7 +50,7 @@ export default function ForecastHistory() {
           </Button>
         }
       >
-        <div className="mb-3">
+        <div className="no-scroll mb-3 max-w-full overflow-x-auto">
           <Segmented
             label="Kind of forecast"
             options={(Object.keys(KIND_WORDS) as Kind[]).map((k) => ({

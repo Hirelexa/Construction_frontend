@@ -2,7 +2,7 @@
 
 For a finance or marketing user who has never opened FP&A. It follows one marketing budget from creation to month-end close in eighteen steps. Every screen, field and result below is one that exists in the application and was exercised against the local synthetic backend; where something is **not available**, it says so in a "Not available" line. Amounts are examples (a ₹12,00,000 marketing budget), not policy: approval limits, carry-forward caps and similar rules are not in the application and are not assumed here (`RC4_PENDING_BUSINESS_DECISIONS.md`).
 
-**Getting there.** Sign in, then open **Finance & Collections** in the sidebar, then the **FP&A** tab. Section tabs run along the top of every FP&A screen: Overview, Budgets, Cash & treasury, Forecasts, Controls. Pick the project in the project switcher at the top first: budgets are per project. Choose the fiscal year in the header (the year starts in April).
+**Getting there.** Sign in, then open **Finance & Collections** in the sidebar, then the **FP&A** tab. Section groups run along the top of every FP&A screen, by business function: Financial overview, Budgets, Collections and payments, Cash flow and forecasts, Loans and financing, Bank and transfers, Approvals and insights, Period closure and reports, Configuration and access. Pick the project in the project switcher at the top first: budgets are per project. Choose the fiscal year in the header (the year starts in April).
 
 **Who does what.** A **maker** prepares and submits (for example the Marketing Head or an Accounts Maker). A **checker** approves, returns or rejects (for example the Finance Head or Project Manager). Nobody can approve what they prepared; the server refuses it and the buttons are not shown. If you see a button, you may use it; if you do not, your role does not allow it.
 
@@ -34,14 +34,14 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 - **Where:** in the module where the spend happens, not in FP&A. FP&A reads it. For marketing spend: Marketing, open the channel, **Add spend**. Contractor bills, expenses, payroll and loan interest are recorded in their own modules.
 - **Enter:** the amount, date and channel or bill as that module asks.
-- **Then check the mapping:** FP&A › Controls › **Financial sources** shows which department, cost centre, category and campaign each source module feeds. A record with no mapping is **left out of budget use** and counted as unmapped, so map each source module you use.
+- **Then check the mapping:** FP&A › Configuration and access › **Financial sources** shows which department, cost centre, category and campaign each source module feeds. A record with no mapping is **left out of budget use** and counted as unmapped, so map each source module you use.
 - **Expected result:** after the next refresh the spend appears on **Budget utilisation** as consumed against the mapped line and month, and on **Cash outflows** as an entry with a stage.
 - **Downstream:** it reduces Available on the line, may change the CFO overview "Consumed", and feeds the cash forecast.
 - **Not available:** entering spend inside FP&A (the screens are read-only for entries); a campaign created in the application driving the spend was not shown end to end in testing.
 
 ### 4. Review unpaid liabilities
 
-- **Where:** FP&A › Cash & treasury › **Cash outflows**, and Budgets › **Budget utilisation**.
+- **Where:** FP&A › Collections and payments › **Cash outflows**, and Budgets › **Budget utilisation**.
 - **Do:** on Cash outflows, filter by **Stage** (for example invoiced or recorded, not cleared) and by Department; each entry shows what remains. On Budget utilisation, expand a row to see the records behind it.
 - **Expected result:** a contractor bill that is claimed or certified shows as a commitment, an approved one as invoiced, a paid one as cleared. "Consumed" is cleared cash plus unpaid amounts that count as consumed.
 - **Downstream:** unpaid amounts reduce Available even before they are paid.
@@ -49,7 +49,7 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 ### 5. Review commitments
 
-- **Where:** Budgets › **Budget utilisation** (column "Open commitments") and Cash & treasury › **Cash outflows** (stage committed).
+- **Where:** Budgets › **Budget utilisation** (column "Open commitments") and Collections and payments › **Cash outflows** (stage committed).
 - **Do:** set From and To (both inclusive) and filter by Department, Cost centre, Category or Campaign.
 - **Expected result:** **Available = revised budget − consumed − open commitments.** An overrun is shown in words with its month and a minus sign.
 - **Downstream:** commitments reserve budget so the same money cannot be promised twice.
@@ -57,8 +57,8 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 ### 6. Identify unused budget
 
-- **Where:** Budgets › **Budget utilisation**, then Forecasts › **AI insights**.
-- **Do:** read the **Available** and **Transferable** columns for the month you are closing. On AI insights choose the forecast and month and **Analyse**.
+- **Where:** Budgets › **Budget utilisation**, then Approvals and insights › **Financial insights**.
+- **Do:** read the **Available** and **Transferable** columns for the month you are closing. On Financial insights choose the forecast and month and **Analyse**.
 - **Expected result:** an "underspend" (unused budget) insight, labelled "Calculated by rules", with its evidence and as-of date; confidence is shown as "not stated", never invented.
 - **Downstream:** an insight is advice; nothing changes until a person acts on it.
 - **Not available:** more than two insight kinds today (collection risk and underspend); a model-written explanation (no model provider is configured).
@@ -82,7 +82,7 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 ### 9. Independent approval
 
-- **Where:** Controls › **Financial approvals** (it opens on Pending and "Only items assigned to me").
+- **Where:** Approvals and insights › **Financial approvals** (it opens on Pending and "Only items assigned to me").
 - **Who:** checker. The person who prepared or submitted it cannot decide it.
 - **Do:** open the item, read the business impact on its own screen, choose **Approve**, **Return** or **Reject**, and give a reason (3 to 1000 characters). A **returned** item goes back to the maker, who corrects and resubmits.
 - **Expected result:** one final decision with the reason preserved in the audit trail. Approving a **budget** and **activating** it are separate steps: activation makes it the year's spending authority.
@@ -102,7 +102,7 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 ### 11. Review customer collections
 
-- **Where:** Cash & treasury › **Cash inflows**; Finance › **Collection matrix**; Cash & treasury › **Revenue planning**.
+- **Where:** Collections and payments › **Cash inflows**; Finance › **Collection matrix**; Collections and payments › **Revenue planning**.
 - **Do:** on Cash inflows read "How collections are calculated" at the top (bank-cleared collections, projected collections from the latest forecast, outstanding receivables by booking, the sales plan's planned receipts by month and stage). Open a booking to see its payment schedule: contract value, demanded, cleared, outstanding, each stage with its due date. Choose "Collected through" a month to total the planned receipts. On Collection matrix read the monthly receipts by stage (booking, agreement, construction-linked).
 - **Expected result:** planned, demanded and cleared amounts are shown apart, never filled from one another.
 - **Downstream:** collections feed the cash forecast and the CFO overview.
@@ -110,7 +110,7 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 ### 12. Review borrowing and repayment
 
-- **Where:** Cash & treasury › **Company facilities**, **Debt schedule**; Controls › **Lenders**.
+- **Where:** Loans and financing › **Company facilities**, **Debt schedule**, **Lenders**.
 - **Do:** open a facility to see sanction, terms, draws, repayments and fees. On Debt schedule choose the facility to read its schedule, or enter amount, rate, term, moratorium and method to simulate (a simulation is labelled indicative and saves nothing).
 - **Record a draw or repayment (maker):** Company facilities › the facility › record an event (kind, date, principal, interest, fees, bank reference) with evidence. Evidence must pass the file scan first; a draw above the sanction is refused.
 - **Expected result:** sanctioned, drawn, undrawn and outstanding shown apart; borrowing is **financing, never revenue**.
@@ -119,7 +119,7 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 ### 13. Bank reconciliation
 
-- **Where:** first import the statement on Finance › **Reconciliation**; then Cash & treasury › **Bank reconciliation**.
+- **Where:** first import the statement on Finance › **Reconciliation**; then Bank and transfers › **Bank reconciliation**.
 - **Who:** maker prepares; checker decides.
 - **Do:** choose the Bank account and dates (From and To inclusive). On an unmatched bank row click **Match**, enter the amount against each ERP record the row pays (part amounts are allowed), give a reason, **Propose match**. Use **Edit** to correct a draft or a returned match (only the person holding the draft sees Edit), then **Submit**. The checker decides in Financial approvals.
 - **Expected result:** the Matches table shows status and **Held by**; **History** lists prepared, corrected, sent, returned and approved with who and when. Approval clears the bank row against the cash lines exactly once; the unmatched amount becomes ₹0. **Reverse** an approved match with a reviewed compensating match.
@@ -128,7 +128,7 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 ### 14. Internal fund transfers
 
-- **Where:** Cash & treasury › **Fund transfers**.
+- **Where:** Bank and transfers › **Fund transfers**.
 - **Who:** maker creates; an independent approver of the source project decides; the person who confirms with the bank records it.
 - **Enter:** destination project; from account (this project); to account (of the destination); amount; transfer date; reference (unique); purpose and reason; optional evidence. The server **previews** first: a same-project transfer, another project's account or a closed month blocks saving, and it shows each project's cash effect and the organization net (always ₹0.00).
 - **Then:** **Submit**; the approver **Approves**; the recorder **Records** the bank movement; the Accounts Maker proposes a bank match for each leg on each project's Bank reconciliation and each project's checker approves it. **Reverse** (after both matches are reversed) by someone other than the maker and the recorder.
@@ -139,7 +139,7 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 ### 15. Consolidated cash flow
 
-- **Where:** Forecasts › **Consolidated forecast**. Needs the organization grant; set Scope to "Organization" in the header.
+- **Where:** Cash flow and forecasts › **Consolidated forecast**. Needs the organization grant; set Scope to "Organization" in the header.
 - **Do:** set Reserve and Opening source, **Run both forecasts** (with and without new funding), wait for the worker, select a project row to see its months.
 - **Expected result:** project-wise cash in and out, department budget use and funding gaps; the transfer panel lists each transfer as "Shown as a leg" until both legs are matched and "Left out (matched)" afterwards; a project the forecast left out is named in a warning; missing values read "—", never ₹0.
 - **Downstream:** none (read only).
@@ -147,7 +147,7 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 ### 16. Historical forecast comparison
 
-- **Where:** Forecasts › **Forecast history**.
+- **Where:** Cash flow and forecasts › **Forecast history**.
 - **Do:** choose the kind (Cash flow forecasts, or Sales-plan collection forecasts), tick **two** snapshots, **Compare the two selected**. Open a snapshot to see how it was made, its as-of date, source fingerprint and assumptions; **Recalculate** (confirmed) makes a new snapshot and never changes the original.
 - **Expected result:** the server's flags (same cutoff, scenario, source records, calculation version; "Unknown" for an older snapshot), the figures that differ, and **Month by month**: opening, customer collections, other receipts, financing, operating, loan repayments, interest, closing, each with variance amount and percentage (no percentage where the earlier figure is zero). Historical snapshots are labelled Historical; rolling ones Rolling.
 - **Downstream:** none; nothing is recalculated from current data.
@@ -156,7 +156,7 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 ### 17. Financial insights
 
-- **Where:** Forecasts › **AI insights**; the CFO overview links to it.
+- **Where:** Approvals and insights › **Financial insights**; the CFO overview links to it.
 - **Do:** choose Forecast and Month, **Analyse**; then **Mark reviewed** or **Dismiss** (with a reason), or **Create a budget proposal** (opens a preview; nothing is saved until you submit it, and then it follows maker-checker).
 - **Expected result:** each insight cites its sources and as-of dates, marked "Calculated by rules"; an expired suggestion cannot be converted; a second conversion is refused.
 - **Downstream:** a converted proposal appears on Carry-forward or Transfers for approval.
@@ -164,11 +164,11 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 
 ### 18. Month-end closure
 
-- **Where:** Controls › **Month close**; first clear Controls › **Budget reconciliation** exceptions.
+- **Where:** Period closure and reports › **Month close**; first clear Period closure and reports › **Budget reconciliation** exceptions.
 - **Who:** maker prepares; independent checker approves; reopening needs an independent approval.
 - **Do:** choose the Month, **Prepare close**. Read the **blockers** (open exceptions, unmatched bank rows, a missing opening balance feed) and use each one's fix link. Add a note (3 to 1000 characters), **Submit**; the checker **Approves**.
 - **Expected result:** a premature close is refused; a clean month closes; after closing, any change dated in that month is refused ("locked period"). **Request reopening** returns the month to draft after an independent approval; the original snapshot is kept.
-- **Downstream:** closed months lock budgets, bank matches and transfers dated in them; the closing snapshot feeds the audit trail and reports (Controls › **Audit and reports**, where a report can be prepared as Excel or CSV by roles that hold the export grant, and downloaded by roles that also hold the download grant).
+- **Downstream:** closed months lock budgets, bank matches and transfers dated in them; the closing snapshot feeds the audit trail and reports (Period closure and reports › **Audit and reports**, where a report can be prepared as Excel or CSV by roles that hold the export grant, and downloaded by roles that also hold the download grant).
 - **Not available:** closing a month that has no opening balance feed.
 
 ---

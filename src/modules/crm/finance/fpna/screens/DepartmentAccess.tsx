@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { Badge, Button, DataTable, FormField } from '@shared/components'
+import { Badge, Button, DataTable, FormField, Textarea } from '@shared/components'
 import { fpna, type rc4_3, type rc4_3_1 } from '@shared/api/planning'
 import { NamedSelect, QueryBoundary } from '@shared/planning'
 import { useSession } from '@shared/auth/session'
@@ -11,6 +11,8 @@ import { useUserNames } from '../lookupApi'
 import { CLOSED_TO_LIMITED, SCREENS } from '../screens'
 import ActionDialog from '../../spcf/ActionDialog'
 import { Panel } from '../ui'
+import { AccessRequests, EmployeeRegister } from '../EmployeeRegister'
+import { approvalRequired } from '../rc432Model'
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN')
 
@@ -83,6 +85,13 @@ export default function DepartmentAccess() {
               : 'No department is assigned to you on this project.'}
         </p>
       </Panel>
+      <EmployeeRegister
+        onSelect={(id, n) => {
+          setPerson(id)
+          setPersonName(n)
+        }}
+      />
+      <AccessRequests />
       <Panel
         title="People with a department assigned"
         actions={
@@ -445,6 +454,7 @@ function Assign({
   const [user, setUser] = useState('')
   const [department, setDepartment] = useState('')
   const [where, setWhere] = useState<'all' | 'here'>('here')
+  const [reason, setReason] = useState('')
   const self = user !== '' && user === myId
   const body: rc4_3.Rc43ScopeInput = {
     user_id: user,
@@ -457,8 +467,24 @@ function Assign({
       subtitle="The person will see and prepare only the departments assigned to them."
       intent={`dept-scope-add-${user}-${department}-${where}`}
       body={body}
-      canConfirm={Boolean(user && department) && !self}
-      run={(key) => fpna.scope.create(projectId, key, body)}
+      canConfirm={
+        Boolean(user && department) && !self && (where === 'here' || reason.trim().length >= 3)
+      }
+      confirmLabel={where === 'all' ? 'Assign, or send for approval' : 'Confirm'}
+      run={async (key) => {
+        try {
+          return await fpna.scope.create(projectId, key, body)
+        } catch (e) {
+          // An organization-wide row needs a second person: it becomes a request that a different person decides.
+          if (!approvalRequired(e)) throw e
+          return fpna.directory.request(projectId, `${key}-req`, {
+            user_id: user,
+            department_id: department,
+            project_id: null,
+            reason: reason.trim() || 'Organization-wide access',
+          })
+        }
+      }}
       onClose={onClose}
       onDone={onDone}
     >
@@ -486,6 +512,11 @@ function Assign({
           onChange={(v) => setWhere(v as 'all' | 'here')}
         />
       </FormField>
+      {where === 'all' && (
+        <FormField label="Reason (an organization-wide change waits for a second person)" required>
+          <Textarea maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </FormField>
+      )}
       {self && (
         <p role="alert" className="text-body text-danger">
           You cannot change your own financial access.

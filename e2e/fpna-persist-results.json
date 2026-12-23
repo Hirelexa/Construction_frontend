@@ -1,68 +1,68 @@
 [
- {
-  "name": "budget created and approved (FY2027)",
-  "path": "budgets?fy=2027",
-  "before": true,
-  "afterReload": true
- },
- {
-  "name": "twelve months of ₹10,00,000",
-  "path": "utilization?fy=2027",
-  "before": true,
-  "afterReload": true
- },
- {
-  "name": "carry-forward approved",
-  "path": "carry?fy=2026",
-  "before": true,
-  "afterReload": true
- },
- {
-  "name": "revised monthly budget shows the carry",
-  "path": "utilization?fy=2026",
-  "before": true,
-  "afterReload": true
- },
- {
-  "name": "marketing spend consumed",
-  "path": "utilization?fy=2026",
-  "before": true,
-  "afterReload": true
- },
- {
-  "name": "bank row matched",
-  "path": "matching",
-  "before": true,
-  "afterReload": true
- },
- {
-  "name": "facility drawn",
-  "path": "facilities",
-  "before": true,
-  "afterReload": true
- },
- {
-  "name": "forecast present",
-  "path": "forecast",
-  "before": true,
-  "afterReload": true
- },
- {
-  "name": "insight reviewed",
-  "path": "insights",
-  "before": true,
-  "afterReload": true
- },
- {
-  "name": "month close Oct 2026 present",
-  "path": "close?fy=2026",
-  "before": true,
-  "afterReload": true
- },
- {
-  "name": "audit trail",
-  "path": "reports",
-  "before": true,
-  "afterReload": true
- }
+  {
+    "name": "budget created and approved (FY2027)",
+    "path": "budgets?fy=2027",
+    "before": true,
+    "afterReload": true
+  },
+  {
+    "name": "twelve months of ₹10,00,000",
+    "path": "utilization?fy=2027",
+    "before": true,
+    "afterReload": true
+  },
+  {
+    "name": "carry-forward approved",
+    "path": "carry?fy=2026",
+    "before": true,
+    "afterReload": true
+  },
+  {
+    "name": "revised monthly budget shows the carry",
+    "path": "utilization?fy=2026",
+    "before": true,
+    "afterReload": true
+  },
+  {
+    "name": "marketing spend consumed",
+    "path": "utilization?fy=2026",
+    "before": true,
+    "afterReload": true
+  },
+  {
+    "name": "bank row matched",
+    "path": "matching",
+    "before": true,
+    "afterReload": true
+  },
+  {
+    "name": "facility drawn",
+    "path": "facilities",
+    "before": true,
+    "afterReload": true
+  },
+  {
+    "name": "forecast present",
+    "path": "forecast",
+    "before": true,
+    "afterReload": true
+  },
+  {
+    "name": "insight reviewed",
+    "path": "insights",
+    "before": true,
+    "afterReload": true
+  },
+  {
+    "name": "month close Oct 2026 present",
+    "path": "close?fy=2026",
+    "before": true,
+    "afterReload": true
+  },
+  {
+    "name": "audit trail",
+    "path": "reports",
+    "before": true,
+    "afterReload": true
+  }
 ]

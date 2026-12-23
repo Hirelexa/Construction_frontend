@@ -1,0 +1,246 @@
+import { useRef, useState } from 'react'
+import { Badge, Button, FormField, Input, Textarea } from '@shared/components'
+import { IntentKeys, fpna, moneyInput, type rc4, type rc4_3_2 } from '@shared/api/planning'
+import { NamedSelect } from '@shared/planning'
+import { errorMessage } from '@shared/api/client'
+import ActionDialog from '../spcf/ActionDialog'
+import { useFpna } from './fpnaState'
+import { useLabels } from './lookupApi'
+import { Money, Panel } from './ui'
+
+/**
+ * Retain or surrender unused budget (RC4.3.2). Retain keeps the unused amount where it is, as a decision on record; surrender gives
+ * it up. Neither moves money, creates a bank transaction or touches consumed, committed or reserved amounts: the server checks the
+ * amount against what is transferable and against the active unused-budget policy, and a different person approves it. The
+ * preview shows the available balance before and after and what blocks it.
+ */
+export default function UnusedActions({
+  plan,
+  rows,
+}: {
+  plan: rc4.Rc4Plan
+  rows: readonly rc4.Rc4Use[]
+}) {
+  const { projectId } = useFpna()
+  const labels = useLabels()
+  const keys = useState(() => new IntentKeys())[0]
+  const candidates = rows.filter(
+    (r) => r.plan_id === plan.id && !r.transferable.startsWith('-') && r.transferable !== '0.00',
+  )
+  const [line, setLine] = useState('')
+  const [kind, setKind] = useState<'retain' | 'surrender'>('retain')
+  const [amount, setAmount] = useState('')
+  const [reason, setReason] = useState('')
+  const [preview, setPreview] = useState<rc4_3_2.Rc432UnusedPreview | null>(null)
+  const [created, setCreated] = useState<rc4_3_2.Rc432Unused | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [deciding, setDeciding] = useState<rc4_3_2.Rc432Unused['actions'][number] | null>(null)
+  const row = candidates.find((r) => `${r.line_key}:${r.month}` === line)
+  const amt = moneyInput(amount)
+  const body = (): rc4_3_2.Rc432UnusedInput | null =>
+    row && amt && reason.trim().length >= 3
+      ? {
+          plan_id: plan.id,
+          line_key: row.line_key,
+          month: row.month,
+          kind,
+          amount: amt,
+          reason: reason.trim(),
+        }
+      : null
+  const reset = () => {
+    setPreview(null)
+    setCreated(null)
+  }
+  const doPreview = async () => {
+    const b = body()
+    if (!b) return
+    setBusy(true)
+    setError(null)
+    try {
+      setPreview(await fpna.unused.preview(projectId, keys.keyFor('unused-preview', b), b))
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const doCreate = async () => {
+    const b = body()
+    if (!b || !preview) return
+    setBusy(true)
+    setError(null)
+    try {
+      setCreated(
+        await fpna.unused.create(
+          projectId,
+          keys.keyFor('unused-create', { b, d: preview.digest }),
+          { data: b, digest: preview.digest },
+        ),
+      )
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Panel title="Retain or surrender unused budget">
+      <p className="mb-3 text-caption text-foreground-muted">
+        No money moves and no bank transaction is created. Retain keeps the unused amount on its
+        line; surrender gives it up. The amount cannot exceed what is transferable, and a different
+        person approves it.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <FormField label="Line and month">
+          <NamedSelect
+            placeholder="Choose"
+            options={candidates.map((r) => ({
+              id: `${r.line_key}:${r.month}`,
+              label: `${labels(r.dimensions.department_id)} · ${labels(r.dimensions.category_id)} · ${r.month} (transferable ${r.transferable})`,
+            }))}
+            value={line}
+            onChange={(v) => {
+              setLine(v)
+              reset()
+            }}
+          />
+        </FormField>
+        <FormField label="Action">
+          <NamedSelect
+            options={[
+              { id: 'retain', label: 'Retain' },
+              { id: 'surrender', label: 'Surrender' },
+            ]}
+            value={kind}
+            onChange={(v) => {
+              setKind(v as typeof kind)
+              reset()
+            }}
+          />
+        </FormField>
+        <FormField label="Amount (₹)" required>
+          <Input
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => {
+              setAmount(e.target.value.trim())
+              reset()
+            }}
+          />
+        </FormField>
+      </div>
+      <FormField label="Reason" required>
+        <Textarea
+          maxLength={1000}
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value)
+            reset()
+          }}
+        />
+      </FormField>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="primary" disabled={!body() || busy} onClick={doPreview}>
+          Preview
+        </Button>
+        <Button disabled={!preview?.valid || !!created || busy} onClick={doCreate}>
+          Save as draft
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-danger">
+          {error}
+        </p>
+      )}
+      {preview && (
+        <div className="mt-3 flex flex-col gap-1 text-body" aria-label="Preview">
+          <p>
+            <Badge tone={preview.valid ? 'success' : 'danger'}>
+              {preview.valid ? 'Allowed' : 'Not allowed'}
+            </Badge>{' '}
+            Available before <Money value={preview.available_before} /> · after{' '}
+            <Money value={preview.available_after} />
+            {preview.no_cash_effect && ' · no cash effect'}
+          </p>
+          {preview.blockers.length > 0 && (
+            <ul className="list-disc pl-5 text-danger">
+              {preview.blockers.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {created && (
+        <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Saved adjustment">
+          <Badge tone="info">{created.status}</Badge>
+          <span className="text-body">
+            {created.data.kind === 'retain' ? 'Retain' : 'Surrender'} saved as a draft.
+          </span>
+          {created.actions.map((a) => (
+            <Button key={a} size="sm" variant="outline" onClick={() => setDeciding(a)}>
+              {a.charAt(0).toUpperCase() + a.slice(1)}
+            </Button>
+          ))}
+        </div>
+      )}
+      {created && deciding && (
+        <UnusedDecide
+          item={created}
+          action={deciding}
+          onClose={() => setDeciding(null)}
+          onDone={(next) => {
+            setDeciding(null)
+            setCreated(next)
+          }}
+        />
+      )}
+    </Panel>
+  )
+}
+
+function UnusedDecide({
+  item,
+  action,
+  onClose,
+  onDone,
+}: {
+  item: rc4_3_2.Rc432Unused
+  action: rc4_3_2.Rc432Unused['actions'][number]
+  onClose: () => void
+  onDone: (next: rc4_3_2.Rc432Unused) => void
+}) {
+  const { projectId } = useFpna()
+  const [reason, setReason] = useState('')
+  const body: rc4_3_2.Rc432UnusedDecision = {
+    action,
+    expected_version: item.version,
+    reason: reason.trim(),
+    ...(item.approval_id && !['submit', 'cancel'].includes(action)
+      ? { approval_id: item.approval_id }
+      : {}),
+  }
+  const result = useRef<rc4_3_2.Rc432Unused | null>(null)
+  return (
+    <ActionDialog
+      title={action.charAt(0).toUpperCase() + action.slice(1)}
+      intent={`unused-${action}-${item.id}-${item.version}`}
+      body={body}
+      danger={action === 'reject' || action === 'cancel'}
+      canConfirm={reason.trim().length >= 3}
+      run={async (key) => {
+        const next = await fpna.unused.act(projectId, key, item.id, body)
+        result.current = next
+        return next
+      }}
+      onClose={onClose}
+      onDone={() => (result.current ? onDone(result.current) : onClose())}
+    >
+      <FormField label="Reason" required>
+        <Textarea maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </FormField>
+    </ActionDialog>
+  )
+}

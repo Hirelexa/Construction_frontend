@@ -3,7 +3,8 @@
 // SHA-256: 207a8b64a1db2ccd1d3f153c2728543a1a567665ead79441816eb92f6f064234
 // RC2 names that collide with the legacy runtime contract: Performance -> SalesPlanPerformance, RowIssue -> PlanningImportRowIssue.
 
-export const RC4_3_CONTRACT_SHA256 = '207a8b64a1db2ccd1d3f153c2728543a1a567665ead79441816eb92f6f064234'
+export const RC4_3_CONTRACT_SHA256 =
+  '207a8b64a1db2ccd1d3f153c2728543a1a567665ead79441816eb92f6f064234'
 export const RC4_3_VERSION = '4.3.0'
 
 import type * as Base from './rc4.generated'
@@ -50,7 +51,7 @@ export interface MilestoneReport {
 export interface Rc43Comparison {
   differences: Rc43Difference[]
   identical: boolean
-  kind: "planning" | "collections"
+  kind: 'planning' | 'collections'
   left: Rc43Version
   right: Rc43Version
   same_cutoff: boolean
@@ -85,7 +86,7 @@ export interface Rc43MyScope {
 
 export interface Rc43Recalculation {
   as_of: string
-  kind: "planning" | "collections"
+  kind: 'planning' | 'collections'
   note: string
   parent_id: string
   queued: boolean
@@ -114,7 +115,7 @@ export interface Rc43Version {
   calculated_at: string
   engine_version: string | null
   forecast_id: string
-  kind: "planning" | "collections"
+  kind: 'planning' | 'collections'
   note: string | null
   parent_id: string | null
   pinned: boolean | null
@@ -144,7 +145,7 @@ export type Rc4MatchPart = Base.Rc4MatchPart
 
 export interface app__modules__inventory__milestones__MilestoneOut {
   actual_approved_date?: string | null
-  approval_status?: "pending" | "submitted" | "approved" | "rejected"
+  approval_status?: 'pending' | 'submitted' | 'approved' | 'rejected'
   baseline_date?: string | null
   code?: string | null
   completed_at: string | null
@@ -156,167 +157,146 @@ export interface app__modules__inventory__milestones__MilestoneOut {
   rejection_reason?: string | null
   revised_forecast_date?: string | null
   seq: number
-  status: "yet_to_start" | "in_progress" | "completed"
+  status: 'yet_to_start' | 'in_progress' | 'completed'
   submitted_at?: string | null
   tower_id: string
-  trigger_type?: "booking" | "date" | "tower_construction" | "unit_construction" | "registration_handover"
+  trigger_type?:
+    'booking' | 'date' | 'tower_construction' | 'unit_construction' | 'registration_handover'
   verified_at?: string | null
 }
 
 import type { Rc2Operation } from './rc2.generated'
 export const RC4_3_OPERATIONS = [
   {
-    "operationId": "rc43ListDepartmentScopes",
-    "method": "GET",
-    "path": "/fpna/department-scopes",
-    "permission": "fpna_setup:view",
-    "idempotent": false,
-    "query": [
-      "user_id"
-    ],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc43ScopePage"
+    operationId: 'rc43ListDepartmentScopes',
+    method: 'GET',
+    path: '/fpna/department-scopes',
+    permission: 'fpna_setup:view',
+    idempotent: false,
+    query: ['user_id'],
+    requiredQuery: [],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc43ScopePage',
   },
   {
-    "operationId": "rc43CreateDepartmentScope",
-    "method": "POST",
-    "path": "/fpna/department-scopes",
-    "permission": "fpna_setup:manage",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc43ScopeInput",
-    "status": 201,
-    "response": "Rc43Scope"
+    operationId: 'rc43CreateDepartmentScope',
+    method: 'POST',
+    path: '/fpna/department-scopes',
+    permission: 'fpna_setup:manage',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc43ScopeInput',
+    status: 201,
+    response: 'Rc43Scope',
   },
   {
-    "operationId": "rc43MyScope",
-    "method": "GET",
-    "path": "/fpna/department-scopes/me",
-    "permission": "fpna_access:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc43MyScope"
+    operationId: 'rc43MyScope',
+    method: 'GET',
+    path: '/fpna/department-scopes/me',
+    permission: 'fpna_access:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc43MyScope',
   },
   {
-    "operationId": "rc43DeleteDepartmentScope",
-    "method": "DELETE",
-    "path": "/fpna/department-scopes/{id}",
-    "permission": "fpna_setup:manage",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc43Scope"
+    operationId: 'rc43DeleteDepartmentScope',
+    method: 'DELETE',
+    path: '/fpna/department-scopes/{id}',
+    permission: 'fpna_setup:manage',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc43Scope',
   },
   {
-    "operationId": "rc43ListForecastVersions",
-    "method": "GET",
-    "path": "/fpna/forecast-versions",
-    "permission": "fpna_forecast:view",
-    "idempotent": false,
-    "query": [
-      "kind",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc43VersionPage"
+    operationId: 'rc43ListForecastVersions',
+    method: 'GET',
+    path: '/fpna/forecast-versions',
+    permission: 'fpna_forecast:view',
+    idempotent: false,
+    query: ['kind', 'cursor', 'limit'],
+    requiredQuery: [],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc43VersionPage',
   },
   {
-    "operationId": "rc43CompareForecasts",
-    "method": "GET",
-    "path": "/fpna/forecast-versions/compare",
-    "permission": "fpna_forecast:view",
-    "idempotent": false,
-    "query": [
-      "left",
-      "right"
-    ],
-    "requiredQuery": [
-      "left",
-      "right"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc43Comparison"
+    operationId: 'rc43CompareForecasts',
+    method: 'GET',
+    path: '/fpna/forecast-versions/compare',
+    permission: 'fpna_forecast:view',
+    idempotent: false,
+    query: ['left', 'right'],
+    requiredQuery: ['left', 'right'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc43Comparison',
   },
   {
-    "operationId": "rc43GetForecastVersion",
-    "method": "GET",
-    "path": "/fpna/forecast-versions/{id}",
-    "permission": "fpna_forecast:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc43Version"
+    operationId: 'rc43GetForecastVersion',
+    method: 'GET',
+    path: '/fpna/forecast-versions/{id}',
+    permission: 'fpna_forecast:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc43Version',
   },
   {
-    "operationId": "rc43RecalculateForecast",
-    "method": "POST",
-    "path": "/fpna/forecast-versions/{id}/recalculate",
-    "permission": "fpna_forecast:run",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 202,
-    "response": "Rc43Recalculation"
+    operationId: 'rc43RecalculateForecast',
+    method: 'POST',
+    path: '/fpna/forecast-versions/{id}/recalculate',
+    permission: 'fpna_forecast:run',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 202,
+    response: 'Rc43Recalculation',
   },
   {
-    "operationId": "rc43UpdateMatch",
-    "method": "PUT",
-    "path": "/fpna/matches/{id}",
-    "permission": "fpna_bank:match",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc43MatchEdit",
-    "status": 200,
-    "response": "Rc4Match"
+    operationId: 'rc43UpdateMatch',
+    method: 'PUT',
+    path: '/fpna/matches/{id}',
+    permission: 'fpna_bank:match',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc43MatchEdit',
+    status: 200,
+    response: 'Rc4Match',
   },
   {
-    "operationId": "rc43AddMissingMilestones",
-    "method": "POST",
-    "path": "/milestone-templates/{template_id}/add-missing",
-    "permission": "inventory:manage",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "template_id"
-    ],
-    "body": "AddMissingRequest",
-    "status": 200,
-    "response": "ApplyTemplateOut"
-  }
+    operationId: 'rc43AddMissingMilestones',
+    method: 'POST',
+    path: '/milestone-templates/{template_id}/add-missing',
+    permission: 'inventory:manage',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['template_id'],
+    body: 'AddMissingRequest',
+    status: 200,
+    response: 'ApplyTemplateOut',
+  },
 ] as const satisfies readonly Rc2Operation[]
 
 export type Rc4_3OperationId = (typeof RC4_3_OPERATIONS)[number]['operationId']

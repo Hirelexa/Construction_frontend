@@ -21,6 +21,7 @@ import {
 } from '@shared/planning'
 import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
+import UnusedActions from '../UnusedActions'
 import { useLabels } from '../lookupApi'
 import { usePagedList } from '../usePagedList'
 import {
@@ -118,6 +119,9 @@ export default function Movements({ mode }: { mode: 'carry' | 'transfer' }) {
             />
           )}
         </QueryBoundary>
+      )}
+      {mode === 'carry' && plan && use.status === 'ready' && can('fpna_budget:edit') && (
+        <UnusedActions plan={plan} rows={use.data.items} />
       )}
       <History planId={planId} mode={mode} />
     </div>

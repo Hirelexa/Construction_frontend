@@ -7,6 +7,7 @@ import { IntentKeys, fpna, type rc4 } from '@shared/api/planning'
 import { NamedSelect, QueryBoundary, monthLabel } from '@shared/planning'
 import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
+import { AutomationRuns, Recommendations } from '../Recommendations'
 import { usePagedList } from '../usePagedList'
 import { useNow } from '../useNow'
 import ActionDialog from '../../spcf/ActionDialog'
@@ -16,7 +17,7 @@ import { label } from '../format'
 import { route } from '../screens'
 
 /**
- * S19 AI insights. Each insight is computed from authorized data by deterministic rules (a model may
+ * S19 Financial insights. Each insight is computed from authorized data by deterministic rules (a model may
  * only restate it) and shows its evidence, assumptions and limits. Nothing here posts, pays, borrows
  * or changes a budget: review and dismiss only record a view, and a supported suggestion becomes a
  * fresh movement preview, then an ordinary draft that goes through the normal approval.
@@ -56,6 +57,8 @@ export default function Insights() {
         for a person to review: nothing is posted, paid, borrowed or changed until a human approves
         it through the normal workflow.
       </p>
+      <Recommendations />
+      <AutomationRuns />
       <Panel title="Run an analysis">
         <div className="grid gap-3 sm:grid-cols-3">
           <FormField label="Forecast">

@@ -1,63 +1,6 @@
 {
- "at": "2026-12-23T15:59:00.338Z",
- "widths": [
-  320,
-  375,
-  768,
-  1024,
-  1440,
-  1920
- ],
- "views": 42,
- "flagged": [
-  {
-   "w": 320,
-   "name": "none-assigned",
-   "issues": [
-    "horizontal overflow 328>320 DIV.flex items-center justify-end gap-2,DIV.relative inline-block,BUTTON.flex h-[44px] cursor-pointer items-cente"
-   ]
-  },
-  {
-   "w": 320,
-   "name": "department-access",
-   "issues": [
-    "horizontal overflow 328>320 DIV.flex items-center justify-end gap-2,DIV.relative inline-block,BUTTON.flex h-[44px] cursor-pointer items-cente"
-   ]
-  },
-  {
-   "w": 320,
-   "name": "forecast-history-compare",
-   "issues": [
-    "horizontal overflow 354>320 DIV.flex items-center justify-end gap-2,DIV.relative inline-block,BUTTON.flex h-[44px] cursor-pointer items-cente"
-   ]
-  },
-  {
-   "w": 320,
-   "name": "bank-matches",
-   "issues": [
-    "horizontal overflow 328>320 DIV.flex items-center justify-end gap-2,DIV.relative inline-block,BUTTON.flex h-[44px] cursor-pointer items-cente"
-   ]
-  },
-  {
-   "w": 320,
-   "name": "match-history-drawer",
-   "issues": [
-    "horizontal overflow 328>320 DIV.flex items-center justify-end gap-2,DIV.relative inline-block,BUTTON.flex h-[44px] cursor-pointer items-cente"
-   ]
-  },
-  {
-   "w": 320,
-   "name": "limited-banner",
-   "issues": [
-    "horizontal overflow 328>320 DIV.flex items-center justify-end gap-2,DIV.relative inline-block,BUTTON.flex h-[44px] cursor-pointer items-cente"
-   ]
-  },
-  {
-   "w": 320,
-   "name": "closed-screen",
-   "issues": [
-    "horizontal overflow 328>320 DIV.flex items-center justify-end gap-2,DIV.relative inline-block,BUTTON.flex h-[44px] cursor-pointer items-cente"
-   ]
-  }
- ]
+  "at": "2026-12-23T18:16:06.451Z",
+  "widths": [320, 375, 390, 768, 1024, 1440, 1920],
+  "views": 84,
+  "flagged": []
 }

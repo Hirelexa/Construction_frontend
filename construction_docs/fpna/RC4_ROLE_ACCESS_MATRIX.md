@@ -85,3 +85,19 @@ Grants are what `GET /projects/{project}/fpna/context` returns for the synthetic
 - **Multiple role assignments on one person:** not a state the backend allows (one organization role per user). Project roles are a separate list.
 - **A department-limited person who holds the export grant:** no synthetic role has both (the Marketing Head has no export grant), so whether an export is filtered by department could not be tested; it is refused outright today. A role with both is requested in `FRONTEND_FIXTURE_REQUESTS.md`.
 - **Search by a limited person:** the global search returns grouped results with no financial record kind for any account tested (Viewer, Marketing Head, Finance Head); a limited person's department search is the Department lookup, which lists only their departments (checked).
+
+## Update, 24 December 2026 (after the approved decisions)
+
+Read live from `GET /projects/{birch}/fpna/context`:
+
+| Account                  | Grants | `fpna_bank:assign` | `fpna_bank:match` | `fpna_bank:submit` | `fpna_bank:act` | All departments | Projects reachable in the browser                       |
+| ------------------------ | -----: | ------------------ | ----------------- | ------------------ | --------------- | --------------- | ------------------------------------------------------- |
+| Accounts Maker Two (new) |     30 | no                 | yes               | yes                | no              | yes             | the three "F10 Acceptance (synthetic)" projects only    |
+| Project Manager          |     42 | no                 | yes               | no                 | yes             | yes             | all six main projects                                   |
+| Finance Head             |     34 | **yes**            | yes               | yes                | yes             | yes             | Birch, Workbook Acceptance, F14, Workbook Acceptance UI |
+| Accounts Checker         |     34 | **yes**            | yes               | yes                | yes             | yes             | all six main projects                                   |
+
+- **The reassign grant is no longer Administrator-only:** the Accounts Checker and the Finance Head hold it. Reassigning, with a mandatory reason, was verified with the Accounts Checker as supervisor.
+- The Administrator has no automatic approval authority: a decision is offered only when the server lists it for the person, and anyone who prepared, corrected, held, assigned or sent a match is refused (403), including the supervisor who reassigned it.
+- **Not yet in the environment:** a distinct "Accounts Supervisor" account. The Accounts Checker plays that role.
+- Findings kept from the earlier matrix still apply: export needs `fpna_report:export` and download needs `planning:download`; the access managers cannot search people.

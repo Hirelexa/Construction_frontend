@@ -7,6 +7,7 @@ import type * as R41 from './rc4_1.generated'
 import type * as R42 from './rc4_2.generated'
 import type * as R43 from './rc4_3.generated'
 import type * as R431 from './rc4_3_1.generated'
+import type * as R432 from './rc4_3_2.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -181,6 +182,103 @@ export const forecastVersions = {
     get<R43.Rc43Comparison>('rc43CompareForecasts', p, undefined, { left, right }, c),
 }
 
+type Cur = { cursor?: string; limit?: number }
+/**
+ * RC4.3.2 (PROPOSED contract; the operations answer 404 until the backend serves them, which the screens show as "not available").
+ * Approval policies, access requests and the employee register, collections with original dates, classified cash, the export
+ * register, retain and surrender, budget policies and recommendations, annual reconciliation and the automation runs.
+ */
+export const approvalPolicies = {
+  list: (p: string, q: { transaction_type?: string; status?: string } & Cur = {}, c?: Common) =>
+    get<R432.Rc432PolicyPage>('rc432ListApprovalPolicies', p, undefined, q, c),
+  get: (p: string, id: string, c?: Common) =>
+    get<R432.Rc432Policy>('rc432GetApprovalPolicy', p, { id }, undefined, c),
+  create: (p: string, key: string, b: R432.Rc432PolicyInput) =>
+    send<R432.Rc432Policy>('rc432CreateApprovalPolicy', p, key, b),
+  update: (p: string, key: string, id: string, b: R432.Rc432PolicyInput) =>
+    send<R432.Rc432Policy>('rc432UpdateApprovalPolicy', p, key, b, { id }),
+  validate: (p: string, key: string, b: R432.Rc432PolicyInput) =>
+    send<R432.Rc432Validation>('rc432ValidateApprovalPolicy', p, key, b),
+  simulate: (p: string, key: string, b: R432.Rc432SimulationInput) =>
+    send<R432.Rc432Simulation>('rc432SimulateApproval', p, key, b),
+  act: (p: string, key: string, id: string, b: R432.Rc432PolicyAction) =>
+    send<R432.Rc432Policy>('rc432ActApprovalPolicy', p, key, b, { id }),
+  versions: (p: string, id: string, q: Cur = {}, c?: Common) =>
+    get<R432.Rc432PolicyPage>('rc432ListApprovalPolicyVersions', p, { id }, q, c),
+}
+export const accessDirectory = {
+  people: (
+    p: string,
+    q: { search?: string; department_id?: string; user_id?: string } & Cur = {},
+    c?: Common,
+  ) => get<R432.Rc432PersonPage>('rc432SearchPeople', p, undefined, q, c),
+  requests: (p: string, q: { status?: string; user_id?: string } & Cur = {}, c?: Common) =>
+    get<R432.Rc432AccessRequestPage>('rc432ListAccessRequests', p, undefined, q, c),
+  request: (p: string, key: string, b: R432.Rc432AccessRequestInput) =>
+    send<R432.Rc432AccessRequest>('rc432RequestAccess', p, key, b),
+  decide: (p: string, key: string, id: string, b: R432.Rc432AccessDecision) =>
+    send<R432.Rc432AccessRequest>('rc432DecideAccessRequest', p, key, b, { id }),
+}
+export const collections432 = {
+  list: (
+    p: string,
+    q: { as_of?: string; status?: string; scope?: string } & Cur = {},
+    c?: Common,
+  ) => get<R432.Rc432CollectionPage>('rc432ListCollections', p, undefined, q, c),
+}
+export const classifiedCash = {
+  list: (
+    p: string,
+    q: {
+      start?: string
+      end?: string
+      scope?: string
+      direction?: string
+      classification?: string
+      include_internal?: boolean
+    } & Cur = {},
+    c?: Common,
+  ) => get<R432.Rc432ClassifiedCashPage>('rc432ListClassifiedCash', p, undefined, q, c),
+}
+export const exportRegister = {
+  list: (p: string, q: { status?: string } & Cur = {}, c?: Common) =>
+    get<R432.Rc432ExportPage>('rc432ListExports', p, undefined, q, c),
+}
+export const unusedActions = {
+  preview: (p: string, key: string, b: R432.Rc432UnusedInput) =>
+    send<R432.Rc432UnusedPreview>('rc432PreviewUnusedAction', p, key, b),
+  create: (p: string, key: string, b: R432.Rc432UnusedCreate) =>
+    send<R432.Rc432Unused>('rc432CreateUnusedAction', p, key, b),
+  act: (p: string, key: string, id: string, b: R432.Rc432UnusedDecision) =>
+    send<R432.Rc432Unused>('rc432ActUnusedAction', p, key, b, { id }),
+}
+export const budgetPolicies = {
+  list: (p: string, q: { status?: string } & Cur = {}, c?: Common) =>
+    get<R432.Rc432BudgetPolicyPage>('rc432ListBudgetPolicies', p, undefined, q, c),
+  create: (p: string, key: string, b: R432.Rc432BudgetPolicyInput) =>
+    send<R432.Rc432BudgetPolicy>('rc432CreateBudgetPolicy', p, key, b),
+  update: (p: string, key: string, id: string, b: R432.Rc432BudgetPolicyInput) =>
+    send<R432.Rc432BudgetPolicy>('rc432UpdateBudgetPolicy', p, key, b, { id }),
+  act: (p: string, key: string, id: string, b: R432.Rc432PolicyAction) =>
+    send<R432.Rc432BudgetPolicy>('rc432ActBudgetPolicy', p, key, b, { id }),
+}
+export const recommendations = {
+  list: (p: string, q: { status?: string; month?: string } & Cur = {}, c?: Common) =>
+    get<R432.Rc432RecommendationPage>('rc432ListBudgetRecommendations', p, undefined, q, c),
+  act: (p: string, key: string, id: string, b: R432.Rc432RecommendationAction) =>
+    send<R432.Rc432Recommendation>('rc432ActBudgetRecommendation', p, key, b, { id }),
+}
+export const annualReconciliation = {
+  get: (p: string, id: string, c?: Common) =>
+    get<R432.Rc432Reconciliation>('rc432GetAnnualReconciliation', p, { id }, undefined, c),
+}
+export const automation = {
+  runs: (p: string, q: { rule?: string } & Cur = {}, c?: Common) =>
+    get<R432.Rc432AutomationRunPage>('rc432ListAutomationRuns', p, undefined, q, c),
+  run: (p: string, key: string, b: R432.Rc432AutomationInput) =>
+    send<R432.Rc432AutomationRunPage>('rc432RunAutomation', p, key, b),
+}
+
 export const forecasts = {
   /** Forecast against what was actually received, month by month (RC4.2). */
   compare: (p: string, forecast_id: string, c?: Common) =>
@@ -349,6 +447,16 @@ export const fpna = {
   scope: departmentScope,
   /** Forecast snapshot history (RC4.3). */
   versions: forecastVersions,
+  policies: approvalPolicies,
+  directory: accessDirectory,
+  collections: collections432,
+  classified: classifiedCash,
+  exportRegister,
+  unused: unusedActions,
+  budgetPolicies,
+  recommendations,
+  reconciliation: annualReconciliation,
+  automation,
   context: (p: string, c?: Common) =>
     get<R4.Rc4Context>('rc4GetContext', p, undefined, undefined, c),
   lookups: (p: string, q: { kind: string; search?: string } & Page4, c?: Common) =>

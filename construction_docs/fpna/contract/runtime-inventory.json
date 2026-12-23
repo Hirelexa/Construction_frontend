@@ -10,7 +10,8 @@
       "RC4.1": "67440c1a7c32888d80dd35c3ac5500b12c75f2be265b4a41e020bae0bf912954",
       "RC4.2": "9f6d1d8714f5efb2613a1883b45ef4d8dd9b72ff098459d954326a24c90bb019",
       "RC4.3": "207a8b64a1db2ccd1d3f153c2728543a1a567665ead79441816eb92f6f064234",
-      "RC4.3.1": "c527264c432445613bf02ab0764689cd8ad07b4a85d9de878549095e2ca7ad75"
+      "RC4.3.1": "c527264c432445613bf02ab0764689cd8ad07b4a85d9de878549095e2ca7ad75",
+      "RC4.3.2": "e74dd4659771f733990bf511cc2fb8d30969c68b3b91ef9d7eb52dcc144e5a0f"
     }
   },
   "counts": {
@@ -22,10 +23,11 @@
       "RC4.1": 11,
       "RC4.2": 17,
       "RC4.3": 10,
-      "RC4.3.1": 4
+      "RC4.3.1": 4,
+      "RC4.3.2": 27
     },
-    "listings_total": 197,
-    "distinct": 192,
+    "listings_total": 224,
+    "distinct": 219,
     "restated": 5,
     "runtime_operations": 1067,
     "runtime_in_planning_families": 220,
@@ -54,6 +56,143 @@
     }
   ],
   "contract_not_at_runtime": [],
+  "proposed_not_yet_at_runtime": [
+    {
+      "id": "rc432SearchPeople",
+      "contract": "GET /fpna/access-people",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ListAccessRequests",
+      "contract": "GET /fpna/access-requests",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432RequestAccess",
+      "contract": "POST /fpna/access-requests",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432DecideAccessRequest",
+      "contract": "POST /fpna/access-requests/{id}/actions",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ListApprovalPolicies",
+      "contract": "GET /fpna/approval-policies",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432CreateApprovalPolicy",
+      "contract": "POST /fpna/approval-policies",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432SimulateApproval",
+      "contract": "POST /fpna/approval-policies/simulate",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ValidateApprovalPolicy",
+      "contract": "POST /fpna/approval-policies/validate",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432GetApprovalPolicy",
+      "contract": "GET /fpna/approval-policies/{id}",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432UpdateApprovalPolicy",
+      "contract": "PUT /fpna/approval-policies/{id}",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ActApprovalPolicy",
+      "contract": "POST /fpna/approval-policies/{id}/actions",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ListApprovalPolicyVersions",
+      "contract": "GET /fpna/approval-policies/{id}/versions",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ListAutomationRuns",
+      "contract": "GET /fpna/automation/runs",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432RunAutomation",
+      "contract": "POST /fpna/automation/runs",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ListBudgetPolicies",
+      "contract": "GET /fpna/budget-policies",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432CreateBudgetPolicy",
+      "contract": "POST /fpna/budget-policies",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432UpdateBudgetPolicy",
+      "contract": "PUT /fpna/budget-policies/{id}",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ActBudgetPolicy",
+      "contract": "POST /fpna/budget-policies/{id}/actions",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ListBudgetRecommendations",
+      "contract": "GET /fpna/budget-recommendations",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ActBudgetRecommendation",
+      "contract": "POST /fpna/budget-recommendations/{id}/actions",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432GetAnnualReconciliation",
+      "contract": "GET /fpna/budgets/{id}/annual-reconciliation",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ListClassifiedCash",
+      "contract": "GET /fpna/cash-classified",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ListCollections",
+      "contract": "GET /fpna/collections",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ListExports",
+      "contract": "GET /fpna/exports",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432CreateUnusedAction",
+      "contract": "POST /fpna/unused-actions",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432PreviewUnusedAction",
+      "contract": "POST /fpna/unused-actions/preview",
+      "releases": "RC4.3.2"
+    },
+    {
+      "id": "rc432ActUnusedAction",
+      "contract": "POST /fpna/unused-actions/{id}/actions",
+      "releases": "RC4.3.2"
+    }
+  ],
   "method_or_path_differs": [],
   "renamed_at_runtime": [],
   "permission_differs": [
@@ -337,7 +476,7 @@
       "method": "GET",
       "path": "/collection-forecasts",
       "permission": "collections:view",
-      "browser": "driven by fpna-f14-ui, fpna-f24-legacy-ui, fpna-rc431-compare-ui"
+      "browser": "driven by fpna-f10-ui, fpna-f14-ui, fpna-f24-final-ui, fpna-f24-legacy-ui"
     },
     {
       "id": "compareScenarios",
@@ -1794,6 +1933,222 @@
       "path": "/fpna/matches/{id}/reassign",
       "permission": "fpna_bank:assign",
       "browser": "refusals verified live (403 for makers); success BLOCKED: only the Administrator role holds fpna_bank:assign and that account is login-throttled"
+    },
+    {
+      "id": "rc432ActApprovalPolicy",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/approval-policies/{id}/actions",
+      "permission": "fpna_policy:manage",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ActBudgetPolicy",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/budget-policies/{id}/actions",
+      "permission": "fpna_policy:manage",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ActBudgetRecommendation",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/budget-recommendations/{id}/actions",
+      "permission": "fpna_budget:edit",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ActUnusedAction",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/unused-actions/{id}/actions",
+      "permission": "fpna_budget:submit",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432CreateApprovalPolicy",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/approval-policies",
+      "permission": "fpna_policy:manage",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432CreateBudgetPolicy",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/budget-policies",
+      "permission": "fpna_policy:manage",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432CreateUnusedAction",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/unused-actions",
+      "permission": "fpna_budget:edit",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432DecideAccessRequest",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/access-requests/{id}/actions",
+      "permission": "fpna_setup:manage",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432GetAnnualReconciliation",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/budgets/{id}/annual-reconciliation",
+      "permission": "fpna_budget:view",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432GetApprovalPolicy",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/approval-policies/{id}",
+      "permission": "fpna_policy:view",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ListAccessRequests",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/access-requests",
+      "permission": "fpna_setup:view",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ListApprovalPolicies",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/approval-policies",
+      "permission": "fpna_policy:view",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ListApprovalPolicyVersions",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/approval-policies/{id}/versions",
+      "permission": "fpna_policy:view",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ListAutomationRuns",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/automation/runs",
+      "permission": "fpna_insight:view",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ListBudgetPolicies",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/budget-policies",
+      "permission": "fpna_budget:view",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ListBudgetRecommendations",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/budget-recommendations",
+      "permission": "fpna_budget:view",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ListClassifiedCash",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/cash-classified",
+      "permission": "fpna_cash:view",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ListCollections",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/collections",
+      "permission": "fpna_cash:view",
+      "browser": "driven by fpna-f24-legacy-ui, fpna-transfers-ui"
+    },
+    {
+      "id": "rc432ListExports",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/exports",
+      "permission": "fpna_report:export",
+      "browser": "driven by fpna-f22-final-ui"
+    },
+    {
+      "id": "rc432PreviewUnusedAction",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/unused-actions/preview",
+      "permission": "fpna_budget:edit",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432RequestAccess",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/access-requests",
+      "permission": "fpna_setup:manage",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432RunAutomation",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/automation/runs",
+      "permission": "fpna_policy:manage",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432SearchPeople",
+      "release": "RC4.3.2",
+      "method": "GET",
+      "path": "/fpna/access-people",
+      "permission": "fpna_setup:view",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432SimulateApproval",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/approval-policies/simulate",
+      "permission": "fpna_policy:view",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432UpdateApprovalPolicy",
+      "release": "RC4.3.2",
+      "method": "PUT",
+      "path": "/fpna/approval-policies/{id}",
+      "permission": "fpna_policy:manage",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432UpdateBudgetPolicy",
+      "release": "RC4.3.2",
+      "method": "PUT",
+      "path": "/fpna/budget-policies/{id}",
+      "permission": "fpna_policy:manage",
+      "browser": "no browser script drives it"
+    },
+    {
+      "id": "rc432ValidateApprovalPolicy",
+      "release": "RC4.3.2",
+      "method": "POST",
+      "path": "/fpna/approval-policies/validate",
+      "permission": "fpna_policy:manage",
+      "browser": "no browser script drives it"
     }
   ]
 }

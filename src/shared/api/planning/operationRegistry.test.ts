@@ -8,6 +8,7 @@ import { RC4_1_OPERATIONS } from './rc4_1.generated'
 import { RC4_2_OPERATIONS } from './rc4_2.generated'
 import { RC4_3_OPERATIONS } from './rc4_3.generated'
 import { RC4_3_1_OPERATIONS } from './rc4_3_1.generated'
+import { RC4_3_2_OPERATIONS } from './rc4_3_2.generated'
 import { isOperationVerified } from './capabilities'
 import { operationOf } from './transport'
 import type { PlanningOperationId } from './operations'
@@ -27,6 +28,7 @@ const RELEASES = {
   'RC4.2': RC4_2_OPERATIONS,
   'RC4.3': RC4_3_OPERATIONS,
   'RC4.3.1': RC4_3_1_OPERATIONS,
+  'RC4.3.2': RC4_3_2_OPERATIONS,
 } as const
 const all = Object.values(RELEASES).flat() as readonly {
   operationId: string
@@ -90,6 +92,12 @@ describe('the application against the backend runtime inventory', () => {
 
   it('has no operation the runtime lacks, renames or serves on another path', () => {
     expect(inventory.contract_not_at_runtime).toEqual([])
+    // proposed operations are expected to be missing until the backend verifies them; every one must be a RC4.3.2 operation
+    expect(
+      (inventory.proposed_not_yet_at_runtime as { id: string }[]).every((p) =>
+        p.id.startsWith('rc432'),
+      ),
+    ).toBe(true)
     expect(inventory.method_or_path_differs).toEqual([])
     expect(inventory.renamed_at_runtime).toEqual([])
   })
@@ -109,6 +117,20 @@ describe('the application against the backend runtime inventory', () => {
         'rc41ListSources',
         'rc41UpdateLender',
       ].sort(),
+    )
+  })
+
+  it('lists the RC4.3.2 operations that are still only proposed, so none is mistaken for a served one', () => {
+    const proposed = (inventory.proposed_not_yet_at_runtime as { id: string }[])
+      .map((p) => p.id)
+      .sort()
+    const all32 = ids(RC4_3_2_OPERATIONS).sort()
+    // Every RC4.3.2 operation is either proposed or served; when the backend verifies one it leaves this list.
+    expect(all32.filter((i) => !proposed.includes(i))).toEqual(
+      inventory.operations
+        .filter((o) => o.release === 'RC4.3.2' && !proposed.includes(o.id))
+        .map((o) => o.id)
+        .sort(),
     )
   })
 

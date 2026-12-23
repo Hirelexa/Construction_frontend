@@ -3,7 +3,8 @@
 // SHA-256: 9f6d1d8714f5efb2613a1883b45ef4d8dd9b72ff098459d954326a24c90bb019
 // RC2 names that collide with the legacy runtime contract: Performance -> SalesPlanPerformance, RowIssue -> PlanningImportRowIssue.
 
-export const RC4_2_CONTRACT_SHA256 = '9f6d1d8714f5efb2613a1883b45ef4d8dd9b72ff098459d954326a24c90bb019'
+export const RC4_2_CONTRACT_SHA256 =
+  '9f6d1d8714f5efb2613a1883b45ef4d8dd9b72ff098459d954326a24c90bb019'
 export const RC4_2_VERSION = '4.2.1'
 
 import type * as Base from './rc4.generated'
@@ -46,7 +47,15 @@ export interface Rc41MappingChange {
   department_id: string
   expected_version: number
   key_id?: string | null
-  module: "expense" | "marketing_plan" | "marketing_spend" | "contractor" | "labour_cost" | "payroll" | "refund_request" | "loan_interest"
+  module:
+    | 'expense'
+    | 'marketing_plan'
+    | 'marketing_spend'
+    | 'contractor'
+    | 'labour_cost'
+    | 'payroll'
+    | 'refund_request'
+    | 'loan_interest'
 }
 
 export interface Rc41MappingInput {
@@ -55,7 +64,15 @@ export interface Rc41MappingInput {
   cost_center_id: string
   department_id: string
   key_id?: string | null
-  module: "expense" | "marketing_plan" | "marketing_spend" | "contractor" | "labour_cost" | "payroll" | "refund_request" | "loan_interest"
+  module:
+    | 'expense'
+    | 'marketing_plan'
+    | 'marketing_spend'
+    | 'contractor'
+    | 'labour_cost'
+    | 'payroll'
+    | 'refund_request'
+    | 'loan_interest'
 }
 
 export interface Rc41MappingPage {
@@ -82,7 +99,7 @@ export interface Rc41RefreshJob {
 export interface Rc42Comparison {
   as_of: string
   forecast_id: string
-  kind: "historical" | "rolling"
+  kind: 'historical' | 'rolling'
   months: Rc42ComparisonMonth[]
   note: string
 }
@@ -110,7 +127,7 @@ export interface Rc42HistoryItem {
 export interface Rc42Impact {
   amount: string
   bank_account_id: string
-  direction: "in" | "out"
+  direction: 'in' | 'out'
   month: string
   period_locked: boolean
   project_id: string
@@ -127,8 +144,8 @@ export interface Rc42Leg {
   bank_account_id: string
   cash_id: string | null
   cash_version: number | null
-  direction: "in" | "out"
-  leg: "source" | "destination"
+  direction: 'in' | 'out'
+  leg: 'source' | 'destination'
   matched: string
   project_id: string
   remaining: string
@@ -144,7 +161,7 @@ export interface Rc42Preview {
 
 export interface Rc42ProposedMatch {
   amount: string
-  leg: "source" | "destination"
+  leg: 'source' | 'destination'
   match_id: string
   project_id: string
 }
@@ -158,7 +175,7 @@ export interface Rc42ReconcileLeg {
   amount?: string | null
   bank_row_id: string
   bank_version: number
-  leg: "source" | "destination"
+  leg: 'source' | 'destination'
 }
 
 export interface Rc42Reconciled {
@@ -185,7 +202,7 @@ export interface Rc42Transfer {
   approved_by: string | null
   created_at: string
   created_by: string | null
-  currency: "INR"
+  currency: 'INR'
   destination_account_id: string
   destination_project_id: string
   evidence_id: string | null
@@ -194,7 +211,8 @@ export interface Rc42Transfer {
   id: string
   legs: Rc42Leg[]
   reason: string
-  reconciliation_status: "not_applicable" | "not_reconciled" | "partially_reconciled" | "reconciled" | "reversed"
+  reconciliation_status:
+    'not_applicable' | 'not_reconciled' | 'partially_reconciled' | 'reconciled' | 'reversed'
   recorded_at: string | null
   recorded_by: string | null
   reference: string
@@ -203,14 +221,22 @@ export interface Rc42Transfer {
   reversed_by: string | null
   source_account_id: string
   source_project_id: string
-  status: "draft" | "submitted" | "returned" | "rejected" | "cancelled" | "approved" | "recorded" | "reversed"
+  status:
+    | 'draft'
+    | 'submitted'
+    | 'returned'
+    | 'rejected'
+    | 'cancelled'
+    | 'approved'
+    | 'recorded'
+    | 'reversed'
   transfer_date: string
   version: number
 }
 
 export interface Rc42TransferInput {
   amount: string
-  currency: "INR"
+  currency: 'INR'
   destination_account_id: string
   destination_project_id: string
   evidence_id?: string | null
@@ -236,267 +262,226 @@ export type Rc4Failure = Base.Rc4Failure
 import type { Rc2Operation } from './rc2.generated'
 export const RC4_2_OPERATIONS = [
   {
-    "operationId": "rc41UploadDebtEvidence",
-    "method": "POST",
-    "path": "/fpna/facilities/{id}/evidence",
-    "permission": "fpna_debt:record",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "FormData",
-    "status": 201,
-    "response": "Document"
+    operationId: 'rc41UploadDebtEvidence',
+    method: 'POST',
+    path: '/fpna/facilities/{id}/evidence',
+    permission: 'fpna_debt:record',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'FormData',
+    status: 201,
+    response: 'Document',
   },
   {
-    "operationId": "rc42CompareForecast",
-    "method": "GET",
-    "path": "/fpna/forecast-comparison",
-    "permission": "fpna_forecast:view",
-    "idempotent": false,
-    "query": [
-      "forecast_id"
-    ],
-    "requiredQuery": [
-      "forecast_id"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc42Comparison"
+    operationId: 'rc42CompareForecast',
+    method: 'GET',
+    path: '/fpna/forecast-comparison',
+    permission: 'fpna_forecast:view',
+    idempotent: false,
+    query: ['forecast_id'],
+    requiredQuery: ['forecast_id'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc42Comparison',
   },
   {
-    "operationId": "rc41GetForecastFreshness",
-    "method": "GET",
-    "path": "/fpna/forecasts/{id}/freshness",
-    "permission": "fpna_forecast:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc41Freshness"
+    operationId: 'rc41GetForecastFreshness',
+    method: 'GET',
+    path: '/fpna/forecasts/{id}/freshness',
+    permission: 'fpna_forecast:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc41Freshness',
   },
   {
-    "operationId": "rc41ResolvePeople",
-    "method": "GET",
-    "path": "/fpna/people",
-    "permission": "fpna_access:view",
-    "idempotent": false,
-    "query": [
-      "ids"
-    ],
-    "requiredQuery": [
-      "ids"
-    ],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc41PersonPage"
+    operationId: 'rc41ResolvePeople',
+    method: 'GET',
+    path: '/fpna/people',
+    permission: 'fpna_access:view',
+    idempotent: false,
+    query: ['ids'],
+    requiredQuery: ['ids'],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc41PersonPage',
   },
   {
-    "operationId": "rc41ListMappings",
-    "method": "GET",
-    "path": "/fpna/source-mappings",
-    "permission": "fpna_setup:view",
-    "idempotent": false,
-    "query": [
-      "module",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc41MappingPage"
+    operationId: 'rc41ListMappings',
+    method: 'GET',
+    path: '/fpna/source-mappings',
+    permission: 'fpna_setup:view',
+    idempotent: false,
+    query: ['module', 'cursor', 'limit'],
+    requiredQuery: [],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc41MappingPage',
   },
   {
-    "operationId": "rc41CreateMapping",
-    "method": "POST",
-    "path": "/fpna/source-mappings",
-    "permission": "fpna_setup:manage",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc41MappingInput",
-    "status": 201,
-    "response": "inline"
+    operationId: 'rc41CreateMapping',
+    method: 'POST',
+    path: '/fpna/source-mappings',
+    permission: 'fpna_setup:manage',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc41MappingInput',
+    status: 201,
+    response: 'inline',
   },
   {
-    "operationId": "rc41DeleteMapping",
-    "method": "DELETE",
-    "path": "/fpna/source-mappings/{id}",
-    "permission": "fpna_setup:manage",
-    "idempotent": true,
-    "query": [
-      "expected_version"
-    ],
-    "requiredQuery": [
-      "expected_version"
-    ],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "inline"
+    operationId: 'rc41DeleteMapping',
+    method: 'DELETE',
+    path: '/fpna/source-mappings/{id}',
+    permission: 'fpna_setup:manage',
+    idempotent: true,
+    query: ['expected_version'],
+    requiredQuery: ['expected_version'],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'inline',
   },
   {
-    "operationId": "rc41UpdateMapping",
-    "method": "PUT",
-    "path": "/fpna/source-mappings/{id}",
-    "permission": "fpna_setup:manage",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc41MappingChange",
-    "status": 200,
-    "response": "inline"
+    operationId: 'rc41UpdateMapping',
+    method: 'PUT',
+    path: '/fpna/source-mappings/{id}',
+    permission: 'fpna_setup:manage',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc41MappingChange',
+    status: 200,
+    response: 'inline',
   },
   {
-    "operationId": "rc42ListTransfers",
-    "method": "GET",
-    "path": "/fpna/transfers",
-    "permission": "fpna_fundtransfer:view",
-    "idempotent": false,
-    "query": [
-      "direction",
-      "status",
-      "cursor",
-      "limit"
-    ],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": null,
-    "status": 200,
-    "response": "Rc42TransferPage"
+    operationId: 'rc42ListTransfers',
+    method: 'GET',
+    path: '/fpna/transfers',
+    permission: 'fpna_fundtransfer:view',
+    idempotent: false,
+    query: ['direction', 'status', 'cursor', 'limit'],
+    requiredQuery: [],
+    pathParams: [],
+    body: null,
+    status: 200,
+    response: 'Rc42TransferPage',
   },
   {
-    "operationId": "rc42CreateTransfer",
-    "method": "POST",
-    "path": "/fpna/transfers",
-    "permission": "fpna_fundtransfer:create",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc42TransferInput",
-    "status": 201,
-    "response": "Rc42Transfer"
+    operationId: 'rc42CreateTransfer',
+    method: 'POST',
+    path: '/fpna/transfers',
+    permission: 'fpna_fundtransfer:create',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc42TransferInput',
+    status: 201,
+    response: 'Rc42Transfer',
   },
   {
-    "operationId": "rc42PreviewTransfer",
-    "method": "POST",
-    "path": "/fpna/transfers/preview",
-    "permission": "fpna_fundtransfer:create",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [],
-    "body": "Rc42TransferInput",
-    "status": 200,
-    "response": "Rc42Preview"
+    operationId: 'rc42PreviewTransfer',
+    method: 'POST',
+    path: '/fpna/transfers/preview',
+    permission: 'fpna_fundtransfer:create',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: [],
+    body: 'Rc42TransferInput',
+    status: 200,
+    response: 'Rc42Preview',
   },
   {
-    "operationId": "rc42GetTransfer",
-    "method": "GET",
-    "path": "/fpna/transfers/{id}",
-    "permission": "fpna_fundtransfer:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc42Transfer"
+    operationId: 'rc42GetTransfer',
+    method: 'GET',
+    path: '/fpna/transfers/{id}',
+    permission: 'fpna_fundtransfer:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc42Transfer',
   },
   {
-    "operationId": "rc42ActTransfer",
-    "method": "POST",
-    "path": "/fpna/transfers/{id}/actions",
-    "permission": "fpna_fundtransfer:view",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc4Decision",
-    "status": 200,
-    "response": "Rc42Transfer"
+    operationId: 'rc42ActTransfer',
+    method: 'POST',
+    path: '/fpna/transfers/{id}/actions',
+    permission: 'fpna_fundtransfer:view',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc4Decision',
+    status: 200,
+    response: 'Rc42Transfer',
   },
   {
-    "operationId": "rc42TransferHistory",
-    "method": "GET",
-    "path": "/fpna/transfers/{id}/history",
-    "permission": "fpna_fundtransfer:view",
-    "idempotent": false,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": null,
-    "status": 200,
-    "response": "Rc42History"
+    operationId: 'rc42TransferHistory',
+    method: 'GET',
+    path: '/fpna/transfers/{id}/history',
+    permission: 'fpna_fundtransfer:view',
+    idempotent: false,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: null,
+    status: 200,
+    response: 'Rc42History',
   },
   {
-    "operationId": "rc42ReconcileTransfer",
-    "method": "POST",
-    "path": "/fpna/transfers/{id}/reconcile",
-    "permission": "fpna_fundtransfer:view",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc42Reconcile",
-    "status": 201,
-    "response": "Rc42Reconciled"
+    operationId: 'rc42ReconcileTransfer',
+    method: 'POST',
+    path: '/fpna/transfers/{id}/reconcile',
+    permission: 'fpna_fundtransfer:view',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc42Reconcile',
+    status: 201,
+    response: 'Rc42Reconciled',
   },
   {
-    "operationId": "rc42RecordTransfer",
-    "method": "POST",
-    "path": "/fpna/transfers/{id}/record",
-    "permission": "fpna_fundtransfer:record",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc42Record",
-    "status": 200,
-    "response": "Rc42Transfer"
+    operationId: 'rc42RecordTransfer',
+    method: 'POST',
+    path: '/fpna/transfers/{id}/record',
+    permission: 'fpna_fundtransfer:record',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc42Record',
+    status: 200,
+    response: 'Rc42Transfer',
   },
   {
-    "operationId": "rc42ReverseTransfer",
-    "method": "POST",
-    "path": "/fpna/transfers/{id}/reverse",
-    "permission": "fpna_fundtransfer:reverse",
-    "idempotent": true,
-    "query": [],
-    "requiredQuery": [],
-    "pathParams": [
-      "id"
-    ],
-    "body": "Rc42Reverse",
-    "status": 200,
-    "response": "Rc42Transfer"
-  }
+    operationId: 'rc42ReverseTransfer',
+    method: 'POST',
+    path: '/fpna/transfers/{id}/reverse',
+    permission: 'fpna_fundtransfer:reverse',
+    idempotent: true,
+    query: [],
+    requiredQuery: [],
+    pathParams: ['id'],
+    body: 'Rc42Reverse',
+    status: 200,
+    response: 'Rc42Transfer',
+  },
 ] as const satisfies readonly Rc2Operation[]
 
 export type Rc4_2OperationId = (typeof RC4_2_OPERATIONS)[number]['operationId']

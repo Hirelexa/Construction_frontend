@@ -6,6 +6,7 @@ import type { Rc4_1OperationId } from './rc4_1.generated'
 import type { Rc4_2OperationId } from './rc4_2.generated'
 import type { Rc4_3OperationId } from './rc4_3.generated'
 import type { Rc4_3_1OperationId } from './rc4_3_1.generated'
+import type { Rc4_3_2OperationId } from './rc4_3_2.generated'
 
 /** Every operation the app may call: RC2 (68) plus supplement 1 (11). */
 export type PlanningOperationId =
@@ -17,3 +18,4 @@ export type PlanningOperationId =
   | Rc4_2OperationId
   | Rc4_3OperationId
   | Rc4_3_1OperationId
+  | Rc4_3_2OperationId

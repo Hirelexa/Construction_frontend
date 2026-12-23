@@ -1,13 +1,13 @@
 {
-  "at": "2026-12-23T16:56:20.846Z",
-  "reference": "F22FINAL-djp68",
+  "at": "2026-12-23T17:52:23.489Z",
+  "reference": "F22FINAL-fjqcp",
   "amount": "175000.00",
   "states": [
     {
       "label": "S0 before",
-      "birch_out": "501000.00",
+      "birch_out": "1088000.00",
       "birch_leg": 0,
-      "wb_in": "5218850.00",
+      "wb_in": "5805850.00",
       "wb_leg": 0,
       "org_external_out": "191000.00",
       "org_external_in": "13615700.00",
@@ -17,9 +17,9 @@
     },
     {
       "label": "S0b draft (no cash effect)",
-      "birch_out": "501000.00",
+      "birch_out": "1088000.00",
       "birch_leg": 0,
-      "wb_in": "5218850.00",
+      "wb_in": "5805850.00",
       "wb_leg": 0,
       "org_external_out": "191000.00",
       "org_external_in": "13615700.00",
@@ -29,9 +29,9 @@
     },
     {
       "label": "S1 approved, legs planned",
-      "birch_out": "676000.00",
+      "birch_out": "1263000.00",
       "birch_leg": 1,
-      "wb_in": "5393850.00",
+      "wb_in": "5980850.00",
       "wb_leg": 1,
       "org_external_out": "191000.00",
       "org_external_in": "13615700.00",
@@ -41,9 +41,9 @@
     },
     {
       "label": "S2 recorded",
-      "birch_out": "676000.00",
+      "birch_out": "1263000.00",
       "birch_leg": 1,
-      "wb_in": "5393850.00",
+      "wb_in": "5980850.00",
       "wb_leg": 1,
       "org_external_out": "191000.00",
       "org_external_in": "13615700.00",
@@ -53,9 +53,9 @@
     },
     {
       "label": "S3 both legs matched and approved",
-      "birch_out": "676000.00",
+      "birch_out": "1263000.00",
       "birch_leg": 1,
-      "wb_in": "5393850.00",
+      "wb_in": "5980850.00",
       "wb_leg": 1,
       "org_external_out": "191000.00",
       "org_external_in": "13615700.00",
@@ -65,9 +65,9 @@
     },
     {
       "label": "S4 matches reversed",
-      "birch_out": "676000.00",
+      "birch_out": "1263000.00",
       "birch_leg": 1,
-      "wb_in": "5393850.00",
+      "wb_in": "5980850.00",
       "wb_leg": 1,
       "org_external_out": "191000.00",
       "org_external_in": "13615700.00",
@@ -77,9 +77,9 @@
     },
     {
       "label": "S5 transfer reversed",
-      "birch_out": "501000.00",
+      "birch_out": "1088000.00",
       "birch_leg": 0,
-      "wb_in": "5218850.00",
+      "wb_in": "5805850.00",
       "wb_leg": 0,
       "org_external_out": "191000.00",
       "org_external_in": "13615700.00",
@@ -97,7 +97,7 @@
     {
       "name": "a fresh synthetic transfer is drafted (₹1,75,000, Birch to Workbook Acceptance)",
       "result": "PASS",
-      "note": "status 201, reference F22FINAL-djp68"
+      "note": "status 201, reference F22FINAL-fjqcp"
     },
     {
       "name": "submitted by the maker",
@@ -197,7 +197,7 @@
     {
       "name": "state S1: Birch outflow and Workbook inflow each rise by the transfer",
       "result": "PASS",
-      "note": "Birch 501000.00 → 676000.00; Workbook 5218850.00 → 5393850.00"
+      "note": "Birch 1088000.00 → 1263000.00; Workbook 5805850.00 → 5980850.00"
     },
     {
       "name": "state S3 (matched): both project registers still show the legs",
@@ -227,7 +227,7 @@
     {
       "name": "reversal restores the original balances",
       "result": "PASS",
-      "note": "Birch out 501000.00 (was 501000.00); Workbook in 5218850.00 (was 5218850.00)"
+      "note": "Birch out 1088000.00 (was 1088000.00); Workbook in 5805850.00 (was 5805850.00)"
     },
     {
       "name": "an organization cash export can be prepared",

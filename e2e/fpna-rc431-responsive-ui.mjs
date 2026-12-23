@@ -112,6 +112,14 @@ const mgr = await sweep('accounts_checker', CEDAR, [
   ],
 ])
 
+// Screens changed for RC4.3.2: their new parts say they are waiting for the server until the backend serves the operations
+await sweep('accounts_checker', CEDAR, [
+  ['rc432-cash-inflows', open('inflows')],
+  ['rc432-reports', open('reports')],
+  ['rc432-insights', open('insights')],
+  ['rc432-carry-forward', open('carry')],
+  ['rc432-utilisation-unused', open('utilization')],
+])
 // The maker: matches with the Held by column and the history drawer
 const maker = await sweep('accounts', CEDAR, [
   [

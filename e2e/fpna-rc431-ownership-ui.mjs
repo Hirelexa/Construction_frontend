@@ -1,5 +1,5 @@
 // RC4.3.1 bank match ownership in real browser sessions of independent synthetic users on Birch.
-//   Maker A = the Accounts Maker, Maker B = the Project Manager (holds the match grant), Checker = the Accounts Checker,
+//   Maker A = Accounts Maker Two, Maker B = the Project Manager (holds the match grant), Checker = the Accounts Checker,
 //   Finance Head = the person the workflow asks to decide. Supervisor reassignment needs fpna_bank:assign, which only the
 //   Administrator role holds; if that account cannot sign in (login throttle) those steps are recorded BLOCKED, never PASS.
 // Covers: draft ownership and the Held by column, an unrelated maker cannot correct or send it, stale and simultaneous
@@ -28,7 +28,7 @@ const blocked = (name, why) => rec(name, false, why, 'BLOCKED')
 const acct = (await api('finance_head', 'GET', `/projects/${BIRCH}/bank-accounts`)).body[0].id
 const wbAcct = (await api('finance_head', 'GET', `/projects/${WB}/bank-accounts`)).body[0].id
 async function leg(amount, ref) {
-  const tr = await api('accounts', 'POST', `${F}/transfers`, {
+  const tr = await api('accounts_maker_2', 'POST', `${F}/transfers`, {
     destination_project_id: WB,
     source_account_id: acct,
     destination_account_id: wbAcct,
@@ -49,10 +49,10 @@ async function leg(amount, ref) {
         : {}),
     })
   }
-  await dec('accounts', 'submit', 'Please approve')
+  await dec('accounts_maker_2', 'submit', 'Please approve')
   await dec('finance_head', 'approve', 'Approved')
-  const g = (await api('accounts', 'GET', `${F}/transfers/${tr.body.id}`)).body
-  const r = await api('accounts', 'POST', `${F}/transfers/${tr.body.id}/record`, {
+  const g = (await api('accounts_maker_2', 'GET', `${F}/transfers/${tr.body.id}`)).body
+  const r = await api('accounts_maker_2', 'POST', `${F}/transfers/${tr.body.id}/record`, {
     expected_version: g.version,
     executed_on: '2026-12-23',
     external_reference: `UTR-${ref}`,
@@ -82,7 +82,7 @@ rec('two synthetic cash lines and their bank rows are made', l1.ok && l2.ok)
 const bankRowFor = async (amount) =>
   (
     await api(
-      'accounts',
+      'accounts_maker_2',
       'GET',
       `${F}/bank-rows?start=2026-12-01&end=2026-12-31&account_id=${acct}&unmatched_only=true&limit=100`,
     )
@@ -90,7 +90,7 @@ const bankRowFor = async (amount) =>
 const cashFor = async (ref) =>
   (
     await api(
-      'accounts',
+      'accounts_maker_2',
       'GET',
       `${F}/cash?start=2026-12-01&end=2026-12-31&scope=project&direction=out&limit=100`,
     )
@@ -108,7 +108,7 @@ async function propose(role, amount, ref, why) {
 }
 const history = async (role, id) => (await api(role, 'GET', `${F}/matches/${id}/history`)).body
 const names = Object.fromEntries(
-  (await api('accounts', 'GET', `${F}/lookups?kind=user&limit=100`)).body.items.map((p) => [
+  (await api('pm', 'GET', `${F}/lookups?kind=user&limit=100`)).body.items.map((p) => [
     p.id,
     p.label,
   ]),
@@ -134,7 +134,7 @@ const confirmWith = async (page, text, button = /^Confirm$/) => {
 }
 
 // ================= 1. Maker A prepares a draft in the browser
-const A = await openSession(browser, 'accounts', { app: APP, project: BIRCH })
+const A = await openSession(browser, 'accounts_maker_2', { app: APP, project: BIRCH })
 await open(A.page)
 await A.page
   .locator('tr', { hasText: '₹41,000' })
@@ -158,9 +158,9 @@ const list = async (role) =>
       `${F}/matches?start=2026-12-01&end=2026-12-31&account_id=${acct}&limit=100`,
     )
   ).body.items
-let m1 = (await list('accounts')).find((x) => x.data.reason.includes(`OW ${tag}`))
+let m1 = (await list('accounts_maker_2')).find((x) => x.data.reason.includes(`OW ${tag}`))
 rec('Maker A saves a draft', m1?.status === 'draft', `${m1?.status} v${m1?.version}`)
-let h = await history('accounts', m1.id)
+let h = await history('accounts_maker_2', m1.id)
 const aId = h.owner_id
 rec(
   'the creator owns the draft',
@@ -251,7 +251,7 @@ rec(
   bReassign.status === 403,
   `status ${bReassign.status}`,
 )
-const aReassign = await api('accounts', 'POST', `${F}/matches/${m1.id}/reassign`, {
+const aReassign = await api('accounts_maker_2', 'POST', `${F}/matches/${m1.id}/reassign`, {
   expected_version: m1.version,
   to_user_id: aId,
   reason: 'No grant',
@@ -266,12 +266,12 @@ rec(
 const alloc = m1.data.allocations
 const stale0 = m1.version
 const [u1, u2] = await Promise.all([
-  api('accounts', 'PUT', `${F}/matches/${m1.id}`, {
+  api('accounts_maker_2', 'PUT', `${F}/matches/${m1.id}`, {
     expected_version: stale0,
     reason: `OW ${tag} parallel one`,
     allocations: alloc,
   }),
-  api('accounts', 'PUT', `${F}/matches/${m1.id}`, {
+  api('accounts_maker_2', 'PUT', `${F}/matches/${m1.id}`, {
     expected_version: stale0,
     reason: `OW ${tag} parallel two`,
     allocations: alloc,
@@ -283,9 +283,9 @@ rec(
   codes[0] === 200 && codes[1] === 409,
   codes.join(' and '),
 )
-m1 = (await api('accounts', 'GET', `${F}/matches/${m1.id}`)).body
+m1 = (await api('accounts_maker_2', 'GET', `${F}/matches/${m1.id}`)).body
 rec('the version rose by exactly one', m1.version === stale0 + 1, `v${stale0} to v${m1.version}`)
-const staleTry = await api('accounts', 'PUT', `${F}/matches/${m1.id}`, {
+const staleTry = await api('accounts_maker_2', 'PUT', `${F}/matches/${m1.id}`, {
   expected_version: stale0,
   reason: 'stale',
   allocations: alloc,
@@ -308,7 +308,7 @@ await row(A.page, `OW ${tag}`).getByRole('button', { name: 'Edit' }).click()
   await d.getByRole('button', { name: 'Save the correction' }).click()
   await A.page.waitForTimeout(2500)
 }
-m1 = (await api('accounts', 'GET', `${F}/matches/${m1.id}`)).body
+m1 = (await api('accounts_maker_2', 'GET', `${F}/matches/${m1.id}`)).body
 rec(
   'the owner corrects the draft in the browser',
   m1.data.allocations[0].amount === '40500.00',
@@ -319,15 +319,15 @@ await row(A.page, `OW ${tag}`)
   .getByRole('button', { name: /^submit$/i })
   .click()
 await confirmWith(A.page, 'Ready for review')
-m1 = (await api('accounts', 'GET', `${F}/matches/${m1.id}`)).body
+m1 = (await api('accounts_maker_2', 'GET', `${F}/matches/${m1.id}`)).body
 rec('the owner sends it for approval', m1.status === 'submitted', m1.status)
-const dup = await api('accounts', 'POST', `${F}/matches/${m1.id}/actions`, {
+const dup = await api('accounts_maker_2', 'POST', `${F}/matches/${m1.id}/actions`, {
   expected_version: m1.version,
   action: 'submit',
   reason: 'again',
 })
 rec('sending twice is refused', dup.status >= 400, `status ${dup.status}`)
-const selfOk = await api('accounts', 'POST', `${F}/matches/${m1.id}/actions`, {
+const selfOk = await api('accounts_maker_2', 'POST', `${F}/matches/${m1.id}/actions`, {
   expected_version: m1.version,
   action: 'approve',
   reason: 'mine',
@@ -338,7 +338,7 @@ rec(
   selfOk.status === 403,
   `status ${selfOk.status}`,
 )
-m1 = (await api('accounts', 'GET', `${F}/matches/${m1.id}`)).body
+m1 = (await api('accounts_maker_2', 'GET', `${F}/matches/${m1.id}`)).body
 
 // ================= 5. The Finance Head returns it with a comment; it stays with its owner
 const FH = await openSession(browser, 'finance_head', { app: APP, project: BIRCH })
@@ -358,9 +358,9 @@ await confirmWith(
   'Please correct: the bank row shows 41,000, not 40,500',
   /^(Confirm|Return)$/,
 )
-m1 = (await api('accounts', 'GET', `${F}/matches/${m1.id}`)).body
+m1 = (await api('accounts_maker_2', 'GET', `${F}/matches/${m1.id}`)).body
 rec('returned with a comment', m1.status === 'returned', m1.status)
-h = await history('accounts', m1.id)
+h = await history('accounts_maker_2', m1.id)
 rec(
   'a returned match stays with its owner (Maker A)',
   h.owner_id === aId,
@@ -395,7 +395,7 @@ await row(A.page, `OW ${tag}`)
   .getByRole('button', { name: /^submit$/i })
   .click()
 await confirmWith(A.page, 'Corrected, please review again')
-m1 = (await api('accounts', 'GET', `${F}/matches/${m1.id}`)).body
+m1 = (await api('accounts_maker_2', 'GET', `${F}/matches/${m1.id}`)).body
 rec(
   'corrected and resubmitted',
   m1.status === 'submitted' && m1.data.allocations[0].amount === '41000.00',
@@ -413,7 +413,7 @@ await FH.page
 await FH.page.getByText('See the business impact on its screen').waitFor()
 await FH.page.getByRole('button', { name: 'Approve', exact: true }).click()
 await confirmWith(FH.page, 'Matches the bank row', /^(Confirm|Approve)$/)
-m1 = (await api('accounts', 'GET', `${F}/matches/${m1.id}`)).body
+m1 = (await api('accounts_maker_2', 'GET', `${F}/matches/${m1.id}`)).body
 rec('the Finance Head approves', m1.status === 'approved', m1.status)
 h = await history('finance_head', m1.id)
 const want = ['created', 'corrected', 'submitted', 'returned', 'corrected', 'submitted', 'approved']
@@ -459,7 +459,7 @@ rec(
 )
 await A.page.screenshot({ path: `${OUT}/rc431-match-history-approved.png`, fullPage: true })
 await A.page.keyboard.press('Escape')
-const edit2 = await api('accounts', 'PUT', `${F}/matches/${m1.id}`, {
+const edit2 = await api('accounts_maker_2', 'PUT', `${F}/matches/${m1.id}`, {
   expected_version: m1.version,
   reason: 'after approval',
   allocations: m1.data.allocations,
@@ -500,90 +500,207 @@ const fh2 = await api('finance_head', 'POST', `${F}/matches/${g2.id}/actions`, {
 })
 rec('an independent person approves it', fh2.status === 200, `status ${fh2.status}`)
 
-// ================= 8. Supervisor reassignment (the Administrator holds fpna_bank:assign)
-let adminOk = true
-let why = ''
-try {
-  await token('admin')
-} catch (e) {
-  adminOk = false
-  why = String(e.message)
-}
-const NEEDS_ADMIN = [
-  'a supervisor reassigns a draft with a mandatory reason',
+// ================= 8. Supervisor reassignment (the Accounts Checker holds fpna_bank:assign here; the Administrator is not needed)
+const SUP = 'accounts_checker'
+const supId = Object.entries(names).find(([, n]) => /accounts checker/i.test(n))[0]
+const bId = Object.entries(names).find(([, n]) => /project manager/i.test(n))[0]
+await leg('43000.00', `OW3-${tag}`)
+const p3 = await propose('accounts_maker_2', '43000.00', `OW3-${tag}`, `OW ${tag} to be reassigned`)
+let m3 = p3.body
+rec('Maker A prepares a draft that will be reassigned', p3.status === 201, `status ${p3.status}`)
+const bTry8 = await api('pm', 'PUT', `${F}/matches/${m3.id}`, {
+  expected_version: m3.version,
+  reason: 'B edits A first',
+  allocations: m3.data.allocations,
+})
+rec('Maker B is initially refused (403)', bTry8.status === 403, `status ${bTry8.status}`)
+const makerReassign8 = await api('accounts_maker_2', 'POST', `${F}/matches/${m3.id}/reassign`, {
+  expected_version: m3.version,
+  to_user_id: bId,
+  reason: 'A hands to B',
+})
+rec(
+  'a maker cannot reassign (403)',
+  makerReassign8.status === 403,
+  `status ${makerReassign8.status}`,
+)
+const noReason8 = await api(SUP, 'POST', `${F}/matches/${m3.id}/reassign`, {
+  expected_version: m3.version,
+  to_user_id: bId,
+  reason: '',
+})
+rec(
   'a reassignment without a reason is refused (422)',
-  'the receiving maker continues the draft',
-  'the previous owner can no longer correct it',
-  'reassignment on a stale version is refused (409)',
-  'the receiving owner is told by name in the browser',
-]
-if (!adminOk)
-  for (const n of NEEDS_ADMIN)
-    blocked(
-      n,
-      `fpna_bank:assign is held only by the Administrator role and that account cannot sign in (${why}: login throttle). Run again when it can.`,
-    )
-else {
-  const l3 = await leg('43000.00', `OW3-${tag}`)
-  const p3 = await propose('accounts', '43000.00', `OW3-${tag}`, `OW ${tag} to be reassigned`)
-  let m3 = p3.body
-  const noReason = await api('admin', 'POST', `${F}/matches/${m3.id}/reassign`, {
-    expected_version: m3.version,
-    to_user_id: (await history('accounts', m3.id)).owner_id,
-    reason: '',
-  })
-  const bId = Object.entries(names).find(([, n]) => /project manager/i.test(n))[0]
+  noReason8.status === 422,
+  `status ${noReason8.status}`,
+)
+const toSelf8 = await api(SUP, 'POST', `${F}/matches/${m3.id}/reassign`, {
+  expected_version: m3.version,
+  to_user_id: supId,
+  reason: 'to myself',
+})
+rec(
+  'a supervisor cannot reassign a match to themselves',
+  toSelf8.status >= 400,
+  `status ${toSelf8.status}`,
+)
+const stale8 = await api(SUP, 'POST', `${F}/matches/${m3.id}/reassign`, {
+  expected_version: m3.version + 5,
+  to_user_id: bId,
+  reason: 'stale8 check',
+})
+rec(
+  'reassignment on a stale8 version is refused (409)',
+  stale8.status === 409,
+  `status ${stale8.status}`,
+)
+// the supervisor sees Reassign in the browser before acting
+const SV = await openSession(browser, SUP, { app: APP, project: BIRCH })
+await open(SV.page)
+const r3 = row(SV.page, `OW ${tag} to be reassigned`)
+rec(
+  'the supervisor is offered Reassign on the draft in the browser',
+  (await r3.getByRole('button', { name: 'Reassign' }).count()) === 1,
+)
+await r3.getByRole('button', { name: 'Reassign' }).click()
+{
+  const d = SV.page.getByRole('dialog').last()
   rec(
-    'a reassignment without a reason is refused (422)',
-    noReason.status === 422,
-    `status ${noReason.status}`,
+    'the dialog asks for the new owner and a reason and is disabled until both are given',
+    await d.getByRole('button', { name: 'Reassign' }).isDisabled(),
   )
-  const stale = await api('admin', 'POST', `${F}/matches/${m3.id}/reassign`, {
-    expected_version: m3.version + 5,
-    to_user_id: bId,
-    reason: 'stale check',
-  })
-  rec(
-    'reassignment on a stale version is refused (409)',
-    stale.status === 409,
-    `status ${stale.status}`,
-  )
-  const ok = await api('admin', 'POST', `${F}/matches/${m3.id}/reassign`, {
-    expected_version: m3.version,
-    to_user_id: bId,
-    reason: 'Maker A is on leave; please continue',
-  })
-  rec(
-    'a supervisor reassigns a draft with a mandatory reason',
-    ok.status === 200 && ok.body.owner_id === bId,
-    `status ${ok.status}`,
-  )
-  m3 = (await api('pm', 'GET', `${F}/matches/${m3.id}`)).body
-  const cont = await api('pm', 'PUT', `${F}/matches/${m3.id}`, {
-    expected_version: m3.version,
-    reason: 'continued by Maker B',
-    allocations: m3.data.allocations,
-  })
-  rec('the receiving maker continues the draft', cont.status === 200, `status ${cont.status}`)
-  const prev = await api('accounts', 'PUT', `${F}/matches/${m3.id}`, {
-    expected_version: cont.body.version,
-    reason: 'old owner',
-    allocations: m3.data.allocations,
-  })
-  rec('the previous owner can no longer correct it', prev.status === 403, `status ${prev.status}`)
-  const a3 = await openSession(browser, 'admin', { app: APP, project: BIRCH })
-  await open(a3.page)
-  const r3 = row(a3.page, `OW ${tag} to be reassigned`)
-  rec(
-    'the supervisor sees Reassign in the browser',
-    (await r3.getByRole('button', { name: 'Reassign' }).count()) === 1,
-  )
-  await a3.page.screenshot({ path: `${OUT}/rc431-match-reassign-supervisor.png`, fullPage: true })
-  rec(
-    'the receiving owner is told by name in the browser',
-    /Project Manager/.test(await r3.innerText()),
-  )
+  await SV.page.screenshot({ path: `${OUT}/rc431-match-reassign-dialog.png` })
+  await d
+    .getByRole('button', { name: /Cancel|Close/ })
+    .first()
+    .click()
 }
+const ok8 = await api(SUP, 'POST', `${F}/matches/${m3.id}/reassign`, {
+  expected_version: m3.version,
+  to_user_id: bId,
+  reason: 'Maker A is on leave; please continue',
+})
+rec(
+  'the supervisor reassigns the draft with a mandatory reason',
+  ok8.status === 200 && ok8.body.owner_id === bId,
+  `status ${ok8.status}`,
+)
+m3 = (await api('pm', 'GET', `${F}/matches/${m3.id}`)).body
+await open(SV.page)
+const r3b = row(SV.page, `OW ${tag} to be reassigned`)
+rec(
+  'Maker B (the Project Manager) is now shown as holding it, by name',
+  /Project Manager/.test(await r3b.innerText()),
+  (await r3b.innerText()).replace(/\s+/g, ' ').slice(0, 120),
+)
+await SV.page.screenshot({ path: `${OUT}/rc431-match-reassigned-held-by.png`, fullPage: true })
+const aTry8 = await api('accounts_maker_2', 'PUT', `${F}/matches/${m3.id}`, {
+  expected_version: m3.version,
+  reason: 'old owner',
+  allocations: m3.data.allocations,
+})
+rec('Maker A loses editing authority (403)', aTry8.status === 403, `status ${aTry8.status}`)
+const aSub8 = await api('accounts_maker_2', 'POST', `${F}/matches/${m3.id}/actions`, {
+  expected_version: m3.version,
+  action: 'submit',
+  reason: 'old owner sends',
+})
+rec(
+  'and cannot send it either',
+  aSub8.status === 403 || aSub8.status === 409,
+  `status ${aSub8.status}`,
+)
+await open(A.page)
+rec(
+  'Maker A sees no Edit and no Submit on it in the browser',
+  (await row(A.page, `OW ${tag} to be reassigned`)
+    .getByRole('button', { name: /^(Edit|submit)$/i })
+    .count()) === 0,
+)
+const cont8 = await api('pm', 'PUT', `${F}/matches/${m3.id}`, {
+  expected_version: m3.version,
+  reason: `OW ${tag} to be reassigned, corrected by Maker B`,
+  allocations: m3.data.allocations,
+})
+rec(
+  'Maker B receives ownership and corrects the draft',
+  cont8.status === 200,
+  `status ${cont8.status}`,
+)
+const bSub8 = await api('pm', 'POST', `${F}/matches/${m3.id}/actions`, {
+  expected_version: cont8.body.version,
+  action: 'submit',
+  reason: 'Ready',
+})
+rec('Maker B submits it', bSub8.status === 200, `status ${bSub8.status}`)
+m3 = (await api('pm', 'GET', `${F}/matches/${m3.id}`)).body
+const supApprove8 = await api(SUP, 'POST', `${F}/matches/${m3.id}/actions`, {
+  expected_version: m3.version,
+  action: 'approve',
+  reason: 'assigner approves',
+  approval_id: m3.approval_id,
+})
+rec(
+  'the supervisor who reassigned it cannot approve it (403)',
+  supApprove8.status === 403,
+  `status ${supApprove8.status}`,
+)
+const bApprove8 = await api('pm', 'POST', `${F}/matches/${m3.id}/actions`, {
+  expected_version: m3.version,
+  action: 'approve',
+  reason: 'owner approves',
+  approval_id: m3.approval_id,
+})
+rec(
+  'Maker B cannot approve the match they hold and sent (403)',
+  bApprove8.status === 403,
+  `status ${bApprove8.status}`,
+)
+const fin8 = await api('finance_head', 'POST', `${F}/matches/${m3.id}/actions`, {
+  expected_version: m3.version,
+  action: 'approve',
+  reason: 'independent approval',
+  approval_id: m3.approval_id,
+})
+rec(
+  'an independent checker (Finance Head) approves it',
+  fin8.status === 200,
+  `status ${fin8.status}`,
+)
+const h38 = await history('finance_head', m3.id)
+const a38 = h38.entries.map((e) => e.action)
+rec(
+  'the ownership history is accurate and in order',
+  ['created', 'assigned', 'corrected', 'submitted', 'approved'].every((w) => a38.includes(w)) &&
+    a38.indexOf('assigned') < a38.indexOf('corrected') &&
+    a38.indexOf('corrected') < a38.indexOf('submitted') &&
+    a3[a38.length - 1] === 'approved',
+  a38.join(' > '),
+)
+const asg8 = h38.entries.find((e) => e.action === 'assigned')
+rec(
+  'the assignment entry names the supervisor, the new owner and the reason',
+  asg8.actor_id === supId && asg8.to_owner_id === bId && /on leave/.test(asg8.reason ?? ''),
+  `${names[asg8.actor_id]} → ${names[asg8.to_owner_id]}: ${asg8.reason}`,
+)
+rec(
+  'the history now reads held by Maker B, created by Maker A',
+  h38.owner_id === bId && h38.created_by === aId,
+  `owner ${names[h38.owner_id]}, creator ${names[h38.created_by]}`,
+)
+await open(A.page)
+await A.page
+  .locator('tr', { hasText: `OW ${tag} to be reassigned` })
+  .getByRole('button', { name: 'History' })
+  .click()
+await A.page.waitForTimeout(1500)
+const dr38 = await A.page.getByRole('dialog').last().innerText()
+rec(
+  'the history drawer in the browser shows Reassigned with the reason',
+  /Reassigned/.test(dr38) && /on leave/.test(dr38),
+  dr38.replace(/\s+/g, ' ').slice(0, 200),
+)
+await A.page.screenshot({ path: `${OUT}/rc431-match-history-reassigned.png`, fullPage: true })
 
 await saveSessions()
 fs.writeFileSync(

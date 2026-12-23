@@ -9,8 +9,11 @@ import { LookupField } from '../LookupField'
 import { usePagedList } from '../usePagedList'
 import { LoadMore, Money, SourceList } from '../ui'
 import { label } from '../format'
+import { collectionLabel, collectionState } from '../collectionState'
 import { sourceHref } from '../sourceLink'
 import { CollectionBasis } from '../CollectionBasis'
+import CollectionDates from '../CollectionDates'
+import ClassifiedCash from '../ClassifiedCash'
 
 const STAGES = ['planned', 'committed', 'invoiced', 'recorded', 'cleared', 'reversed']
 
@@ -25,7 +28,7 @@ const STAGES = ['planned', 'committed', 'invoiced', 'recorded', 'cleared', 'reve
 const isTransferLeg = (c: rc4.Rc4Cash) => c.source.entity_type === 'transfer'
 
 export default function CashRegister({ direction }: { direction: 'in' | 'out' }) {
-  const { projectId, range, scope } = useFpna()
+  const { projectId, range, scope, today } = useFpna()
   const [search, setSearch] = useSearchParams()
   const [open, setOpen] = useState<string | null>(null)
   const f = {
@@ -78,6 +81,15 @@ export default function CashRegister({ direction }: { direction: 'in' | 'out' })
     { id: 'g', header: 'Stage', render: (c: rc4.Rc4Cash) => label(c.stage) },
     { id: 'a', header: 'Amount', render: (c: rc4.Rc4Cash) => <Money value={c.amount} /> },
     { id: 'r', header: 'Remaining', render: (c: rc4.Rc4Cash) => <Money value={c.remaining} /> },
+    ...(direction === 'in'
+      ? [
+          {
+            id: 'q',
+            header: 'Collection status',
+            render: (c: rc4.Rc4Cash) => collectionLabel(collectionState(c, today)),
+          },
+        ]
+      : []),
     { id: 'd', header: 'Due', render: (c: rc4.Rc4Cash) => c.due_on ?? '—' },
     { id: 'f', header: 'Expected', render: (c: rc4.Rc4Cash) => c.forecast_on ?? '—' },
     { id: 'c', header: 'Cleared', render: (c: rc4.Rc4Cash) => c.cleared_on ?? '—' },
@@ -86,6 +98,8 @@ export default function CashRegister({ direction }: { direction: 'in' | 'out' })
   return (
     <div className="flex flex-col gap-4">
       {direction === 'in' && <CollectionBasis />}
+      {direction === 'in' && <CollectionDates />}
+      <ClassifiedCash direction={direction} />
       <Card>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <FormField label="From (inclusive)">

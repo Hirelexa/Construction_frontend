@@ -35,6 +35,7 @@ const load = {
   sources: lazy(() => import('./screens/Sources')),
   departmentaccess: lazy(() => import('./screens/DepartmentAccess')),
   forecasthistory: lazy(() => import('./screens/ForecastHistory')),
+  approvalpolicies: lazy(() => import('./screens/ApprovalPolicies')),
 } as const
 
 /** Route guard: the server's own list of grants for this project decides, so a deep link to a screen the role lacks says so. */
@@ -136,7 +137,7 @@ function Shell() {
           if (!items.length) return null
           return (
             <div key={g} className="flex flex-wrap items-center gap-1">
-              <span className="w-[120px] shrink-0 text-caption font-medium text-foreground-muted">
+              <span className="w-full shrink-0 text-caption sm:w-[190px] font-medium text-foreground-muted">
                 {g}
               </span>
               <div className="no-scroll flex max-w-full gap-1 overflow-x-auto">

@@ -123,3 +123,13 @@ The numbered sections below keep the original reproduction steps.
 - **Announced as already changed but not visible in the running instance** (please check the running process uses the new code): (a) Marketing Head budget list still empty while overview and utilization show ₹1,20,00,000 (`MARKETING_BUDGET_VISIBILITY_EVIDENCE.md`); (b) Finance Head and Accounts Checker still get 403 on `GET /fpna/lookups?kind=user`; (c) their own export download still 403.
 - **Three projects named "F10 Acceptance (synthetic)"** exist (two empty). Names are not unique; the frontend now selects by id.
 - **Still needed:** a non-administrator holder of `fpna_bank:assign`, a second Accounts Maker, F03 and F11 as demo projects, the six insight rules on the demo project.
+
+## Notes for the backend (24 December 2026, after the RC4.3.2 integration)
+
+1. **RC4.3.2 not served.** None of the 27 operations is in the running `openapi.json`. The frontend is built against the proposed file (sha256 `e74dd465…`); please publish the runtime-verified file when ready.
+2. **No role holds `fpna_policy:view` or `:manage`;** the Administrator has 43 grants and none of them.
+3. **The F24 worker refresh did not run** after an expense in the Workbook project on 24 December (two runs, seven minutes each); the newest snapshots date from 17:49 UTC for both Cedar and Workbook. Earlier the same step took 12 seconds. If the demo worker is stopped during the regression, please restart it or say so.
+4. **Marketing Head budget list** still empty against an overview showing ₹1,20,00,000.
+5. **Accounts Maker Two** can open only the three "F10 Acceptance (synthetic)" projects in the browser (projects list); please give the maker accounts the same projects.
+6. **`fpna_bank:assign`** is held by the Accounts Checker and the Finance Head, no longer by the Administrator; no separate Accounts Supervisor account yet.
+7. **Role lookup:** the policy contract takes approvers as user or role ids, and no lookup of roles exists for FP&A; the screen chooses people only.

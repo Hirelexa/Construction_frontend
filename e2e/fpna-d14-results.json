@@ -1,0 +1,141 @@
+{
+  "at": "2026-12-23T17:18:46.317Z",
+  "fiscal_year": 2023,
+  "results": [
+    {
+      "name": "roles",
+      "result": "INFO",
+      "note": "maker accounts_maker_2, checker finance_head; Accounts Maker Two holds budget:edit true, transfer:create true"
+    },
+    {
+      "name": "the synthetic Marketing budget FY2023 (₹1,20,00,000; ₹10,00,000 a month) is created, approved and activated",
+      "result": "PASS",
+      "note": "200/200/200"
+    },
+    {
+      "name": "twelve months of ₹10,00,000, annual authority ₹1,20,00,000",
+      "result": "PASS",
+      "note": "12 months, total 12000000"
+    },
+    {
+      "name": "the server refuses marketing spend dated more than 730 days in the past (so no spend is recorded on this old budget)",
+      "result": "PASS",
+      "note": "status 422"
+    },
+    {
+      "name": "April before the movement",
+      "result": "INFO",
+      "note": "revised 1000000.00, consumed 0.00, available 1000000.00, transferable 1000000.00"
+    },
+    {
+      "name": "the preview shows April and May before and after, with no warning",
+      "result": "PASS",
+      "note": "warnings: none"
+    },
+    {
+      "name": "the preview: April revised ₹8,00,000 and May revised ₹12,00,000",
+      "result": "PASS",
+      "note": "800000.00 / 1200000.00"
+    },
+    {
+      "name": "the movement is saved as a draft",
+      "result": "PASS",
+      "note": "status 201"
+    },
+    {
+      "name": "the maker submits it",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "April while pending",
+      "result": "INFO",
+      "note": "revised 1000000.00, available 1000000.00, transferable 800000.00 (pending movements reserve the amount)"
+    },
+    {
+      "name": "a second movement of ₹9,00,000, more than the ₹8,00,000 left after the reservation, is refused or warned (no double allocation)",
+      "result": "PASS",
+      "note": "preview 409 \"2023-04 has only 800000.00 that can move.\""
+    },
+    {
+      "name": "the maker cannot approve their own movement (403)",
+      "result": "PASS",
+      "note": "status 403"
+    },
+    {
+      "name": "the checker returns it with a comment",
+      "result": "PASS",
+      "note": "status 200"
+    },
+    {
+      "name": "after return",
+      "result": "INFO",
+      "note": "status returned; actions offered to the maker: submit, cancel"
+    },
+    {
+      "name": "the maker resubmits the returned movement",
+      "result": "PASS",
+      "note": "status 200"
+    },
+    {
+      "name": "a movement the checker rejects ends rejected, and its reservation is released",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "the independent checker approves the carry-forward",
+      "result": "PASS",
+      "note": "status 200"
+    },
+    {
+      "name": "April revised ₹8,00,000; May revised ₹12,00,000 (baselines unchanged at ₹10,00,000)",
+      "result": "PASS",
+      "note": "April 800000.00 (baseline 1000000.00); May 1200000.00 (baseline 1000000.00)"
+    },
+    {
+      "name": "the annual authority is unchanged at ₹1,20,00,000",
+      "result": "PASS",
+      "note": "total 12000000"
+    },
+    {
+      "name": "no bank or cash entry is created by the movement",
+      "result": "PASS",
+      "note": "0 cash rows before, 0 after"
+    },
+    {
+      "name": "a second approval of the same movement is refused (no duplicate effect)",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "the adjustment register lists the movements with their status",
+      "result": "PASS",
+      "note": "carry_next:approved, carry_next:cancelled, carry_next:rejected, spread:approved, defer:approved, reserve:approved, lapse:approved, carry_next:approved, carry_next:rejected"
+    },
+    {
+      "name": "spread: previewed, submitted and independently approved on its own budget (FY2019)",
+      "result": "PASS",
+      "note": "annual authority afterwards 12000000"
+    },
+    {
+      "name": "defer: previewed, submitted and independently approved on its own budget (FY2019)",
+      "result": "PASS",
+      "note": "annual authority afterwards 12000000"
+    },
+    {
+      "name": "reserve: previewed, submitted and independently approved on its own budget (FY2018)",
+      "result": "PASS",
+      "note": "annual authority afterwards 11850000"
+    },
+    {
+      "name": "lapse: previewed, submitted and independently approved on its own budget (FY2018)",
+      "result": "PASS",
+      "note": "annual authority afterwards 11750000"
+    },
+    {
+      "name": "Budget utilisation shows the Unused budget by line panel (Marketing, revised ₹1,20,00,000, reconciles with the server)",
+      "result": "PASS",
+      "note": "Marketing (synthetic) · SYN-CAT Synthetic category\t12\t₹1,20,00,000\t₹0\t₹0\t₹0\t₹1,20,00,000\tReconciles"
+    }
+  ]
+}

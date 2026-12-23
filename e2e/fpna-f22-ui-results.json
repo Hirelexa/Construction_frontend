@@ -1,154 +1,147 @@
 {
- "at": "2026-12-23T12:57:34.301Z",
- "ref": "F22UI-4yigt",
- "transferId": "94755e91-f9e4-41e2-bc2b-ccc75a3466a1",
- "states": [
-  {
-   "label": "S0 before",
-   "birch": {
-    "in": "50000000",
-    "out": "0"
-   },
-   "workbook": {
-    "in": "475785000",
-    "out": "25000000"
-   },
-   "org": {
-    "id": "9d2663aa-8076-4773-ba66-e01e25b14418",
-    "at": "2026-12-23T12:55:15.204553Z",
-    "other_in": "500000.00",
-    "operating_out": "1497000.00",
-    "closing": "52539099.00",
-    "transfers": "19 transfer(s) are not fully reconciled to the bank"
-   }
-  },
-  {
-   "label": "S1 approved (legs planned)",
-   "birch": {
-    "in": "50000000",
-    "out": "17500000"
-   },
-   "workbook": {
-    "in": "493285000",
-    "out": "25000000"
-   },
-   "org": {
-    "id": "c2350982-c962-4b65-864b-8d104c30b879",
-    "at": "2026-12-23T12:56:07.262035Z",
-    "other_in": "500000.00",
-    "operating_out": "1497000.00",
-    "closing": "52539099.00",
-    "transfers": "19 transfer(s) are not fully reconciled to the bank"
-   }
-  },
-  {
-   "label": "S3 both legs matched",
-   "birch": {
-    "in": "50000000",
-    "out": "17500000"
-   },
-   "workbook": {
-    "in": "493285000",
-    "out": "25000000"
-   },
-   "org": {
-    "id": "b138ab1b-94b0-4b1e-b50d-f6818e852a0f",
-    "at": "2026-12-23T12:56:32.937534Z",
-    "other_in": "500000.00",
-    "operating_out": "1497000.00",
-    "closing": "52539099.00",
-    "transfers": "19 transfer(s) are not fully reconciled to the bank"
-   }
-  }
- ],
- "history": [
-  "created",
-  "submit",
-  "approved",
-  "approve",
-  "recorded",
-  "reconcile_proposed"
- ],
- "results": [
-  {
-   "name": "the preview shows the two cash effects and an organization net of zero",
-   "result": "PASS",
-   "note": "Project Effect Amount Month Month closed? Birch (synthetic) Cash out \u20b91,75,000 Dec 2026 Open Workbook Acceptance (synthetic) Cash in \u20b91,75,000 Dec 2026 Open Net effect on the organization: \u20b90 (a transfer inside the organ"
-  },
-  {
-   "name": "saved as a draft that moves no money",
-   "result": "PASS",
-   "note": "Draft"
-  },
-  {
-   "name": "a draft changes no cash",
-   "result": "PASS",
-   "note": "\u20b90.00 unchanged"
-  },
-  {
-   "name": "submit",
-   "result": "PASS",
-   "note": "Waiting for approval"
-  },
-  {
-   "name": "independent approval by the Finance Head",
-   "result": "PASS",
-   "note": "Approved, not yet confirmed at the bank"
-  },
-  {
-   "name": "recorded",
-   "result": "PASS",
-   "note": "Recorded: the bank movement is confirmed"
-  },
-  {
-   "name": "bank statements imported for both accounts",
-   "result": "PASS",
-   "note": "200/200"
-  },
-  {
-   "name": "both legs offer their own bank rows",
-   "result": "PASS",
-   "note": ""
-  },
-  {
-   "name": "matches proposed, nothing cleared yet",
-   "result": "PASS",
-   "note": ""
-  },
-  {
-   "name": "source (Birch) match submitted by the Finance Head and approved by the Project Manager",
-   "result": "PASS",
-   "note": ""
-  },
-  {
-   "name": "destination (Workbook) match submitted by the Finance Head and approved by the Project Manager",
-   "result": "PASS",
-   "note": ""
-  },
-  {
-   "name": "the transfer shows reconciled with nothing remaining",
-   "result": "PASS",
-   "note": "Reconciled"
-  },
-  {
-   "name": "the consolidated screen lists the transfer as left out of the organization total",
-   "result": "NOT RUN",
-   "note": "Organization forecasts are listed under one project (Cedar); the Birch Consolidated page has none until a consolidated forecast is run from it, which did not complete in 150 s. The elimination is shown numerically instead: the organization forecast for December is unchanged at S0, S1 and S3."
-  },
-  {
-   "name": "reversal is refused while a leg is matched, with a clear message",
-   "result": "PASS",
-   "note": "Reverse this transfer Refused while a leg is matched to a bank row: reverse those matches first. Reason * A leg is already matched to a bank row; reverse those matches first. Cancel Reverse"
-  },
-  {
-   "name": "audit history lists every step",
-   "result": "PASS",
-   "note": "created, submit, approved, approve, recorded, reconcile_proposed"
-  },
-  {
-   "name": "a matched leg can be reversed from the Matching screen",
-   "result": "FAIL",
-   "note": "The dialog stays open with \"This record changed on the server\" (409 stale_version: the proposal carries the bank-row and cash-entry versions from before the match was approved; backend defect 8). Corrected from an earlier false PASS: the script did not look for the alert. RESOLVED later the same day: the dialog now reads the current bank-row and cash-entry versions (the cash version is readable through the cash state) and the reversal succeeds; see e2e/fpna-f22-reverse-results.json."
-  }
- ]
+  "at": "2026-12-23T12:57:34.301Z",
+  "ref": "F22UI-4yigt",
+  "transferId": "94755e91-f9e4-41e2-bc2b-ccc75a3466a1",
+  "states": [
+    {
+      "label": "S0 before",
+      "birch": {
+        "in": "50000000",
+        "out": "0"
+      },
+      "workbook": {
+        "in": "475785000",
+        "out": "25000000"
+      },
+      "org": {
+        "id": "9d2663aa-8076-4773-ba66-e01e25b14418",
+        "at": "2026-12-23T12:55:15.204553Z",
+        "other_in": "500000.00",
+        "operating_out": "1497000.00",
+        "closing": "52539099.00",
+        "transfers": "19 transfer(s) are not fully reconciled to the bank"
+      }
+    },
+    {
+      "label": "S1 approved (legs planned)",
+      "birch": {
+        "in": "50000000",
+        "out": "17500000"
+      },
+      "workbook": {
+        "in": "493285000",
+        "out": "25000000"
+      },
+      "org": {
+        "id": "c2350982-c962-4b65-864b-8d104c30b879",
+        "at": "2026-12-23T12:56:07.262035Z",
+        "other_in": "500000.00",
+        "operating_out": "1497000.00",
+        "closing": "52539099.00",
+        "transfers": "19 transfer(s) are not fully reconciled to the bank"
+      }
+    },
+    {
+      "label": "S3 both legs matched",
+      "birch": {
+        "in": "50000000",
+        "out": "17500000"
+      },
+      "workbook": {
+        "in": "493285000",
+        "out": "25000000"
+      },
+      "org": {
+        "id": "b138ab1b-94b0-4b1e-b50d-f6818e852a0f",
+        "at": "2026-12-23T12:56:32.937534Z",
+        "other_in": "500000.00",
+        "operating_out": "1497000.00",
+        "closing": "52539099.00",
+        "transfers": "19 transfer(s) are not fully reconciled to the bank"
+      }
+    }
+  ],
+  "history": ["created", "submit", "approved", "approve", "recorded", "reconcile_proposed"],
+  "results": [
+    {
+      "name": "the preview shows the two cash effects and an organization net of zero",
+      "result": "PASS",
+      "note": "Project Effect Amount Month Month closed? Birch (synthetic) Cash out \u20b91,75,000 Dec 2026 Open Workbook Acceptance (synthetic) Cash in \u20b91,75,000 Dec 2026 Open Net effect on the organization: \u20b90 (a transfer inside the organ"
+    },
+    {
+      "name": "saved as a draft that moves no money",
+      "result": "PASS",
+      "note": "Draft"
+    },
+    {
+      "name": "a draft changes no cash",
+      "result": "PASS",
+      "note": "\u20b90.00 unchanged"
+    },
+    {
+      "name": "submit",
+      "result": "PASS",
+      "note": "Waiting for approval"
+    },
+    {
+      "name": "independent approval by the Finance Head",
+      "result": "PASS",
+      "note": "Approved, not yet confirmed at the bank"
+    },
+    {
+      "name": "recorded",
+      "result": "PASS",
+      "note": "Recorded: the bank movement is confirmed"
+    },
+    {
+      "name": "bank statements imported for both accounts",
+      "result": "PASS",
+      "note": "200/200"
+    },
+    {
+      "name": "both legs offer their own bank rows",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "matches proposed, nothing cleared yet",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "source (Birch) match submitted by the Finance Head and approved by the Project Manager",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "destination (Workbook) match submitted by the Finance Head and approved by the Project Manager",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "the transfer shows reconciled with nothing remaining",
+      "result": "PASS",
+      "note": "Reconciled"
+    },
+    {
+      "name": "the consolidated screen lists the transfer as left out of the organization total",
+      "result": "NOT RUN",
+      "note": "Organization forecasts are listed under one project (Cedar); the Birch Consolidated page has none until a consolidated forecast is run from it, which did not complete in 150 s. The elimination is shown numerically instead: the organization forecast for December is unchanged at S0, S1 and S3."
+    },
+    {
+      "name": "reversal is refused while a leg is matched, with a clear message",
+      "result": "PASS",
+      "note": "Reverse this transfer Refused while a leg is matched to a bank row: reverse those matches first. Reason * A leg is already matched to a bank row; reverse those matches first. Cancel Reverse"
+    },
+    {
+      "name": "audit history lists every step",
+      "result": "PASS",
+      "note": "created, submit, approved, approve, recorded, reconcile_proposed"
+    },
+    {
+      "name": "a matched leg can be reversed from the Matching screen",
+      "result": "FAIL",
+      "note": "The dialog stays open with \"This record changed on the server\" (409 stale_version: the proposal carries the bank-row and cash-entry versions from before the match was approved; backend defect 8). Corrected from an earlier false PASS: the script did not look for the alert. RESOLVED later the same day: the dialog now reads the current bank-row and cash-entry versions (the cash version is readable through the cash state) and the reversal succeeds; see e2e/fpna-f22-reverse-results.json."
+    }
+  ]
 }

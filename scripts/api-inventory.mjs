@@ -19,6 +19,7 @@ const RELEASES = [
   ['RC4.2', 'rc4_2'],
   ['RC4.3', 'rc4_3'],
   ['RC4.3.1', 'rc4_3_1'],
+  ['RC4.3.2', 'rc4_3_2'],
 ]
 const read = (p) => fs.readFileSync(p, 'utf8')
 
@@ -70,10 +71,22 @@ const rtById = new Map(runtime.map((r) => [r.operationId, r]))
 // Contract paths are relative to the project; a few RC2 paths are absolute.
 const relOf = (o) => o.path.replace(PREFIX, '')
 
+// Operations a supplement marks x-status PROPOSED are published so the frontend can plan; they are not expected at runtime yet.
+const PROPOSED = new Set()
+for (const f of fs
+  .readdirSync('construction_docs/fpna/contract')
+  .filter((x) => /^Bonsai_.*OpenAPI\.json$/.test(x))) {
+  const doc = JSON.parse(read(`construction_docs/fpna/contract/${f}`))
+  for (const item of Object.values(doc.paths))
+    for (const op of Object.values(item))
+      if (op && op['x-status'] === 'PROPOSED') PROPOSED.add(op.operationId)
+}
+
 // ---- compare: by method and path first (operation ids differ between a design file and the runtime)
 const status = new Map()
 const differs = []
 const missing = []
+const proposedNotBuilt = []
 const renamed = []
 for (const o of distinct) {
   const hit = rtByKey.get(`${o.method} ${norm(relOf(o))}`)
@@ -85,13 +98,26 @@ for (const o of distinct) {
         contract: `${o.method} ${o.path}`,
         runtime: `${alt.method} ${alt.rel ?? alt.path}`,
       })
+    else if (PROPOSED.has(o.operationId))
+      proposedNotBuilt.push({
+        id: o.operationId,
+        contract: `${o.method} ${o.path}`,
+        releases: o.releases.join(', '),
+      })
     else
       missing.push({
         id: o.operationId,
         contract: `${o.method} ${o.path}`,
         releases: o.releases.join(', '),
       })
-    status.set(o.operationId, alt ? 'method or path differs' : 'not at runtime')
+    status.set(
+      o.operationId,
+      alt
+        ? 'method or path differs'
+        : PROPOSED.has(o.operationId)
+          ? 'proposed, not yet at runtime'
+          : 'not at runtime',
+    )
     continue
   }
   if (hit.operationId !== o.operationId)
@@ -315,6 +341,7 @@ const inventory = {
   },
   restated: restated.map((o) => ({ id: o.operationId, releases: o.releases })),
   contract_not_at_runtime: missing,
+  proposed_not_yet_at_runtime: proposedNotBuilt,
   method_or_path_differs: differs,
   renamed_at_runtime: renamed,
   permission_differs: rows
@@ -356,6 +383,7 @@ ${RELEASES.map(([r]) => `| ${r} | \`${sha[r].slice(0, 12)}\` | ${L.listings[r]} 
 - **${L.listings_total} listings, ${L.distinct} distinct operations.** ${L.restated} listings restate an operation a later release lists again (${restated.map((o) => `\`${o.operationId}\` in ${o.releases.join(' and ')}`).join('; ') || 'none'}); the later listing is the one used.
 - **RC4 family** (RC4, RC4.1, RC4.2, RC4.3, RC4.3.1): ${['RC4', 'RC4.1', 'RC4.2', 'RC4.3', 'RC4.3.1'].map((r) => `${r} ${L.listings[r]}`).join(', ')} = ${['RC4', 'RC4.1', 'RC4.2', 'RC4.3', 'RC4.3.1'].reduce((a, r) => a + L.listings[r], 0)} listings, ${distinct.filter((o) => !['RC2', 'RC3', 'RC3.1'].includes(o.first)).length} distinct.
 - **Backend runtime:** ${L.runtime_operations} operations in all, ${L.runtime_in_planning_families} under the project paths of the families this application integrates.
+- **Proposed operations not yet served by the runtime (RC4.3.2, x-status PROPOSED):** ${proposedNotBuilt.length}.
 - **Contract operations the runtime lacks:** ${missing.length}${missing.length ? `: ${missing.map((m) => `\`${m.id}\``).join(', ')}` : ''}.
 - **Same operation, method or path differs:** ${differs.length}${differs.length ? `: ${differs.map((m) => `\`${m.id}\``).join(', ')}` : ''}.
 - **Renamed at runtime (same method and path, different operation id):** ${renamed.length}${

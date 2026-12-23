@@ -5,6 +5,7 @@ import { fpna } from '@shared/api/planning'
 import { QueryBoundary, displayMoney } from '@shared/planning'
 import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
+import AnnualReconciliation from '../AnnualReconciliation'
 import { useLabels, useUserNames } from '../lookupApi'
 import { usePagedList } from '../usePagedList'
 import { LoadMore, Money, Panel, StatusBadge, DecisionBar } from '../ui'
@@ -108,6 +109,7 @@ export default function Planner() {
         )}
       </QueryBoundary>
       {selected && <PlanDetail id={selected} onChanged={list.reload} />}
+      {selected && <AnnualReconciliation planId={selected} />}
     </div>
   )
 }

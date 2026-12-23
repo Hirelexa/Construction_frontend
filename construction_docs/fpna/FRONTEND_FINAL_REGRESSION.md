@@ -1,5 +1,51 @@
 # Frontend final regression
 
+## Update, 24 December 2026 (RC4.3.2 integration)
+
+| Check                    | Result                                                                                                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript               | no errors                                                                                                                                                                                                                                      |
+| ESLint                   | no errors                                                                                                                                                                                                                                      |
+| Prettier                 | clean on every changed file (contract copies byte-identical)                                                                                                                                                                                   |
+| Production build         | succeeds                                                                                                                                                                                                                                       |
+| Unit and component tests | `npx vitest run`: **65 failed, 1,658 passed (1,723 tests; 16 failed files of 162)**                                                                                                                                                            |
+| Baseline comparison      | all 65 failing tests are also failures in the untouched baseline `8176003`; **no new failure**                                                                                                                                                 |
+| New tests                | `fpnaRc432.test.tsx` (7: policies, preview, view-only role, waiting state, employee register, access requests, export register), `Rc432Boundary.test.tsx` (3), `operationRegistry.test.ts` (now 11, counts the proposed operations separately) |
+| Operation registry       | `scripts/api-inventory.mjs`: 224 listings, **219 distinct operations** (192 served plus 27 proposed RC4.3.2), 0 missing at runtime other than the 27 proposed, 0 renamed, 0 FP&A server-only                                                   |
+| Live scripts             | `fpna-rc431-reassign-ui.mjs` 24/24; `fpna-f22-final-ui.mjs` 29/29; `fpna-f24-final-ui.mjs` 14/16 (worker refresh unconfirmed); `fpna-rc431-responsive-ui.mjs` 84 views, 0 flagged                                                              |
+
+Earlier regression text follows unchanged.
+
+## Update, 24 December 2026 (approved decisions)
+
+| Check                    | Result                                                                                                                                                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript               | `npx tsc --noEmit`: no errors                                                                                                                                                                                                |
+| ESLint                   | `npx eslint .`: no errors                                                                                                                                                                                                    |
+| Prettier                 | clean on every file changed (the published contract copy is left byte-identical)                                                                                                                                             |
+| Production build         | `npx vite build`: succeeds                                                                                                                                                                                                   |
+| Unit and component tests | `npx vitest run`: **65 failed, 1,647 passed (1,712 tests, 16 failed files of 160)**                                                                                                                                          |
+| New or changed tests     | `unusedModel.test.ts` 4, `collectionState.test.ts` 4, `useSpcfProject.test.tsx` 2 (project resolved by id), `fpnaAccess.test.tsx`, `monthlyCompareModel.test.ts`, `operationRegistry.test.ts`                                |
+| Operation inventory      | `node scripts/api-inventory.mjs`: 192 distinct operations across RC2 to RC4.3.1, 0 missing at runtime, 0 renamed, 0 FP&A server-only                                                                                         |
+| Baseline comparison      | every one of the 65 failing tests is also a failure in the untouched baseline `8176003`; **no new failure** (`comm` of the two lists is empty). The intermittent `management.test.tsx` passed in this run (18 of 18 repeats) |
+
+The 65 are the same unrelated failures listed in the earlier section below (dashboard 31, owners 16, HRMS 3, campaign 4, overview 2, workforce, worker search, contractor, spcfScreens, lead partner, partners, project form, admin access, App top-nav): stale fixtures from upstream commit `113ce12`. None was edited to obtain a green result.
+
+### Live scripts in this release (all against the running local backend, no mocks)
+
+| Script                                                                               | Result                                                                                                               |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `fpna-rc431-reassign-ui.mjs`                                                         | 22 passed, 0 failed (the six previously blocked reassignment checks and more)                                        |
+| `fpna-rc431-ownership-ui.mjs`                                                        | 37 passed earlier with the original makers; the reassignment section moved to the script above                       |
+| `fpna-f22-final-ui.mjs`                                                              | 29 of 29                                                                                                             |
+| `fpna-f24-final-ui.mjs`                                                              | 18 of 18                                                                                                             |
+| `fpna-f10-ui.mjs`                                                                    | 9 of 9                                                                                                               |
+| `fpna-d14-acceptance.mjs`                                                            | 23 of 23                                                                                                             |
+| `fpna-rc431-access-ui.mjs`, `-security-api.mjs`, `-compare-ui.mjs`, `-export-ui.mjs` | 31, 43, 17, 5 passed (earlier today)                                                                                 |
+| `fpna-rc431-responsive-ui.mjs` at 320, 375, 390, 768, 1024, 1440, 1920 px            | 49 views checked, **0 flagged** (the top-bar overflow and the Forecast history control overflow at 320 px are fixed) |
+
+Earlier regression text follows unchanged.
+
 ## Update after RC4.3.1 (23 December 2026, evening)
 
 Baseline: the untouched commit `8176003` (93 failures in `npx vitest run`, list kept). Same commands as below.

@@ -31,9 +31,16 @@ FP&A, Controls, **Department access** (`/crm/finance/fpna/department-access`). O
    - _All departments_ warns that the access comes from the person's role; assigning or removing a department here does not change it.
 4. **Remove** an assignment from the effective-access panel. If it is the person's last one, the dialog says they will then have no departmental access at all.
 
+## Employee register and access requests (RC4.3.2, awaiting the backend)
+
+- **Employee register** (top of the screen): search by name or employee code, filter by department. Columns: employee code, name, department, designation, financial roles, assigned projects, effective scope (all departments, assigned departments, no department) and access status. It shows only what the access lookup returns; it is not an HR record. **Effective access** beside a person opens the panel below.
+- **Organization-wide changes need a second person.** Assigning a department **for every project** is not applied at once: the server answers that approval is required, and the screen sends it as an **access request** with your reason. A _different_ person decides it in **Access requests** (Approve, Reject; the requester may Cancel). Approve is offered only where the server lists it, so you never see Approve on your own request or on a request about yourself. A project-only assignment still applies at once.
+- **Request access** (manage grant) lets you send a request for a person, a department and one project or every project, with a reason.
+- Until the backend serves these operations, both panels say they are waiting for the server and the older register below keeps working.
+
 ## What the screen cannot show
 
-The backend returns people and departments by name only. It does not return employee codes, other roles or the projects a person is assigned to beyond the assignment rows, so the register shows what the API publishes and says so. A role that can manage access but cannot search people (today the Finance Head and the Accounts Checker) sees each person as "A colleague" until their name appears in a record, and can open _Effective access_ only from the register; searching for a person needs a role that can look people up. This is recorded for the backend in `BACKEND_DEFECT_HANDOFF.md`.
+Until the employee register is served, the older register shows what the API publishes: people and departments by name only, without employee codes, other roles or assigned projects. A role that can manage access but cannot search people (today the Finance Head and the Accounts Checker) sees each person as "A colleague" until their name appears in a record, and can open _Effective access_ only from the register; searching for a person needs a role that can look people up. This is recorded for the backend in `BACKEND_DEFECT_HANDOFF.md`.
 
 ## Who decides
 
