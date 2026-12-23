@@ -1315,6 +1315,8 @@ export const SUBJECT_TYPES: readonly Option[] = [
   ['area_baseline', 'Area baseline'],
   ['design_freeze', 'Design freeze'],
   ['budget_approval', 'Budget approval'],
+  ['billing_batch', 'Billing batch'],
+  ['refund_request', 'Refund request'],
 ]
 const WORKFLOW_STATUS: readonly Option[] = [
   ['active', 'Active'],

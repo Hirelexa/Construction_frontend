@@ -1,3 +1,4 @@
+import { ADDED_OPERATIONS } from './additions'
 import { RC2_OPERATIONS } from './rc2.generated'
 import { RC3_OPERATIONS } from './rc3.generated'
 import { RC3_1_OPERATIONS } from './rc3_1.generated'
@@ -10,10 +11,13 @@ import type { PlanningOperationId } from './operations'
  * docs/sales-planning/openapi.json (sha256 6c3d4666…fd86; the 68 RC2 operations plus supplement 1's 11): all 68 match RC2 on method, path,
  * parameters, bodies and success schemas (see scripts/diff-rc2-runtime.mjs and the tracker). Live
  * behaviour is not claimed: a server that lacks an operation answers 404, which screens show as
- * "not available", and VITE_SPCF_DISABLED_OPS=a,b switches individual operations off again.
+ * "not available", and VITE_SPCF_DISABLED_OPS=a,b switches individual operations off again. ADDED_OPERATIONS came after that export and are not part
+ * of its check.
  */
 export const VERIFIED_OPERATIONS: ReadonlySet<PlanningOperationId> = new Set<PlanningOperationId>(
-  [...RC2_OPERATIONS, ...RC3_OPERATIONS, ...RC3_1_OPERATIONS].map((o) => o.operationId),
+  [...RC2_OPERATIONS, ...RC3_OPERATIONS, ...RC3_1_OPERATIONS, ...ADDED_OPERATIONS].map(
+    (o) => o.operationId,
+  ),
 )
 
 const disabledFromEnv = (): Set<string> => {

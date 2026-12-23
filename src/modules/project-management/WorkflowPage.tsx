@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAsync } from '@shared/api/useAsync'
+import { useCan } from '@shared/auth/useCan'
 import { Tabs } from '@shared/components'
 import FoundationFrame from '@modules/admin/foundation/FoundationFrame'
 import { loadAllRows, loadEmployeeOptions } from '@modules/admin/foundation/foundationApi'
@@ -7,12 +8,19 @@ import RegisterTable from '@modules/admin/foundation/RegisterTable'
 import { LEVELS, slaText, WORKFLOWS, type Register } from '@modules/admin/foundation/registers'
 import RequestsPanel from './RequestsPanel'
 import { loadWorkflowSummary } from './workflowApi'
+import WorkflowReadinessNotice from './WorkflowReadinessNotice'
 
 const TABS: readonly { id: string; label: string; spec?: Register }[] = [
   { id: 'workflows', label: 'Workflow register', spec: WORKFLOWS },
   { id: 'levels', label: 'Approval levels', spec: LEVELS },
   { id: 'requests', label: 'Requests & approvals' },
 ]
+
+/**
+ * Requests that only the screen that owns the record may send: the activation comes from Readiness
+ * & Activation, which checks the gates first; billing batches and refunds from their own screens.
+ */
+const SENT_ELSEWHERE = ['project_activation', 'billing_batch', 'refund_request']
 
 type WorkflowPageProps = {
   projectId: string
@@ -23,7 +31,10 @@ type WorkflowPageProps = {
 /** How each kind of request is approved, by which roles, and the requests put through them. */
 export default function WorkflowPage({ projectId, onChanged }: WorkflowPageProps) {
   const [tab, setTab] = useState('workflows')
+  const canManage = useCan('roles:manage')
   const [version, setVersion] = useState(0)
+  /** Remounts the register after workflows were created outside it, so it loads again. */
+  const [created, setCreated] = useState(0)
   const summary = useAsync(`workflow-summary:${projectId}:${version}`, () =>
     loadWorkflowSummary(projectId),
   )
@@ -71,9 +82,20 @@ export default function WorkflowPage({ projectId, onChanged }: WorkflowPageProps
         active={active.id}
         onChange={setTab}
       />
+      {active.id === 'workflows' && canManage && (
+        <WorkflowReadinessNotice
+          projectId={projectId}
+          version={version}
+          canManage={canManage}
+          onCreated={() => {
+            setCreated((n) => n + 1)
+            changed()
+          }}
+        />
+      )}
       {active.spec ? (
         <RegisterTable
-          key={active.id}
+          key={`${active.id}:${created}`}
           projectId={projectId}
           spec={active.spec}
           ctx={{
@@ -88,9 +110,8 @@ export default function WorkflowPage({ projectId, onChanged }: WorkflowPageProps
       ) : (
         <RequestsPanel
           projectId={projectId}
-          // The activation is asked for from Readiness & Activation, which checks the gates first.
           workflows={(workflows.data ?? []).filter(
-            (w) => w.status === 'active' && w.subject_type !== 'project_activation',
+            (w) => w.status === 'active' && !SENT_ELSEWHERE.includes(String(w.subject_type)),
           )}
           canManage
           onChanged={changed}

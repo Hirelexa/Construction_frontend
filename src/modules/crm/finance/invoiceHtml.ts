@@ -1,5 +1,6 @@
 import { escapeHtml, SIGNATURE_GAP } from '@shared/branding/signature'
 import { MODE_LABEL, type InvoiceDetail } from './api'
+import { bookingCode } from './bookingNumber'
 
 /** `Rs. 11,90,000/-` (paise only when there are some), as the demand letter prints money. */
 function rupees(amount: number): string {
@@ -99,7 +100,7 @@ export function invoiceHtml(
       ${v.address ? `<div style="font-size:13px;color:#475569;">${escapeHtml(v.address)}</div>` : ''}
     </div>
     <div style="background:#f0fdfa;border-left:4px solid #0f766e;padding:10px 14px;margin:16px 0 20px;font-weight:700;color:#0f172a;font-size:14px;">
-      ${escapeHtml(`${flat}Booking ${v.bookingNumber}`)} &middot; Agreement value ${rupees(v.agreementValue)}
+      ${escapeHtml(`${flat}Booking ${bookingCode(v.bookingNumber)}`)} &middot; Agreement value ${rupees(v.agreementValue)}
     </div>
     <table style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb;margin:0 0 20px;font-size:13px;">
       <thead>
