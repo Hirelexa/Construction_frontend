@@ -37,9 +37,10 @@ import {
 import ActionDialog from './ActionDialog'
 import DisputeDocuments from './DisputeDocuments'
 import { reminderLogs } from './creditApi'
+import { todayIso } from '@shared/utils/format'
 
 const BUCKETS = ['future', 'today', '1-7', '8-15', '16-30', '31-60', '61-90', '91+']
-const today = () => new Date().toISOString().slice(0, 10)
+const today = todayIso
 const label = (s: string) => s.replaceAll('_', ' ')
 const STATUS_TONE: Record<Followup['status'], 'info' | 'warning' | 'danger' | 'success'> = {
   open: 'info',
@@ -296,6 +297,7 @@ function CreateDialog({
     !f.owner_id && 'Choose who is collecting.',
     !f.next_on && 'Set the next follow-up date.',
     f.next_on && f.next_on < today() && 'The next follow-up cannot be in the past.',
+    f.promise_on && f.promise_on < today() && 'The promised date cannot be in the past.',
     f.reason.trim().length < 3 && 'Say what was discussed or why this is being chased.',
   ].filter(Boolean) as string[]
   return (
@@ -331,6 +333,7 @@ function CreateDialog({
         <FormField label="Promise to pay on">
           <Input
             type="date"
+            min={today()}
             value={f.promise_on}
             onChange={(e) => setF({ ...f, promise_on: e.target.value })}
           />
@@ -519,7 +522,11 @@ function FollowupActionDialog({
   const ok =
     (!needsReason || f.reason.trim().length >= 3) &&
     (action !== 'assign' || Boolean(f.owner_id)) &&
-    (action !== 'promise' || (Boolean(f.promise_on) && Boolean(f.next_on))) &&
+    (action !== 'promise' ||
+      (Boolean(f.promise_on) &&
+        Boolean(f.next_on) &&
+        f.promise_on >= today() &&
+        f.next_on >= today())) &&
     (action !== 'snooze' || Boolean(f.next_on))
   return (
     <ActionDialog
@@ -546,6 +553,7 @@ function FollowupActionDialog({
         <FormField label="Customer promises to pay on" required>
           <Input
             type="date"
+            min={today()}
             value={f.promise_on}
             onChange={(e) => setF({ ...f, promise_on: e.target.value })}
           />
