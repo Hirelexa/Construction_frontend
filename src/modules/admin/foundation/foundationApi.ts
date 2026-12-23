@@ -317,7 +317,13 @@ export const generateFloors = (projectId: string, towerId: string): Promise<Gene
  * keeps the employee record; the team only points at it.
  */
 export async function loadEmployeeOptions(): Promise<Row[]> {
-  type EmployeeItem = { id: string; employee_code: string; full_name: string }
+  type EmployeeItem = {
+    id: string
+    employee_code: string
+    full_name: string
+    designation?: string | null
+    department_name?: string | null
+  }
   const rows: Row[] = []
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const page = await authedFetch<{ items: EmployeeItem[]; total: number }>(

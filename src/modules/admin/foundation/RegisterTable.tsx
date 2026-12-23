@@ -185,7 +185,14 @@ export default function RegisterTable({
                 {spec.columns.map((c, i) => (
                   <td key={c.label} className="px-4 py-3">
                     {c.status ? (
-                      <Badge tone={toneOf(c.status(row))}>{c.text(row, ctx)}</Badge>
+                      <>
+                        <Badge tone={toneOf(c.status(row))}>{c.text(row, ctx)}</Badge>
+                        {c.sub?.(row, ctx) && (
+                          <div className="mt-1 text-caption text-foreground-muted">
+                            {c.sub(row, ctx)}
+                          </div>
+                        )}
+                      </>
                     ) : (
                       <>
                         <div className={i === 0 ? 'text-subheading' : undefined}>

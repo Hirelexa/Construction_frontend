@@ -98,7 +98,7 @@ const unitMilestones = [
 const approvalsQueue = [
   {
     scope: 'tower',
-    item_id: 'ms-1',
+    id: 'ms-1',
     tower_id: 'tw-a',
     tower_name: 'A',
     unit_id: null,
@@ -113,6 +113,46 @@ const approvalsQueue = [
     submitted_at: '2026-12-20T10:00:00Z',
     rejection_reason: null,
     evidence_doc_ids: ['photo-1.jpg'],
+  },
+  {
+    scope: 'unit',
+    id: 'um-1',
+    tower_id: 'tw-a',
+    tower_name: 'A',
+    unit_id: 'u-101',
+    unit_number: 'A-101',
+    code: 'M09',
+    name: 'Internal Flooring',
+    trigger_type: 'unit_construction',
+    approval_status: 'submitted',
+    baseline_date: '2027-02-15',
+    revised_forecast_date: null,
+    actual_approved_date: null,
+    submitted_at: '2026-12-20T10:00:00Z',
+    rejection_reason: null,
+    evidence_doc_ids: ['flooring-photo.jpg'],
+  },
+]
+
+const approvalsQueueAll = [
+  ...approvalsQueue,
+  {
+    scope: 'tower',
+    id: 'ms-approved',
+    tower_id: 'tw-a',
+    tower_name: 'A',
+    unit_id: null,
+    unit_number: null,
+    code: 'M12',
+    name: 'Final handover',
+    trigger_type: 'registration_handover',
+    approval_status: 'approved',
+    baseline_date: '2027-02-18',
+    revised_forecast_date: '2027-02-18',
+    actual_approved_date: '2027-02-18',
+    submitted_at: '2027-02-18T10:00:00Z',
+    rejection_reason: null,
+    evidence_doc_ids: [],
   },
 ]
 
@@ -164,13 +204,18 @@ describe('MilestonesModule (S19, S20)', () => {
       },
       [`${P}/milestones?tower_id=tw-a`]: { body: towerReport(currentStatus) },
       [`${P}/unit-milestones`]: { body: unitMilestones },
+      [`${P}/unit-milestones?tower_id=tw-a`]: { body: unitMilestones },
       [`${P}/milestones/approvals?approval_status=submitted`]: () => ({
         body: approvalsQueue,
+      }),
+      [`${P}/milestones/approvals?approval_status=all`]: () => ({
+        body: approvalsQueueAll,
       }),
       [`${P}/milestones/ms-1/approve`]: () => {
         currentStatus = 'approved'
         return { body: towerReport('approved') }
       },
+      [`${P}/unit-milestones/um-1/approve`]: { body: unitMilestones[0] },
     })
 
     // Replace body functions for static GET routes cleanly
@@ -189,18 +234,49 @@ describe('MilestonesModule (S19, S20)', () => {
       expect(bodyOf(hit!)).toMatchObject({ total_slabs: 22 })
     })
 
+    fireEvent.click(await screen.findByRole('button', { name: /Apply to tower/i }))
+    const applyDialog = await screen.findByRole('dialog')
+    expect(
+      within(applyDialog).getByRole('checkbox', {
+        name: /Replace and delete unapproved milestones/i,
+      }),
+    ).not.toBeChecked()
+    fireEvent.click(within(applyDialog).getByRole('button', { name: 'Apply schedule' }))
+
+    await waitFor(() => {
+      const hit = calls.find((c) => c.url.endsWith(`${P}/milestone-templates/tpl-1/apply`))
+      expect(hit).toBeTruthy()
+      expect(bodyOf(hit!)).toMatchObject({ replace_existing: false })
+    })
+
     fireEvent.click(screen.getByRole('tab', { name: /Unit milestones/i }))
     expect(await screen.findByText('A-101')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: /Approvals queue/i }))
     expect(await screen.findByText('Excavation & Foundation')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /^Approve$/i }))
+    fireEvent.click(screen.getAllByRole('button', { name: /^Approve$/i })[0])
     const approveDialog = await screen.findByRole('dialog')
     fireEvent.click(within(approveDialog).getByRole('button', { name: 'Confirm approval' }))
 
     await waitFor(() => {
       expect(calls.some((c) => c.url.endsWith(`${P}/milestones/ms-1/approve`))).toBe(true)
     })
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^Approve$/i })[1])
+    const unitApproveDialog = await screen.findByRole('dialog')
+    fireEvent.click(within(unitApproveDialog).getByRole('button', { name: 'Confirm approval' }))
+
+    await waitFor(() => {
+      expect(calls.some((c) => c.url.endsWith(`${P}/unit-milestones/um-1/approve`))).toBe(true)
+    })
+
+    const filters = within(screen.getByRole('group', { name: 'Approval status filter' }))
+    expect(filters.getAllByRole('button')[0]).toHaveTextContent('All')
+    fireEvent.click(filters.getByRole('button', { name: 'All' }))
+    expect(await screen.findByText('Final handover')).toBeInTheDocument()
+    expect(calls.some((c) => c.url.endsWith(`${P}/milestones/approvals?approval_status=all`))).toBe(
+      true,
+    )
   })
 })
