@@ -268,9 +268,11 @@ function Workspace({
                   Matching workspace · {monthTitle(month)}
                 </div>
                 <h2 className="text-heading">
-                  {s.toReviewLines === 0
-                    ? 'Everything is explained'
-                    : `${s.toReviewLines} lines need you`}
+                  {s.totalLines === 0
+                    ? 'No statement uploaded'
+                    : s.toReviewLines === 0
+                      ? 'Everything is explained'
+                      : `${s.toReviewLines} lines need you`}
                 </h2>
               </div>
               <Segmented

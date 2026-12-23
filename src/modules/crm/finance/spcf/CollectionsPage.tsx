@@ -7,6 +7,7 @@ import {
   QueryBoundary,
   displayMoney,
   monthLabel,
+  useLatestForecast,
   useRc2Query,
   useSpcfProject,
 } from '@shared/planning'
@@ -36,7 +37,9 @@ export default function CollectionsPage() {
 
 function Body({ projectId }: { projectId: string }) {
   const [search, setSearch] = useSearchParams()
-  const forecastId = search.get('forecast') ?? ''
+  // The calculation named in the address, else the server's latest one.
+  const latest = useLatestForecast(projectId)
+  const forecastId = search.get('forecast') || latest.id
   const stage = search.get('stage') ?? ''
   const q = useRc2Query(
     `collections:${projectId}:${forecastId}:${stage}`,
@@ -53,6 +56,8 @@ function Body({ projectId }: { projectId: string }) {
       ),
     Boolean(forecastId),
   )
+  if (!forecastId && (latest.query.status === 'loading' || latest.query.status === 'idle'))
+    return <p className="text-caption text-foreground-muted">Looking for the latest forecast…</p>
   if (!forecastId)
     return (
       <EmptyState

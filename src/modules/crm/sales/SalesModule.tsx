@@ -81,7 +81,7 @@ export default function SalesModule() {
           <Route path="bookings" element={<BookingsPage />} />
           <Route path="bookings/:bookingId" element={<BookingDetailPage />} />
           <Route path="documents" element={<Navigate to="/crm/bookings/documents" replace />} />
-          <Route path="*" element={<Navigate to="leads" replace />} />
+          <Route path="*" element={<Navigate to="/crm/sales/leads" replace />} />
         </Route>
       </Routes>
     </ToastProvider>

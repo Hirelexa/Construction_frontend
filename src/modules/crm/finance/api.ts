@@ -105,6 +105,8 @@ export type InvoiceStats = {
   overdue: number
   count: number
   overdueCount: number
+  /** Receipts not yet applied to any invoice (project-wide). */
+  unapplied: number
 }
 
 export async function loadInvoiceStats(
@@ -118,6 +120,7 @@ export async function loadInvoiceStats(
     overdue: string
     invoice_count: number
     overdue_count: number
+    unapplied?: string
   }>(`${base(projectId)}/invoices/stats${query({ status: filter.status, q: filter.q.trim() })}`)
   return {
     invoiced: n(s.invoiced),
@@ -126,6 +129,7 @@ export async function loadInvoiceStats(
     overdue: n(s.overdue),
     count: s.invoice_count,
     overdueCount: s.overdue_count,
+    unapplied: n(s.unapplied ?? '0'),
   }
 }
 

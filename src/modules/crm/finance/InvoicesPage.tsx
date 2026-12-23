@@ -269,11 +269,12 @@ export default function InvoicesPage() {
           value={s ? inrShort(s.received) : '—'}
           note={
             s
-              ? s.invoiced > 0
-                ? `${pct(s.received, s.invoiced)}% collected`
-                : s.received > 0
-                  ? 'Booking & advance receipts'
-                  : '0% collected'
+              ? (s.invoiced > 0
+                  ? `${pct(s.received, s.invoiced)}% collected`
+                  : s.received > 0
+                    ? 'Booking & advance receipts'
+                    : '0% collected') +
+                (s.unapplied > 0 ? ` · ${inrShort(s.unapplied)} not applied to an invoice yet` : '')
               : ' '
           }
           tone="text-success"

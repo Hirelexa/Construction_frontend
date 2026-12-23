@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRupees } from './format'
+import { localIso, parseRupees, todayIso, tomorrowIso } from './format'
 
 describe('parseRupees', () => {
   it.each([
@@ -26,5 +26,18 @@ describe('parseRupees', () => {
 
   it.each(['about a crore', '1.4 Cr 2', '-5 L', '0', '2000 Cr'])('cannot read %s', (text) => {
     expect(parseRupees(text)).toBeNaN()
+  })
+})
+
+describe('local dates', () => {
+  it('gives the date in the viewer’s own time zone, not the UTC day', () => {
+    expect(localIso(new Date(2026, 11, 23, 0, 30))).toBe('2026-12-23')
+    expect(localIso(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
+  })
+  it('puts tomorrow one day after today, across a month end', () => {
+    expect(todayIso()).toBe(localIso())
+    const t = new Date()
+    t.setDate(t.getDate() + 1)
+    expect(tomorrowIso()).toBe(localIso(t))
   })
 })

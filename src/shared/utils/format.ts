@@ -31,6 +31,22 @@ export function toLocalMinute(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+/** A date as YYYY-MM-DD in the person's own time zone (toISOString gives the UTC day instead). */
+export const localIso = (d: Date = new Date()): string => {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** Today's date, in the person's own time zone. */
+export const todayIso = (): string => localIso()
+
+/** Tomorrow's date: the end of a range that excludes its last day, so today is included. */
+export const tomorrowIso = (): string => {
+  const d = new Date()
+  d.setDate(d.getDate() + 1)
+  return localIso(d)
+}
+
 export const monthKey = (iso: string): string => iso.slice(0, 7)
 export const monthLabel = (key: string): string => MONTHS[Number(key.slice(5, 7)) - 1]
 

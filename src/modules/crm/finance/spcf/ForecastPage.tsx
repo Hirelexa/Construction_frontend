@@ -51,6 +51,7 @@ import {
   writeFilters,
   type Cell,
 } from './forecastView'
+import { todayIso } from '@shared/utils/format'
 
 const GRAINS = ['week', 'month', 'quarter', 'year', 'day']
 
@@ -174,7 +175,7 @@ function Controls({
     const body = {
       sales_plan_id: filters.plan,
       scenario_id: filters.scenario,
-      as_of: new Date().toISOString().slice(0, 10),
+      as_of: todayIso(),
       date_from: filters.from,
       date_to: filters.to,
       grain: filters.grain as 'month',
