@@ -1,35 +1,35 @@
 {
- "at": "2026-12-23T07:23:22.183Z",
- "results": [
-  {
-   "name": "with new borrowing: closing ₹85,00,000 in January",
-   "result": "PASS",
-   "note": "2027-01-01 | ₹50,00,000 | ₹1,00,00,000 | ₹5,00,000 | ₹50,00,000 | ₹1,20,00,000 | ₹0 | ₹0 | ₹0 | ₹0 | ₹85,00,000 | ₹0 | ₹85,00,000 | ₹0"
-  },
-  {
-   "name": "next month opens at ₹85,00,000",
-   "result": "PASS",
-   "note": "₹85,00,000"
-  },
-  {
-   "name": "without new borrowing: closing ₹35,00,000",
-   "result": "PASS",
-   "note": "2027-01-01 | ₹50,00,000 | ₹1,00,00,000 | ₹5,00,000 | ₹0 | ₹1,20,00,000 | ₹0 | ₹0 | ₹0 | ₹0 | ₹35,00,000 | ₹0 | ₹35,00,000 | ₹0"
-  },
-  {
-   "name": "next month opens at ₹35,00,000",
-   "result": "PASS",
-   "note": "₹35,00,000"
-  },
-  {
-   "name": "difference is exactly ₹50,00,000 (closing, and the financing column)",
-   "result": "PASS",
-   "note": "closing ₹85,00,000 − ₹35,00,000; financing in ₹50,00,000 − ₹0; 4s / 26s to calculate"
-  },
-  {
-   "name": "after a browser refresh the figures persist",
-   "result": "PASS",
-   "note": ""
-  }
- ]
+  "at": "2026-12-23T13:08:48.183Z",
+  "results": [
+    {
+      "name": "with new borrowing: closing ₹85,00,000 in January",
+      "result": "PASS",
+      "note": "2027-01-01 | ₹50,00,000 | ₹1,00,00,000 | ₹5,00,000 | ₹50,00,000 | ₹1,20,00,000 | ₹0 | ₹0 | ₹0 | ₹0 | ₹85,00,000 | ₹0 | ₹85,00,000 | ₹0"
+    },
+    {
+      "name": "next month opens at ₹85,00,000",
+      "result": "PASS",
+      "note": "₹85,00,000"
+    },
+    {
+      "name": "without new borrowing: closing ₹35,00,000",
+      "result": "PASS",
+      "note": "2027-01-01 | ₹50,00,000 | ₹1,00,00,000 | ₹5,00,000 | ₹0 | ₹1,20,00,000 | ₹0 | ₹0 | ₹0 | ₹0 | ₹35,00,000 | ₹0 | ₹35,00,000 | ₹0"
+    },
+    {
+      "name": "next month opens at ₹35,00,000",
+      "result": "PASS",
+      "note": "₹35,00,000"
+    },
+    {
+      "name": "difference is exactly ₹50,00,000 (closing, and the financing column)",
+      "result": "PASS",
+      "note": "closing ₹85,00,000 − ₹35,00,000; financing in ₹50,00,000 − ₹0; 26s / 26s to calculate"
+    },
+    {
+      "name": "after a browser refresh the figures persist",
+      "result": "PASS",
+      "note": ""
+    }
+  ]
 }

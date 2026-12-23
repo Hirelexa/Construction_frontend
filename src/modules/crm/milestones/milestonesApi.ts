@@ -179,12 +179,26 @@ export const deleteTemplate = (projectId: string, templateId: string) =>
 export const applyTemplate = (
   projectId: string,
   templateId: string,
-  body: { tower_id: string; start_date?: string | null; replace_existing: boolean },
+  body: { tower_id: string; start_date?: string | null; replace_existing?: boolean },
 ) =>
   authedFetch<ApplyTemplateOut>(`${base(projectId)}/milestone-templates/${templateId}/apply`, {
     method: 'POST',
     body,
   })
+
+/** Adds only the steps the tower lacks; repeating it adds nothing (its own call, not a flag of apply). */
+export const addMissingMilestones = (
+  projectId: string,
+  templateId: string,
+  body: { tower_id: string; start_date?: string | null },
+) =>
+  authedFetch<ApplyTemplateOut>(
+    `${base(projectId)}/milestone-templates/${templateId}/add-missing`,
+    {
+      method: 'POST',
+      body,
+    },
+  )
 
 export const listTowerSchedule = (projectId: string, towerId: string) =>
   authedFetch<TowerMilestoneReport>(

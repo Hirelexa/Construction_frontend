@@ -396,7 +396,25 @@ describe('Financial decisions', () => {
       '/crm/finance/fpna/budgets?fy=2027&plan=b1',
       ALL.filter((p) => p !== 'fpna_budget:act'),
     )
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeDisabled()
+    // The decision is not shown at all to a role without the act grant (submit has its own grant).
+    expect(await screen.findByText(/No action is open to you on this budget/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+  })
+  it('shows Submit to a holder of fpna_budget:submit who cannot decide, and nothing else', async () => {
+    const grants = [...ALL.filter((p) => p !== 'fpna_budget:act'), 'fpna_budget:submit']
+    mockApi({
+      ...base(grants),
+      [`${P}/budgets?fiscal_start=2027-04-01&limit=20`]: {
+        body: {
+          items: [plan({ status: 'draft', actions: ['submit', 'approve'] })],
+          next_cursor: null,
+        },
+      },
+      [`${P}/budgets/b1`]: { body: plan({ status: 'draft', actions: ['submit', 'approve'] }) },
+    })
+    renderAt('/crm/finance/fpna/budgets?fy=2027&plan=b1', grants)
+    expect(await screen.findByRole('button', { name: 'Submit' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   })
   it('says a draft is a proposal, not spending authority', async () => {
     mockApi({

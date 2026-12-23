@@ -328,7 +328,7 @@ export default function ProjectShell({ children }: PropsWithChildren) {
               </kbd>
             </button>
 
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex items-center justify-end gap-1 sm:gap-2">
               <ThemeToggle />
               <Notifications projectId={project.id} />
               <UserMenu variant="bar" />

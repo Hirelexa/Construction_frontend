@@ -6,7 +6,7 @@ import fs from 'node:fs'
 const APP = process.env.APP_URL ?? 'http://127.0.0.1:5173'
 const creds = JSON.parse(fs.readFileSync(process.env.LIVE_CREDENTIALS_FILE, 'utf8'))
 const IDS = JSON.parse(fs.readFileSync(process.env.TRANSFERS_JSON, 'utf8'))
-const OUT = 'construction_docs/fpna/screenshots/live'
+const OUT = process.env.SHOT_DIR ?? 'construction_docs/fpna/screenshots/live-2'
 const ROLES = {
   marketing_head: 'Marketing Head',
   finance_head: 'Finance Head',

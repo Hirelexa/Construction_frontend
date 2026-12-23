@@ -64,3 +64,7 @@ Frontend: http://127.0.0.1:5173/crm/finance/fpna (use 127.0.0.1, not localhost).
 - B8: a draw event with an unknown `evidence_id` returns 503 `feed_unavailable` (expected 404 or 422).
 - B9: the operations-only forecast has higher principal and interest than the with-funding run (debt service changes when new funding is left out).
 - Contract: `Rc4Reopen.expected_version` is the closure version (the description says "Facility version"); several integer fields reuse that wrong description. `rc41DeleteMapping` requires `expected_version` as a query parameter.
+
+## Status, 23 December 2026 (final stabilisation)
+
+Implemented and verified in the browser against the real local backend: automatic forecast refresh, exact-forecast reopening and historical labelling, fund-transfer lifecycle with bank reconciliation, consolidated elimination at forecast level, role walkthrough for seven roles, tower, unit and stage selection for payment rules, the revised RC4.2 contract. Open items are listed in `FPNA_REMAINING_GAPS.md` and `BACKEND_DEFECT_HANDOFF.md`.

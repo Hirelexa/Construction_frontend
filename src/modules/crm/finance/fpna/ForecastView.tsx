@@ -19,15 +19,18 @@ export function ForecastView({
   forecast,
   runs,
   onNewer,
+  original,
 }: {
   forecast: rc4.Rc4Forecast
   runs?: readonly RunState[]
   onNewer?: () => void
+  /** The calculation this person asked for, when what is shown is a later automatic snapshot of it. */
+  original?: { id: string; at: string }
 }) {
   const periods = forecast.periods
   return (
     <div className="flex flex-col gap-4">
-      <Freshness forecast={forecast} runs={runs} onNewer={onNewer} />
+      <Freshness forecast={forecast} runs={runs} onNewer={onNewer} original={original} />
       {!forecast.complete && (
         <p role="alert" className="rounded-control bg-warning-soft px-3 py-2 text-body font-medium">
           Incomplete: a source or the opening balance is missing, so closing balances are not

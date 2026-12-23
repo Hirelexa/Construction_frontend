@@ -3,7 +3,17 @@
  * status document: `needs` is the minimum grant (any one of them opens the screen); `operations` is
  * what the screen calls.
  */
-export type Group = 'Overview' | 'Budgets' | 'Cash & treasury' | 'Forecasts' | 'Controls'
+/** The finance navigation, grouped by business function. Each screen appears once. */
+export type Group =
+  | 'Financial overview'
+  | 'Budgets'
+  | 'Collections and payments'
+  | 'Cash flow and forecasts'
+  | 'Loans and financing'
+  | 'Bank and transfers'
+  | 'Approvals and insights'
+  | 'Period closure and reports'
+  | 'Configuration and access'
 export type Screen = {
   id: string
   code: string
@@ -16,9 +26,30 @@ export type Screen = {
   operations: readonly string[]
 }
 
-/** Whether a role may open a screen: one of `needs`, and every grant in `requires`. */
-export const allowed = (s: Screen, can: (key: string) => boolean): boolean =>
-  s.needs.some(can) && (s.requires ?? []).every(can)
+/**
+ * Screens the server closes (403) to a person limited to some departments, because they mix departments
+ * (RC4.3 permissions matrix): forecasts and their versions, bank, debt, revenue, transfers, closes and the
+ * budget exceptions. They are not offered, and a link to one says why. The server refuses them regardless.
+ */
+export const CLOSED_TO_LIMITED: ReadonlySet<string> = new Set([
+  'revenue',
+  'facilities',
+  'schedules',
+  'fundtransfers',
+  'matching',
+  'reconciliation',
+  'forecast',
+  'consolidated',
+  'scenarios',
+  'close',
+  'lenders',
+  'forecasthistory',
+  'approvalpolicies',
+])
+
+/** Whether a role may open a screen: one of `needs`, every grant in `requires`, and not closed by a department limit. */
+export const allowed = (s: Screen, can: (key: string) => boolean, limited = false): boolean =>
+  s.needs.some(can) && (s.requires ?? []).every(can) && !(limited && CLOSED_TO_LIMITED.has(s.id))
 
 export const SCREENS: readonly Screen[] = [
   {
@@ -26,7 +57,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S01',
     title: 'CFO overview',
     path: 'overview',
-    group: 'Overview',
+    group: 'Financial overview',
     needs: ['fpna_dashboard:view'],
     operations: ['rc4GetContext', 'rc4GetOverview', 'rc4ListInsights'],
   },
@@ -140,7 +171,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S10',
     title: 'Revenue planning',
     path: 'revenue',
-    group: 'Cash & treasury',
+    group: 'Collections and payments',
     needs: ['fpna_revenue:view'],
     operations: [
       'rc4ListRevenue',
@@ -155,7 +186,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S11',
     title: 'Cash inflows',
     path: 'inflows',
-    group: 'Cash & treasury',
+    group: 'Collections and payments',
     needs: ['fpna_cash:view'],
     operations: ['rc4ListCash', 'rc4GetCash'],
   },
@@ -164,7 +195,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S12',
     title: 'Cash outflows',
     path: 'outflows',
-    group: 'Cash & treasury',
+    group: 'Collections and payments',
     needs: ['fpna_cash:view'],
     operations: ['rc4ListCash', 'rc4GetCash'],
   },
@@ -173,7 +204,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S13',
     title: 'Company facilities',
     path: 'facilities',
-    group: 'Cash & treasury',
+    group: 'Loans and financing',
     needs: ['fpna_debt:view'],
     operations: [
       'rc4ListLookups',
@@ -191,7 +222,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S14',
     title: 'Debt schedule',
     path: 'schedules',
-    group: 'Cash & treasury',
+    group: 'Loans and financing',
     needs: ['fpna_debt:view'],
     operations: [
       'rc4GetFacility',
@@ -206,7 +237,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S26',
     title: 'Fund transfers',
     path: 'fund-transfers',
-    group: 'Cash & treasury',
+    group: 'Bank and transfers',
     needs: ['fpna_fundtransfer:view'],
     operations: [
       'rc42ListTransfers',
@@ -225,7 +256,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S15',
     title: 'Bank reconciliation',
     path: 'matching',
-    group: 'Cash & treasury',
+    group: 'Bank and transfers',
     needs: ['fpna_bank:view'],
     operations: [
       'rc4ListCash',
@@ -245,7 +276,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S16',
     title: 'Budget reconciliation',
     path: 'reconciliation',
-    group: 'Controls',
+    group: 'Period closure and reports',
     needs: ['fpna_reconcile:view'],
     operations: ['rc4ListChecks', 'rc4ListExceptions', 'rc4ActException'],
   },
@@ -254,7 +285,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S17',
     title: 'Rolling cash flow',
     path: 'forecast',
-    group: 'Forecasts',
+    group: 'Cash flow and forecasts',
     needs: ['fpna_forecast:view'],
     operations: [
       'rc4ListChecks',
@@ -272,7 +303,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S17b',
     title: 'Consolidated forecast',
     path: 'consolidated',
-    group: 'Forecasts',
+    group: 'Cash flow and forecasts',
     needs: ['fpna_access:organization'],
     requires: ['fpna_forecast:view', 'fpna_cash:view'],
     operations: [
@@ -290,7 +321,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S18',
     title: 'Scenarios',
     path: 'scenarios',
-    group: 'Forecasts',
+    group: 'Cash flow and forecasts',
     needs: ['fpna_forecast:view'],
     operations: [
       'rc4CreateScenario',
@@ -305,9 +336,9 @@ export const SCREENS: readonly Screen[] = [
   {
     id: 'insights',
     code: 'S19',
-    title: 'AI insights',
+    title: 'Financial insights',
     path: 'insights',
-    group: 'Forecasts',
+    group: 'Approvals and insights',
     needs: ['fpna_insight:view'],
     operations: [
       'rc4PreviewAdjustment',
@@ -323,7 +354,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S20',
     title: 'Financial approvals',
     path: 'approvals',
-    group: 'Controls',
+    group: 'Approvals and insights',
     needs: ['fpna_approval:view'],
     operations: [
       'rc4ActBudget',
@@ -347,7 +378,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S21',
     title: 'Month close',
     path: 'close',
-    group: 'Controls',
+    group: 'Period closure and reports',
     needs: ['fpna_close:view'],
     operations: [
       'rc4ListChecks',
@@ -365,7 +396,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S22',
     title: 'Audit and reports',
     path: 'reports',
-    group: 'Controls',
+    group: 'Period closure and reports',
     needs: ['fpna_audit:view', 'fpna_report:export'],
     operations: ['rc4ListChecks', 'rc4ListAudit', 'rc4CreateExport'],
   },
@@ -374,7 +405,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S24',
     title: 'Lenders',
     path: 'lenders',
-    group: 'Controls',
+    group: 'Loans and financing',
     needs: ['fpna_setup:view'],
     operations: ['rc41ListLenders', 'rc41CreateLender', 'rc41UpdateLender'],
   },
@@ -383,7 +414,7 @@ export const SCREENS: readonly Screen[] = [
     code: 'S25',
     title: 'Financial sources',
     path: 'sources',
-    group: 'Controls',
+    group: 'Configuration and access',
     needs: ['fpna_setup:view'],
     operations: [
       'rc41ListSources',
@@ -393,14 +424,68 @@ export const SCREENS: readonly Screen[] = [
       'rc41DeleteMapping',
     ],
   },
+  {
+    id: 'departmentaccess',
+    code: 'S27',
+    title: 'Department financial access',
+    path: 'department-access',
+    group: 'Configuration and access',
+    needs: ['fpna_setup:view'],
+    operations: [
+      'rc43MyScope',
+      'rc43ListDepartmentScopes',
+      'rc43CreateDepartmentScope',
+      'rc43DeleteDepartmentScope',
+    ],
+  },
+  {
+    id: 'forecasthistory',
+    code: 'S28',
+    title: 'Forecast history',
+    path: 'forecast-history',
+    group: 'Cash flow and forecasts',
+    needs: ['fpna_forecast:view'],
+    operations: [
+      'rc43ListForecastVersions',
+      'rc43GetForecastVersion',
+      'rc43RecalculateForecast',
+      'rc43CompareForecasts',
+    ],
+  },
+  {
+    id: 'approvalpolicies',
+    code: 'S29',
+    title: 'Approval policies',
+    path: 'approval-policies',
+    group: 'Configuration and access',
+    needs: ['fpna_policy:view'],
+    operations: [
+      'rc432ListApprovalPolicies',
+      'rc432GetApprovalPolicy',
+      'rc432CreateApprovalPolicy',
+      'rc432UpdateApprovalPolicy',
+      'rc432ValidateApprovalPolicy',
+      'rc432SimulateApproval',
+      'rc432ActApprovalPolicy',
+      'rc432ListApprovalPolicyVersions',
+      'rc432ListBudgetPolicies',
+      'rc432CreateBudgetPolicy',
+      'rc432UpdateBudgetPolicy',
+      'rc432ActBudgetPolicy',
+    ],
+  },
 ] as const
 
 export const GROUPS: readonly Group[] = [
-  'Overview',
+  'Financial overview',
   'Budgets',
-  'Cash & treasury',
-  'Forecasts',
-  'Controls',
+  'Collections and payments',
+  'Cash flow and forecasts',
+  'Loans and financing',
+  'Bank and transfers',
+  'Approvals and insights',
+  'Period closure and reports',
+  'Configuration and access',
 ]
 export const BASE = '/crm/finance/fpna'
 export const route = (id: string): string =>

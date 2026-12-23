@@ -6,7 +6,7 @@ const APP = process.env.APP_URL ?? 'http://127.0.0.1:5173'
 const creds = JSON.parse(fs.readFileSync(process.env.LIVE_CREDENTIALS_FILE, 'utf8'))
 const SETUP = JSON.parse(fs.readFileSync('e2e/fpna-workbook-setup-ids.json', 'utf8'))
 const API = (process.env.VITE_API_URL ?? 'http://127.0.0.1:8099').replace(/\/$/, '') + '/api/v1'
-const OUT = 'construction_docs/fpna/screenshots/live'
+const OUT = process.env.SHOT_DIR ?? 'construction_docs/fpna/screenshots/live-2'
 const WATCHER = process.env.WATCHER ?? 'pm'
 const ACTOR = process.env.ACTOR ?? 'accounts'
 async function token(role) {

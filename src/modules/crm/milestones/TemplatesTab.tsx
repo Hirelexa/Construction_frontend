@@ -1,3 +1,4 @@
+import { NamedSelect } from '@shared/planning'
 import { useState } from 'react'
 import { Layers, Play, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { errorMessage } from '@shared/api/client'
@@ -19,6 +20,7 @@ import {
   type MilestoneTemplate,
   type TemplateItemIn,
   TRIGGER_OPTIONS,
+  addMissingMilestones,
   applyTemplate,
   createTemplate,
   deleteTemplate,
@@ -70,7 +72,7 @@ export default function TemplatesTab({
   const [applying, setApplying] = useState<MilestoneTemplate | null>(null)
   const [towerName, setTowerName] = useState(towers[0]?.name ?? '')
   const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10))
-  const [replaceExisting, setReplaceExisting] = useState(false)
+  const [applyMode, setApplyMode] = useState<'add_missing' | 'first' | 'replace'>('add_missing')
   const [busy, setBusy] = useState(false)
 
   const handleSeed = async () => {
@@ -137,11 +139,14 @@ export default function TemplatesTab({
     if (!tower) return toast('Create a tower in Inventory first before applying a template.')
     setBusy(true)
     try {
-      const res = await applyTemplate(projectId, applying.id, {
-        tower_id: tower.id,
-        start_date: startDate || null,
-        replace_existing: replaceExisting,
-      })
+      const target = { tower_id: tower.id, start_date: startDate || null }
+      const res =
+        applyMode === 'add_missing'
+          ? await addMissingMilestones(projectId, applying.id, target)
+          : await applyTemplate(projectId, applying.id, {
+              ...target,
+              ...(applyMode === 'replace' ? { replace_existing: true } : {}),
+            })
       toast(
         `Applied to Tower ${tower.name}: ${res.tower_milestones_created} tower stages & ${res.unit_milestones_created} unit stages generated.`,
       )
@@ -224,7 +229,7 @@ export default function TemplatesTab({
                       onClick={() => {
                         setApplying(tpl)
                         setTowerName(towers[0]?.name ?? '')
-                        setReplaceExisting(false)
+                        setApplyMode('add_missing')
                       }}
                     >
                       <Play size={13} className="mr-1" /> Apply to tower
@@ -467,11 +472,21 @@ export default function TemplatesTab({
             <FormField label="Schedule start date">
               <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
             </FormField>
-            <Checkbox
-              label="Replace and delete unapproved milestones on this tower"
-              checked={replaceExisting}
-              onChange={(e) => setReplaceExisting(e.target.checked)}
-            />
+            <FormField label="If the tower already has stages">
+              <NamedSelect
+                options={[
+                  { id: 'add_missing', label: 'Add only the missing stages (safe to repeat)' },
+                  { id: 'first', label: 'Refuse: apply only to a tower with no stages' },
+                  {
+                    id: 'replace',
+                    label:
+                      'Replace unapproved stages (refused for approved or payment-linked ones)',
+                  },
+                ]}
+                value={applyMode}
+                onChange={(m) => setApplyMode(m as typeof applyMode)}
+              />
+            </FormField>
           </div>
         </Modal>
       )}

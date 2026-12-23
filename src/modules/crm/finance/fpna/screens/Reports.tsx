@@ -7,7 +7,9 @@ import { IntentKeys, fpna, planning, type rc4 } from '@shared/api/planning'
 import { NamedSelect, QueryBoundary } from '@shared/planning'
 import { useRc2Query } from '../fpnaQuery'
 import { downloadBlob } from '@shared/utils/download'
+import { useCan } from '@shared/auth/useCan'
 import { useFpna } from '../fpnaState'
+import ExportRegister from '../ExportRegister'
 import { useUserNames } from '../lookupApi'
 import { valueText } from '../humanize'
 import { LookupField } from '../LookupField'
@@ -37,6 +39,7 @@ export default function Reports() {
   return (
     <div className="flex flex-col gap-4">
       {can('fpna_report:export') && <Export />}
+      {can('fpna_report:export') && <ExportRegister />}
       {can('fpna_audit:view') && <Audit />}
       {!can('fpna_report:export') && !can('fpna_audit:view') && (
         <p role="alert" className="text-body">
@@ -180,6 +183,8 @@ function Export() {
     f.report === 'forecast' && !f.forecast && 'Choose the forecast to export.',
   ].filter(Boolean) as string[]
   const expired = file ? new Date(file.expires_at).getTime() < now : false
+  // Preparing a report (fpna_report:export) and downloading the file (planning:download) are separate grants.
+  const canDownload = useCan('planning:download')
   const create = async () => {
     const body: rc4.Rc4Export = {
       report: f.report,
@@ -266,7 +271,7 @@ function Export() {
           {busy ? 'Preparing…' : 'Prepare report'}
         </Button>
         {file && (
-          <Button onClick={download} disabled={expired}>
+          <Button onClick={download} disabled={expired || !canDownload}>
             {expired ? 'Expired' : `Download ${file.name}`}
           </Button>
         )}
@@ -278,6 +283,12 @@ function Export() {
           </span>
         )}
       </div>
+      {!canDownload && (
+        <p role="status" className="mt-2 text-caption text-foreground-muted">
+          Your role may prepare a report but not download the file: downloading needs the separate
+          file download grant. Ask an administrator to add it.
+        </p>
+      )}
       <p className="mt-2 text-caption text-foreground-muted">
         Only data you are authorized to see is included, and text that looks like a formula is
         exported as plain text.

@@ -108,6 +108,240 @@
         "title": "Rc41Freshness",
         "type": "object"
       },
+      "Rc41Mapping": {
+        "additionalProperties": false,
+        "properties": {
+          "campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "cost_center_id": {
+            "format": "uuid",
+            "title": "Cost Center Id",
+            "type": "string"
+          },
+          "department_id": {
+            "format": "uuid",
+            "title": "Department Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
+          "module": {
+            "title": "Module",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "module",
+          "department_id",
+          "cost_center_id",
+          "category_id",
+          "version"
+        ],
+        "title": "Rc41Mapping",
+        "type": "object"
+      },
+      "Rc41MappingChange": {
+        "additionalProperties": false,
+        "properties": {
+          "campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "cost_center_id": {
+            "format": "uuid",
+            "title": "Cost Center Id",
+            "type": "string"
+          },
+          "department_id": {
+            "format": "uuid",
+            "title": "Department Id",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
+          "module": {
+            "enum": [
+              "expense",
+              "marketing_plan",
+              "marketing_spend",
+              "contractor",
+              "labour_cost",
+              "payroll",
+              "refund_request",
+              "loan_interest"
+            ],
+            "title": "Module",
+            "type": "string"
+          }
+        },
+        "required": [
+          "module",
+          "department_id",
+          "cost_center_id",
+          "category_id",
+          "expected_version"
+        ],
+        "title": "Rc41MappingChange",
+        "type": "object"
+      },
+      "Rc41MappingInput": {
+        "additionalProperties": false,
+        "properties": {
+          "campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "cost_center_id": {
+            "format": "uuid",
+            "title": "Cost Center Id",
+            "type": "string"
+          },
+          "department_id": {
+            "format": "uuid",
+            "title": "Department Id",
+            "type": "string"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
+          "module": {
+            "enum": [
+              "expense",
+              "marketing_plan",
+              "marketing_spend",
+              "contractor",
+              "labour_cost",
+              "payroll",
+              "refund_request",
+              "loan_interest"
+            ],
+            "title": "Module",
+            "type": "string"
+          }
+        },
+        "required": [
+          "module",
+          "department_id",
+          "cost_center_id",
+          "category_id"
+        ],
+        "title": "Rc41MappingInput",
+        "type": "object"
+      },
+      "Rc41MappingPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Rc41Mapping"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Rc41MappingPage",
+        "type": "object"
+      },
       "Rc41Person": {
         "additionalProperties": false,
         "properties": {
@@ -180,6 +414,81 @@
           "error"
         ],
         "title": "Rc41RefreshJob",
+        "type": "object"
+      },
+      "Rc42Comparison": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "forecast_id": {
+            "format": "uuid",
+            "title": "Forecast Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "historical",
+              "rolling"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/Rc42ComparisonMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "forecast_id",
+          "as_of",
+          "kind",
+          "note",
+          "months"
+        ],
+        "title": "Rc42Comparison",
+        "type": "object"
+      },
+      "Rc42ComparisonMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "actual": {
+            "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$",
+            "title": "Actual",
+            "type": "string"
+          },
+          "difference": {
+            "title": "Difference",
+            "type": "string"
+          },
+          "forecast": {
+            "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$",
+            "title": "Forecast",
+            "type": "string"
+          },
+          "month": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "forecast",
+          "actual",
+          "difference"
+        ],
+        "title": "Rc42ComparisonMonth",
         "type": "object"
       },
       "Rc42History": {
@@ -1102,9 +1411,9 @@
     }
   },
   "info": {
-    "description": "Inter-project fund transfers (rc42*), plus the approved GET /people and GET /forecasts/{id}/freshness and the corrected evidence-upload response. Does not change RC4 or RC4.1.",
+    "description": "Inter-project fund transfers, forecast comparison, the approved people and freshness reads, and the corrected source-mapping enum. Does not change RC4 or RC4.1; where it restates an RC4.1 operation (the mappings) it supersedes it.",
     "title": "Bonsai RC4.2 (additive to RC4 and RC4.1)",
-    "version": "4.2.0"
+    "version": "4.2.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1224,6 +1533,96 @@
         ],
         "x-permission": "fpna_debt:record",
         "x-status": "approved 2026-12-23; implemented; runtime-verified by backend tests"
+      }
+    },
+    "/api/v1/projects/{project_id}/fpna/forecast-comparison": {
+      "get": {
+        "operationId": "rc42CompareForecast",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "forecast_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Forecast Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc42Comparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Missing or outside scope"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Stale version, closed period or duplicate"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rc42 Compare Forecast",
+        "tags": [
+          "rc4_2"
+        ],
+        "x-permission": "fpna_forecast:view",
+        "x-status": "implemented; runtime-verified by backend tests"
       }
     },
     "/api/v1/projects/{project_id}/fpna/forecasts/{id}/freshness": {
@@ -1411,6 +1810,445 @@
         "x-status": "approved 2026-12-23; implemented; runtime-verified by backend tests"
       }
     },
+    "/api/v1/projects/{project_id}/fpna/source-mappings": {
+      "get": {
+        "operationId": "rc41ListMappings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "module",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Module"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc41MappingPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Missing or outside scope"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Stale version or conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rc41 List Mappings",
+        "tags": [
+          "rc4_1"
+        ],
+        "x-permission": "fpna_setup:view",
+        "x-status": "corrected: the mapping `module` enum now includes marketing_plan (RC4.1 omitted it); supersedes the RC4.1 definition"
+      },
+      "post": {
+        "operationId": "rc41CreateMapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rc41MappingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Missing or outside scope"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Stale version or conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rc41 Create Mapping",
+        "tags": [
+          "rc4_1"
+        ],
+        "x-permission": "fpna_setup:manage",
+        "x-status": "corrected: the mapping `module` enum now includes marketing_plan (RC4.1 omitted it); supersedes the RC4.1 definition"
+      }
+    },
+    "/api/v1/projects/{project_id}/fpna/source-mappings/{id}": {
+      "delete": {
+        "operationId": "rc41DeleteMapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_version",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Expected Version",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Missing or outside scope"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Stale version or conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rc41 Delete Mapping",
+        "tags": [
+          "rc4_1"
+        ],
+        "x-permission": "fpna_setup:manage",
+        "x-status": "corrected: the mapping `module` enum now includes marketing_plan (RC4.1 omitted it); supersedes the RC4.1 definition"
+      },
+      "put": {
+        "operationId": "rc41UpdateMapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rc41MappingChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Missing or outside scope"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Stale version or conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rc4Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rc41 Update Mapping",
+        "tags": [
+          "rc4_1"
+        ],
+        "x-permission": "fpna_setup:manage",
+        "x-status": "corrected: the mapping `module` enum now includes marketing_plan (RC4.1 omitted it); supersedes the RC4.1 definition"
+      }
+    },
     "/api/v1/projects/{project_id}/fpna/transfers": {
       "get": {
         "operationId": "rc42ListTransfers",
@@ -1549,7 +2387,7 @@
           "rc4_2"
         ],
         "x-permission": "fpna_fundtransfer:view",
-        "x-status": "implemented; runtime-verified by backend tests; frontend not yet integrated"
+        "x-status": "implemented; runtime-verified by backend tests"
       },
       "post": {
         "operationId": "rc42CreateTransfer",
@@ -1648,7 +2486,7 @@
           "rc4_2"
         ],
         "x-permission": "fpna_fundtransfer:create",
-        "x-status": "implemented; runtime-verified by backend tests; frontend not yet integrated"
+        "x-status": "implemented; runtime-verified by backend tests"
       }
     },
     "/api/v1/projects/{project_id}/fpna/transfers/preview": {
@@ -1738,7 +2576,7 @@
           "rc4_2"
         ],
         "x-permission": "fpna_fundtransfer:create",
-        "x-status": "implemented; runtime-verified by backend tests; frontend not yet integrated"
+        "x-status": "implemented; runtime-verified by backend tests"
       }
     },
     "/api/v1/projects/{project_id}/fpna/transfers/{id}": {
@@ -1828,7 +2666,7 @@
           "rc4_2"
         ],
         "x-permission": "fpna_fundtransfer:view",
-        "x-status": "implemented; runtime-verified by backend tests; frontend not yet integrated"
+        "x-status": "implemented; runtime-verified by backend tests"
       }
     },
     "/api/v1/projects/{project_id}/fpna/transfers/{id}/actions": {
@@ -1939,7 +2777,7 @@
           "rc4_2"
         ],
         "x-permission": "fpna_fundtransfer:view",
-        "x-status": "implemented; runtime-verified by backend tests; frontend not yet integrated"
+        "x-status": "implemented; runtime-verified by backend tests"
       }
     },
     "/api/v1/projects/{project_id}/fpna/transfers/{id}/history": {
@@ -2029,7 +2867,7 @@
           "rc4_2"
         ],
         "x-permission": "fpna_fundtransfer:view",
-        "x-status": "implemented; runtime-verified by backend tests; frontend not yet integrated"
+        "x-status": "implemented; runtime-verified by backend tests"
       }
     },
     "/api/v1/projects/{project_id}/fpna/transfers/{id}/reconcile": {
@@ -2140,7 +2978,7 @@
           "rc4_2"
         ],
         "x-permission": "fpna_fundtransfer:view",
-        "x-status": "implemented; runtime-verified by backend tests; frontend not yet integrated"
+        "x-status": "implemented; runtime-verified by backend tests"
       }
     },
     "/api/v1/projects/{project_id}/fpna/transfers/{id}/record": {
@@ -2251,7 +3089,7 @@
           "rc4_2"
         ],
         "x-permission": "fpna_fundtransfer:record",
-        "x-status": "implemented; runtime-verified by backend tests; frontend not yet integrated"
+        "x-status": "implemented; runtime-verified by backend tests"
       }
     },
     "/api/v1/projects/{project_id}/fpna/transfers/{id}/reverse": {
@@ -2362,7 +3200,7 @@
           "rc4_2"
         ],
         "x-permission": "fpna_fundtransfer:reverse",
-        "x-status": "implemented; runtime-verified by backend tests; frontend not yet integrated"
+        "x-status": "implemented; runtime-verified by backend tests"
       }
     }
   }

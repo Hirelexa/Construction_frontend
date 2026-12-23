@@ -359,6 +359,11 @@ export const MODULES: ModuleDef[] = [
         label: 'See organization totals',
         hint: 'Consolidated views across every project this person can access',
       },
+      {
+        id: 'all_departments',
+        label: 'Never limited to departments',
+        hint: 'Sees every department and the screens that combine them. Without this or an assigned department a person sees nothing departmental (RC4.3.1)',
+      },
     ],
   },
   {
@@ -418,9 +423,14 @@ export const MODULES: ModuleDef[] = [
         hint: 'Preview, create and revise a budget',
       },
       {
+        id: 'submit',
+        label: 'Submit budgets',
+        hint: 'Send a prepared budget for approval, or withdraw it (separate from edit and from deciding)',
+      },
+      {
         id: 'act',
         label: 'Decide budgets',
-        hint: 'Submit, return, approve and activate (keep apart from edit)',
+        hint: 'Return, approve and activate (keep apart from edit)',
       },
     ],
   },
@@ -432,6 +442,11 @@ export const MODULES: ModuleDef[] = [
     permissions: [
       { id: 'view', label: 'View movements', hint: 'Movements and their status' },
       { id: 'create', label: 'Propose movements', hint: 'Preview and save a movement draft' },
+      {
+        id: 'submit',
+        label: 'Submit movements',
+        hint: 'Send a prepared movement for approval, or withdraw it',
+      },
       { id: 'act', label: 'Decide movements', hint: 'Approve or reject a movement' },
     ],
   },
@@ -480,14 +495,50 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   {
+    id: 'fpna_policy',
+    label: 'Approval policies',
+    summary: 'Configurable amount-based approval policies and budget policies (RC4.3.2)',
+    group: 'crm',
+    permissions: [
+      {
+        id: 'view',
+        label: 'View policies',
+        hint: 'Read policies, their versions and simulate an approval path',
+      },
+      {
+        id: 'manage',
+        label: 'Manage policies',
+        hint: 'Create, edit, validate, activate and retire policies',
+      },
+    ],
+  },
+  {
     id: 'fpna_bank',
     label: 'Bank matching',
     summary: 'Matching bank rows to ERP records',
     group: 'crm',
     permissions: [
       { id: 'view', label: 'View bank matching', hint: 'Bank rows and matches' },
-      { id: 'match', label: 'Propose matches', hint: 'Match a bank row to ERP records' },
-      { id: 'act', label: 'Decide matches', hint: 'Approve a match so it clears cash' },
+      {
+        id: 'match',
+        label: 'Propose matches',
+        hint: 'Match a bank row to ERP records, and correct a draft or returned match',
+      },
+      {
+        id: 'submit',
+        label: 'Submit matches',
+        hint: 'Send a prepared match for approval, or withdraw it (separate from deciding)',
+      },
+      {
+        id: 'act',
+        label: 'Decide matches',
+        hint: 'Approve, return or reject a match so it clears cash; never your own',
+      },
+      {
+        id: 'assign',
+        label: 'Reassign matches',
+        hint: 'Hand a draft or returned match to another preparer, with a reason (RC4.3.1)',
+      },
     ],
   },
   {

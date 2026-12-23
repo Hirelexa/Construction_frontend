@@ -1,4 +1,4 @@
-# FP&A user guide (RC4 and RC4.1)
+# FP&A user guide (RC4, RC4.1 and RC4.2)
 
 Local synthetic environment only. UI: http://127.0.0.1:5173/crm/finance/fpna (use `127.0.0.1`, not `localhost`). API: http://127.0.0.1:8099. Contract RC4 sha256 `9113bc79f4a1c24958cb774765e0a15f00769b66ce4320430ce64774b081132e`; RC4.1 sha256 `67440c1a7c32888d80dd35c3ac5500b12c75f2be265b4a41e020bae0bf912954`.
 
@@ -14,7 +14,7 @@ Local synthetic environment only. UI: http://127.0.0.1:5173/crm/finance/fpna (us
 | finance.head@synthetic.test                                     | Finance Head    | decides budgets, movements, bank matches, draws and closes (`act` grants), requests reopening and exports; cannot draft, record or run forecasts |
 | sales.exec@synthetic.test                                       | Sales executive | no FP&A access (every FP&A screen says so)                                                                                                       |
 
-Passwords are **not** written in any document. They are in the local file `/private/tmp/claude-501/demo_credentials.json` on the machine that runs the test server (owner-only). Sign in once and stay signed in: logins are throttled (5 a minute, 40 a day per account). Pick the project **Cedar (synthetic)** in the header and fiscal year **2026** (April 2026 to March 2027) on the page. A person who submitted a record can never approve it: use two accounts.
+Passwords are **not** written in any document. They are in the local file the local credentials file on the machine that runs the test server (owner-only). Sign in once and stay signed in: logins are throttled (5 a minute, 40 a day per account). Pick the project **Cedar (synthetic)** in the header and fiscal year **2026** (April 2026 to March 2027) on the page. A person who submitted a record can never approve it: use two accounts.
 
 ## How the module fits together
 
@@ -771,3 +771,45 @@ One screen per section below, in the order of the menu. Screenshots were taken f
 **Expected result.** Unavailable sources list exactly what is missing (entities, APIs, workflow, recommendation).
 
 **Known limitations.** Listing mappings returns an HTTP 500 on the current test server (backend defect), so the table cannot be shown there.
+
+## S26 · Fund transfers (RC4.2)
+
+**Where:** Finance & Collections, FP&A, Cash & treasury, Fund transfers (`/crm/finance/fpna/fund-transfers`).
+
+**What it is for:** moving money between two projects of the same organization. It records and controls the movement; it never sends a bank instruction.
+
+**Fields:** destination project, from account (this project), to account (of the destination), amount, transfer date, reference (unique), purpose and reason, optional evidence (PDF, PNG, JPEG). The server previews the draft first: blocking issues (same project, an account of another project, a closed month) stop saving, and the cash effect of each project and the organization net (always ₹0.00) are shown.
+
+**Who does what:**
+
+| Step                     | Who                                                                           | Grant                                           |
+| ------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------- |
+| Create, submit, cancel   | Accounts Maker                                                                | `fpna_fundtransfer:create`                      |
+| Approve, return, reject  | an independent approver of the source project (never the submitter)           | `fpna_fundtransfer:act`                         |
+| Record the bank movement | the person who confirms with the bank                                         | `fpna_fundtransfer:record`                      |
+| Reconcile each leg       | Accounts Maker proposes, each project's Checker approves                      | `fpna_bank:match`, then the bank-match approval |
+| Reverse                  | someone other than the maker and the recorder, after the matches are reversed | `fpna_fundtransfer:reverse`                     |
+
+**What it affects:** an approved transfer plans a cash-out in the source project and a cash-in in the destination (each project's cash flow and forecast shows its own leg). In the organization forecast a transfer never adds to or takes from the total; the Consolidated forecast lists it as "Shown as a leg" until both legs are matched to the bank and "Left out (matched)" afterwards. The cash registers label each leg "Internal transfer".
+
+## Changes since RC4.1
+
+- **Rolling cash flow:** pick the "As of" date; Historical or Rolling label; reference with "open exactly this one"; what the forecast covers (scope, scenario, period, financing, reserve); automatic recalculation shown within 15 seconds without pressing Run. After you run, the screen follows your run's inputs.
+- **Finance Rolling forecast:** "As of (actuals up to)", Historical or Rolling label, and "Forecast against actual collections" under the chart.
+- **Collection matrix:** a historical forecast keeps its figures by month and stage when refreshed.
+- **Decision buttons:** Submit and Cancel appear for holders of the submit grant (or the act grant); Approve, Return, Reject and Activate for holders of the act grant; each only when the server also lists it. An Administrator is not automatically an approver.
+- **Financial sources:** "Marketing plan" is a source module like the others.
+- **Billing & payment rules** (Project setup > Planning & Commercial): a rule applies to the whole project, one tower or one unit; a stage rule picks tower, unit and stage by name (status and planned date shown). A tower must have a milestone template applied first.
+- **Milestones, Templates, Apply to tower:** "If the tower already has stages": add only the missing stages (safe to repeat), refuse, or replace unapproved stages (refused for approved or payment-linked ones).
+
+## S27 · Department access (RC4.3)
+
+**Where:** FP&A, Controls, Department access. **What for:** limiting a person's financial view to some departments. **Who:** anyone who can open FP&A setup sees it; adding and removing a limit needs `fpna_setup:manage`. **Affects:** the person's budgets, movements, cash lines, insights and approvals (their departments only) and closes every screen that combines departments. Full guide: `DEPARTMENT_ACCESS_USER_GUIDE.md`.
+
+## S28 · Forecast history (RC4.3)
+
+**Where:** FP&A, Forecasts, Forecast history. **What for:** seeing every forecast snapshot and how it was made, recalculating one (a new snapshot beside it) and comparing two. **Who:** `fpna_forecast:view`; recalculating `fpna_forecast:run`. **Affects:** nothing already calculated: a snapshot is never changed. Full guide: `FORECAST_VERSIONING_USER_GUIDE.md`.
+
+## Bank reconciliation with maker and checker (RC4.3)
+
+Full steps in `BANK_MATCH_MAKER_CHECKER_USER_GUIDE.md`: the Accounts Maker prepares, corrects and submits; the Finance Head approves, returns or rejects; the maker is never offered a decision and the server refuses a self-decision.

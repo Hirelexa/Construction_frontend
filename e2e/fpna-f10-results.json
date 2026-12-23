@@ -1,0 +1,51 @@
+{
+  "at": "2026-12-23T16:59:11.890Z",
+  "project": "4859c3ed-1235-4465-9ece-65fa96700170",
+  "results": [
+    {
+      "name": "cleared receipts ₹30 lakh",
+      "result": "PASS",
+      "note": "₹30 lakh"
+    },
+    {
+      "name": "unreceived demanded ₹10 lakh",
+      "result": "PASS",
+      "note": "₹10 lakh"
+    },
+    {
+      "name": "pending (recorded, bank not yet seen) ₹5 lakh",
+      "result": "PASS",
+      "note": "₹5 lakh"
+    },
+    {
+      "name": "unbilled ₹55 lakh",
+      "result": "PASS",
+      "note": "₹55 lakh"
+    },
+    {
+      "name": "future collections = 10 + 5 + 55 = ₹70 lakh, and the measures are not mixed",
+      "result": "PASS",
+      "note": "₹70 lakh"
+    },
+    {
+      "name": "December 2026: bookings ₹1 crore, billed ₹45 lakh, collected ₹35 lakh (30 cleared + 5 pending)",
+      "result": "PASS",
+      "note": "10000000.00 / 4500000.00 / 3500000.00"
+    },
+    {
+      "name": "recognized revenue is unavailable, null, with the reason",
+      "result": "PASS",
+      "note": "No accounting source for recognized revenue exists in this ERP."
+    },
+    {
+      "name": "Cash inflows shows the cleared, unreceived, pending and unbilled amounts in Indian format",
+      "result": "PASS",
+      "note": "all present"
+    },
+    {
+      "name": "Revenue planning shows the ₹1 crore booking, ₹45 lakh billed, ₹35 lakh collected and recognized revenue unavailable with its reason",
+      "result": "PASS",
+      "note": "No accounting source for recognized revenue exists in this ERP."
+    }
+  ]
+}

@@ -21,10 +21,20 @@ export function subjectKind(entityType: string): SubjectKind | null {
 
 export const SUBJECT_TEXT: Record<
   SubjectKind,
-  { noun: string; permission: string; screen: string }
+  { noun: string; permission: string; submit?: string; screen: string }
 > = {
-  budget: { noun: 'budget', permission: 'fpna_budget:act', screen: 'budgets' },
-  adjustment: { noun: 'movement', permission: 'fpna_transfer:act', screen: 'transfers' },
+  budget: {
+    noun: 'budget',
+    permission: 'fpna_budget:act',
+    submit: 'fpna_budget:submit',
+    screen: 'budgets',
+  },
+  adjustment: {
+    noun: 'movement',
+    permission: 'fpna_transfer:act',
+    submit: 'fpna_transfer:submit',
+    screen: 'transfers',
+  },
   revenue_plan: { noun: 'revenue plan', permission: 'fpna_revenue:act', screen: 'revenue' },
   facility: { noun: 'facility', permission: 'fpna_debt:act', screen: 'facilities' },
   debt_event: { noun: 'debt event', permission: 'fpna_debt:act', screen: 'facilities' },

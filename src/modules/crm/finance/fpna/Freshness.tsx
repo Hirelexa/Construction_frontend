@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { Badge, type BadgeTone } from '@shared/components'
 import { fpna, type rc4 } from '@shared/api/planning'
 import { useFpna } from './fpnaState'
+import { displayMoney } from '@shared/planning'
 import { useRc2Query } from './fpnaQuery'
 import { useNow } from './useNow'
 import { ago, coverageCounts, recalculationState, sourceSpan } from './forecastFreshness'
@@ -18,13 +20,15 @@ export function Freshness({
   forecast,
   runs = [],
   onNewer,
+  original,
 }: {
   forecast: rc4.Rc4Forecast
+  original?: { id: string; at: string }
   runs?: readonly RunState[]
   /** Called while a recalculation is pending or running, so the screen can look for the newer forecast. */
   onNewer?: () => void
 }) {
-  const { projectId, can } = useFpna()
+  const { projectId, can, today } = useFpna()
   const now = useNow()
   const sources = useRc2Query(
     `fpna-fresh-sources:${projectId}`,
@@ -84,9 +88,23 @@ export function Freshness({
         </span>
         <span>
           <span className="font-medium">Forecast</span>{' '}
-          <span data-testid="forecast-ref" className="tabular-nums">
+          <span data-testid="forecast-ref" className="tabular-nums" title={forecast.id}>
             {forecast.id.slice(0, 8)}
-          </span>
+          </span>{' '}
+          <Link
+            className="text-brand hover:underline"
+            to={`?forecast=${forecast.id}`}
+            aria-label={`Open exactly forecast ${forecast.id.slice(0, 8)}`}
+          >
+            open exactly this one
+          </Link>
+        </span>
+        <span>
+          <Badge tone={forecast.data.as_of < today ? 'warning' : 'neutral'}>
+            {forecast.data.as_of < today
+              ? `Historical: figures as of ${forecast.data.as_of}`
+              : `Rolling: as of ${forecast.data.as_of}`}
+          </Badge>
         </span>
         <span>
           <span className="font-medium">Sources read</span>{' '}
@@ -98,6 +116,28 @@ export function Freshness({
         </span>
         <Badge tone={tone[state.kind]}>{text[state.kind]}</Badge>
       </div>
+      {original && original.id !== forecast.id && (
+        <p className="mt-1" role="status">
+          <Badge tone="info">Refreshed automatically</Badge> This is a later snapshot, made by the
+          server after a source changed. Your own calculation (made {fmt(original.at)}) is kept
+          unchanged:{' '}
+          <Link className="text-brand hover:underline" to={`?forecast=${original.id}`}>
+            open your original calculation
+          </Link>
+          .
+        </p>
+      )}
+      <p className="mt-1" aria-label="What this forecast covers">
+        <span className="font-medium">Covers</span>{' '}
+        {forecast.data.scope === 'organization' ? 'the organization' : 'this project'}
+        {forecast.data.scenario_id
+          ? ', with a scenario applied'
+          : ', baseline (no scenario)'} · {forecast.data.start} to{' '}
+        {forecast.periods.at(-1)?.end ?? forecast.data.start} by {forecast.data.grain} · as of{' '}
+        {forecast.data.as_of} ·{' '}
+        {forecast.data.include_financing ? 'new financing included' : 'new financing not included'}{' '}
+        · reserve {displayMoney(forecast.data.reserve)}
+      </p>
       {'detail' in state && state.detail && <p className="mt-1">{state.detail}</p>}
       {state.kind === 'pending' && state.changed.length > 0 && (
         <p className="mt-1">

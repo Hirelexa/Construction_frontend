@@ -1,0 +1,221 @@
+{
+  "at": "2026-12-23T15:36:27.002Z",
+  "tag": "ansq6",
+  "results": [
+    {
+      "name": "two synthetic cash lines and their bank rows are made",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Maker A saves a draft",
+      "result": "PASS",
+      "note": "draft v1"
+    },
+    {
+      "name": "the creator owns the draft",
+      "result": "PASS",
+      "note": "owner Accounts Maker, entries created"
+    },
+    {
+      "name": "Maker A sees the draft as held by them, with Edit and Submit",
+      "result": "PASS",
+      "note": "₹41,000 1 OW ansq6 first version draft Submit Cancel — Accounts Maker (you) Edit History"
+    },
+    {
+      "name": "no Reassign is offered to a maker (it needs the reassign grant)",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Maker B sees who holds the draft",
+      "result": "PASS",
+      "note": "₹41,000 1 OW ansq6 first version draft No action is open to you on this match. — Accounts Maker History"
+    },
+    {
+      "name": "Maker B is offered no Edit and no Submit on another maker draft",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Maker B is offered no Reassign (no reassign grant)",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "the history drawer shows who prepared it, by name, and that the history is final",
+      "result": "PASS",
+      "note": "Match history Status: draft draft · held by Accounts Maker Created by Accounts Maker Sent by Not sent yet The history is final: an entry is never changed or rem"
+    },
+    {
+      "name": "the server refuses Maker B correcting Maker A draft (403)",
+      "result": "PASS",
+      "note": "status 403"
+    },
+    {
+      "name": "the server refuses Maker B sending Maker A draft",
+      "result": "PASS",
+      "note": "status 403"
+    },
+    {
+      "name": "the match actions offered to Maker B omit send and withdraw",
+      "result": "PASS",
+      "note": "actions: none (Maker A: submit,cancel)"
+    },
+    {
+      "name": "reassignment without the reassign grant is refused (403)",
+      "result": "PASS",
+      "note": "status 403"
+    },
+    {
+      "name": "the owner cannot hand the match on either (403)",
+      "result": "PASS",
+      "note": "status 403"
+    },
+    {
+      "name": "two simultaneous corrections on one version: one wins, the other is refused (409)",
+      "result": "PASS",
+      "note": "200 and 409"
+    },
+    {
+      "name": "the version rose by exactly one",
+      "result": "PASS",
+      "note": "v1 to v2"
+    },
+    {
+      "name": "a correction on the old version is refused (409)",
+      "result": "PASS",
+      "note": "status 409"
+    },
+    {
+      "name": "the owner corrects the draft in the browser",
+      "result": "PASS",
+      "note": "40500.00"
+    },
+    {
+      "name": "the owner sends it for approval",
+      "result": "PASS",
+      "note": "submitted"
+    },
+    {
+      "name": "sending twice is refused",
+      "result": "PASS",
+      "note": "status 409"
+    },
+    {
+      "name": "the owner cannot approve their own match (403)",
+      "result": "PASS",
+      "note": "status 403"
+    },
+    {
+      "name": "returned with a comment",
+      "result": "PASS",
+      "note": "returned"
+    },
+    {
+      "name": "a returned match stays with its owner (Maker A)",
+      "result": "PASS",
+      "note": "held by Accounts Maker"
+    },
+    {
+      "name": "Maker B still has no Edit on the returned match",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "Maker A sees it returned and can edit it again",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "corrected and resubmitted",
+      "result": "PASS",
+      "note": "submitted 41000.00"
+    },
+    {
+      "name": "the Finance Head approves",
+      "result": "PASS",
+      "note": "approved"
+    },
+    {
+      "name": "the history lists every step in order, append-only",
+      "result": "PASS",
+      "note": "created > corrected > corrected > submitted > returned > corrected > submitted > approved"
+    },
+    {
+      "name": "history versions only rise (no entry is rewritten)",
+      "result": "PASS",
+      "note": "1,2,3,4,5,6,7,8"
+    },
+    {
+      "name": "every entry names its actor",
+      "result": "PASS",
+      "note": "Accounts Maker, Finance Head"
+    },
+    {
+      "name": "the cash line is cleared by the bank row",
+      "result": "PASS",
+      "note": "cleared, remaining 0.00"
+    },
+    {
+      "name": "the owner opens the full history in the browser",
+      "result": "PASS",
+      "note": "Match history Status: approved approved · held by Accounts Maker (you) Created by Accounts Maker (you) Sent by Accounts Maker (you) The history is final: an entry is never changed or removed. What happened By Handed to R"
+    },
+    {
+      "name": "an approved match cannot be corrected (409)",
+      "result": "PASS",
+      "note": "status 409"
+    },
+    {
+      "name": "Maker B prepares a match of their own",
+      "result": "PASS",
+      "note": "status 201"
+    },
+    {
+      "name": "Maker B (the owner) sends it",
+      "result": "PASS",
+      "note": "status 200"
+    },
+    {
+      "name": "the preparer who also holds the decision grant is refused approving it (403)",
+      "result": "PASS",
+      "note": "status 403"
+    },
+    {
+      "name": "an independent person approves it",
+      "result": "PASS",
+      "note": "status 200"
+    },
+    {
+      "name": "a supervisor reassigns a draft with a mandatory reason",
+      "result": "BLOCKED",
+      "note": "fpna_bank:assign is held only by the Administrator role and that account cannot sign in (login admin: 429: login throttle). Run again when it can."
+    },
+    {
+      "name": "a reassignment without a reason is refused (422)",
+      "result": "BLOCKED",
+      "note": "fpna_bank:assign is held only by the Administrator role and that account cannot sign in (login admin: 429: login throttle). Run again when it can."
+    },
+    {
+      "name": "the receiving maker continues the draft",
+      "result": "BLOCKED",
+      "note": "fpna_bank:assign is held only by the Administrator role and that account cannot sign in (login admin: 429: login throttle). Run again when it can."
+    },
+    {
+      "name": "the previous owner can no longer correct it",
+      "result": "BLOCKED",
+      "note": "fpna_bank:assign is held only by the Administrator role and that account cannot sign in (login admin: 429: login throttle). Run again when it can."
+    },
+    {
+      "name": "reassignment on a stale version is refused (409)",
+      "result": "BLOCKED",
+      "note": "fpna_bank:assign is held only by the Administrator role and that account cannot sign in (login admin: 429: login throttle). Run again when it can."
+    },
+    {
+      "name": "the receiving owner is told by name in the browser",
+      "result": "BLOCKED",
+      "note": "fpna_bank:assign is held only by the Administrator role and that account cannot sign in (login admin: 429: login throttle). Run again when it can."
+    }
+  ]
+}

@@ -8,6 +8,9 @@ import { RC3_1_OPERATIONS } from './rc3_1.generated'
 import { RC4_OPERATIONS } from './rc4.generated'
 import { RC4_1_OPERATIONS } from './rc4_1.generated'
 import { RC4_2_OPERATIONS } from './rc4_2.generated'
+import { RC4_3_OPERATIONS } from './rc4_3.generated'
+import { RC4_3_1_OPERATIONS } from './rc4_3_1.generated'
+import { RC4_3_2_OPERATIONS } from './rc4_3_2.generated'
 import type { PlanningOperationId } from './operations'
 
 /** Raised when a screen calls an RC2 operation the backend has not been verified to implement. */
@@ -30,6 +33,9 @@ const BY_ID = new Map<string, Rc2Operation>(
     ...RC4_OPERATIONS,
     ...RC4_1_OPERATIONS,
     ...RC4_2_OPERATIONS,
+    ...RC4_3_OPERATIONS,
+    ...RC4_3_1_OPERATIONS,
+    ...RC4_3_2_OPERATIONS,
     ...ADDED_OPERATIONS,
   ].map((o) => [o.operationId, o]),
 )

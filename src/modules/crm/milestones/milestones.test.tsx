@@ -194,6 +194,14 @@ describe('MilestonesModule (S19, S20)', () => {
         if (init.method === 'POST') seeded = true
         return { status: 201, body: template({ total_slabs: 22 }) }
       },
+      [`${P}/milestone-templates/tpl-1/add-missing`]: {
+        body: {
+          tower_id: 'tw-a',
+          tower_milestones_created: 1,
+          unit_milestones_created: 1,
+          report: towerReport(),
+        },
+      },
       [`${P}/milestone-templates/tpl-1/apply`]: {
         body: {
           tower_id: 'tw-a',
@@ -236,17 +244,12 @@ describe('MilestonesModule (S19, S20)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Apply to tower/i }))
     const applyDialog = await screen.findByRole('dialog')
-    expect(
-      within(applyDialog).getByRole('checkbox', {
-        name: /Replace and delete unapproved milestones/i,
-      }),
-    ).not.toBeChecked()
+    expect(within(applyDialog).getByText(/Add only the missing stages/i)).toBeInTheDocument()
     fireEvent.click(within(applyDialog).getByRole('button', { name: 'Apply schedule' }))
 
     await waitFor(() => {
-      const hit = calls.find((c) => c.url.endsWith(`${P}/milestone-templates/tpl-1/apply`))
+      const hit = calls.find((c) => c.url.endsWith(`${P}/milestone-templates/tpl-1/add-missing`))
       expect(hit).toBeTruthy()
-      expect(bodyOf(hit!)).toMatchObject({ replace_existing: false })
     })
 
     fireEvent.click(screen.getByRole('tab', { name: /Unit milestones/i }))
