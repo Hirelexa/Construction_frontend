@@ -39,9 +39,10 @@ import {
 import { firstBreach, peakGap } from '../finance/spcf/forecastView'
 import { loadConstruction } from './executiveApi'
 import { constructionView } from './kpi'
+import { todayIso } from '@shared/utils/format'
 
 const PLANNING_KINDS = new Set(Object.keys(ACTION_KINDS))
-const today = () => new Date().toISOString().slice(0, 10)
+const today = todayIso
 
 /**
  * Everything waiting on a person across sales planning, payments and cash flow. Opening an item
@@ -98,6 +99,8 @@ function Waiting({ projectId }: { projectId: string }) {
     () => planning.approvals(projectId, { limit: 50 }),
     useCanAny(['planning:review']),
   )
+  // "In progress" means still waiting for a decision; decided approvals are history.
+  const pending = (approvals.data?.items ?? []).filter((a) => a.status === 'pending')
   const [keys] = useState(() => new IntentKeys())
   const [busy, setBusy] = useState('')
   const claim = async (x: ExceptionItem) => {
@@ -177,13 +180,13 @@ function Waiting({ projectId }: { projectId: string }) {
           </Card>
         )}
       </QueryBoundary>
-      {approvals.status === 'ready' && approvals.data.items.length > 0 && (
+      {approvals.status === 'ready' && pending.length > 0 && (
         <Card padded={false}>
           <h3 className="px-4 pt-3 text-label font-medium">Approvals in progress</h3>
           <DataTable
             embedded
             rowKey={(a) => a.id}
-            rows={approvals.data.items}
+            rows={pending}
             columns={[
               { id: 'type', header: 'For', render: (a) => a.source_type.replaceAll('_', ' ') },
               {

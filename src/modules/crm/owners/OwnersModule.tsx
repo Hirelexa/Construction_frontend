@@ -85,7 +85,7 @@ function ProjectRoutes({ name }: { name: string }) {
       />
       <Route path="communication" element={<CommunicationPage projectId={project.projectId} />} />
       <Route path="overdue" element={<OverdueUnitsPage projectId={project.projectId} />} />
-      <Route path="*" element={<Navigate to="bookings" replace />} />
+      <Route path="*" element={<Navigate to="/crm/owners/bookings" replace />} />
     </Routes>
   )
 }

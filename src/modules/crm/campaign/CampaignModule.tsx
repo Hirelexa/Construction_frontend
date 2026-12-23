@@ -65,7 +65,7 @@ function ProjectRoutes({ name }: { name: string }) {
   if (projectId) {
     return (
       <Routes>
-        <Route index element={<Navigate to="lists" replace />} />
+        <Route index element={<Navigate to="/crm/campaign/lists" replace />} />
         <Route path="lists" element={<ListsPage projectId={projectId} projectName={name} />} />
         <Route path="lists/:listId" element={<ListDetailPage projectId={projectId} />} />
         <Route
@@ -95,7 +95,7 @@ function ProjectRoutes({ name }: { name: string }) {
           path="analytics"
           element={<AnalyticsPage projectId={projectId} projectName={name} />}
         />
-        <Route path="*" element={<Navigate to="lists" replace />} />
+        <Route path="*" element={<Navigate to="/crm/campaign/lists" replace />} />
       </Routes>
     )
   }

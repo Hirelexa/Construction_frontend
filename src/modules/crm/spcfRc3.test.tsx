@@ -6,6 +6,7 @@ import { setVerifiedOperationsForTests } from '../../shared/api/planning/capabil
 import { startSession } from '../../shared/auth/session'
 import { resetProject } from '../../shared/project/project'
 import { mockApi } from '../../test/mockApi'
+import { localIso, tomorrowIso } from '@shared/utils/format'
 
 /** RC3 screens: allocations, exclusions, refund linkage, dispute documents, clearance, latest forecast, cash reconciliation. Mocked transport. */
 const P = '/projects/pid'
@@ -307,7 +308,7 @@ describe('Refund linkage, dispute documents, cash reconciliation, latest forecas
   it('lists what explains the cash difference, and which report counts each item', async () => {
     mockApi({
       ...base,
-      [`${P}/cash-reconciliation?date_from=${new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10)}&date_to=${new Date().toISOString().slice(0, 10)}`]:
+      [`${P}/cash-reconciliation?date_from=${localIso(new Date(Date.now() - 90 * 86_400_000))}&date_to=${tomorrowIso()}`]:
         {
           body: {
             currency: 'INR',
