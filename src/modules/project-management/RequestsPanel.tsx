@@ -337,6 +337,10 @@ function SubmitDrawer({
             onChange={(e) => setWorkflowId(workflows[labels.indexOf(e.target.value)]?.id ?? '')}
           />
         </FormField>
+        <p className="-mt-1 text-caption text-foreground-muted">
+          The project’s activation is requested from Readiness &amp; Activation, once every
+          mandatory gate is clear.
+        </p>
         <FormField
           label="What is being approved"
           required

@@ -1193,6 +1193,22 @@ export const TEAM_ROLES: Register = {
 
 const memberName = (row: Row): string => str(row, 'employee_name') || '—'
 
+/** Whether a member can act on the approvals of their role, as the server works it out. */
+const APPROVAL_ACCESS: Record<string, { text: string; status: string; sub: string }> = {
+  ready: { text: 'Yes', status: 'clear', sub: '' },
+  no_login: {
+    text: 'No login',
+    status: 'restricted',
+    sub: 'Give them a login in HRMS to approve',
+  },
+  no_project_access: {
+    text: 'No project access',
+    status: 'restricted',
+    sub: 'Add them to this project in Users & roles',
+  },
+}
+const approvalAccess = (row: Row) => APPROVAL_ACCESS[str(row, 'approval_access')]
+
 /** The people on the project: an employee (the HRMS keeps the record) holding a role. */
 export const TEAM_MEMBERS: Register = {
   path: 'team-members',
@@ -1217,6 +1233,12 @@ export const TEAM_MEMBERS: Register = {
         const total = Number(str(r, 'total_allocation_percent'))
         return total > 100 ? `${number(String(total))}% across projects — over 100%` : ''
       },
+    },
+    {
+      label: 'Can approve',
+      text: (r) => approvalAccess(r)?.text ?? '—',
+      sub: (r) => approvalAccess(r)?.sub ?? '',
+      status: (r) => approvalAccess(r)?.status ?? '',
     },
     {
       label: 'Status',
