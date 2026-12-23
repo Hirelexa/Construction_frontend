@@ -64,6 +64,7 @@ const STATS = {
   invoice_count: 2,
   overdue_count: 1,
 }
+const NONE_UNAPPLIED = { items: [], next_cursor: null }
 const DETAIL = {
   ...row(),
   billed_to_address: 'Flat 4B, Cedar Heights',
@@ -144,6 +145,7 @@ const routes = (over: Routes = {}): Routes => ({
   [PROJECTS]: { body: { items: [{ id: 'pid', name: 'Cedar' }], total: 1, limit: 100, offset: 0 } },
   [`${P}/invoices?status=all&limit=20`]: { body: LIST },
   [`${P}/invoices/stats?status=all`]: { body: STATS },
+  [`${P}/payments?unallocated=true&status=recorded&limit=20`]: { body: NONE_UNAPPLIED },
   [`${P}/invoices/inv1`]: { body: DETAIL },
   [`${P}/invoices/inv2`]: {
     body: { ...DETAIL, ...LIST.items[1], timeline: [], reminders: [] },
@@ -252,6 +254,7 @@ describe('Finance: invoices and payments', () => {
           body: { items: [LIST.items[1]], next_cursor: null },
         },
         [`${P}/invoices/stats?status=all&q=INV%2F2026-27%2F0002`]: { body: STATS },
+        [`${P}/payments?unallocated=true&status=recorded&limit=20`]: { body: NONE_UNAPPLIED },
       }),
     )
     renderAt(`/finance/invoices?q=${encodeURIComponent(number)}`)
@@ -581,6 +584,7 @@ describe('Finance: invoices and payments', () => {
       routes({
         [`${P}/invoices?status=all&q=Asha&limit=20`]: { body: { items: [], next_cursor: null } },
         [`${P}/invoices/stats?status=all&q=Asha`]: { body: STATS },
+        [`${P}/payments?unallocated=true&status=recorded&limit=20`]: { body: NONE_UNAPPLIED },
         [`${P}/finance/bookings?q=Asha&limit=8`]: { body: PICK },
         [`${P}/bookings/b1/finance`]: { body: BOOKING },
       }),
@@ -598,6 +602,7 @@ describe('Finance: invoices and payments', () => {
           body: { items: [LIST.items[1]], next_cursor: null },
         },
         [`${P}/invoices/stats?status=overdue`]: { body: STATS },
+        [`${P}/payments?unallocated=true&status=recorded&limit=20`]: { body: NONE_UNAPPLIED },
       }),
     )
     renderAt('/finance/invoices')
