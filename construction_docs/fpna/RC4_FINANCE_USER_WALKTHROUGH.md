@@ -189,3 +189,7 @@ For a finance or marketing user who has never opened FP&A. It follows one market
 ## Update 2026-12-24
 
 Steps that use RC4.3.2 screens (employee register, collections by original date, classification, prepared reports, recommendations, annual reconciliation) now read live data. The approval policy steps need an account with `fpna_policy:view` or `manage`; until one exists they cannot be walked through and show "You do not have access to this screen".
+
+## Update 2026-12-24 (second)
+
+The reassignment steps were repeated with a dedicated Supervisor and Maker B on Cedar (25/25). The approval policy steps work on the screen up to choosing approvers; that field cannot be filled by the policy administrator until the backend allows a people lookup, so those steps are not yet walkable from the screen.

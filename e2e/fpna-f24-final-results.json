@@ -1,11 +1,11 @@
 {
- "at": "2026-12-23T19:51:28.441Z",
+ "at": "2026-12-23T21:00:08.597Z",
  "project": "2383ab15-faba-45f8-820b-8b8d328bddd8",
- "reference": "e46e1e54-07eb-4f24-bb86-57f8f5fbf501",
+ "reference": "9caf5fdf-9e3b-4c0d-bb0e-e36993bf66bc",
  "refreshed": [
   {
-   "id": "ba02f196",
-   "parent": "7f763ba2",
+   "id": "a5d3318b",
+   "parent": "98b0788c",
    "pinned": true,
    "as_of": "2026-11-01",
    "scenario": null,
@@ -13,8 +13,8 @@
    "equal": 8
   },
   {
-   "id": "bdffb241",
-   "parent": "742097be",
+   "id": "bb7e5cf7",
+   "parent": "96b4424a",
    "pinned": true,
    "as_of": "2026-11-01",
    "scenario": null,
@@ -97,7 +97,7 @@
   {
    "name": "a historical reference snapshot exists (as of 2026-11-01, start 2026-11-01, financing included, pinned)",
    "result": "PASS",
-   "note": "e46e1e54 trigger automatic, scenario none, engine fpna-forecast/3, opening source 8ee2aa25"
+   "note": "9caf5fdf trigger automatic, scenario none, engine fpna-forecast/3, opening source 8ee2aa25"
   },
   {
    "name": "the reference snapshot equals the workbook in all eight months",
@@ -112,17 +112,17 @@
   {
    "name": "the worker made a new automatic historical snapshot by itself",
    "result": "PASS",
-   "note": "2 new, first after 6 s"
+   "note": "2 new, first after 12 s"
   },
   {
-   "name": "refreshed snapshot ba02f196 keeps the cutoff, is pinned, follows a parent, and equals the workbook in 8 of 8 months",
+   "name": "refreshed snapshot a5d3318b keeps the cutoff, is pinned, follows a parent, and equals the workbook in 8 of 8 months",
    "result": "PASS",
-   "note": "8/8, parent 7f763ba2"
+   "note": "8/8, parent 98b0788c"
   },
   {
-   "name": "refreshed snapshot bdffb241 keeps the cutoff, is pinned, follows a parent, and equals the workbook in 8 of 8 months",
+   "name": "refreshed snapshot bb7e5cf7 keeps the cutoff, is pinned, follows a parent, and equals the workbook in 8 of 8 months",
    "result": "PASS",
-   "note": "8/8, parent 742097be"
+   "note": "8/8, parent 96b4424a"
   },
   {
    "name": "every automatic snapshot of this run is exact",

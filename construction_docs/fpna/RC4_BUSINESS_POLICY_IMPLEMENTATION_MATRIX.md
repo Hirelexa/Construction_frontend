@@ -38,3 +38,25 @@ Implementation status changed from "built, awaiting backend" to **built against 
 | F24 worker refresh | n/a | yes, 18/18 |
 
 Nothing in the "not verified" rows is accepted.
+
+## Update 2026-12-24 (second): status vocabulary
+
+| Decision | Implemented | Live verified | Other |
+|---|---|---|---|
+| D-01 independent routine reconciliation approvals | yes | yes (25/25 roles) | Business acceptance pending |
+| D-02 original dates, overdue, revisions | yes | yes (reads) | Revision/expected-date edit not exercised; business acceptance pending |
+| D-03 tower/unit milestone eligibility | yes | partial | Business acceptance pending |
+| D-04 independent organization-wide access | yes | not run (409 to request flow, request decision) | Business acceptance pending |
+| D-05 separate preparation/submission/approval | yes | yes (match, transfer, policy activation) | Business acceptance pending |
+| D-06 reassignment, no self-approval | yes | yes (25/25) | Notification not verified |
+| D-07 internal transfers audit vs totals | yes | yes (F22 29/29, classification reads) | Business acceptance pending |
+| D-08 restricted consolidated forecasts | yes | yes | Business acceptance pending |
+| D-09 department budgets, consolidated reporting | yes | partial (Marketing Head list open) | Environment blocked |
+| D-10 authorized employee register | yes | yes (read) | Business acceptance pending |
+| D-11 migration access-impact review | not built (no read operation) | no | Environment blocked |
+| D-12 own report download | yes | list only | Needs a generated export |
+| D-13 configurable approval policies | yes (screen) | server rules yes; **screen create blocked** (approver lookup 403) | Environment blocked; boundary rule to confirm |
+| D-14 unused-budget actions and policies | yes | reserve/lapse earlier (23/23); reads | Semantics under backend review; expiry not implemented; Partially verified |
+| D-15 distinct financial classifications | yes | yes (reads, F22) | Business acceptance pending |
+
+F-scenarios: F01, F02, F04–F08, F10, F12–F16, F19–F25 live verified earlier; F22 and F24 re-verified today; F03, F11, F17, F18 environment blocked (fixtures); F09 RC5 dependency. No decision is marked business-accepted.

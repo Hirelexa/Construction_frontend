@@ -1,131 +1,136 @@
 {
-  "at": "2026-12-23T18:10:00.117Z",
-  "tag": "g657v",
-  "results": [
-    {
-      "name": "two synthetic cash lines and their bank rows are made",
-      "result": "PASS",
-      "note": ""
-    },
-    {
-      "name": "Maker A prepares a draft that will be reassigned",
-      "result": "PASS",
-      "note": "status 201"
-    },
-    {
-      "name": "Maker B is initially refused (403)",
-      "result": "PASS",
-      "note": "status 403"
-    },
-    {
-      "name": "a maker cannot reassign (403)",
-      "result": "PASS",
-      "note": "status 403"
-    },
-    {
-      "name": "a reassignment without a reason is refused (422)",
-      "result": "PASS",
-      "note": "status 422"
-    },
-    {
-      "name": "a supervisor cannot reassign a match to themselves",
-      "result": "PASS",
-      "note": "status 403"
-    },
-    {
-      "name": "reassignment on a stale version is refused (409)",
-      "result": "PASS",
-      "note": "status 409"
-    },
-    {
-      "name": "Maker A (browser) is offered Edit and Submit on the draft they hold",
-      "result": "PASS",
-      "note": ""
-    },
-    {
-      "name": "the supervisor is offered Reassign on the draft in the browser",
-      "result": "PASS",
-      "note": ""
-    },
-    {
-      "name": "the dialog asks for the new owner and a reason and is disabled until both are given",
-      "result": "PASS",
-      "note": ""
-    },
-    {
-      "name": "the supervisor reassigns the draft with a mandatory reason",
-      "result": "PASS",
-      "note": "status 200"
-    },
-    {
-      "name": "Maker B (Accounts Maker Two) is now shown as holding it, by name",
-      "result": "PASS",
-      "note": "₹43,000 1 OW g657v to be reassigned draft Submit Cancel — Accounts Maker Two Reassign History"
-    },
-    {
-      "name": "Maker A (browser) is offered no Edit and no Submit once it is reassigned",
-      "result": "PASS",
-      "note": ""
-    },
-    {
-      "name": "Maker A loses editing authority (403)",
-      "result": "PASS",
-      "note": "status 403"
-    },
-    {
-      "name": "and cannot send it either",
-      "result": "PASS",
-      "note": "status 403"
-    },
-    {
-      "name": "Maker B receives ownership and corrects the draft",
-      "result": "PASS",
-      "note": "status 200"
-    },
-    {
-      "name": "Maker B submits it",
-      "result": "PASS",
-      "note": "status 200"
-    },
-    {
-      "name": "the supervisor who reassigned it cannot approve it (403)",
-      "result": "PASS",
-      "note": "status 403"
-    },
-    {
-      "name": "Maker B cannot approve the match they hold and sent (403)",
-      "result": "PASS",
-      "note": "status 403"
-    },
-    {
-      "name": "an independent checker (Finance Head) approves it",
-      "result": "PASS",
-      "note": "status 200"
-    },
-    {
-      "name": "the ownership history is accurate and in order",
-      "result": "PASS",
-      "note": "created > assigned > corrected > submitted > approved"
-    },
-    {
-      "name": "the assignment entry names the supervisor, the new owner and the reason",
-      "result": "PASS",
-      "note": "Accounts Checker → Accounts Maker Two: Maker A is on leave; please continue"
-    },
-    {
-      "name": "the history now reads held by Maker B, created by Maker A",
-      "result": "PASS",
-      "note": "owner Accounts Maker Two, creator Accounts Maker"
-    },
-    {
-      "name": "the history drawer in the browser shows Reassigned with the reason",
-      "result": "PASS",
-      "note": "Match history Status: approved approved · held by Accounts Maker Two Created by Accounts Maker Sent by Accounts Maker Two The history is final: an entry is never changed or removed. What happened By H"
-    },
-    {
-      "name": "Accounts Maker Two cannot open Birch in the browser (backend finding: the project list holds only the three F10 projects), so Maker B acted through the API; Maker A, the supervisor and the Finance Head used browser sessions",
-      "result": "INFO",
-      "note": "recorded"
-    }
-  ]
+ "at": "2026-12-23T20:58:19.014Z",
+ "tag": "m6hbr",
+ "results": [
+  {
+   "name": "two synthetic cash lines and their bank rows are made",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "Maker A prepares a draft that will be reassigned",
+   "result": "PASS",
+   "note": "status 201"
+  },
+  {
+   "name": "Maker B is initially refused (403)",
+   "result": "PASS",
+   "note": "status 403"
+  },
+  {
+   "name": "a maker cannot reassign (403)",
+   "result": "PASS",
+   "note": "status 403"
+  },
+  {
+   "name": "a reassignment without a reason is refused (422)",
+   "result": "PASS",
+   "note": "status 422"
+  },
+  {
+   "name": "a supervisor cannot reassign a match to themselves",
+   "result": "PASS",
+   "note": "status 403"
+  },
+  {
+   "name": "reassignment on a stale version is refused (409)",
+   "result": "PASS",
+   "note": "status 409"
+  },
+  {
+   "name": "Maker A (browser) is offered Edit and Submit on the draft they hold",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the supervisor is offered Reassign on the draft in the browser",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the dialog asks for the new owner and a reason and is disabled until both are given",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "the supervisor reassigns the draft with a mandatory reason",
+   "result": "PASS",
+   "note": "status 200"
+  },
+  {
+   "name": "Maker B (Accounts Maker Two) is now shown as holding it, by name",
+   "result": "PASS",
+   "note": "₹43,000 1 OW m6hbr to be reassigned draft Submit Cancel — Accounts Maker Two Reassign History"
+  },
+  {
+   "name": "Maker A (browser) is offered no Edit and no Submit once it is reassigned",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "Maker A loses editing authority (403)",
+   "result": "PASS",
+   "note": "status 403"
+  },
+  {
+   "name": "and cannot send it either",
+   "result": "PASS",
+   "note": "status 403"
+  },
+  {
+   "name": "Maker B receives ownership and corrects the draft",
+   "result": "PASS",
+   "note": "status 200"
+  },
+  {
+   "name": "Maker B (browser) is offered Edit and Submit on the draft they now hold",
+   "result": "PASS",
+   "note": ""
+  },
+  {
+   "name": "Maker B submits it",
+   "result": "PASS",
+   "note": "status 200"
+  },
+  {
+   "name": "the supervisor who reassigned it cannot approve it (403)",
+   "result": "PASS",
+   "note": "status 403"
+  },
+  {
+   "name": "Maker B cannot approve the match they hold and sent (403)",
+   "result": "PASS",
+   "note": "status 403"
+  },
+  {
+   "name": "an independent checker (Finance Head) approves it",
+   "result": "PASS",
+   "note": "status 200"
+  },
+  {
+   "name": "the ownership history is accurate and in order",
+   "result": "PASS",
+   "note": "created > assigned > corrected > submitted > approved"
+  },
+  {
+   "name": "the assignment entry names the supervisor, the new owner and the reason",
+   "result": "PASS",
+   "note": "Accounts Supervisor → Accounts Maker Two: Maker A is on leave; please continue"
+  },
+  {
+   "name": "the history now reads held by Maker B, created by Maker A",
+   "result": "PASS",
+   "note": "owner Accounts Maker Two, creator Accounts Maker"
+  },
+  {
+   "name": "the history drawer in the browser shows Reassigned with the reason",
+   "result": "PASS",
+   "note": "Match history Status: approved approved · held by Accounts Maker Two Created by Accounts Maker Sent by Accounts Maker Two The history is final: an entry is never changed or removed. What happened By H"
+  },
+  {
+   "name": "Accounts Maker Two cannot open Birch in the browser (backend finding: the project list holds only the three F10 projects), so Maker B acted through the API; Maker A, the supervisor and the Finance Head used browser sessions",
+   "result": "INFO",
+   "note": "recorded"
+  }
+ ]
 }

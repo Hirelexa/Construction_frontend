@@ -71,9 +71,11 @@ export default function ApprovalPolicies() {
       >
         <p className="mb-3 text-caption text-foreground-muted">
           A policy applies to one kind of transaction, within its project or department, for amounts
-          from a minimum up to a maximum (no maximum means no upper limit). The business sets every
-          amount and approver: none is suggested here. A policy takes effect only when it is
-          activated, and the person who prepared a transaction is never one of its approvers.
+          from a minimum up to a maximum (no maximum means no upper limit). The server does not
+          treat an amount exactly equal to the maximum as covered by that policy: check the boundary
+          amount in the preview below. The business sets every amount and approver: none is
+          suggested here. A policy takes effect only when it is activated, and the person who
+          prepared a transaction is never one of its approvers.
         </p>
         <div className="mb-3 grid gap-3 sm:grid-cols-3">
           <FormField label="Transaction type">

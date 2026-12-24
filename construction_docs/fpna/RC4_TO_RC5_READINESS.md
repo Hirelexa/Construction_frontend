@@ -46,3 +46,7 @@ The proposed RC4.3.2 contract (27 operations) is integrated; its screens (Approv
 ## Update 2026-12-24
 
 RC4.3.2 is runtime-verified and integrated (217 unique operations). RC5 has not been started. Blocking RC4 acceptance: policy permission accounts for D-04, D-13 and the unused-budget policies; fixtures for F03, F11, F17, F18. F09 remains the RC5 dependency.
+
+## Update 2026-12-24 (second)
+
+RC5 not started. Before RC4 business acceptance: the approver lookup for policy managers, boundary-rule confirmation, F03/F11/F17/F18 fixtures, unused-budget semantics and expiry, and a final backend regression. F09 stays the RC5 dependency.

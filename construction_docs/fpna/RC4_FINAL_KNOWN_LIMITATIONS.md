@@ -46,3 +46,11 @@ Open policy numbers: approval bands (D-13) and the carry-forward cap and expiry 
 - **Open:** `RUNTIME_READY.md`, the final permissions fixtures and synthetic account references for RC4.3.2 are not yet published.
 - Open as before: F03, F11, F17, F18 fixtures; browser walkthrough with separate Maker A, Maker B and Supervisor (an `accounts_supervisor` account now exists but has no FP&A reads, and Maker B can open only the F10 projects); Marketing Head budget list; own-export download; D-11 access-impact report.
 - **Closed:** F24 automatic worker refresh (18/18).
+
+## Update 2026-12-24 (second)
+
+- **Backend:** policy managers cannot search people or roles, so no approver can be chosen on the Approval Policies screen (user lookup 403; no role lookup). Needed: names-only user lookup for `fpna_policy:manage`, or a role lookup.
+- **Backend / business:** a policy's maximum amount is exclusive in the server's coverage test (an amount equal to the maximum is a gap); confirm whether this is intended.
+- **Backend:** carry-forward expiry not implemented; retain/surrender/reserve/lapse semantics under review; F03, F11, F17, F18 fixtures not loaded; the date-sensitive backend tests fail between 00:00 and 05:30 IST.
+- **Frontend:** Maker B's edit and the Finance Head's decision in the role walkthrough were done through the API; the new-owner notification is not verified.
+- **Closed:** dedicated Supervisor and Maker B reach Cedar; forecast snapshots are stable (7/7).
