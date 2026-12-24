@@ -82,7 +82,14 @@ export default function CollectionDates() {
             columns={[
               { id: 'r', header: 'Reference', render: (r: Row) => r.reference },
               { id: 'k', header: 'Type', render: (r: Row) => KIND[r.kind] },
-              { id: 'p', header: 'Original planned date', render: (r: Row) => r.planned_on ?? '—' },
+              {
+                id: 'p',
+                header: 'Original planned date',
+                render: (r: Row) =>
+                  r.planned_on
+                    ? `${r.planned_on}${r.planned_on_basis === 'contract' ? ' (from the contract)' : ''}`
+                    : 'Not available',
+              },
               {
                 id: 'c',
                 header: 'Contractual due date',
@@ -115,6 +122,16 @@ export default function CollectionDates() {
                     )}
                   </span>
                 ),
+              },
+              {
+                id: 'rc',
+                header: 'Received on',
+                render: (r: Row) => r.actual_received_on ?? '—',
+              },
+              {
+                id: 'bc',
+                header: 'Bank cleared on',
+                render: (r: Row) => r.bank_cleared_on ?? '—',
               },
               {
                 id: 'o',

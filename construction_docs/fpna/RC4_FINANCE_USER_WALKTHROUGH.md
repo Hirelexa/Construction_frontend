@@ -193,3 +193,6 @@ Steps that use RC4.3.2 screens (employee register, collections by original date,
 ## Update 2026-12-24 (second)
 
 The reassignment steps were repeated with a dedicated Supervisor and Maker B on Cedar (25/25). The approval policy steps work on the screen up to choosing approvers; that field cannot be filled by the policy administrator until the backend allows a people lookup, so those steps are not yet walkable from the screen.
+
+## Update 2026-12-24 (third)
+Carry-forward now shows each carried amount's validity (valid until, remaining, expired and frozen), and retain and surrender previews state their effect on the annual budget. Policy steps remain blocked at choosing approvers.

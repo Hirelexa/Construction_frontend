@@ -60,3 +60,6 @@ Nothing in the "not verified" rows is accepted.
 | D-15 distinct financial classifications | yes | yes (reads, F22) | Business acceptance pending |
 
 F-scenarios: F01, F02, F04–F08, F10, F12–F16, F19–F25 live verified earlier; F22 and F24 re-verified today; F03, F11, F17, F18 environment blocked (fixtures); F09 RC5 dependency. No decision is marked business-accepted.
+
+## Update 2026-12-24 (third)
+See the D-01 to D-15 and F01 to F25 tables in `RC4_FINAL_UAT_REPORT.md`. Added: carried-budget validity panel (`rc432ListCarryBalances`); retain and surrender wording and authority effects; D-13 screen still cannot choose an approver.

@@ -1,7 +1,7 @@
 {
  "generated_from": {
-  "runtime": "live-openapi.json",
-  "runtime_sha256": "ca142f53d7f8184a3413b191670112b5528427e8f975c1cc6cf2c95d966c8e96",
+  "runtime": "live3.json",
+  "runtime_sha256": "82cc4d73405243280420fe6d6157e488e2b74b42c04baef050604104a27213d7",
   "contracts": {
    "RC2": "63bf2cf1819d8c9eeb619070c99054bb88f59b94b2c88c44d4effc78dcc761c9",
    "RC3": "5fa8f0d5d4e64837e4de56ad0503a5ec79a2e30681f6c064bdec6fd6ff19af2a",
@@ -11,7 +11,7 @@
    "RC4.2": "9f6d1d8714f5efb2613a1883b45ef4d8dd9b72ff098459d954326a24c90bb019",
    "RC4.3": "207a8b64a1db2ccd1d3f153c2728543a1a567665ead79441816eb92f6f064234",
    "RC4.3.1": "c527264c432445613bf02ab0764689cd8ad07b4a85d9de878549095e2ca7ad75",
-   "RC4.3.2": "6f53a2fd88e432011eb113f6e584e308ad183b290ca4b447e57adb5c30b5e9c0"
+   "RC4.3.2": "b595996920f040eaf72127dca78f9f8418e580c2fd9873ec1cca1e81c5e71118"
   }
  },
  "counts": {
@@ -24,14 +24,14 @@
    "RC4.2": 17,
    "RC4.3": 10,
    "RC4.3.1": 4,
-   "RC4.3.2": 25
+   "RC4.3.2": 34
   },
-  "listings_total": 222,
-  "distinct": 217,
+  "listings_total": 231,
+  "distinct": 226,
   "restated": 5,
-  "runtime_operations": 1092,
-  "runtime_in_planning_families": 245,
-  "runtime_fpna": 122
+  "runtime_operations": 1101,
+  "runtime_in_planning_families": 254,
+  "runtime_fpna": 129
  },
  "restated": [
   {
@@ -1859,6 +1859,14 @@
    "method": "POST",
    "path": "/fpna/access-requests/{id}/actions",
    "permission": "fpna_setup:manage",
+   "browser": "driven by fpna-rc432-outstanding-live"
+  },
+  {
+   "id": "rc432DecideCarryExtension",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/carry-extensions/{extension_id}/actions",
+   "permission": "fpna_budget:act",
    "browser": "no browser script drives it"
   },
   {
@@ -1867,7 +1875,7 @@
    "method": "GET",
    "path": "/fpna/budgets/{id}/annual-reconciliation",
    "permission": "fpna_budget:view",
-   "browser": "driven by fpna-rc432-live-ui"
+   "browser": "driven by fpna-f03-live, fpna-rc432-live-ui"
   },
   {
    "id": "rc432GetApprovalPolicy",
@@ -1878,12 +1886,20 @@
    "browser": "driven by fpna-policy-live"
   },
   {
+   "id": "rc432GetBudgetPool",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/budget-pool",
+   "permission": "fpna_budget:view",
+   "browser": "no browser script drives it"
+  },
+  {
    "id": "rc432ListAccessRequests",
    "release": "RC4.3.2",
    "method": "GET",
    "path": "/fpna/access-requests",
    "permission": "fpna_setup:view",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-rc432-outstanding-live"
   },
   {
    "id": "rc432ListApprovalPolicies",
@@ -1926,12 +1942,20 @@
    "browser": "no browser script drives it"
   },
   {
+   "id": "rc432ListCarryBalances",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/carry-balances",
+   "permission": "fpna_budget:view",
+   "browser": "no browser script drives it"
+  },
+  {
    "id": "rc432ListClassifiedCash",
    "release": "RC4.3.2",
    "method": "GET",
    "path": "/fpna/cash-classified",
    "permission": "fpna_cash:view",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-f11-live"
   },
   {
    "id": "rc432ListCollections",
@@ -1947,7 +1971,31 @@
    "method": "GET",
    "path": "/fpna/exports",
    "permission": "fpna_report:export",
-   "browser": "driven by fpna-f22-final-ui"
+   "browser": "driven by fpna-f22-final-ui, fpna-rc432-outstanding-live"
+  },
+  {
+   "id": "rc432ListPolicyApprovers",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/approval-policy-approvers",
+   "permission": "fpna_policy:manage",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc432ListReleaseRules",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/payment-release-rules",
+   "permission": "billing_rules:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc432PreviewPoolRelease",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/budget-pool/release-preview",
+   "permission": "fpna_budget:edit",
+   "browser": "no browser script drives it"
   },
   {
    "id": "rc432PreviewUnusedAction",
@@ -1955,7 +2003,7 @@
    "method": "POST",
    "path": "/fpna/unused-actions/preview",
    "permission": "fpna_budget:edit",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-f03-live"
   },
   {
    "id": "rc432RequestAccess",
@@ -1963,6 +2011,22 @@
    "method": "POST",
    "path": "/fpna/access-requests",
    "permission": "fpna_setup:manage",
+   "browser": "driven by fpna-rc432-outstanding-live"
+  },
+  {
+   "id": "rc432RequestCarryExtension",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/carry-balances/{balance_id}/extensions",
+   "permission": "fpna_budget:edit",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc432RetainUnused",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/unused-retentions",
+   "permission": "fpna_budget:edit",
    "browser": "no browser script drives it"
   },
   {
@@ -1979,7 +2043,15 @@
    "method": "GET",
    "path": "/fpna/access-people",
    "permission": "fpna_setup:manage",
-   "browser": "driven by fpna-policy-live, fpna-rc432-live-ui"
+   "browser": "driven by fpna-policy-live, fpna-rc432-live-ui, fpna-rc432-outstanding-live"
+  },
+  {
+   "id": "rc432SetReleaseCondition",
+   "release": "RC4.3.2",
+   "method": "PUT",
+   "path": "/payment-release-rules/{id}",
+   "permission": "billing_rules:edit",
+   "browser": "no browser script drives it"
   },
   {
    "id": "rc432SimulateApproval",

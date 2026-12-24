@@ -29,9 +29,21 @@ export default function AnnualReconciliation({ planId }: { planId: string }) {
               <Badge tone={r.annual_unchanged ? 'success' : 'warning'}>
                 {r.annual_unchanged ? 'Annual authority unchanged' : 'Annual authority changed'}
               </Badge>
+              {r.external_change != null && (
+                <>
+                  {' '}
+                  · change from outside <Money value={r.external_change} />
+                </>
+              )}
+              {r.pool_balance != null && (
+                <>
+                  {' '}
+                  · central pool <Money value={r.pool_balance} />
+                </>
+              )}
             </p>
             {r.differences.length > 0 && (
-              <ul role="alert" className="list-disc pl-5 text-danger">
+              <ul className="list-disc pl-5 text-foreground-muted">
                 {r.differences.map((d) => (
                   <li key={d}>{d}</li>
                 ))}

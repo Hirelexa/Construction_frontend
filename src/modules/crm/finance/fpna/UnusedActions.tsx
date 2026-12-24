@@ -28,11 +28,12 @@ export default function UnusedActions({
     (r) => r.plan_id === plan.id && !r.transferable.startsWith('-') && r.transferable !== '0.00',
   )
   const [line, setLine] = useState('')
-  const [kind, setKind] = useState<'retain' | 'surrender'>('retain')
+  const [kind, setKind] = useState<'retain' | 'reserve' | 'surrender' | 'lapse'>('retain')
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   const [preview, setPreview] = useState<rc4_3_2.Rc432UnusedPreview | null>(null)
   const [created, setCreated] = useState<rc4.Rc4Move | null>(null)
+  const [recorded, setRecorded] = useState<rc4_3_2.Rc432LedgerEntry | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [deciding, setDeciding] = useState<string | null>(null)
@@ -52,6 +53,7 @@ export default function UnusedActions({
   const reset = () => {
     setPreview(null)
     setCreated(null)
+    setRecorded(null)
   }
   const doPreview = async () => {
     const b = body()
@@ -72,8 +74,13 @@ export default function UnusedActions({
     setBusy(true)
     setError(null)
     try {
-      // The ready movement the server returned is carried by the ordinary adjustment operations (retain = reserve,
-      // surrender = lapse); its digest comes from the adjustment preview.
+      if (preview.effect === 'record_only' || !preview.data) {
+        // A retain is recorded, not moved: there is no adjustment and nothing to approve.
+        setRecorded(await fpna.unused.retain(projectId, keys.keyFor('unused-retain', b), b))
+        return
+      }
+      // The ready movement the server returned is carried by the ordinary adjustment operations; its digest comes from the
+      // adjustment preview.
       const move = await fpna.adjustments.preview(
         projectId,
         keys.keyFor('unused-move-preview', preview.data),
@@ -92,11 +99,15 @@ export default function UnusedActions({
     }
   }
   return (
-    <Panel title="Retain or surrender unused budget">
+    <Panel title="Retain, reserve, surrender or lapse unused budget">
       <p className="mb-3 text-caption text-foreground-muted">
-        No money moves and no bank transaction is created. Retain keeps the unused amount on its
-        line; surrender gives it up. The amount cannot exceed what is transferable, and a different
-        person approves it.
+        No money moves and no bank transaction is created. Retain records that the unused amount is
+        kept, with a reason, and changes nothing. Reserve holds it in a reserve inside this budget
+        (annual budget unchanged, needs approval). Surrender gives it to the central budget pool
+        (this budget's annual authority falls and the pool rises, needs approval). Lapse lets it
+        expire out of the budget (annual authority falls, nothing is credited to the pool, needs
+        approval). The amount cannot exceed what is transferable, and a different person approves a
+        movement.
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <FormField label="Line and month">
@@ -116,8 +127,10 @@ export default function UnusedActions({
         <FormField label="Action">
           <NamedSelect
             options={[
-              { id: 'retain', label: 'Retain' },
-              { id: 'surrender', label: 'Surrender' },
+              { id: 'retain', label: 'Retain (record only)' },
+              { id: 'reserve', label: 'Reserve (hold in reserve)' },
+              { id: 'surrender', label: 'Surrender (to the central pool)' },
+              { id: 'lapse', label: 'Lapse (expire)' },
             ]}
             value={kind}
             onChange={(v) => {
@@ -151,8 +164,8 @@ export default function UnusedActions({
         <Button variant="primary" disabled={!body() || busy} onClick={doPreview}>
           Preview
         </Button>
-        <Button disabled={!preview?.valid || !!created || busy} onClick={doCreate}>
-          Save as draft
+        <Button disabled={!preview?.valid || !!created || !!recorded || busy} onClick={doCreate}>
+          {kind === 'retain' ? 'Record the retain' : 'Save as draft'}
         </Button>
       </div>
       {error && (
@@ -170,6 +183,29 @@ export default function UnusedActions({
             <Money value={preview.available_after} />
             {preview.no_cash_effect && ' · no cash effect'}
           </p>
+          <p className="text-caption text-foreground-muted">
+            {preview.effect === 'record_only'
+              ? 'Record only: no movement, no change to any balance.'
+              : preview.data && (
+                  <>
+                    Annual budget authority:{' '}
+                    {preview.data.authority_delta === '0.00' ? (
+                      'unchanged'
+                    ) : (
+                      <>
+                        changes by <Money value={preview.data.authority_delta} />
+                      </>
+                    )}{' '}
+                    · held in reserve: <Money value={preview.data.reserve_delta} />
+                  </>
+                )}
+            {preview.pool_after != null && (
+              <>
+                {' '}
+                · central pool after: <Money value={preview.pool_after} />
+              </>
+            )}
+          </p>
           {preview.blockers.length > 0 && (
             <ul className="list-disc pl-5 text-danger">
               {preview.blockers.map((b) => (
@@ -179,11 +215,20 @@ export default function UnusedActions({
           )}
         </div>
       )}
+      {recorded && (
+        <p className="mt-3 text-body" aria-label="Recorded retain">
+          <Badge tone="success">Recorded</Badge> Retain of <Money value={recorded.amount} /> is on
+          the authority ledger. Nothing was moved.
+        </p>
+      )}
       {created && (
         <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Saved adjustment">
           <Badge tone="info">{created.status}</Badge>
           <span className="text-body">
-            {kind === 'retain' ? 'Retain' : 'Surrender'} saved as a draft.
+            {preview?.label
+              ? preview.label.charAt(0).toUpperCase() + preview.label.slice(1)
+              : 'Movement'}{' '}
+            saved as a draft.
           </span>
           {created.actions.map((a) => (
             <Button key={a} size="sm" variant="outline" onClick={() => setDeciding(a)}>

@@ -54,3 +54,11 @@ Open policy numbers: approval bands (D-13) and the carry-forward cap and expiry 
 - **Backend:** carry-forward expiry not implemented; retain/surrender/reserve/lapse semantics under review; F03, F11, F17, F18 fixtures not loaded; the date-sensitive backend tests fail between 00:00 and 05:30 IST.
 - **Frontend:** Maker B's edit and the Finance Head's decision in the role walkthrough were done through the API; the new-owner notification is not verified.
 - **Closed:** dedicated Supervisor and Maker B reach Cedar; forecast snapshots are stable (7/7).
+
+## Update 2026-12-24 (third)
+- Approver lookup for `fpna_policy:manage` still 403; the maximum-amount boundary is still exclusive (₹10,00,000.00 not covered).
+- Retain = reserve and surrender = lapse in storage; no central pool; no expiry extension action; carried-balance validity shown but no demo carry has an expiry.
+- F03: consumed and committed figures of the fixture are not reflected in utilization (₹4,00,000 transferable, not ₹2,00,000).
+- The approved access request granted the Marketing Head an organization-wide department grant on the demo; revoke it from Department financial access if the demo state must be restored.
+- F24 automatic refresh could not be re-confirmed: the demo worker process is not running.
+- F17 and F18 are not seeded. Full regression: 78 failures, identical to the upstream development branch.

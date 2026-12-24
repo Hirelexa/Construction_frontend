@@ -22,6 +22,8 @@ import {
 import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import UnusedActions from '../UnusedActions'
+import CarryBalances from '../CarryBalances'
+import BudgetPool from '../BudgetPool'
 import { useLabels } from '../lookupApi'
 import { usePagedList } from '../usePagedList'
 import {
@@ -123,6 +125,10 @@ export default function Movements({ mode }: { mode: 'carry' | 'transfer' }) {
       {mode === 'carry' && plan && use.status === 'ready' && can('fpna_budget:edit') && (
         <UnusedActions plan={plan} rows={use.data.items} />
       )}
+      {mode === 'carry' && plan && use.status === 'ready' && can('fpna_budget:view') && (
+        <BudgetPool plan={plan} rows={use.data.items} />
+      )}
+      {mode === 'carry' && plan && <CarryBalances planId={plan.id} />}
       <History planId={planId} mode={mode} />
     </div>
   )

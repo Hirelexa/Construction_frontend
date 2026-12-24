@@ -23,6 +23,7 @@ const KIND: Record<Rec['kind'], string> = {
   overspend: 'Overspend',
   projected_overrun: 'Projected overrun',
   month_end: 'Month end',
+  carry_expiry: 'Carried budget expiring',
 }
 
 /**
@@ -211,9 +212,11 @@ const RULES: rc4_3_2.Rc432AutomationInput['rules'] = [
   'borrowing_dependency',
   'pending_approvals',
   'unreconciled_bank',
+  'carry_expiry',
 ]
 const RULE_LABEL: Record<string, string> = {
   month_end: 'Month end',
+  carry_expiry: 'Carried budget expiring',
   unused_budget: 'Unused budget',
   overspend: 'Overspend',
   projected_overrun: 'Projected overrun',

@@ -250,6 +250,34 @@ export const exportRegister = {
 export const unusedActions = {
   preview: (p: string, key: string, b: R432.Rc432UnusedInput) =>
     send<R432.Rc432UnusedPreview>('rc432PreviewUnusedAction', p, key, b),
+  /** A retain is a record, not a movement: it has no adjustment to approve. */
+  retain: (p: string, key: string, b: R432.Rc432UnusedInput) =>
+    send<R432.Rc432LedgerEntry>('rc432RetainUnused', p, key, b),
+}
+export const budgetPool = {
+  get: (p: string, q: Cur = {}, c?: Common) =>
+    get<R432.Rc432BudgetPool>('rc432GetBudgetPool', p, undefined, q, c),
+  releasePreview: (p: string, key: string, b: R432.Rc432PoolReleaseInput) =>
+    send<R432.Rc432UnusedPreview>('rc432PreviewPoolRelease', p, key, b),
+}
+export const carryExtensions = {
+  request: (p: string, key: string, balance_id: string, b: R432.Rc432ExtensionRequest) =>
+    send<R432.Rc432CarryExtension>('rc432RequestCarryExtension', p, key, b, { balance_id }),
+  decide: (p: string, key: string, extension_id: string, b: R432.Rc432ExtensionDecision) =>
+    send<R432.Rc432CarryExtension>('rc432DecideCarryExtension', p, key, b, { extension_id }),
+}
+export const policyApprovers = {
+  list: (
+    p: string,
+    q: { transaction_type: string; kind?: string; search?: string } & Cur,
+    c?: Common,
+  ) => get<R432.Rc432ApproverPage>('rc432ListPolicyApprovers', p, undefined, q, c),
+}
+export const releaseRules = {
+  list: (p: string, q: Cur = {}, c?: Common) =>
+    get<R432.Rc432ReleaseRulePage>('rc432ListReleaseRules', p, undefined, q, c),
+  set: (p: string, key: string, id: string, b: R432.Rc432ReleaseConditionInput) =>
+    send<R432.Rc432ReleaseRule>('rc432SetReleaseCondition', p, key, b, { id }),
 }
 export const budgetPolicies = {
   list: (p: string, q: { status?: string } & Cur = {}, c?: Common) =>
@@ -266,6 +294,10 @@ export const recommendations = {
     get<R432.Rc432RecommendationPage>('rc432ListBudgetRecommendations', p, undefined, q, c),
   act: (p: string, key: string, id: string, b: R432.Rc432RecommendationAction) =>
     send<R432.Rc432Recommendation>('rc432ActBudgetRecommendation', p, key, b, { id }),
+}
+export const carryBalances = {
+  list: (p: string, q: { status?: string; month?: string } & Cur = {}, c?: Common) =>
+    get<R432.Rc432CarryBalancePage>('rc432ListCarryBalances', p, undefined, q, c),
 }
 export const annualReconciliation = {
   get: (p: string, id: string, c?: Common) =>
@@ -455,6 +487,11 @@ export const fpna = {
   budgetPolicies,
   recommendations,
   reconciliation: annualReconciliation,
+  carryBalances,
+  budgetPool,
+  carryExtensions,
+  policyApprovers,
+  releaseRules,
   automation,
   context: (p: string, c?: Common) =>
     get<R4.Rc4Context>('rc4GetContext', p, undefined, undefined, c),

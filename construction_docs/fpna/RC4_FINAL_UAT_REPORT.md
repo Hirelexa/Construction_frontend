@@ -157,3 +157,48 @@ F22 stays partial: the one open point is the organization cash register counting
 **Business-rule finding (needs the backend or the business):** a policy with maximum ₹10,00,000.00 does **not** cover a request of exactly ₹10,00,000.00 (simulation answers "gap"); minimum ₹0.00 is covered. The maximum behaves as an exclusive limit, while the integration guide's example says "up to a limit". A request exactly at the limit is then decided without the policy. The screen now says the boundary must be checked in the preview.
 
 **Not done (no fixture or no backend support yet):** unused-budget action semantics (retain, reserve, surrender, lapse) are still open on the backend; carry-forward expiry is not implemented; F03, F11, F17 and F18 demo data are not loaded; own-export download needs a generated export; Marketing Head budget list and independent access-request approval were not re-run.
+
+## Update 2026-12-24 (third): RC4.3.2 addendum, role and acceptance re-checks
+
+**Contract.** The runtime now serves **26** RC4.3.2 operations. The added one is `rc432ListCarryBalances` (carried budget, expiry date and status, remaining and frozen amounts); the `carry_expiry` automation rule and recommendation kind were added too. New contract sha256 `b1e497ca…`. Unique integrated operations: **218** (not 217), 0 missing against the live OpenAPI export. The application shows carried budget validity (original eligible amount, carried, used, reserved, remaining, valid until with days left, expired frozen amount, status, available action) under Carry-forward.
+
+**Retain / surrender wording.** The backend states that retain and reserve are the same stored movement (a hold; annual authority unchanged), that surrender and lapse are the same stored movement (annual authority reduced), and that there is no central budget pool. The screen now says exactly that and shows the authority and reserve change in the preview. It does not present surrender as a return to a central budget. The separate Retain/Reserve, Surrender/Lapse and extension semantics the business asked for are **not published**; no extension action exists.
+
+**New live checks today:** F03 run (carry-forward, retain, surrender with independent approval), F11 7/7, own-export download in the browser and refusals for other accounts, access request approved by a different manager in the browser, Marketing Head register consistent (empty), new-owner notification present, 24 responsive views (6 new dialogs/panels at 320, 375, 768, 1440 px) 0 flagged, F22 29/29, live API 12/12, browser 13/13.
+
+**Regression.** The merge base with development was reconstructed: a clean worktree of the upstream tip merged into the branch (9fee79c) fails **78** tests; the current tree fails **78** with **identical ids** (0 new, 0 fixed). The 81 failures and ten extra names seen earlier were run-to-run instability under load (the sets vary between runs); all 78 stable failures come from the upstream development branch (dashboard lead analytics, owners, campaign, hrms and similar), none from FP&A. 131 FP&A tests pass. `tsc`, ESLint and the build are clean.
+
+### D-01 to D-15
+
+| ID | Decision | Implemented | Verified through API | Verified through browser | Status |
+|---|---|---|---|---|---|
+| D-01 | Checker routine reconciliation; Finance Head exceptions | yes | yes | yes (25/25 roles) | Verified; business acceptance pending |
+| D-02 | Original dates, overdue tracked separately, revised expected dates | yes | yes (31 lines, overdue vs behind-plan) | yes (screen) | Verified (reads); editing expected dates not exercised; acceptance pending |
+| D-03 | Project, tower, unit milestone eligibility | yes | partial (server refuses mismatches per backend tests) | no | Partially verified |
+| D-04 | Independent org-wide access changes | yes | yes (request, self-decision 403, other manager approves) | yes (decision in browser) | Verified; acceptance pending. Note: the approved request granted org-wide Marketing access to the Marketing Head account |
+| D-05 | Separate preparation, submission, approval | yes | yes | yes | Verified; acceptance pending |
+| D-06 | Supervisor reassignment; participants cannot approve | yes | yes | yes (Maker A, Supervisor, Maker B submit) | Verified; notification present for the new owner; acceptance pending |
+| D-07 | Transfers kept in audit, excluded from consolidated totals | yes | yes (F22 29/29) | yes | Verified; acceptance pending |
+| D-08 | Consolidated forecasts for authorized users only | yes | yes | yes | Verified; acceptance pending |
+| D-09 | Departmental budgets, consolidated reporting | yes | partial | partial | Marketing Head register empty and overview null (consistent); not shown a budget. Partially verified |
+| D-10 | Authorized employee register | yes | yes | yes | Verified; acceptance pending |
+| D-11 | Migration access-impact review | no (no read operation; backend publishes a document) | n/a | n/a | Blocked |
+| D-12 | Download own reports | yes | yes (creator 200; accounts, checker, Marketing Head 403) | yes (Download, file saved) | Verified; acceptance pending |
+| D-13 | Configurable approval policies | yes (screen) | yes (rules) | **no**: approver cannot be chosen (user lookup 403 for policy manager) | Blocked (backend); boundary rule unresolved |
+| D-14 | Unused budget actions and policies | yes (carry, retain, surrender, carried-balance validity panel) | yes (F03 carry/retain/surrender, approvals) | partial | Partially verified; reserve=retain and lapse=surrender stored identically; no central pool; carry expiry endpoint live but no demo balances |
+| D-15 | Distinct financial classifications | yes | yes | yes | Verified; acceptance pending |
+
+### F01 to F25
+
+| Scenario | Status |
+|---|---|
+| F01, F02, F04, F05, F06, F07, F08, F10, F12, F13, F14, F15, F16, F19, F20, F21, F23, F25 | Verified earlier (API and browser); not re-run today; acceptance pending |
+| F03 | **Partially verified**: carry-forward, retain, surrender run through the real approval flow (independent approver, no self-approval, audit list); the original expectation (April transferable ₹2,00,000) is **not reproduced**: line 1 shows ₹6,00,000 consumed and no open commitment, transferable ₹4,00,000 (the fixture's ₹1,00,000 unpaid consumed and ₹1,00,000 commitment do not appear in utilization) |
+| F09 | Deferred to RC5 |
+| F11 | Verified through API (7/7): sanctioned ₹5 crore, drawn ₹2 crore, undrawn ₹3 crore, outstanding ₹2 crore, draw approved, financing not revenue, receipt ₹1 crore, revenue unavailable. The draw's cash stage reads "recorded" (pending bank clearance), not "cleared" |
+| F17 | Blocked: no demo project triggers the six rules (backend proved them with test doubles) |
+| F18 | Blocked: no provider configured, every insight is rules-generated; failure/expiry/duplicate-conversion cases not seeded |
+| F22 | Verified, 29/29 re-run today |
+| F24 | **Environment blocked today**: the reference snapshot and figures are unchanged, but 14/16: after a source change no new snapshot appeared in 7 minutes, in two runs. The demo worker process is not running (only the API server is), so the forecast stays stale with a queued refresh (the screen shows it stale). Earlier today, with the worker running, F24 passed 18/18 and forecast stability 7/7 |
+
+**Blocked on the backend:** approver lookup for policy managers and the maximum-amount boundary (policy of ₹10,00,000.00 does not cover exactly ₹10,00,000.00; the guide and the business say inclusive); retain/reserve and surrender/lapse semantics and central pool; F03 consumed/committed figures; F17/F18 seeding; the demo worker not running (F24 refresh). Business acceptance remains pending for every decision.

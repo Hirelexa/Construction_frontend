@@ -1,6 +1,6 @@
 {
- "at": "2026-12-23T20:58:42.246Z",
- "reference": "F22FINAL-m7cai",
+ "at": "2026-12-24T04:02:18.665Z",
+ "reference": "F22FINAL-1c4c3",
  "amount": "175000.00",
  "states": [
   {
@@ -13,7 +13,7 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 0,
-   "org_overview_actual_out": "2284000.00"
+   "org_overview_actual_out": "2409000.00"
   },
   {
    "label": "S0b draft (no cash effect)",
@@ -25,7 +25,7 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 0,
-   "org_overview_actual_out": "2284000.00"
+   "org_overview_actual_out": "2409000.00"
   },
   {
    "label": "S1 approved, legs planned",
@@ -37,7 +37,7 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 2,
-   "org_overview_actual_out": "2284000.00"
+   "org_overview_actual_out": "2409000.00"
   },
   {
    "label": "S2 recorded",
@@ -49,7 +49,7 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 2,
-   "org_overview_actual_out": "2284000.00"
+   "org_overview_actual_out": "2409000.00"
   },
   {
    "label": "S3 both legs matched and approved",
@@ -61,7 +61,7 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 2,
-   "org_overview_actual_out": "2284000.00"
+   "org_overview_actual_out": "2409000.00"
   },
   {
    "label": "S4 matches reversed",
@@ -73,7 +73,7 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 2,
-   "org_overview_actual_out": "2284000.00"
+   "org_overview_actual_out": "2409000.00"
   },
   {
    "label": "S5 transfer reversed",
@@ -85,19 +85,19 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 0,
-   "org_overview_actual_out": "2284000.00"
+   "org_overview_actual_out": "2409000.00"
   }
  ],
  "results": [
   {
    "name": "the running backend answers",
    "result": "PASS",
-   "note": "Construction Backend 0.1.0; 821 paths"
+   "note": "Construction Backend 0.1.0; 822 paths"
   },
   {
    "name": "a fresh synthetic transfer is drafted (₹1,75,000, Birch to Workbook Acceptance)",
    "result": "PASS",
-   "note": "status 201, reference F22FINAL-m7cai"
+   "note": "status 201, reference F22FINAL-1c4c3"
   },
   {
    "name": "submitted by the maker",
@@ -222,7 +222,7 @@
   {
    "name": "the organization overview actual outflow does not move",
    "result": "PASS",
-   "note": "2284000.00 | 2284000.00 | 2284000.00 | 2284000.00 | 2284000.00 | 2284000.00 | 2284000.00"
+   "note": "2409000.00 | 2409000.00 | 2409000.00 | 2409000.00 | 2409000.00 | 2409000.00 | 2409000.00"
   },
   {
    "name": "reversal restores the original balances",

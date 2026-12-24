@@ -125,8 +125,8 @@ describe('the application against the backend runtime inventory', () => {
       .map((p) => p.id)
       .sort()
     const all32 = ids(RC4_3_2_OPERATIONS).sort()
-    // The runtime-verified RC4.3.2 contract has 25 operations and the live backend serves all of them.
-    expect(all32).toHaveLength(25)
+    // The runtime-verified RC4.3.2 contract has 34 operations (25, the carry-balances addendum and the final defect closure) and the live backend serves all of them.
+    expect(all32).toHaveLength(34)
     expect(proposed).toEqual([])
     // Every RC4.3.2 operation is either proposed or served; when the backend verifies one it leaves this list.
     expect(all32.filter((i) => !proposed.includes(i))).toEqual(

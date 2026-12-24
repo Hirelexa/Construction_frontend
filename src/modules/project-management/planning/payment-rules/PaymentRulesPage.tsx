@@ -40,6 +40,7 @@ import {
 } from '@shared/planning'
 import { useCan } from '@shared/auth/useCan'
 import { towerTitle } from '@modules/crm/milestones/milestonesApi'
+import ReleaseConditions from './ReleaseConditions'
 import { loadTowerMilestones, towerMilestoneLabel, towerMilestoneOptions } from './towerMilestones'
 
 const TRIGGER_LABEL: Record<string, string> = {
@@ -246,6 +247,7 @@ function PaymentRules({ projectId }: { projectId: string }) {
           }}
         />
       )}
+      <ReleaseConditions projectId={projectId} />
     </div>
   )
 }

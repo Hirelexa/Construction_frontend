@@ -50,3 +50,6 @@ RC4.3.2 is runtime-verified and integrated (217 unique operations). RC5 has not 
 ## Update 2026-12-24 (second)
 
 RC5 not started. Before RC4 business acceptance: the approver lookup for policy managers, boundary-rule confirmation, F03/F11/F17/F18 fixtures, unused-budget semantics and expiry, and a final backend regression. F09 stays the RC5 dependency.
+
+## Update 2026-12-24 (third)
+RC5 not started. RC4 acceptance still needs: approver lookup and boundary fix, unused-budget semantics, F03/F17/F18 fixtures, a running demo worker, then a re-run of F24 and the policy journey (`e2e/fpna-policy-browser.mjs` is ready and stops at BLOCKED until then). F09 stays the RC5 dependency.
