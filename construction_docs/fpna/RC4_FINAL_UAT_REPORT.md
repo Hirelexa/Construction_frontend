@@ -294,3 +294,17 @@ The frontend is feature-frozen. This round made defect corrections only and prep
 | Accounts with only `billing_rules:view` cannot open Project setup | D-03 screen reach | Business ruling |
 | Business acceptance of D-01 to D-15 and F01 to F25 | All | Business |
 F09 remains the RC5 dependency. RC5 has not started.
+
+## Business decisions approved after the feature freeze (2026-12-24)
+
+Recorded only. The frontend stays feature-frozen; nothing is implemented for operations the backend has not published. Each item is re-checked live when the updated backend handoff arrives.
+
+| # | Approved decision | Resolves | Next step | Owner |
+|---|---|---|---|---|
+| B-1 | Department-limited users see their authorized lines and recalculated departmental totals only (no other department's lines, never the whole mixed budget hidden) | D-09 (mixed-department budget hidden from the Marketing Head) | Backend returns the authorized lines and recalculated totals; then run `e2e/accept-marketing-head.mjs` | Backend, then frontend verification |
+| B-2 | The Policy Administrator prepares policies; the Finance Head independently activates them | D-13 / D-14 policy activation (no account held both manage and budget view) | Backend grants per this decision; then re-run the policy journeys with Finance Head as activator | Backend, then frontend verification |
+| B-3 | Automation management does not require unrestricted financial insights | Policy Administrator could run automation but had no screen without `fpna_insight:view` | Backend publishes the permission rule; the frontend follows the published operation permissions, no local widening | Backend, then frontend |
+| B-4 | `billing_rules:view` gives access to the relevant Project Setup billing section | Accounts with only `billing_rules:view` could not open Project setup | Confirm the backend permission catalogue, then align the Project setup entry for that section only | Frontend after backend confirmation |
+| B-5 | F18 live AI activation is deferred pending provider approval | F18 provider timeout/failure cases | The rules-only checks stay as recorded; provider timeout and failure cases wait for provider approval. Business acceptance of F18 is still pending | Business |
+
+Execution is paused here until the updated backend handoff is published.
