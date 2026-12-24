@@ -9,6 +9,7 @@ import { useFpna } from './fpnaState'
 import { useLabels } from './lookupApi'
 import Rc432Boundary from './Rc432Boundary'
 import { Money, Panel } from './ui'
+import { daysLeft, effectiveStatus } from './unusedModel'
 
 type Balance = rc4_3_2.Rc432CarryBalance
 const STATUS: Record<
@@ -17,20 +18,13 @@ const STATUS: Record<
 > = {
   active: { label: 'Valid', tone: 'success' },
   expiring_soon: { label: 'Expiring soon', tone: 'warning' },
-  expired: { label: 'Expired: frozen', tone: 'danger' },
+  expired: { label: 'Expired: only surrender', tone: 'danger' },
   closed: { label: 'Closed', tone: 'neutral' },
-}
-
-/** Whole days from today to a date (negative once it has passed). */
-function daysLeft(on: string, today = new Date()): number {
-  const t = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
-  const [y, m, d] = on.split('-').map(Number)
-  return Math.round((Date.UTC(y, m - 1, d) - t) / 86400000)
 }
 
 /**
  * Carried budget and its validity. A carry under a policy with an expiry is valid until the end of its last month; after that the unused
- * remainder is frozen: it may only be surrendered, never spent, carried again or extended (no extension action exists). A frozen
+ * remainder is frozen: it may only be surrendered, never spent or carried again, unless a later expiry is requested and independently approved. A frozen
  * amount is budget authority that can no longer be used. It is not a payment and not expenditure.
  */
 export default function CarryBalances({ planId }: { planId: string }) {
@@ -50,8 +44,8 @@ export default function CarryBalances({ planId }: { planId: string }) {
     <Panel title="Carried budget and its validity">
       <p className="mb-3 text-caption text-foreground-muted">
         Expired amounts are frozen budget authority, not cash paid and not expenditure. Only
-        surrender is offered for a frozen amount. A later expiry date can be asked for, and a
-        different person approves it.
+        surrender is offered once a balance has expired. A later expiry date can be asked for only
+        before it expires, and a different person approves it; expired authority is never revived.
       </p>
       <div className="mb-3 max-w-xs">
         <FormField label="Validity">
@@ -138,7 +132,9 @@ export default function CarryBalances({ planId }: { planId: string }) {
                 id: 's',
                 header: 'Status',
                 render: (b: Balance) => (
-                  <Badge tone={STATUS[b.expiry_status].tone}>{STATUS[b.expiry_status].label}</Badge>
+                  <Badge tone={STATUS[effectiveStatus(b)].tone}>
+                    {STATUS[effectiveStatus(b)].label}
+                  </Badge>
                 ),
               },
               {
@@ -178,7 +174,7 @@ export default function CarryBalances({ planId }: { planId: string }) {
                       </div>
                     ))}
                     {can('fpna_budget:edit') &&
-                      b.expiry_status !== 'closed' &&
+                      !['closed', 'expired'].includes(effectiveStatus(b)) &&
                       !(b.extensions ?? []).some((x) => x.status === 'pending') && (
                         <div>
                           <Button size="sm" variant="outline" onClick={() => setAsking(b)}>
@@ -193,7 +189,7 @@ export default function CarryBalances({ planId }: { planId: string }) {
                 id: 'x',
                 header: 'Available action',
                 render: (b: Balance) =>
-                  b.expiry_status === 'expired' && b.frozen_amount !== '0.00'
+                  effectiveStatus(b) === 'expired'
                     ? 'Surrender only'
                     : b.expiry_status === 'closed'
                       ? 'None'

@@ -58,7 +58,11 @@ export default function Movements({ mode }: { mode: 'carry' | 'transfer' }) {
     }),
   )
   const [planId, setPlanId] = useState('')
-  const plan = plans.items.find((p) => p.id === planId)
+  const found = plans.items.find((p) => p.id === planId)
+  // The chosen budget is kept while the list is read again after a save, so the panels keep their own state (no remount).
+  const [lastPlan, setLastPlan] = useState<rc4.Rc4Plan | undefined>(undefined)
+  if (found && found !== lastPlan) setLastPlan(found)
+  const plan = found ?? (lastPlan?.id === planId ? lastPlan : undefined)
   const use = useRc2Query(
     `fpna-mv-use:${projectId}:${scope}:${planId}`,
     () =>
@@ -71,6 +75,10 @@ export default function Movements({ mode }: { mode: 'carry' | 'transfer' }) {
       }),
     Boolean(planId),
   )
+  // The last good rows are kept while a read repeats after a save, so the panels below keep their own "saved" message and form state
+  // instead of being removed and remounted for the moment the figures are fetched again.
+  const [lastRows, setLastRows] = useState<readonly rc4.Rc4Use[]>([])
+  if (use.status === 'ready' && use.data.items !== lastRows) setLastRows(use.data.items)
   const cells: (Cell & { text: string })[] = (use.data?.items ?? []).map((r) => ({
     plan_id: r.plan_id,
     line_key: r.line_key,
@@ -122,11 +130,11 @@ export default function Movements({ mode }: { mode: 'carry' | 'transfer' }) {
           )}
         </QueryBoundary>
       )}
-      {mode === 'carry' && plan && use.status === 'ready' && can('fpna_budget:edit') && (
-        <UnusedActions plan={plan} rows={use.data.items} />
+      {mode === 'carry' && plan && lastRows.length > 0 && can('fpna_budget:edit') && (
+        <UnusedActions plan={plan} rows={lastRows} />
       )}
-      {mode === 'carry' && plan && use.status === 'ready' && can('fpna_budget:view') && (
-        <BudgetPool plan={plan} rows={use.data.items} />
+      {mode === 'carry' && plan && lastRows.length > 0 && can('fpna_budget:view') && (
+        <BudgetPool plan={plan} rows={lastRows} />
       )}
       {mode === 'carry' && plan && <CarryBalances planId={plan.id} />}
       <History planId={planId} mode={mode} />
@@ -438,7 +446,14 @@ function History({ planId, mode }: { planId: string; mode: 'carry' | 'transfer' 
                 { id: 'k', header: 'Kind', render: (m) => <Badge>{label(m.data.kind)}</Badge> },
                 { id: 'r', header: 'Reason', render: (m) => m.data.reason },
                 { id: 's', header: 'Status', render: (m) => <StatusBadge status={m.status} /> },
-                { id: 'e', header: 'Applied', render: (m) => m.effective_at ?? 'Not applied' },
+                {
+                  id: 'e',
+                  header: 'Applied',
+                  render: (m) =>
+                    m.effective_at
+                      ? new Date(m.effective_at).toLocaleString('en-IN')
+                      : 'Not applied',
+                },
                 {
                   id: 'a',
                   header: 'Decision',

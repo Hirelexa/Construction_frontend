@@ -85,6 +85,53 @@ function DiscardPrompt({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: (
   )
 }
 
+const FOCUSABLE =
+  'input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+
+/**
+ * Keyboard focus for an open panel: it moves into the panel (the first field, or the panel itself), Tab and Shift+Tab stay
+ * inside it, and focus goes back to whatever opened it when it closes.
+ */
+function useFocusInside() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const panel = ref.current
+    if (!panel) return
+    const opener = document.activeElement as HTMLElement | null
+    const items = () =>
+      [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (el) => !el.closest('[aria-hidden="true"]'),
+      )
+    const field = panel.querySelector<HTMLElement>(
+      'input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled])',
+    )
+    ;(field ?? panel).focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const list = items()
+      if (list.length === 0) return
+      const first = list[0]
+      const last = list[list.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      } else if (!panel.contains(document.activeElement)) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    panel.addEventListener('keydown', onKey)
+    return () => {
+      panel.removeEventListener('keydown', onKey)
+      if (opener && document.contains(opener)) opener.focus()
+    }
+  }, [])
+  return ref
+}
+
 function Panel({
   title,
   subtitle,
@@ -94,8 +141,11 @@ function Panel({
   className,
   onInput,
 }: Omit<OverlayProps, 'open' | 'closeOnBackdrop'> & { onInput?: () => void }) {
+  const ref = useFocusInside()
   return (
     <div
+      ref={ref}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={title}

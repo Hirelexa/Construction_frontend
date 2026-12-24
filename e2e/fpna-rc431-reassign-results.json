@@ -1,6 +1,6 @@
 {
- "at": "2026-12-23T20:58:19.014Z",
- "tag": "m6hbr",
+ "at": "2026-12-24T04:50:29.723Z",
+ "tag": "31jnm",
  "results": [
   {
    "name": "two synthetic cash lines and their bank rows are made",
@@ -60,7 +60,7 @@
   {
    "name": "Maker B (Accounts Maker Two) is now shown as holding it, by name",
    "result": "PASS",
-   "note": "₹43,000 1 OW m6hbr to be reassigned draft Submit Cancel — Accounts Maker Two Reassign History"
+   "note": "₹43,000 1 OW 31jnm to be reassigned draft Submit Cancel — Accounts Maker Two Reassign History"
   },
   {
    "name": "Maker A (browser) is offered no Edit and no Submit once it is reassigned",
@@ -128,7 +128,7 @@
    "note": "Match history Status: approved approved · held by Accounts Maker Two Created by Accounts Maker Sent by Accounts Maker Two The history is final: an entry is never changed or removed. What happened By H"
   },
   {
-   "name": "Accounts Maker Two cannot open Birch in the browser (backend finding: the project list holds only the three F10 projects), so Maker B acted through the API; Maker A, the supervisor and the Finance Head used browser sessions",
+   "name": "Cedar is the common project: Maker A, the dedicated Supervisor and Maker B used browsers, the Finance Head decided through the API; Maker B corrected through the API (the edit dialog is not scripted)",
    "result": "INFO",
    "note": "recorded"
   }

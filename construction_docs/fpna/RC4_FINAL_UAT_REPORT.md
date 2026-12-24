@@ -202,3 +202,45 @@ F22 stays partial: the one open point is the organization cash register counting
 | F24 | **Environment blocked today**: the reference snapshot and figures are unchanged, but 14/16: after a source change no new snapshot appeared in 7 minutes, in two runs. The demo worker process is not running (only the API server is), so the forecast stays stale with a queued refresh (the screen shows it stale). Earlier today, with the worker running, F24 passed 18/18 and forecast stability 7/7 |
 
 **Blocked on the backend:** approver lookup for policy managers and the maximum-amount boundary (policy of ₹10,00,000.00 does not cover exactly ₹10,00,000.00; the guide and the business say inclusive); retain/reserve and surrender/lapse semantics and central pool; F03 consumed/committed figures; F17/F18 seeding; the demo worker not running (F24 refresh). Business acceptance remains pending for every decision.
+
+## Final RC4 stabilization (2026-12-24, fourth update)
+
+Contract: RC4.3.2 now has **34** operations (sha256 `b5959969…`); unique integrated operations **226**, 0 missing against the live OpenAPI export. Eight new operations are integrated: approver lookup, retain record, central pool and release preview, carry-extension request and decision, payment release rules list and set.
+
+Work was done by the lead and five parallel agents (policies and access, budget management, collections and forecasting, live UAT, UI quality). Details: `UAT_LIVE_RESULTS.md`, `UI_QUALITY_REPORT.md`, `screens/`.
+
+### Consolidated D-01 to D-15 and F01 to F25
+
+| Case | Requirement | Implementation | Live verification | Business acceptance | External dependency |
+|---|---|---|---|---|---|
+| D-01 | Checker routine reconciliation, Finance Head exceptions | Done | Browser: 25/25 reassignment journey (re-run today) | Pending | None |
+| D-02 | Original, contractual, revised, received, bank-cleared dates; overdue separate | Done (all five dates, basis "from the contract", "Not available") | API and browser: 31 lines, 4 overdue demands, projections never overdue | Pending | None; revising an expected date has no write operation |
+| D-03 | Project, tower, unit release conditions | Done (Release conditions panel on Billing & payment rules) | Read verified (6 rules, met/waiting); **change does not persist** | Blocked | Backend: PUT returns 200 v2 but GET still shows v1 |
+| D-04 | Independent organization-wide access | Done | Browser: approve (earlier) and reject (today) by a different manager; requester refused | Pending | Backend: Marketing Head's approved grant not shown in `scope/me` |
+| D-05 | Separate preparation, submission, approval | Done | Browser and API on matches, movements, policies | Pending | None |
+| D-06 | Supervisor reassignment; participants cannot approve | Done | Browser 25/25; new-owner notification present | Pending | None |
+| D-07 | Internal transfers in audit, out of consolidated totals | Done | F22 28/29: totals and legs correct; reversal leaves Workbook inflow +₹1,26,000 | Pending | Backend: check reversal or fixture residue |
+| D-08 | Consolidated forecasts restricted | Done | Verified earlier; restricted roles refused today | Pending | None |
+| D-09 | Departmental budgets, consolidated reporting | Done | Marketing Head: Cedar FY2026 list, utilization and overview all empty (consistent), FY2027 Marketing budget visible, F03 matches pm | Pending | Backend: confirm Marketing scope on Cedar FY2026 |
+| D-10 | Authorized employee register | Done | Browser: whitelisted fields only, refused without `fpna_setup:manage` | Pending | None |
+| D-11 | Migration access-impact review | Not built | None | Blocked | No read operation published |
+| D-12 | Own report download | Done | Browser: creator downloads; others without `planning:download` refused (holders of it may download, by design) | Pending | None |
+| D-13 | Configurable approval policies | Done (approver lookup, bands, preview, versions) | Browser 16/16 journey; boundary 13/13 (₹9,99,999.99 and ₹10,00,000.00 → band A, ₹10,00,000.01 → band B); permission visibility 6 accounts | Pending | None |
+| D-14 | Retain, reserve, surrender, lapse, carry, redistribute, pool, expiry, extension | Done | API 18/18 with before/after balances; browser 13/13; expiry, frozen ₹10,000 after automation, extension approved independently | Pending | None |
+| D-15 | Distinct financial classifications | Done | API and browser (classification view, F11 financing, F22) | Pending | None |
+| F01, F02, F04–F08, F12, F13, F15, F16, F20, F23, F25 | Earlier scenarios | Done | Verified earlier (API and browser); not affected by this release | Pending | None |
+| F03 | Unused budget worked example | Done | Actions verified; original April split (₹7L consumed, ₹1L committed, ₹2L transferable) **not reproduced** | Pending | Backend: invoice and labour rows fall in May |
+| F09 | Procurement | Not built | None | Deferred | RC5 |
+| F10 | Collections split | Done | Re-verified today (₹30L / ₹10L / ₹5L / ₹55L, revenue unavailable) | Pending | None |
+| F11 | Facility and draw | Done | API 7/7; forecast arithmetic not readable (no forecast version on the project) | Pending | Backend: forecast for F11 |
+| F14 | Financing comparison | Done | Verified earlier; not re-checked (no forecast versions listed now) | Pending | None |
+| F17 | Six insight rules | Done | Partial: 12 rules run and succeed; only some produce findings with demo data | Pending | Backend: demo data for all six rules |
+| F18 | Provider failure and safety | Done | Partial: no provider configured; every insight is rules-generated and the screen says so | Pending | Provider cases exist only as backend tests |
+| F19, F21 | Close and isolation | Done | Re-verified today | Pending | None |
+| F22 | Transfer elimination | Done | 28/29 (reversal check) | Pending | Backend: reversal residue |
+| F24 | Automatic forecast refresh | Done | **Blocked**: refresh job fails with `refund_requests.settled_on` missing, and no worker runs; screen shows stale with a queued refresh. Earlier today: 18/18 and stability 7/7 | Pending | Backend: migration and worker |
+
+### Checks
+- Typecheck, ESLint, Prettier and production build: clean.
+- Full suite once: 79 failed, 1,672 passed (1,751). 78 failures are identical by id to a clean worktree of the upstream development tip; the 79th (`workerDocuments` "adds a document…") fails about half the time with and without this release's changes (unstable test).
+- Responsive: 182 checks of the changed screens and dialogs at 320, 375, 390, 768, 1024, 1440 and 1920 px; no overflow, no unlabeled control, rupee formatting correct. The one repeated finding (no focus handling in dialogs) is fixed in the shared dialog: focus moves in, Tab stays inside, focus returns on close.

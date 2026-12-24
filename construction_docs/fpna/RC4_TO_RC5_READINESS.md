@@ -53,3 +53,6 @@ RC5 not started. Before RC4 business acceptance: the approver lookup for policy 
 
 ## Update 2026-12-24 (third)
 RC5 not started. RC4 acceptance still needs: approver lookup and boundary fix, unused-budget semantics, F03/F17/F18 fixtures, a running demo worker, then a re-run of F24 and the policy journey (`e2e/fpna-policy-browser.mjs` is ready and stops at BLOCKED until then). F09 stays the RC5 dependency.
+
+## Final (2026-12-24)
+RC4 frontend is implemented against all 34 RC4.3.2 operations (226 unique). Business acceptance is pending for every decision. Blocking before acceptance: the backend items in `RC4_FINAL_KNOWN_LIMITATIONS.md` (D-03 persistence, F24 migration and worker, F22 reversal, F03 fixture, F17/F18 data, D-11). RC5 has not started; F09 remains its dependency.

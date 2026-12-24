@@ -288,7 +288,12 @@ function PolicyHistory({ policy, onClose }: { policy: Policy; onClose: () => voi
               {
                 id: 'a',
                 header: 'Amounts',
-                render: (p: Policy) => `${p.min_amount} to ${p.max_amount ?? 'no maximum'}`,
+                render: (p: Policy) => (
+                  <>
+                    <Money value={p.min_amount} /> to{' '}
+                    {p.max_amount ? <Money value={p.max_amount} /> : 'no maximum'}
+                  </>
+                ),
               },
               {
                 id: 'e',
@@ -406,6 +411,8 @@ function PolicyDialog({
     levels.some((l) => l.name.trim() === '' || l.user === '') &&
       'Every level needs a name and an approver.',
     f.until && f.until < f.from && 'The expiry cannot be before the start.',
+    Boolean(f.escalateAfter) !== Boolean(f.escalateTo) &&
+      'Escalation needs both the hours and the person to escalate to, or neither.',
     f.reason.trim().length < 3 && 'Give the reason for this policy or change.',
   ].filter(Boolean) as string[]
   const body = (): PolicyInput => ({
@@ -495,6 +502,10 @@ function PolicyDialog({
           />
         </FormField>
       </div>
+      <p className="text-caption text-foreground-muted">
+        The minimum is not included and the maximum is included. To continue with another policy,
+        start it at the previous maximum.
+      </p>
       <LookupField
         kind="department"
         label="Department (optional)"

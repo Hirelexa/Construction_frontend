@@ -62,3 +62,18 @@ Open policy numbers: approval bands (D-13) and the carry-forward cap and expiry 
 - The approved access request granted the Marketing Head an organization-wide department grant on the demo; revoke it from Department financial access if the demo state must be restored.
 - F24 automatic refresh could not be re-confirmed: the demo worker process is not running.
 - F17 and F18 are not seeded. Full regression: 78 failures, identical to the upstream development branch.
+
+## Final RC4 stabilization (2026-12-24)
+Backend dependencies:
+- Release-condition change does not persist (D-03).
+- Forecast refresh fails (`refund_requests.settled_on` missing) and no worker runs (F24).
+- F22 reversal leaves Workbook inflow +₹1,26,000.
+- F03 worked example rows fall in May.
+- F17 demo data for all six rules; F18 provider cases only in backend tests.
+- Marketing Head's approved organization-wide grant not reflected in `scope/me`; Cedar FY2026 Marketing view empty.
+- D-11 has no operation.
+Frontend notes:
+- pm can call the payment-rules API but its session lacks the billing-rules permission, so the screen redirects it (confirm intended).
+- The Policy Administrator sees "New unused-budget policy" but cannot list them without `fpna_budget:view` (server permissions).
+- A carried balance's frozen amount appears only after the `carry_expiry` automation runs; the screen treats a passed expiry date as expired before that.
+- Synthetic data changed today: retain and reserve records and two carry balances on the F03 project (one extended to 2027-01-31, one expired and frozen); rejected and approved access requests; all synthetic policies retired.

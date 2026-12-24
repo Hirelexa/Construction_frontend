@@ -42,6 +42,7 @@ const OPS = [
   'rc43MyScope',
   'rc432ListApprovalPolicies',
   'rc432ListBudgetPolicies',
+  'rc432ListPolicyApprovers',
   'rc432SimulateApproval',
   'rc432ValidateApprovalPolicy',
   'rc432SearchPeople',
@@ -197,6 +198,40 @@ describe('Approval policies (proposed RC4.3.2)', () => {
       project_id: 'pid',
       transaction_type: 'budget_movement',
     })
+  })
+  it('explains the band rule and offers only approvers the server lists for the chosen type', async () => {
+    const { calls } = mockApi({
+      ...shell(),
+      [`${P}/approval-policies?limit=100`]: emptyPage,
+      [`${P}/budget-policies?limit=100`]: emptyPage,
+      [`${P}/lookups?kind=department&limit=100`]: emptyPage,
+      [`${P}/approval-policy-approvers?transaction_type=budget_movement&limit=20`]: {
+        body: {
+          items: [
+            { id: 'u3', kind: 'user', label: 'Asha Checker' },
+            { id: 'r1', kind: 'role', label: 'Finance Head' },
+          ],
+          next_cursor: null,
+        },
+      },
+    })
+    renderAt('/crm/finance/fpna/approval-policies')
+    fireEvent.click(await screen.findByRole('button', { name: 'New policy' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByText(/minimum is not included and the maximum is included/i),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByText(/start it at the previous maximum/i)).toBeInTheDocument()
+    fireEvent.focus(within(dialog).getByRole('combobox', { name: 'Level 1 approver' }))
+    expect(await within(dialog).findByRole('option', { name: /Asha Checker/ })).toBeInTheDocument()
+    expect(within(dialog).getByRole('option', { name: /Finance Head/ })).toBeInTheDocument()
+    expect(
+      calls.some((c) =>
+        c.url.includes('/approval-policy-approvers?transaction_type=budget_movement'),
+      ),
+    ).toBe(true)
+    fireEvent.mouseDown(within(dialog).getByRole('option', { name: /Asha Checker/ }))
+    expect(await within(dialog).findByText('Asha Checker')).toBeInTheDocument()
   })
 })
 

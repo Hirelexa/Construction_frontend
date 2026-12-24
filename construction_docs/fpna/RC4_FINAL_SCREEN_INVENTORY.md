@@ -52,3 +52,15 @@ Base address `http://127.0.0.1:5173/crm/finance/fpna/<path>`. Reached from **Fin
 | 19 Approval Policies                                       | Configuration and access   | **Approval policies** (S29): policies, preview of the approval path, unused-budget policies                                            |
 
 **Panels added to existing screens in this release:** Budget utilisation (Unused budget by line), Cash inflows (Collection status column, Collections by original date), Cash inflows and outflows (By classification), Carry-forward and redistribution (Retain or surrender), Annual planner (Monthly and annual reconciliation), Financial insights (Budget recommendations, Insight rule runs), Audit and reports (Your prepared reports), Department financial access (Employee register, Access requests, organization-wide requests). Panels backed by RC4.3.2 operations say "waiting for the server" until the backend serves them.
+
+## Changes in the final RC4.3.2 release (2026-12-24)
+Still **29** FP&A screens; no route was added. Panels added or changed:
+| Screen | Change |
+|---|---|
+| S29 Approval policies | Approver picker from the server's eligible list; band rule text (minimum excluded, maximum included); edit of an active policy saves a new version; money formatting in history |
+| S07 Carry-forward and redistribution | Retain (record), reserve, surrender (to the pool), lapse; central budget pool and authority ledger with release to a line; carried budget validity with expiry, frozen amount and independently approved extension |
+| S02 Annual planner | Reconciliation shows change from outside and the pool balance; notes are neutral, not alerts |
+| S11 Cash inflows | Collections show basis of the original date, received date and bank-cleared date |
+| Department financial access | "Waiting for another person" for requesters |
+| Billing & payment rules (outside FP&A) | Release conditions panel (unit, tower, project) |
+All dialogs: focus moves in, Tab stays inside, focus returns on close.

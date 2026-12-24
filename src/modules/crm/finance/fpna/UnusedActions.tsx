@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Badge, Button, FormField, Input, Textarea } from '@shared/components'
 import { IntentKeys, fpna, moneyInput, type rc4, type rc4_3_2 } from '@shared/api/planning'
-import { NamedSelect } from '@shared/planning'
+import { NamedSelect, displayMoney } from '@shared/planning'
 import { errorMessage } from '@shared/api/client'
 import ActionDialog from '../spcf/ActionDialog'
 import { useFpna } from './fpnaState'
@@ -9,8 +9,9 @@ import { useLabels } from './lookupApi'
 import { Money, Panel } from './ui'
 
 /**
- * Retain or surrender unused budget (RC4.3.2). Retain keeps the unused amount where it is, as a decision on record; surrender gives
- * it up. Neither moves money, creates a bank transaction or touches consumed, committed or reserved amounts: the server checks the
+ * Retain, reserve, surrender or lapse unused budget (RC4.3.2). Retain is a record only; reserve holds the amount inside the budget;
+ * surrender credits the central pool; lapse removes the authority without crediting the pool. None of them moves cash, creates a bank
+ * transaction or touches consumed, committed or reserved amounts: the server checks the
  * amount against what is transferable and against the active unused-budget policy, and a different person approves it. The
  * preview shows the available balance before and after and what blocks it.
  */
@@ -115,7 +116,7 @@ export default function UnusedActions({
             placeholder="Choose"
             options={candidates.map((r) => ({
               id: `${r.line_key}:${r.month}`,
-              label: `${labels(r.dimensions.department_id)} · ${labels(r.dimensions.category_id)} · ${r.month} (transferable ${r.transferable})`,
+              label: `${labels(r.dimensions.department_id)} · ${labels(r.dimensions.category_id)} · ${r.month} (transferable ${displayMoney(r.transferable)})`,
             }))}
             value={line}
             onChange={(v) => {
@@ -180,15 +181,15 @@ export default function UnusedActions({
               {preview.valid ? 'Allowed' : 'Not allowed'}
             </Badge>{' '}
             Available before <Money value={preview.available_before} /> · after{' '}
-            <Money value={preview.available_after} />
-            {preview.no_cash_effect && ' · no cash effect'}
+            <Money value={preview.available_after} /> · Cash effect:{' '}
+            {preview.no_cash_effect ? 'none' : 'not confirmed by the server'}
           </p>
           <p className="text-caption text-foreground-muted">
             {preview.effect === 'record_only'
               ? 'Record only: no movement, no change to any balance.'
               : preview.data && (
                   <>
-                    Annual budget authority:{' '}
+                    {preview.label ? `${labelOf(preview.label)}: ` : ''}annual budget authority{' '}
                     {preview.data.authority_delta === '0.00' ? (
                       'unchanged'
                     ) : (
@@ -196,7 +197,8 @@ export default function UnusedActions({
                         changes by <Money value={preview.data.authority_delta} />
                       </>
                     )}{' '}
-                    · held in reserve: <Money value={preview.data.reserve_delta} />
+                    · held in reserve inside this budget:{' '}
+                    <Money value={preview.data.reserve_delta} />
                   </>
                 )}
             {preview.pool_after != null && (
@@ -251,6 +253,8 @@ export default function UnusedActions({
     </Panel>
   )
 }
+
+const labelOf = (l: string) => l.charAt(0).toUpperCase() + l.slice(1)
 
 function UnusedDecide({
   item,

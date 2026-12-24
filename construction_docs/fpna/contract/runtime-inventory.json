@@ -1819,7 +1819,7 @@
    "method": "POST",
    "path": "/fpna/approval-policies/{id}/actions",
    "permission": "fpna_policy:manage",
-   "browser": "driven by fpna-policy-live"
+   "browser": "driven by fpna-policy-boundary-live, fpna-policy-live"
   },
   {
    "id": "rc432ActBudgetPolicy",
@@ -1827,7 +1827,7 @@
    "method": "POST",
    "path": "/fpna/budget-policies/{id}/actions",
    "permission": "fpna_policy:manage",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-budget-carry-live"
   },
   {
    "id": "rc432ActBudgetRecommendation",
@@ -1843,7 +1843,7 @@
    "method": "POST",
    "path": "/fpna/approval-policies",
    "permission": "fpna_policy:manage",
-   "browser": "driven by fpna-policy-live"
+   "browser": "driven by fpna-policy-access-live, fpna-policy-boundary-live, fpna-policy-live"
   },
   {
    "id": "rc432CreateBudgetPolicy",
@@ -1851,7 +1851,7 @@
    "method": "POST",
    "path": "/fpna/budget-policies",
    "permission": "fpna_policy:manage",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-budget-carry-live"
   },
   {
    "id": "rc432DecideAccessRequest",
@@ -1859,7 +1859,7 @@
    "method": "POST",
    "path": "/fpna/access-requests/{id}/actions",
    "permission": "fpna_setup:manage",
-   "browser": "driven by fpna-rc432-outstanding-live"
+   "browser": "driven by fpna-policy-access-requests-live, fpna-rc432-outstanding-live"
   },
   {
    "id": "rc432DecideCarryExtension",
@@ -1875,7 +1875,7 @@
    "method": "GET",
    "path": "/fpna/budgets/{id}/annual-reconciliation",
    "permission": "fpna_budget:view",
-   "browser": "driven by fpna-f03-live, fpna-rc432-live-ui"
+   "browser": "driven by fpna-budget-actions-live, fpna-f03-live, fpna-rc432-live-ui"
   },
   {
    "id": "rc432GetApprovalPolicy",
@@ -1883,7 +1883,7 @@
    "method": "GET",
    "path": "/fpna/approval-policies/{id}",
    "permission": "fpna_policy:view",
-   "browser": "driven by fpna-policy-live"
+   "browser": "driven by fpna-policy-access-live, fpna-policy-boundary-live, fpna-policy-live"
   },
   {
    "id": "rc432GetBudgetPool",
@@ -1891,7 +1891,7 @@
    "method": "GET",
    "path": "/fpna/budget-pool",
    "permission": "fpna_budget:view",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-budget-actions-live"
   },
   {
    "id": "rc432ListAccessRequests",
@@ -1899,7 +1899,7 @@
    "method": "GET",
    "path": "/fpna/access-requests",
    "permission": "fpna_setup:view",
-   "browser": "driven by fpna-rc432-outstanding-live"
+   "browser": "driven by fpna-policy-access-live, fpna-policy-access-requests-live, fpna-rc432-outstanding-live"
   },
   {
    "id": "rc432ListApprovalPolicies",
@@ -1907,7 +1907,7 @@
    "method": "GET",
    "path": "/fpna/approval-policies",
    "permission": "fpna_policy:view",
-   "browser": "driven by fpna-policy-live"
+   "browser": "driven by fpna-policy-access-live, fpna-policy-boundary-live, fpna-policy-live"
   },
   {
    "id": "rc432ListApprovalPolicyVersions",
@@ -1915,7 +1915,7 @@
    "method": "GET",
    "path": "/fpna/approval-policies/{id}/versions",
    "permission": "fpna_policy:view",
-   "browser": "driven by fpna-policy-live"
+   "browser": "driven by fpna-policy-boundary-live, fpna-policy-live"
   },
   {
    "id": "rc432ListAutomationRuns",
@@ -1931,7 +1931,7 @@
    "method": "GET",
    "path": "/fpna/budget-policies",
    "permission": "fpna_budget:view",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-budget-carry-live"
   },
   {
    "id": "rc432ListBudgetRecommendations",
@@ -1947,7 +1947,7 @@
    "method": "GET",
    "path": "/fpna/carry-balances",
    "permission": "fpna_budget:view",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-budget-carry-live"
   },
   {
    "id": "rc432ListClassifiedCash",
@@ -1979,7 +1979,7 @@
    "method": "GET",
    "path": "/fpna/approval-policy-approvers",
    "permission": "fpna_policy:manage",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-policy-boundary-live"
   },
   {
    "id": "rc432ListReleaseRules",
@@ -1995,7 +1995,7 @@
    "method": "POST",
    "path": "/fpna/budget-pool/release-preview",
    "permission": "fpna_budget:edit",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-budget-actions-live"
   },
   {
    "id": "rc432PreviewUnusedAction",
@@ -2003,7 +2003,7 @@
    "method": "POST",
    "path": "/fpna/unused-actions/preview",
    "permission": "fpna_budget:edit",
-   "browser": "driven by fpna-f03-live"
+   "browser": "driven by fpna-budget-actions-live, fpna-f03-live"
   },
   {
    "id": "rc432RequestAccess",
@@ -2011,7 +2011,7 @@
    "method": "POST",
    "path": "/fpna/access-requests",
    "permission": "fpna_setup:manage",
-   "browser": "driven by fpna-rc432-outstanding-live"
+   "browser": "driven by fpna-policy-access-live, fpna-policy-access-requests-live, fpna-rc432-outstanding-live"
   },
   {
    "id": "rc432RequestCarryExtension",
@@ -2027,7 +2027,7 @@
    "method": "POST",
    "path": "/fpna/unused-retentions",
    "permission": "fpna_budget:edit",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-budget-actions-live"
   },
   {
    "id": "rc432RunAutomation",
@@ -2043,7 +2043,7 @@
    "method": "GET",
    "path": "/fpna/access-people",
    "permission": "fpna_setup:manage",
-   "browser": "driven by fpna-policy-live, fpna-rc432-live-ui, fpna-rc432-outstanding-live"
+   "browser": "driven by fpna-policy-access-live, fpna-policy-access-requests-live, fpna-policy-live"
   },
   {
    "id": "rc432SetReleaseCondition",
@@ -2059,7 +2059,7 @@
    "method": "POST",
    "path": "/fpna/approval-policies/simulate",
    "permission": "fpna_policy:view",
-   "browser": "driven by fpna-policy-live"
+   "browser": "driven by fpna-policy-boundary-live, fpna-policy-live"
   },
   {
    "id": "rc432UpdateApprovalPolicy",
@@ -2067,7 +2067,7 @@
    "method": "PUT",
    "path": "/fpna/approval-policies/{id}",
    "permission": "fpna_policy:manage",
-   "browser": "driven by fpna-policy-live"
+   "browser": "driven by fpna-policy-access-live, fpna-policy-boundary-live, fpna-policy-live"
   },
   {
    "id": "rc432UpdateBudgetPolicy",
@@ -2075,7 +2075,7 @@
    "method": "PUT",
    "path": "/fpna/budget-policies/{id}",
    "permission": "fpna_policy:manage",
-   "browser": "no browser script drives it"
+   "browser": "driven by fpna-budget-carry-live"
   },
   {
    "id": "rc432ValidateApprovalPolicy",
@@ -2083,7 +2083,7 @@
    "method": "POST",
    "path": "/fpna/approval-policies/validate",
    "permission": "fpna_policy:manage",
-   "browser": "driven by fpna-policy-live"
+   "browser": "driven by fpna-policy-access-live, fpna-policy-boundary-live, fpna-policy-live"
   }
  ]
 }

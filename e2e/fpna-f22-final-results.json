@@ -1,6 +1,6 @@
 {
- "at": "2026-12-24T04:02:18.665Z",
- "reference": "F22FINAL-1c4c3",
+ "at": "2026-12-24T04:49:58.559Z",
+ "reference": "F22FINAL-31cwd",
  "amount": "175000.00",
  "states": [
   {
@@ -13,7 +13,7 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 0,
-   "org_overview_actual_out": "2409000.00"
+   "org_overview_actual_out": "2666000.00"
   },
   {
    "label": "S0b draft (no cash effect)",
@@ -25,7 +25,7 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 0,
-   "org_overview_actual_out": "2409000.00"
+   "org_overview_actual_out": "2666000.00"
   },
   {
    "label": "S1 approved, legs planned",
@@ -37,7 +37,7 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 2,
-   "org_overview_actual_out": "2409000.00"
+   "org_overview_actual_out": "2666000.00"
   },
   {
    "label": "S2 recorded",
@@ -49,7 +49,7 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 2,
-   "org_overview_actual_out": "2409000.00"
+   "org_overview_actual_out": "2666000.00"
   },
   {
    "label": "S3 both legs matched and approved",
@@ -61,43 +61,43 @@
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 2,
-   "org_overview_actual_out": "2409000.00"
+   "org_overview_actual_out": "2666000.00"
   },
   {
    "label": "S4 matches reversed",
    "birch_out": "1389000.00",
    "birch_leg": 1,
-   "wb_in": "1475000.00",
+   "wb_in": "1601000.00",
    "wb_leg": 1,
    "org_external_out": "198000.00",
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 2,
-   "org_overview_actual_out": "2409000.00"
+   "org_overview_actual_out": "2666000.00"
   },
   {
    "label": "S5 transfer reversed",
    "birch_out": "1214000.00",
    "birch_leg": 0,
-   "wb_in": "1300000.00",
+   "wb_in": "1426000.00",
    "wb_leg": 0,
    "org_external_out": "198000.00",
    "org_external_in": "243150000.00",
    "org_external_legs": 0,
    "audit_legs": 0,
-   "org_overview_actual_out": "2409000.00"
+   "org_overview_actual_out": "2666000.00"
   }
  ],
  "results": [
   {
    "name": "the running backend answers",
    "result": "PASS",
-   "note": "Construction Backend 0.1.0; 822 paths"
+   "note": "Construction Backend 0.1.0; 830 paths"
   },
   {
    "name": "a fresh synthetic transfer is drafted (₹1,75,000, Birch to Workbook Acceptance)",
    "result": "PASS",
-   "note": "status 201, reference F22FINAL-1c4c3"
+   "note": "status 201, reference F22FINAL-31cwd"
   },
   {
    "name": "submitted by the maker",
@@ -222,12 +222,12 @@
   {
    "name": "the organization overview actual outflow does not move",
    "result": "PASS",
-   "note": "2409000.00 | 2409000.00 | 2409000.00 | 2409000.00 | 2409000.00 | 2409000.00 | 2409000.00"
+   "note": "2666000.00 | 2666000.00 | 2666000.00 | 2666000.00 | 2666000.00 | 2666000.00 | 2666000.00"
   },
   {
    "name": "reversal restores the original balances",
-   "result": "PASS",
-   "note": "Birch out 1214000.00 (was 1214000.00); Workbook in 1300000.00 (was 1300000.00)"
+   "result": "FAIL",
+   "note": "Birch out 1214000.00 (was 1214000.00); Workbook in 1426000.00 (was 1300000.00)"
   },
   {
    "name": "an organization cash export can be prepared",
