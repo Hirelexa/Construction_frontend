@@ -1,9 +1,11 @@
-import { useState } from 'react'
-import { Badge, Button, Card, DataTable, FormField, Textarea } from '@shared/components'
-import { fpna, type rc4_3_2 } from '@shared/api/planning'
-import { NamedSelect, QueryBoundary, useRc2Query } from '@shared/planning'
+import { useRef, useState } from 'react'
+import { Badge, Button, Card, DataTable, FormField, Modal, Textarea, useToast } from '@shared/components'
+import { errorMessage } from '@shared/api/client'
+import { useAsync } from '@shared/api/useAsync'
+import { IntentKeys, fpna, isPending, isStaleVersion, type rc4_3_2 } from '@shared/api/planning'
+import { NamedSelect, QueryBoundary, loadTowers, useRc2Query } from '@shared/planning'
 import { useCan } from '@shared/auth/useCan'
-import ActionDialog from '@modules/crm/finance/spcf/ActionDialog'
+import { towerTitle } from '@modules/crm/milestones/milestonesApi'
 
 type Rule = rc4_3_2.Rc432ReleaseRule
 const CONDITIONS: { id: Rule['condition']; label: string }[] = [
@@ -18,17 +20,33 @@ const SCOPE: Record<Rule['scope_kind'], string> = {
   tower: 'One tower',
   unit: 'One unit',
 }
+const STALE = 'Someone changed this condition; reload.'
+
+/** Which units a rule's condition is checked for, from the rule's own scope (project, tower or unit). */
+function eligibility(r: Rule, towerName: string | undefined): string {
+  if (r.scope_kind === 'project') return 'Every unit of the project'
+  if (r.scope_kind === 'tower')
+    return towerName ? `Units of ${towerTitle(towerName)}` : 'Units of one tower'
+  return 'This unit only'
+}
 
 /**
  * What each payment rule waits for before a payment becomes due: a unit's, a tower's or the project's milestone. The server states
  * whether the condition has been met (released); nothing is inferred here. Changing a condition needs a reason and is recorded.
+ * After a change the list is read again, so what is shown is the version the server stored, never the local edit.
  */
 export default function ReleaseConditions({ projectId }: { projectId: string }) {
   const canEdit = useCan('billing_rules:edit')
   const q = useRc2Query(`release-rules:${projectId}`, () =>
     fpna.releaseRules.list(projectId, { limit: 100 }),
   )
+  const towers = useAsync(`release-towers:${projectId}`, () => loadTowers(projectId))
+  const towerName = (id: string | null) =>
+    id ? towers.data?.find((t) => t.id === id)?.name : undefined
   const [editing, setEditing] = useState<Rule | null>(null)
+  const [saved, setSaved] = useState<{ id: string; version: number } | null>(null)
+  const stored = saved && q.status === 'ready' ? q.data.items.find((r) => r.id === saved.id) : null
+  const mismatch = !!saved && !!stored && stored.version !== saved.version
   return (
     <Card>
       <h2 className="mb-1 text-heading font-semibold">Release conditions</h2>
@@ -36,6 +54,17 @@ export default function ReleaseConditions({ projectId }: { projectId: string }) 
         A payment is released when its condition is met for the unit, the tower or the whole
         project. The state shown is the server's.
       </p>
+      {saved && stored && !mismatch && (
+        <p role="status" className="mb-3 rounded-control bg-success-soft px-3 py-2 text-caption">
+          Saved. The server now holds version {stored.version}: {label(stored.condition)}.
+        </p>
+      )}
+      {mismatch && stored && (
+        <p role="alert" className="mb-3 rounded-control bg-warning-soft px-3 py-2 text-caption">
+          The change returned version {saved.version}, but the server's list reads version{' '}
+          {stored.version} ({label(stored.condition)}). The list shows what the server stored.
+        </p>
+      )}
       <QueryBoundary
         query={q}
         what="Release conditions"
@@ -51,6 +80,11 @@ export default function ReleaseConditions({ projectId }: { projectId: string }) 
             columns={[
               { id: 'n', header: 'Order', render: (r: Rule) => r.sequence },
               { id: 's', header: 'Applies to', render: (r: Rule) => SCOPE[r.scope_kind] },
+              {
+                id: 'u',
+                header: 'Eligible units',
+                render: (r: Rule) => eligibility(r, towerName(r.tower_id)),
+              },
               { id: 'd', header: 'Rule', render: (r: Rule) => r.detail },
               { id: 'c', header: 'Waits for', render: (r: Rule) => label(r.condition) },
               {
@@ -62,6 +96,7 @@ export default function ReleaseConditions({ projectId }: { projectId: string }) 
                   </Badge>
                 ),
               },
+              { id: 'v', header: 'Version', render: (r: Rule) => `v${r.version}` },
               {
                 id: 'e',
                 header: '',
@@ -81,8 +116,10 @@ export default function ReleaseConditions({ projectId }: { projectId: string }) 
           projectId={projectId}
           rule={editing}
           onClose={() => setEditing(null)}
-          onDone={() => {
+          onStale={q.reload}
+          onDone={(r) => {
             setEditing(null)
+            setSaved({ id: r.id, version: r.version })
             q.reload()
           }}
         />
@@ -95,41 +132,85 @@ function ConditionDialog({
   projectId,
   rule,
   onClose,
+  onStale,
   onDone,
 }: {
   projectId: string
   rule: Rule
   onClose: () => void
-  onDone: () => void
+  onStale: () => void
+  onDone: (saved: Rule) => void
 }) {
+  const toast = useToast()
+  const keys = useRef(new IntentKeys())
   const [condition, setCondition] = useState<Rule['condition']>(rule.condition)
   const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [stale, setStale] = useState(false)
   const body: rc4_3_2.Rc432ReleaseConditionInput = {
     condition,
     expected_version: rule.version,
     reason: reason.trim(),
   }
+  const intent = `release-${rule.id}-${condition}-${rule.version}`
+  const canConfirm = !stale && condition !== rule.condition && reason.trim().length >= 3
+  const save = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await fpna.releaseRules.set(projectId, keys.current.keyFor(intent, body), rule.id, body)
+      keys.current.settle(intent)
+      toast('Release condition saved')
+      onDone(r)
+    } catch (e) {
+      if (isStaleVersion(e)) {
+        setStale(true)
+        setError(STALE)
+        onStale()
+      } else {
+        setError(isPending(e) ? 'The server has not confirmed this action yet.' : errorMessage(e))
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
-    <ActionDialog
+    <Modal
+      open
+      onClose={onClose}
       title="Change the release condition"
       subtitle={rule.detail}
-      intent={`release-${rule.id}-${condition}-${rule.version}`}
-      body={body}
-      canConfirm={condition !== rule.condition && reason.trim().length >= 3}
-      run={(key) => fpna.releaseRules.set(projectId, key, rule.id, body)}
-      onClose={onClose}
-      onDone={onDone}
+      closeOnBackdrop={!busy}
+      footer={
+        <>
+          <Button onClick={onClose}>{stale ? 'Close and reload' : 'Cancel'}</Button>
+          <Button variant="primary" disabled={busy || !canConfirm} onClick={save}>
+            {busy ? 'Working…' : 'Confirm'}
+          </Button>
+        </>
+      }
     >
-      <FormField label="Waits for">
-        <NamedSelect
-          options={CONDITIONS}
-          value={condition}
-          onChange={(v) => setCondition(v as Rule['condition'])}
-        />
-      </FormField>
-      <FormField label="Reason" required>
-        <Textarea maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
-      </FormField>
-    </ActionDialog>
+      <div className="flex flex-col gap-3">
+        <p className="text-caption text-foreground-muted">
+          Applies to: {SCOPE[rule.scope_kind]} · version {rule.version}
+        </p>
+        <FormField label="Waits for">
+          <NamedSelect
+            options={CONDITIONS}
+            value={condition}
+            onChange={(v) => setCondition(v as Rule['condition'])}
+          />
+        </FormField>
+        <FormField label="Reason" required>
+          <Textarea maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </FormField>
+      </div>
+      {error && (
+        <p role="alert" className="mt-3 text-body text-danger">
+          {error}
+        </p>
+      )}
+    </Modal>
   )
 }

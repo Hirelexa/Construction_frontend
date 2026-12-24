@@ -47,6 +47,22 @@ export const CLOSED_TO_LIMITED: ReadonlySet<string> = new Set([
   'approvalpolicies',
 ])
 
+/**
+ * Routes the server opens to any one of several grants (`x-permission-any` in the RC4 final contract). A panel that calls one
+ * of them is shown to a holder of any of these keys; the server's own check still applies.
+ */
+export const ANY_OF = {
+  /** rc432ListBudgetPolicies, rc432GetBudgetPolicy. */
+  budgetPolicies: ['fpna_budget:view', 'fpna_policy:view', 'fpna_policy:manage'],
+  /** rc432ActBudgetPolicy: a preparer withdraws a draft, a budget approver activates, rejects or retires. */
+  budgetPolicyActions: ['fpna_policy:manage', 'fpna_budget:act'],
+  /** rc432ListAutomationRuns. Insight content itself still needs fpna_insight:view. */
+  automationRuns: ['fpna_insight:view', 'fpna_policy:manage'],
+} as const
+/** Whether a role holds any one of `keys`. */
+export const canAny = (can: (key: string) => boolean, keys: readonly string[]): boolean =>
+  keys.some(can)
+
 /** Whether a role may open a screen: one of `needs`, every grant in `requires`, and not closed by a department limit. */
 export const allowed = (s: Screen, can: (key: string) => boolean, limited = false): boolean =>
   s.needs.some(can) && (s.requires ?? []).every(can) && !(limited && CLOSED_TO_LIMITED.has(s.id))
@@ -436,6 +452,7 @@ export const SCREENS: readonly Screen[] = [
       'rc43ListDepartmentScopes',
       'rc43CreateDepartmentScope',
       'rc43DeleteDepartmentScope',
+      'rc432ListAccessImpact',
     ],
   },
   {
@@ -458,7 +475,9 @@ export const SCREENS: readonly Screen[] = [
     title: 'Approval policies',
     path: 'approval-policies',
     group: 'Configuration and access',
-    needs: ['fpna_policy:view'],
+    // Approval policies need fpna_policy:view; the budget policies and the automation runs on this screen open to any of
+    // their own grants (x-permission-any), so a policy preparer or a budget approver reaches them without it.
+    needs: ['fpna_policy:view', 'fpna_policy:manage', 'fpna_budget:view', 'fpna_budget:act'],
     operations: [
       'rc432ListApprovalPolicies',
       'rc432GetApprovalPolicy',
@@ -469,9 +488,12 @@ export const SCREENS: readonly Screen[] = [
       'rc432ActApprovalPolicy',
       'rc432ListApprovalPolicyVersions',
       'rc432ListBudgetPolicies',
+      'rc432GetBudgetPolicy',
       'rc432CreateBudgetPolicy',
       'rc432UpdateBudgetPolicy',
       'rc432ActBudgetPolicy',
+      'rc432ListAutomationRuns',
+      'rc432RunAutomation',
     ],
   },
 ] as const

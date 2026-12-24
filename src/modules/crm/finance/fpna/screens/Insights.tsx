@@ -12,9 +12,19 @@ import { usePagedList } from '../usePagedList'
 import { useNow } from '../useNow'
 import ActionDialog from '../../spcf/ActionDialog'
 import { LoadMore, Panel, SourceList, StatusBadge } from '../ui'
-import { prose, valueText } from '../humanize'
+import {
+  entityName,
+  evidenceMetric,
+  evidenceValue,
+  insightRule,
+  isProviderFallbackNote,
+  maskIds,
+  prose,
+} from '../humanize'
 import { label } from '../format'
-import { route } from '../screens'
+import { SCREENS, allowed, route } from '../screens'
+import { useSession } from '@shared/auth/session'
+import { hasPermission } from '@shared/auth/useCan'
 
 /**
  * S19 Financial insights. Each insight is computed from authorized data by deterministic rules (a model may
@@ -56,6 +66,11 @@ export default function Insights() {
         Insights are calculated from your authorized figures with transparent rules. They are advice
         for a person to review: nothing is posted, paid, borrowed or changed until a human approves
         it through the normal workflow.
+      </p>
+      <p role="note" className="rounded-control bg-neutral-soft px-3 py-2 text-caption">
+        Live AI is not activated: it is deferred until a provider is approved. Every insight here is
+        rule-based (deterministic); the six rules are unused budget, spending over budget, collection
+        risk, cash shortage, marketing cost per booking and dependence on new borrowing.
       </p>
       <Recommendations />
       <AutomationRuns />
@@ -125,6 +140,7 @@ function InsightCard({
   onChanged: () => void
 }) {
   const { projectId, can } = useFpna()
+  const drill = useDrillDown()
   const [act, setAct] = useState<rc4.Rc4Review['action'] | null>(null)
   const [reason, setReason] = useState('')
   const [converting, setConverting] = useState(false)
@@ -135,20 +151,23 @@ function InsightCard({
     action: act ?? 'review',
     reason: reason.trim(),
   }
+  const fallback = i.limitations.some(isProviderFallbackNote)
+  const limits = i.limitations.filter((l) => !isProviderFallbackNote(l))
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone="info">{label(i.kind)}</Badge>
+        <Badge tone="info">{insightRule(i.kind)}</Badge>
         <StatusBadge status={i.status} />
-        <Badge tone="neutral">
-          {i.generated_by === 'rules'
-            ? 'Calculated by rules'
-            : `Restated by model ${i.model_version}`}
-        </Badge>
+        <Badge tone="neutral">{producedBy(i)}</Badge>
         {expired && <Badge tone="warning">Expired</Badge>}
       </div>
       <h3 className="mt-2 text-subheading">{prose(i.title)}</h3>
       <p className="text-body">{prose(i.rationale)}</p>
+      {fallback && (
+        <p role="note" className="mt-1 rounded-control bg-warning-soft px-3 py-2 text-caption">
+          The AI provider was unavailable, so this was produced by the rules.
+        </p>
+      )}
       <p className="mt-1 text-caption text-foreground-muted">
         Generated {new Date(i.generated_at).toLocaleString('en-IN')} · valid until{' '}
         {new Date(i.expires_at).toLocaleString('en-IN')} · confidence {i.confidence ?? 'not stated'}
@@ -160,25 +179,37 @@ function InsightCard({
           rows={i.evidence}
           emptyMessage="No evidence was returned."
           columns={[
-            { id: 'm', header: 'Evidence', render: (e) => label(e.metric) },
+            { id: 'm', header: 'Evidence', render: (e) => evidenceMetric(e.metric) },
             {
               id: 'v',
               header: 'Value',
-              render: (e) =>
-                e.unit === 'INR' ? valueText(e.value) : `${valueText(e.value)} ${e.unit}`,
+              render: (e) => evidenceValue(e.value, e.unit),
             },
             {
               id: 'a',
               header: 'As of',
               render: (e) => new Date(e.as_of).toLocaleDateString('en-IN'),
             },
-            { id: 's', header: 'Source', render: (e) => <SourceList sources={[e.source]} /> },
+            {
+              id: 's',
+              header: 'Source',
+              render: (e) => {
+                const href = drill(e.source)
+                return href ? (
+                  <Link className="text-caption text-brand hover:underline" to={href}>
+                    {entityName(e.source.entity_type)} · {maskIds(e.source.reference)}
+                  </Link>
+                ) : (
+                  <SourceList sources={[e.source]} />
+                )
+              },
+            },
           ]}
         />
       </div>
-      {i.limitations.length > 0 && (
+      {limits.length > 0 && (
         <ul className="mt-2 list-disc pl-5 text-caption text-foreground-muted">
-          {i.limitations.map((l) => (
+          {limits.map((l) => (
             <li key={l}>{prose(l)}</li>
           ))}
         </ul>
@@ -250,6 +281,45 @@ function InsightCard({
       )}
     </Card>
   )
+}
+
+/**
+ * Who produced an insight, as the server labels it (F18). Only `model` with the provider's own version is model
+ * output; everything else is the deterministic rules. Nothing is ever presented as live AI.
+ */
+function producedBy(i: rc4.Rc4Insight): string {
+  if (i.generated_by === 'model' && i.model_version && i.model_version !== 'rules-1')
+    return `Reworded by model ${i.model_version} (figures from the rules)`
+  return 'Rule-based (deterministic)'
+}
+
+/**
+ * Where an evidence figure's source record can be opened, only when this person may open that screen. A source
+ * with no screen, or one the role cannot open, is named but not linked.
+ */
+function useDrillDown(): (s: rc4.Rc4Source) => string | null {
+  const { can, limit } = useFpna()
+  const user = useSession()
+  const screen = (id: string, query = ''): string | null => {
+    const s = SCREENS.find((x) => x.id === id)
+    return s && allowed(s, can, limit.limited) ? `${route(id)}${query}` : null
+  }
+  return (s) => {
+    switch (s.entity_type) {
+      case 'forecast':
+        return screen('forecast', `?forecast=${encodeURIComponent(s.entity_id)}`)
+      case 'budget_use':
+        return screen('utilization')
+      case 'receivables':
+        return hasPermission(user, 'finance:view') ? '/crm/finance/invoices' : null
+      case 'marketing':
+        return hasPermission(user, 'marketing_planning:view') ? '/crm/marketing/projections' : null
+      case 'sales':
+        return hasPermission(user, 'postsales:view') ? '/crm/bookings' : null
+      default:
+        return null
+    }
+  }
 }
 
 function Convert({

@@ -364,6 +364,11 @@ export const MODULES: ModuleDef[] = [
         label: 'Never limited to departments',
         hint: 'Sees every department and the screens that combine them. Without this or an assigned department a person sees nothing departmental (RC4.3.1)',
       },
+      {
+        id: 'impact',
+        label: 'Review access impact',
+        hint: 'Read, per role, who keeps all departments and who is limited to assignments. Also needs Never limited to departments (RC4 final)',
+      },
     ],
   },
   {
@@ -508,7 +513,7 @@ export const MODULES: ModuleDef[] = [
       {
         id: 'manage',
         label: 'Manage policies',
-        hint: 'Create, edit, validate, activate and retire policies',
+        hint: 'Prepare, edit and withdraw policies, and manage automation runs. A budget policy is activated by a budget approver, never by the person who last changed it',
       },
     ],
   },

@@ -9,6 +9,7 @@ import type * as R42 from './rc4_2.generated'
 import type * as R43 from './rc4_3.generated'
 import type * as R431 from './rc4_3_1.generated'
 import type * as R432 from './rc4_3_2.generated'
+import type * as RF from './rc4_final.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -155,7 +156,8 @@ export const refunds = {
 }
 /** RC4.3: department limits and what the signed-in person is limited to. */
 export const departmentScope = {
-  me: (p: string, c?: Common) => get<R43.Rc43MyScope>('rc43MyScope', p, undefined, undefined, c),
+  /** RC4 final: also lists the person's department assignments with their coverage. */
+  me: (p: string, c?: Common) => get<RF.Rc43MyScope>('rc43MyScope', p, undefined, undefined, c),
   list: (p: string, q: Q<'user_id'> = {}, c?: Common) =>
     get<R43.Rc43ScopePage>('rc43ListDepartmentScopes', p, undefined, q, c),
   create: (p: string, key: string, b: R43.Rc43ScopeInput) =>
@@ -168,6 +170,14 @@ export const departmentScope = {
   /** RC4.3.1: who granted or revoked what, newest first. */
   changes: (p: string, q: { user_id?: string; limit?: number } = {}, c?: Common) =>
     get<R431.Rc431ChangePage>('rc431ListAccessChanges', p, undefined, q, c),
+}
+/** RC4 final (D-11): per role, who keeps all departments and who is limited to assignments. Role names and counts only. */
+export const accessImpact = {
+  list: (
+    p: string,
+    q: { role_id?: string; affected_only?: boolean; limit?: number; offset?: number } = {},
+    c?: Common,
+  ) => get<RF.Rc432AccessImpactPage>('rc432ListAccessImpact', p, undefined, q, c),
 }
 
 /** RC4.3: the history of forecast snapshots, how each was made, recalculation and comparison. */
@@ -282,6 +292,9 @@ export const releaseRules = {
 export const budgetPolicies = {
   list: (p: string, q: { status?: string } & Cur = {}, c?: Common) =>
     get<R432.Rc432BudgetPolicyPage>('rc432ListBudgetPolicies', p, undefined, q, c),
+  /** RC4 final. */
+  get: (p: string, id: string, c?: Common) =>
+    get<RF.Rc432BudgetPolicy>('rc432GetBudgetPolicy', p, { id }, undefined, c),
   create: (p: string, key: string, b: R432.Rc432BudgetPolicyInput) =>
     send<R432.Rc432BudgetPolicy>('rc432CreateBudgetPolicy', p, key, b),
   update: (p: string, key: string, id: string, b: R432.Rc432BudgetPolicyInput) =>
@@ -476,6 +489,7 @@ type Page4 = Q<'cursor' | 'limit'>
 export const fpna = {
   /** Department limits (RC4.3). */
   scope: departmentScope,
+  accessImpact,
   /** Forecast snapshot history (RC4.3). */
   versions: forecastVersions,
   policies: approvalPolicies,

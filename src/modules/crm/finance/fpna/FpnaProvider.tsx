@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { fpna, rc4, rc4_3, addMonths } from '@shared/api/planning'
+import { fpna, rc4, rc4_final, addMonths } from '@shared/api/planning'
 import { Card } from '@shared/components'
 import { ProjectBoundary, QueryBoundary, useSpcfProject } from '@shared/planning'
 import { useRc2Query } from './fpnaQuery'
@@ -72,7 +72,7 @@ function Inner({
             projectId={projectId}
             projectName={projectName}
             ctx={ctx}
-            limit={scope.status === 'ready' ? scope.data : NOT_LIMITED}
+            limit={scope.status === 'ready' ? withAssignments(scope.data) : NOT_LIMITED}
           >
             {children}
           </Ready>
@@ -82,11 +82,27 @@ function Inner({
   )
 }
 
-const NOT_LIMITED: rc4_3.Rc43MyScope = {
+const NOT_LIMITED: rc4_final.Rc43MyScope = {
   limited: false,
   all_departments_grant: false,
   departments: [],
+  assignments: [],
   note: '',
+}
+
+/**
+ * RC4 final: `assignments` lists the departments assigned to this person here (organization-wide or for this project), and
+ * `all_departments_grant` is only the role-level grant of every department, never an assignment. Whether the person is
+ * limited is the server's `limited`; a limited person's departments are those it lists plus every assignment, so someone
+ * whose access comes from an assignment is never shown as having none.
+ */
+function withAssignments(s: rc4_final.Rc43MyScope): rc4_final.Rc43MyScope {
+  const assignments = s.assignments ?? []
+  const known = new Set(s.departments.map((d) => d.id))
+  const extra = assignments
+    .filter((a) => !known.has(a.department_id) && known.add(a.department_id))
+    .map((a) => ({ id: a.department_id, name: a.department_name }))
+  return { ...s, assignments, departments: extra.length ? [...s.departments, ...extra] : s.departments }
 }
 
 function Ready({
@@ -99,7 +115,7 @@ function Ready({
   projectId: string
   projectName: string
   ctx: rc4.Rc4Context
-  limit: rc4_3.Rc43MyScope
+  limit: rc4_final.Rc43MyScope
   children: ReactNode
 }) {
   const [search, setSearch] = useSearchParams()

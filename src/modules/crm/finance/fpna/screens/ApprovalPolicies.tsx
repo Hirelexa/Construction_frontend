@@ -21,6 +21,7 @@ import { useUserNames } from '../lookupApi'
 import Rc432Boundary from '../Rc432Boundary'
 import { Money, Panel } from '../ui'
 import BudgetPolicies from '../BudgetPolicies'
+import { AutomationRuns } from '../Recommendations'
 import { TRANSACTION_TYPES } from '../rc432Model'
 
 type Policy = rc4_3_2.Rc432Policy
@@ -42,6 +43,9 @@ const STATUS_TONE: Record<string, 'success' | 'warning' | 'neutral' | 'info'> = 
 export default function ApprovalPolicies() {
   const { projectId, can } = useFpna()
   const manage = can('fpna_policy:manage')
+  // The screen also opens to a budget-policy preparer or approver (RC4 final, x-permission-any) who may not read approval
+  // policies: those panels are then not requested, and the budget policies and the rule runs below still are.
+  const view = can('fpna_policy:view')
   const [type, setType] = useState('')
   const [status, setStatus] = useState('')
   const [editing, setEditing] = useState<Policy | 'new' | null>(null)
@@ -49,16 +53,20 @@ export default function ApprovalPolicies() {
     null,
   )
   const [history, setHistory] = useState<Policy | null>(null)
-  const q = useRc2Query(`fpna-policies:${projectId}:${type}:${status}`, () =>
-    fpna.policies.list(projectId, {
-      ...(type ? { transaction_type: type } : {}),
-      ...(status ? { status } : {}),
-      limit: 100,
-    }),
+  const q = useRc2Query(
+    `fpna-policies:${projectId}:${type}:${status}`,
+    () =>
+      fpna.policies.list(projectId, {
+        ...(type ? { transaction_type: type } : {}),
+        ...(status ? { status } : {}),
+        limit: 100,
+      }),
+    view,
   )
   const name = useUserNames()
   return (
     <div className="flex flex-col gap-4">
+      {view ? (
       <Panel
         title="Approval policies"
         actions={
@@ -195,8 +203,16 @@ export default function ApprovalPolicies() {
           )}
         </Rc432Boundary>
       </Panel>
-      <Simulation />
+      ) : (
+        <p role="note" className="rounded-control bg-pale px-3 py-2 text-caption">
+          Your role does not read approval policies, so they and the approval-path preview are not
+          shown. The unused-budget policies below are open to you.
+        </p>
+      )}
+      {view && <Simulation />}
       <BudgetPolicies />
+      {/* Managing the insight rules does not need insight access: the run rows hold no insight figures (RC4 final). */}
+      {manage && <AutomationRuns />}
       {editing && (
         <PolicyDialog
           policy={editing === 'new' ? null : editing}
