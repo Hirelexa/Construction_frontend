@@ -5,6 +5,7 @@
  * and the page leaves it out, so one missing permission never blanks the whole page.
  */
 import { ApiError } from '@shared/api/client'
+import { everyPage } from '@shared/api/pagination'
 import { allPages } from '@shared/api/projects'
 import { authedFetch } from '@shared/auth/authedFetch'
 import { loadSummary, rangeDates } from '../marketing/api'
@@ -146,11 +147,26 @@ const dayStart = (iso: string) => new Date(`${iso}T00:00:00`).getTime()
 const isoOf = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
+/** How many payments to chase the page lists. */
+const CHASE_ROWS = 6
+
+/** The unpaid invoices of one status. This list has a cursor and no total: `allPages` cannot walk it. */
+const unpaid = (projectId: string, status: 'open' | 'overdue') =>
+  soft(
+    everyPage((cursor) =>
+      authedFetch<{ items: ApiInvoice[]; next_cursor: string | null }>(
+        `${base(projectId)}/invoices?status=${status}&limit=100${
+          cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
+        }`,
+      ),
+    ),
+  )
+
 async function loadMoney(
   projectId: string,
   today: string,
 ): Promise<{ money: Money; chase: Chase[] } | null> {
-  const [stats, open, overdue] = await Promise.all([
+  const [stats, overdue] = await Promise.all([
     soft(
       authedFetch<{
         invoiced: string
@@ -161,11 +177,13 @@ async function loadMoney(
         overdue_count: number
       }>(`${base(projectId)}/invoices/stats?status=all`),
     ),
-    soft(allPages<ApiInvoice>(`${base(projectId)}/invoices?status=open`)),
-    soft(allPages<ApiInvoice>(`${base(projectId)}/invoices?status=overdue`)),
+    unpaid(projectId, 'overdue'),
   ])
   if (!stats) return null
-  const rows = [...(overdue ?? []), ...(open ?? [])]
+  // Overdue ones come first, so the rest are asked for only when those do not fill the list.
+  const late = overdue?.items ?? []
+  const open = late.length < CHASE_ROWS ? await unpaid(projectId, 'open') : null
+  const rows = [...late, ...(open?.items ?? [])]
     .filter((i) => Number(i.balance) > 0 && i.status !== 'void' && i.status !== 'paid')
     .map<Chase>((i) => ({
       id: i.id,
@@ -188,7 +206,7 @@ async function loadMoney(
       count: stats.invoice_count,
       overdueCount: stats.overdue_count,
     },
-    chase: rows.slice(0, 6),
+    chase: rows.slice(0, CHASE_ROWS),
   }
 }
 
