@@ -1,5 +1,8 @@
 # RC4 to RC5 readiness
 
+> **Reading this document:** sections are appended in date order and earlier sections are kept as history. Where they differ, the **latest dated section governs** (for example: approval maximum inclusive; distinct retain, reserve, surrender and lapse with a central pool; F22 28/29; F24 blocked as of the final round).
+
+
 Nothing from RC5 is implemented. F09 and every procurement-dependent case stay blocked until a procurement source exists.
 
 ## Blocked on RC5

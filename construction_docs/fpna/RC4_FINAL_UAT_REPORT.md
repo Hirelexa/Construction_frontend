@@ -1,5 +1,8 @@
 # RC4 final UAT report (frontend, live)
 
+> **Reading this document:** sections are appended in date order and earlier sections are kept as history. Where they differ, the **latest dated section governs** (for example: approval maximum inclusive; distinct retain, reserve, surrender and lapse with a central pool; F22 28/29; F24 blocked as of the final round).
+
+
 UI `http://127.0.0.1:5173/crm/finance/fpna`, API `http://127.0.0.1:8099`. Synthetic data only, no mocked responses as evidence, no direct database access. Credentials are in the local credentials file and appear nowhere here.
 
 Contracts (sha256 pinned in `scripts/gen-rc2-types.mjs`): RC4 `9113bc79…` (61 operations), RC4.1 `67440c1a…` (11), RC4.2 first approval `888319521a30…` and its revision `9f6d1d8714f5…` (17 operations: adds the source-mapping operations with `marketing_plan` and the forecast comparison), RC4.3 `207a8b64a1db…` (ten operations: department scope, bank match correction, forecast versions, milestone add-missing). 94 distinct operations in the RC4 family, 188 across RC2 to RC4.3 (`RC4_COMPLETE_API_COVERAGE.md`).
@@ -236,7 +239,7 @@ Work was done by the lead and five parallel agents (policies and access, budget 
 | F14 | Financing comparison | Done | Verified earlier; not re-checked (no forecast versions listed now) | Pending | None |
 | F17 | Six insight rules | Done | Partial: 12 rules run and succeed; only some produce findings with demo data | Pending | Backend: demo data for all six rules |
 | F18 | Provider failure and safety | Done | Partial: no provider configured; every insight is rules-generated and the screen says so | Pending | Provider cases exist only as backend tests |
-| F19, F21 | Close and isolation | Done | Re-verified today | Pending | None |
+| F19, F21 | Financial approvals; department isolation | Done | Re-verified today | Pending | None |
 | F22 | Transfer elimination | Done | 28/29 (reversal check) | Pending | Backend: reversal residue |
 | F24 | Automatic forecast refresh | Done | **Blocked**: refresh job fails with `refund_requests.settled_on` missing, and no worker runs; screen shows stale with a queued refresh. Earlier today: 18/18 and stability 7/7 | Pending | Backend: migration and worker |
 
@@ -244,3 +247,50 @@ Work was done by the lead and five parallel agents (policies and access, budget 
 - Typecheck, ESLint, Prettier and production build: clean.
 - Full suite once: 79 failed, 1,672 passed (1,751). 78 failures are identical by id to a clean worktree of the upstream development tip; the 79th (`workerDocuments` "adds a document…") fails about half the time with and without this release's changes (unstable test).
 - Responsive: 182 checks of the changed screens and dialogs at 320, 375, 390, 768, 1024, 1440 and 1920 px; no overflow, no unlabeled control, rupee formatting correct. The one repeated finding (no focus handling in dialogs) is fixed in the shared dialog: focus moves in, Tab stays inside, focus returns on close.
+
+## Feature freeze: consolidated acceptance report (2026-12-24, fifth update)
+
+The frontend is feature-frozen. This round made defect corrections only and prepared acceptance journeys for the backend fixes. No backend code, database, grant or worker was changed.
+
+### Defect corrections this round
+| Defect | Fix | Evidence |
+|---|---|---|
+| Project Manager redirected away from Billing & payment rules although the sidebar, the page and the server allow `billing_rules:view` | Route registered for `billing_rules:view` holders (`ProjectManagementModule.tsx`); create and edit still follow their own grants | 2 tests (one fails on the old code); live read-only check 21/21 |
+| Policy Administrator saw a generic refusal for unused-budget policies while offered "New" | List requested only with `fpna_budget:view`; an in-place note explains drafts are activated by a different person who can view budgets | 3 tests; live 21/21 |
+| Forecast showed only "refresh queued" while the refresh kept failing | The last failed attempt's error is shown with the queued state | 1 test |
+| Dialogs had no focus handling; transferable amount and applied time unformatted (previous round) | Focus moves in, stays inside, returns; rupee and date formatting | 182 responsive checks |
+
+### Acceptance journeys ready to run (`ACCEPTANCE_JOURNEYS.md`)
+| Journey | Today (read-only) | To finish |
+|---|---|---|
+| F03 ₹2 lakh carry | Screen checks 5/5, then BLOCKED: fixture consumed (transferable ₹1,80,000) | Backend reseeds; then `accept-f03 --execute` |
+| F11 facility and forecast | **18/18** (forecast version now exists) | Done |
+| F14 ₹85 lakh vs ₹35 lakh | **11/11**, the ₹50 lakh difference entirely financing | Done |
+| F22 zero reversal residue | Starting state 6/6 (Workbook in includes the earlier ₹1,26,000) | Backend reversal fix; then `accept-f22 --execute` |
+| F24 eight-month workbook and automatic refresh | Both snapshots 8/8 on server and screen, then BLOCKED (refresh error `refund_requests.settled_on`) | Backend migration and worker; then `accept-f24 --execute` |
+| F17 six rules | Cedar: 2 of 6 rules have findings (underspend, delayed collection); all rules-generated | Backend F17 fixture |
+| F18 provider and fallback | Rules only; sales refused; no markup injection; converted insight not offered twice | Backend F18 fixture; provider decision |
+| Marketing Head | Marketing-only budgets: screen = server, no other department rows; mixed-department budget hidden entirely | Business decision on mixed budgets (D-09) |
+| D-11 | No operation in the contract or live API | Backend publishes a read operation (`D11_INTEGRATION_PREP.md`) |
+
+### Test baseline (kept separate)
+- **Upstream baseline:** 78 failing tests, identical by id to a clean worktree of the upstream development tip; none is in FP&A.
+- **Intermittent:** `workerDocuments` "adds a document of a listed type…" fails about half the time with and without RC4 changes.
+- **This round:** targeted run of FP&A, planning registry, shared components, project management and billing workflows: 341 passed, 8 failed, all 8 in the upstream baseline. Typecheck, ESLint, Prettier and production build clean.
+
+### Remaining blockers and owners
+| Blocker | Affects | Owner |
+|---|---|---|
+| Release-condition change not persisted | D-03 | Backend |
+| Refresh fails on missing `refund_requests.settled_on`; no worker running | F24 | Backend and environment |
+| Workbook inflow +₹1,26,000 after reversal | F22, D-07 | Backend |
+| F03 fixture consumed and rows in May | F03 | Backend |
+| F17 and F18 fixtures | F17, F18 | Backend |
+| Model provider or acceptance of rules-only | F18 | Business |
+| Access-impact read operation | D-11 | Backend |
+| Department-limited head and mixed-department budgets | D-09 | Business, then backend |
+| No account holds both `fpna_policy:manage` and `fpna_budget:view` (budget-policy drafts can only be activated by the Administrator) | D-14 policies | Business (grant decision) |
+| Policy Administrator can run automation but has no screen for it without `fpna_insight:view` | Automation | Business (grant decision) |
+| Accounts with only `billing_rules:view` cannot open Project setup | D-03 screen reach | Business ruling |
+| Business acceptance of D-01 to D-15 and F01 to F25 | All | Business |
+F09 remains the RC5 dependency. RC5 has not started.

@@ -1,5 +1,8 @@
 # RC4 business policy implementation matrix (frontend, 24 December 2026)
 
+> **Reading this document:** sections are appended in date order and earlier sections are kept as history. Where they differ, the **latest dated section governs** (for example: approval maximum inclusive; distinct retain, reserve, surrender and lapse with a central pool; F22 28/29; F24 blocked as of the final round).
+
+
 Status: **Accepted** (implemented and verified live against the running backend), **Built, awaiting backend** (screen built against the proposed RC4.3.2 contract; shows "waiting for the server" until the backend serves the operations; not yet verified against a running backend), **Partial**, **Blocked**. "Role" lists the synthetic accounts used. The 27 RC4.3.2 operations are `x-status: PROPOSED` and are not served by the running backend (checked 24 December 2026).
 
 | ID   | Approved requirement                                                                                                                                                | Current implementation                                                                                                                                                                                                                                | Screen                                                                                                      | API                                                                                                                                                                                                                                   | Role                                                                                    | Automation                                             | Test evidence                                                                                                                                | Known limitations                                                                                                                                              | Status                                                                              |
@@ -91,6 +94,6 @@ See the D-01 to D-15 and F01 to F25 tables in `RC4_FINAL_UAT_REPORT.md`. Added: 
 | F14 | Financing comparison | Done | Verified earlier; not re-checked (no forecast versions listed now) | Pending | None |
 | F17 | Six insight rules | Done | Partial: 12 rules run and succeed; only some produce findings with demo data | Pending | Backend: demo data for all six rules |
 | F18 | Provider failure and safety | Done | Partial: no provider configured; every insight is rules-generated and the screen says so | Pending | Provider cases exist only as backend tests |
-| F19, F21 | Close and isolation | Done | Re-verified today | Pending | None |
+| F19, F21 | Financial approvals; department isolation | Done | Re-verified today | Pending | None |
 | F22 | Transfer elimination | Done | 28/29 (reversal check) | Pending | Backend: reversal residue |
 | F24 | Automatic forecast refresh | Done | **Blocked**: refresh job fails with `refund_requests.settled_on` missing, and no worker runs; screen shows stale with a queued refresh. Earlier today: 18/18 and stability 7/7 | Pending | Backend: migration and worker |

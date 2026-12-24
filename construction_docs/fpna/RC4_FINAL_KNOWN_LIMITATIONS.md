@@ -1,5 +1,8 @@
 # RC4 final known limitations (24 December 2026, after the RC4.3.2 integration)
 
+> **Reading this document:** sections are appended in date order and earlier sections are kept as history. Where they differ, the **latest dated section governs** (for example: approval maximum inclusive; distinct retain, reserve, surrender and lapse with a central pool; F22 28/29; F24 blocked as of the final round).
+
+
 ## RC4.3.2 is proposed, not served
 
 The frontend integrated the 27 proposed RC4.3.2 operations (types, registry, adapters) and built their screens and panels. **The running backend serves none of them** (checked against its runtime `openapi.json`), and the backend's tracker lists the work as TODO. Nothing built on them has been verified against a running backend; the screens say "waiting for the server". When the backend publishes the runtime-verified contract, its hash must be pinned, the types regenerated and each screen verified (list in `RC4_BUSINESS_POLICY_IMPLEMENTATION_MATRIX.md`). No role holds `fpna_policy:view` or `fpna_policy:manage` yet, so even the Administrator is not offered the Approval policies screen.

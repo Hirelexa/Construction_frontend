@@ -235,6 +235,73 @@ describe('Approval policies (proposed RC4.3.2)', () => {
   })
 })
 
+describe('Unused-budget policies: listing needs fpna_budget:view, creating needs fpna_policy:manage', () => {
+  const budgetPolicy: rc4_3_2.Rc432BudgetPolicy = {
+    id: 'bp1',
+    version: 1,
+    status: 'draft',
+    name: 'Carry within the year',
+    project_id: 'pid',
+    department_id: null,
+    eligible_category_ids: [],
+    actions_allowed: ['carry_forward'],
+    carry_cap_percent: null,
+    carry_cap_amount: null,
+    expiry_months: null,
+    same_year_only: true,
+    max_months_ahead: null,
+    effective_from: '2026-12-23',
+    expires_on: null,
+    created_by: 'u2',
+    actions: ['activate'],
+  }
+  const listCalls = (calls: { url: string }[]) =>
+    calls.filter((c) => c.url.includes('/fpna/budget-policies'))
+
+  it('keeps the create button for a policy manager without budget view, and says in place why the list is not shown', async () => {
+    const { calls } = mockApi({
+      ...shell(),
+      [`${P}/approval-policies?limit=100`]: emptyPage,
+      [`${P}/lookups?kind=department&limit=100`]: emptyPage,
+    })
+    renderAt('/crm/finance/fpna/approval-policies')
+    const note = await screen.findByText(/may create unused-budget policies, but may not list/)
+    expect(note).toHaveTextContent(/A draft you save will not appear here/)
+    // The refused list is never asked for.
+    expect(listCalls(calls)).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'New unused-budget policy' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/will not appear on this page/)).toBeInTheDocument()
+  })
+
+  it('offers a viewer of policies without budget view neither the list nor the create button', async () => {
+    const view = ['fpna_access:view', 'fpna_policy:view']
+    const { calls } = mockApi({
+      ...shell(view),
+      [`${P}/approval-policies?limit=100`]: emptyPage,
+    })
+    renderAt('/crm/finance/fpna/approval-policies', view)
+    const note = await screen.findByText(/may not list them/)
+    expect(note).not.toHaveTextContent(/draft you save/)
+    expect(screen.queryByRole('button', { name: 'New unused-budget policy' })).toBeNull()
+    expect(listCalls(calls)).toHaveLength(0)
+  })
+
+  it('lists the policies, with the actions the server offers, for a policy manager who can view budgets', async () => {
+    const both = [...PERMS, 'fpna_budget:view']
+    mockApi({
+      ...shell(both),
+      [`${P}/approval-policies?limit=100`]: emptyPage,
+      [`${P}/budget-policies?limit=100`]: { body: { items: [budgetPolicy], next_cursor: null } },
+    })
+    renderAt('/crm/finance/fpna/approval-policies', both)
+    expect(await screen.findByText('Carry within the year')).toBeInTheDocument()
+    expect(screen.queryByText(/may not list/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'New unused-budget policy' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Activate' })).toBeInTheDocument()
+  })
+})
+
 describe('Employee register and access requests (proposed RC4.3.2)', () => {
   const person: rc4_3_2.Rc432Person = {
     access_status: 'active',

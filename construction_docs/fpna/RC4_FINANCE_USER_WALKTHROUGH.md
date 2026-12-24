@@ -1,5 +1,8 @@
 # Finance user walkthrough: the annual marketing budget and the cash around it
 
+> **Reading this document:** sections are appended in date order and earlier sections are kept as history. Where they differ, the **latest dated section governs** (for example: approval maximum inclusive; distinct retain, reserve, surrender and lapse with a central pool; F22 28/29; F24 blocked as of the final round).
+
+
 For a finance or marketing user who has never opened FP&A. It follows one marketing budget from creation to month-end close in eighteen steps. Every screen, field and result below is one that exists in the application and was exercised against the local synthetic backend; where something is **not available**, it says so in a "Not available" line. Amounts are examples (a ₹12,00,000 marketing budget), not policy: approval limits, carry-forward caps and similar rules are not in the application and are not assumed here (`RC4_PENDING_BUSINESS_DECISIONS.md`).
 
 **Getting there.** Sign in, then open **Finance & Collections** in the sidebar, then the **FP&A** tab. Section groups run along the top of every FP&A screen, by business function: Financial overview, Budgets, Collections and payments, Cash flow and forecasts, Loans and financing, Bank and transfers, Approvals and insights, Period closure and reports, Configuration and access. Pick the project in the project switcher at the top first: budgets are per project. Choose the fiscal year in the header (the year starts in April).

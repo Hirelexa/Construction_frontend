@@ -1,0 +1,130 @@
+{
+ "journey": "f03",
+ "title": "Eligible unused budget carried forward (₹2 lakh)",
+ "started": "2026-12-24T05:30:22.803Z",
+ "finished": "2026-12-24T05:30:33.877Z",
+ "mode": "read-only",
+ "status": "BLOCKED",
+ "evidence": {
+  "fixture": {
+   "project": "e12b1c54-e5e6-440c-a6a0-d65f2b5d93d0",
+   "plan": "fc07235d-c2f2-4c6f-86b1-a7fc15ed4b1c",
+   "line": "c3e8b23f-9a82-4bea-b24f-8c5936a35c36",
+   "tag": "F03ACC-4hrdg"
+  },
+  "start": {
+   "2026-04": {
+    "baseline": "1000000.00",
+    "adjustment": "-220000.00",
+    "revised": "780000.00",
+    "consumed": "600000.00",
+    "unpaid_in_consumed": "0.00",
+    "open_commitments": "0.00",
+    "cleared_cash": "600000.00",
+    "transferable": "180000.00"
+   },
+   "2026-05": {
+    "baseline": "1000000.00",
+    "adjustment": "220000.00",
+    "revised": "1220000.00"
+   },
+   "annual": {
+    "original_total": "48000000.00",
+    "revised_total": "47280000.00",
+    "adjustments_net": "-300000.00",
+    "annual_unchanged": false
+   }
+  },
+  "cash_before": {
+   "in": 0,
+   "out": 3
+  },
+  "screens": [
+   "/private/tmp/claude-501/-Users-hirelexainfotech-Documents-GitHub-Construction-frontend/81ea1a2a-fd0a-4da4-9232-9f7219c7f450/scratchpad/shots/f03-utilisation-before.png"
+  ]
+ },
+ "results": [
+  {
+   "name": "Carry screen offers the April carry line with the server transferable (₹2,00,000 in the scenario)",
+   "result": "PASS",
+   "server": "180000.00",
+   "screen": "Marketing · MK1 Carry-forward line · Apr 2026 (transferable ₹1,80,000)"
+  },
+  {
+   "name": "carrying ₹2,00,001 is refused on screen (only ₹2,00,000 transferable) and cannot be previewed",
+   "result": "PASS",
+   "screen": "Only 180000.00 is transferable from that month."
+  },
+  {
+   "name": "the carry line appears exactly once per month on Budget utilisation",
+   "result": "PASS",
+   "line": "Marketing · MK1 Carry-forward line",
+   "rows": "1/1"
+  },
+  {
+   "name": "screen before = server: April revised, consumed (₹7,00,000), unpaid (₹1,00,000), commitments (₹1,00,000), cleared (₹6,00,000), transferable (₹2,00,000)",
+   "result": "PASS",
+   "server": {
+    "baseline": "1000000.00",
+    "adjustment": "-220000.00",
+    "revised": "780000.00",
+    "consumed": "600000.00",
+    "unpaid_in_consumed": "0.00",
+    "open_commitments": "0.00",
+    "cleared_cash": "600000.00",
+    "transferable": "180000.00"
+   },
+   "screen": {
+    "Line": "Marketing · MK1 Carry-forward line",
+    "Month": "Apr 2026",
+    "Baseline": "₹10,00,000",
+    "Approved movements": "−₹2,20,000",
+    "Revised": "₹7,80,000",
+    "Consumed": "₹6,00,000",
+    "of which unpaid": "₹0",
+    "Open commitments": "₹0",
+    "Cleared cash": "₹6,00,000",
+    "Available": "₹1,80,000",
+    "Transferable": "₹1,80,000",
+    "Sources": "Sources (1)"
+   },
+   "differs": []
+  },
+  {
+   "name": "screen before = server: May revised (₹10,00,000)",
+   "result": "PASS",
+   "server": "1220000.00",
+   "screen": {
+    "Line": "Marketing · MK1 Carry-forward line",
+    "Month": "May 2026",
+    "Baseline": "₹10,00,000",
+    "Approved movements": "₹2,20,000",
+    "Revised": "₹12,20,000",
+    "Consumed": "₹2,00,000",
+    "of which unpaid": "₹2,00,000",
+    "Open commitments": "₹0",
+    "Cleared cash": "₹0",
+    "Available": "₹10,20,000",
+    "Transferable": "₹10,10,000",
+    "Sources": "Sources (2)"
+   },
+   "differs": []
+  },
+  {
+   "name": "BLOCKED",
+   "result": "BLOCKED",
+   "reason": "the F03 fixture is not in its documented starting state (consumed by earlier runs or not reseeded)",
+   "on": "backend (F03 reseed)",
+   "mismatches": [
+    "2026-04 adjustment: server -220000.00, documented 0.00",
+    "2026-04 revised: server 780000.00, documented 1000000.00",
+    "2026-04 consumed: server 600000.00, documented 700000.00",
+    "2026-04 unpaid_in_consumed: server 0.00, documented 100000.00",
+    "2026-04 open_commitments: server 0.00, documented 100000.00",
+    "2026-04 transferable: server 180000.00, documented 200000.00",
+    "2026-05 adjustment: server 220000.00, documented 0.00",
+    "2026-05 revised: server 1220000.00, documented 1000000.00"
+   ]
+  }
+ ]
+}

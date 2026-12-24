@@ -44,7 +44,11 @@ export function recalculationState(
       return {
         kind: 'pending',
         changed: [],
-        detail: `${freshness.reason ?? 'A source changed after this forecast was calculated.'}${queued ? ' A refresh is queued.' : ''}`,
+        // A job that is queued again after a failed attempt carries that attempt's error: show it, so a refresh that keeps
+        // failing is not mistaken for one that is only waiting.
+        detail: `${freshness.reason ?? 'A source changed after this forecast was calculated.'}${queued ? ' A refresh is queued.' : ''}${
+          queued && job.error ? ` The last attempt (${job.attempts}) failed: ${job.error}` : ''
+        }`,
       }
     }
     if (job && job.state === 'succeeded' && !freshness.stale) return { kind: 'current' }
