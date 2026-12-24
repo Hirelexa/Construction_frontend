@@ -153,9 +153,9 @@ const CHASE_ROWS = 6
 /** The unpaid invoices of one status. This list has a cursor and no total: `allPages` cannot walk it. */
 const unpaid = (projectId: string, status: 'open' | 'overdue') =>
   soft(
-    everyPage((cursor) =>
+    everyPage((cursor, limit) =>
       authedFetch<{ items: ApiInvoice[]; next_cursor: string | null }>(
-        `${base(projectId)}/invoices?status=${status}&limit=100${
+        `${base(projectId)}/invoices?status=${status}&limit=${limit}${
           cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
         }`,
       ),

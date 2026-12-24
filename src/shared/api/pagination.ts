@@ -60,7 +60,8 @@ export const fetchEveryPage = <P extends { items: unknown[]; total: number }>(
 /**
  * Every row of a cursor-paginated list, `PAGE_SIZE` rows per request: pages are followed until the
  * server has no more (or `max` rows). The first page's own fields come back with every row in
- * `items`, so the caller reads it as it read a single page.
+ * `items`, so the caller reads it as it read a single page. An empty page, or the same cursor twice,
+ * ends the walk: the server has nothing new to give.
  */
 export async function everyPage<P extends { items: unknown[]; next_cursor: string | null }>(
   fetchPage: (cursor: string | null, limit: number) => Promise<P>,
@@ -73,6 +74,7 @@ export async function everyPage<P extends { items: unknown[]; next_cursor: strin
     const page: P = await fetchPage(cursor, PAGE_SIZE)
     first ??= page
     items.push(...page.items)
+    if (page.items.length === 0 || page.next_cursor === cursor) break
     cursor = page.next_cursor
   } while (cursor && items.length < max)
   return { ...first, items, next_cursor: null }
