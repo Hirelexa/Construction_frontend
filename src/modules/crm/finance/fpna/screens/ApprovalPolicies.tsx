@@ -11,7 +11,7 @@ import {
   Textarea,
 } from '@shared/components'
 import { IntentKeys, fpna, moneyInput, type rc4_3_2 } from '@shared/api/planning'
-import { NamedSelect } from '@shared/planning'
+import { NamedSelect, PickerField } from '@shared/planning'
 import { errorMessage } from '@shared/api/client'
 import ActionDialog from '../../spcf/ActionDialog'
 import { useRc2Query } from '../fpnaQuery'
@@ -71,9 +71,12 @@ export default function ApprovalPolicies() {
       >
         <p className="mb-3 text-caption text-foreground-muted">
           A policy applies to one kind of transaction, within its project or department, for amounts
-          from a minimum up to a maximum (no maximum means no upper limit). The business sets every
-          amount and approver: none is suggested here. A policy takes effect only when it is
-          activated, and the person who prepared a transaction is never one of its approvers.
+          above the minimum, up to and including the maximum (no maximum means no upper limit). To
+          continue with another policy, start it at the previous maximum: an amount equal to that
+          maximum stays with the first policy. Use the preview below to check any boundary amount.
+          The business sets every amount and approver: none is suggested here. A policy takes effect
+          only when it is activated, and the person who prepared a transaction is never one of its
+          approvers.
         </p>
         <div className="mb-3 grid gap-3 sm:grid-cols-3">
           <FormField label="Transaction type">
@@ -165,7 +168,7 @@ export default function ApprovalPolicies() {
                   header: '',
                   render: (p: Policy) => (
                     <div className="flex flex-wrap gap-1">
-                      {manage && p.status === 'draft' && (
+                      {manage && (p.status === 'draft' || p.status === 'active') && (
                         <Button size="sm" variant="outline" onClick={() => setEditing(p)}>
                           Edit
                         </Button>
@@ -285,7 +288,12 @@ function PolicyHistory({ policy, onClose }: { policy: Policy; onClose: () => voi
               {
                 id: 'a',
                 header: 'Amounts',
-                render: (p: Policy) => `${p.min_amount} to ${p.max_amount ?? 'no maximum'}`,
+                render: (p: Policy) => (
+                  <>
+                    <Money value={p.min_amount} /> to{' '}
+                    {p.max_amount ? <Money value={p.max_amount} /> : 'no maximum'}
+                  </>
+                ),
               },
               {
                 id: 'e',
@@ -312,8 +320,46 @@ function PolicyHistory({ policy, onClose }: { policy: Policy; onClose: () => voi
   )
 }
 
-type LevelRow = { name: string; user: string }
-const emptyLevel = (): LevelRow => ({ name: '', user: '' })
+type LevelRow = { name: string; user: string; kind: 'user' | 'role' }
+const emptyLevel = (): LevelRow => ({ name: '', user: '', kind: 'user' })
+
+/** Eligible approvers for the chosen transaction type, from the server: only people or roles who could decide it are offered. */
+function ApproverField({
+  label,
+  type,
+  value,
+  onChange,
+  only,
+  required,
+}: {
+  label: string
+  type: string
+  value: string
+  onChange: (id: string, kind: 'user' | 'role') => void
+  only?: 'user' | 'role'
+  required?: boolean
+}) {
+  const { projectId } = useFpna()
+  return (
+    <PickerField
+      label={label}
+      required={required}
+      value={value}
+      onChange={(id, o) => onChange(id, o?.hint === 'role' ? 'role' : 'user')}
+      load={async (q: string) =>
+        (
+          await fpna.policyApprovers.list(projectId, {
+            transaction_type: type,
+            ...(only ? { kind: only } : {}),
+            ...(q ? { search: q } : {}),
+            limit: 20,
+          })
+        ).items.map((o) => ({ id: o.id, label: o.label, hint: o.kind }))
+      }
+      placeholder={`Search ${label.toLowerCase()}`}
+    />
+  )
+}
 
 function PolicyDialog({
   policy,
@@ -343,7 +389,11 @@ function PolicyDialog({
     escalateTo: policy?.escalation?.to_user_id ?? '',
   })
   const [levels, setLevels] = useState<LevelRow[]>(
-    policy?.levels.map((l) => ({ name: l.name, user: l.approver_user_id ?? '' })) ?? [emptyLevel()],
+    policy?.levels.map((l) => ({
+      name: l.name,
+      user: l.approver_user_id ?? l.approver_role_id ?? '',
+      kind: l.approver_user_id ? ('user' as const) : ('role' as const),
+    })) ?? [emptyLevel()],
   )
   const [check, setCheck] = useState<rc4_3_2.Rc432Validation | null>(null)
   const [busy, setBusy] = useState(false)
@@ -361,6 +411,8 @@ function PolicyDialog({
     levels.some((l) => l.name.trim() === '' || l.user === '') &&
       'Every level needs a name and an approver.',
     f.until && f.until < f.from && 'The expiry cannot be before the start.',
+    Boolean(f.escalateAfter) !== Boolean(f.escalateTo) &&
+      'Escalation needs both the hours and the person to escalate to, or neither.',
     f.reason.trim().length < 3 && 'Give the reason for this policy or change.',
   ].filter(Boolean) as string[]
   const body = (): PolicyInput => ({
@@ -371,7 +423,11 @@ function PolicyDialog({
     max_amount: max,
     department_id: f.department || null,
     project_id: f.scope === 'project' ? projectId : null,
-    levels: levels.map((l, i) => ({ name: l.name.trim(), order: i + 1, approver_user_id: l.user })),
+    levels: levels.map((l, i) => ({
+      name: l.name.trim(),
+      order: i + 1,
+      ...(l.kind === 'role' ? { approver_role_id: l.user } : { approver_user_id: l.user }),
+    })),
     mode: f.mode,
     required_count: Math.max(1, Number(f.count) || 1),
     delegation_allowed: f.delegation,
@@ -401,10 +457,16 @@ function PolicyDialog({
   return (
     <ActionDialog
       title={policy ? 'Edit approval policy' : 'New approval policy'}
-      subtitle="Nothing takes effect until the policy is activated."
+      subtitle={
+        policy?.status === 'active'
+          ? 'This saves a new draft version. The active policy stays in force until a different person activates the new version.'
+          : 'Nothing takes effect until the policy is activated.'
+      }
       intent={`policy-${policy?.id ?? 'new'}-${JSON.stringify(body())}`}
       body={body()}
-      canConfirm={problems.length === 0 && (check?.valid ?? false)}
+      // A new policy is saved only after the server accepts it. A new version of an existing policy cannot be validated on its own (the
+      // check would count the policy it replaces as a conflict), so the server's own refusal on save is what stops an invalid one.
+      canConfirm={problems.length === 0 && (policy ? true : (check?.valid ?? false))}
       confirmLabel="Save as draft"
       run={(key) =>
         policy
@@ -440,6 +502,10 @@ function PolicyDialog({
           />
         </FormField>
       </div>
+      <p className="text-caption text-foreground-muted">
+        The minimum is not included and the maximum is included. To continue with another policy,
+        start it at the previous maximum.
+      </p>
       <LookupField
         kind="department"
         label="Department (optional)"
@@ -472,13 +538,13 @@ function PolicyDialog({
                 }}
               />
             </FormField>
-            <LookupField
-              kind="user"
+            <ApproverField
               label={`Level ${i + 1} approver`}
+              type={f.type}
               required
               value={l.user}
-              onChange={(id) => {
-                setLevels(levels.map((x, j) => (j === i ? { ...x, user: id } : x)))
+              onChange={(id, kind) => {
+                setLevels(levels.map((x, j) => (j === i ? { ...x, user: id, kind } : x)))
                 setCheck(null)
               }}
             />
@@ -503,8 +569,7 @@ function PolicyDialog({
           </Button>
         </div>
         <p className="text-caption text-foreground-muted">
-          Approvers are chosen by person. Role-based approvers need a role lookup the contract does
-          not provide yet.
+          Only people or roles who could decide this kind of transaction are offered.
         </p>
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -539,9 +604,10 @@ function PolicyDialog({
             onChange={(e) => set({ escalateAfter: e.target.value.replace(/\D/g, '') })}
           />
         </FormField>
-        <LookupField
-          kind="user"
+        <ApproverField
           label="Escalate to (optional)"
+          type={f.type}
+          only="user"
           value={f.escalateTo}
           onChange={(id) => set({ escalateTo: id })}
         />
@@ -572,7 +638,9 @@ function PolicyDialog({
           {busy ? 'Checking…' : 'Validate with the server'}
         </Button>
         <span className="text-caption text-foreground-muted">
-          Saving is allowed only after the server accepts the policy.
+          {policy
+            ? 'The server checks the new version when you save it.'
+            : 'Saving is allowed only after the server accepts the policy.'}
         </span>
       </div>
       {error && (

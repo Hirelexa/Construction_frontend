@@ -101,6 +101,16 @@ describe('forecast freshness', () => {
     expect(queued.kind === 'pending' && queued.detail).toMatch(
       /Expenses changed\. A refresh is queued/,
     )
+    // queued again after a failed attempt: the attempt's error is shown, not only "queued"
+    const retrying = recalculationState(
+      f,
+      [],
+      null,
+      fresh({ stale: true, refresh: job('queued', 'column "settled_on" does not exist') }),
+    )
+    expect(retrying.kind === 'pending' && retrying.detail).toMatch(
+      /A refresh is queued\. The last attempt \(2\) failed: column "settled_on" does not exist/,
+    )
     expect(
       recalculationState(f, [], null, fresh({ stale: true, refresh: job('running') })).kind,
     ).toBe('running')

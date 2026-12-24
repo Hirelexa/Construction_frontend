@@ -1,27 +1,8 @@
 {
- "at": "2026-12-23T19:51:28.441Z",
+ "at": "2026-12-24T04:20:21.318Z",
  "project": "2383ab15-faba-45f8-820b-8b8d328bddd8",
- "reference": "e46e1e54-07eb-4f24-bb86-57f8f5fbf501",
- "refreshed": [
-  {
-   "id": "ba02f196",
-   "parent": "7f763ba2",
-   "pinned": true,
-   "as_of": "2026-11-01",
-   "scenario": null,
-   "engine": "fpna-forecast/3",
-   "equal": 8
-  },
-  {
-   "id": "bdffb241",
-   "parent": "742097be",
-   "pinned": true,
-   "as_of": "2026-11-01",
-   "scenario": null,
-   "engine": "fpna-forecast/3",
-   "equal": 8
-  }
- ],
+ "reference": "0bc3fdd4-c663-4409-bacd-4384cb7de63f",
+ "refreshed": [],
  "table": [
   {
    "month": "2026-11",
@@ -92,12 +73,12 @@
   {
    "name": "the running backend answers (runtime openapi read)",
    "result": "PASS",
-   "note": "Construction Backend 0.1.0; 821 paths, 102 under /fpna"
+   "note": "Construction Backend 0.1.0; 822 paths, 103 under /fpna"
   },
   {
    "name": "a historical reference snapshot exists (as of 2026-11-01, start 2026-11-01, financing included, pinned)",
    "result": "PASS",
-   "note": "e46e1e54 trigger automatic, scenario none, engine fpna-forecast/3, opening source 8ee2aa25"
+   "note": "0bc3fdd4 trigger automatic, scenario none, engine fpna-forecast/3, opening source 8ee2aa25"
   },
   {
    "name": "the reference snapshot equals the workbook in all eight months",
@@ -111,22 +92,12 @@
   },
   {
    "name": "the worker made a new automatic historical snapshot by itself",
-   "result": "PASS",
-   "note": "2 new, first after 6 s"
-  },
-  {
-   "name": "refreshed snapshot ba02f196 keeps the cutoff, is pinned, follows a parent, and equals the workbook in 8 of 8 months",
-   "result": "PASS",
-   "note": "8/8, parent 7f763ba2"
-  },
-  {
-   "name": "refreshed snapshot bdffb241 keeps the cutoff, is pinned, follows a parent, and equals the workbook in 8 of 8 months",
-   "result": "PASS",
-   "note": "8/8, parent 742097be"
+   "result": "FAIL",
+   "note": "none within 7 minutes"
   },
   {
    "name": "every automatic snapshot of this run is exact",
-   "result": "PASS",
+   "result": "FAIL",
    "note": ""
   },
   {

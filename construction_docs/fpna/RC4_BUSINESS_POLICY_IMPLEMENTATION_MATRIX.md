@@ -1,5 +1,8 @@
 # RC4 business policy implementation matrix (frontend, 24 December 2026)
 
+> **Reading this document:** sections are appended in date order and earlier sections are kept as history. Where they differ, the **latest dated section governs** (for example: approval maximum inclusive; distinct retain, reserve, surrender and lapse with a central pool; F22 28/29; F24 blocked as of the final round).
+
+
 Status: **Accepted** (implemented and verified live against the running backend), **Built, awaiting backend** (screen built against the proposed RC4.3.2 contract; shows "waiting for the server" until the backend serves the operations; not yet verified against a running backend), **Partial**, **Blocked**. "Role" lists the synthetic accounts used. The 27 RC4.3.2 operations are `x-status: PROPOSED` and are not served by the running backend (checked 24 December 2026).
 
 | ID   | Approved requirement                                                                                                                                                | Current implementation                                                                                                                                                                                                                                | Screen                                                                                                      | API                                                                                                                                                                                                                                   | Role                                                                                    | Automation                                             | Test evidence                                                                                                                                | Known limitations                                                                                                                                              | Status                                                                              |
@@ -38,3 +41,59 @@ Implementation status changed from "built, awaiting backend" to **built against 
 | F24 worker refresh | n/a | yes, 18/18 |
 
 Nothing in the "not verified" rows is accepted.
+
+## Update 2026-12-24 (second): status vocabulary
+
+| Decision | Implemented | Live verified | Other |
+|---|---|---|---|
+| D-01 independent routine reconciliation approvals | yes | yes (25/25 roles) | Business acceptance pending |
+| D-02 original dates, overdue, revisions | yes | yes (reads) | Revision/expected-date edit not exercised; business acceptance pending |
+| D-03 tower/unit milestone eligibility | yes | partial | Business acceptance pending |
+| D-04 independent organization-wide access | yes | not run (409 to request flow, request decision) | Business acceptance pending |
+| D-05 separate preparation/submission/approval | yes | yes (match, transfer, policy activation) | Business acceptance pending |
+| D-06 reassignment, no self-approval | yes | yes (25/25) | Notification not verified |
+| D-07 internal transfers audit vs totals | yes | yes (F22 29/29, classification reads) | Business acceptance pending |
+| D-08 restricted consolidated forecasts | yes | yes | Business acceptance pending |
+| D-09 department budgets, consolidated reporting | yes | partial (Marketing Head list open) | Environment blocked |
+| D-10 authorized employee register | yes | yes (read) | Business acceptance pending |
+| D-11 migration access-impact review | not built (no read operation) | no | Environment blocked |
+| D-12 own report download | yes | list only | Needs a generated export |
+| D-13 configurable approval policies | yes (screen) | server rules yes; **screen create blocked** (approver lookup 403) | Environment blocked; boundary rule to confirm |
+| D-14 unused-budget actions and policies | yes | reserve/lapse earlier (23/23); reads | Semantics under backend review; expiry not implemented; Partially verified |
+| D-15 distinct financial classifications | yes | yes (reads, F22) | Business acceptance pending |
+
+F-scenarios: F01, F02, F04–F08, F10, F12–F16, F19–F25 live verified earlier; F22 and F24 re-verified today; F03, F11, F17, F18 environment blocked (fixtures); F09 RC5 dependency. No decision is marked business-accepted.
+
+## Update 2026-12-24 (third)
+See the D-01 to D-15 and F01 to F25 tables in `RC4_FINAL_UAT_REPORT.md`. Added: carried-budget validity panel (`rc432ListCarryBalances`); retain and surrender wording and authority effects; D-13 screen still cannot choose an approver.
+
+## Final status (2026-12-24)
+
+| Case | Requirement | Implementation | Live verification | Business acceptance | External dependency |
+|---|---|---|---|---|---|
+| D-01 | Checker routine reconciliation, Finance Head exceptions | Done | Browser: 25/25 reassignment journey (re-run today) | Pending | None |
+| D-02 | Original, contractual, revised, received, bank-cleared dates; overdue separate | Done (all five dates, basis "from the contract", "Not available") | API and browser: 31 lines, 4 overdue demands, projections never overdue | Pending | None; revising an expected date has no write operation |
+| D-03 | Project, tower, unit release conditions | Done (Release conditions panel on Billing & payment rules) | Read verified (6 rules, met/waiting); **change does not persist** | Blocked | Backend: PUT returns 200 v2 but GET still shows v1 |
+| D-04 | Independent organization-wide access | Done | Browser: approve (earlier) and reject (today) by a different manager; requester refused | Pending | Backend: Marketing Head's approved grant not shown in `scope/me` |
+| D-05 | Separate preparation, submission, approval | Done | Browser and API on matches, movements, policies | Pending | None |
+| D-06 | Supervisor reassignment; participants cannot approve | Done | Browser 25/25; new-owner notification present | Pending | None |
+| D-07 | Internal transfers in audit, out of consolidated totals | Done | F22 28/29: totals and legs correct; reversal leaves Workbook inflow +₹1,26,000 | Pending | Backend: check reversal or fixture residue |
+| D-08 | Consolidated forecasts restricted | Done | Verified earlier; restricted roles refused today | Pending | None |
+| D-09 | Departmental budgets, consolidated reporting | Done | Marketing Head: Cedar FY2026 list, utilization and overview all empty (consistent), FY2027 Marketing budget visible, F03 matches pm | Pending | Backend: confirm Marketing scope on Cedar FY2026 |
+| D-10 | Authorized employee register | Done | Browser: whitelisted fields only, refused without `fpna_setup:manage` | Pending | None |
+| D-11 | Migration access-impact review | Not built | None | Blocked | No read operation published |
+| D-12 | Own report download | Done | Browser: creator downloads; others without `planning:download` refused (holders of it may download, by design) | Pending | None |
+| D-13 | Configurable approval policies | Done (approver lookup, bands, preview, versions) | Browser 16/16 journey; boundary 13/13 (₹9,99,999.99 and ₹10,00,000.00 → band A, ₹10,00,000.01 → band B); permission visibility 6 accounts | Pending | None |
+| D-14 | Retain, reserve, surrender, lapse, carry, redistribute, pool, expiry, extension | Done | API 18/18 with before/after balances; browser 13/13; expiry, frozen ₹10,000 after automation, extension approved independently | Pending | None |
+| D-15 | Distinct financial classifications | Done | API and browser (classification view, F11 financing, F22) | Pending | None |
+| F01, F02, F04–F08, F12, F13, F15, F16, F20, F23, F25 | Earlier scenarios | Done | Verified earlier (API and browser); not affected by this release | Pending | None |
+| F03 | Unused budget worked example | Done | Actions verified; original April split (₹7L consumed, ₹1L committed, ₹2L transferable) **not reproduced** | Pending | Backend: invoice and labour rows fall in May |
+| F09 | Procurement | Not built | None | Deferred | RC5 |
+| F10 | Collections split | Done | Re-verified today (₹30L / ₹10L / ₹5L / ₹55L, revenue unavailable) | Pending | None |
+| F11 | Facility and draw | Done | API 7/7; forecast arithmetic not readable (no forecast version on the project) | Pending | Backend: forecast for F11 |
+| F14 | Financing comparison | Done | Verified earlier; not re-checked (no forecast versions listed now) | Pending | None |
+| F17 | Six insight rules | Done | Partial: 12 rules run and succeed; only some produce findings with demo data | Pending | Backend: demo data for all six rules |
+| F18 | Provider failure and safety | Done | Partial: no provider configured; every insight is rules-generated and the screen says so | Pending | Provider cases exist only as backend tests |
+| F19, F21 | Financial approvals; department isolation | Done | Re-verified today | Pending | None |
+| F22 | Transfer elimination | Done | 28/29 (reversal check) | Pending | Backend: reversal residue |
+| F24 | Automatic forecast refresh | Done | **Blocked**: refresh job fails with `refund_requests.settled_on` missing, and no worker runs; screen shows stale with a queued refresh. Earlier today: 18/18 and stability 7/7 | Pending | Backend: migration and worker |

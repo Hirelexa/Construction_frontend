@@ -1,5 +1,8 @@
 # RC4 to RC5 readiness
 
+> **Reading this document:** sections are appended in date order and earlier sections are kept as history. Where they differ, the **latest dated section governs** (for example: approval maximum inclusive; distinct retain, reserve, surrender and lapse with a central pool; F22 28/29; F24 blocked as of the final round).
+
+
 Nothing from RC5 is implemented. F09 and every procurement-dependent case stay blocked until a procurement source exists.
 
 ## Blocked on RC5
@@ -46,3 +49,13 @@ The proposed RC4.3.2 contract (27 operations) is integrated; its screens (Approv
 ## Update 2026-12-24
 
 RC4.3.2 is runtime-verified and integrated (217 unique operations). RC5 has not been started. Blocking RC4 acceptance: policy permission accounts for D-04, D-13 and the unused-budget policies; fixtures for F03, F11, F17, F18. F09 remains the RC5 dependency.
+
+## Update 2026-12-24 (second)
+
+RC5 not started. Before RC4 business acceptance: the approver lookup for policy managers, boundary-rule confirmation, F03/F11/F17/F18 fixtures, unused-budget semantics and expiry, and a final backend regression. F09 stays the RC5 dependency.
+
+## Update 2026-12-24 (third)
+RC5 not started. RC4 acceptance still needs: approver lookup and boundary fix, unused-budget semantics, F03/F17/F18 fixtures, a running demo worker, then a re-run of F24 and the policy journey (`e2e/fpna-policy-browser.mjs` is ready and stops at BLOCKED until then). F09 stays the RC5 dependency.
+
+## Final (2026-12-24)
+RC4 frontend is implemented against all 34 RC4.3.2 operations (226 unique). Business acceptance is pending for every decision. Blocking before acceptance: the backend items in `RC4_FINAL_KNOWN_LIMITATIONS.md` (D-03 persistence, F24 migration and worker, F22 reversal, F03 fixture, F17/F18 data, D-11). RC5 has not started; F09 remains its dependency.

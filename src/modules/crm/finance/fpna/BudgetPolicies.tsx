@@ -29,10 +29,15 @@ const kindLabel = (k: string) => KINDS.find((x) => x.id === k)?.label ?? k
 export default function BudgetPolicies() {
   const { projectId, can } = useFpna()
   const manage = can('fpna_policy:manage')
+  // The server lists these policies to budget viewers only (rc432ListBudgetPolicies: fpna_budget:view), while creating one
+  // needs fpna_policy:manage alone. A policy manager without budget view may still save a draft, but never sees the list.
+  const canList = can('fpna_budget:view')
   const [editing, setEditing] = useState(false)
   const [acting, setActing] = useState<{ p: BP; action: 'activate' | 'retire' } | null>(null)
-  const q = useRc2Query(`fpna-budget-policies:${projectId}`, () =>
-    fpna.budgetPolicies.list(projectId, { limit: 100 }),
+  const q = useRc2Query(
+    `fpna-budget-policies:${projectId}`,
+    () => fpna.budgetPolicies.list(projectId, { limit: 100 }),
+    canList,
   )
   return (
     <Panel
@@ -49,86 +54,97 @@ export default function BudgetPolicies() {
         These decide what may be done with unused budget. Consumed, committed and reserved amounts
         never move, and no adjustment happens without a human decision.
       </p>
-      <Rc432Boundary
-        query={q}
-        what="Unused-budget policies"
-        operations={['rc432ListBudgetPolicies']}
-        isEmpty={(d) => d.items.length === 0}
-        emptyTitle="No unused-budget policy is configured"
-        emptyHint="Without an active policy the server applies only the basic rules: an amount cannot exceed what is transferable."
-      >
-        {(d) => (
-          <DataTable
-            embedded
-            rowKey={(p) => p.id}
-            rows={d.items}
-            columns={[
-              { id: 'n', header: 'Policy', render: (p: BP) => p.name },
-              {
-                id: 'a',
-                header: 'Allowed actions',
-                render: (p: BP) => p.actions_allowed.map(kindLabel).join(', '),
-              },
-              {
-                id: 'c',
-                header: 'Carry cap',
-                render: (p: BP) =>
-                  p.carry_cap_amount ? (
-                    <Money value={p.carry_cap_amount} />
-                  ) : p.carry_cap_percent ? (
-                    `${p.carry_cap_percent}%`
-                  ) : (
-                    'No cap'
+      {!canList ? (
+        <p role="note" className="rounded-control bg-warning-soft px-3 py-2 text-caption">
+          Your role may {manage ? 'create unused-budget policies, but may not ' : 'not '}list them:
+          the list is shown only to people who can view budgets.
+          {manage
+            ? ' A draft you save will not appear here, and you cannot activate or retire one from this page. Activation is done by a different person who can both manage policies and view budgets.'
+            : ''}
+        </p>
+      ) : (
+        <Rc432Boundary
+          query={q}
+          what="Unused-budget policies"
+          operations={['rc432ListBudgetPolicies']}
+          isEmpty={(d) => d.items.length === 0}
+          emptyTitle="No unused-budget policy is configured"
+          emptyHint="Without an active policy the server applies only the basic rules: an amount cannot exceed what is transferable."
+        >
+          {(d) => (
+            <DataTable
+              embedded
+              rowKey={(p) => p.id}
+              rows={d.items}
+              columns={[
+                { id: 'n', header: 'Policy', render: (p: BP) => p.name },
+                {
+                  id: 'a',
+                  header: 'Allowed actions',
+                  render: (p: BP) => p.actions_allowed.map(kindLabel).join(', '),
+                },
+                {
+                  id: 'c',
+                  header: 'Carry cap',
+                  render: (p: BP) =>
+                    p.carry_cap_amount ? (
+                      <Money value={p.carry_cap_amount} />
+                    ) : p.carry_cap_percent ? (
+                      `${p.carry_cap_percent}%`
+                    ) : (
+                      'No cap'
+                    ),
+                },
+                {
+                  id: 'x',
+                  header: 'Expires after',
+                  render: (p: BP) => (p.expiry_months ? `${p.expiry_months} months` : 'No expiry'),
+                },
+                {
+                  id: 'm',
+                  header: 'Months ahead',
+                  render: (p: BP) => p.max_months_ahead ?? 'No limit',
+                },
+                {
+                  id: 'y',
+                  header: 'Same year only',
+                  render: (p: BP) => (p.same_year_only ? 'Yes' : 'No'),
+                },
+                {
+                  id: 's',
+                  header: 'Status',
+                  render: (p: BP) => (
+                    <Badge tone={p.status === 'active' ? 'success' : 'neutral'}>{p.status}</Badge>
                   ),
-              },
-              {
-                id: 'x',
-                header: 'Expires after',
-                render: (p: BP) => (p.expiry_months ? `${p.expiry_months} months` : 'No expiry'),
-              },
-              {
-                id: 'm',
-                header: 'Months ahead',
-                render: (p: BP) => p.max_months_ahead ?? 'No limit',
-              },
-              {
-                id: 'y',
-                header: 'Same year only',
-                render: (p: BP) => (p.same_year_only ? 'Yes' : 'No'),
-              },
-              {
-                id: 's',
-                header: 'Status',
-                render: (p: BP) => (
-                  <Badge tone={p.status === 'active' ? 'success' : 'neutral'}>{p.status}</Badge>
-                ),
-              },
-              { id: 'v', header: 'Version', render: (p: BP) => p.version },
-              {
-                id: 'z',
-                header: '',
-                render: (p: BP) =>
-                  manage ? (
-                    <div className="flex gap-1">
-                      {p.actions.map((a) => (
-                        <Button
-                          key={a}
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setActing({ p, action: a })}
-                        >
-                          {a === 'activate' ? 'Activate' : 'Retire'}
-                        </Button>
-                      ))}
-                    </div>
-                  ) : null,
-              },
-            ]}
-          />
-        )}
-      </Rc432Boundary>
+                },
+                { id: 'v', header: 'Version', render: (p: BP) => p.version },
+                {
+                  id: 'z',
+                  header: '',
+                  render: (p: BP) =>
+                    manage ? (
+                      <div className="flex gap-1">
+                        {p.actions.map((a) => (
+                          <Button
+                            key={a}
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setActing({ p, action: a })}
+                          >
+                            {a === 'activate' ? 'Activate' : 'Retire'}
+                          </Button>
+                        ))}
+                      </div>
+                    ) : null,
+                },
+              ]}
+            />
+          )}
+        </Rc432Boundary>
+      )}
       {editing && (
         <NewPolicy
+          listed={canList}
           onClose={() => setEditing(false)}
           onDone={() => {
             setEditing(false)
@@ -184,7 +200,16 @@ function Act({
   )
 }
 
-function NewPolicy({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+function NewPolicy({
+  listed,
+  onClose,
+  onDone,
+}: {
+  /** Whether this person can see the list the new draft joins. */
+  listed: boolean
+  onClose: () => void
+  onDone: () => void
+}) {
   const { projectId, today } = useFpna()
   const [f, setF] = useState({
     name: '',
@@ -224,7 +249,11 @@ function NewPolicy({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   return (
     <ActionDialog
       title="New unused-budget policy"
-      subtitle="It takes effect only when activated. Enter only values the business has approved."
+      subtitle={
+        listed
+          ? 'It takes effect only when activated. Enter only values the business has approved.'
+          : 'It takes effect only when activated, by a different person who can view budgets. Your role cannot list unused-budget policies, so the saved draft will not appear on this page. Enter only values the business has approved.'
+      }
       intent={`bpolicy-new-${JSON.stringify(body)}`}
       body={body}
       canConfirm={!bad}

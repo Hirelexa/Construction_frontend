@@ -27,6 +27,10 @@ const PINS = {
   c527264c432445613bf02ab0764689cd8ad07b4a85d9de878549095e2ca7ad75: 'rc4_3_1',
   // RC4.3.2 (RUNTIME-VERIFIED 2026-12-24: 25 operations). The earlier proposal (27 operations) is kept for comparison.
   '6f53a2fd88e432011eb113f6e584e308ad183b290ca4b447e57adb5c30b5e9c0': 'rc4_3_2',
+  // RC4.3.2 addendum (2026-12-24): adds rc432ListCarryBalances (26 operations) and the carry_expiry rule/recommendation kind.
+  b1e497caa16aa6f1c4a1d02e34ccd5d39cf17711ee4a289504246fcb0c9ea7a5: 'rc4_3_2',
+  // RC4.3.2 final (2026-12-24): 34 operations (approver lookup, retain record, budget pool, carry extensions, payment release rules).
+  b595996920f040eaf72127dca78f9f8418e580c2fd9873ec1cca1e81c5e71118: 'rc4_3_2',
 }
 const KEY = PINS[createHash('sha256').update(readFileSync(SRC)).digest('hex')]
 if (!KEY) throw new Error('Unknown contract file (not a pinned RC2, RC3 or RC3.1 document)')

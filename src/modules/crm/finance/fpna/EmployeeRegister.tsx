@@ -215,7 +215,7 @@ export function AccessRequests() {
                         {a === 'approve' ? 'Approve' : a === 'reject' ? 'Reject' : 'Cancel'}
                       </Button>
                     ))}
-                    {r.status === 'pending' && r.actions.length === 0 && (
+                    {r.status === 'pending' && !r.actions.includes('approve') && (
                       <span className="text-caption text-foreground-muted">
                         Waiting for another person
                       </span>

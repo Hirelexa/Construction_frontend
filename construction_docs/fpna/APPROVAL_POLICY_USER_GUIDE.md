@@ -2,7 +2,7 @@
 
 **Where:** Finance & Collections > FP&A > **Configuration and access** > **Approval policies** (`/crm/finance/fpna/approval-policies`). **Who:** an administrator holding `fpna_policy:manage` creates and activates policies; a person holding `fpna_policy:view` reads them and previews an approval path. No existing role holds these keys yet, so the business grants them explicitly. Like the other all-departments screens it is closed to a person limited to departments.
 
-**Status of the contract.** The operations behind this screen are the backend's RC4.3.2 proposal. Until the backend serves them the screen's parts read "… is waiting for the server". The guide describes what the screen does when they are served.
+**Status.** The screen is served by the live backend (RC4.3.2, runtime-verified) and was verified in the browser on 2026-12-24. You need `fpna_policy:view` to read policies and `fpna_policy:manage` to create, edit, activate or retire them.
 
 ## What a policy is
 
@@ -18,7 +18,9 @@ Columns: policy, transaction type, scope (department and project), minimum, maxi
 
 1. Fill the fields. The dialog tells you what is missing.
 2. **Validate with the server.** It reports overlapping or conflicting policies, amounts no policy covers, circular routing, approvals no one could complete, and disallowed self-approval. **Save as draft** is enabled only after the server accepts the policy; changing any field asks you to validate again.
-3. Approvers are chosen by person. Role-based approvers need a role lookup that the contract does not provide yet.
+3. Approvers are chosen from the server's list of people (or roles) who could decide that kind of transaction; nobody else is offered.
+4. A policy covers amounts above its minimum, up to and including its maximum. To continue with another policy, start it at the previous maximum: ₹9,99,999.99 and ₹10,00,000.00 fall in a ₹0 to ₹10,00,000.00 policy, ₹10,00,000.01 in the next one.
+5. Editing an active policy saves a new draft version; the active one stays in force until a different person activates the new version.
 
 ## Preview the approval path
 
@@ -48,4 +50,4 @@ Use **Preview** with amounts inside each band, at the edges and outside; the cov
 | "No policy covers this amount"    | there is a gap; add a policy or widen a range                                          |
 | "Approvals no one could complete" | the only approvers include the preparer or are ineligible; add an independent approver |
 | Save is disabled                  | validate first and fix what the server reports                                         |
-| "waiting for the server"          | the backend does not serve policies yet                                                |
+| "You do not have access to this screen" | your role has no `fpna_policy:view`                                              |

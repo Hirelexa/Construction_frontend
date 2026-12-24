@@ -1,5 +1,8 @@
 # RC4 final UAT report (frontend, live)
 
+> **Reading this document:** sections are appended in date order and earlier sections are kept as history. Where they differ, the **latest dated section governs** (for example: approval maximum inclusive; distinct retain, reserve, surrender and lapse with a central pool; F22 28/29; F24 blocked as of the final round).
+
+
 UI `http://127.0.0.1:5173/crm/finance/fpna`, API `http://127.0.0.1:8099`. Synthetic data only, no mocked responses as evidence, no direct database access. Credentials are in the local credentials file and appear nowhere here.
 
 Contracts (sha256 pinned in `scripts/gen-rc2-types.mjs`): RC4 `9113bc79…` (61 operations), RC4.1 `67440c1a…` (11), RC4.2 first approval `888319521a30…` and its revision `9f6d1d8714f5…` (17 operations: adds the source-mapping operations with `marketing_plan` and the forecast comparison), RC4.3 `207a8b64a1db…` (ten operations: department scope, bank match correction, forecast versions, milestone add-missing). 94 distinct operations in the RC4 family, 188 across RC2 to RC4.3 (`RC4_COMPLETE_API_COVERAGE.md`).
@@ -138,3 +141,170 @@ F22 stays partial: the one open point is the organization cash register counting
 - Checks: `tsc`, ESLint and the build are clean; 65 failed / 1,658 passed, all 65 in the untouched baseline.
 
 **Not verified live (no account can do it):** no account holds `fpna_policy:view` or `fpna_policy:manage` (all answer 403), so policy create, edit, threshold validation, simulation, activate, retire, versions, unused-budget policies and automation runs on demand could not be exercised. No dedicated policy manager or viewer account was supplied. The Maker A/B/Supervisor role walkthrough in the browser, F03, F11, F17, F18, the Marketing Head register and own-export download (needs an export by a role that can create one) are not re-verified and stay as stated earlier. Retain and surrender were not run through the new preview route: Cedar's active plan has no transferable line today; reserve and lapse remain verified by the 23/23 D-14 run.
+
+## Update 2026-12-24 (second): runtime handoff and dedicated accounts
+
+`RUNTIME_READY.md` was published (partial readiness) and matches the live runtime: the OpenAPI export has the same sha256 as the running backend's (`ca142f53…`). 217 unique integrated operations, 0 missing. Three policy accounts (`policy_admin`, `policy_viewer`, `policy_approver`) and project memberships for the Supervisor and Maker B now exist.
+
+| Check | Result | Status |
+|---|---|---|
+| Approval policy rules through the API with the dedicated accounts (`e2e/fpna-policy-live.mjs`) | 20 of 21 as written; the one failing assertion is a business-rule finding (below). Viewer reads but cannot create, validate or activate; restricted user is refused; creator cannot activate their own draft; an independent approver activates; overlapping band is a conflict; gaps are reported; a policy with fewer than two eligible approvers is reported as a deadlock; editing an active policy makes a draft version; version history lists versions; all synthetic policies (start 2030-01-01) were retired | Live verified (server rules) |
+| Approval Policies screen in the browser | The screen opens for the policy administrator, but **the approver field cannot be filled**: the user lookup answers 403 to `fpna_policy:manage`, and the contract has no role lookup. Create, edit, validate, simulate, submit, activate and retire could not be run from the screen | **Environment blocked** (backend) |
+| Dedicated roles, bank reassignment on Cedar (`e2e/fpna-rc432-roles-ui.mjs`) | 25 of 25: Maker A, dedicated Supervisor and Maker B in browsers; Maker B refused, maker cannot reassign, reason required, self-target refused, stale 409, Maker A loses Edit and Submit, Maker B submits from the screen, Supervisor and Maker B cannot approve, Finance Head approves, history created > assigned > corrected > submitted > approved. Maker B's correction and the Finance Head's decision used the API; the new-owner notification was not checked | Live verified (notification not verified) |
+| Forecast stability (`e2e/fpna-forecast-stability.mjs`, Workbook) | 7 of 7: no automatic snapshot over about seven idle worker cycles; one synthetic expense gave exactly one new snapshot for each of the 8-month and 12-month families (first reaction within about 20 s); no further snapshots over seven more idle cycles; ten older pinned snapshots unchanged. A first run showed two pairs before the source change (the backend was still settling) and its own counting bug; it is superseded by the clean run | Live verified |
+| F22 | 29 of 29 | Live verified |
+| F24 | 18 of 18 (re-run after the backend's fingerprint fix) | Live verified |
+| TypeScript, ESLint, build; FP&A tests (131) | clean / passing | Verified |
+| Full regression | 81 failed, 1,661 passed (1,742); the failing set varies from run to run. 10 failing names are not in the earlier baseline list (invoices, payment rules, project management, worker documents); none touches FP&A, the worktree at the earlier baseline also fails 8 of those files' tests, and the merged development branch changed those areas. Not attributable to this work, not proven flake | Open (unrelated modules) |
+
+**Business-rule finding (needs the backend or the business):** a policy with maximum ₹10,00,000.00 does **not** cover a request of exactly ₹10,00,000.00 (simulation answers "gap"); minimum ₹0.00 is covered. The maximum behaves as an exclusive limit, while the integration guide's example says "up to a limit". A request exactly at the limit is then decided without the policy. The screen now says the boundary must be checked in the preview.
+
+**Not done (no fixture or no backend support yet):** unused-budget action semantics (retain, reserve, surrender, lapse) are still open on the backend; carry-forward expiry is not implemented; F03, F11, F17 and F18 demo data are not loaded; own-export download needs a generated export; Marketing Head budget list and independent access-request approval were not re-run.
+
+## Update 2026-12-24 (third): RC4.3.2 addendum, role and acceptance re-checks
+
+**Contract.** The runtime now serves **26** RC4.3.2 operations. The added one is `rc432ListCarryBalances` (carried budget, expiry date and status, remaining and frozen amounts); the `carry_expiry` automation rule and recommendation kind were added too. New contract sha256 `b1e497ca…`. Unique integrated operations: **218** (not 217), 0 missing against the live OpenAPI export. The application shows carried budget validity (original eligible amount, carried, used, reserved, remaining, valid until with days left, expired frozen amount, status, available action) under Carry-forward.
+
+**Retain / surrender wording.** The backend states that retain and reserve are the same stored movement (a hold; annual authority unchanged), that surrender and lapse are the same stored movement (annual authority reduced), and that there is no central budget pool. The screen now says exactly that and shows the authority and reserve change in the preview. It does not present surrender as a return to a central budget. The separate Retain/Reserve, Surrender/Lapse and extension semantics the business asked for are **not published**; no extension action exists.
+
+**New live checks today:** F03 run (carry-forward, retain, surrender with independent approval), F11 7/7, own-export download in the browser and refusals for other accounts, access request approved by a different manager in the browser, Marketing Head register consistent (empty), new-owner notification present, 24 responsive views (6 new dialogs/panels at 320, 375, 768, 1440 px) 0 flagged, F22 29/29, live API 12/12, browser 13/13.
+
+**Regression.** The merge base with development was reconstructed: a clean worktree of the upstream tip merged into the branch (9fee79c) fails **78** tests; the current tree fails **78** with **identical ids** (0 new, 0 fixed). The 81 failures and ten extra names seen earlier were run-to-run instability under load (the sets vary between runs); all 78 stable failures come from the upstream development branch (dashboard lead analytics, owners, campaign, hrms and similar), none from FP&A. 131 FP&A tests pass. `tsc`, ESLint and the build are clean.
+
+### D-01 to D-15
+
+| ID | Decision | Implemented | Verified through API | Verified through browser | Status |
+|---|---|---|---|---|---|
+| D-01 | Checker routine reconciliation; Finance Head exceptions | yes | yes | yes (25/25 roles) | Verified; business acceptance pending |
+| D-02 | Original dates, overdue tracked separately, revised expected dates | yes | yes (31 lines, overdue vs behind-plan) | yes (screen) | Verified (reads); editing expected dates not exercised; acceptance pending |
+| D-03 | Project, tower, unit milestone eligibility | yes | partial (server refuses mismatches per backend tests) | no | Partially verified |
+| D-04 | Independent org-wide access changes | yes | yes (request, self-decision 403, other manager approves) | yes (decision in browser) | Verified; acceptance pending. Note: the approved request granted org-wide Marketing access to the Marketing Head account |
+| D-05 | Separate preparation, submission, approval | yes | yes | yes | Verified; acceptance pending |
+| D-06 | Supervisor reassignment; participants cannot approve | yes | yes | yes (Maker A, Supervisor, Maker B submit) | Verified; notification present for the new owner; acceptance pending |
+| D-07 | Transfers kept in audit, excluded from consolidated totals | yes | yes (F22 29/29) | yes | Verified; acceptance pending |
+| D-08 | Consolidated forecasts for authorized users only | yes | yes | yes | Verified; acceptance pending |
+| D-09 | Departmental budgets, consolidated reporting | yes | partial | partial | Marketing Head register empty and overview null (consistent); not shown a budget. Partially verified |
+| D-10 | Authorized employee register | yes | yes | yes | Verified; acceptance pending |
+| D-11 | Migration access-impact review | no (no read operation; backend publishes a document) | n/a | n/a | Blocked |
+| D-12 | Download own reports | yes | yes (creator 200; accounts, checker, Marketing Head 403) | yes (Download, file saved) | Verified; acceptance pending |
+| D-13 | Configurable approval policies | yes (screen) | yes (rules) | **no**: approver cannot be chosen (user lookup 403 for policy manager) | Blocked (backend); boundary rule unresolved |
+| D-14 | Unused budget actions and policies | yes (carry, retain, surrender, carried-balance validity panel) | yes (F03 carry/retain/surrender, approvals) | partial | Partially verified; reserve=retain and lapse=surrender stored identically; no central pool; carry expiry endpoint live but no demo balances |
+| D-15 | Distinct financial classifications | yes | yes | yes | Verified; acceptance pending |
+
+### F01 to F25
+
+| Scenario | Status |
+|---|---|
+| F01, F02, F04, F05, F06, F07, F08, F10, F12, F13, F14, F15, F16, F19, F20, F21, F23, F25 | Verified earlier (API and browser); not re-run today; acceptance pending |
+| F03 | **Partially verified**: carry-forward, retain, surrender run through the real approval flow (independent approver, no self-approval, audit list); the original expectation (April transferable ₹2,00,000) is **not reproduced**: line 1 shows ₹6,00,000 consumed and no open commitment, transferable ₹4,00,000 (the fixture's ₹1,00,000 unpaid consumed and ₹1,00,000 commitment do not appear in utilization) |
+| F09 | Deferred to RC5 |
+| F11 | Verified through API (7/7): sanctioned ₹5 crore, drawn ₹2 crore, undrawn ₹3 crore, outstanding ₹2 crore, draw approved, financing not revenue, receipt ₹1 crore, revenue unavailable. The draw's cash stage reads "recorded" (pending bank clearance), not "cleared" |
+| F17 | Blocked: no demo project triggers the six rules (backend proved them with test doubles) |
+| F18 | Blocked: no provider configured, every insight is rules-generated; failure/expiry/duplicate-conversion cases not seeded |
+| F22 | Verified, 29/29 re-run today |
+| F24 | **Environment blocked today**: the reference snapshot and figures are unchanged, but 14/16: after a source change no new snapshot appeared in 7 minutes, in two runs. The demo worker process is not running (only the API server is), so the forecast stays stale with a queued refresh (the screen shows it stale). Earlier today, with the worker running, F24 passed 18/18 and forecast stability 7/7 |
+
+**Blocked on the backend:** approver lookup for policy managers and the maximum-amount boundary (policy of ₹10,00,000.00 does not cover exactly ₹10,00,000.00; the guide and the business say inclusive); retain/reserve and surrender/lapse semantics and central pool; F03 consumed/committed figures; F17/F18 seeding; the demo worker not running (F24 refresh). Business acceptance remains pending for every decision.
+
+## Final RC4 stabilization (2026-12-24, fourth update)
+
+Contract: RC4.3.2 now has **34** operations (sha256 `b5959969…`); unique integrated operations **226**, 0 missing against the live OpenAPI export. Eight new operations are integrated: approver lookup, retain record, central pool and release preview, carry-extension request and decision, payment release rules list and set.
+
+Work was done by the lead and five parallel agents (policies and access, budget management, collections and forecasting, live UAT, UI quality). Details: `UAT_LIVE_RESULTS.md`, `UI_QUALITY_REPORT.md`, `screens/`.
+
+### Consolidated D-01 to D-15 and F01 to F25
+
+| Case | Requirement | Implementation | Live verification | Business acceptance | External dependency |
+|---|---|---|---|---|---|
+| D-01 | Checker routine reconciliation, Finance Head exceptions | Done | Browser: 25/25 reassignment journey (re-run today) | Pending | None |
+| D-02 | Original, contractual, revised, received, bank-cleared dates; overdue separate | Done (all five dates, basis "from the contract", "Not available") | API and browser: 31 lines, 4 overdue demands, projections never overdue | Pending | None; revising an expected date has no write operation |
+| D-03 | Project, tower, unit release conditions | Done (Release conditions panel on Billing & payment rules) | Read verified (6 rules, met/waiting); **change does not persist** | Blocked | Backend: PUT returns 200 v2 but GET still shows v1 |
+| D-04 | Independent organization-wide access | Done | Browser: approve (earlier) and reject (today) by a different manager; requester refused | Pending | Backend: Marketing Head's approved grant not shown in `scope/me` |
+| D-05 | Separate preparation, submission, approval | Done | Browser and API on matches, movements, policies | Pending | None |
+| D-06 | Supervisor reassignment; participants cannot approve | Done | Browser 25/25; new-owner notification present | Pending | None |
+| D-07 | Internal transfers in audit, out of consolidated totals | Done | F22 28/29: totals and legs correct; reversal leaves Workbook inflow +₹1,26,000 | Pending | Backend: check reversal or fixture residue |
+| D-08 | Consolidated forecasts restricted | Done | Verified earlier; restricted roles refused today | Pending | None |
+| D-09 | Departmental budgets, consolidated reporting | Done | Marketing Head: Cedar FY2026 list, utilization and overview all empty (consistent), FY2027 Marketing budget visible, F03 matches pm | Pending | Backend: confirm Marketing scope on Cedar FY2026 |
+| D-10 | Authorized employee register | Done | Browser: whitelisted fields only, refused without `fpna_setup:manage` | Pending | None |
+| D-11 | Migration access-impact review | Not built | None | Blocked | No read operation published |
+| D-12 | Own report download | Done | Browser: creator downloads; others without `planning:download` refused (holders of it may download, by design) | Pending | None |
+| D-13 | Configurable approval policies | Done (approver lookup, bands, preview, versions) | Browser 16/16 journey; boundary 13/13 (₹9,99,999.99 and ₹10,00,000.00 → band A, ₹10,00,000.01 → band B); permission visibility 6 accounts | Pending | None |
+| D-14 | Retain, reserve, surrender, lapse, carry, redistribute, pool, expiry, extension | Done | API 18/18 with before/after balances; browser 13/13; expiry, frozen ₹10,000 after automation, extension approved independently | Pending | None |
+| D-15 | Distinct financial classifications | Done | API and browser (classification view, F11 financing, F22) | Pending | None |
+| F01, F02, F04–F08, F12, F13, F15, F16, F20, F23, F25 | Earlier scenarios | Done | Verified earlier (API and browser); not affected by this release | Pending | None |
+| F03 | Unused budget worked example | Done | Actions verified; original April split (₹7L consumed, ₹1L committed, ₹2L transferable) **not reproduced** | Pending | Backend: invoice and labour rows fall in May |
+| F09 | Procurement | Not built | None | Deferred | RC5 |
+| F10 | Collections split | Done | Re-verified today (₹30L / ₹10L / ₹5L / ₹55L, revenue unavailable) | Pending | None |
+| F11 | Facility and draw | Done | API 7/7; forecast arithmetic not readable (no forecast version on the project) | Pending | Backend: forecast for F11 |
+| F14 | Financing comparison | Done | Verified earlier; not re-checked (no forecast versions listed now) | Pending | None |
+| F17 | Six insight rules | Done | Partial: 12 rules run and succeed; only some produce findings with demo data | Pending | Backend: demo data for all six rules |
+| F18 | Provider failure and safety | Done | Partial: no provider configured; every insight is rules-generated and the screen says so | Pending | Provider cases exist only as backend tests |
+| F19, F21 | Financial approvals; department isolation | Done | Re-verified today | Pending | None |
+| F22 | Transfer elimination | Done | 28/29 (reversal check) | Pending | Backend: reversal residue |
+| F24 | Automatic forecast refresh | Done | **Blocked**: refresh job fails with `refund_requests.settled_on` missing, and no worker runs; screen shows stale with a queued refresh. Earlier today: 18/18 and stability 7/7 | Pending | Backend: migration and worker |
+
+### Checks
+- Typecheck, ESLint, Prettier and production build: clean.
+- Full suite once: 79 failed, 1,672 passed (1,751). 78 failures are identical by id to a clean worktree of the upstream development tip; the 79th (`workerDocuments` "adds a document…") fails about half the time with and without this release's changes (unstable test).
+- Responsive: 182 checks of the changed screens and dialogs at 320, 375, 390, 768, 1024, 1440 and 1920 px; no overflow, no unlabeled control, rupee formatting correct. The one repeated finding (no focus handling in dialogs) is fixed in the shared dialog: focus moves in, Tab stays inside, focus returns on close.
+
+## Feature freeze: consolidated acceptance report (2026-12-24, fifth update)
+
+The frontend is feature-frozen. This round made defect corrections only and prepared acceptance journeys for the backend fixes. No backend code, database, grant or worker was changed.
+
+### Defect corrections this round
+| Defect | Fix | Evidence |
+|---|---|---|
+| Project Manager redirected away from Billing & payment rules although the sidebar, the page and the server allow `billing_rules:view` | Route registered for `billing_rules:view` holders (`ProjectManagementModule.tsx`); create and edit still follow their own grants | 2 tests (one fails on the old code); live read-only check 21/21 |
+| Policy Administrator saw a generic refusal for unused-budget policies while offered "New" | List requested only with `fpna_budget:view`; an in-place note explains drafts are activated by a different person who can view budgets | 3 tests; live 21/21 |
+| Forecast showed only "refresh queued" while the refresh kept failing | The last failed attempt's error is shown with the queued state | 1 test |
+| Dialogs had no focus handling; transferable amount and applied time unformatted (previous round) | Focus moves in, stays inside, returns; rupee and date formatting | 182 responsive checks |
+
+### Acceptance journeys ready to run (`ACCEPTANCE_JOURNEYS.md`)
+| Journey | Today (read-only) | To finish |
+|---|---|---|
+| F03 ₹2 lakh carry | Screen checks 5/5, then BLOCKED: fixture consumed (transferable ₹1,80,000) | Backend reseeds; then `accept-f03 --execute` |
+| F11 facility and forecast | **18/18** (forecast version now exists) | Done |
+| F14 ₹85 lakh vs ₹35 lakh | **11/11**, the ₹50 lakh difference entirely financing | Done |
+| F22 zero reversal residue | Starting state 6/6 (Workbook in includes the earlier ₹1,26,000) | Backend reversal fix; then `accept-f22 --execute` |
+| F24 eight-month workbook and automatic refresh | Both snapshots 8/8 on server and screen, then BLOCKED (refresh error `refund_requests.settled_on`) | Backend migration and worker; then `accept-f24 --execute` |
+| F17 six rules | Cedar: 2 of 6 rules have findings (underspend, delayed collection); all rules-generated | Backend F17 fixture |
+| F18 provider and fallback | Rules only; sales refused; no markup injection; converted insight not offered twice | Backend F18 fixture; provider decision |
+| Marketing Head | Marketing-only budgets: screen = server, no other department rows; mixed-department budget hidden entirely | Business decision on mixed budgets (D-09) |
+| D-11 | No operation in the contract or live API | Backend publishes a read operation (`D11_INTEGRATION_PREP.md`) |
+
+### Test baseline (kept separate)
+- **Upstream baseline:** 78 failing tests, identical by id to a clean worktree of the upstream development tip; none is in FP&A.
+- **Intermittent:** `workerDocuments` "adds a document of a listed type…" fails about half the time with and without RC4 changes.
+- **This round:** targeted run of FP&A, planning registry, shared components, project management and billing workflows: 341 passed, 8 failed, all 8 in the upstream baseline. Typecheck, ESLint, Prettier and production build clean.
+
+### Remaining blockers and owners
+| Blocker | Affects | Owner |
+|---|---|---|
+| Release-condition change not persisted | D-03 | Backend |
+| Refresh fails on missing `refund_requests.settled_on`; no worker running | F24 | Backend and environment |
+| Workbook inflow +₹1,26,000 after reversal | F22, D-07 | Backend |
+| F03 fixture consumed and rows in May | F03 | Backend |
+| F17 and F18 fixtures | F17, F18 | Backend |
+| Model provider or acceptance of rules-only | F18 | Business |
+| Access-impact read operation | D-11 | Backend |
+| Department-limited head and mixed-department budgets | D-09 | Business, then backend |
+| No account holds both `fpna_policy:manage` and `fpna_budget:view` (budget-policy drafts can only be activated by the Administrator) | D-14 policies | Business (grant decision) |
+| Policy Administrator can run automation but has no screen for it without `fpna_insight:view` | Automation | Business (grant decision) |
+| Accounts with only `billing_rules:view` cannot open Project setup | D-03 screen reach | Business ruling |
+| Business acceptance of D-01 to D-15 and F01 to F25 | All | Business |
+F09 remains the RC5 dependency. RC5 has not started.
+
+## Business decisions approved after the feature freeze (2026-12-24)
+
+Recorded only. The frontend stays feature-frozen; nothing is implemented for operations the backend has not published. Each item is re-checked live when the updated backend handoff arrives.
+
+| # | Approved decision | Resolves | Next step | Owner |
+|---|---|---|---|---|
+| B-1 | Department-limited users see their authorized lines and recalculated departmental totals only (no other department's lines, never the whole mixed budget hidden) | D-09 (mixed-department budget hidden from the Marketing Head) | Backend returns the authorized lines and recalculated totals; then run `e2e/accept-marketing-head.mjs` | Backend, then frontend verification |
+| B-2 | The Policy Administrator prepares policies; the Finance Head independently activates them | D-13 / D-14 policy activation (no account held both manage and budget view) | Backend grants per this decision; then re-run the policy journeys with Finance Head as activator | Backend, then frontend verification |
+| B-3 | Automation management does not require unrestricted financial insights | Policy Administrator could run automation but had no screen without `fpna_insight:view` | Backend publishes the permission rule; the frontend follows the published operation permissions, no local widening | Backend, then frontend |
+| B-4 | `billing_rules:view` gives access to the relevant Project Setup billing section | Accounts with only `billing_rules:view` could not open Project setup | Confirm the backend permission catalogue, then align the Project setup entry for that section only | Frontend after backend confirmation |
+| B-5 | F18 live AI activation is deferred pending provider approval | F18 provider timeout/failure cases | The rules-only checks stay as recorded; provider timeout and failure cases wait for provider approval. Business acceptance of F18 is still pending | Business |
+
+Execution is paused here until the updated backend handoff is published.

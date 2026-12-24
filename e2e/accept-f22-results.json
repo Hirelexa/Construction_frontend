@@ -1,0 +1,65 @@
+{
+ "journey": "f22",
+ "title": "Internal transfer: zero unexplained residue after reversal",
+ "started": "2026-12-24T05:34:33.443Z",
+ "finished": "2026-12-24T05:35:35.518Z",
+ "mode": "read-only part",
+ "status": "READ-ONLY PART PASS",
+ "evidence": {
+  "transfer": {
+   "reference": "F22ACC-4n4rq",
+   "amount": "175000.00",
+   "day": "2026-12-23",
+   "source": "636ad3d1-a7eb-4c71-bd2c-854793afb906",
+   "destination": "2383ab15-faba-45f8-820b-8b8d328bddd8"
+  },
+  "states": [
+   {
+    "label": "S0 before",
+    "totals": {
+     "birch_out": "1214000.00",
+     "birch_in": "500000.00",
+     "wb_in": "1426000.00",
+     "wb_out": "1000.00",
+     "org_external_out": "198000.00",
+     "org_external_in": "243150000.00"
+    }
+   }
+  ]
+ },
+ "results": [
+  {
+   "name": "S0 before: screen birch out total equals the server (1214000.00)",
+   "result": "PASS",
+   "server": "1214000.00",
+   "screen": "operating ₹12,14,000 + financing ₹0"
+  },
+  {
+   "name": "S0 before: screen birch out does not list the transfer leg",
+   "result": "PASS",
+   "screen": "leg absent"
+  },
+  {
+   "name": "S0 before: screen wb in total equals the server (1426000.00)",
+   "result": "PASS",
+   "server": "1426000.00",
+   "screen": "operating ₹14,26,000 + financing ₹0"
+  },
+  {
+   "name": "S0 before: screen wb in does not list the transfer leg",
+   "result": "PASS",
+   "screen": "leg absent"
+  },
+  {
+   "name": "S0 before: screen org external_out total equals the server (198000.00)",
+   "result": "PASS",
+   "server": "198000.00",
+   "screen": "operating ₹1,98,000 + financing ₹0"
+  },
+  {
+   "name": "S0 before: screen org external_out does not list the transfer leg",
+   "result": "PASS",
+   "screen": "leg absent"
+  }
+ ]
+}

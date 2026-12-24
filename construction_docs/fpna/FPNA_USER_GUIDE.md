@@ -1,5 +1,7 @@
 # FP&A user guide (RC4, RC4.1 and RC4.2)
 
+> This guide predates RC4.3.1 and the regrouped navigation; see `RC4_BUSINESS_UAT_WALKTHROUGH.md` and `screens/` for current screens, groups and access.
+
 Local synthetic environment only. UI: http://127.0.0.1:5173/crm/finance/fpna (use `127.0.0.1`, not `localhost`). API: http://127.0.0.1:8099. Contract RC4 sha256 `9113bc79f4a1c24958cb774765e0a15f00769b66ce4320430ce64774b081132e`; RC4.1 sha256 `67440c1a7c32888d80dd35c3ac5500b12c75f2be265b4a41e020bae0bf912954`.
 
 ## Signing in (synthetic accounts)
@@ -9,7 +11,7 @@ Local synthetic environment only. UI: http://127.0.0.1:5173/crm/finance/fpna (us
 | admin@synthetic.test                                            | Administrator   | prepare and submit (maker); sees every screen, including the organization view and setup                                                         |
 | project.manager@synthetic.test                                  | Project manager | decide (checker): approve, return, reject, activate, reopen                                                                                      |
 | accounts.maker@synthetic.test / accounts.checker@synthetic.test | Accounts        | prepare budgets, movements, matches; read-only on decisions                                                                                      |
-| viewer@synthetic.test                                           | Viewer          | read-only on most screens, no buttons that change anything                                                                                       |
+| viewer@synthetic.test                                           | Viewer          | sees FP&A only for departments assigned to them (default-deny since RC4.3.1); with none assigned, a single "No department is assigned" message                                                                                       |
 | marketing.head@synthetic.test                                   | Marketing Head  | drafts budgets (`fpna_budget:edit`) and proposes movements; cannot submit, approve or run forecasts; may record marketing spend                  |
 | finance.head@synthetic.test                                     | Finance Head    | decides budgets, movements, bank matches, draws and closes (`act` grants), requests reopening and exports; cannot draft, record or run forecasts |
 | sales.exec@synthetic.test                                       | Sales executive | no FP&A access (every FP&A screen says so)                                                                                                       |

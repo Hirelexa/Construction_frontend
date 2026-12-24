@@ -1,5 +1,8 @@
 # F24 final validation (23 December 2026, corrected backend)
 
+> **Reading this document:** sections are appended in date order and earlier sections are kept as history. Where they differ, the **latest dated section governs** (for example: approval maximum inclusive; distinct retain, reserve, surrender and lapse with a central pool; F22 28/29; F24 blocked as of the final round).
+
+
 **Status: PASSED.** The backend corrected defect 1 (`RC4_runtime/F24_ROOT_CAUSE_ANALYSIS.md`, `F24_AUTOMATIC_REFRESH_FINAL_RESULTS.md`). The corrected runtime was verified before testing (`e2e/fpna-f24-final-ui.mjs`, 18 of 18). This replaces the earlier "partial" result.
 
 ## Reference identified before comparing
