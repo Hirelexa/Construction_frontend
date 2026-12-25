@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Badge, type BadgeTone, Button, DataTable, FormField } from '@shared/components'
-import { fpna, type rc4_1 } from '@shared/api/planning'
+import { fpna, type rc4_1, type rc4_2 } from '@shared/api/planning'
 import { NamedSelect, QueryBoundary } from '@shared/planning'
 import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
@@ -19,8 +19,9 @@ const TONE: Record<rc4_1.Rc41FinancialSource['status'], BadgeTone> = {
   stale: 'warning',
   unavailable: 'neutral',
 }
-const MODULES: rc4_1.Rc41MappingInput['module'][] = [
+const MODULES: rc4_2.Rc41MappingInput['module'][] = [
   'expense',
+  'marketing_plan',
   'marketing_spend',
   'contractor',
   'labour_cost',
@@ -115,7 +116,7 @@ function Dependency({ d }: { d: rc4_1.Rc41Dependency }) {
 }
 
 type Draft = {
-  module: rc4_1.Rc41MappingInput['module']
+  module: rc4_2.Rc41MappingInput['module']
   department_id: string
   cost_center_id: string
   category_id: string
@@ -136,14 +137,14 @@ function Mappings() {
   const list = usePagedList(`fpna-mappings:${projectId}`, (cursor) =>
     fpna.setup.mappings.list(projectId, { limit: 50, cursor }),
   )
-  const [dlg, setDlg] = useState<{ row: rc4_1.Rc41Mapping | null } | null>(null)
-  const [del, setDel] = useState<rc4_1.Rc41Mapping | null>(null)
+  const [dlg, setDlg] = useState<{ row: rc4_2.Rc41Mapping | null } | null>(null)
+  const [del, setDel] = useState<rc4_2.Rc41Mapping | null>(null)
   const [d, setD] = useState<Draft>(blank())
-  const open = (row: rc4_1.Rc41Mapping | null) => {
+  const open = (row: rc4_2.Rc41Mapping | null) => {
     setD(
       row
         ? {
-            module: row.module,
+            module: row.module as Draft['module'],
             department_id: row.department_id,
             cost_center_id: row.cost_center_id,
             category_id: row.category_id,
@@ -241,7 +242,7 @@ function Mappings() {
           <div className="grid gap-3">
             <FormField label="Source module" required>
               <NamedSelect
-                // The server may list a module the contract does not enumerate (marketing plan): keep it choosable when editing it.
+                // A module the contract does not enumerate (should the server add one) stays choosable when editing it.
                 options={(MODULES as string[])
                   .concat(MODULES.includes(d.module) ? [] : [d.module])
                   .map((m) => ({ id: m, label: label(m) }))}

@@ -1,0 +1,151 @@
+# Frontend final regression
+
+## Update, 24 December 2026 (RC4.3.2 integration)
+
+| Check                    | Result                                                                                                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript               | no errors                                                                                                                                                                                                                                      |
+| ESLint                   | no errors                                                                                                                                                                                                                                      |
+| Prettier                 | clean on every changed file (contract copies byte-identical)                                                                                                                                                                                   |
+| Production build         | succeeds                                                                                                                                                                                                                                       |
+| Unit and component tests | `npx vitest run`: **65 failed, 1,658 passed (1,723 tests; 16 failed files of 162)**                                                                                                                                                            |
+| Baseline comparison      | all 65 failing tests are also failures in the untouched baseline `8176003`; **no new failure**                                                                                                                                                 |
+| New tests                | `fpnaRc432.test.tsx` (7: policies, preview, view-only role, waiting state, employee register, access requests, export register), `Rc432Boundary.test.tsx` (3), `operationRegistry.test.ts` (now 11, counts the proposed operations separately) |
+| Operation registry       | `scripts/api-inventory.mjs`: 224 listings, **219 distinct operations** (192 served plus 27 proposed RC4.3.2), 0 missing at runtime other than the 27 proposed, 0 renamed, 0 FP&A server-only                                                   |
+| Live scripts             | `fpna-rc431-reassign-ui.mjs` 24/24; `fpna-f22-final-ui.mjs` 29/29; `fpna-f24-final-ui.mjs` 14/16 (worker refresh unconfirmed); `fpna-rc431-responsive-ui.mjs` 84 views, 0 flagged                                                              |
+
+Earlier regression text follows unchanged.
+
+## Update, 24 December 2026 (approved decisions)
+
+| Check                    | Result                                                                                                                                                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript               | `npx tsc --noEmit`: no errors                                                                                                                                                                                                |
+| ESLint                   | `npx eslint .`: no errors                                                                                                                                                                                                    |
+| Prettier                 | clean on every file changed (the published contract copy is left byte-identical)                                                                                                                                             |
+| Production build         | `npx vite build`: succeeds                                                                                                                                                                                                   |
+| Unit and component tests | `npx vitest run`: **65 failed, 1,647 passed (1,712 tests, 16 failed files of 160)**                                                                                                                                          |
+| New or changed tests     | `unusedModel.test.ts` 4, `collectionState.test.ts` 4, `useSpcfProject.test.tsx` 2 (project resolved by id), `fpnaAccess.test.tsx`, `monthlyCompareModel.test.ts`, `operationRegistry.test.ts`                                |
+| Operation inventory      | `node scripts/api-inventory.mjs`: 192 distinct operations across RC2 to RC4.3.1, 0 missing at runtime, 0 renamed, 0 FP&A server-only                                                                                         |
+| Baseline comparison      | every one of the 65 failing tests is also a failure in the untouched baseline `8176003`; **no new failure** (`comm` of the two lists is empty). The intermittent `management.test.tsx` passed in this run (18 of 18 repeats) |
+
+The 65 are the same unrelated failures listed in the earlier section below (dashboard 31, owners 16, HRMS 3, campaign 4, overview 2, workforce, worker search, contractor, spcfScreens, lead partner, partners, project form, admin access, App top-nav): stale fixtures from upstream commit `113ce12`. None was edited to obtain a green result.
+
+### Live scripts in this release (all against the running local backend, no mocks)
+
+| Script                                                                               | Result                                                                                                               |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `fpna-rc431-reassign-ui.mjs`                                                         | 22 passed, 0 failed (the six previously blocked reassignment checks and more)                                        |
+| `fpna-rc431-ownership-ui.mjs`                                                        | 37 passed earlier with the original makers; the reassignment section moved to the script above                       |
+| `fpna-f22-final-ui.mjs`                                                              | 29 of 29                                                                                                             |
+| `fpna-f24-final-ui.mjs`                                                              | 18 of 18                                                                                                             |
+| `fpna-f10-ui.mjs`                                                                    | 9 of 9                                                                                                               |
+| `fpna-d14-acceptance.mjs`                                                            | 23 of 23                                                                                                             |
+| `fpna-rc431-access-ui.mjs`, `-security-api.mjs`, `-compare-ui.mjs`, `-export-ui.mjs` | 31, 43, 17, 5 passed (earlier today)                                                                                 |
+| `fpna-rc431-responsive-ui.mjs` at 320, 375, 390, 768, 1024, 1440, 1920 px            | 49 views checked, **0 flagged** (the top-bar overflow and the Forecast history control overflow at 320 px are fixed) |
+
+Earlier regression text follows unchanged.
+
+## Update after RC4.3.1 (23 December 2026, evening)
+
+Baseline: the untouched commit `8176003` (93 failures in `npx vitest run`, list kept). Same commands as below.
+
+| Check                    | Result                                                                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript               | `npx tsc --noEmit`: no errors                                                                                                                                             |
+| ESLint                   | `npx eslint .`: no errors                                                                                                                                                 |
+| Prettier                 | clean on every file changed in this phase (the published contract copy `Bonsai_RC4_3_1_OpenAPI.json` is kept byte-identical to the backend's file and is not reformatted) |
+| Production build         | `npx vite build`: succeeds                                                                                                                                                |
+| Unit and component tests | `npx vitest run`: **65 failed, 1,637 passed (1,702 tests; 16 failed files of 157)**                                                                                       |
+| New tests in this phase  | `fpnaAccess.test.tsx` 13, `monthlyCompareModel.test.ts` 5, `operationRegistry.test.ts` 10 (rewritten to read the runtime inventory)                                       |
+| Operation inventory      | `node scripts/api-inventory.mjs`: 192 distinct operations, 0 missing at runtime, 0 renamed, 0 FP&A server-only                                                            |
+
+### The 65 failures (failure IDs and baseline evidence)
+
+Method: every failing test name of this run was compared with the failing names of the untouched baseline run (`8176003`, 93 failures, kept in the scratchpad as `base93.txt`). Result: **65 of 65 are in the baseline; 0 are new.** The 28 baseline failures that no longer fail are the `spcf*` tests whose fixtures this work updated for the 20-row page size (the same 29 as in the earlier run, one of them the intermittent `workerDocuments` test, which passed this time).
+
+| File (failing tests)                                                                         | First error                                                             | Cause                                                                  |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `crm/dashboard/dashboard.test.tsx` (31)                                                      | cannot find "Here is where Cedar stands today"                          | dashboard copy changed upstream; fixtures are stale (commit `113ce12`) |
+| `crm/owners/owners.test.tsx` (16)                                                            | cannot find option "B-0502"                                             | list paging changed upstream (20 rows per page); fixtures not updated  |
+| `hrms/hrms.test.tsx` (3)                                                                     | `toHaveTextContent` mismatch                                            | same                                                                   |
+| `crm/campaign/automations.test.tsx` (2), `analytics.test.tsx` (2)                            | `toHaveTextContent` mismatch; cannot find "1,240"                       | same                                                                   |
+| `overview/data.test.ts` (1), `OverviewPage.test.tsx` (1)                                     | expected "1 in planning"; cannot find option "Post-Sales CRM"           | same                                                                   |
+| `hrms/workforce.test.tsx`, `workerSearch.test.tsx`, `contractor.test.tsx` (1 each)           | cannot find "2 present · 1 absent"; "Kiran Patil"; table headers differ | same                                                                   |
+| `crm/spcfScreens.test.tsx` (1)                                                               | cannot find "No payment evidence yet"                                   | same                                                                   |
+| `crm/sales/leadPartner.test.tsx`, `marketing/partners/partners.test.tsx` (1 each)            | `toBeEnabled`; sidebar items differ                                     | same                                                                   |
+| `admin/projectForm.test.tsx` (1), `admin/access/access.test.tsx` (1), `app/App.test.tsx` (1) | "Cannot reach the server"; "CRM access only"; top-nav items             | same                                                                   |
+
+None of these files is touched by this work. Verified independently: the same set fails with this work's changes absent (the baseline worktree); the intermittent `workerDocuments > adds a document of a listed type with its scanned copy` (2 of 5 runs failing on this branch, 5 of 6 on the baseline when run alone) passed in this full run. No test was deleted, skipped or weakened.
+
+### Live scripts added in this phase
+
+| Script                             | Result                                                   | Covers                                                                                                                                                                                                             |
+| ---------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `e2e/fpna-rc431-access-ui.mjs`     | 31 of 31                                                 | none state, assignment, two departments, removal of one and last, open page after revocation, sign-out and sign-in, Back and Forward, project switch, self-grant                                                   |
+| `e2e/fpna-rc431-security-api.mjs`  | 43 of 43 (22 observations recorded)                      | read matrix per account, exports (CSV, Excel; PDF refused), file links, search, lookups, access lifecycle, direct reads                                                                                            |
+| `e2e/fpna-rc431-ownership-ui.mjs`  | 37 passed, 6 blocked, 0 failed                           | draft ownership, Held by, other maker refused, stale and simultaneous corrections, return, correction, resubmission, approval, history, self-approval refused; reassignment blocked (Administrator account locked) |
+| `e2e/fpna-rc431-compare-ui.mjs`    | 17 of 17                                                 | month-by-month comparison against the stored months, variance recomputed, unavailable figures, older snapshots                                                                                                     |
+| `e2e/fpna-rc431-export-ui.mjs`     | 5 of 5                                                   | Project Manager prepares and downloads; Finance Head prepares and is told download needs another grant; Marketing Head has no export panel                                                                         |
+| `e2e/fpna-rc431-responsive-ui.mjs` | 42 views; 7 flagged (all at 320 px, application top bar) | six widths over the changed screens                                                                                                                                                                                |
+
+Earlier regression text follows unchanged.
+
+Date: 23 December 2026. Baseline for comparison: the untouched commit `8176003` in an isolated worktree (the repository's own node_modules linked, nothing disturbed). Commands are the repository's own.
+
+| Check                       | Command                                                                                                       | Result                                                                                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript                  | `npx tsc -b`                                                                                                  | no errors                                                                                                                                                                                                  |
+| ESLint                      | `npx eslint .` (and `src e2e`)                                                                                | no errors                                                                                                                                                                                                  |
+| Prettier                    | `npx prettier --check` on every file changed here                                                             | clean. The whole-tree check flags 42 other files that this work does not touch (for example `e2e/live-flows.mjs`, `scripts/diff-rc2-runtime.mjs`); they were not reformatted to keep unrelated changes out |
+| Production build            | `npm run build`                                                                                               | succeeds (one chunk-size warning, as before)                                                                                                                                                               |
+| Unit and component tests    | `npx vitest run`                                                                                              | 1,605 passed, 65 failed (1,670). The 65 are classified below                                                                                                                                               |
+| Targeted tests              | `src/modules/crm/finance`, `src/shared/api`, `src/modules/project-management`, `spcfWorkflows`                | 337 passed                                                                                                                                                                                                 |
+| OpenAPI contract validation | runtime against the pinned RC4, RC4.1 and RC4.2 files (89 operations)                                         | no difference against RC4.2. The four reported differences are against the superseded RC4.1 mapping definitions and the old evidence response, which RC4.2 corrects                                        |
+| Permission and route guards | `rbacMatrix.test.tsx`, `sidebar.test.tsx`, `access.test.tsx`, FP&A permission tests, `fundTransfers.test.tsx` | pass, except the one `access.test.tsx` failure that is on the baseline                                                                                                                                     |
+| Browser end-to-end          | see the scripts below                                                                                         | pass except where noted in the UAT report                                                                                                                                                                  |
+
+## Classification of the 65 failures
+
+Baseline `8176003` had 93 failures in this run. This work fixed 29 of them (the `spcf*` test files that expected a page size of 100); 64 remain, and the intermittent `workerDocuments` test makes 65. None was introduced by this work.
+
+| Class                                                                                                                                 | Count               | Files                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Existing baseline failure, from upstream commit `113ce12` ("Load lists 20 rows at a time", which changed list paging and its tests) | 64                  | `dashboard.test.tsx` (31), `owners.test.tsx` (16), `hrms.test.tsx` (3), `automations.test.tsx` (2), `analytics.test.tsx` (2), and one each in `data.test.ts`, `OverviewPage.test.tsx`, `workforce.test.tsx`, `workerSearch.test.tsx`, `contractor.test.tsx`, `spcfScreens.test.tsx`, `leadPartner.test.tsx`, `partners.test.tsx`, `projectForm.test.tsx`, `access.test.tsx`, `App.test.tsx` |
+| 2 New regression                                                                                                                      | 0                   | none                                                                                                                                                                                                                                                                                                                                                                                        |
+| 3 Intermittent                                                                                                                        | 1                   | `workerDocuments > adds a document of a listed type with its scanned copy`: in isolation it failed 2 of 5 runs on this branch and 5 of 6 on the baseline; the HRMS code is not changed by this work                                                                                                                                                                                         |
+| 4 Environment                                                                                                                         | 0                   | none                                                                                                                                                                                                                                                                                                                                                                                        |
+| 5 Invalid or outdated fixture                                                                                                         | included in class 1 | those tests mock list requests with the old page size                                                                                                                                                                                                                                                                                                                                       |
+
+No test was deleted, skipped or weakened. Tests this work changed: fixtures updated for the 20-row page size (the `spcf*` files), the decision-button label capitalisation in `fpna.test.tsx`, and new tests for freshness, newest-forecast selection, transfers, tower scope and stage selection.
+
+## Browser scripts (local backend, no mocks)
+
+| Script                                                                   | Covers                                                                                                                                                                                          |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `e2e/fpna-autorefresh.mjs`                                               | automatic forecast refresh without Run                                                                                                                                                          |
+| `e2e/fpna-transfers-ui.mjs`                                              | register, new transfer, drawer, approval dialog, reconcile, freshness bar, collection basis, pinned forecast, sources, payment rules, consolidated elimination, empty and no-access, six widths |
+| `e2e/fpna-roles-ui.mjs`                                                  | seven roles through create, submit, approve, reject, return, record, reverse                                                                                                                    |
+| `e2e/fpna-f14-ui.mjs`                                                    | F14 on the backend's dedicated fixture                                                                                                                                                          |
+| `e2e/fpna-transfer-recon-ui.mjs`, `e2e/fpna-transfer-elimination-ui.mjs` | bank reconciliation of both legs and elimination                                                                                                                                                |
+| `e2e/fpna-workbook-ui.mjs`, `e2e/fpna-f24-historical-ui.mjs`             | F24                                                                                                                                                                                             |
+| `e2e/fpna-workbook-mappings-ui.mjs`                                      | payment rules for the workbook project created in the browser                                                                                                                                   |
+| `e2e/harness/`                                                           | F22 numeric reconciliation (HTTP API)                                                                                                                                                           |
+
+Sign-in limits (5 a minute, 40 a day per account) locked the Project Manager account for about 15 hours during this run, so browser checks that need it were redone with other accounts.
+
+## Re-run, evening of 23 December 2026
+
+`tsc -b` and `eslint src e2e scripts`: clean. Prettier: clean on every changed file (two untouched files, `e2e/live-flows.mjs` and `e2e/live-smoke.mjs`, are flagged as before). `npm run build`: succeeds. `npx vitest run`: 1,609 passed, 65 failed (1,674). The failing set is the same 65 as in the earlier run: no new failure (compared by test name; the 65 were compared with `8176003` earlier, where 93 failed). New tests this phase: newest-first listing, a role holding only submit, a role without the act grant, tower, unit and stage selection, variance percentage, and one-session cache isolation (`useAsync.test.tsx`: nothing one person loaded shows for the next).
+
+One change was tried and reverted: making a refused write (4xx) not trigger a re-read in `authedFetch`. It kept the Reverse dialog open, but `management.test.tsx` (the 3D view) then failed 2 runs in 9, against 0 in 15 with the original behaviour, so it was removed; the Reverse dialog now lives above the table and survives the re-read instead.
+
+Live checks re-run: F14 (6 of 6), automatic refresh (pass), responsive sweep of the changed screens at six widths (19 views, 0 flagged), template apply (5 of 5), F24 Collection matrix (10 of 10), the clean-project workbook replay (12 of 12), F22 in the browser (see `F22_NUMERIC_ELIMINATION.md`).
+
+## Final re-run with RC4.3 (evening of 23 December 2026)
+
+`tsc -b`, `eslint src e2e scripts` and Prettier on every changed file: clean. `npm run build`: succeeds. `npx vitest run`: 1,612 passed, 65 failed (1,677): the same 65 failures as before, none new (class 1 existing baseline failures from upstream commit `113ce12` and class 3 the intermittent `workerDocuments`, see above). New tests this phase: the operation registry (every operation resolves; 61 + 11 + 17 + 10 listed, 94 distinct in the RC4 family, 188 in all), a role holding only the submit grant, a role without the act grant, the newest-first listing, and cache isolation between people.
+
+Intermittency check: changing a shared transport function made an unrelated test file (`management.test.tsx`, the 3D view) fail 2 runs in 9; it passed 15 of 15 with the original function, so the change was reverted and the affected dialog was fixed in its own screen instead.
+
+Responsive sweep, 19 views (including Department access, Forecast history and Bank reconciliation) at 375, 390, 768, 1024, 1440 and 1920: nothing flagged for overflow, raw identifiers, unnamed controls or script errors.

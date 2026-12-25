@@ -1,0 +1,199 @@
+{
+ "journey": "f24",
+ "title": "Eight-month workbook and automatic refresh without Run",
+ "started": "2026-12-24T05:37:48.786Z",
+ "finished": "2026-12-24T05:38:08.843Z",
+ "mode": "read-only part",
+ "status": "BLOCKED",
+ "evidence": {
+  "reference": {
+   "id": "ff73a7a6-3fc7-4488-8262-049032c45d2d",
+   "trigger": "automatic",
+   "months": [
+    {
+     "month": "2026-11",
+     "expected": "5252075.00",
+     "actual": "5252075.00",
+     "variance": "0.00"
+    },
+    {
+     "month": "2026-12",
+     "expected": "10009925.00",
+     "actual": "10009925.00",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-01",
+     "expected": "22806462.50",
+     "actual": "22806462.50",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-02",
+     "expected": "24907450.00",
+     "actual": "24907450.00",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-03",
+     "expected": "28319512.50",
+     "actual": "28319512.50",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-04",
+     "expected": "32442625.00",
+     "actual": "32442625.00",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-05",
+     "expected": "22079475.00",
+     "actual": "22079475.00",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-06",
+     "expected": "17865025.00",
+     "actual": "17865025.00",
+     "variance": "0.00"
+    }
+   ]
+  },
+  "freshness_before": {
+   "b72f1518-9abe-4aa0-9c74-f8889e074554": {
+    "as_of": "2026-11-01",
+    "trigger": "automatic",
+    "stale": true,
+    "reason": "Records it reads have changed since it was worked out.",
+    "job": {
+     "id": "3e672bf6-7d79-4796-8a2e-0045c7b8fdcb",
+     "state": "queued",
+     "attempts": 2,
+     "error": "ProgrammingError: (sqlalchemy.dialects.postgresql.asyncpg.ProgrammingError) column \"settled_on\" does not exist\n[SQL: SELECT id, settlement_id, amount, status, updated_at, settled_on FROM refund_requests WHERE project_id = $1 AND organization_id = $2 AND status IN ('approved', 'settled', 'reconciled')]\n[parameters: (UUID('2383ab15-faba-45f8-820b-8b8d328bddd8'), UUID('b0aeb9a3-c97d-4786-8f27-ffb5c0acfc09'))]\n(Background on this error at: https://sqlalche.me/e/21/f405)"
+    }
+   }
+  },
+  "newest_historical": {
+   "id": "b72f1518-9abe-4aa0-9c74-f8889e074554",
+   "months": [
+    {
+     "month": "2026-11",
+     "expected": "5252075.00",
+     "actual": "5252075.00",
+     "variance": "0.00"
+    },
+    {
+     "month": "2026-12",
+     "expected": "10009925.00",
+     "actual": "10009925.00",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-01",
+     "expected": "22806462.50",
+     "actual": "22806462.50",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-02",
+     "expected": "24907450.00",
+     "actual": "24907450.00",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-03",
+     "expected": "28319512.50",
+     "actual": "28319512.50",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-04",
+     "expected": "32442625.00",
+     "actual": "32442625.00",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-05",
+     "expected": "22079475.00",
+     "actual": "22079475.00",
+     "variance": "0.00"
+    },
+    {
+     "month": "2027-06",
+     "expected": "17865025.00",
+     "actual": "17865025.00",
+     "variance": "0.00"
+    }
+   ]
+  }
+ },
+ "results": [
+  {
+   "name": "server: the reference snapshot equals the workbook in 8 of 8 months",
+   "result": "PASS",
+   "server": "8/8 (ff73a7a6, automatic)"
+  },
+  {
+   "name": "server: the newest historical snapshot equals the workbook in 8 of 8 months",
+   "result": "PASS",
+   "server": "8/8 (b72f1518, automatic)"
+  },
+  {
+   "name": "screen: the reference snapshot opened by id shows the workbook collections in all eight months",
+   "result": "PASS",
+   "screen": {
+    "2026-11": "₹52,52,075",
+    "2026-12": "₹1,00,09,925",
+    "2027-01": "₹2,28,06,462.50",
+    "2027-02": "₹2,49,07,450",
+    "2027-03": "₹2,83,19,512.50",
+    "2027-04": "₹3,24,42,625",
+    "2027-05": "₹2,20,79,475",
+    "2027-06": "₹1,78,65,025"
+   },
+   "differs": []
+  },
+  {
+   "name": "screen: the freshness bar of the newest historical snapshot states the server refresh job state",
+   "result": "PASS",
+   "server": {
+    "stale": true,
+    "job": {
+     "state": "queued",
+     "attempts": 2,
+     "error": "ProgrammingError: (sqlalchemy.dialects.postgresql.asyncpg.ProgrammingError) column \"settled_on\" does not exist"
+    }
+   },
+   "screen": "Recalculation pending "
+  },
+  {
+   "name": "screen: a refresh job whose last attempt failed is shown as failed (with its error), not only as queued",
+   "result": "FAIL",
+   "server": {
+    "stale": true,
+    "job": {
+     "state": "queued",
+     "attempts": 2,
+     "error": "ProgrammingError: (sqlalchemy.dialects.postgresql.asyncpg.ProgrammingError) column \"settled_on\" does not exist"
+    }
+   },
+   "screen": "Calculated 24/12/2026, 9:54:22 am (1 hour ago) Forecast b72f1518 open exactly this one Historical: figures as of 2026-11-01 Sources read 24/12/2026, 9:54:22 am to 24/12/2026, 9:54:22 am Recalculation pending Covers this project, baseline (no scenario) · 2026-11-01 to 2027-10-31 by month · as of 2026-11-01 · new financing included · reserve ₹0 Records it reads have changed since it was worked out. A refresh is queued. Sources: 16 complete, 2 partial, 4 unavailable. The contract does not say whether a forecast was started by a person or by the server. This page checks every 15 seconds and shows a newer forecast as soon as one exists, whoever started it."
+  },
+  {
+   "name": "BLOCKED",
+   "result": "BLOCKED",
+   "reason": "the automatic refresh job fails on the server",
+   "on": "backend (refresh query refund_requests.settled_on / worker)",
+   "forecast": "b72f1518-9abe-4aa0-9c74-f8889e074554",
+   "stale": true,
+   "job": {
+    "id": "3e672bf6-7d79-4796-8a2e-0045c7b8fdcb",
+    "state": "queued",
+    "attempts": 2,
+    "error": "ProgrammingError: (sqlalchemy.dialects.postgresql.asyncpg.ProgrammingError) column \"settled_on\" does not exist\n[SQL: SELECT id, settlement_id, amount, status, updated_at, settled_on FROM refund_requests WHERE project_id = $1 AND organization_id = $2 AND status IN ('approved', 'settled', 'reconciled')]\n[parameters: (UUID('2383ab15-faba-45f8-820b-8b8d328bddd8'), UUID('b0aeb9a3-c97d-4786-8f27-ffb5c0acfc09'))]\n(Background on this error at: https://sqlalche.me/e/21/f405)"
+   },
+   "error": "ProgrammingError: (sqlalchemy.dialects.postgresql.asyncpg.ProgrammingError) column \"settled_on\" does not exist"
+  }
+ ]
+}

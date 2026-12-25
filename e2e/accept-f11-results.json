@@ -1,0 +1,190 @@
+{
+ "journey": "f11",
+ "title": "Facility draw is financing, cash before expenses ₹3.5 crore",
+ "started": "2026-12-24T05:31:37.892Z",
+ "finished": "2026-12-24T05:31:50.376Z",
+ "mode": "read-only",
+ "status": "READ-ONLY PASS",
+ "evidence": {
+  "fixture": {
+   "project": "7f7e81df-7ab4-474e-84c3-52485cc12f66",
+   "facility": "0789e165-efe3-4f92-a7ce-995434190dd7",
+   "forecast": "b0c78ec8-bbed-4304-8964-898f5b093003"
+  },
+  "forecast_first_period": {
+   "start": "2026-12-01",
+   "opening": "5000000.00",
+   "collected": "10000000.00",
+   "other_in": "0.00",
+   "financing_in": "20000000.00",
+   "operating_out": "0.00",
+   "investing_out": "0.00",
+   "closing": "35000000.00"
+  },
+  "screens": [
+   "/private/tmp/claude-501/-Users-hirelexainfotech-Documents-GitHub-Construction-frontend/81ea1a2a-fd0a-4da4-9232-9f7219c7f450/scratchpad/shots/f11-facilities.png",
+   "/private/tmp/claude-501/-Users-hirelexainfotech-Documents-GitHub-Construction-frontend/81ea1a2a-fd0a-4da4-9232-9f7219c7f450/scratchpad/shots/f11-inflows.png",
+   "/private/tmp/claude-501/-Users-hirelexainfotech-Documents-GitHub-Construction-frontend/81ea1a2a-fd0a-4da4-9232-9f7219c7f450/scratchpad/shots/f11-forecast.png"
+  ]
+ },
+ "results": [
+  {
+   "name": "server: sanctioned ₹5 crore, drawn ₹2 crore, undrawn ₹3 crore, outstanding ₹2 crore",
+   "result": "PASS",
+   "server": {
+    "sanctioned": "50000000.00",
+    "drawn": "20000000.00",
+    "undrawn": "30000000.00",
+    "outstanding": "20000000.00"
+   }
+  },
+  {
+   "name": "server: undrawn = sanctioned − drawn, outstanding = drawn (no repayment yet)",
+   "result": "PASS",
+   "server": "50000000.00 − 20000000.00 = 30000000.00"
+  },
+  {
+   "name": "server: the draw event is approved (independent decision on record)",
+   "result": "PASS",
+   "server": {
+    "status": "approved",
+    "kind": "draw",
+    "principal": "20000000.00"
+   }
+  },
+  {
+   "name": "server: opening balance ₹50 lakh on the project bank account",
+   "result": "PASS",
+   "server": "5000000.00"
+  },
+  {
+   "name": "server: the ₹2 crore draw is a financing inflow, linked to the draw event",
+   "result": "PASS",
+   "server": [
+    "financing/recorded/20000000.00/debt_event"
+   ]
+  },
+  {
+   "name": "server: no operating (revenue-like) inflow carries the draw amount",
+   "result": "PASS",
+   "server": [
+    "operating/cleared/10000000.00"
+   ]
+  },
+  {
+   "name": "server: the customer receipt is a cleared operating inflow of ₹1 crore",
+   "result": "PASS",
+   "server": [
+    "cleared/10000000.00"
+   ]
+  },
+  {
+   "name": "server: recognized revenue is unavailable (null), never the draw and never zero",
+   "result": "PASS",
+   "server": [
+    null
+   ]
+  },
+  {
+   "name": "server: a forecast version exists for the project (the fixture one when listed)",
+   "result": "PASS",
+   "server": "b0c78ec8 as of 2026-12-23, financing true, 1 listed"
+  },
+  {
+   "name": "server: that forecast is not stale",
+   "result": "PASS",
+   "server": {
+    "stale": false,
+    "reason": null
+   }
+  },
+  {
+   "name": "server forecast, first period: opening ₹50 lakh + receipt ₹1 crore + draw ₹2 crore = ₹3.5 crore before expenses",
+   "result": "PASS",
+   "server": {
+    "start": "2026-12-01",
+    "opening": "5000000.00",
+    "collected": "10000000.00",
+    "other_in": "0.00",
+    "financing_in": "20000000.00",
+    "operating_out": "0.00",
+    "investing_out": "0.00",
+    "closing": "35000000.00"
+   }
+  },
+  {
+   "name": "server forecast: the draw is in financing in, not in collected or other in",
+   "result": "PASS",
+   "server": {
+    "start": "2026-12-01",
+    "opening": "5000000.00",
+    "collected": "10000000.00",
+    "other_in": "0.00",
+    "financing_in": "20000000.00",
+    "operating_out": "0.00",
+    "investing_out": "0.00",
+    "closing": "35000000.00"
+   }
+  },
+  {
+   "name": "screen Facilities: ₹5,00,00,000 sanctioned, ₹2,00,00,000 drawn, ₹3,00,00,000 undrawn, ₹2,00,00,000 outstanding (as the server)",
+   "result": "PASS",
+   "screen": {
+    "Reference": "F11-07f330",
+    "Purpose": "Construction finance (synthetic)",
+    "Status": "active",
+    "Sanctioned": "₹5,00,00,000",
+    "Drawn": "₹2,00,00,000",
+    "Undrawn": "₹3,00,00,000",
+    "Outstanding principal": "₹2,00,00,000",
+    "Accrued interest": "₹0"
+   }
+  },
+  {
+   "name": "screen Cash inflows: the ₹2,00,00,000 draw is listed under \"Financing received (loans) — not revenue\"",
+   "result": "PASS",
+   "screen": [
+    "financing/recorded/₹2,00,00,000"
+   ]
+  },
+  {
+   "name": "screen Cash inflows: the operating list holds the ₹1,00,00,000 receipt and not the draw",
+   "result": "PASS",
+   "screen": [
+    "operating/cleared/₹1,00,00,000"
+   ]
+  },
+  {
+   "name": "screen Cash inflows: operating total equals the server operating total",
+   "result": "PASS",
+   "server": "1000000000",
+   "screen": "₹1,00,00,000"
+  },
+  {
+   "name": "screen Forecast (opened by id): opening ₹50,00,000, collected ₹1,00,00,000, financing in ₹2,00,00,000, operating out ₹0, closing ₹3,50,00,000",
+   "result": "PASS",
+   "screen": {
+    "Period": "2026-12-01",
+    "Opening": "₹50,00,000",
+    "Collected": "₹1,00,00,000",
+    "Other in": "₹0",
+    "Financing in": "₹2,00,00,000",
+    "Operating out": "₹0",
+    "Investing out": "₹0",
+    "Principal": "₹0",
+    "Interest": "₹0",
+    "Fees": "₹0",
+    "Closing": "₹3,50,00,000",
+    "Restricted": "₹0",
+    "Available": "₹3,50,00,000",
+    "Gap": "₹0"
+   }
+  },
+  {
+   "name": "screen Forecast shows the version that was asked for",
+   "result": "PASS",
+   "server": "b0c78ec8-bbed-4304-8964-898f5b093003",
+   "screen": "b0c78ec8"
+  }
+ ]
+}

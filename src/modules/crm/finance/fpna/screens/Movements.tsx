@@ -10,7 +10,6 @@ import {
   Textarea,
   useToast,
 } from '@shared/components'
-import { errorMessage } from '@shared/api/client'
 import { IntentKeys, fpna, isStaleVersion, type rc4 } from '@shared/api/planning'
 import {
   NamedSelect,
@@ -21,6 +20,9 @@ import {
 } from '@shared/planning'
 import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
+import UnusedActions from '../UnusedActions'
+import CarryBalances from '../CarryBalances'
+import BudgetPool from '../BudgetPool'
 import { useLabels } from '../lookupApi'
 import { usePagedList } from '../usePagedList'
 import {
@@ -28,11 +30,16 @@ import {
   KIND_TEXT,
   TRANSFER_KINDS,
   buildMove,
+  kindOf,
+  movementError,
   net,
   type Cell,
+  type Choice,
   type Dest,
   type Kind,
 } from '../moveModel'
+import { SPANS_OTHERS, querySpansOthers } from '../unusedModel'
+import { DeptLimitNote, SpansOthersNote, useDeptView } from './planParts'
 import { label } from '../format'
 import { DecisionBar, LoadMore, Money, Panel, StatusBadge } from '../ui'
 
@@ -44,6 +51,7 @@ import { DecisionBar, LoadMore, Money, Panel, StatusBadge } from '../ui'
  */
 export default function Movements({ mode }: { mode: 'carry' | 'transfer' }) {
   const { projectId, fiscalStart, months, range, scope, can } = useFpna()
+  const { limited } = useDeptView()
   const labels = useLabels()
   const kinds = mode === 'carry' ? CARRY_KINDS : TRANSFER_KINDS
   const plans = usePagedList(`fpna-mv-plans:${projectId}:${fiscalStart}`, (cursor) =>
@@ -55,7 +63,11 @@ export default function Movements({ mode }: { mode: 'carry' | 'transfer' }) {
     }),
   )
   const [planId, setPlanId] = useState('')
-  const plan = plans.items.find((p) => p.id === planId)
+  const found = plans.items.find((p) => p.id === planId)
+  // The chosen budget is kept while the list is read again after a save, so the panels keep their own state (no remount).
+  const [lastPlan, setLastPlan] = useState<rc4.Rc4Plan | undefined>(undefined)
+  if (found && found !== lastPlan) setLastPlan(found)
+  const plan = found ?? (lastPlan?.id === planId ? lastPlan : undefined)
   const use = useRc2Query(
     `fpna-mv-use:${projectId}:${scope}:${planId}`,
     () =>
@@ -68,6 +80,10 @@ export default function Movements({ mode }: { mode: 'carry' | 'transfer' }) {
       }),
     Boolean(planId),
   )
+  // The last good rows are kept while a read repeats after a save, so the panels below keep their own "saved" message and form state
+  // instead of being removed and remounted for the moment the figures are fetched again.
+  const [lastRows, setLastRows] = useState<readonly rc4.Rc4Use[]>([])
+  if (use.status === 'ready' && use.data.items !== lastRows) setLastRows(use.data.items)
   const cells: (Cell & { text: string })[] = (use.data?.items ?? []).map((r) => ({
     plan_id: r.plan_id,
     line_key: r.line_key,
@@ -93,12 +109,14 @@ export default function Movements({ mode }: { mode: 'carry' | 'transfer' }) {
             onChange={setPlanId}
           />
         </FormField>
+        <DeptLimitNote className="mt-2" />
         <p className="mt-2 text-caption text-foreground-muted">
           Movements stay inside one project. Authority only changes through an approved supplement;
           a carry or transfer only moves it.
         </p>
       </Card>
-      {plan && (
+      {plan && querySpansOthers(use, limited) && <SpansOthersNote what="Budget lines" />}
+      {plan && !querySpansOthers(use, limited) && (
         <QueryBoundary
           query={use}
           what="Budget lines"
@@ -119,6 +137,13 @@ export default function Movements({ mode }: { mode: 'carry' | 'transfer' }) {
           )}
         </QueryBoundary>
       )}
+      {mode === 'carry' && plan && lastRows.length > 0 && can('fpna_budget:edit') && (
+        <UnusedActions plan={plan} rows={lastRows} />
+      )}
+      {mode === 'carry' && plan && lastRows.length > 0 && can('fpna_budget:view') && (
+        <BudgetPool plan={plan} rows={lastRows} />
+      )}
+      {mode === 'carry' && plan && <CarryBalances planId={plan.id} />}
       <History planId={planId} mode={mode} />
     </div>
   )
@@ -133,16 +158,17 @@ function Builder({
   can,
 }: {
   mode: 'carry' | 'transfer'
-  kinds: Kind[]
+  kinds: Choice[]
   plan: rc4.Rc4Plan
   cells: (Cell & { text: string })[]
   months: string[]
   can: boolean
 }) {
   const { projectId } = useFpna()
+  const { limited } = useDeptView()
   const toast = useToast()
   const keys = useRef(new IntentKeys())
-  const [kind, setKind] = useState<Kind>(kinds[0])
+  const [kind, setKind] = useState<Choice>(kinds[0])
   const [src, setSrc] = useState('')
   const [amount, setAmount] = useState('')
   const [dests, setDests] = useState<{ cell: string; amount: string }[]>([{ cell: '', amount: '' }])
@@ -173,7 +199,7 @@ function Builder({
   const input: rc4.Rc4MoveInput | null =
     problems.length === 0
       ? {
-          kind,
+          kind: kindOf(kind),
           reason: reason.trim(),
           legs: built.legs,
           reserve_delta: built.reserve_delta,
@@ -183,8 +209,9 @@ function Builder({
   const sent = JSON.stringify(input)
   const current = preview !== null && preview.sent === sent
   const cellOptions = cells.map((c) => ({ id: `${c.line_key}|${c.month}`, label: c.text }))
-  const needsDest = kind === 'transfer' || kind === 'defer' || kind === 'supplement'
-  const needsSource = kind !== 'supplement'
+  const needsDest =
+    kind === 'transfer' || kind === 'defer' || kind === 'supplement' || kind === 'release'
+  const needsSource = kind !== 'supplement' && kind !== 'release'
 
   const run = async () => {
     if (!input) return
@@ -201,7 +228,7 @@ function Builder({
       })
     } catch (e) {
       setPreview(null)
-      setError(errorMessage(e))
+      setError(movementError(e, limited))
     } finally {
       setBusy('')
     }
@@ -222,7 +249,7 @@ function Builder({
       setError(
         isStaleVersion(e) || (e as { code?: string }).code === 'stale_preview'
           ? 'The budget changed since the preview. Preview again.'
-          : errorMessage(e),
+          : movementError(e, limited),
       )
     } finally {
       setBusy('')
@@ -236,7 +263,7 @@ function Builder({
             options={kinds.map((k) => ({ id: k, label: KIND_TEXT[k] }))}
             value={kind}
             onChange={(k) => {
-              setKind(k as Kind)
+              setKind(k as Choice)
               setPreview(null)
             }}
           />
@@ -384,10 +411,14 @@ function Builder({
           ))}
         </div>
       )}
-      {error && (
-        <p role="alert" className="mt-2 text-danger">
-          {error}
-        </p>
+      {error === SPANS_OTHERS ? (
+        <SpansOthersNote />
+      ) : (
+        error && (
+          <p role="alert" className="mt-2 text-danger">
+            {error}
+          </p>
+        )
       )}
       {problems[0] && <p className="mt-2 text-caption text-foreground-muted">{problems[0]}</p>}
       <div className="mt-3 flex flex-wrap gap-3">
@@ -404,56 +435,69 @@ function Builder({
 
 function History({ planId, mode }: { planId: string; mode: 'carry' | 'transfer' }) {
   const { projectId } = useFpna()
+  const { limited } = useDeptView()
   const list = usePagedList(`fpna-moves:${projectId}:${planId}`, (cursor) =>
     fpna.adjustments.list(projectId, { ...(planId ? { plan_id: planId } : {}), limit: 20, cursor }),
   )
-  const kinds = new Set<Kind>(mode === 'carry' ? CARRY_KINDS : TRANSFER_KINDS)
+  const kinds = new Set<Kind>((mode === 'carry' ? CARRY_KINDS : TRANSFER_KINDS).map(kindOf))
   return (
     <Panel title="Movements">
-      <QueryBoundary
-        query={list.query}
-        what="Movements"
-        operations={['rc4ListAdjustments']}
-        isEmpty={(d) => d.items.length === 0}
-        emptyTitle="No movements yet"
-      >
-        {() => (
-          <>
-            <DataTable
-              embedded
-              rowKey={(m) => m.id}
-              rows={list.items.filter((m) => kinds.has(m.data.kind))}
-              emptyMessage="No movements of this kind."
-              columns={[
-                { id: 'k', header: 'Kind', render: (m) => <Badge>{label(m.data.kind)}</Badge> },
-                { id: 'r', header: 'Reason', render: (m) => m.data.reason },
-                { id: 's', header: 'Status', render: (m) => <StatusBadge status={m.status} /> },
-                { id: 'e', header: 'Applied', render: (m) => m.effective_at ?? 'Not applied' },
-                {
-                  id: 'a',
-                  header: 'Decision',
-                  render: (m) => (
-                    <DecisionBar
-                      record={{
-                        id: m.id,
-                        version: m.version,
-                        status: m.status,
-                        approval_id: m.approval_id,
-                        actions: m.actions,
-                      }}
-                      noun="movement"
-                      permission="fpna_transfer:act"
-                      run={(key, body) => fpna.adjustments.act(projectId, key, m.id, body)}
-                      onDone={list.reload}
-                    />
-                  ),
-                },
-              ]}
-            />
-            <LoadMore list={list} />
-          </>
-        )}
-      </QueryBoundary>
+      {querySpansOthers(list.query, limited) ? (
+        <SpansOthersNote what="Movements" />
+      ) : (
+        <QueryBoundary
+          query={list.query}
+          what="Movements"
+          operations={['rc4ListAdjustments']}
+          isEmpty={(d) => d.items.length === 0}
+          emptyTitle="No movements yet"
+        >
+          {() => (
+            <>
+              <DataTable
+                embedded
+                rowKey={(m) => m.id}
+                rows={list.items.filter((m) => kinds.has(m.data.kind))}
+                emptyMessage="No movements of this kind."
+                columns={[
+                  { id: 'k', header: 'Kind', render: (m) => <Badge>{label(m.data.kind)}</Badge> },
+                  { id: 'r', header: 'Reason', render: (m) => m.data.reason },
+                  { id: 's', header: 'Status', render: (m) => <StatusBadge status={m.status} /> },
+                  {
+                    id: 'e',
+                    header: 'Applied',
+                    render: (m) =>
+                      m.effective_at
+                        ? new Date(m.effective_at).toLocaleString('en-IN')
+                        : 'Not applied',
+                  },
+                  {
+                    id: 'a',
+                    header: 'Decision',
+                    render: (m) => (
+                      <DecisionBar
+                        record={{
+                          id: m.id,
+                          version: m.version,
+                          status: m.status,
+                          approval_id: m.approval_id,
+                          actions: m.actions,
+                        }}
+                        noun="movement"
+                        permission="fpna_transfer:act"
+                        submitPermission="fpna_transfer:submit"
+                        run={(key, body) => fpna.adjustments.act(projectId, key, m.id, body)}
+                        onDone={list.reload}
+                      />
+                    ),
+                  },
+                ]}
+              />
+              <LoadMore list={list} />
+            </>
+          )}
+        </QueryBoundary>
+      )}
     </Panel>
   )
 }

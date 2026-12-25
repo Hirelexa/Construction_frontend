@@ -1,0 +1,105 @@
+{
+  "at": "2026-12-23T13:33:56.985Z",
+  "results": [
+    {
+      "name": "a limited person is told what they are limited to",
+      "result": "FAIL",
+      "note": "Limited access."
+    },
+    {
+      "name": "screens that mix departments are not offered",
+      "result": "PASS",
+      "note": "none offered"
+    },
+    {
+      "name": "their own department screens are offered",
+      "result": "PASS",
+      "note": "all offered"
+    },
+    {
+      "name": "no organization scope toggle",
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "name": "a direct link to forecast is closed with the reason",
+      "result": "PASS",
+      "note": "This screen is closed to you"
+    },
+    {
+      "name": "a direct link to fund-transfers is closed with the reason",
+      "result": "PASS",
+      "note": "This screen is closed to you"
+    },
+    {
+      "name": "a direct link to matching is closed with the reason",
+      "result": "PASS",
+      "note": "do not have access to this screen"
+    },
+    {
+      "name": "a direct link to forecast-history is closed with the reason",
+      "result": "PASS",
+      "note": "This screen is closed to you"
+    },
+    {
+      "name": "a direct link to close is closed with the reason",
+      "result": "PASS",
+      "note": "do not have access to this screen"
+    },
+    {
+      "name": "the server says limited, to Marketing",
+      "result": "PASS",
+      "note": "You see and prepare only these departments on this project."
+    },
+    {
+      "name": "the server refuses forecasts to a limited person",
+      "result": "PASS",
+      "note": "403"
+    },
+    {
+      "name": "the server refuses forecast versions to a limited person",
+      "result": "PASS",
+      "note": "403"
+    },
+    {
+      "name": "the server refuses bank rows to a limited person",
+      "result": "PASS",
+      "note": "403"
+    },
+    {
+      "name": "the server refuses transfers to a limited person",
+      "result": "PASS",
+      "note": "403"
+    },
+    {
+      "name": "budgets are listed (only those whose every line is theirs)",
+      "result": "PASS",
+      "note": "200, 0 budget(s)"
+    },
+    {
+      "name": "the Finance Head (all departments) is offered every screen, with no limit banner",
+      "result": "FAIL",
+      "note": "Consolidated forecast"
+    },
+    {
+      "name": "the screen shows the person's own access and the existing limits",
+      "result": "PASS",
+      "note": "Not limited No department limit is set for you, so you see every department on this project."
+    },
+    {
+      "name": "a limit is added from the screen",
+      "result": "PASS",
+      "note": "1 row(s) for Viewer"
+    },
+    {
+      "name": "the person is then limited, according to the server",
+      "result": "PASS",
+      "note": "You see and prepare only these departments on this project."
+    },
+    {
+      "name": "the limit is removed from the screen and the person is not limited again",
+      "result": "PASS",
+      "note": ""
+    }
+  ]
+}

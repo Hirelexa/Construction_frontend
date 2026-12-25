@@ -36,3 +36,37 @@ Test budgets in several fiscal years (including FY2034), extra facilities and dr
 ## Tests
 
 - Failing tests are classified in `FPNA_UAT_RESULTS.md` section 6; none is a regression from this work. Several FP&A screens (departments, projects, revenue, cash registers, reconciliation, reports) are covered by live checks and the text audit but have no dedicated component test.
+
+## Gaps after the final stabilisation phase (23 December 2026)
+
+| Gap                                                                                             | Owner             | Detail                                                            |
+| ----------------------------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------- |
+| Plan lines dated before activation are dropped from the forecast                                | backend           | defect 1; F24                                                     |
+| Reversing an approved bank match from the Matching screen is refused                            | backend           | defect 8                                                          |
+| The organization cash register counts matched transfer legs as cash                             | backend           | defect 9; F22                                                     |
+| Forecast comparison returns 404                                                                 | backend           | defect 10; no screen uses it                                      |
+| Four insight rules missing                                                                      | backend           | F17                                                               |
+| F03, F10, F11 exact fixtures                                                                    | backend           | `FRONTEND_FIXTURE_REQUESTS.md`                                    |
+| The Accounts Checker holds no approval grant; edit does not include submit                      | business decision | `RC4_BUSINESS_SIGNOFF.md`                                         |
+| The older Finance "Collection matrix" and "Rolling forecast" screens were not exercised for F24 | frontend          | need a scenario from the plan page and a role that can create one |
+| Closed-period transfer checks were not repeated in the browser                                  | frontend          | covered by the backend's own tests                                |
+| Procurement and accounts payable                                                                | RC5               | F09                                                               |
+
+## Update, evening of 23 December 2026
+
+Closed: forecast list order, historical forecast for the collection forecast and matrix, `marketing_plan`, submit grants, milestone template repeat, lead sources for the Marketing Head, the destination-project approval workflow. Still open:
+
+| Gap                                                                                                          | Owner                          |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| FP&A Rolling cash flow collections for November to January (cash register re-dates or drops past plan lines) | backend                        |
+| Reversing an approved bank match from the screen (versions cannot be read)                                   | backend                        |
+| Organization cash register counts matched transfer legs                                                      | backend                        |
+| Match submit needs `fpna_bank:act` (an Accounts Maker cannot send their own match)                           | backend, RC4.3                 |
+| Department scope; bank-reconciliation maker-checker screens; forecast versioning                             | backend, RC4.3 (not published) |
+| F03, F10, F11, Workflow A and E fixtures; four insight rules                                                 | backend                        |
+| The importer's tower plans, and the queue's `allowed_actions` for a non-Checker, not re-tested               | frontend                       |
+| Procurement and accounts payable                                                                             | RC5                            |
+
+## After RC4.3 (evening of 23 December 2026)
+
+Closed: bank match maker-checker screens, department access (screen and enforcement of what the server closes), forecast versioning (history, recalculation, comparison), reversal of an approved match from the screen, the Reverse dialog's stale versions. Open on the frontend: export, search and browser-history checks for a department-limited person, multiple role assignments on one person, the Consolidated screen for a transfer run from a project with no organization forecast, and the dashboard totals in the browser for a limited person. Open on the backend: the employee register columns and effective access of another person, a per-person draft owner for matches, monthly figures in forecast versions, and defects 1 and 9 of `BACKEND_DEFECT_HANDOFF.md`.

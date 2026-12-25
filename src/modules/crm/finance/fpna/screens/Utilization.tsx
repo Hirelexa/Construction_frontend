@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, DataTable, FormField, Input } from '@shared/components'
 import { fpna, type rc4 } from '@shared/api/planning'
 import { QueryBoundary, monthLabel } from '@shared/planning'
@@ -8,6 +8,9 @@ import { LookupField } from '../LookupField'
 import { useLabels } from '../lookupApi'
 import { usePagedList } from '../usePagedList'
 import { LoadMore, Money, SourceList } from '../ui'
+import { unusedByLine } from '../unusedModel'
+import { BASE } from '../screens'
+import { DeptLimitNote } from './planParts'
 
 /**
  * S06 Budget utilisation. Revised authority = baseline + approved movements. Consumed includes
@@ -58,6 +61,7 @@ export default function Utilization() {
   const key = (r: rc4.Rc4Use) => `${r.plan_id}:${r.line_key}:${r.month}`
   return (
     <div className="flex flex-col gap-4">
+      <DeptLimitNote />
       <Card>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <FormField label="From (inclusive)">
@@ -122,6 +126,71 @@ export default function Utilization() {
                     . A real liability is never hidden because the budget is exceeded.
                   </p>
                 )}
+                <Card padded={false}>
+                  <div className="px-4 pt-4">
+                    <h3 className="text-label font-medium">Unused budget by line</h3>
+                    <p className="text-caption text-foreground-muted">
+                      Eligible unused is what the server says may still be moved (transferable): it
+                      already leaves out consumed cost, open commitments and amounts reserved by
+                      pending movements. Review a line for carry-forward, redistribution or transfer
+                      on{' '}
+                      <Link className="text-brand hover:underline" to={`${BASE}/carry`}>
+                        Carry-forward and redistribution
+                      </Link>
+                      ; nothing here moves money.
+                    </p>
+                  </div>
+                  <DataTable
+                    embedded
+                    rowKey={(r) => r.key}
+                    rows={unusedByLine(list.items, labels)}
+                    columns={[
+                      { id: 'l', header: 'Line', render: (r) => `${r.department} · ${r.category}` },
+                      { id: 'n', header: 'Months', render: (r) => r.months },
+                      {
+                        id: 'rv',
+                        header: 'Revised authority',
+                        render: (r) => <Money value={r.revised} />,
+                      },
+                      { id: 'pd', header: 'Paid', render: (r) => <Money value={r.paid} /> },
+                      {
+                        id: 'up',
+                        header: 'Unpaid, consumed',
+                        render: (r) => <Money value={r.unpaid} />,
+                      },
+                      {
+                        id: 'cm',
+                        header: 'Open commitments',
+                        render: (r) => <Money value={r.commitments} />,
+                      },
+                      {
+                        id: 'el',
+                        header: 'Eligible unused',
+                        render: (r) => (
+                          <span>
+                            <Money value={r.eligible} strong />
+                            {r.overrunMonths > 0 && (
+                              <Badge tone="danger" className="ml-1">
+                                {r.overrunMonths} overrun{' '}
+                                {r.overrunMonths === 1 ? 'month' : 'months'}
+                              </Badge>
+                            )}
+                          </span>
+                        ),
+                      },
+                      {
+                        id: 'ck',
+                        header: 'Check',
+                        render: (r) =>
+                          r.reconciles ? (
+                            <Badge tone="success">Reconciles</Badge>
+                          ) : (
+                            <Badge tone="warning">Differs from the server</Badge>
+                          ),
+                      },
+                    ]}
+                  />
+                </Card>
                 <Card padded={false}>
                   <DataTable
                     rowKey={key}

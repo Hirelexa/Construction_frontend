@@ -1,0 +1,2089 @@
+{
+ "generated_from": {
+  "runtime": "live3.json",
+  "runtime_sha256": "82cc4d73405243280420fe6d6157e488e2b74b42c04baef050604104a27213d7",
+  "contracts": {
+   "RC2": "63bf2cf1819d8c9eeb619070c99054bb88f59b94b2c88c44d4effc78dcc761c9",
+   "RC3": "5fa8f0d5d4e64837e4de56ad0503a5ec79a2e30681f6c064bdec6fd6ff19af2a",
+   "RC3.1": "846a87295a9f888f94a8b8395fba6dd25ad1e1bd310230d7fd67d13c3ee22603",
+   "RC4": "9113bc79f4a1c24958cb774765e0a15f00769b66ce4320430ce64774b081132e",
+   "RC4.1": "67440c1a7c32888d80dd35c3ac5500b12c75f2be265b4a41e020bae0bf912954",
+   "RC4.2": "9f6d1d8714f5efb2613a1883b45ef4d8dd9b72ff098459d954326a24c90bb019",
+   "RC4.3": "207a8b64a1db2ccd1d3f153c2728543a1a567665ead79441816eb92f6f064234",
+   "RC4.3.1": "c527264c432445613bf02ab0764689cd8ad07b4a85d9de878549095e2ca7ad75",
+   "RC4.3.2": "b595996920f040eaf72127dca78f9f8418e580c2fd9873ec1cca1e81c5e71118"
+  }
+ },
+ "counts": {
+  "listings": {
+   "RC2": 68,
+   "RC3": 20,
+   "RC3.1": 6,
+   "RC4": 61,
+   "RC4.1": 11,
+   "RC4.2": 17,
+   "RC4.3": 10,
+   "RC4.3.1": 4,
+   "RC4.3.2": 34
+  },
+  "listings_total": 231,
+  "distinct": 226,
+  "restated": 5,
+  "runtime_operations": 1101,
+  "runtime_in_planning_families": 254,
+  "runtime_fpna": 129
+ },
+ "restated": [
+  {
+   "id": "rc41UploadDebtEvidence",
+   "releases": [
+    "RC4.1",
+    "RC4.2"
+   ]
+  },
+  {
+   "id": "rc41ListMappings",
+   "releases": [
+    "RC4.1",
+    "RC4.2"
+   ]
+  },
+  {
+   "id": "rc41CreateMapping",
+   "releases": [
+    "RC4.1",
+    "RC4.2"
+   ]
+  },
+  {
+   "id": "rc41DeleteMapping",
+   "releases": [
+    "RC4.1",
+    "RC4.2"
+   ]
+  },
+  {
+   "id": "rc41UpdateMapping",
+   "releases": [
+    "RC4.1",
+    "RC4.2"
+   ]
+  }
+ ],
+ "contract_not_at_runtime": [],
+ "proposed_not_yet_at_runtime": [],
+ "method_or_path_differs": [],
+ "renamed_at_runtime": [],
+ "permission_differs": [
+  {
+   "id": "rc41CreateLender",
+   "note": "same method and path; permission differs (none vs fpna_setup:manage)"
+  },
+  {
+   "id": "rc41GetCashState",
+   "note": "same method and path; permission differs (none vs fpna_cash:view)"
+  },
+  {
+   "id": "rc41ListBasisSnapshots",
+   "note": "same method and path; permission differs (none vs fpna_budget:view)"
+  },
+  {
+   "id": "rc41ListLenders",
+   "note": "same method and path; permission differs (none vs fpna_setup:view)"
+  },
+  {
+   "id": "rc41ListSources",
+   "note": "same method and path; permission differs (none vs fpna_setup:view)"
+  },
+  {
+   "id": "rc41UpdateLender",
+   "note": "same method and path; permission differs (none vs fpna_setup:manage)"
+  }
+ ],
+ "server_only": [
+  {
+   "id": "delete_milestone_template_api_v1_projects__project_id__milestone_templates__template_id__delete",
+   "op": "DELETE /milestone-templates/{template_id}",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "list_bookings_api_v1_projects__project_id__bookings_get",
+   "op": "GET /bookings",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "get_booking_api_v1_projects__project_id__bookings__booking_id__get",
+   "op": "GET /bookings/{booking_id}",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "list_contracts_api_v1_projects__project_id__bookings__booking_id__contracts_get",
+   "op": "GET /bookings/{booking_id}/contracts",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "booking_finance_api_v1_projects__project_id__bookings__booking_id__finance_get",
+   "op": "GET /bookings/{booking_id}/finance",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "owner_details_api_v1_projects__project_id__bookings__booking_id__owner_details_get",
+   "op": "GET /bookings/{booking_id}/owner-details",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "get_settlement_api_v1_projects__project_id__bookings__booking_id__settlement_get",
+   "op": "GET /bookings/{booking_id}/settlement",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "get_booking_workflow_api_v1_projects__project_id__bookings__booking_id__workflow_get",
+   "op": "GET /bookings/{booking_id}/workflow",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "booking_stats_api_v1_projects__project_id__bookings_stats_get",
+   "op": "GET /bookings/stats",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "booking_terms_api_v1_projects__project_id__bookings_terms_get",
+   "op": "GET /bookings/terms",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "list_milestone_templates_api_v1_projects__project_id__milestone_templates_get",
+   "op": "GET /milestone-templates",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "list_plans_api_v1_projects__project_id__payment_plans_get",
+   "op": "GET /payment-plans",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "update_details_api_v1_projects__project_id__bookings__booking_id__details_patch",
+   "op": "PATCH /bookings/{booking_id}/details",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "update_registration_handover_api_v1_projects__project_id__bookings__booking_id__registration_handover_patch",
+   "op": "PATCH /bookings/{booking_id}/registration-handover",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "update_milestone_template_api_v1_projects__project_id__milestone_templates__template_id__patch",
+   "op": "PATCH /milestone-templates/{template_id}",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "update_plan_api_v1_projects__project_id__payment_plans__plan_id__patch",
+   "op": "PATCH /payment-plans/{plan_id}",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "create_booking_api_v1_projects__project_id__bookings_post",
+   "op": "POST /bookings",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "advance_booking_workflow_api_v1_projects__project_id__bookings__booking_id__advance_step_post",
+   "op": "POST /bookings/{booking_id}/advance-step",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "log_communication_api_v1_projects__project_id__bookings__booking_id__communications_post",
+   "op": "POST /bookings/{booking_id}/communications",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "generate_contract_api_v1_projects__project_id__bookings__booking_id__contracts_post",
+   "op": "POST /bookings/{booking_id}/contracts",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "apply_payment_plan_api_v1_projects__project_id__bookings__booking_id__payment_plan_post",
+   "op": "POST /bookings/{booking_id}/payment-plan",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "create_settlement_api_v1_projects__project_id__bookings__booking_id__settlement_post",
+   "op": "POST /bookings/{booking_id}/settlement",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "booking_actions_api_v1_projects__project_id__bookings_actions_post",
+   "op": "POST /bookings/actions",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "create_milestone_template_api_v1_projects__project_id__milestone_templates_post",
+   "op": "POST /milestone-templates",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "apply_milestone_template_api_v1_projects__project_id__milestone_templates__template_id__apply_post",
+   "op": "POST /milestone-templates/{template_id}/apply",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "seed_default_milestone_template_api_v1_projects__project_id__milestone_templates_seed_default_post",
+   "op": "POST /milestone-templates/seed-default",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "create_plan_api_v1_projects__project_id__payment_plans_post",
+   "op": "POST /payment-plans",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "complete_stage_api_v1_projects__project_id__payment_plans__plan_id__stages__seq__complete_post",
+   "op": "POST /payment-plans/{plan_id}/stages/{seq}/complete",
+   "permission": null,
+   "area": "other module"
+  },
+  {
+   "id": "replace_parties_api_v1_projects__project_id__bookings__booking_id__parties_put",
+   "op": "PUT /bookings/{booking_id}/parties",
+   "permission": null,
+   "area": "other module"
+  }
+ ],
+ "operations": [
+  {
+   "id": "actBilling",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/billing-batches/{id}/actions",
+   "permission": "billing:action",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "actException",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/planning-exceptions/{id}/actions",
+   "permission": "planning:resolve",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "actFollowup",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/collection-followups/{id}/actions",
+   "permission": "collections:action",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "actLoan",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/customer-loans/{id}/actions",
+   "permission": "loans:action",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "actMarketingPlan",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/marketing-plans/{id}/actions",
+   "permission": "marketing_planning:action",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "actPaymentSubmission",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/payment-submissions/{id}/actions",
+   "permission": "payment_evidence:action",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "actRefund",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/refund-requests/{id}/actions",
+   "permission": "refunds:action",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "actSalesPlan",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/sales-plans/{plan_id}/actions",
+   "permission": "sales_planning:action",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "ageing",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/receivables/ageing",
+   "permission": "collections:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "collections",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/collection-forecasts",
+   "permission": "collections:view",
+   "browser": "driven by fpna-f10-ui, fpna-f14-ui, fpna-f24-final-ui, fpna-f24-legacy-ui"
+  },
+  {
+   "id": "compareScenarios",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/forecast-scenarios/compare",
+   "permission": "forecast:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "confirmImport",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/planning-imports/confirm",
+   "permission": "planning:import",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "createBillingBatch",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/billing-batches",
+   "permission": "finance:invoice",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "createDisbursement",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/customer-loans/{id}/disbursements",
+   "permission": "loans:request",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "createExport",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/planning-exports",
+   "permission": "planning:export",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "createFollowup",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/collection-followups",
+   "permission": "collections:create",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "createLoan",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/customer-loans",
+   "permission": "loans:create",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "createMarketingPlan",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/marketing-plans",
+   "permission": "marketing_planning:create",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "createPaymentRule",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/payment-milestone-mappings",
+   "permission": "billing_rules:create",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "createPaymentSubmission",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/payment-submissions",
+   "permission": "payment_evidence:create",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "createRefund",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/refund-requests",
+   "permission": "refunds:create",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "createSalesPlan",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/sales-plans",
+   "permission": "sales_planning:create",
+   "browser": "driven by fpna-workbook-ui"
+  },
+  {
+   "id": "createScenario",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/forecast-scenarios",
+   "permission": "forecast:create",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "downloadPlanningFile",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/planning-files/{document_id}/download",
+   "permission": "planning:download",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "financialHealth",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/financial-health",
+   "permission": "forecast:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "financialPosition",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/bookings/{booking_id}/financial-position",
+   "permission": "finance:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "funding",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/funding-requirements",
+   "permission": "forecast:view",
+   "browser": "driven by fpna-f14-ui"
+  },
+  {
+   "id": "getBillingBatch",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/billing-batches/{id}",
+   "permission": "finance:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getEvidence",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/payment-submissions/{id}/evidence",
+   "permission": "payment_evidence:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getFollowup",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/collection-followups/{id}",
+   "permission": "collections:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getForecast",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/cashflow-forecasts/{id}",
+   "permission": "forecast:view",
+   "browser": "driven by fpna-f24-historical-ui, fpna-f24-legacy-ui, fpna-rc43-versions-ui, fpna-rc431-compare-ui"
+  },
+  {
+   "id": "getForecastJob",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/forecast-jobs/{job_id}",
+   "permission": "forecast:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getLoan",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/customer-loans/{id}",
+   "permission": "loans:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getMarketingPlan",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/marketing-plans/{id}",
+   "permission": "marketing_planning:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getPaymentPlanVersion",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/payment-plans/{plan_id}/version",
+   "permission": "finance:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getPaymentRule",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/payment-milestone-mappings/{id}",
+   "permission": "billing_rules:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getPaymentSubmission",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/payment-submissions/{id}",
+   "permission": "payment_evidence:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getPlanningAccess",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/planning-access",
+   "permission": "planning:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getPlanningConfiguration",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/planning-configuration",
+   "permission": "planning:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getRefund",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/refund-requests/{id}",
+   "permission": "refunds:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getSalesPlan",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/sales-plans/{plan_id}",
+   "permission": "sales_planning:view",
+   "browser": "driven by fpna-workbook-ui"
+  },
+  {
+   "id": "getScenario",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/forecast-scenarios/{id}",
+   "permission": "forecast:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getStatement",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/bookings/{booking_id}/financial-statement",
+   "permission": "finance:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listExceptions",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/planning-exceptions",
+   "permission": "planning:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listFollowups",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/collection-followups",
+   "permission": "collections:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listForecastEntries",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/cashflow-forecasts/{id}/entries",
+   "permission": "forecast:view",
+   "browser": "driven by fpna-rc43-versions-ui"
+  },
+  {
+   "id": "listLoans",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/customer-loans",
+   "permission": "loans:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listMarketingPlans",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/marketing-plans",
+   "permission": "marketing_planning:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listPaymentRules",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/payment-milestone-mappings",
+   "permission": "billing_rules:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listPaymentSubmissions",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/payment-submissions",
+   "permission": "payment_evidence:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listPlanningApprovals",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/planning-approvals",
+   "permission": "planning:review",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listPlanningAudit",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/planning-audit",
+   "permission": "planning:audit",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listRefunds",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/refund-requests",
+   "permission": "refunds:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listSalesPlans",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/sales-plans",
+   "permission": "sales_planning:view",
+   "browser": "driven by fpna-workbook-ui"
+  },
+  {
+   "id": "listScenarios",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/forecast-scenarios",
+   "permission": "forecast:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "marketingPerformance",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/marketing-plans/{id}/performance",
+   "permission": "marketing_planning:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "previewBilling",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/billing-batches/preview",
+   "permission": "finance:invoice",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "previewImport",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/planning-imports/preview",
+   "permission": "planning:import",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "previewMarketing",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/marketing-plans/preview",
+   "permission": "marketing_planning:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "previewSalesPlan",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/sales-plans/preview",
+   "permission": "sales_planning:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "recalculate",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/cashflow-forecasts/recalculate",
+   "permission": "forecast:calculate",
+   "browser": "driven by fpna-f24-legacy-ui, fpna-rc43-versions-ui, fpna-workbook-ui"
+  },
+  {
+   "id": "salesPerformance",
+   "release": "RC2",
+   "method": "GET",
+   "path": "/sales-plans/{plan_id}/performance",
+   "permission": "sales_planning:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "updateMarketingPlan",
+   "release": "RC2",
+   "method": "PATCH",
+   "path": "/marketing-plans/{id}",
+   "permission": "marketing_planning:edit",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "updatePaymentRule",
+   "release": "RC2",
+   "method": "PATCH",
+   "path": "/payment-milestone-mappings/{id}",
+   "permission": "billing_rules:edit",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "updatePlanningConfiguration",
+   "release": "RC2",
+   "method": "PATCH",
+   "path": "/planning-configuration",
+   "permission": "planning:configure",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "updateSalesPlan",
+   "release": "RC2",
+   "method": "PATCH",
+   "path": "/sales-plans/{plan_id}",
+   "permission": "sales_planning:edit",
+   "browser": "driven by fpna-workbook-ui"
+  },
+  {
+   "id": "updateScenario",
+   "release": "RC2",
+   "method": "PATCH",
+   "path": "/forecast-scenarios/{id}",
+   "permission": "forecast:edit",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "uploadPlanningFile",
+   "release": "RC2",
+   "method": "POST",
+   "path": "/planning-files",
+   "permission": "planning:upload",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "actAdjustment",
+   "release": "RC3",
+   "method": "POST",
+   "path": "/billing-adjustments/{id}/actions",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "actCertificate",
+   "release": "RC3",
+   "method": "POST",
+   "path": "/billing-certificates/{id}/actions",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "cashReconciliation",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/cash-reconciliation",
+   "permission": null,
+   "browser": "driven by live-flows"
+  },
+  {
+   "id": "certificateImpact",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/billing-certificates/{id}/impact",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "createCertificate",
+   "release": "RC3",
+   "method": "POST",
+   "path": "/billing-certificates",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getCertificate",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/billing-certificates/{id}",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getLatestForecast",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/cashflow-forecasts/latest",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getPlanAllocations",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/sales-plans/{plan_id}/allocations",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getPlanExclusions",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/sales-plans/{plan_id}/inventory-exclusions",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listAdjustments",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/billing-adjustments",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listCertificates",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/billing-certificates",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listDisputeDocuments",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/collection-followups/{followup_id}/documents",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listPlanRevisions",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/sales-plans/{plan_id}/revisions",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listRefundLinks",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/refund-links",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "lookupPlanningUsers",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/planning-lookups/users",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "planningPermissionCatalogue",
+   "release": "RC3",
+   "method": "GET",
+   "path": "/planning-permission-catalogue",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "previewCertificate",
+   "release": "RC3",
+   "method": "POST",
+   "path": "/billing-certificates/preview",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "setPlanAllocations",
+   "release": "RC3",
+   "method": "PUT",
+   "path": "/sales-plans/{plan_id}/allocations",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "setPlanExclusions",
+   "release": "RC3",
+   "method": "PUT",
+   "path": "/sales-plans/{plan_id}/inventory-exclusions",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "uploadDisputeDocument",
+   "release": "RC3",
+   "method": "POST",
+   "path": "/collection-followups/{followup_id}/documents",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getConsolidatedForecast",
+   "release": "RC3.1",
+   "method": "GET",
+   "path": "/api/v1/cashflow-consolidated",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getForecastSettings",
+   "release": "RC3.1",
+   "method": "GET",
+   "path": "/forecast-settings",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "getOutflowSummary",
+   "release": "RC3.1",
+   "method": "GET",
+   "path": "/cashflow-forecasts/{id}/outflows",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listForecastRuns",
+   "release": "RC3.1",
+   "method": "GET",
+   "path": "/cashflow-forecast-runs",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "listOutflowEntries",
+   "release": "RC3.1",
+   "method": "GET",
+   "path": "/cashflow-forecasts/{id}/outflow-entries",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "updateForecastSettings",
+   "release": "RC3.1",
+   "method": "PATCH",
+   "path": "/forecast-settings",
+   "permission": null,
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc4ActAdjustment",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/adjustments/{id}/actions",
+   "permission": "fpna_transfer:act",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ActBudget",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/budgets/{id}/actions",
+   "permission": "fpna_budget:act",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ActClosure",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/closures/{id}/actions",
+   "permission": "fpna_close:act",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ActDebtEvent",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/debt-events/{id}/actions",
+   "permission": "fpna_debt:act",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ActException",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/exceptions/{id}/actions",
+   "permission": "fpna_reconcile:resolve",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ActFacility",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/facilities/{id}/actions",
+   "permission": "fpna_debt:act",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ActMatch",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/matches/{id}/actions",
+   "permission": "fpna_bank:act",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4ActRevenuePlan",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/revenue-plans/{id}/actions",
+   "permission": "fpna_revenue:act",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4Analyse",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/insights/analyse",
+   "permission": "fpna_insight:run",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4CreateAdjustment",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/adjustments",
+   "permission": "fpna_transfer:create",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4CreateBudget",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/budgets",
+   "permission": "fpna_budget:edit",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4CreateDebtEvent",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/facilities/{id}/events",
+   "permission": "fpna_debt:record",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4CreateExport",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/exports",
+   "permission": "fpna_report:export",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4CreateFacility",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/facilities",
+   "permission": "fpna_debt:create",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4CreateRevenuePlan",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/revenue-plans",
+   "permission": "fpna_revenue:edit",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4CreateScenario",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/scenarios",
+   "permission": "fpna_forecast:create",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4GetAdjustment",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/adjustments/{id}",
+   "permission": "fpna_transfer:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4GetBudget",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/budgets/{id}",
+   "permission": "fpna_budget:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4GetCash",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/cash/{id}",
+   "permission": "fpna_cash:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4GetClosure",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/closures/{id}",
+   "permission": "fpna_close:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4GetContext",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/context",
+   "permission": "fpna_access:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4GetDebtEvent",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/debt-events/{id}",
+   "permission": "fpna_debt:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4GetFacility",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/facilities/{id}",
+   "permission": "fpna_debt:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4GetForecast",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/forecasts/{id}",
+   "permission": "fpna_forecast:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4GetInsight",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/insights/{id}",
+   "permission": "fpna_insight:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4GetJob",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/jobs/{id}",
+   "permission": "fpna_forecast:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4GetMatch",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/matches/{id}",
+   "permission": "fpna_bank:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4GetOverview",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/overview",
+   "permission": "fpna_dashboard:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4GetRevenuePlan",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/revenue-plans/{id}",
+   "permission": "fpna_revenue:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4GetSchedule",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/facilities/{id}/schedule",
+   "permission": "fpna_debt:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListAdjustments",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/adjustments",
+   "permission": "fpna_transfer:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListAllocations",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/allocations",
+   "permission": "fpna_budget:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListApprovals",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/approvals",
+   "permission": "fpna_approval:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4ListAudit",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/audit",
+   "permission": "fpna_audit:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListBankRows",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/bank-rows",
+   "permission": "fpna_bank:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4ListBudgets",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/budgets",
+   "permission": "fpna_budget:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListCash",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/cash",
+   "permission": "fpna_cash:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4ListChecks",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/checks",
+   "permission": "fpna_reconcile:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListClosures",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/closures",
+   "permission": "fpna_close:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListDebtEvents",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/facilities/{id}/events",
+   "permission": "fpna_debt:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListEntries",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/forecasts/{id}/entries",
+   "permission": "fpna_forecast:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListExceptions",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/exceptions",
+   "permission": "fpna_reconcile:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListFacilities",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/facilities",
+   "permission": "fpna_debt:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListForecasts",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/forecasts",
+   "permission": "fpna_forecast:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4ListInsights",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/insights",
+   "permission": "fpna_insight:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4ListLookups",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/lookups",
+   "permission": "fpna_access:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4ListMatches",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/matches",
+   "permission": "fpna_bank:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4ListRevenue",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/revenue",
+   "permission": "fpna_revenue:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListRevenuePlans",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/revenue-plans",
+   "permission": "fpna_revenue:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListScenarios",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/scenarios",
+   "permission": "fpna_forecast:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListUtilization",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/utilization",
+   "permission": "fpna_budget:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ListVersions",
+   "release": "RC4",
+   "method": "GET",
+   "path": "/fpna/budgets/{id}/versions",
+   "permission": "fpna_budget:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4PrepareClose",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/closures",
+   "permission": "fpna_close:prepare",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4PreviewAdjustment",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/adjustments/preview",
+   "permission": "fpna_transfer:create",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4PreviewBudget",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/budgets/preview",
+   "permission": "fpna_budget:edit",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ProposeMatch",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/matches",
+   "permission": "fpna_bank:match",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4RequestReopen",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/closures/{id}/reopen-requests",
+   "permission": "fpna_close:reopen",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ReviewInsight",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/insights/{id}/review",
+   "permission": "fpna_insight:review",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4ReviseBudget",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/budgets/{id}/revisions",
+   "permission": "fpna_budget:edit",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc4RunForecast",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/forecasts/run",
+   "permission": "fpna_forecast:run",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc4SimulateDebt",
+   "release": "RC4",
+   "method": "POST",
+   "path": "/fpna/facilities/simulate",
+   "permission": "fpna_debt:view",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc41CreateLender",
+   "release": "RC4.1",
+   "method": "POST",
+   "path": "/fpna/lenders",
+   "permission": null,
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc41CreateMapping",
+   "release": "RC4.1",
+   "method": "POST",
+   "path": "/fpna/source-mappings",
+   "permission": "fpna_setup:manage",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc41DeleteMapping",
+   "release": "RC4.1",
+   "method": "DELETE",
+   "path": "/fpna/source-mappings/{id}",
+   "permission": "fpna_setup:manage",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc41GetCashState",
+   "release": "RC4.1",
+   "method": "GET",
+   "path": "/fpna/cash/{id}/state",
+   "permission": null,
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc41ListBasisSnapshots",
+   "release": "RC4.1",
+   "method": "GET",
+   "path": "/fpna/basis-snapshots",
+   "permission": null,
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc41ListLenders",
+   "release": "RC4.1",
+   "method": "GET",
+   "path": "/fpna/lenders",
+   "permission": null,
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc41ListMappings",
+   "release": "RC4.1",
+   "method": "GET",
+   "path": "/fpna/source-mappings",
+   "permission": "fpna_setup:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc41ListSources",
+   "release": "RC4.1",
+   "method": "GET",
+   "path": "/fpna/sources",
+   "permission": null,
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc41UpdateLender",
+   "release": "RC4.1",
+   "method": "PATCH",
+   "path": "/fpna/lenders/{id}",
+   "permission": null,
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc41UpdateMapping",
+   "release": "RC4.1",
+   "method": "PUT",
+   "path": "/fpna/source-mappings/{id}",
+   "permission": "fpna_setup:manage",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc41UploadDebtEvidence",
+   "release": "RC4.1",
+   "method": "POST",
+   "path": "/fpna/facilities/{id}/evidence",
+   "permission": "fpna_debt:record",
+   "browser": "screen swept at six widths; action not exercised"
+  },
+  {
+   "id": "rc41GetForecastFreshness",
+   "release": "RC4.2",
+   "method": "GET",
+   "path": "/fpna/forecasts/{id}/freshness",
+   "permission": "fpna_forecast:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc41ResolvePeople",
+   "release": "RC4.2",
+   "method": "GET",
+   "path": "/fpna/people",
+   "permission": "fpna_access:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc42ActTransfer",
+   "release": "RC4.2",
+   "method": "POST",
+   "path": "/fpna/transfers/{id}/actions",
+   "permission": "fpna_fundtransfer:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc42CompareForecast",
+   "release": "RC4.2",
+   "method": "GET",
+   "path": "/fpna/forecast-comparison",
+   "permission": "fpna_forecast:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc42CreateTransfer",
+   "release": "RC4.2",
+   "method": "POST",
+   "path": "/fpna/transfers",
+   "permission": "fpna_fundtransfer:create",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc42GetTransfer",
+   "release": "RC4.2",
+   "method": "GET",
+   "path": "/fpna/transfers/{id}",
+   "permission": "fpna_fundtransfer:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc42ListTransfers",
+   "release": "RC4.2",
+   "method": "GET",
+   "path": "/fpna/transfers",
+   "permission": "fpna_fundtransfer:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc42PreviewTransfer",
+   "release": "RC4.2",
+   "method": "POST",
+   "path": "/fpna/transfers/preview",
+   "permission": "fpna_fundtransfer:create",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc42ReconcileTransfer",
+   "release": "RC4.2",
+   "method": "POST",
+   "path": "/fpna/transfers/{id}/reconcile",
+   "permission": "fpna_fundtransfer:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc42RecordTransfer",
+   "release": "RC4.2",
+   "method": "POST",
+   "path": "/fpna/transfers/{id}/record",
+   "permission": "fpna_fundtransfer:record",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc42ReverseTransfer",
+   "release": "RC4.2",
+   "method": "POST",
+   "path": "/fpna/transfers/{id}/reverse",
+   "permission": "fpna_fundtransfer:reverse",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc42TransferHistory",
+   "release": "RC4.2",
+   "method": "GET",
+   "path": "/fpna/transfers/{id}/history",
+   "permission": "fpna_fundtransfer:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc43AddMissingMilestones",
+   "release": "RC4.3",
+   "method": "POST",
+   "path": "/milestone-templates/{template_id}/add-missing",
+   "permission": "inventory:manage",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc43CompareForecasts",
+   "release": "RC4.3",
+   "method": "GET",
+   "path": "/fpna/forecast-versions/compare",
+   "permission": "fpna_forecast:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc43CreateDepartmentScope",
+   "release": "RC4.3",
+   "method": "POST",
+   "path": "/fpna/department-scopes",
+   "permission": "fpna_setup:manage",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc43DeleteDepartmentScope",
+   "release": "RC4.3",
+   "method": "DELETE",
+   "path": "/fpna/department-scopes/{id}",
+   "permission": "fpna_setup:manage",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc43GetForecastVersion",
+   "release": "RC4.3",
+   "method": "GET",
+   "path": "/fpna/forecast-versions/{id}",
+   "permission": "fpna_forecast:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc43ListDepartmentScopes",
+   "release": "RC4.3",
+   "method": "GET",
+   "path": "/fpna/department-scopes",
+   "permission": "fpna_setup:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc43ListForecastVersions",
+   "release": "RC4.3",
+   "method": "GET",
+   "path": "/fpna/forecast-versions",
+   "permission": "fpna_forecast:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc43MyScope",
+   "release": "RC4.3",
+   "method": "GET",
+   "path": "/fpna/department-scopes/me",
+   "permission": "fpna_access:view",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc43RecalculateForecast",
+   "release": "RC4.3",
+   "method": "POST",
+   "path": "/fpna/forecast-versions/{id}/recalculate",
+   "permission": "fpna_forecast:run",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc43UpdateMatch",
+   "release": "RC4.3",
+   "method": "PUT",
+   "path": "/fpna/matches/{id}",
+   "permission": "fpna_bank:match",
+   "browser": "verified in the browser"
+  },
+  {
+   "id": "rc431GetEffectiveAccess",
+   "release": "RC4.3.1",
+   "method": "GET",
+   "path": "/fpna/department-scopes/effective",
+   "permission": "fpna_setup:view",
+   "browser": "verified in the browser (e2e/fpna-rc431-access-ui.mjs)"
+  },
+  {
+   "id": "rc431ListAccessChanges",
+   "release": "RC4.3.1",
+   "method": "GET",
+   "path": "/fpna/department-scopes/changes",
+   "permission": "fpna_setup:view",
+   "browser": "verified in the browser (e2e/fpna-rc431-access-ui.mjs)"
+  },
+  {
+   "id": "rc431MatchHistory",
+   "release": "RC4.3.1",
+   "method": "GET",
+   "path": "/fpna/matches/{id}/history",
+   "permission": "fpna_bank:match",
+   "browser": "verified in the browser (e2e/fpna-rc431-ownership-ui.mjs)"
+  },
+  {
+   "id": "rc431ReassignMatch",
+   "release": "RC4.3.1",
+   "method": "POST",
+   "path": "/fpna/matches/{id}/reassign",
+   "permission": "fpna_bank:assign",
+   "browser": "refusals verified live (403 for makers); success BLOCKED: only the Administrator role holds fpna_bank:assign and that account is login-throttled"
+  },
+  {
+   "id": "rc432ActApprovalPolicy",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/approval-policies/{id}/actions",
+   "permission": "fpna_policy:manage",
+   "browser": "driven by fpna-policy-boundary-live, fpna-policy-live"
+  },
+  {
+   "id": "rc432ActBudgetPolicy",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/budget-policies/{id}/actions",
+   "permission": "fpna_policy:manage",
+   "browser": "driven by fpna-budget-carry-live"
+  },
+  {
+   "id": "rc432ActBudgetRecommendation",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/budget-recommendations/{id}/actions",
+   "permission": "fpna_budget:edit",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc432CreateApprovalPolicy",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/approval-policies",
+   "permission": "fpna_policy:manage",
+   "browser": "driven by fpna-policy-access-live, fpna-policy-boundary-live, fpna-policy-live"
+  },
+  {
+   "id": "rc432CreateBudgetPolicy",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/budget-policies",
+   "permission": "fpna_policy:manage",
+   "browser": "driven by fpna-budget-carry-live"
+  },
+  {
+   "id": "rc432DecideAccessRequest",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/access-requests/{id}/actions",
+   "permission": "fpna_setup:manage",
+   "browser": "driven by fpna-policy-access-requests-live, fpna-rc432-outstanding-live"
+  },
+  {
+   "id": "rc432DecideCarryExtension",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/carry-extensions/{extension_id}/actions",
+   "permission": "fpna_budget:act",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc432GetAnnualReconciliation",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/budgets/{id}/annual-reconciliation",
+   "permission": "fpna_budget:view",
+   "browser": "driven by fpna-budget-actions-live, fpna-f03-live, fpna-rc432-live-ui"
+  },
+  {
+   "id": "rc432GetApprovalPolicy",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/approval-policies/{id}",
+   "permission": "fpna_policy:view",
+   "browser": "driven by fpna-policy-access-live, fpna-policy-boundary-live, fpna-policy-live"
+  },
+  {
+   "id": "rc432GetBudgetPool",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/budget-pool",
+   "permission": "fpna_budget:view",
+   "browser": "driven by fpna-budget-actions-live"
+  },
+  {
+   "id": "rc432ListAccessRequests",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/access-requests",
+   "permission": "fpna_setup:view",
+   "browser": "driven by fpna-policy-access-live, fpna-policy-access-requests-live, fpna-rc432-outstanding-live"
+  },
+  {
+   "id": "rc432ListApprovalPolicies",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/approval-policies",
+   "permission": "fpna_policy:view",
+   "browser": "driven by fpna-policy-access-live, fpna-policy-boundary-live, fpna-policy-live"
+  },
+  {
+   "id": "rc432ListApprovalPolicyVersions",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/approval-policies/{id}/versions",
+   "permission": "fpna_policy:view",
+   "browser": "driven by fpna-policy-boundary-live, fpna-policy-live"
+  },
+  {
+   "id": "rc432ListAutomationRuns",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/automation/runs",
+   "permission": "fpna_insight:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc432ListBudgetPolicies",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/budget-policies",
+   "permission": "fpna_budget:view",
+   "browser": "driven by fpna-budget-carry-live"
+  },
+  {
+   "id": "rc432ListBudgetRecommendations",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/budget-recommendations",
+   "permission": "fpna_budget:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc432ListCarryBalances",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/carry-balances",
+   "permission": "fpna_budget:view",
+   "browser": "driven by fpna-budget-carry-live"
+  },
+  {
+   "id": "rc432ListClassifiedCash",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/cash-classified",
+   "permission": "fpna_cash:view",
+   "browser": "driven by fpna-f11-live"
+  },
+  {
+   "id": "rc432ListCollections",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/collections",
+   "permission": "fpna_cash:view",
+   "browser": "driven by fpna-f24-legacy-ui, fpna-rc432-live-ui, fpna-transfers-ui"
+  },
+  {
+   "id": "rc432ListExports",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/exports",
+   "permission": "fpna_report:export",
+   "browser": "driven by fpna-f22-final-ui, fpna-rc432-outstanding-live"
+  },
+  {
+   "id": "rc432ListPolicyApprovers",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/approval-policy-approvers",
+   "permission": "fpna_policy:manage",
+   "browser": "driven by fpna-policy-boundary-live"
+  },
+  {
+   "id": "rc432ListReleaseRules",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/payment-release-rules",
+   "permission": "billing_rules:view",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc432PreviewPoolRelease",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/budget-pool/release-preview",
+   "permission": "fpna_budget:edit",
+   "browser": "driven by fpna-budget-actions-live"
+  },
+  {
+   "id": "rc432PreviewUnusedAction",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/unused-actions/preview",
+   "permission": "fpna_budget:edit",
+   "browser": "driven by fpna-budget-actions-live, fpna-f03-live"
+  },
+  {
+   "id": "rc432RequestAccess",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/access-requests",
+   "permission": "fpna_setup:manage",
+   "browser": "driven by fpna-policy-access-live, fpna-policy-access-requests-live, fpna-rc432-outstanding-live"
+  },
+  {
+   "id": "rc432RequestCarryExtension",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/carry-balances/{balance_id}/extensions",
+   "permission": "fpna_budget:edit",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc432RetainUnused",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/unused-retentions",
+   "permission": "fpna_budget:edit",
+   "browser": "driven by fpna-budget-actions-live"
+  },
+  {
+   "id": "rc432RunAutomation",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/automation/runs",
+   "permission": "fpna_policy:manage",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc432SearchPeople",
+   "release": "RC4.3.2",
+   "method": "GET",
+   "path": "/fpna/access-people",
+   "permission": "fpna_setup:manage",
+   "browser": "driven by fpna-policy-access-live, fpna-policy-access-requests-live, fpna-policy-live"
+  },
+  {
+   "id": "rc432SetReleaseCondition",
+   "release": "RC4.3.2",
+   "method": "PUT",
+   "path": "/payment-release-rules/{id}",
+   "permission": "billing_rules:edit",
+   "browser": "no browser script drives it"
+  },
+  {
+   "id": "rc432SimulateApproval",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/approval-policies/simulate",
+   "permission": "fpna_policy:view",
+   "browser": "driven by fpna-policy-boundary-live, fpna-policy-live"
+  },
+  {
+   "id": "rc432UpdateApprovalPolicy",
+   "release": "RC4.3.2",
+   "method": "PUT",
+   "path": "/fpna/approval-policies/{id}",
+   "permission": "fpna_policy:manage",
+   "browser": "driven by fpna-policy-access-live, fpna-policy-boundary-live, fpna-policy-live"
+  },
+  {
+   "id": "rc432UpdateBudgetPolicy",
+   "release": "RC4.3.2",
+   "method": "PUT",
+   "path": "/fpna/budget-policies/{id}",
+   "permission": "fpna_policy:manage",
+   "browser": "driven by fpna-budget-carry-live"
+  },
+  {
+   "id": "rc432ValidateApprovalPolicy",
+   "release": "RC4.3.2",
+   "method": "POST",
+   "path": "/fpna/approval-policies/validate",
+   "permission": "fpna_policy:manage",
+   "browser": "driven by fpna-policy-access-live, fpna-policy-boundary-live, fpna-policy-live"
+  }
+ ]
+}

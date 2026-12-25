@@ -178,6 +178,7 @@ function Subject({
                   record={r}
                   noun={SUBJECT_TEXT[kind].noun}
                   permission={SUBJECT_TEXT[kind].permission}
+                  submitPermission={SUBJECT_TEXT[kind].submit}
                   run={(key, body) => ops.act(key, r.id, body)}
                   onDone={onChanged}
                 />

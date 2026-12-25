@@ -59,6 +59,9 @@ export default function ProjectManagementModule() {
   const project = useProject()
   const canManage = useCan('roles:manage')
   const canStructure = useCan('inventory:manage')
+  // Billing & Payment Rules is gated by the server on billing_rules:view (the sidebar and the page
+  // say the same), not on managing the project: a project manager holds it without roles:manage.
+  const canViewPaymentRules = useCan('billing_rules:view')
 
   if (!canManage && !canStructure) {
     // Someone who only decides approvals still gets their own list, where the notices point.
@@ -82,6 +85,16 @@ export default function ProjectManagementModule() {
             </ForProject>
           }
         />
+        {canViewPaymentRules && (
+          <Route
+            path="payment-rules"
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId) => <PaymentRulesPage key={projectId} projectId={projectId} />}
+              </ForProject>
+            }
+          />
+        )}
         <Route
           path="*"
           element={
@@ -196,8 +209,9 @@ export default function ProjectManagementModule() {
           />
         </>
       )}
-      {canManage &&
-        Object.entries(PLANNING_PAGES).map(([path, Page]) => (
+      {Object.entries(PLANNING_PAGES)
+        .filter(([path]) => canManage || (path === 'payment-rules' && canViewPaymentRules))
+        .map(([path, Page]) => (
           <Route
             key={path}
             path={path}

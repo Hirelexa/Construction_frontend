@@ -164,6 +164,7 @@ export function DecisionBar({
   onDone,
   noun,
   permission,
+  submitPermission,
 }: {
   record: Decidable
   run: (key: string, body: rc4.Rc4Decision) => Promise<unknown>
@@ -171,12 +172,21 @@ export function DecisionBar({
   noun: string
   /** The action grant (for example fpna_budget:act); the server's action list still decides. */
   permission: string
+  /** Sending (and withdrawing) is its own grant where the backend has one (fpna_budget:submit); the act grant also covers it. */
+  submitPermission?: string
 }) {
   const { can } = useFpna()
   const [action, setAction] = useState<rc4.Rc4Decision['action'] | null>(null)
   const [reason, setReason] = useState('')
-  const allowed = record.actions.filter((a): a is rc4.Rc4Decision['action'] =>
-    ['submit', 'return', 'reject', 'approve', 'activate', 'cancel'].includes(a),
+  // The server lists what this person may do with this record; a button is shown only when their grants also
+  // cover it: submit and cancel by the submit grant or the act grant, every decision by the act grant.
+  const granted = (a: string) =>
+    a === 'submit' || a === 'cancel'
+      ? can(permission) || (submitPermission !== undefined && can(submitPermission))
+      : can(permission)
+  const allowed = record.actions.filter(
+    (a): a is rc4.Rc4Decision['action'] =>
+      ['submit', 'return', 'reject', 'approve', 'activate', 'cancel'].includes(a) && granted(a),
   )
   if (!allowed.length)
     return (
@@ -204,8 +214,6 @@ export function DecisionBar({
                   ? 'danger'
                   : 'outline'
             }
-            disabled={!can(permission)}
-            title={can(permission) ? undefined : 'Your role does not include this decision'}
             onClick={() => {
               setReason('')
               setAction(a)

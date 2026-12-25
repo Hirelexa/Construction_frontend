@@ -1,0 +1,246 @@
+{
+ "journey": "f14",
+ "title": "With financing vs without new borrowing: exactly the new loan",
+ "started": "2026-12-24T05:32:46.713Z",
+ "finished": "2026-12-24T05:32:59.648Z",
+ "mode": "read-only journey",
+ "status": "PASS",
+ "evidence": {
+  "fixture": {
+   "project_id": "32488132-2dfc-47c1-a48a-42351b7f7afb",
+   "bank_account_id": "8c0c334c-7020-4391-8d10-d4b865b6e883",
+   "organization_id": "b0aeb9a3-c97d-4786-8f27-ffb5c0acfc09",
+   "movements_due_on": "2027-01-10",
+   "opening": "5000000.00",
+   "collections": "10000000.00",
+   "other_receipts": "500000.00",
+   "new_borrowing": "5000000.00",
+   "outflows": "12000000.00",
+   "closing_with_financing": "8500000.00",
+   "closing_without_new_borrowing": "3500000.00",
+   "forecast_with_financing_id": "72da443a-c952-4c44-a954-bfbbb5394b40",
+   "forecast_without_new_borrowing_id": "8488170b-a113-4559-9ebc-cce7023c6ce2"
+  },
+  "attribution": [
+   {
+    "period": "2026-12-01",
+    "financing_in_difference": "0.00",
+    "closing_difference": "0.00",
+    "unexplained": {}
+   },
+   {
+    "period": "2027-01-01",
+    "financing_in_difference": "5000000.00",
+    "closing_difference": "5000000.00",
+    "unexplained": {}
+   },
+   {
+    "period": "2027-02-01",
+    "financing_in_difference": "0.00",
+    "closing_difference": "5000000.00",
+    "unexplained": {}
+   }
+  ],
+  "server_comparison": {
+   "same_cutoff": true,
+   "same_scenario": true,
+   "identical": false,
+   "differences": [
+    {
+     "key": "2027-01-01:closing",
+     "left": "8500000.00",
+     "right": "3500000.00"
+    },
+    {
+     "key": "2027-01-01:financing_in",
+     "left": "5000000.00",
+     "right": "0.00"
+    },
+    {
+     "key": "2027-02-01:closing",
+     "left": "8500000.00",
+     "right": "3500000.00"
+    },
+    {
+     "key": "2027-02-01:opening",
+     "left": "8500000.00",
+     "right": "3500000.00"
+    }
+   ]
+  }
+ },
+ "results": [
+  {
+   "name": "server: the \"with\" run includes financing and the \"without\" run does not",
+   "result": "PASS",
+   "server": "true/false"
+  },
+  {
+   "name": "server: the two runs differ only in include_financing (same start, cutoff, months, opening source, reserve)",
+   "result": "PASS",
+   "differs": []
+  },
+  {
+   "name": "server, January with financing: ₹50 lakh + ₹1 crore + ₹5 lakh + ₹50 lakh − ₹1.2 crore = ₹85 lakh",
+   "result": "PASS",
+   "server": {
+    "start": "2027-01-01",
+    "end": "2027-01-31",
+    "opening": "5000000.00",
+    "collected": "10000000.00",
+    "other_in": "500000.00",
+    "financing_in": "5000000.00",
+    "operating_out": "12000000.00",
+    "investing_out": "0.00",
+    "principal": "0.00",
+    "interest": "0.00",
+    "fees": "0.00",
+    "closing": "8500000.00",
+    "restricted": "0.00",
+    "available": "8500000.00",
+    "gap": "0.00"
+   }
+  },
+  {
+   "name": "server, January without new borrowing: financing in ₹0, closing ₹35 lakh",
+   "result": "PASS",
+   "server": {
+    "start": "2027-01-01",
+    "end": "2027-01-31",
+    "opening": "5000000.00",
+    "collected": "10000000.00",
+    "other_in": "500000.00",
+    "financing_in": "0.00",
+    "operating_out": "12000000.00",
+    "investing_out": "0.00",
+    "principal": "0.00",
+    "interest": "0.00",
+    "fees": "0.00",
+    "closing": "3500000.00",
+    "restricted": "0.00",
+    "available": "3500000.00",
+    "gap": "0.00"
+   }
+  },
+  {
+   "name": "server: the total financing-in difference is exactly the new loan (₹50 lakh)",
+   "result": "PASS",
+   "server": "5000000.00"
+  },
+  {
+   "name": "server: closing differs by exactly ₹50 lakh from January on (₹85 lakh − ₹35 lakh)",
+   "result": "PASS",
+   "server": [
+    "2026-12-01 0.00",
+    "2027-01-01 5000000.00",
+    "2027-02-01 5000000.00"
+   ]
+  },
+  {
+   "name": "server: no unexplained difference in any other column or period (₹0 residue)",
+   "result": "PASS",
+   "unexplained": "0.00",
+   "attribution": [
+    {
+     "period": "2026-12-01",
+     "financing_in_difference": "0.00",
+     "closing_difference": "0.00",
+     "unexplained": {}
+    },
+    {
+     "period": "2027-01-01",
+     "financing_in_difference": "5000000.00",
+     "closing_difference": "5000000.00",
+     "unexplained": {}
+    },
+    {
+     "period": "2027-02-01",
+     "financing_in_difference": "0.00",
+     "closing_difference": "5000000.00",
+     "unexplained": {}
+    }
+   ]
+  },
+  {
+   "name": "server comparison: not identical, same cutoff and scenario",
+   "result": "PASS",
+   "server": {
+    "same_cutoff": true,
+    "same_scenario": true,
+    "identical": false,
+    "differences": [
+     {
+      "key": "2027-01-01:closing",
+      "left": "8500000.00",
+      "right": "3500000.00"
+     },
+     {
+      "key": "2027-01-01:financing_in",
+      "left": "5000000.00",
+      "right": "0.00"
+     },
+     {
+      "key": "2027-02-01:closing",
+      "left": "8500000.00",
+      "right": "3500000.00"
+     },
+     {
+      "key": "2027-02-01:opening",
+      "left": "8500000.00",
+      "right": "3500000.00"
+     }
+    ]
+   }
+  },
+  {
+   "name": "screen Forecast \"with\" (opened by id 72da443a): every period and column equals the server",
+   "result": "PASS",
+   "screen_ref": "72da443a",
+   "differs": []
+  },
+  {
+   "name": "screen Forecast \"without\" (opened by id 8488170b): every period and column equals the server",
+   "result": "PASS",
+   "screen_ref": "8488170b",
+   "differs": []
+  },
+  {
+   "name": "screen: January closing ₹85,00,000 with financing and ₹35,00,000 without; the difference ₹50,00,000 is the financing-in column",
+   "result": "PASS",
+   "screen": {
+    "with": {
+     "Period": "2027-01-01",
+     "Opening": "₹50,00,000",
+     "Collected": "₹1,00,00,000",
+     "Other in": "₹5,00,000",
+     "Financing in": "₹50,00,000",
+     "Operating out": "₹1,20,00,000",
+     "Investing out": "₹0",
+     "Principal": "₹0",
+     "Interest": "₹0",
+     "Fees": "₹0",
+     "Closing": "₹85,00,000",
+     "Restricted": "₹0",
+     "Available": "₹85,00,000",
+     "Gap": "₹0"
+    },
+    "without": {
+     "Period": "2027-01-01",
+     "Opening": "₹50,00,000",
+     "Collected": "₹1,00,00,000",
+     "Other in": "₹5,00,000",
+     "Financing in": "₹0",
+     "Operating out": "₹1,20,00,000",
+     "Investing out": "₹0",
+     "Principal": "₹0",
+     "Interest": "₹0",
+     "Fees": "₹0",
+     "Closing": "₹35,00,000",
+     "Restricted": "₹0",
+     "Available": "₹35,00,000",
+     "Gap": "₹0"
+    }
+   }
+  }
+ ]
+}

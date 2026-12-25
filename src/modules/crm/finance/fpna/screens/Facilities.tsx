@@ -25,7 +25,7 @@ import { percentToRate, rateToPercent } from '../rate'
 import { DecisionBar, LoadMore, Money, Panel, StatusBadge } from '../ui'
 import { label } from '../format'
 import { CustomRows } from '../CustomRows'
-import { ScheduleView } from '../ScheduleTable'
+import { DebtBasis, ScheduleView, useForecastEngine } from '../ScheduleTable'
 import { blankRow, problemsWith, toInstalments, type CustomRow } from '../customSchedule'
 
 const METHODS: rc4.Rc4FacilityInput['method'][] = ['emi', 'equal_principal', 'bullet', 'custom']
@@ -50,12 +50,19 @@ export default function Facilities() {
   const list = usePagedList(`fpna-facilities:${projectId}`, (cursor) =>
     fpna.facilities.list(projectId, { limit: 20, cursor }),
   )
+  const engine = useForecastEngine()
   return (
     <div className="flex flex-col gap-4">
       <p role="note" className="rounded-control bg-info-soft px-3 py-2 text-caption">
         Company debt is different from customer loans (those are on Customer payments). Sanctioning
         a facility, simulating a draw or recording evidence does not transfer any money; cash moves
         only when the bank clears it through bank reconciliation.
+      </p>
+      <p role="note" className="rounded-control bg-neutral-soft px-3 py-2 text-caption">
+        Interest on the drawn amount: the forecast charges interest and repayments on what has been
+        drawn, not on the sanction; fees are unchanged. Draws are financing in, never revenue;
+        interest and repayments are financing out.
+        {engine ? ` Forecast calculation version: ${engine}.` : ''}
       </p>
       <div className="flex justify-end">
         <Button
@@ -365,12 +372,8 @@ function FacilityDrawer({
                 {label(f.terms.method)}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <StatTile label="Sanctioned" value={displayMoney(f.terms.sanctioned)} />
-              <StatTile label="Drawn" value={displayMoney(f.drawn)} />
-              <StatTile label="Undrawn" value={displayMoney(f.undrawn)} />
-              <StatTile label="Outstanding" value={displayMoney(f.principal_outstanding)} />
-            </div>
+            <DebtBasis facility={f} />
+            <StatTile label="Accrued interest" value={displayMoney(f.accrued_interest)} />
             <DecisionBar
               record={{
                 id: f.id,

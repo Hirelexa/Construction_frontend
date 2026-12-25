@@ -40,6 +40,7 @@ import {
   usePlanningCan,
 } from '@shared/planning'
 import ExplainPanel from './ExplainPanel'
+import { ForecastVsActual } from './ForecastVsActual'
 import OutflowPanel from './OutflowPanel'
 import {
   cellOf,
@@ -51,7 +52,6 @@ import {
   writeFilters,
   type Cell,
 } from './forecastView'
-import { todayIso } from '@shared/utils/format'
 
 const GRAINS = ['week', 'month', 'quarter', 'year', 'day']
 
@@ -143,6 +143,10 @@ function Body({ projectId }: { projectId: string }) {
   )
 }
 
+/** A date as the person's own calendar day (not UTC), for example 2026-12-23. */
+const localDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
 function Controls({
   projectId,
   filters,
@@ -162,6 +166,9 @@ function Controls({
   const keys = useRef(new IntentKeys())
   const [opening, setOpening] = useState('')
   const [reserve, setReserve] = useState('0.00')
+  // The date the figures are taken (actuals up to it). Today gives a rolling forecast; an earlier date a historical one
+  // that keeps its date when it is refreshed.
+  const [asOf, setAsOf] = useState(() => localDate(new Date()))
   const [job, setJob] = useState<{ id: string; state: Job | null; error?: string } | null>(null)
   const ready =
     filters.scenario &&
@@ -169,13 +176,14 @@ function Controls({
     filters.from &&
     filters.to &&
     opening &&
+    asOf &&
     /^\d+\.\d{2}$/.test(reserve)
 
   const start = async () => {
     const body = {
       sales_plan_id: filters.plan,
       scenario_id: filters.scenario,
-      as_of: todayIso(),
+      as_of: asOf,
       date_from: filters.from,
       date_to: filters.to,
       grain: filters.grain as 'month',
@@ -246,6 +254,9 @@ function Controls({
             value={filters.grain}
             onChange={(e) => set({ grain: e.target.value })}
           />
+        </FormField>
+        <FormField label="As of (actuals up to)">
+          <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
         </FormField>
         <FormField label="From (inclusive)">
           <Input type="date" value={filters.from} onChange={(e) => set({ from: e.target.value })} />
@@ -338,6 +349,11 @@ function ForecastView({
         className={`rounded-card border px-4 py-3 text-caption ${fresh.allCurrent ? 'border-line bg-surface' : 'border-warning/30 bg-warning-soft'}`}
         role="status"
       >
+        {forecast.as_of < localDate(new Date()) ? (
+          <Badge tone="warning">Historical: as of {forecast.as_of}</Badge>
+        ) : (
+          <Badge>Rolling: as of {forecast.as_of}</Badge>
+        )}{' '}
         Actuals through {forecast.as_of}; calculated {forecast.computed_at}.{' '}
         {fresh.allCurrent
           ? 'All input feeds are current.'
@@ -367,6 +383,7 @@ function ForecastView({
       </div>
       <AccessibleChart periods={forecast.periods} currency={c} />
       <ExplainPanel projectId={projectId} forecast={forecast} funding={fundingData} />
+      <ForecastVsActual projectId={projectId} forecastId={forecast.id} />
       <OutflowPanel projectId={projectId} forecastId={forecast.id} />
       <div className="flex flex-wrap gap-3 text-body">
         <Link

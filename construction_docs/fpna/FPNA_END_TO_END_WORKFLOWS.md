@@ -17,7 +17,7 @@ Frontend: http://127.0.0.1:5173/crm/finance/fpna (use 127.0.0.1, not localhost).
 | finance.head@synthetic.test                                     | Finance Head    | decides budgets, movements, bank matches, draws and closes (`act` grants), requests reopening and exports; cannot draft, record or run forecasts |
 | sales.exec@synthetic.test                                       | Sales executive | no FP&A access (every FP&A screen says so)                                                                                                       |
 
-Passwords are **not** written in any document. They are in the local file `/private/tmp/claude-501/demo_credentials.json` on the machine that runs the test server (owner-only). Sign in once and stay signed in: logins are throttled (5 a minute, 40 a day per account). Pick the project **Cedar (synthetic)** in the header and fiscal year **2026** (April 2026 to March 2027) on the page. A person who submitted a record can never approve it: use two accounts.
+Passwords are **not** written in any document. They are in the local file the local credentials file on the machine that runs the test server (owner-only). Sign in once and stay signed in: logins are throttled (5 a minute, 40 a day per account). Pick the project **Cedar (synthetic)** in the header and fiscal year **2026** (April 2026 to March 2027) on the page. A person who submitted a record can never approve it: use two accounts.
 
 ## Workflow 1: annual marketing budget to month-end, by the roles that are meant to do each step
 
@@ -94,3 +94,16 @@ AI insights › Analyse › review evidence › Create a budget proposal (server
 ## Workflow 8: source setup (RC4.1)
 
 Lenders › New lender; Financial sources › read completeness, then New mapping so that records of a module count toward a budget line.
+
+## Added: transfers between projects, end to end
+
+1. Accounts Maker, source project, Fund transfers, New transfer: destination project, both accounts, amount, date, reference, reason. Save as draft, then Submit with a reason.
+2. An independent approver of the source project approves (the Accounts Checker holds no approval grant today; the Finance Head and Project Manager do). Approving plans a cash-out in the source and a cash-in in the destination.
+3. The Accounts Maker records the bank movement (executed date, bank reference, reason). Nothing is sent to a bank.
+4. Reconcile: pick one bank row per leg and propose the matches; each project's Bank reconciliation lists its match; a Project Manager submits it; the Checker role of that project approves it. The transfer shows as reconciled with nothing remaining.
+5. Consolidated forecast (organization scope): the transfer is listed as "Left out (matched)" and the organization totals do not move. Each project's own forecast shows its leg.
+6. Reversal: reverse the matches first (the screen refuses while a leg is matched), then an independent person reverses the transfer; both projects return to their earlier figures.
+
+## Added: reopening an exact forecast
+
+Rolling cash flow shows the forecast reference in the freshness bar. "open exactly this one" keeps that forecast on screen with a notice; "Follow the newest forecast instead" returns to following the newest calculation with the same inputs.

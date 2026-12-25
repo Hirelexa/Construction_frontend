@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { newestForecasts, newestOfRun } from '../newestForecasts'
 import { fpna } from '@shared/api/planning'
 import { QueryBoundary } from '@shared/planning'
@@ -40,6 +41,9 @@ export default function Forecast() {
     setFresh(readLastRun(projectId))
   }
   const run = useForecastRun(projectId)
+  // ?forecast=<id> opens exactly that saved forecast and keeps it: nothing newer replaces it.
+  const [search, setSearch] = useSearchParams()
+  const pinned = search.get('forecast') ?? ''
   const latest = useRc2Query(`fpna-forecast-latest:${projectId}:${scope}`, () =>
     newestForecasts(projectId, { scope }, 100),
   )
@@ -65,7 +69,7 @@ export default function Forecast() {
   // After a run, the newest calculation with the same parameters is shown (the server refreshes it by itself when a
   // source changes); before any run, the newest calculation whoever started it.
   const shownId =
-    (own.status === 'ready' ? newestOfRun(latest.data?.items ?? [], own.data) : null) ??
+    (pinned || (own.status === 'ready' ? newestOfRun(latest.data?.items ?? [], own.data) : null)) ??
     (newest || fresh)
   const one = useRc2Query(
     `fpna-forecast:${projectId}:${shownId}`,
@@ -82,6 +86,20 @@ export default function Forecast() {
           latest.reload()
         }}
       />
+      {pinned && (
+        <p className="rounded-control bg-pale px-3 py-2 text-body" role="status">
+          You are looking at one saved forecast. Newer calculations do not replace it here.{' '}
+          <button
+            className="text-brand hover:underline"
+            onClick={() => {
+              search.delete('forecast')
+              setSearch(search, { replace: true })
+            }}
+          >
+            Follow the newest forecast instead
+          </button>
+        </p>
+      )}
       {!shownId ? (
         <QueryBoundary
           query={latest}
@@ -95,7 +113,13 @@ export default function Forecast() {
         </QueryBoundary>
       ) : (
         <QueryBoundary query={one} what="Forecast" operations={['rc4GetForecast']}>
-          {(f) => <ForecastView forecast={f} runs={[run.state]} onNewer={reloadLatest} />}
+          {(f) => (
+            <ForecastView
+              forecast={f}
+              runs={[run.state]}
+              onNewer={pinned ? undefined : reloadLatest}
+            />
+          )}
         </QueryBoundary>
       )}
       <Panel title="Forecast exceptions">

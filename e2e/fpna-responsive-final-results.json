@@ -1,0 +1,2069 @@
+{
+ "rows": [
+  {
+   "w": 320,
+   "key": "policy_admin",
+   "label": "Policies register and preview and unused-budget policies",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 320,
+   "key": "policy_admin",
+   "label": "New policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New approval policy Nothing takes effect until the policy is activated. Policy name * Transaction type * Budget creation Budget revision Bud"
+  },
+  {
+   "w": 320,
+   "key": "policy_admin",
+   "label": "Edit policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 320,
+   "key": "policy_admin",
+   "label": "Policy history drawer",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Policy history Browser band 12997 Version Status Amounts Effective Prepared by Activated by Created 2 retired ₹0 to ₹15,00,000 2030-01-01 Po"
+  },
+  {
+   "w": 320,
+   "key": "policy_admin",
+   "label": "Activate policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 320,
+   "key": "policy_admin",
+   "label": "New unused-budget policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New unused-budget policy It takes effect only when activated. Enter only values the business has approved. Policy name * Allowed actions Car"
+  },
+  {
+   "w": 320,
+   "key": "policy_viewer",
+   "label": "Policies read only",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 320,
+   "key": "viewer",
+   "label": "Policies restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 320,
+   "key": "finance_head",
+   "label": "Department access employee register and requests",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and acce"
+  },
+  {
+   "w": 320,
+   "key": "finance_head",
+   "label": "Assign a department dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Assign a department The person will see and prepare only the departments assigned to them. Person * Department * Applies to Only Cedar (synt"
+  },
+  {
+   "w": 320,
+   "key": "finance_head",
+   "label": "Request department access dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Request department access For a department on every project. The request waits for a different person to decide it. Person * Department * Re"
+  },
+  {
+   "w": 320,
+   "key": "viewer",
+   "label": "Department access restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 320,
+   "key": "pm",
+   "label": "Carry-forward: unused actions, pool, carried validity",
+   "project": "Cedar",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 320,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 320,
+   "key": "pm",
+   "label": "Carry-forward F03 project",
+   "project": "F03",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 320,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog F03",
+   "project": "F03",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Ask for a later expiry Now valid until 2026-12-31. A different person approves; nothing changes until then. New expiry date * Reason * Cance"
+  },
+  {
+   "w": 320,
+   "key": "viewer",
+   "label": "Carry-forward restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 320,
+   "key": "pm",
+   "label": "Annual planner reconciliation",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 320,
+   "key": "pm",
+   "label": "Cash inflows collections by original date and by classification",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 320,
+   "key": "finance_head",
+   "label": "Audit and reports with prepared reports",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Period closure and rep"
+  },
+  {
+   "w": 320,
+   "key": "finance_head",
+   "label": "Financial insights recommendations and rule runs",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights"
+  },
+  {
+   "w": 320,
+   "key": "policy_admin",
+   "label": "Run insight rules dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights › Financial insight"
+  },
+  {
+   "w": 320,
+   "key": "pm",
+   "label": "Billing and payment rules with release conditions",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 320,
+   "key": "pm",
+   "label": "Change release condition dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)",
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 320,
+   "key": "finance_head",
+   "label": "Payment rules as finance head",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 320,
+   "key": "finance_head",
+   "label": "Change release condition dialog finance head",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 375,
+   "key": "policy_admin",
+   "label": "Policies register and preview and unused-budget policies",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 375,
+   "key": "policy_admin",
+   "label": "New policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New approval policy Nothing takes effect until the policy is activated. Policy name * Transaction type * Budget creation Budget revision Bud"
+  },
+  {
+   "w": 375,
+   "key": "policy_admin",
+   "label": "Edit policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 375,
+   "key": "policy_admin",
+   "label": "Policy history drawer",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Policy history Browser band 12997 Version Status Amounts Effective Prepared by Activated by Created 2 retired ₹0 to ₹15,00,000 2030-01-01 Po"
+  },
+  {
+   "w": 375,
+   "key": "policy_admin",
+   "label": "Activate policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 375,
+   "key": "policy_admin",
+   "label": "New unused-budget policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New unused-budget policy It takes effect only when activated. Enter only values the business has approved. Policy name * Allowed actions Car"
+  },
+  {
+   "w": 375,
+   "key": "policy_viewer",
+   "label": "Policies read only",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 375,
+   "key": "viewer",
+   "label": "Policies restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 375,
+   "key": "finance_head",
+   "label": "Department access employee register and requests",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and acce"
+  },
+  {
+   "w": 375,
+   "key": "finance_head",
+   "label": "Assign a department dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Assign a department The person will see and prepare only the departments assigned to them. Person * Department * Applies to Only Cedar (synt"
+  },
+  {
+   "w": 375,
+   "key": "finance_head",
+   "label": "Request department access dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Request department access For a department on every project. The request waits for a different person to decide it. Person * Department * Re"
+  },
+  {
+   "w": 375,
+   "key": "viewer",
+   "label": "Department access restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 375,
+   "key": "pm",
+   "label": "Carry-forward: unused actions, pool, carried validity",
+   "project": "Cedar",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 375,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 375,
+   "key": "pm",
+   "label": "Carry-forward F03 project",
+   "project": "F03",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 375,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog F03",
+   "project": "F03",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Ask for a later expiry Now valid until 2027-01-31. A different person approves; nothing changes until then. New expiry date * Reason * Cance"
+  },
+  {
+   "w": 375,
+   "key": "viewer",
+   "label": "Carry-forward restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 375,
+   "key": "pm",
+   "label": "Annual planner reconciliation",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 375,
+   "key": "pm",
+   "label": "Cash inflows collections by original date and by classification",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 375,
+   "key": "finance_head",
+   "label": "Audit and reports with prepared reports",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Period closure and rep"
+  },
+  {
+   "w": 375,
+   "key": "finance_head",
+   "label": "Financial insights recommendations and rule runs",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights"
+  },
+  {
+   "w": 375,
+   "key": "policy_admin",
+   "label": "Run insight rules dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights › Financial insight"
+  },
+  {
+   "w": 375,
+   "key": "pm",
+   "label": "Billing and payment rules with release conditions",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 375,
+   "key": "pm",
+   "label": "Change release condition dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)",
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 375,
+   "key": "finance_head",
+   "label": "Payment rules as finance head",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 375,
+   "key": "finance_head",
+   "label": "Change release condition dialog finance head",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 390,
+   "key": "policy_admin",
+   "label": "Policies register and preview and unused-budget policies",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 390,
+   "key": "policy_admin",
+   "label": "New policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New approval policy Nothing takes effect until the policy is activated. Policy name * Transaction type * Budget creation Budget revision Bud"
+  },
+  {
+   "w": 390,
+   "key": "policy_admin",
+   "label": "Edit policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 390,
+   "key": "policy_admin",
+   "label": "Policy history drawer",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Policy history Browser band 12997 Version Status Amounts Effective Prepared by Activated by Created 2 retired ₹0 to ₹15,00,000 2030-01-01 Po"
+  },
+  {
+   "w": 390,
+   "key": "policy_admin",
+   "label": "Activate policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 390,
+   "key": "policy_admin",
+   "label": "New unused-budget policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New unused-budget policy It takes effect only when activated. Enter only values the business has approved. Policy name * Allowed actions Car"
+  },
+  {
+   "w": 390,
+   "key": "policy_viewer",
+   "label": "Policies read only",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 390,
+   "key": "viewer",
+   "label": "Policies restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 390,
+   "key": "finance_head",
+   "label": "Department access employee register and requests",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and acce"
+  },
+  {
+   "w": 390,
+   "key": "finance_head",
+   "label": "Assign a department dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Assign a department The person will see and prepare only the departments assigned to them. Person * Department * Applies to Only Cedar (synt"
+  },
+  {
+   "w": 390,
+   "key": "finance_head",
+   "label": "Request department access dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Request department access For a department on every project. The request waits for a different person to decide it. Person * Department * Re"
+  },
+  {
+   "w": 390,
+   "key": "viewer",
+   "label": "Department access restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 390,
+   "key": "pm",
+   "label": "Carry-forward: unused actions, pool, carried validity",
+   "project": "Cedar",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 390,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 390,
+   "key": "pm",
+   "label": "Carry-forward F03 project",
+   "project": "F03",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 390,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog F03",
+   "project": "F03",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Ask for a later expiry Now valid until 2027-01-31. A different person approves; nothing changes until then. New expiry date * Reason * Cance"
+  },
+  {
+   "w": 390,
+   "key": "viewer",
+   "label": "Carry-forward restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 390,
+   "key": "pm",
+   "label": "Annual planner reconciliation",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 390,
+   "key": "pm",
+   "label": "Cash inflows collections by original date and by classification",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 390,
+   "key": "finance_head",
+   "label": "Audit and reports with prepared reports",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Period closure and rep"
+  },
+  {
+   "w": 390,
+   "key": "finance_head",
+   "label": "Financial insights recommendations and rule runs",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights"
+  },
+  {
+   "w": 390,
+   "key": "policy_admin",
+   "label": "Run insight rules dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights › Financial insight"
+  },
+  {
+   "w": 390,
+   "key": "pm",
+   "label": "Billing and payment rules with release conditions",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 390,
+   "key": "pm",
+   "label": "Change release condition dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)",
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 390,
+   "key": "finance_head",
+   "label": "Payment rules as finance head",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 390,
+   "key": "finance_head",
+   "label": "Change release condition dialog finance head",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 768,
+   "key": "policy_admin",
+   "label": "Policies register and preview and unused-budget policies",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 768,
+   "key": "policy_admin",
+   "label": "New policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New approval policy Nothing takes effect until the policy is activated. Policy name * Transaction type * Budget creation Budget revision Bud"
+  },
+  {
+   "w": 768,
+   "key": "policy_admin",
+   "label": "Edit policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 768,
+   "key": "policy_admin",
+   "label": "Policy history drawer",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Policy history Browser band 12997 Version Status Amounts Effective Prepared by Activated by Created 2 retired ₹0 to ₹15,00,000 2030-01-01 Po"
+  },
+  {
+   "w": 768,
+   "key": "policy_admin",
+   "label": "Activate policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 768,
+   "key": "policy_admin",
+   "label": "New unused-budget policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New unused-budget policy It takes effect only when activated. Enter only values the business has approved. Policy name * Allowed actions Car"
+  },
+  {
+   "w": 768,
+   "key": "policy_viewer",
+   "label": "Policies read only",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 768,
+   "key": "viewer",
+   "label": "Policies restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 768,
+   "key": "finance_head",
+   "label": "Department access employee register and requests",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and acce"
+  },
+  {
+   "w": 768,
+   "key": "finance_head",
+   "label": "Assign a department dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Assign a department The person will see and prepare only the departments assigned to them. Person * Department * Applies to Only Cedar (synt"
+  },
+  {
+   "w": 768,
+   "key": "finance_head",
+   "label": "Request department access dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Request department access For a department on every project. The request waits for a different person to decide it. Person * Department * Re"
+  },
+  {
+   "w": 768,
+   "key": "viewer",
+   "label": "Department access restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 768,
+   "key": "pm",
+   "label": "Carry-forward: unused actions, pool, carried validity",
+   "project": "Cedar",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 768,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 768,
+   "key": "pm",
+   "label": "Carry-forward F03 project",
+   "project": "F03",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 768,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog F03",
+   "project": "F03",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Ask for a later expiry Now valid until 2027-01-31. A different person approves; nothing changes until then. New expiry date * Reason * Cance"
+  },
+  {
+   "w": 768,
+   "key": "viewer",
+   "label": "Carry-forward restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 768,
+   "key": "pm",
+   "label": "Annual planner reconciliation",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 768,
+   "key": "pm",
+   "label": "Cash inflows collections by original date and by classification",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 768,
+   "key": "finance_head",
+   "label": "Audit and reports with prepared reports",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Period closure and rep"
+  },
+  {
+   "w": 768,
+   "key": "finance_head",
+   "label": "Financial insights recommendations and rule runs",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights"
+  },
+  {
+   "w": 768,
+   "key": "policy_admin",
+   "label": "Run insight rules dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights › Financial insight"
+  },
+  {
+   "w": 768,
+   "key": "pm",
+   "label": "Billing and payment rules with release conditions",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 768,
+   "key": "pm",
+   "label": "Change release condition dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)",
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 768,
+   "key": "finance_head",
+   "label": "Payment rules as finance head",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 768,
+   "key": "finance_head",
+   "label": "Change release condition dialog finance head",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 1024,
+   "key": "policy_admin",
+   "label": "Policies register and preview and unused-budget policies",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1024,
+   "key": "policy_admin",
+   "label": "New policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New approval policy Nothing takes effect until the policy is activated. Policy name * Transaction type * Budget creation Budget revision Bud"
+  },
+  {
+   "w": 1024,
+   "key": "policy_admin",
+   "label": "Edit policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1024,
+   "key": "policy_admin",
+   "label": "Policy history drawer",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Policy history Browser band 12997 Version Status Amounts Effective Prepared by Activated by Created 2 retired ₹0 to ₹15,00,000 2030-01-01 Po"
+  },
+  {
+   "w": 1024,
+   "key": "policy_admin",
+   "label": "Activate policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1024,
+   "key": "policy_admin",
+   "label": "New unused-budget policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New unused-budget policy It takes effect only when activated. Enter only values the business has approved. Policy name * Allowed actions Car"
+  },
+  {
+   "w": 1024,
+   "key": "policy_viewer",
+   "label": "Policies read only",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1024,
+   "key": "viewer",
+   "label": "Policies restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 1024,
+   "key": "finance_head",
+   "label": "Department access employee register and requests",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and acce"
+  },
+  {
+   "w": 1024,
+   "key": "finance_head",
+   "label": "Assign a department dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Assign a department The person will see and prepare only the departments assigned to them. Person * Department * Applies to Only Cedar (synt"
+  },
+  {
+   "w": 1024,
+   "key": "finance_head",
+   "label": "Request department access dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Request department access For a department on every project. The request waits for a different person to decide it. Person * Department * Re"
+  },
+  {
+   "w": 1024,
+   "key": "viewer",
+   "label": "Department access restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 1024,
+   "key": "pm",
+   "label": "Carry-forward: unused actions, pool, carried validity",
+   "project": "Cedar",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1024,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1024,
+   "key": "pm",
+   "label": "Carry-forward F03 project",
+   "project": "F03",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1024,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog F03",
+   "project": "F03",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Ask for a later expiry Now valid until 2027-01-31. A different person approves; nothing changes until then. New expiry date * Reason * Cance"
+  },
+  {
+   "w": 1024,
+   "key": "viewer",
+   "label": "Carry-forward restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 1024,
+   "key": "pm",
+   "label": "Annual planner reconciliation",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1024,
+   "key": "pm",
+   "label": "Cash inflows collections by original date and by classification",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1024,
+   "key": "finance_head",
+   "label": "Audit and reports with prepared reports",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Period closure and rep"
+  },
+  {
+   "w": 1024,
+   "key": "finance_head",
+   "label": "Financial insights recommendations and rule runs",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights"
+  },
+  {
+   "w": 1024,
+   "key": "policy_admin",
+   "label": "Run insight rules dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights › Financial insight"
+  },
+  {
+   "w": 1024,
+   "key": "pm",
+   "label": "Billing and payment rules with release conditions",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 1024,
+   "key": "pm",
+   "label": "Change release condition dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)",
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 1024,
+   "key": "finance_head",
+   "label": "Payment rules as finance head",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 1024,
+   "key": "finance_head",
+   "label": "Change release condition dialog finance head",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 1440,
+   "key": "policy_admin",
+   "label": "Policies register and preview and unused-budget policies",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1440,
+   "key": "policy_admin",
+   "label": "New policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New approval policy Nothing takes effect until the policy is activated. Policy name * Transaction type * Budget creation Budget revision Bud"
+  },
+  {
+   "w": 1440,
+   "key": "policy_admin",
+   "label": "Edit policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1440,
+   "key": "policy_admin",
+   "label": "Policy history drawer",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Policy history Browser band 12997 Version Status Amounts Effective Prepared by Activated by Created 2 retired ₹0 to ₹15,00,000 2030-01-01 Po"
+  },
+  {
+   "w": 1440,
+   "key": "policy_admin",
+   "label": "Activate policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1440,
+   "key": "policy_admin",
+   "label": "New unused-budget policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New unused-budget policy It takes effect only when activated. Enter only values the business has approved. Policy name * Allowed actions Car"
+  },
+  {
+   "w": 1440,
+   "key": "policy_viewer",
+   "label": "Policies read only",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1440,
+   "key": "viewer",
+   "label": "Policies restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 1440,
+   "key": "finance_head",
+   "label": "Department access employee register and requests",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and acce"
+  },
+  {
+   "w": 1440,
+   "key": "finance_head",
+   "label": "Assign a department dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Assign a department The person will see and prepare only the departments assigned to them. Person * Department * Applies to Only Cedar (synt"
+  },
+  {
+   "w": 1440,
+   "key": "finance_head",
+   "label": "Request department access dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Request department access For a department on every project. The request waits for a different person to decide it. Person * Department * Re"
+  },
+  {
+   "w": 1440,
+   "key": "viewer",
+   "label": "Department access restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 1440,
+   "key": "pm",
+   "label": "Carry-forward: unused actions, pool, carried validity",
+   "project": "Cedar",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1440,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1440,
+   "key": "pm",
+   "label": "Carry-forward F03 project",
+   "project": "F03",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1440,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog F03",
+   "project": "F03",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Ask for a later expiry Now valid until 2027-01-31. A different person approves; nothing changes until then. New expiry date * Reason * Cance"
+  },
+  {
+   "w": 1440,
+   "key": "viewer",
+   "label": "Carry-forward restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 1440,
+   "key": "pm",
+   "label": "Annual planner reconciliation",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1440,
+   "key": "pm",
+   "label": "Cash inflows collections by original date and by classification",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1440,
+   "key": "finance_head",
+   "label": "Audit and reports with prepared reports",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Period closure and rep"
+  },
+  {
+   "w": 1440,
+   "key": "finance_head",
+   "label": "Financial insights recommendations and rule runs",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights"
+  },
+  {
+   "w": 1440,
+   "key": "policy_admin",
+   "label": "Run insight rules dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights › Financial insight"
+  },
+  {
+   "w": 1440,
+   "key": "pm",
+   "label": "Billing and payment rules with release conditions",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 1440,
+   "key": "pm",
+   "label": "Change release condition dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)",
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 1440,
+   "key": "finance_head",
+   "label": "Payment rules as finance head",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 1440,
+   "key": "finance_head",
+   "label": "Change release condition dialog finance head",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 1920,
+   "key": "policy_admin",
+   "label": "Policies register and preview and unused-budget policies",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1920,
+   "key": "policy_admin",
+   "label": "New policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New approval policy Nothing takes effect until the policy is activated. Policy name * Transaction type * Budget creation Budget revision Bud"
+  },
+  {
+   "w": 1920,
+   "key": "policy_admin",
+   "label": "Edit policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1920,
+   "key": "policy_admin",
+   "label": "Policy history drawer",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Policy history Browser band 12997 Version Status Amounts Effective Prepared by Activated by Created 2 retired ₹0 to ₹15,00,000 2030-01-01 Po"
+  },
+  {
+   "w": 1920,
+   "key": "policy_admin",
+   "label": "Activate policy dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1920,
+   "key": "policy_admin",
+   "label": "New unused-budget policy dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "New unused-budget policy It takes effect only when activated. Enter only values the business has approved. Policy name * Allowed actions Car"
+  },
+  {
+   "w": 1920,
+   "key": "policy_viewer",
+   "label": "Policies read only",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and access › Approval polici"
+  },
+  {
+   "w": 1920,
+   "key": "viewer",
+   "label": "Policies restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 1920,
+   "key": "finance_head",
+   "label": "Department access employee register and requests",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Configuration and acce"
+  },
+  {
+   "w": 1920,
+   "key": "finance_head",
+   "label": "Assign a department dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Assign a department The person will see and prepare only the departments assigned to them. Person * Department * Applies to Only Cedar (synt"
+  },
+  {
+   "w": 1920,
+   "key": "finance_head",
+   "label": "Request department access dialog",
+   "project": "Cedar",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Request department access For a department on every project. The request waits for a different person to decide it. Person * Department * Re"
+  },
+  {
+   "w": 1920,
+   "key": "viewer",
+   "label": "Department access restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 1920,
+   "key": "pm",
+   "label": "Carry-forward: unused actions, pool, carried validity",
+   "project": "Cedar",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1920,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1920,
+   "key": "pm",
+   "label": "Carry-forward F03 project",
+   "project": "F03",
+   "acted": "view",
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1920,
+   "key": "pm",
+   "label": "Ask for a later expiry dialog F03",
+   "project": "F03",
+   "acted": true,
+   "escape": true,
+   "issues": [
+    "focus not inside dialog"
+   ],
+   "words": "Ask for a later expiry Now valid until 2027-01-31. A different person approves; nothing changes until then. New expiry date * Reason * Cance"
+  },
+  {
+   "w": 1920,
+   "key": "viewer",
+   "label": "Carry-forward restricted account",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A No department is assigned to you on this project You have no departmental"
+  },
+  {
+   "w": 1920,
+   "key": "pm",
+   "label": "Annual planner reconciliation",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1920,
+   "key": "pm",
+   "label": "Cash inflows collections by original date and by classification",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "w": 1920,
+   "key": "finance_head",
+   "label": "Audit and reports with prepared reports",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Period closure and rep"
+  },
+  {
+   "w": 1920,
+   "key": "finance_head",
+   "label": "Financial insights recommendations and rule runs",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Invoices & payments Cash flow & P&L Cash reconciliation Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights"
+  },
+  {
+   "w": 1920,
+   "key": "policy_admin",
+   "label": "Run insight rules dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Invoices & payments Cash flow & P&L Reconciliation Automation FP&A Finance & Collections › FP&A › Approvals and insights › Financial insight"
+  },
+  {
+   "w": 1920,
+   "key": "pm",
+   "label": "Billing and payment rules with release conditions",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 1920,
+   "key": "pm",
+   "label": "Change release condition dialog",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)",
+    "(redirected to /project-management/area: account cannot open the page)"
+   ],
+   "words": "Area & Building Configuration Phases, towers, floors & area baselines Step 1 of 4 Set up the towers, floors, flats and parking. Every later "
+  },
+  {
+   "w": 1920,
+   "key": "finance_head",
+   "label": "Payment rules as finance head",
+   "project": "Cedar",
+   "acted": null,
+   "escape": null,
+   "issues": [],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  },
+  {
+   "w": 1920,
+   "key": "finance_head",
+   "label": "Change release condition dialog finance head",
+   "project": "Cedar",
+   "acted": false,
+   "escape": null,
+   "issues": [
+    "(action control not present: not flagged)"
+   ],
+   "words": "Only the people who manage projects or inventory can open Project setup."
+  }
+ ],
+ "flags": [
+  "320px [policy_admin] New policy dialog: focus not inside dialog",
+  "320px [policy_admin] Policy history drawer: focus not inside dialog",
+  "320px [policy_admin] New unused-budget policy dialog: focus not inside dialog",
+  "320px [finance_head] Assign a department dialog: focus not inside dialog",
+  "320px [finance_head] Request department access dialog: focus not inside dialog",
+  "320px [pm] Ask for a later expiry dialog F03: focus not inside dialog",
+  "375px [policy_admin] New policy dialog: focus not inside dialog",
+  "375px [policy_admin] Policy history drawer: focus not inside dialog",
+  "375px [policy_admin] New unused-budget policy dialog: focus not inside dialog",
+  "375px [finance_head] Assign a department dialog: focus not inside dialog",
+  "375px [finance_head] Request department access dialog: focus not inside dialog",
+  "375px [pm] Ask for a later expiry dialog F03: focus not inside dialog",
+  "390px [policy_admin] New policy dialog: focus not inside dialog",
+  "390px [policy_admin] Policy history drawer: focus not inside dialog",
+  "390px [policy_admin] New unused-budget policy dialog: focus not inside dialog",
+  "390px [finance_head] Assign a department dialog: focus not inside dialog",
+  "390px [finance_head] Request department access dialog: focus not inside dialog",
+  "390px [pm] Ask for a later expiry dialog F03: focus not inside dialog",
+  "768px [policy_admin] New policy dialog: focus not inside dialog",
+  "768px [policy_admin] Policy history drawer: focus not inside dialog",
+  "768px [policy_admin] New unused-budget policy dialog: focus not inside dialog",
+  "768px [finance_head] Assign a department dialog: focus not inside dialog",
+  "768px [finance_head] Request department access dialog: focus not inside dialog",
+  "768px [pm] Ask for a later expiry dialog F03: focus not inside dialog",
+  "1024px [policy_admin] New policy dialog: focus not inside dialog",
+  "1024px [policy_admin] Policy history drawer: focus not inside dialog",
+  "1024px [policy_admin] New unused-budget policy dialog: focus not inside dialog",
+  "1024px [finance_head] Assign a department dialog: focus not inside dialog",
+  "1024px [finance_head] Request department access dialog: focus not inside dialog",
+  "1024px [pm] Ask for a later expiry dialog F03: focus not inside dialog",
+  "1440px [policy_admin] New policy dialog: focus not inside dialog",
+  "1440px [policy_admin] Policy history drawer: focus not inside dialog",
+  "1440px [policy_admin] New unused-budget policy dialog: focus not inside dialog",
+  "1440px [finance_head] Assign a department dialog: focus not inside dialog",
+  "1440px [finance_head] Request department access dialog: focus not inside dialog",
+  "1440px [pm] Ask for a later expiry dialog F03: focus not inside dialog",
+  "1920px [policy_admin] New policy dialog: focus not inside dialog",
+  "1920px [policy_admin] Policy history drawer: focus not inside dialog",
+  "1920px [policy_admin] New unused-budget policy dialog: focus not inside dialog",
+  "1920px [finance_head] Assign a department dialog: focus not inside dialog",
+  "1920px [finance_head] Request department access dialog: focus not inside dialog",
+  "1920px [pm] Ask for a later expiry dialog F03: focus not inside dialog"
+ ],
+ "states": [
+  {
+   "name": "403",
+   "page": false,
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  },
+  {
+   "name": "waiting",
+   "page": false,
+   "words": "Invoices & payments Customer payments Cash flow & P&L Rolling forecast Collection matrix Scenarios Cash reconciliation Reconciliation Automa"
+  }
+ ]
+}

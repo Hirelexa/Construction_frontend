@@ -5,12 +5,13 @@ import { fpna } from '@shared/api/planning'
 import { QueryBoundary, displayMoney } from '@shared/planning'
 import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
+import AnnualReconciliation from '../AnnualReconciliation'
 import { useLabels, useUserNames } from '../lookupApi'
 import { usePagedList } from '../usePagedList'
 import { LoadMore, Money, Panel, StatusBadge, DecisionBar } from '../ui'
 import { label } from '../format'
 import { route } from '../screens'
-import { PlanVersionStrip } from './planParts'
+import { DeptLimitNote, PlanVersionStrip, useDeptView } from './planParts'
 
 const STATUSES = [
   '',
@@ -50,6 +51,7 @@ export default function Planner() {
   const userName = useUserNames()
   return (
     <div className="flex flex-col gap-4">
+      <DeptLimitNote />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <label className="flex flex-col gap-1 text-label font-medium">
           Status
@@ -108,12 +110,14 @@ export default function Planner() {
         )}
       </QueryBoundary>
       {selected && <PlanDetail id={selected} onChanged={list.reload} />}
+      {selected && <AnnualReconciliation planId={selected} />}
     </div>
   )
 }
 
 function PlanDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
   const { projectId } = useFpna()
+  const { limited } = useDeptView()
   const labels = useLabels()
   const q = useRc2Query(`fpna-budget:${projectId}:${id}`, () => fpna.budgets.get(projectId, id))
   return (
@@ -121,6 +125,14 @@ function PlanDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
       {(p) => (
         <Panel title={p.data.name} actions={<StatusBadge status={p.status} />}>
           <PlanVersionStrip plan={p} />
+          {limited && (
+            <p role="note" className="mt-3 rounded-control bg-info-soft px-3 py-2 text-caption">
+              The annual total and the lines cover your departments only
+              {p.actions.length === 0
+                ? '. No action is open to you on this budget: it is read only from your view.'
+                : '.'}
+            </p>
+          )}
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <StatTile label="Annual total" value={displayMoney(p.total)} />
             <StatTile label="Lines" value={String(p.data.lines.length)} />
@@ -165,6 +177,7 @@ function PlanDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
               }}
               noun="budget"
               permission="fpna_budget:act"
+              submitPermission="fpna_budget:submit"
               run={(key, body) => fpna.budgets.act(projectId, key, p.id, body)}
               onDone={() => {
                 q.reload()
@@ -172,11 +185,18 @@ function PlanDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
               }}
             />
             <Link className="text-brand hover:underline" to={`${route('monthly')}?plan=${p.id}`}>
-              Open in the twelve-month grid
+              {limited && p.actions.length === 0
+                ? 'View your lines in the twelve-month grid'
+                : 'Open in the twelve-month grid'}
             </Link>
-            <Link className="text-brand hover:underline" to={`${route('revisions')}?plan=${p.id}`}>
-              Versions and revisions
-            </Link>
+            {!(limited && p.actions.length === 0) && (
+              <Link
+                className="text-brand hover:underline"
+                to={`${route('revisions')}?plan=${p.id}`}
+              >
+                Versions and revisions
+              </Link>
+            )}
           </div>
         </Panel>
       )}

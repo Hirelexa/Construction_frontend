@@ -545,6 +545,41 @@ describe('Project management: the module', () => {
     expect(calls.filter((c) => c.path.includes('/p1/'))).toHaveLength(0)
   })
 
+  it('opens Billing & Payment Rules for a project manager who holds billing_rules:view, without roles:manage', async () => {
+    // The server's payment-rule endpoints check billing_rules:view (RC2/RC4.3.2 operation tables); the
+    // sidebar offers the page on that key, so its address must not send the person elsewhere.
+    signInWith(['inventory:manage', 'billing_rules:view'])
+    server([tower()])
+    renderAt('/project-management/payment-rules')
+    expect(
+      await screen.findByRole('heading', { name: 'Billing & payment rules' }),
+    ).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/project-management/payment-rules')
+    const nav = screen.getByRole('navigation', { name: 'Project setup navigation' })
+    expect(within(nav).getByRole('link', { name: 'Billing & Payment Rules' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    // The other Planning & Commercial pages stay with the people who manage projects.
+    expect(within(nav).queryByRole('link', { name: 'Feasibility & Budget' })).toBeNull()
+  })
+
+  it('keeps Billing & Payment Rules closed to someone who holds neither key', async () => {
+    signInWith(['inventory:manage'])
+    server([tower()])
+    renderAt('/project-management/payment-rules')
+    expect(
+      await screen.findByRole('heading', { name: 'Area & Building Configuration' }),
+    ).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/project-management/area')
+    expect(
+      within(screen.getByRole('navigation', { name: 'Project setup navigation' })).queryByRole(
+        'link',
+        { name: 'Billing & Payment Rules' },
+      ),
+    ).toBeNull()
+  })
+
   it('shows only the tabs a person may use', async () => {
     signInWith(['inventory:manage'])
     server([tower()])

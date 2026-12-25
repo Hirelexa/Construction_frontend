@@ -1089,6 +1089,8 @@ export interface Rc2Operation {
   /** Relative to /projects/{project_id}; pass through authedFetch (it adds /api/v1). */
   path: string
   permission: string | null
+  /** Any one of these keys opens the route (x-permission-any); permission stays the primary key. */
+  permissionAny?: readonly string[]
   idempotent: boolean
   query: string[]
   requiredQuery: string[]

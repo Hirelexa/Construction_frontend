@@ -7,6 +7,7 @@ import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { GroupedBars } from '../charts'
 import { CoverageStrip, Money, Panel } from '../ui'
+import { DeptLimitNote } from './planParts'
 import { compactInr } from '../money'
 import { route } from '../screens'
 import { useState } from 'react'
@@ -43,6 +44,7 @@ export default function Overview() {
   )
   return (
     <div className="flex flex-col gap-4">
+      <DeptLimitNote />
       <div className="flex justify-end">
         <Segmented
           label="Amounts"
