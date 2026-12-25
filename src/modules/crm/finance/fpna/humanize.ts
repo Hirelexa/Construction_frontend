@@ -73,8 +73,7 @@ const METRIC: Record<string, string> = {
   bookings: 'Net bookings',
   first_breach_without_financing: 'First breach without new financing',
 }
-export const evidenceMetric = (metric: string): string =>
-  METRIC[metric] ?? sentence(label(metric))
+export const evidenceMetric = (metric: string): string => METRIC[metric] ?? sentence(label(metric))
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/
 /** An evidence value by its unit: money in the Indian system, a date, or a count. */

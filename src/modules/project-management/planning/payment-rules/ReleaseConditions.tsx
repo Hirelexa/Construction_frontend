@@ -1,11 +1,22 @@
 import { useRef, useState } from 'react'
-import { Badge, Button, Card, DataTable, FormField, Modal, Textarea, useToast } from '@shared/components'
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  FormField,
+  Modal,
+  Textarea,
+  useToast,
+} from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
 import { IntentKeys, fpna, isPending, isStaleVersion, type rc4_3_2 } from '@shared/api/planning'
 import { NamedSelect, QueryBoundary, loadTowers, useRc2Query } from '@shared/planning'
 import { useCan } from '@shared/auth/useCan'
 import { towerTitle } from '@modules/crm/milestones/milestonesApi'
+import { loadUnit } from '../property-inventory/inventoryApi'
+import { useProject } from '@shared/project/project'
 
 type Rule = rc4_3_2.Rc432ReleaseRule
 const CONDITIONS: { id: Rule['condition']; label: string }[] = [
@@ -22,12 +33,25 @@ const SCOPE: Record<Rule['scope_kind'], string> = {
 }
 const STALE = 'Someone changed this condition; reload.'
 
-/** Which units a rule's condition is checked for, from the rule's own scope (project, tower or unit). */
-function eligibility(r: Rule, towerName: string | undefined): string {
-  if (r.scope_kind === 'project') return 'Every unit of the project'
+type UnitName = { number: string; floor: number; tower: string }
+
+/**
+ * Which units a rule's condition is checked for, from the rule's own scope (project, tower or unit). A unit is named from the
+ * project's own unit record (number, floor and tower) when this person may read it; otherwise the scope is stated without a name.
+ */
+function eligibility(
+  r: Rule,
+  projectName: string | undefined,
+  towerName: string | undefined,
+  unit: UnitName | undefined,
+): string {
+  if (r.scope_kind === 'project')
+    return projectName ? `Every unit of ${projectName}` : 'Every unit of the project'
   if (r.scope_kind === 'tower')
     return towerName ? `Units of ${towerTitle(towerName)}` : 'Units of one tower'
-  return 'This unit only'
+  if (unit)
+    return `Unit ${unit.number}, floor ${unit.floor}${unit.tower ? `, ${towerTitle(unit.tower)}` : ''}`
+  return 'One unit (its name is not available to your role)'
 }
 
 /**
@@ -41,8 +65,26 @@ export default function ReleaseConditions({ projectId }: { projectId: string }) 
     fpna.releaseRules.list(projectId, { limit: 100 }),
   )
   const towers = useAsync(`release-towers:${projectId}`, () => loadTowers(projectId))
+  const project = useProject()
+  // The project chosen in the top bar is the one these rules belong to; its name is only shown when it is that project.
+  const projectName = project.id === projectId ? project.name : undefined
   const towerName = (id: string | null) =>
     id ? towers.data?.find((t) => t.id === id)?.name : undefined
+  const unitIds =
+    q.status === 'ready'
+      ? [...new Set(q.data.items.flatMap((r) => (r.scope_kind === 'unit' && r.unit_id ? [r.unit_id] : [])))]
+      : []
+  // Each unit is read on its own; one the person may not read (or that is gone) is simply left unnamed.
+  const units = useAsync(`release-units:${projectId}:${unitIds.join(',')}`, async () => {
+    const got = await Promise.allSettled(unitIds.map((id) => loadUnit(projectId, id)))
+    return new Map(
+      got.flatMap((g, i) =>
+        g.status === 'fulfilled'
+          ? [[unitIds[i], { number: g.value.number, floor: g.value.floor, tower: g.value.tower_name }] as const]
+          : [],
+      ),
+    )
+  }, { enabled: unitIds.length > 0 })
   const [editing, setEditing] = useState<Rule | null>(null)
   const [saved, setSaved] = useState<{ id: string; version: number } | null>(null)
   const stored = saved && q.status === 'ready' ? q.data.items.find((r) => r.id === saved.id) : null
@@ -83,7 +125,13 @@ export default function ReleaseConditions({ projectId }: { projectId: string }) 
               {
                 id: 'u',
                 header: 'Eligible units',
-                render: (r: Rule) => eligibility(r, towerName(r.tower_id)),
+                render: (r: Rule) =>
+                  eligibility(
+                    r,
+                    projectName,
+                    towerName(r.tower_id ?? null),
+                    r.unit_id ? units.data?.get(r.unit_id) : undefined,
+                  ),
               },
               { id: 'd', header: 'Rule', render: (r: Rule) => r.detail },
               { id: 'c', header: 'Waits for', render: (r: Rule) => label(r.condition) },
@@ -159,7 +207,12 @@ function ConditionDialog({
     setBusy(true)
     setError(null)
     try {
-      const r = await fpna.releaseRules.set(projectId, keys.current.keyFor(intent, body), rule.id, body)
+      const r = await fpna.releaseRules.set(
+        projectId,
+        keys.current.keyFor(intent, body),
+        rule.id,
+        body,
+      )
       keys.current.settle(intent)
       toast('Release condition saved')
       onDone(r)

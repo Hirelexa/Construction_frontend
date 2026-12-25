@@ -52,6 +52,8 @@ function Inner({
   const [known, setKnown] = useState('')
   const settled = scope.status !== 'loading' || scope.data !== undefined
   if (settled && known !== projectId) setKnown(projectId)
+  const ready = scope.status === 'ready' ? scope.data : undefined
+  const limit = useMemo(() => (ready ? withAssignments(ready) : NOT_LIMITED), [ready])
   return (
     <QueryBoundary query={q} what="Financial planning" operations={['rc4GetContext']}>
       {(ctx) =>
@@ -68,12 +70,7 @@ function Inner({
             </p>
           </Card>
         ) : (
-          <Ready
-            projectId={projectId}
-            projectName={projectName}
-            ctx={ctx}
-            limit={scope.status === 'ready' ? withAssignments(scope.data) : NOT_LIMITED}
-          >
+          <Ready projectId={projectId} projectName={projectName} ctx={ctx} limit={limit}>
             {children}
           </Ready>
         )
@@ -102,7 +99,11 @@ function withAssignments(s: rc4_final.Rc43MyScope): rc4_final.Rc43MyScope {
   const extra = assignments
     .filter((a) => !known.has(a.department_id) && known.add(a.department_id))
     .map((a) => ({ id: a.department_id, name: a.department_name }))
-  return { ...s, assignments, departments: extra.length ? [...s.departments, ...extra] : s.departments }
+  return {
+    ...s,
+    assignments,
+    departments: extra.length ? [...s.departments, ...extra] : s.departments,
+  }
 }
 
 function Ready({

@@ -44,7 +44,6 @@ export const CLOSED_TO_LIMITED: ReadonlySet<string> = new Set([
   'close',
   'lenders',
   'forecasthistory',
-  'approvalpolicies',
 ])
 
 /**
@@ -65,7 +64,11 @@ export const canAny = (can: (key: string) => boolean, keys: readonly string[]): 
 
 /** Whether a role may open a screen: one of `needs`, every grant in `requires`, and not closed by a department limit. */
 export const allowed = (s: Screen, can: (key: string) => boolean, limited = false): boolean =>
-  s.needs.some(can) && (s.requires ?? []).every(can) && !(limited && CLOSED_TO_LIMITED.has(s.id))
+  s.needs.some(can) &&
+  (s.requires ?? []).every(can) &&
+  !(limited && CLOSED_TO_LIMITED.has(s.id)) &&
+  // S29 opens to a department-limited person only as the read-only view of their departments' budget policies (RC4 final).
+  !(limited && s.id === 'approvalpolicies' && !canAny(can, ANY_OF.budgetPolicies))
 
 export const SCREENS: readonly Screen[] = [
   {

@@ -1,7 +1,16 @@
 import { useMemo, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { Badge, Button, DataTable, FormField, Textarea } from '@shared/components'
-import { fpna, type rc4_3, type rc4_3_1 } from '@shared/api/planning'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  DataTable,
+  FormField,
+  Pagination,
+  Textarea,
+} from '@shared/components'
+import { ApiError, errorMessage } from '@shared/api/client'
+import { fpna, type rc4_3, type rc4_3_1, type rc4_final } from '@shared/api/planning'
 import { NamedSelect, QueryBoundary } from '@shared/planning'
 import { useSession } from '@shared/auth/session'
 import { useRc2Query } from '../fpnaQuery'
@@ -13,6 +22,7 @@ import ActionDialog from '../../spcf/ActionDialog'
 import { Panel } from '../ui'
 import { AccessRequests, EmployeeRegister } from '../EmployeeRegister'
 import { approvalRequired } from '../rc432Model'
+import Rc432Boundary from '../Rc432Boundary'
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN')
 
@@ -73,18 +83,51 @@ export default function DepartmentAccess() {
     return [...m.entries()].map(([user, list]) => ({ user, list }))
   }, [rows])
   const mine = accessModeOf(limit)
+  // RC4 final: the provider passes the whole scope/me answer, including the person's assignments.
+  const assignments = limit.assignments ?? []
   return (
     <div className="flex flex-col gap-4">
       <Panel title="Your own access on this project">
         <p className="text-body">
           <Badge tone={MODE[mine].tone}>{MODE[mine].title}</Badge>{' '}
           {mine === 'all'
-            ? 'Your role holds the all-departments grant. It is a role grant: nothing on this screen narrows or changes it.'
+            ? limit.all_departments_grant
+              ? 'Your role holds the all-departments grant. It is a role grant: nothing on this screen narrows or changes it.'
+              : 'The server does not limit you to departments on this project.'
             : mine === 'departments'
               ? `You see and prepare only ${limit.departments.map((d) => d.name).join(', ')}.`
               : 'No department is assigned to you on this project.'}
         </p>
+        {/* The role grant is not an assignment: assignments are listed separately, whatever the grant says. */}
+        <h3 className="mt-3 text-body font-medium">Departments assigned to you</h3>
+        {assignments.length === 0 ? (
+          <p className="text-body text-foreground-muted">
+            {mine === 'all'
+              ? 'None. You do not need one: your access comes from your role.'
+              : 'No department is assigned to you.'}
+          </p>
+        ) : (
+          <DataTable
+            embedded
+            rowKey={(a) => `${a.department_id}:${a.coverage}`}
+            rows={assignments}
+            columns={[
+              {
+                id: 'd',
+                header: 'Department',
+                render: (a: rc4_final.Rc43MyAssignment) => a.department_name,
+              },
+              {
+                id: 'c',
+                header: 'Applies to',
+                render: (a: rc4_final.Rc43MyAssignment) =>
+                  a.coverage === 'organization' ? 'Every project' : 'This project',
+              },
+            ]}
+          />
+        )}
       </Panel>
+      {can('fpna_access:impact') && can('fpna_access:all_departments') && <AccessImpact />}
       <EmployeeRegister
         onSelect={(id, n) => {
           setPerson(id)
@@ -528,5 +571,181 @@ function Assign({
         here sets.
       </p>
     </ActionDialog>
+  )
+}
+
+type ImpactRole = rc4_final.Rc432AccessImpactRole
+const IMPACT: Record<ImpactRole['impact'], { tone: 'success' | 'info' | 'danger'; text: string }> =
+  {
+    keeps_all_departments: { tone: 'success', text: 'Keeps every department' },
+    limited_to_assignments: { tone: 'info', text: 'Limited to assigned departments' },
+    no_department_access: { tone: 'danger', text: 'Sees no department' },
+  }
+const ORIGIN: Record<ImpactRole['grant_origin'], string> = {
+  migration: 'Given by the migration',
+  independent: 'Given independently',
+  none: 'No grant',
+}
+const yesNo = (b: boolean) => (b ? 'Yes' : 'No')
+
+/**
+ * D-11 access impact (RC4 final, rc432ListAccessImpact). Read-only: per CRM role with an FP&A permission, how many people
+ * keep every department, how many are limited to their assignments and how many would see no department, and whether a
+ * rollback of the all-departments migration removes the role's grant. The server returns role names and counts only, never
+ * a person; every figure is shown as returned. Opened by fpna_access:impact together with the all-departments grant.
+ */
+function AccessImpact() {
+  const { projectId } = useFpna()
+  const [affected, setAffected] = useState(false)
+  const [rows, setRows] = useState(20)
+  const [page, setPage] = useState(1)
+  const offset = (page - 1) * rows
+  const q = useRc2Query(`fpna-access-impact:${projectId}:${affected}:${rows}:${offset}`, () =>
+    fpna.accessImpact.list(projectId, {
+      ...(affected ? { affected_only: true } : {}),
+      limit: rows,
+      offset,
+    }),
+  )
+  // A refusal (403) or a rejected filter (422) is a note in place, like the rest of this screen; anything else, including
+  // a route the server does not serve yet, goes through the usual boundary.
+  const refusal =
+    (q.status === 'denied' || q.status === 'error') &&
+    q.error instanceof ApiError &&
+    (q.error.status === 403 || q.error.status === 422)
+      ? q.error
+      : null
+  return (
+    <Panel title="Access impact">
+      <p className="mb-3 text-caption text-foreground-muted">
+        What the all-departments rule means for each role: who keeps every department, who is
+        limited to the departments assigned to them, and who would see none. Only role names and
+        counts are shown. Nothing here changes anyone&apos;s access.
+      </p>
+      <div className="mb-3">
+        <Checkbox
+          label="Only roles whose people are limited or see no department"
+          checked={affected}
+          onChange={(e) => {
+            setAffected(e.target.checked)
+            setPage(1)
+          }}
+        />
+      </div>
+      {refusal ? (
+        <p role="status" className="rounded-control bg-warning-soft px-3 py-2 text-caption">
+          {refusal.status === 403
+            ? `Your role cannot read the access impact: ${errorMessage(refusal)}`
+            : `The access impact could not be read: ${errorMessage(refusal)}`}
+        </p>
+      ) : (
+        <Rc432Boundary query={q} what="Access impact" operations={['rc432ListAccessImpact']}>
+          {(d) => (
+            <>
+              <dl className="mb-3 grid grid-cols-2 gap-2 text-caption sm:grid-cols-4 lg:grid-cols-7">
+                {(
+                  [
+                    ['Roles', d.summary.roles],
+                    ['People', d.summary.people],
+                    ['Keep every department', d.summary.keep_all_departments],
+                    ['Limited to assignments', d.summary.limited_to_assignments],
+                    ['Without a department', d.summary.without_department],
+                    ['Grants removed on rollback', d.summary.grants_removed_on_rollback],
+                    ['Grants kept on rollback', d.summary.grants_kept_on_rollback],
+                  ] as const
+                ).map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-foreground-muted">{k}</dt>
+                    <dd className="tabular-nums">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {d.summary.without_department > 0 && (
+                <p role="alert" className="mb-3 rounded-control bg-danger-soft px-3 py-2 text-body">
+                  {d.summary.without_department === 1
+                    ? '1 person would see no department.'
+                    : `${d.summary.without_department} people would see no department.`}{' '}
+                  Assign them a department, or decide that their role keeps every department.
+                </p>
+              )}
+              {d.items.length === 0 ? (
+                <p className="text-body text-foreground-muted">
+                  {affected ? 'No role is affected.' : 'No planning roles found.'}
+                </p>
+              ) : (
+                <DataTable
+                  embedded
+                  rowKey={(r) => r.role_id}
+                  rows={d.items}
+                  columns={[
+                    { id: 'n', header: 'Role', render: (r: ImpactRole) => r.role_name },
+                    { id: 'p', header: 'People', render: (r: ImpactRole) => r.people },
+                    {
+                      id: 'f',
+                      header: 'FP&A permissions',
+                      width: 220,
+                      render: (r: ImpactRole) =>
+                        r.fpna_permissions.length ? r.fpna_permissions.join(', ') : '—',
+                    },
+                    {
+                      id: 'g',
+                      header: 'All-departments grant',
+                      render: (r: ImpactRole) => yesNo(r.has_all_departments_grant),
+                    },
+                    {
+                      id: 'm',
+                      header: 'Migration rule grants it',
+                      render: (r: ImpactRole) => yesNo(r.migration_rule_grants),
+                    },
+                    {
+                      id: 'o',
+                      header: 'Grant origin',
+                      render: (r: ImpactRole) => ORIGIN[r.grant_origin] ?? r.grant_origin,
+                    },
+                    {
+                      id: 'r',
+                      header: 'Removed on rollback',
+                      render: (r: ImpactRole) => yesNo(r.removed_on_rollback),
+                    },
+                    {
+                      id: 'a',
+                      header: 'People with an assignment',
+                      render: (r: ImpactRole) => r.people_with_assignment,
+                    },
+                    {
+                      id: 'w',
+                      header: 'People without a department',
+                      render: (r: ImpactRole) => r.people_without_department,
+                    },
+                    {
+                      id: 'i',
+                      header: 'Impact',
+                      render: (r: ImpactRole) => (
+                        <Badge tone={IMPACT[r.impact]?.tone ?? 'neutral'}>
+                          {IMPACT[r.impact]?.text ?? r.impact}
+                        </Badge>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+              <div className="mt-3">
+                <Pagination
+                  page={page}
+                  rows={rows}
+                  total={d.total}
+                  onPage={setPage}
+                  onRows={(n) => {
+                    setRows(Math.min(100, n))
+                    setPage(1)
+                  }}
+                  rowOptions={[20, 50, 100]}
+                />
+              </div>
+            </>
+          )}
+        </Rc432Boundary>
+      )}
+    </Panel>
   )
 }

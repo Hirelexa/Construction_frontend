@@ -39,6 +39,9 @@ import {
   STATUS_WORDS,
   availableActions,
   inputProblems,
+  legMatches,
+  reversalState,
+  transferKey,
   type TransferAction,
 } from '../transferModel'
 
@@ -521,7 +524,14 @@ function TransferDrawer({
               {t.reversal_reason && (
                 <p className="text-body text-danger">Reversed: {t.reversal_reason}</p>
               )}
+              <p className="text-body">
+                <span className="font-medium">Transfer reversal:</span> {reversalState(t)}
+              </p>
               <h3 className="text-label font-medium">The two sides</h3>
+              <p className="text-caption text-foreground-muted">
+                Measured by this transfer's own legs ({transferKey(t)}) only, so other transfers
+                between the same projects are never mixed in.
+              </p>
               <DataTable
                 embedded
                 rowKey={(l) => l.leg}
@@ -561,6 +571,21 @@ function TransferDrawer({
                   { id: 's', header: 'Stage', render: (l: rc4_2.Rc42Leg) => l.stage ?? '—' },
                 ]}
               />
+              <h3 className="text-label font-medium">Bank matches of each side</h3>
+              {t.legs.length === 0 ? (
+                <p className="text-caption text-foreground-muted">
+                  The legs exist once the transfer is approved.
+                </p>
+              ) : (
+                t.legs.map((l) => (
+                  <LegMatchList
+                    key={l.leg}
+                    leg={l}
+                    from={t.transfer_date}
+                    title={`${l.leg === 'source' ? 'Source' : 'Destination'} · ${nameOf(l.project_id)}`}
+                  />
+                ))
+              )}
               <div className="flex flex-wrap gap-2">
                 {actions.map((a) => (
                   <Button
@@ -715,6 +740,78 @@ function TransferDrawer({
         }}
       </QueryBoundary>
     </Drawer>
+  )
+}
+
+/**
+ * The bank matches of one leg, read in the leg's own project and account: each match, whether it is a reversal of an
+ * earlier match, and whether a later match reversed it. Only matches that allocate to this leg's own cash line are shown.
+ */
+function LegMatchList({ leg, from, title }: { leg: rc4_2.Rc42Leg; from: string; title: string }) {
+  const { today } = useFpna()
+  const start = new Date(`${from}T00:00:00Z`)
+  start.setUTCDate(start.getUTCDate() - 31)
+  const startOn = start.toISOString().slice(0, 10)
+  const end = today > from ? today : from
+  const q = useRc2Query(
+    `fpna-leg-matches:${leg.project_id}:${leg.bank_account_id}:${leg.cash_id}:${startOn}:${end}`,
+    () =>
+      fpna.bank.matches(leg.project_id, {
+        start: startOn,
+        end,
+        account_id: leg.bank_account_id,
+        limit: 100,
+      }),
+    Boolean(leg.cash_id),
+  )
+  const rows = q.status === 'ready' ? legMatches(leg.cash_id, q.data.items) : []
+  return (
+    <div className="rounded-card border border-line p-3">
+      <p className="text-body font-medium">
+        {title} — matched <Money value={leg.matched} /> of <Money value={leg.amount} />
+      </p>
+      {!leg.cash_id ? (
+        <p className="text-caption text-foreground-muted">No cash line yet for this side.</p>
+      ) : (
+        <QueryBoundary query={q} what="Bank matches" operations={['rc4ListMatches']}>
+          {() =>
+            rows.length === 0 ? (
+              <p className="text-caption text-foreground-muted">Not matched to a bank row.</p>
+            ) : (
+              <DataTable
+                embedded
+                rowKey={(m) => m.id}
+                rows={rows}
+                columns={[
+                  { id: 'i', header: 'Match', render: (m) => m.id.slice(0, 8) },
+                  {
+                    id: 'k',
+                    header: 'Kind',
+                    render: (m) => (m.isReversal ? 'Reversal of a match' : 'Bank match'),
+                  },
+                  { id: 'a', header: 'Amount', render: (m) => <Money value={m.amount} /> },
+                  {
+                    id: 's',
+                    header: 'Status',
+                    render: (m) => <Badge>{m.status.replaceAll('_', ' ')}</Badge>,
+                  },
+                  {
+                    id: 'r',
+                    header: 'Reversed',
+                    render: (m) =>
+                      m.isReversal
+                        ? '—'
+                        : m.reversedBy
+                          ? `Yes, by ${m.reversedBy.slice(0, 8)}`
+                          : 'No',
+                  },
+                ]}
+              />
+            )
+          }
+        </QueryBoundary>
+      )}
+    </div>
   )
 }
 

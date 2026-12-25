@@ -33,6 +33,8 @@ const PINS = {
   b595996920f040eaf72127dca78f9f8418e580c2fd9873ec1cca1e81c5e71118: 'rc4_3_2',
   // RC4 final (2026-12-24): 15 new or revised operations; each replaces the same operationId in the RC4.3.x files.
   '3812c26bc2d4b2e66b3b3405021d6ff1e17d7f261748cd8dc47bd39a4d9d94bf': 'rc4_final',
+  // RC4 final.1 (2026-12-24): the pool-release preview label (pool_release, deprecated legacy_label); replaces two operations.
+  f2a0216273bd38ac6aebadd81f9fb6c5abad78f19893feee020dda2b6b47a570: 'rc4_final_1',
 }
 const KEY = PINS[createHash('sha256').update(readFileSync(SRC)).digest('hex')]
 if (!KEY) throw new Error('Unknown contract file (not a pinned RC2, RC3 or RC3.1 document)')
@@ -40,7 +42,7 @@ const PINNED = createHash('sha256').update(readFileSync(SRC)).digest('hex')
 const CONST = KEY.toUpperCase()
 // RC4.1 extends RC4: the schemas it shares with RC4 are re-exported from rc4.generated. The other
 // supplements share names with RC2 and get an Rc2 prefix.
-const BASE = ['rc4_1', 'rc4_2', 'rc4_3', 'rc4_3_1', 'rc4_3_2', 'rc4_final'].includes(KEY)
+const BASE = ['rc4_1', 'rc4_2', 'rc4_3', 'rc4_3_1', 'rc4_3_2', 'rc4_final', 'rc4_final_1'].includes(KEY)
   ? { file: 'construction_docs/fpna/contract/Bonsai_RC4_OpenAPI.json', mod: 'rc4', prefix: '' }
   : {
       file: 'construction_docs/sales-planning/contract/Bonsai_Sales_Payments_Cashflow_OpenAPI_rc2.json',

@@ -66,8 +66,9 @@ export default function ForecastHistory() {
           />
         </div>
         <p className="mb-3 text-caption text-foreground-muted">
-          Newest first. A snapshot is never changed: recalculating adds a new one beside it. Select
-          two of the same kind to compare them.
+          Newest first. A snapshot is immutable: the server refreshes forecasts automatically when a
+          source changes, and each refresh or recalculation adds a new snapshot beside the earlier
+          ones. No manual run is needed. Select two of the same kind to compare them.
         </p>
         <QueryBoundary
           query={list.query}
@@ -81,7 +82,9 @@ export default function ForecastHistory() {
               <DataTable
                 embedded
                 rowKey={(v) => v.forecast_id}
-                rows={list.items}
+                rows={[...list.items].sort((a, b) =>
+                  b.calculated_at.localeCompare(a.calculated_at),
+                )}
                 columns={[
                   {
                     id: 'c',

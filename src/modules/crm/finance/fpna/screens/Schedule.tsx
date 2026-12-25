@@ -10,7 +10,7 @@ import { usePagedList } from '../usePagedList'
 import { percentToRate, rateToPercent } from '../rate'
 import { CustomRows } from '../CustomRows'
 import { blankRow, problemsWith, toInstalments, type CustomRow } from '../customSchedule'
-import { ScheduleView } from '../ScheduleTable'
+import { DebtBasis, ScheduleView } from '../ScheduleTable'
 import { Panel } from '../ui'
 
 /**
@@ -45,6 +45,11 @@ export default function Schedule() {
           />
         </FormField>
       </Card>
+      {fac && (
+        <Panel title="How the forecast charges this facility">
+          <DebtBasis facility={fac} />
+        </Panel>
+      )}
       {id && (
         <Panel title="Schedule on record">
           <QueryBoundary query={sched} what="Schedule" operations={['rc4GetSchedule']}>

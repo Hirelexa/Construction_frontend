@@ -69,8 +69,8 @@ export default function Insights() {
       </p>
       <p role="note" className="rounded-control bg-neutral-soft px-3 py-2 text-caption">
         Live AI is not activated: it is deferred until a provider is approved. Every insight here is
-        rule-based (deterministic); the six rules are unused budget, spending over budget, collection
-        risk, cash shortage, marketing cost per booking and dependence on new borrowing.
+        rule-based (deterministic); the six rules are unused budget, spending over budget,
+        collection risk, cash shortage, marketing cost per booking and dependence on new borrowing.
       </p>
       <Recommendations />
       <AutomationRuns />
@@ -289,8 +289,8 @@ function InsightCard({
  */
 function producedBy(i: rc4.Rc4Insight): string {
   if (i.generated_by === 'model' && i.model_version && i.model_version !== 'rules-1')
-    return `Reworded by model ${i.model_version} (figures from the rules)`
-  return 'Rule-based (deterministic)'
+    return `Restated by model ${i.model_version} (figures from the rules)`
+  return 'Calculated by rules'
 }
 
 /**

@@ -436,6 +436,7 @@ function TransferElimination({ forecast }: { forecast: rc4.Rc4Forecast }) {
         {(d) => {
           const live = d.items.filter((t) => ['approved', 'recorded'].includes(t.status))
           const left = live.filter((t) => t.reconciliation_status === 'reconciled')
+          const reversed = d.items.filter((t) => t.status === 'reversed')
           return (
             <div className="flex flex-col gap-2">
               <p className="text-body">
@@ -468,11 +469,41 @@ function TransferElimination({ forecast }: { forecast: rc4.Rc4Forecast }) {
                     header: 'In the organization total',
                     render: (t) =>
                       t.reconciliation_status === 'reconciled'
-                        ? 'Left out (matched)'
+                        ? 'Eliminated at organization level (both legs matched)'
                         : 'Shown as a leg',
                   },
                 ]}
               />
+              <p className="text-caption text-foreground-muted">
+                Each transfer is measured by its own legs (transfer:reference), so other transfers
+                between the same projects are never mixed in. Within each project both legs stay
+                visible; only the organization view eliminates a fully matched pair.
+              </p>
+              {reversed.length > 0 && (
+                <>
+                  <h3 className="text-label font-medium">Reversed transfers</h3>
+                  <DataTable
+                    embedded
+                    rowKey={(t) => t.id}
+                    rows={reversed}
+                    columns={[
+                      { id: 'r', header: 'Reference', render: (t) => t.reference },
+                      {
+                        id: 'p',
+                        header: 'From → to',
+                        render: (t) =>
+                          `${nameOf(t.source_project_id)} → ${nameOf(t.destination_project_id)}`,
+                      },
+                      { id: 'a', header: 'Amount', render: (t) => <Money value={t.amount} /> },
+                      {
+                        id: 'e',
+                        header: 'In the organization total',
+                        render: () => 'Neither leg counts (reversed)',
+                      },
+                    ]}
+                  />
+                </>
+              )}
             </div>
           )
         }}

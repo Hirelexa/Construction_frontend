@@ -22,7 +22,8 @@ import Rc432Boundary from '../Rc432Boundary'
 import { Money, Panel } from '../ui'
 import BudgetPolicies from '../BudgetPolicies'
 import { AutomationRuns } from '../Recommendations'
-import { TRANSACTION_TYPES } from '../rc432Model'
+import { TRANSACTION_TYPES, policyProjectError } from '../rc432Model'
+import { useDeptView } from './planParts'
 
 type Policy = rc4_3_2.Rc432Policy
 type PolicyInput = rc4_3_2.Rc432PolicyInput
@@ -46,6 +47,9 @@ export default function ApprovalPolicies() {
   // The screen also opens to a budget-policy preparer or approver (RC4 final, x-permission-any) who may not read approval
   // policies: those panels are then not requested, and the budget policies and the rule runs below still are.
   const view = can('fpna_policy:view')
+  // A department-limited person gets only the read-only budget policies of their departments: approval policies, the
+  // approval-path preview and the rule runs span departments and are not requested.
+  const { limited } = useDeptView()
   const [type, setType] = useState('')
   const [status, setStatus] = useState('')
   const [editing, setEditing] = useState<Policy | 'new' | null>(null)
@@ -61,148 +65,149 @@ export default function ApprovalPolicies() {
         ...(status ? { status } : {}),
         limit: 100,
       }),
-    view,
+    view && !limited,
   )
   const name = useUserNames()
+  if (limited) return <BudgetPolicies restricted />
   return (
     <div className="flex flex-col gap-4">
       {view ? (
-      <Panel
-        title="Approval policies"
-        actions={
-          manage ? (
-            <Button size="sm" variant="primary" onClick={() => setEditing('new')}>
-              <Plus size={14} aria-hidden="true" /> New policy
-            </Button>
-          ) : undefined
-        }
-      >
-        <p className="mb-3 text-caption text-foreground-muted">
-          A policy applies to one kind of transaction, within its project or department, for amounts
-          above the minimum, up to and including the maximum (no maximum means no upper limit). To
-          continue with another policy, start it at the previous maximum: an amount equal to that
-          maximum stays with the first policy. Use the preview below to check any boundary amount.
-          The business sets every amount and approver: none is suggested here. A policy takes effect
-          only when it is activated, and the person who prepared a transaction is never one of its
-          approvers.
-        </p>
-        <div className="mb-3 grid gap-3 sm:grid-cols-3">
-          <FormField label="Transaction type">
-            <NamedSelect
-              options={[{ id: '', label: 'All types' }, ...TRANSACTION_TYPES]}
-              value={type}
-              onChange={setType}
-            />
-          </FormField>
-          <FormField label="Status">
-            <NamedSelect
-              options={[
-                { id: '', label: 'All statuses' },
-                { id: 'draft', label: 'Draft' },
-                { id: 'active', label: 'Active' },
-                { id: 'retired', label: 'Retired' },
-                { id: 'superseded', label: 'Superseded' },
-              ]}
-              value={status}
-              onChange={setStatus}
-            />
-          </FormField>
-        </div>
-        <Rc432Boundary
-          query={q}
-          what="Approval policies"
-          operations={['rc432ListApprovalPolicies']}
-          isEmpty={(d) => d.items.length === 0}
-          emptyTitle="No approval policy is configured"
-          emptyHint="Until a policy is active, approvals follow the project's workflow: one level, any approver for any amount."
+        <Panel
+          title="Approval policies"
+          actions={
+            manage ? (
+              <Button size="sm" variant="primary" onClick={() => setEditing('new')}>
+                <Plus size={14} aria-hidden="true" /> New policy
+              </Button>
+            ) : undefined
+          }
         >
-          {(d) => (
-            <DataTable
-              embedded
-              rowKey={(p) => p.id}
-              rows={d.items}
-              columns={[
-                { id: 'n', header: 'Policy', render: (p: Policy) => p.name },
-                {
-                  id: 't',
-                  header: 'Transaction type',
-                  render: (p: Policy) => typeLabel(p.transaction_type),
-                },
-                {
-                  id: 's',
-                  header: 'Scope',
-                  render: (p: Policy) =>
-                    [
-                      p.department_id ? 'One department' : 'Every department',
-                      p.project_id ? 'this project' : 'every project',
-                    ].join(', '),
-                },
-                {
-                  id: 'a',
-                  header: 'Minimum',
-                  render: (p: Policy) => <Money value={p.min_amount} />,
-                },
-                {
-                  id: 'x',
-                  header: 'Maximum',
-                  render: (p: Policy) =>
-                    p.max_amount ? <Money value={p.max_amount} /> : 'No maximum',
-                },
-                {
-                  id: 'l',
-                  header: 'Approval levels',
-                  render: (p: Policy) =>
-                    `${p.levels.length} (${p.mode}${p.mode === 'parallel' ? `, ${p.required_count} needed` : ''}): ${p.levels
-                      .map((l) => l.name)
-                      .join(' › ')}`,
-                },
-                {
-                  id: 'st',
-                  header: 'Status',
-                  render: (p: Policy) => (
-                    <Badge tone={STATUS_TONE[p.status] ?? 'neutral'}>{p.status}</Badge>
-                  ),
-                },
-                {
-                  id: 'e',
-                  header: 'Effective',
-                  render: (p: Policy) =>
-                    `${p.effective_from}${p.expires_on ? ` to ${p.expires_on}` : ' onwards'}`,
-                },
-                { id: 'v', header: 'Version', render: (p: Policy) => p.version },
-                { id: 'c', header: 'Prepared by', render: (p: Policy) => name(p.created_by) },
-                {
-                  id: 'x2',
-                  header: '',
-                  render: (p: Policy) => (
-                    <div className="flex flex-wrap gap-1">
-                      {manage && (p.status === 'draft' || p.status === 'active') && (
-                        <Button size="sm" variant="outline" onClick={() => setEditing(p)}>
-                          Edit
-                        </Button>
-                      )}
-                      {manage &&
-                        p.actions.map((a) => (
-                          <Button
-                            key={a}
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setActing({ policy: p, action: a })}
-                          >
-                            {a === 'activate' ? 'Activate' : 'Retire'}
+          <p className="mb-3 text-caption text-foreground-muted">
+            A policy applies to one kind of transaction, within its project or department, for
+            amounts above the minimum, up to and including the maximum (no maximum means no upper
+            limit). To continue with another policy, start it at the previous maximum: an amount
+            equal to that maximum stays with the first policy. Use the preview below to check any
+            boundary amount. The business sets every amount and approver: none is suggested here. A
+            policy takes effect only when it is activated, and the person who prepared a transaction
+            is never one of its approvers.
+          </p>
+          <div className="mb-3 grid gap-3 sm:grid-cols-3">
+            <FormField label="Transaction type">
+              <NamedSelect
+                options={[{ id: '', label: 'All types' }, ...TRANSACTION_TYPES]}
+                value={type}
+                onChange={setType}
+              />
+            </FormField>
+            <FormField label="Status">
+              <NamedSelect
+                options={[
+                  { id: '', label: 'All statuses' },
+                  { id: 'draft', label: 'Draft' },
+                  { id: 'active', label: 'Active' },
+                  { id: 'retired', label: 'Retired' },
+                  { id: 'superseded', label: 'Superseded' },
+                ]}
+                value={status}
+                onChange={setStatus}
+              />
+            </FormField>
+          </div>
+          <Rc432Boundary
+            query={q}
+            what="Approval policies"
+            operations={['rc432ListApprovalPolicies']}
+            isEmpty={(d) => d.items.length === 0}
+            emptyTitle="No approval policy is configured"
+            emptyHint="Until a policy is active, approvals follow the project's workflow: one level, any approver for any amount."
+          >
+            {(d) => (
+              <DataTable
+                embedded
+                rowKey={(p) => p.id}
+                rows={d.items}
+                columns={[
+                  { id: 'n', header: 'Policy', render: (p: Policy) => p.name },
+                  {
+                    id: 't',
+                    header: 'Transaction type',
+                    render: (p: Policy) => typeLabel(p.transaction_type),
+                  },
+                  {
+                    id: 's',
+                    header: 'Scope',
+                    render: (p: Policy) =>
+                      [
+                        p.department_id ? 'One department' : 'Every department',
+                        p.project_id ? 'this project' : 'every project',
+                      ].join(', '),
+                  },
+                  {
+                    id: 'a',
+                    header: 'Minimum',
+                    render: (p: Policy) => <Money value={p.min_amount} />,
+                  },
+                  {
+                    id: 'x',
+                    header: 'Maximum',
+                    render: (p: Policy) =>
+                      p.max_amount ? <Money value={p.max_amount} /> : 'No maximum',
+                  },
+                  {
+                    id: 'l',
+                    header: 'Approval levels',
+                    render: (p: Policy) =>
+                      `${p.levels.length} (${p.mode}${p.mode === 'parallel' ? `, ${p.required_count} needed` : ''}): ${p.levels
+                        .map((l) => l.name)
+                        .join(' › ')}`,
+                  },
+                  {
+                    id: 'st',
+                    header: 'Status',
+                    render: (p: Policy) => (
+                      <Badge tone={STATUS_TONE[p.status] ?? 'neutral'}>{p.status}</Badge>
+                    ),
+                  },
+                  {
+                    id: 'e',
+                    header: 'Effective',
+                    render: (p: Policy) =>
+                      `${p.effective_from}${p.expires_on ? ` to ${p.expires_on}` : ' onwards'}`,
+                  },
+                  { id: 'v', header: 'Version', render: (p: Policy) => p.version },
+                  { id: 'c', header: 'Prepared by', render: (p: Policy) => name(p.created_by) },
+                  {
+                    id: 'x2',
+                    header: '',
+                    render: (p: Policy) => (
+                      <div className="flex flex-wrap gap-1">
+                        {manage && (p.status === 'draft' || p.status === 'active') && (
+                          <Button size="sm" variant="outline" onClick={() => setEditing(p)}>
+                            Edit
                           </Button>
-                        ))}
-                      <Button size="sm" variant="outline" onClick={() => setHistory(p)}>
-                        History
-                      </Button>
-                    </div>
-                  ),
-                },
-              ]}
-            />
-          )}
-        </Rc432Boundary>
-      </Panel>
+                        )}
+                        {manage &&
+                          p.actions.map((a) => (
+                            <Button
+                              key={a}
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setActing({ policy: p, action: a })}
+                            >
+                              {a === 'activate' ? 'Activate' : 'Retire'}
+                            </Button>
+                          ))}
+                        <Button size="sm" variant="outline" onClick={() => setHistory(p)}>
+                          History
+                        </Button>
+                      </div>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </Rc432Boundary>
+        </Panel>
       ) : (
         <p role="note" className="rounded-control bg-pale px-3 py-2 text-caption">
           Your role does not read approval policies, so they and the approval-path preview are not
@@ -266,6 +271,7 @@ function PolicyAct({
       danger={action === 'retire'}
       canConfirm={reason.trim().length >= 3}
       confirmLabel={action === 'activate' ? 'Activate' : 'Retire'}
+      describeError={policyProjectError}
       run={(key) => fpna.policies.act(projectId, key, policy.id, body)}
       onClose={onClose}
       onDone={onDone}
@@ -461,7 +467,7 @@ function PolicyDialog({
     try {
       setCheck(await fpna.policies.validate(projectId, keys.keyFor('validate', body()), body()))
     } catch (e) {
-      setError(errorMessage(e))
+      setError(policyProjectError(e) ?? errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -484,6 +490,7 @@ function PolicyDialog({
       // check would count the policy it replaces as a conflict), so the server's own refusal on save is what stops an invalid one.
       canConfirm={problems.length === 0 && (policy ? true : (check?.valid ?? false))}
       confirmLabel="Save as draft"
+      describeError={policyProjectError}
       run={(key) =>
         policy
           ? fpna.policies.update(projectId, key, policy.id, body())

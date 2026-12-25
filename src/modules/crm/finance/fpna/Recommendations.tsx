@@ -276,7 +276,11 @@ export function AutomationRuns() {
             columns={[
               { id: 'r', header: 'Rule', render: (r: RunRow) => RULE_LABEL[r.rule] ?? r.rule },
               { id: 'p', header: 'Period', render: (r: RunRow) => r.period },
-              { id: 's', header: 'Status', render: (r: RunRow) => RUN_STATUS[r.status] ?? r.status },
+              {
+                id: 's',
+                header: 'Status',
+                render: (r: RunRow) => RUN_STATUS[r.status] ?? r.status,
+              },
               { id: 'c', header: 'Insights created', render: (r: RunRow) => r.created },
               {
                 id: 'd',

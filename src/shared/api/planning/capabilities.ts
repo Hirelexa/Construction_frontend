@@ -9,6 +9,7 @@ import { RC4_3_OPERATIONS } from './rc4_3.generated'
 import { RC4_3_1_OPERATIONS } from './rc4_3_1.generated'
 import { RC4_3_2_OPERATIONS } from './rc4_3_2.generated'
 import { RC4_FINAL_OPERATIONS } from './rc4_final.generated'
+import { RC4_FINAL_1_OPERATIONS } from './rc4_final_1.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -63,6 +64,7 @@ const RC4_IDS: ReadonlySet<string> = new Set(
     ...RC4_3_2_OPERATIONS,
     // RC4 final: its FP&A operations; the payment-rule operations it documents keep their RC2 gating.
     ...RC4_FINAL_OPERATIONS.filter((o) => o.operationId.startsWith('rc4')),
+    ...RC4_FINAL_1_OPERATIONS,
   ].map((o) => o.operationId),
 )
 let override: Set<string> | null = null

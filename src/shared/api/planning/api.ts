@@ -10,6 +10,7 @@ import type * as R43 from './rc4_3.generated'
 import type * as R431 from './rc4_3_1.generated'
 import type * as R432 from './rc4_3_2.generated'
 import type * as RF from './rc4_final.generated'
+import type * as RF1 from './rc4_final_1.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -259,7 +260,7 @@ export const exportRegister = {
 }
 export const unusedActions = {
   preview: (p: string, key: string, b: R432.Rc432UnusedInput) =>
-    send<R432.Rc432UnusedPreview>('rc432PreviewUnusedAction', p, key, b),
+    send<RF1.Rc432UnusedPreview>('rc432PreviewUnusedAction', p, key, b),
   /** A retain is a record, not a movement: it has no adjustment to approve. */
   retain: (p: string, key: string, b: R432.Rc432UnusedInput) =>
     send<R432.Rc432LedgerEntry>('rc432RetainUnused', p, key, b),
@@ -268,7 +269,7 @@ export const budgetPool = {
   get: (p: string, q: Cur = {}, c?: Common) =>
     get<R432.Rc432BudgetPool>('rc432GetBudgetPool', p, undefined, q, c),
   releasePreview: (p: string, key: string, b: R432.Rc432PoolReleaseInput) =>
-    send<R432.Rc432UnusedPreview>('rc432PreviewPoolRelease', p, key, b),
+    send<RF1.Rc432UnusedPreview>('rc432PreviewPoolRelease', p, key, b),
 }
 export const carryExtensions = {
   request: (p: string, key: string, balance_id: string, b: R432.Rc432ExtensionRequest) =>

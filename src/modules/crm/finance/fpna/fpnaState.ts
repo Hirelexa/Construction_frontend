@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { rc4, rc4_3 } from '@shared/api/planning'
+import type { rc4, rc4_3, rc4_final } from '@shared/api/planning'
 
 export type Scope = 'project' | 'organization'
 
@@ -25,7 +25,8 @@ export type FpnaState = {
    * sees only those departments' budgets, movements and cash lines; the server refuses every screen that
    * mixes departments, and the navigation does not offer them.
    */
-  limit: Pick<rc4_3.Rc43MyScope, 'limited' | 'departments' | 'all_departments_grant'>
+  limit: Pick<rc4_3.Rc43MyScope, 'limited' | 'departments' | 'all_departments_grant'> &
+    Partial<Pick<rc4_final.Rc43MyScope, 'assignments'>>
   /** Today as a business date (the server's clock is authoritative for postings). */
   today: string
 }

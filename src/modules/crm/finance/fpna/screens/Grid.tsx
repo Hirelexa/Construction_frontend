@@ -36,6 +36,8 @@ import {
 import { label } from '../format'
 import { route } from '../screens'
 import { Money, Panel } from '../ui'
+import { movementError } from '../moveModel'
+import { DeptLimitNote, useDeptView } from './planParts'
 
 const POLICIES: rc4.Rc4PlanInput['policy'][] = ['approval', 'lapse', 'reserve', 'carry_next']
 const POLICY_TEXT: Record<string, string> = {
@@ -53,6 +55,7 @@ const POLICY_TEXT: Record<string, string> = {
  */
 export default function Grid() {
   const { projectId, fiscalStart, months, can } = useFpna()
+  const { limited } = useDeptView()
   const [search] = useSearchParams()
   const planId = search.get('plan') ?? ''
   const existing = useRc2Query(
@@ -79,7 +82,10 @@ export default function Grid() {
           initial={p}
           fiscalStart={p.data.fiscal_start}
           months={months}
-          can={can('fpna_budget:edit')}
+          // A department-limited person sees only their lines of a budget that spans departments and gets no actions on it;
+          // the server would refuse a revision (404), so the grid is read-only for them.
+          can={can('fpna_budget:edit') && !(limited && p.actions.length === 0)}
+          readOnlyScope={limited && p.actions.length === 0}
           projectId={projectId}
         />
       )}
@@ -94,14 +100,17 @@ function Editor({
   fiscalStart,
   months,
   can,
+  readOnlyScope = false,
   projectId,
 }: {
   initial: rc4.Rc4Plan | null
   fiscalStart: string
   months: string[]
   can: boolean
+  readOnlyScope?: boolean
   projectId: string
 }) {
+  const { limited } = useDeptView()
   const toast = useToast()
   const navigate = useNavigate()
   const keys = useRef(new IntentKeys())
@@ -183,7 +192,9 @@ function Editor({
       setError(
         isStaleVersion(e)
           ? 'This budget changed since you opened it. Reload it before revising.'
-          : errorMessage(e),
+          : initial
+            ? movementError(e, limited)
+            : errorMessage(e),
       )
     } finally {
       setBusy('')
@@ -199,7 +210,14 @@ function Editor({
 
   return (
     <div className="flex flex-col gap-4">
-      {initial && (
+      <DeptLimitNote />
+      {readOnlyScope && (
+        <p role="note" className="rounded-control bg-neutral-soft px-3 py-2 text-caption">
+          Read only: this budget also holds other departments' lines, so it cannot be revised from your view. The months and
+          totals below cover your departments' lines only.
+        </p>
+      )}
+      {initial && !readOnlyScope && (
         <p role="status" className="rounded-control bg-info-soft px-3 py-2 text-caption">
           You are revising “{initial.data.name}” (version {initial.version}, {initial.status}).
           Saving creates a new draft; the existing version is never changed.

@@ -10,6 +10,7 @@ import { usePagedList } from '../usePagedList'
 import { LoadMore, Money, SourceList } from '../ui'
 import { unusedByLine } from '../unusedModel'
 import { BASE } from '../screens'
+import { DeptLimitNote } from './planParts'
 
 /**
  * S06 Budget utilisation. Revised authority = baseline + approved movements. Consumed includes
@@ -60,6 +61,7 @@ export default function Utilization() {
   const key = (r: rc4.Rc4Use) => `${r.plan_id}:${r.line_key}:${r.month}`
   return (
     <div className="flex flex-col gap-4">
+      <DeptLimitNote />
       <Card>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <FormField label="From (inclusive)">

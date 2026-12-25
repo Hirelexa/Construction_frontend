@@ -11,6 +11,8 @@ import { LoadMore, Money, Panel, StatusBadge } from '../ui'
 import { label } from '../format'
 import { compare } from '../revisionCompare'
 import { route } from '../screens'
+import { querySpansOthers } from '../unusedModel'
+import { DeptLimitNote, SpansOthersNote, useDeptView } from './planParts'
 
 /** S09 Revision history: immutable versions side by side, the approved movements, and the audit trail. */
 export default function Revisions() {
@@ -34,6 +36,7 @@ export default function Revisions() {
             onChange={(id) => setSearch(id ? { plan: id } : {}, { replace: true })}
           />
         </FormField>
+        <DeptLimitNote className="mt-2" />
       </Card>
       {planId && <History planId={planId} />}
     </div>
@@ -63,6 +66,10 @@ function History({ planId }: { planId: string }) {
   const byId = new Map(versions.items.map((v) => [v.id, v]))
   const a = byId.get(left)
   const b = byId.get(right)
+  // A department-limited person gets 404 for the versions and movements of a budget that also holds other departments' lines.
+  const { limited } = useDeptView()
+  if (querySpansOthers(versions.query, limited) || querySpansOthers(moves.query, limited))
+    return <SpansOthersNote what="Versions and movements" />
   return (
     <>
       <QueryBoundary
