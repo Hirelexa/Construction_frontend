@@ -38,3 +38,60 @@ export function differenceText(
   const a = bp < 0n ? -bp : bp
   return `${base} (${bp < 0n ? '−' : bp > 0n ? '+' : ''}${a / 10n}.${a % 10n}%)`
 }
+
+/**
+ * What a snapshot recorded about new financing (RC4 final.2). `include_financing` is whether financing was requested by its run;
+ * `financing_effective` is whether the calculation applied it (a scenario can turn it off), recorded on new snapshots only. New
+ * snapshots also keep `assumptions.financing` with the debt-service and fee bases. Nothing is inferred for an older snapshot.
+ */
+export type FinancingBasis =
+  | 'with'
+  | 'without'
+  | 'requested_not_applied'
+  | 'requested_unconfirmed'
+  | 'not_requested_unconfirmed'
+  | 'unknown'
+
+type WithFinancing = Pick<rc4_3.Rc43Version, 'assumptions'> & {
+  include_financing?: boolean | null
+  financing_effective?: boolean | null
+}
+
+export function financingBasis(v: WithFinancing): FinancingBasis {
+  const requested = v.include_financing ?? null
+  const applied = v.financing_effective ?? null
+  if (applied === true) return 'with'
+  if (applied === false) return requested === true ? 'requested_not_applied' : 'without'
+  if (requested === true) return 'requested_unconfirmed'
+  if (requested === false) return 'not_requested_unconfirmed'
+  return 'unknown'
+}
+
+export const FINANCING_WORDS: Record<FinancingBasis, string> = {
+  with: 'Includes new financing',
+  without: 'Excludes new financing',
+  requested_not_applied: 'Financing requested but not applied',
+  requested_unconfirmed: 'Financing requested; whether it was applied was not recorded',
+  not_requested_unconfirmed: 'Financing not requested; what was applied was not recorded',
+  unknown: 'Financing basis unavailable',
+}
+
+/** The calculation bases a new snapshot stored with its financing (assumptions.financing), in words; null when not stored. */
+export function financingBases(v: Pick<rc4_3.Rc43Version, 'assumptions'>): string | null {
+  const f = v.assumptions?.financing
+  if (!f || typeof f !== 'object') return null
+  const x = f as { debt_service_basis?: unknown; fees_basis?: unknown }
+  const parts = [
+    x.debt_service_basis === 'drawn_share_of_sanction'
+      ? 'debt service on the drawn share of the sanction'
+      : typeof x.debt_service_basis === 'string'
+        ? `debt service: ${x.debt_service_basis.replaceAll('_', ' ')}`
+        : null,
+    x.fees_basis === 'as_scheduled'
+      ? 'fees as scheduled'
+      : typeof x.fees_basis === 'string'
+        ? `fees: ${x.fees_basis.replaceAll('_', ' ')}`
+        : null,
+  ].filter(Boolean)
+  return parts.length ? parts.join('; ') : null
+}

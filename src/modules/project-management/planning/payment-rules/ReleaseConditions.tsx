@@ -11,14 +11,14 @@ import {
 } from '@shared/components'
 import { errorMessage } from '@shared/api/client'
 import { useAsync } from '@shared/api/useAsync'
-import { IntentKeys, fpna, isPending, isStaleVersion, type rc4_3_2 } from '@shared/api/planning'
+import { IntentKeys, fpna, isPending, isStaleVersion, type rc4_final_2 } from '@shared/api/planning'
 import { NamedSelect, QueryBoundary, loadTowers, useRc2Query } from '@shared/planning'
 import { useCan } from '@shared/auth/useCan'
 import { towerTitle } from '@modules/crm/milestones/milestonesApi'
 import { loadUnit } from '../property-inventory/inventoryApi'
 import { useProject } from '@shared/project/project'
 
-type Rule = rc4_3_2.Rc432ReleaseRule
+type Rule = rc4_final_2.Rc432ReleaseRule
 const CONDITIONS: { id: Rule['condition']; label: string }[] = [
   { id: 'as_certified', label: 'As each milestone is certified' },
   { id: 'unit_certified', label: "When the unit's own milestone is certified" },
@@ -33,11 +33,16 @@ const SCOPE: Record<Rule['scope_kind'], string> = {
 }
 const STALE = 'Someone changed this condition; reload.'
 
-type UnitName = { number: string; floor: number; tower: string }
+type UnitName = { number: string; floor: number | null; tower: string | null }
+
+const unitText = (u: UnitName): string =>
+  `Unit ${u.number}${u.floor !== null ? `, floor ${u.floor}` : ''}${u.tower ? `, ${towerTitle(u.tower)}` : ''}`
 
 /**
- * Which units a rule's condition is checked for, from the rule's own scope (project, tower or unit). A unit is named from the
- * project's own unit record (number, floor and tower) when this person may read it; otherwise the scope is stated without a name.
+ * Which units a rule's condition is checked for, in words. RC4 final.2 sends the rule's `location` (project, tower, floor, unit and
+ * milestone names): for a unit rule it is that unit; for a tower or project rule it is the reference unit whose stage certificate
+ * releases it. An earlier server sends no location, so the tower list and, for a unit rule, the unit's own record are used instead;
+ * a name that is not available is stated as such, never guessed.
  */
 function eligibility(
   r: Rule,
@@ -45,12 +50,17 @@ function eligibility(
   towerName: string | undefined,
   unit: UnitName | undefined,
 ): string {
+  const at = r.location
+  const project = at?.project_name || projectName
+  const tower = at?.tower_name || towerName
+  const ref: UnitName | undefined = at?.unit_number
+    ? { number: at.unit_number, floor: at.floor, tower: at.tower_name }
+    : unit
   if (r.scope_kind === 'project')
-    return projectName ? `Every unit of ${projectName}` : 'Every unit of the project'
+    return `${project ? `Every unit of ${project}` : 'Every unit of the project'}${ref ? ` (released by the certificate of ${unitText(ref).replace(/^Unit/, 'unit')})` : ''}`
   if (r.scope_kind === 'tower')
-    return towerName ? `Units of ${towerTitle(towerName)}` : 'Units of one tower'
-  if (unit)
-    return `Unit ${unit.number}, floor ${unit.floor}${unit.tower ? `, ${towerTitle(unit.tower)}` : ''}`
+    return `${tower ? `Units of ${towerTitle(tower)}` : 'Units of one tower'}${ref ? ` (released by the certificate of ${unitText(ref).replace(/^Unit/, 'unit')})` : ''}`
+  if (ref) return `${unitText(ref)} only`
   return 'One unit (its name is not available to your role)'
 }
 
@@ -72,7 +82,14 @@ export default function ReleaseConditions({ projectId }: { projectId: string }) 
     id ? towers.data?.find((t) => t.id === id)?.name : undefined
   const unitIds =
     q.status === 'ready'
-      ? [...new Set(q.data.items.flatMap((r) => (r.scope_kind === 'unit' && r.unit_id ? [r.unit_id] : [])))]
+      ? [
+          ...new Set(
+            q.data.items.flatMap((r) =>
+              // Only an earlier server's unit rule, which carries no location, needs the unit read on its own.
+              r.scope_kind === 'unit' && r.unit_id && !r.location?.unit_number ? [r.unit_id] : [],
+            ),
+          ),
+        ]
       : []
   // Each unit is read on its own; one the person may not read (or that is gone) is simply left unnamed.
   const units = useAsync(`release-units:${projectId}:${unitIds.join(',')}`, async () => {
@@ -132,6 +149,11 @@ export default function ReleaseConditions({ projectId }: { projectId: string }) 
                     towerName(r.tower_id ?? null),
                     r.unit_id ? units.data?.get(r.unit_id) : undefined,
                   ),
+              },
+              {
+                id: 'm',
+                header: 'Milestone',
+                render: (r: Rule) => r.location?.milestone_name ?? (r.milestone_id ? 'Not named' : '—'),
               },
               { id: 'd', header: 'Rule', render: (r: Rule) => r.detail },
               { id: 'c', header: 'Waits for', render: (r: Rule) => label(r.condition) },
@@ -196,7 +218,7 @@ function ConditionDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [stale, setStale] = useState(false)
-  const body: rc4_3_2.Rc432ReleaseConditionInput = {
+  const body: rc4_final_2.Rc432ReleaseConditionInput = {
     condition,
     expected_version: rule.version,
     reason: reason.trim(),

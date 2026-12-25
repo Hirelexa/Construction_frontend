@@ -1,15 +1,16 @@
 import { useRef, useState } from 'react'
 import { Badge, Button, DataTable } from '@shared/components'
-import { IntentKeys, fpna, planning, type rc4, type rc4_3_2 } from '@shared/api/planning'
+import { IntentKeys, fpna, planning, type rc4, type rc4_final_2 } from '@shared/api/planning'
 import { downloadBlob } from '@shared/utils/download'
 import { errorMessage } from '@shared/api/client'
 import { useRc2Query } from './fpnaQuery'
 import { useFpna } from './fpnaState'
-import { useUserNames } from './lookupApi'
+import { useLabels, useUserNames } from './lookupApi'
+import { label } from './format'
 import Rc432Boundary from './Rc432Boundary'
 import { Panel } from './ui'
 
-type Row = rc4_3_2.Rc432Export
+type Row = rc4_final_2.Rc432Export
 
 /** Reports that can be prepared again from a register row alone (a forecast export also needs its forecast). */
 const AGAIN: ReadonlySet<string> = new Set(['budget', 'revenue', 'cash', 'loan', 'reconciliation', 'audit'])
@@ -20,8 +21,18 @@ const AGAIN: ReadonlySet<string> = new Set(['budget', 'revenue', 'cash', 'loan',
  * why instead of an active button. Another person's files are never offered.
  */
 export default function ExportRegister() {
-  const { projectId, limit, range, can } = useFpna()
+  const { projectId, projectName, limit, range, can } = useFpna()
   const name = useUserNames()
+  const labels = useLabels()
+  // RC4 final.2: a file records the departments it covers (null: every department); a file made earlier did not record it.
+  const departmentScope = (r: Row): string =>
+    r.scope_recorded === false
+      ? 'Not recorded (made before department scope was recorded)'
+      : r.departments === null || r.departments === undefined
+        ? 'Every department'
+        : r.departments.length
+          ? r.departments.map((d) => labels(d)).join(', ')
+          : 'No department'
   const [error, setError] = useState<string | null>(null)
   const keys = useRef(new IntentKeys())
   const [again, setAgain] = useState<{ id: string; busy: boolean; done?: string } | null>(null)
@@ -80,16 +91,17 @@ export default function ExportRegister() {
       >
         {(d) => (
           <>
-            {/* RC4 final: a saved file does not yet record which departments it covers, so for a department-limited person
-              every saved export is revoked and cannot be downloaded. A new budget or cash export is still prepared,
-              filtered to their departments. */}
-            {(limit.limited || d.items.some((r) => r.status === 'revoked')) && (
+            {/* RC4 final.2: whether a file can be downloaded is the server's answer (can_download), checked again on download. A
+              department-limited person may download a project budget or cash file that recorded its departments, all still
+              theirs; a file that recorded no scope fails closed and can be prepared again, filtered to their departments. */}
+            {(d.items.some((r) => r.scope_recorded === false && !r.can_download) ||
+              d.items.some((r) => r.status === 'revoked')) && (
               <p role="note" className="mb-2 rounded-control bg-info-soft px-3 py-2 text-caption">
-                {limit.limited
-                  ? 'Saved reports cannot be downloaded while your access is limited to some departments, because a saved file does not record which departments it covers. '
+                {d.items.some((r) => r.scope_recorded === false && !r.can_download)
+                  ? 'Some reports were saved before their department scope was recorded, so they cannot be downloaded with your access. '
                   : 'A report whose access was withdrawn cannot be downloaded. '}
-                You can still prepare a new budget or cash export above
-                {limit.limited ? '; it is filtered to your departments.' : '.'}
+                Prepare it again
+                {limit.limited ? '; the new file is filtered to your departments.' : '.'}
               </p>
             )}
             <DataTable
@@ -97,7 +109,8 @@ export default function ExportRegister() {
               rowKey={(r) => r.id}
               rows={d.items}
               columns={[
-                { id: 'r', header: 'Report', render: (r: Row) => r.report },
+                { id: 'r', header: 'Report', render: (r: Row) => label(r.report).replace(/^./, (c) => c.toUpperCase()) },
+                { id: 'p', header: 'Project', render: () => projectName },
                 { id: 'f', header: 'Format', render: (r: Row) => r.format.toUpperCase() },
                 { id: 'b', header: 'Requested by', render: (r: Row) => name(r.created_by) },
                 {
@@ -110,6 +123,7 @@ export default function ExportRegister() {
                         ? 'This project'
                         : r.scope,
                 },
+                { id: 'dp', header: 'Departments', render: (r: Row) => departmentScope(r) },
                 {
                   id: 'a',
                   header: 'Download',

@@ -1,8 +1,14 @@
 import { useState } from 'react'
 import { Badge, DataTable, FormField } from '@shared/components'
-import { fpna, fromPaise, toPaise, type rc4_3, type rc4_3_2 } from '@shared/api/planning'
+import { fpna, fromPaise, toPaise, type rc4_3_2, type rc4_final_2 } from '@shared/api/planning'
 import { NamedSelect, QueryBoundary } from '@shared/planning'
-import { differenceText, humanKey } from './forecastHistoryModel'
+import {
+  FINANCING_WORDS,
+  differenceText,
+  financingBasis,
+  financingBases,
+  humanKey,
+} from './forecastHistoryModel'
 import { valueText } from './humanize'
 import { useRc2Query } from './fpnaQuery'
 import { useFpna } from './fpnaState'
@@ -140,25 +146,17 @@ export default function ClassifiedCash({ direction }: { direction: 'in' | 'out' 
   )
 }
 
-type Version = rc4_3.Rc43Version
-const financed = (v: Version): boolean | null => {
-  const x = v.assumptions?.include_financing
-  return typeof x === 'boolean' ? x : null
-}
-const versionText = (v: Version): string => {
-  const f = financed(v)
-  return `${v.forecast_id.slice(0, 8)} · as of ${v.as_of} · ${new Date(v.calculated_at).toLocaleString('en-IN')}${
-    f === true
-      ? ' · with new financing'
-      : f === false
-        ? ' · without new financing'
-        : ' · Financing basis unavailable'
+type Version = rc4_final_2.Rc43Version
+const versionText = (v: Version): string =>
+  `${v.forecast_id.slice(0, 8)} · as of ${v.as_of} · ${new Date(v.calculated_at).toLocaleString('en-IN')} · ${
+    FINANCING_WORDS[financingBasis(v)]
   }`
-}
 
 /**
- * F14: the same plan with and without new financing, as two planning forecast snapshots compared by the server. The newest
- * snapshot of each kind is offered first; the figures and differences are the server's.
+ * F14: the same plan with and without new financing, as two planning forecast snapshots compared by the server. Each side
+ * offers first the snapshots whose run recorded applying (or not applying) new financing (RC4 final.2), newest first; others may be
+ * chosen by hand but are labelled with what they recorded, never as with or without financing. The figures and differences are the
+ * server's, and its `same_financing` says whether the two really differ in financing.
  */
 function FinancingComparison() {
   const { projectId, can } = useFpna()
@@ -171,8 +169,9 @@ function FinancingComparison() {
     b.calculated_at.localeCompare(a.calculated_at),
   )
   const [picked, setPicked] = useState<{ with: string; without: string }>({ with: '', without: '' })
-  const withId = picked.with || items.find((v) => financed(v) === true)?.forecast_id || ''
-  const withoutId = picked.without || items.find((v) => financed(v) === false)?.forecast_id || ''
+  const withId = picked.with || items.find((v) => financingBasis(v) === 'with')?.forecast_id || ''
+  const withoutId =
+    picked.without || items.find((v) => financingBasis(v) === 'without')?.forecast_id || ''
   const ready = Boolean(withId && withoutId && withId !== withoutId)
   const cmp = useRc2Query(
     `fpna-fin-compare:${projectId}:${withoutId}:${withId}`,
@@ -180,20 +179,23 @@ function FinancingComparison() {
     ready,
   )
   if (!can('fpna_forecast:view')) return null
-  // Each side offers the snapshots recorded with that basis (include_financing), then those whose basis was not recorded (older
-  // snapshots), which may be chosen by hand but are never labelled as with or without financing. A snapshot recorded with the
-  // other basis is not offered.
-  const optionsFor = (want: boolean) =>
-    [
-      ...items.filter((v) => financed(v) === want),
-      ...items.filter((v) => financed(v) === null),
+  // A snapshot recorded as applying the opposite basis is not offered on a side.
+  const optionsFor = (want: 'with' | 'without') => {
+    const other = want === 'with' ? 'without' : 'with'
+    return [
+      ...items.filter((v) => financingBasis(v) === want),
+      ...items.filter((v) => ![want, other].includes(financingBasis(v))),
     ].map((v) => ({ id: v.forecast_id, label: versionText(v) }))
-  const unknown = [withId, withoutId].some(
-    (id) => {
-      const v = items.find((x) => x.forecast_id === id)
-      return v !== undefined && financed(v) === null
-    },
-  )
+  }
+  const chosen = (id: string) => items.find((x) => x.forecast_id === id)
+  const unconfirmed = [withId, withoutId]
+    .map(chosen)
+    .filter((v): v is Version => v !== undefined)
+    .filter((v) => !['with', 'without'].includes(financingBasis(v)))
+  const bases = (() => {
+    const v = chosen(withId)
+    return v ? financingBases(v) : null
+  })()
   return (
     <Panel title="With and without new financing">
       <p className="mb-3 text-caption text-foreground-muted">
@@ -203,7 +205,7 @@ function FinancingComparison() {
       <div className="mb-3 grid gap-3 sm:grid-cols-2">
         <FormField label="Without new financing">
           <NamedSelect
-            options={optionsFor(false)}
+            options={optionsFor('without')}
             placeholder="Choose a snapshot"
             value={withoutId}
             onChange={(v) => setPicked((p) => ({ ...p, without: v }))}
@@ -211,24 +213,44 @@ function FinancingComparison() {
         </FormField>
         <FormField label="With new financing">
           <NamedSelect
-            options={optionsFor(true)}
+            options={optionsFor('with')}
             placeholder="Choose a snapshot"
             value={withId}
             onChange={(v) => setPicked((p) => ({ ...p, with: v }))}
           />
         </FormField>
       </div>
-      {unknown && (
-        <p role="note" className="mb-3 rounded-control bg-warning-soft px-3 py-2 text-caption">
-          Financing basis unavailable for a chosen snapshot: it was made before the basis was
-          recorded. The comparison below uses your choice; the server does not confirm which
-          snapshot includes new financing.
+      {unconfirmed.map((v) => (
+        <p
+          key={v.forecast_id}
+          role="note"
+          className="mb-3 rounded-control bg-warning-soft px-3 py-2 text-caption"
+        >
+          Snapshot {v.forecast_id.slice(0, 8)}: {FINANCING_WORDS[financingBasis(v)]}. The comparison
+          uses your choice; the server does not confirm that this snapshot{' '}
+          {v.forecast_id === withId ? 'includes' : 'excludes'} new financing.
         </p>
+      ))}
+      {bases && (
+        <p className="mb-3 text-caption text-foreground-muted">Calculation basis: {bases}.</p>
       )}
       {ready ? (
         <QueryBoundary query={cmp} what="The comparison" operations={['rc43CompareForecasts']}>
-          {(c) =>
-            c.identical ? (
+          {(c) => (
+            <>
+              {c.same_financing === true && (
+                <p role="alert" className="mb-2 rounded-control bg-warning-soft px-3 py-2 text-caption">
+                  Both snapshots applied the same financing, so the differences below are not the
+                  effect of new financing.
+                </p>
+              )}
+              {(c.same_financing === null || c.same_financing === undefined) && (
+                <p role="note" className="mb-2 rounded-control bg-warning-soft px-3 py-2 text-caption">
+                  The server could not confirm that the two snapshots differ in financing: at least
+                  one did not record what it applied.
+                </p>
+              )}
+              {c.identical ? (
               <p className="text-body">The two snapshots give the same figures.</p>
             ) : (
               <DataTable
@@ -247,8 +269,9 @@ function FinancingComparison() {
                   },
                 ]}
               />
-            )
-          }
+              )}
+            </>
+          )}
         </QueryBoundary>
       ) : (
         <p className="text-caption text-foreground-muted">

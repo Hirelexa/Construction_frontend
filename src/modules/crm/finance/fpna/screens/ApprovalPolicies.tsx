@@ -24,6 +24,7 @@ import BudgetPolicies from '../BudgetPolicies'
 import { AutomationRuns } from '../Recommendations'
 import { TRANSACTION_TYPES, policyProjectError } from '../rc432Model'
 import { useDeptView } from './planParts'
+import { ANY_OF, canAny } from '../screens'
 
 type Policy = rc4_3_2.Rc432Policy
 type PolicyInput = rc4_3_2.Rc432PolicyInput
@@ -68,7 +69,18 @@ export default function ApprovalPolicies() {
     view && !limited,
   )
   const name = useUserNames()
-  if (limited) return <BudgetPolicies restricted />
+  // RC4 final.2: a holder of an automation key opens this screen for the runs alone when they hold no policy grant.
+  const policyGrant = canAny(can, ANY_OF.policies)
+  const automation = canAny(can, ANY_OF.automationRuns)
+  if (!policyGrant)
+    return automation ? <AutomationRuns /> : null
+  if (limited)
+    return (
+      <div className="flex flex-col gap-4">
+        <BudgetPolicies restricted />
+        {automation && <AutomationRuns />}
+      </div>
+    )
   return (
     <div className="flex flex-col gap-4">
       {view ? (
@@ -217,7 +229,7 @@ export default function ApprovalPolicies() {
       {view && <Simulation />}
       <BudgetPolicies />
       {/* Managing the insight rules does not need insight access: the run rows hold no insight figures (RC4 final). */}
-      {manage && <AutomationRuns />}
+      {automation && <AutomationRuns />}
       {editing && (
         <PolicyDialog
           policy={editing === 'new' ? null : editing}

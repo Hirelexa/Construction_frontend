@@ -11,6 +11,7 @@ import type * as R431 from './rc4_3_1.generated'
 import type * as R432 from './rc4_3_2.generated'
 import type * as RF from './rc4_final.generated'
 import type * as RF1 from './rc4_final_1.generated'
+import type * as RF2 from './rc4_final_2.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -187,13 +188,13 @@ export const forecastVersions = {
     p: string,
     q: { kind?: 'planning' | 'collections'; cursor?: string; limit?: number } = {},
     c?: Common,
-  ) => get<R43.Rc43VersionPage>('rc43ListForecastVersions', p, undefined, q, c),
+  ) => get<RF2.Rc43VersionPage>('rc43ListForecastVersions', p, undefined, q, c),
   get: (p: string, id: string, c?: Common) =>
-    get<R43.Rc43Version>('rc43GetForecastVersion', p, { id }, undefined, c),
+    get<RF2.Rc43Version>('rc43GetForecastVersion', p, { id }, undefined, c),
   recalculate: (p: string, key: string, id: string) =>
     send<R43.Rc43Recalculation>('rc43RecalculateForecast', p, key, undefined, { id }),
   compare: (p: string, left: string, right: string, c?: Common) =>
-    get<R43.Rc43Comparison>('rc43CompareForecasts', p, undefined, { left, right }, c),
+    get<RF2.Rc43Comparison>('rc43CompareForecasts', p, undefined, { left, right }, c),
 }
 
 type Cur = { cursor?: string; limit?: number }
@@ -256,7 +257,7 @@ export const classifiedCash = {
 }
 export const exportRegister = {
   list: (p: string, q: { status?: string } & Cur = {}, c?: Common) =>
-    get<R432.Rc432ExportPage>('rc432ListExports', p, undefined, q, c),
+    get<RF2.Rc432ExportPage>('rc432ListExports', p, undefined, q, c),
 }
 export const unusedActions = {
   preview: (p: string, key: string, b: R432.Rc432UnusedInput) =>
@@ -286,16 +287,16 @@ export const policyApprovers = {
 }
 export const releaseRules = {
   list: (p: string, q: Cur = {}, c?: Common) =>
-    get<R432.Rc432ReleaseRulePage>('rc432ListReleaseRules', p, undefined, q, c),
+    get<RF2.Rc432ReleaseRulePage>('rc432ListReleaseRules', p, undefined, q, c),
   set: (p: string, key: string, id: string, b: R432.Rc432ReleaseConditionInput) =>
-    send<R432.Rc432ReleaseRule>('rc432SetReleaseCondition', p, key, b, { id }),
+    send<RF2.Rc432ReleaseRule>('rc432SetReleaseCondition', p, key, b, { id }),
 }
 export const budgetPolicies = {
   list: (p: string, q: { status?: string } & Cur = {}, c?: Common) =>
-    get<R432.Rc432BudgetPolicyPage>('rc432ListBudgetPolicies', p, undefined, q, c),
+    get<RF2.Rc432BudgetPolicyPage>('rc432ListBudgetPolicies', p, undefined, q, c),
   /** RC4 final. */
   get: (p: string, id: string, c?: Common) =>
-    get<RF.Rc432BudgetPolicy>('rc432GetBudgetPolicy', p, { id }, undefined, c),
+    get<RF2.Rc432BudgetPolicy>('rc432GetBudgetPolicy', p, { id }, undefined, c),
   create: (p: string, key: string, b: R432.Rc432BudgetPolicyInput) =>
     send<R432.Rc432BudgetPolicy>('rc432CreateBudgetPolicy', p, key, b),
   update: (p: string, key: string, id: string, b: R432.Rc432BudgetPolicyInput) =>
@@ -319,9 +320,9 @@ export const annualReconciliation = {
 }
 export const automation = {
   runs: (p: string, q: { rule?: string } & Cur = {}, c?: Common) =>
-    get<R432.Rc432AutomationRunPage>('rc432ListAutomationRuns', p, undefined, q, c),
+    get<RF2.Rc432AutomationRunPage>('rc432ListAutomationRuns', p, undefined, q, c),
   run: (p: string, key: string, b: R432.Rc432AutomationInput) =>
-    send<R432.Rc432AutomationRunPage>('rc432RunAutomation', p, key, b),
+    send<RF2.Rc432AutomationRunPage>('rc432RunAutomation', p, key, b),
 }
 
 export const forecasts = {
@@ -639,23 +640,23 @@ export const fpna = {
   /** RC4.2: transfers of funds between two projects of one organization. Nothing here instructs a bank. */
   transfers: {
     list: (p: string, q: Q<'direction' | 'status'> = {}, c?: Common) =>
-      get<R42.Rc42TransferPage>('rc42ListTransfers', p, undefined, q, c),
+      get<RF2.Rc42TransferPage>('rc42ListTransfers', p, undefined, q, c),
     get: (p: string, id: string, c?: Common) =>
-      get<R42.Rc42Transfer>('rc42GetTransfer', p, { id }, undefined, c),
+      get<RF2.Rc42Transfer>('rc42GetTransfer', p, { id }, undefined, c),
     history: (p: string, id: string, c?: Common) =>
       get<R42.Rc42History>('rc42TransferHistory', p, { id }, undefined, c),
     preview: (p: string, key: string, b: R42.Rc42TransferInput, c?: Common) =>
       send<R42.Rc42Preview>('rc42PreviewTransfer', p, key, b, undefined, c),
     create: (p: string, key: string, b: R42.Rc42TransferInput) =>
-      send<R42.Rc42Transfer>('rc42CreateTransfer', p, key, b),
+      send<RF2.Rc42Transfer>('rc42CreateTransfer', p, key, b),
     act: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
-      send<R42.Rc42Transfer>('rc42ActTransfer', p, key, b, { id }),
+      send<RF2.Rc42Transfer>('rc42ActTransfer', p, key, b, { id }),
     record: (p: string, key: string, id: string, b: R42.Rc42Record) =>
-      send<R42.Rc42Transfer>('rc42RecordTransfer', p, key, b, { id }),
+      send<RF2.Rc42Transfer>('rc42RecordTransfer', p, key, b, { id }),
     reconcile: (p: string, key: string, id: string, b: R42.Rc42Reconcile) =>
-      send<R42.Rc42Reconciled>('rc42ReconcileTransfer', p, key, b, { id }),
+      send<RF2.Rc42Reconciled>('rc42ReconcileTransfer', p, key, b, { id }),
     reverse: (p: string, key: string, id: string, b: R42.Rc42Reverse) =>
-      send<R42.Rc42Transfer>('rc42ReverseTransfer', p, key, b, { id }),
+      send<RF2.Rc42Transfer>('rc42ReverseTransfer', p, key, b, { id }),
   },
   facilities: {
     list: (p: string, q: Q<'status'> = {}, c?: Common) =>

@@ -9,7 +9,15 @@ import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { usePagedList } from '../usePagedList'
 import { LoadMore, Panel } from '../ui'
-import { differenceText, humanKey, openLink, shortRef } from '../forecastHistoryModel'
+import {
+  FINANCING_WORDS,
+  differenceText,
+  financingBasis,
+  financingBases,
+  humanKey,
+  openLink,
+  shortRef,
+} from '../forecastHistoryModel'
 import MonthlyComparison from './MonthlyComparison'
 
 type Kind = 'planning' | 'collections'
@@ -145,6 +153,12 @@ export default function ForecastHistory() {
                       v.trigger ? humanKey(v.trigger) : v.version_known ? 'Not stated' : 'Unknown',
                   },
                   {
+                    id: 'f',
+                    header: 'New financing',
+                    // RC4 final.2: what the snapshot recorded (requested and applied); nothing is guessed for older ones.
+                    render: (v: rc4_3.Rc43Version) => FINANCING_WORDS[financingBasis(v)],
+                  },
+                  {
                     id: 'p',
                     header: 'Follows',
                     render: (v: rc4_3.Rc43Version) => (v.parent_id ? shortRef(v.parent_id) : '—'),
@@ -232,6 +246,10 @@ function SnapshotDrawer({
               recorded. Nothing is guessed.
             </>
           )}
+        </p>
+        <p className="text-body">
+          {FINANCING_WORDS[financingBasis(v)]}
+          {financingBases(v) ? ` · calculation basis: ${financingBases(v)}` : ''}.
         </p>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-body">
           <Item label="As of">

@@ -39,22 +39,16 @@ const kindLabel = (k: string) => KINDS.find((x) => x.id === k)?.label ?? k
  * checks every adjustment against the active policy (the preview says which one applied).
  */
 export default function BudgetPolicies({ restricted = false }: { restricted?: boolean }) {
-  const { projectId, can, limit } = useFpna()
+  const { projectId, can } = useFpna()
   // Maker-checker (RC4 final): fpna_policy:manage prepares a policy (create, edit, withdraw a draft); fpna_budget:act, the
   // budget approver, activates, rejects or retires one. Whoever last changed a draft cannot activate it. The buttons are the
   // server's `actions` for this person, so nothing is offered that the server would refuse.
-  // `restricted`: a department-limited person reads their own departments' policies only, with no action and no editing.
-  // Organization-wide policies and policies without a department are not shown to them.
+  // `restricted`: a department-limited person reads policies only, with no action and no editing. RC4 final.2: the server lists
+  // them only the active policies for every department or for one of theirs, with no preparer and no actions; anything else
+  // that might arrive (a draft or a retired version) is not shown to them.
   const manage = can('fpna_policy:manage') && !restricted
   const approver = can('fpna_budget:act') && !restricted
-  const mine = new Set([
-    ...limit.departments.map((d) => d.id),
-    ...(limit.assignments ?? []).map((a) => a.department_id),
-  ])
-  const visible = (p: BP) =>
-    !restricted || (p.project_id !== null && p.department_id !== null && mine.has(p.department_id))
-  // The list opens to any of fpna_budget:view, fpna_policy:view or fpna_policy:manage (x-permission-any).
-  const canList = canAny(can, ANY_OF.budgetPolicies)
+  const visible = (p: BP) => !restricted || p.status === 'active'
   const [editing, setEditing] = useState<BP | 'new' | null>(null)
   const [acting, setActing] = useState<{ p: BP; action: 'activate' | 'retire' } | null>(null)
   const [detail, setDetail] = useState<string | null>(null)
@@ -82,9 +76,9 @@ export default function BudgetPolicies({ restricted = false }: { restricted?: bo
       </p>
       {restricted && (
         <p role="note" className="mb-3 rounded-control bg-info-soft px-3 py-2 text-caption">
-          Read only: you see the policies of your own departments on this project. Organization-wide
-          policies, approval policies and their actions are managed by people who see every
-          department.
+          Read only: you see the active policies that apply to every department or to your own
+          departments. Drafts, approval policies and their actions are managed by people who see
+          every department.
         </p>
       )}
       {!canList ? (
@@ -286,7 +280,8 @@ function PolicyDetail({ id, onClose }: { id: string; onClose: () => void }) {
                     'Effective',
                     `${p.effective_from}${p.expires_on ? ` to ${p.expires_on}` : ' onwards'}`,
                   ],
-                  ['Prepared by', name(p.created_by)],
+                  // A department-limited reader gets no preparer (created_by is null for them, RC4 final.2).
+                  ['Prepared by', p.created_by === null ? 'Not shown' : name(p.created_by)],
                 ] as const
               ).map(([k, v]) => (
                 <div key={k}>

@@ -232,9 +232,10 @@ const RULE_LABEL: Record<string, string> = {
 }
 
 /**
- * The runs of the backend's insight rules, and a run on demand for a person who may manage policies. The list opens to an
- * insight viewer or a policy manager (RC4 final): a row says which rule ran for which period, how it ended and how many
- * insights it created or skipped as duplicates, never an insight's figures, which still need fpna_insight:view.
+ * The runs of the backend's insight rules, and a run on demand. RC4 final.2: the list opens to fpna_automation:view, :run or
+ * :manage, and a run needs :run or :manage; neither depends on insight or policy grants. A row says which rule ran for which
+ * period, how it ended and how many insights it created or skipped as duplicates, never an insight's figures, which still need
+ * fpna_insight:view. There is no configuration operation, so manage offers nothing beyond view and run.
  */
 export function AutomationRuns() {
   const { projectId, can, today } = useFpna()
@@ -250,7 +251,7 @@ export function AutomationRuns() {
     <Panel
       title="Insight rule runs"
       actions={
-        can('fpna_policy:manage') ? (
+        canAny(can, ANY_OF.automationRun) ? (
           <Button size="sm" onClick={() => setRunning(true)}>
             Run rules now
           </Button>

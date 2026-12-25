@@ -55,8 +55,12 @@ export const ANY_OF = {
   budgetPolicies: ['fpna_budget:view', 'fpna_policy:view', 'fpna_policy:manage'],
   /** rc432ActBudgetPolicy: a preparer withdraws a draft, a budget approver activates, rejects or retires. */
   budgetPolicyActions: ['fpna_policy:manage', 'fpna_budget:act'],
-  /** rc432ListAutomationRuns. Insight content itself still needs fpna_insight:view. */
-  automationRuns: ['fpna_insight:view', 'fpna_policy:manage'],
+  /** rc432ListAutomationRuns (RC4 final.2: the automation keys only). Insight content itself still needs fpna_insight:view. */
+  automationRuns: ['fpna_automation:view', 'fpna_automation:run', 'fpna_automation:manage'],
+  /** rc432RunAutomation: manage includes run. */
+  automationRun: ['fpna_automation:run', 'fpna_automation:manage'],
+  /** Approval policies and the budget policies on S29 (any of their own grants). */
+  policies: ['fpna_policy:view', 'fpna_policy:manage', 'fpna_budget:view', 'fpna_budget:act'],
 } as const
 /** Whether a role holds any one of `keys`. */
 export const canAny = (can: (key: string) => boolean, keys: readonly string[]): boolean =>
@@ -67,8 +71,14 @@ export const allowed = (s: Screen, can: (key: string) => boolean, limited = fals
   s.needs.some(can) &&
   (s.requires ?? []).every(can) &&
   !(limited && CLOSED_TO_LIMITED.has(s.id)) &&
-  // S29 opens to a department-limited person only as the read-only view of their departments' budget policies (RC4 final).
-  !(limited && s.id === 'approvalpolicies' && !canAny(can, ANY_OF.budgetPolicies))
+  // S29 opens to a department-limited person only as the read-only view of their departments' budget policies (RC4 final)
+  // and, for an automation key holder, the rule runs (RC4 final.2).
+  !(
+    limited &&
+    s.id === 'approvalpolicies' &&
+    !canAny(can, ANY_OF.budgetPolicies) &&
+    !canAny(can, ANY_OF.automationRuns)
+  )
 
 export const SCREENS: readonly Screen[] = [
   {
@@ -480,7 +490,16 @@ export const SCREENS: readonly Screen[] = [
     group: 'Configuration and access',
     // Approval policies need fpna_policy:view; the budget policies and the automation runs on this screen open to any of
     // their own grants (x-permission-any), so a policy preparer or a budget approver reaches them without it.
-    needs: ['fpna_policy:view', 'fpna_policy:manage', 'fpna_budget:view', 'fpna_budget:act'],
+    // RC4 final.2: the automation runs live here too, so a holder of an automation key reaches them without any policy grant.
+    needs: [
+      'fpna_policy:view',
+      'fpna_policy:manage',
+      'fpna_budget:view',
+      'fpna_budget:act',
+      'fpna_automation:view',
+      'fpna_automation:run',
+      'fpna_automation:manage',
+    ],
     operations: [
       'rc432ListApprovalPolicies',
       'rc432GetApprovalPolicy',

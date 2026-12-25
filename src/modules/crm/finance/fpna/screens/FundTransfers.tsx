@@ -21,6 +21,7 @@ import {
   toPaise,
   type rc4,
   type rc4_2,
+  type rc4_final_2,
 } from '@shared/api/planning'
 import { NamedSelect, PickerField, QueryBoundary, displayMoney, monthLabel } from '@shared/planning'
 import { useProjects } from '@shared/project/project'
@@ -744,10 +745,109 @@ function TransferDrawer({
 }
 
 /**
- * The bank matches of one leg, read in the leg's own project and account: each match, whether it is a reversal of an
- * earlier match, and whether a later match reversed it. Only matches that allocate to this leg's own cash line are shown.
+ * The bank matches of one leg. RC4 final.2 sends the leg's full match history (`legs[].matches`, oldest first), linked by stable
+ * ids with no date window, so a transfer of any date shows every match, its reversal and who made, submitted and decided it. An
+ * earlier server sends no history; only then are the matches read from the leg's own project and account around the transfer date.
  */
-function LegMatchList({ leg, from, title }: { leg: rc4_2.Rc42Leg; from: string; title: string }) {
+function LegMatchList({
+  leg,
+  from,
+  title,
+}: {
+  leg: rc4_final_2.Rc42Leg
+  from: string
+  title: string
+}) {
+  const history = leg.matches
+  return (
+    <div className="rounded-card border border-line p-3">
+      <p className="text-body font-medium">
+        {title} — matched <Money value={leg.matched} /> of <Money value={leg.amount} />
+      </p>
+      {!leg.cash_id ? (
+        <p className="text-caption text-foreground-muted">No cash line yet for this side.</p>
+      ) : history ? (
+        <MatchHistory matches={history} />
+      ) : (
+        <SearchedMatches leg={leg} from={from} />
+      )}
+    </div>
+  )
+}
+
+/** Whether a match counts now, was reversed by a later match, or is itself the reversal of one. */
+const matchState = (m: rc4_final_2.Rc42LegMatch): { text: string; tone: BadgeTone } =>
+  m.reversal_of
+    ? { text: 'Reversal of an earlier match', tone: 'warning' }
+    : m.reversed_by
+      ? { text: 'Reversed', tone: 'neutral' }
+      : { text: 'Active', tone: 'success' }
+
+function MatchHistory({ matches }: { matches: readonly rc4_final_2.Rc42LegMatch[] }) {
+  const userName = useUserNames()
+  const short = (id: string | null) => (id ? id.slice(0, 8) : '—')
+  if (matches.length === 0)
+    return <p className="text-caption text-foreground-muted">Not matched to a bank row.</p>
+  return (
+    <DataTable
+      embedded
+      rowKey={(m) => `${m.match_id}:${m.version}`}
+      rows={[...matches]}
+      columns={[
+        {
+          id: 'b',
+          header: 'Bank transaction',
+          render: (m) =>
+            `${m.bank_reference ?? short(m.bank_row_id)}${m.bank_txn_date ? ` · ${m.bank_txn_date}` : ''}`,
+        },
+        { id: 'a', header: 'Amount (this side)', render: (m) => <Money value={m.amount} /> },
+        {
+          id: 's',
+          header: 'Match status',
+          render: (m) => <Badge>{m.status.replaceAll('_', ' ')}</Badge>,
+        },
+        {
+          id: 'k',
+          header: 'Counts now',
+          render: (m) => {
+            const st = matchState(m)
+            return <Badge tone={st.tone}>{st.text}</Badge>
+          },
+        },
+        {
+          id: 'r',
+          header: 'Reversal',
+          render: (m) =>
+            m.reversal_of
+              ? `Reverses match ${short(m.reversal_of)}`
+              : m.reversed_by
+                ? `Reversed by match ${short(m.reversed_by)}`
+                : '—',
+        },
+        { id: 'c', header: 'Created by', render: (m) => (m.created_by ? userName(m.created_by) : '—') },
+        {
+          id: 'u',
+          header: 'Submitted by',
+          render: (m) => (m.submitted_by ? userName(m.submitted_by) : '—'),
+        },
+        {
+          id: 'p',
+          header: 'Approval',
+          render: (m) => (m.approval_id ? `Request ${short(m.approval_id)}` : 'None yet'),
+        },
+        {
+          id: 't',
+          header: 'Created / updated',
+          render: (m) =>
+            `${new Date(m.created_at).toLocaleString('en-IN')} / ${new Date(m.updated_at).toLocaleString('en-IN')}`,
+        },
+      ]}
+    />
+  )
+}
+
+/** Earlier servers only: the leg's matches searched in its own project and account, from 31 days before the transfer date. */
+function SearchedMatches({ leg, from }: { leg: rc4_2.Rc42Leg; from: string }) {
   const { today } = useFpna()
   const start = new Date(`${from}T00:00:00Z`)
   start.setUTCDate(start.getUTCDate() - 31)
@@ -766,52 +866,39 @@ function LegMatchList({ leg, from, title }: { leg: rc4_2.Rc42Leg; from: string; 
   )
   const rows = q.status === 'ready' ? legMatches(leg.cash_id, q.data.items) : []
   return (
-    <div className="rounded-card border border-line p-3">
-      <p className="text-body font-medium">
-        {title} — matched <Money value={leg.matched} /> of <Money value={leg.amount} />
-      </p>
-      {!leg.cash_id ? (
-        <p className="text-caption text-foreground-muted">No cash line yet for this side.</p>
-      ) : (
-        <QueryBoundary query={q} what="Bank matches" operations={['rc4ListMatches']}>
-          {() =>
-            rows.length === 0 ? (
-              <p className="text-caption text-foreground-muted">Not matched to a bank row.</p>
-            ) : (
-              <DataTable
-                embedded
-                rowKey={(m) => m.id}
-                rows={rows}
-                columns={[
-                  { id: 'i', header: 'Match', render: (m) => m.id.slice(0, 8) },
-                  {
-                    id: 'k',
-                    header: 'Kind',
-                    render: (m) => (m.isReversal ? 'Reversal of a match' : 'Bank match'),
-                  },
-                  { id: 'a', header: 'Amount', render: (m) => <Money value={m.amount} /> },
-                  {
-                    id: 's',
-                    header: 'Status',
-                    render: (m) => <Badge>{m.status.replaceAll('_', ' ')}</Badge>,
-                  },
-                  {
-                    id: 'r',
-                    header: 'Reversed',
-                    render: (m) =>
-                      m.isReversal
-                        ? '—'
-                        : m.reversedBy
-                          ? `Yes, by ${m.reversedBy.slice(0, 8)}`
-                          : 'No',
-                  },
-                ]}
-              />
-            )
-          }
-        </QueryBoundary>
-      )}
-    </div>
+    <QueryBoundary query={q} what="Bank matches" operations={['rc4ListMatches']}>
+      {() =>
+        rows.length === 0 ? (
+          <p className="text-caption text-foreground-muted">Not matched to a bank row.</p>
+        ) : (
+          <DataTable
+            embedded
+            rowKey={(m) => m.id}
+            rows={rows}
+            columns={[
+              { id: 'i', header: 'Match', render: (m) => m.id.slice(0, 8) },
+              {
+                id: 'k',
+                header: 'Kind',
+                render: (m) => (m.isReversal ? 'Reversal of a match' : 'Bank match'),
+              },
+              { id: 'a', header: 'Amount', render: (m) => <Money value={m.amount} /> },
+              {
+                id: 's',
+                header: 'Status',
+                render: (m) => <Badge>{m.status.replaceAll('_', ' ')}</Badge>,
+              },
+              {
+                id: 'r',
+                header: 'Reversed',
+                render: (m) =>
+                  m.isReversal ? '—' : m.reversedBy ? `Yes, by ${m.reversedBy.slice(0, 8)}` : 'No',
+              },
+            ]}
+          />
+        )
+      }
+    </QueryBoundary>
   )
 }
 
