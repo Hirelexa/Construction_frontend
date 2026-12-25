@@ -85,6 +85,16 @@ export default function ProjectManagementModule() {
             </ForProject>
           }
         />
+        {canViewPaymentRules && (
+          <Route
+            path="payment-rules"
+            element={
+              <ForProject key={project.id} name={project.name}>
+                {(projectId) => <PaymentRulesPage key={projectId} projectId={projectId} />}
+              </ForProject>
+            }
+          />
+        )}
         <Route
           path="*"
           element={

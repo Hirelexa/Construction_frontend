@@ -9,7 +9,15 @@ import { useRc2Query } from '../fpnaQuery'
 import { useFpna } from '../fpnaState'
 import { usePagedList } from '../usePagedList'
 import { LoadMore, Panel } from '../ui'
-import { differenceText, humanKey, openLink, shortRef } from '../forecastHistoryModel'
+import {
+  FINANCING_WORDS,
+  differenceText,
+  financingBasis,
+  financingBases,
+  humanKey,
+  openLink,
+  shortRef,
+} from '../forecastHistoryModel'
 import MonthlyComparison from './MonthlyComparison'
 
 type Kind = 'planning' | 'collections'
@@ -66,8 +74,9 @@ export default function ForecastHistory() {
           />
         </div>
         <p className="mb-3 text-caption text-foreground-muted">
-          Newest first. A snapshot is never changed: recalculating adds a new one beside it. Select
-          two of the same kind to compare them.
+          Newest first. A snapshot is immutable: the server refreshes forecasts automatically when a
+          source changes, and each refresh or recalculation adds a new snapshot beside the earlier
+          ones. No manual run is needed. Select two of the same kind to compare them.
         </p>
         <QueryBoundary
           query={list.query}
@@ -81,7 +90,9 @@ export default function ForecastHistory() {
               <DataTable
                 embedded
                 rowKey={(v) => v.forecast_id}
-                rows={list.items}
+                rows={[...list.items].sort((a, b) =>
+                  b.calculated_at.localeCompare(a.calculated_at),
+                )}
                 columns={[
                   {
                     id: 'c',
@@ -140,6 +151,12 @@ export default function ForecastHistory() {
                     header: 'How it was made',
                     render: (v: rc4_3.Rc43Version) =>
                       v.trigger ? humanKey(v.trigger) : v.version_known ? 'Not stated' : 'Unknown',
+                  },
+                  {
+                    id: 'f',
+                    header: 'New financing',
+                    // RC4 final.2: what the snapshot recorded (requested and applied); nothing is guessed for older ones.
+                    render: (v: rc4_3.Rc43Version) => FINANCING_WORDS[financingBasis(v)],
                   },
                   {
                     id: 'p',
@@ -229,6 +246,10 @@ function SnapshotDrawer({
               recorded. Nothing is guessed.
             </>
           )}
+        </p>
+        <p className="text-body">
+          {FINANCING_WORDS[financingBasis(v)]}
+          {financingBases(v) ? ` · calculation basis: ${financingBases(v)}` : ''}.
         </p>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-body">
           <Item label="As of">

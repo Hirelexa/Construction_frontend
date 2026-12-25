@@ -364,6 +364,11 @@ export const MODULES: ModuleDef[] = [
         label: 'Never limited to departments',
         hint: 'Sees every department and the screens that combine them. Without this or an assigned department a person sees nothing departmental (RC4.3.1)',
       },
+      {
+        id: 'impact',
+        label: 'Review access impact',
+        hint: 'Read, per role, who keeps all departments and who is limited to assignments. Also needs Never limited to departments (RC4 final)',
+      },
     ],
   },
   {
@@ -495,6 +500,25 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   {
+    id: 'fpna_automation',
+    label: 'FP&A automation',
+    summary: 'The scheduled FP&A rule runs, apart from the insights they produce (RC4 final.2)',
+    group: 'crm',
+    permissions: [
+      {
+        id: 'view',
+        label: 'View automation runs',
+        hint: 'Run history and status only; insights themselves need View insights',
+      },
+      { id: 'run', label: 'Run automation', hint: 'Start a run now; includes viewing the runs' },
+      {
+        id: 'manage',
+        label: 'Manage automation',
+        hint: 'Includes viewing and running; reserved for automation configuration',
+      },
+    ],
+  },
+  {
     id: 'fpna_policy',
     label: 'Approval policies',
     summary: 'Configurable amount-based approval policies and budget policies (RC4.3.2)',
@@ -508,7 +532,7 @@ export const MODULES: ModuleDef[] = [
       {
         id: 'manage',
         label: 'Manage policies',
-        hint: 'Create, edit, validate, activate and retire policies',
+        hint: 'Prepare, edit and withdraw policies. A budget policy is activated by a budget approver, never by the person who last changed it',
       },
     ],
   },

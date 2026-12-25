@@ -166,9 +166,11 @@ export function Freshness({
         </p>
       )}
       <p className="mt-1 text-foreground-muted">
-        The contract does not say whether a forecast was started by a person or by the server. This
-        page checks every 15 seconds and shows a newer forecast as soon as one exists, whoever
-        started it.
+        The server refreshes this forecast automatically when a source changes (queued, then
+        succeeded or failed); no manual run is needed. Each refresh adds a new snapshot and earlier
+        ones are never changed. This page checks every 15 seconds and shows a newer forecast as soon
+        as one exists.
+        {can('fpna_forecast:run') && ' You can still run one yourself.'}
       </p>
     </section>
   )

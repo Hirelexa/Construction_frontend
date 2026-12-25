@@ -12,7 +12,7 @@ export type Recalculation =
   | { kind: 'queued'; detail: string }
   | { kind: 'pending'; changed: { source: string; label: string; at: string }[]; detail?: string }
   | { kind: 'completed'; detail: string }
-  | { kind: 'current' }
+  | { kind: 'current'; detail?: string }
 
 export function recalculationState(
   forecast: rc4.Rc4Forecast,
@@ -51,7 +51,11 @@ export function recalculationState(
         }`,
       }
     }
-    if (job && job.state === 'succeeded' && !freshness.stale) return { kind: 'current' }
+    // Fresh: say what the server's automatic refresh last did, so a person knows no manual run is needed.
+    if (job && job.state === 'succeeded')
+      return { kind: 'current', detail: 'The last automatic refresh succeeded.' }
+    if (job && (job.state === 'queued' || job.state === 'pending'))
+      return { kind: 'current', detail: 'An automatic refresh is queued.' }
     return { kind: 'current' }
   }
   const t = Date.parse(forecast.generated_at)

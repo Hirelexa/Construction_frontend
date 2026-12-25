@@ -31,6 +31,13 @@ const PINS = {
   b1e497caa16aa6f1c4a1d02e34ccd5d39cf17711ee4a289504246fcb0c9ea7a5: 'rc4_3_2',
   // RC4.3.2 final (2026-12-24): 34 operations (approver lookup, retain record, budget pool, carry extensions, payment release rules).
   b595996920f040eaf72127dca78f9f8418e580c2fd9873ec1cca1e81c5e71118: 'rc4_3_2',
+  // RC4 final (2026-12-24): 15 new or revised operations; each replaces the same operationId in the RC4.3.x files.
+  '3812c26bc2d4b2e66b3b3405021d6ff1e17d7f261748cd8dc47bd39a4d9d94bf': 'rc4_final',
+  // RC4 final.1 (2026-12-24): the pool-release preview label (pool_release, deprecated legacy_label); replaces two operations.
+  f2a0216273bd38ac6aebadd81f9fb6c5abad78f19893feee020dda2b6b47a570: 'rc4_final_1',
+  // RC4 final.2 (2026-12-24): 17 operations (export department scope, automation keys, limited budget-policy readers,
+  // release-rule location, transfer-leg matches, forecast financing metadata); each replaces the same operationId.
+  '3619338ec0be3a6c80cf6d9177ea823cd54d477eae9e3acd63a305e9b1e192f6': 'rc4_final_2',
 }
 const KEY = PINS[createHash('sha256').update(readFileSync(SRC)).digest('hex')]
 if (!KEY) throw new Error('Unknown contract file (not a pinned RC2, RC3 or RC3.1 document)')
@@ -38,14 +45,13 @@ const PINNED = createHash('sha256').update(readFileSync(SRC)).digest('hex')
 const CONST = KEY.toUpperCase()
 // RC4.1 extends RC4: the schemas it shares with RC4 are re-exported from rc4.generated. The other
 // supplements share names with RC2 and get an Rc2 prefix.
-const BASE =
-  KEY === 'rc4_1' || KEY === 'rc4_2' || KEY === 'rc4_3' || KEY === 'rc4_3_1' || KEY === 'rc4_3_2'
-    ? { file: 'construction_docs/fpna/contract/Bonsai_RC4_OpenAPI.json', mod: 'rc4', prefix: '' }
-    : {
-        file: 'construction_docs/sales-planning/contract/Bonsai_Sales_Payments_Cashflow_OpenAPI_rc2.json',
-        mod: 'rc2',
-        prefix: 'Rc2',
-      }
+const BASE = ['rc4_1', 'rc4_2', 'rc4_3', 'rc4_3_1', 'rc4_3_2', 'rc4_final', 'rc4_final_1', 'rc4_final_2'].includes(KEY)
+  ? { file: 'construction_docs/fpna/contract/Bonsai_RC4_OpenAPI.json', mod: 'rc4', prefix: '' }
+  : {
+      file: 'construction_docs/sales-planning/contract/Bonsai_Sales_Payments_Cashflow_OpenAPI_rc2.json',
+      mod: 'rc2',
+      prefix: 'Rc2',
+    }
 const rc2Names = SUPP
   ? new Set(Object.keys(JSON.parse(readFileSync(BASE.file, 'utf8')).components.schemas))
   : new Set()
@@ -140,6 +146,7 @@ for (const [p, item] of Object.entries(spec.paths)) {
       method: method.toUpperCase(),
       path: p.replace('/api/v1/projects/{project_id}', ''),
       permission: o['x-permission'] ?? null,
+      ...(o['x-permission-any'] ? { permissionAny: o['x-permission-any'] } : {}),
       idempotent: idem,
       query: params.filter((x) => x.in === 'query').map((x) => x.name),
       requiredQuery: params.filter((x) => x.in === 'query' && x.required).map((x) => x.name),
@@ -151,7 +158,7 @@ for (const [p, item] of Object.entries(spec.paths)) {
   }
 }
 if (!SUPP)
-  out += `export interface Rc2Operation {\n  operationId: string\n  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'\n  /** Relative to /projects/{project_id}; pass through authedFetch (it adds /api/v1). */\n  path: string\n  permission: string | null\n  idempotent: boolean\n  query: string[]\n  requiredQuery: string[]\n  pathParams: string[]\n  body: string | null\n  status: number\n  response: string\n}\n\n`
+  out += `export interface Rc2Operation {\n  operationId: string\n  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'\n  /** Relative to /projects/{project_id}; pass through authedFetch (it adds /api/v1). */\n  path: string\n  permission: string | null\n  /** Any one of these keys opens the route (x-permission-any); permission stays the primary key. */\n  permissionAny?: readonly string[]\n  idempotent: boolean\n  query: string[]\n  requiredQuery: string[]\n  pathParams: string[]\n  body: string | null\n  status: number\n  response: string\n}\n\n`
 out += SUPP
   ? `import type { Rc2Operation } from './rc2.generated'\nexport const ${CONST}_OPERATIONS = ${JSON.stringify(ops, null, 2)} as const satisfies readonly Rc2Operation[]\n\nexport type ${KEY[0].toUpperCase()}${KEY.slice(1)}OperationId = (typeof ${CONST}_OPERATIONS)[number]['operationId']\n`
   : `export const RC2_OPERATIONS = ${JSON.stringify(ops, null, 2)} as const satisfies readonly Rc2Operation[]\n\nexport type Rc2OperationId = (typeof RC2_OPERATIONS)[number]['operationId']\n`

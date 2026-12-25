@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Badge, Button, DataTable, FormField, Input, Textarea } from '@shared/components'
 import { getSessionUser } from '@shared/auth/session'
+import { ApiError } from '@shared/api/client'
 import ActionDialog from '../spcf/ActionDialog'
 import { fpna, type rc4_3_2 } from '@shared/api/planning'
 import { NamedSelect } from '@shared/planning'
@@ -158,10 +159,26 @@ export default function CarryBalances({ planId }: { planId: string }) {
                         <span>
                           to {x.to_expires_on}: {x.reason}
                         </span>
+                        {x.status === 'pending' && x.requested_by === me && (
+                          <span className="text-caption text-foreground-muted">
+                            Asked by you: a different person decides it.
+                          </span>
+                        )}
+                        {x.status === 'pending' &&
+                          effectiveStatus(b) === 'expired' &&
+                          x.requested_by !== me && (
+                            <span className="text-caption text-danger">
+                              The balance has expired, so the server refuses an approval (expired
+                              authority is never revived). It can only be rejected.
+                            </span>
+                          )}
                         {x.status === 'pending' &&
                           can('fpna_budget:act') &&
                           x.requested_by !== me &&
-                          (['approve', 'reject'] as const).map((a) => (
+                          (effectiveStatus(b) === 'expired'
+                            ? (['reject'] as const)
+                            : (['approve', 'reject'] as const)
+                          ).map((a) => (
                             <Button
                               key={a}
                               size="sm"
@@ -224,6 +241,26 @@ export default function CarryBalances({ planId }: { planId: string }) {
   )
 }
 
+/**
+ * The server's refusals of an extension, said plainly: after expiry the expiry wins and the request or approval is refused
+ * with 409; the person who asked cannot decide it (403, independent approval). A stale version keeps its own message.
+ */
+async function refusalInWords<T>(p: Promise<T>): Promise<T> {
+  try {
+    return await p
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 409 && !/stale|version/i.test(e.code))
+      throw new ApiError(409, e.code, `Refused: ${e.message}`)
+    if (e instanceof ApiError && e.status === 403)
+      throw new ApiError(
+        403,
+        e.code,
+        `${e.message} An extension needs an independent approval by a different person.`,
+      )
+    throw e
+  }
+}
+
 function ExtendDialog({
   balance,
   onClose,
@@ -240,12 +277,12 @@ function ExtendDialog({
   return (
     <ActionDialog
       title="Ask for a later expiry"
-      subtitle={`Now valid until ${balance.expiry_date}. A different person approves; nothing changes until then.`}
+      subtitle={`Now valid until ${balance.expiry_date}. A different person approves; nothing changes until then. If the balance expires first, the expiry wins and the extension is refused.`}
       intent={`carry-extend-${balance.id}-${to}`}
       body={body}
       canConfirm={Boolean(to) && to > balance.expiry_date && reason.trim().length >= 3}
       confirmLabel="Send the request"
-      run={(key) => fpna.carryExtensions.request(projectId, key, balance.id, body)}
+      run={(key) => refusalInWords(fpna.carryExtensions.request(projectId, key, balance.id, body))}
       onClose={onClose}
       onDone={onDone}
     >
@@ -286,7 +323,7 @@ function DecideDialog({
       body={body}
       danger={action === 'reject'}
       canConfirm={reason.trim().length >= 3}
-      run={(key) => fpna.carryExtensions.decide(projectId, key, ext.id, body)}
+      run={(key) => refusalInWords(fpna.carryExtensions.decide(projectId, key, ext.id, body))}
       onClose={onClose}
       onDone={onDone}
     >

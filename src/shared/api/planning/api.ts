@@ -9,6 +9,9 @@ import type * as R42 from './rc4_2.generated'
 import type * as R43 from './rc4_3.generated'
 import type * as R431 from './rc4_3_1.generated'
 import type * as R432 from './rc4_3_2.generated'
+import type * as RF from './rc4_final.generated'
+import type * as RF1 from './rc4_final_1.generated'
+import type * as RF2 from './rc4_final_2.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -155,7 +158,8 @@ export const refunds = {
 }
 /** RC4.3: department limits and what the signed-in person is limited to. */
 export const departmentScope = {
-  me: (p: string, c?: Common) => get<R43.Rc43MyScope>('rc43MyScope', p, undefined, undefined, c),
+  /** RC4 final: also lists the person's department assignments with their coverage. */
+  me: (p: string, c?: Common) => get<RF.Rc43MyScope>('rc43MyScope', p, undefined, undefined, c),
   list: (p: string, q: Q<'user_id'> = {}, c?: Common) =>
     get<R43.Rc43ScopePage>('rc43ListDepartmentScopes', p, undefined, q, c),
   create: (p: string, key: string, b: R43.Rc43ScopeInput) =>
@@ -169,6 +173,14 @@ export const departmentScope = {
   changes: (p: string, q: { user_id?: string; limit?: number } = {}, c?: Common) =>
     get<R431.Rc431ChangePage>('rc431ListAccessChanges', p, undefined, q, c),
 }
+/** RC4 final (D-11): per role, who keeps all departments and who is limited to assignments. Role names and counts only. */
+export const accessImpact = {
+  list: (
+    p: string,
+    q: { role_id?: string; affected_only?: boolean; limit?: number; offset?: number } = {},
+    c?: Common,
+  ) => get<RF.Rc432AccessImpactPage>('rc432ListAccessImpact', p, undefined, q, c),
+}
 
 /** RC4.3: the history of forecast snapshots, how each was made, recalculation and comparison. */
 export const forecastVersions = {
@@ -176,13 +188,13 @@ export const forecastVersions = {
     p: string,
     q: { kind?: 'planning' | 'collections'; cursor?: string; limit?: number } = {},
     c?: Common,
-  ) => get<R43.Rc43VersionPage>('rc43ListForecastVersions', p, undefined, q, c),
+  ) => get<RF2.Rc43VersionPage>('rc43ListForecastVersions', p, undefined, q, c),
   get: (p: string, id: string, c?: Common) =>
-    get<R43.Rc43Version>('rc43GetForecastVersion', p, { id }, undefined, c),
+    get<RF2.Rc43Version>('rc43GetForecastVersion', p, { id }, undefined, c),
   recalculate: (p: string, key: string, id: string) =>
     send<R43.Rc43Recalculation>('rc43RecalculateForecast', p, key, undefined, { id }),
   compare: (p: string, left: string, right: string, c?: Common) =>
-    get<R43.Rc43Comparison>('rc43CompareForecasts', p, undefined, { left, right }, c),
+    get<RF2.Rc43Comparison>('rc43CompareForecasts', p, undefined, { left, right }, c),
 }
 
 type Cur = { cursor?: string; limit?: number }
@@ -245,11 +257,11 @@ export const classifiedCash = {
 }
 export const exportRegister = {
   list: (p: string, q: { status?: string } & Cur = {}, c?: Common) =>
-    get<R432.Rc432ExportPage>('rc432ListExports', p, undefined, q, c),
+    get<RF2.Rc432ExportPage>('rc432ListExports', p, undefined, q, c),
 }
 export const unusedActions = {
   preview: (p: string, key: string, b: R432.Rc432UnusedInput) =>
-    send<R432.Rc432UnusedPreview>('rc432PreviewUnusedAction', p, key, b),
+    send<RF1.Rc432UnusedPreview>('rc432PreviewUnusedAction', p, key, b),
   /** A retain is a record, not a movement: it has no adjustment to approve. */
   retain: (p: string, key: string, b: R432.Rc432UnusedInput) =>
     send<R432.Rc432LedgerEntry>('rc432RetainUnused', p, key, b),
@@ -258,7 +270,7 @@ export const budgetPool = {
   get: (p: string, q: Cur = {}, c?: Common) =>
     get<R432.Rc432BudgetPool>('rc432GetBudgetPool', p, undefined, q, c),
   releasePreview: (p: string, key: string, b: R432.Rc432PoolReleaseInput) =>
-    send<R432.Rc432UnusedPreview>('rc432PreviewPoolRelease', p, key, b),
+    send<RF1.Rc432UnusedPreview>('rc432PreviewPoolRelease', p, key, b),
 }
 export const carryExtensions = {
   request: (p: string, key: string, balance_id: string, b: R432.Rc432ExtensionRequest) =>
@@ -275,13 +287,16 @@ export const policyApprovers = {
 }
 export const releaseRules = {
   list: (p: string, q: Cur = {}, c?: Common) =>
-    get<R432.Rc432ReleaseRulePage>('rc432ListReleaseRules', p, undefined, q, c),
+    get<RF2.Rc432ReleaseRulePage>('rc432ListReleaseRules', p, undefined, q, c),
   set: (p: string, key: string, id: string, b: R432.Rc432ReleaseConditionInput) =>
-    send<R432.Rc432ReleaseRule>('rc432SetReleaseCondition', p, key, b, { id }),
+    send<RF2.Rc432ReleaseRule>('rc432SetReleaseCondition', p, key, b, { id }),
 }
 export const budgetPolicies = {
   list: (p: string, q: { status?: string } & Cur = {}, c?: Common) =>
-    get<R432.Rc432BudgetPolicyPage>('rc432ListBudgetPolicies', p, undefined, q, c),
+    get<RF2.Rc432BudgetPolicyPage>('rc432ListBudgetPolicies', p, undefined, q, c),
+  /** RC4 final. */
+  get: (p: string, id: string, c?: Common) =>
+    get<RF2.Rc432BudgetPolicy>('rc432GetBudgetPolicy', p, { id }, undefined, c),
   create: (p: string, key: string, b: R432.Rc432BudgetPolicyInput) =>
     send<R432.Rc432BudgetPolicy>('rc432CreateBudgetPolicy', p, key, b),
   update: (p: string, key: string, id: string, b: R432.Rc432BudgetPolicyInput) =>
@@ -305,9 +320,9 @@ export const annualReconciliation = {
 }
 export const automation = {
   runs: (p: string, q: { rule?: string } & Cur = {}, c?: Common) =>
-    get<R432.Rc432AutomationRunPage>('rc432ListAutomationRuns', p, undefined, q, c),
+    get<RF2.Rc432AutomationRunPage>('rc432ListAutomationRuns', p, undefined, q, c),
   run: (p: string, key: string, b: R432.Rc432AutomationInput) =>
-    send<R432.Rc432AutomationRunPage>('rc432RunAutomation', p, key, b),
+    send<RF2.Rc432AutomationRunPage>('rc432RunAutomation', p, key, b),
 }
 
 export const forecasts = {
@@ -476,6 +491,7 @@ type Page4 = Q<'cursor' | 'limit'>
 export const fpna = {
   /** Department limits (RC4.3). */
   scope: departmentScope,
+  accessImpact,
   /** Forecast snapshot history (RC4.3). */
   versions: forecastVersions,
   policies: approvalPolicies,
@@ -624,23 +640,23 @@ export const fpna = {
   /** RC4.2: transfers of funds between two projects of one organization. Nothing here instructs a bank. */
   transfers: {
     list: (p: string, q: Q<'direction' | 'status'> = {}, c?: Common) =>
-      get<R42.Rc42TransferPage>('rc42ListTransfers', p, undefined, q, c),
+      get<RF2.Rc42TransferPage>('rc42ListTransfers', p, undefined, q, c),
     get: (p: string, id: string, c?: Common) =>
-      get<R42.Rc42Transfer>('rc42GetTransfer', p, { id }, undefined, c),
+      get<RF2.Rc42Transfer>('rc42GetTransfer', p, { id }, undefined, c),
     history: (p: string, id: string, c?: Common) =>
       get<R42.Rc42History>('rc42TransferHistory', p, { id }, undefined, c),
     preview: (p: string, key: string, b: R42.Rc42TransferInput, c?: Common) =>
       send<R42.Rc42Preview>('rc42PreviewTransfer', p, key, b, undefined, c),
     create: (p: string, key: string, b: R42.Rc42TransferInput) =>
-      send<R42.Rc42Transfer>('rc42CreateTransfer', p, key, b),
+      send<RF2.Rc42Transfer>('rc42CreateTransfer', p, key, b),
     act: (p: string, key: string, id: string, b: R4.Rc4Decision) =>
-      send<R42.Rc42Transfer>('rc42ActTransfer', p, key, b, { id }),
+      send<RF2.Rc42Transfer>('rc42ActTransfer', p, key, b, { id }),
     record: (p: string, key: string, id: string, b: R42.Rc42Record) =>
-      send<R42.Rc42Transfer>('rc42RecordTransfer', p, key, b, { id }),
+      send<RF2.Rc42Transfer>('rc42RecordTransfer', p, key, b, { id }),
     reconcile: (p: string, key: string, id: string, b: R42.Rc42Reconcile) =>
-      send<R42.Rc42Reconciled>('rc42ReconcileTransfer', p, key, b, { id }),
+      send<RF2.Rc42Reconciled>('rc42ReconcileTransfer', p, key, b, { id }),
     reverse: (p: string, key: string, id: string, b: R42.Rc42Reverse) =>
-      send<R42.Rc42Transfer>('rc42ReverseTransfer', p, key, b, { id }),
+      send<RF2.Rc42Transfer>('rc42ReverseTransfer', p, key, b, { id }),
   },
   facilities: {
     list: (p: string, q: Q<'status'> = {}, c?: Common) =>

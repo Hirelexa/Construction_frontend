@@ -1,4 +1,49 @@
-import { fromPaise, toPaise, type rc4, type rc4_3_2 } from '@shared/api/planning'
+import { ApiError } from '@shared/api/client'
+import { fromPaise, toPaise, type rc4, type rc4_3_2, type rc4_final, type rc4_final_1 } from '@shared/api/planning'
+import type { QueryState } from '@shared/planning'
+import { routeMissing } from './rc432Model'
+
+/**
+ * RC4 final, department-limited people (handoff update 3). A person is limited when the server says so, or when they
+ * hold no role-level grant of every department and their access comes from department assignments. On a budget
+ * that spans departments they get only their lines; its `total` is the sum of those lines and `actions` is empty;
+ * versions, movements, revise, retain and the annual reconciliation of such a budget answer 404.
+ */
+type Limit = Pick<rc4_final.Rc43MyScope, 'limited' | 'all_departments_grant' | 'departments'> & {
+  assignments?: rc4_final.Rc43MyAssignment[]
+}
+export type DeptView = { limited: boolean; names: string[] }
+export function deptView(l: Limit): DeptView {
+  const names = [
+    ...new Set([
+      ...l.departments.map((d) => d.name),
+      ...(l.assignments ?? []).map((a) => a.department_name),
+    ]),
+  ]
+  return { limited: l.limited || (!l.all_departments_grant && names.length > 0), names }
+}
+
+/**
+ * What an unused-budget preview stands for (RC4 final.1). `label: "pool_release"` is authoritative; a final.1 server also sends the
+ * deprecated `legacy_label: "surrender"` on that preview only. An earlier server labels the pool-release preview `surrender`, so the
+ * operation that was called decides: a preview from the pool-release operation is never a surrender.
+ */
+export function previewKind(
+  pv: Pick<rc4_final_1.Rc432UnusedPreview, 'label' | 'legacy_label'>,
+  from: 'unused' | 'pool',
+): NonNullable<rc4_final_1.Rc432UnusedPreview['label']> {
+  if (pv.label === 'pool_release' || from === 'pool') return 'pool_release'
+  return pv.label ?? 'retain'
+}
+
+export const SPANS_OTHERS = 'Not available for a budget that spans other departments.'
+
+/** A 404 a limited person gets for a record of a budget that also holds other departments' lines. */
+export const spansOthers = (e: unknown, limited: boolean): boolean =>
+  limited && e instanceof ApiError && e.status === 404
+
+export const querySpansOthers = (q: QueryState<unknown>, limited: boolean): boolean =>
+  q.status === 'denied' && !routeMissing(q) && spansOthers(q.error, limited)
 
 /**
  * Unused budget by line (department and category) over the months read, from the server's own utilisation rows. "Eligible
@@ -13,6 +58,7 @@ export type UnusedRow = {
   months: number
   revised: string
   paid: string
+  consumed: string
   unpaid: string
   commitments: string
   eligible: string
@@ -47,6 +93,7 @@ export function unusedByLine(
       months: rows.length,
       revised: fromPaise(revised),
       paid: fromPaise(add((r) => r.cleared_cash)),
+      consumed: fromPaise(consumed),
       unpaid: fromPaise(add((r) => r.unpaid_in_consumed)),
       commitments: fromPaise(commitments),
       eligible: fromPaise(eligible),

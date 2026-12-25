@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { Badge, Button, DataTable, FormField, Input, Textarea, Checkbox } from '@shared/components'
-import { fpna, type rc4_3_2 } from '@shared/api/planning'
+import { fpna, type rc4_3_2, type rc4_final } from '@shared/api/planning'
 import { NamedSelect } from '@shared/planning'
 import ActionDialog from '../spcf/ActionDialog'
 import { useRc2Query } from './fpnaQuery'
 import { useFpna } from './fpnaState'
 import Rc432Boundary from './Rc432Boundary'
 import { Money, Panel } from './ui'
+import { ANY_OF, canAny } from './screens'
 
 type Rec = rc4_3_2.Rc432Recommendation
+type RunRow = rc4_final.Rc432AutomationRun
 const SUGGESTED: Record<Rec['suggested_action'], string> = {
   carry_forward: 'Carry forward',
   redistribute: 'Redistribute',
@@ -229,24 +231,37 @@ const RULE_LABEL: Record<string, string> = {
   unreconciled_bank: 'Unmatched bank transactions',
 }
 
-/** The runs of the backend's insight rules, and a run on demand for a person who may manage policies. */
+/**
+ * The runs of the backend's insight rules, and a run on demand. RC4 final.2: the list opens to fpna_automation:view, :run or
+ * :manage, and a run needs :run or :manage; neither depends on insight or policy grants. A row says which rule ran for which
+ * period, how it ended and how many insights it created or skipped as duplicates, never an insight's figures, which still need
+ * fpna_insight:view. There is no configuration operation, so manage offers nothing beyond view and run.
+ */
 export function AutomationRuns() {
   const { projectId, can, today } = useFpna()
   const [running, setRunning] = useState(false)
-  const q = useRc2Query(`fpna-automation:${projectId}`, () =>
-    fpna.automation.runs(projectId, { limit: 30 }),
+  const open = canAny(can, ANY_OF.automationRuns)
+  const q = useRc2Query(
+    `fpna-automation:${projectId}`,
+    () => fpna.automation.runs(projectId, { limit: 30 }),
+    open,
   )
+  if (!open) return null
   return (
     <Panel
       title="Insight rule runs"
       actions={
-        can('fpna_policy:manage') ? (
+        canAny(can, ANY_OF.automationRun) ? (
           <Button size="sm" onClick={() => setRunning(true)}>
             Run rules now
           </Button>
         ) : undefined
       }
     >
+      <p className="mb-3 text-caption text-foreground-muted">
+        Each run lists the rule, its period and its outcome only. The insights it created are read
+        on Financial insights, by people who may view insights.
+      </p>
       <Rc432Boundary
         query={q}
         what="Insight rule runs"
@@ -260,34 +275,25 @@ export function AutomationRuns() {
             rowKey={(r) => r.id}
             rows={d.items}
             columns={[
+              { id: 'r', header: 'Rule', render: (r: RunRow) => RULE_LABEL[r.rule] ?? r.rule },
+              { id: 'p', header: 'Period', render: (r: RunRow) => r.period },
               {
-                id: 'r',
-                header: 'Rule',
-                render: (r: rc4_3_2.Rc432AutomationRun) => RULE_LABEL[r.rule] ?? r.rule,
+                id: 's',
+                header: 'Status',
+                render: (r: RunRow) => RUN_STATUS[r.status] ?? r.status,
               },
-              { id: 'p', header: 'Period', render: (r: rc4_3_2.Rc432AutomationRun) => r.period },
-              { id: 's', header: 'Status', render: (r: rc4_3_2.Rc432AutomationRun) => r.status },
-              {
-                id: 'c',
-                header: 'Insights created',
-                render: (r: rc4_3_2.Rc432AutomationRun) => r.created,
-              },
+              { id: 'c', header: 'Insights created', render: (r: RunRow) => r.created },
               {
                 id: 'd',
                 header: 'Duplicates skipped',
-                render: (r: rc4_3_2.Rc432AutomationRun) => r.duplicates_skipped,
+                render: (r: RunRow) => r.duplicates_skipped,
               },
               {
                 id: 'w',
                 header: 'Started',
-                render: (r: rc4_3_2.Rc432AutomationRun) =>
-                  new Date(r.started_at).toLocaleString('en-IN'),
+                render: (r: RunRow) => new Date(r.started_at).toLocaleString('en-IN'),
               },
-              {
-                id: 'e',
-                header: 'Error',
-                render: (r: rc4_3_2.Rc432AutomationRun) => r.error ?? '—',
-              },
+              { id: 'e', header: 'Error', render: (r: RunRow) => r.error ?? '—' },
             ]}
           />
         )}
@@ -304,6 +310,11 @@ export function AutomationRuns() {
       )}
     </Panel>
   )
+}
+const RUN_STATUS: Record<string, string> = {
+  succeeded: 'Succeeded',
+  failed: 'Failed',
+  skipped: 'Skipped',
 }
 
 function Run({

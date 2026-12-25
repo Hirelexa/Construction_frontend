@@ -23,8 +23,16 @@ const STATUS: Record<
   cleared: { tone: 'success', text: 'Cleared' },
 }
 
+/** Where the original planned date came from. */
+const BASIS: Record<Row['planned_on_basis'], string> = {
+  plan: 'Basis: the sales plan',
+  contract: 'Basis: the contract (no plan date)',
+  unavailable: 'Basis: not recorded',
+}
+
 /**
- * Collections with their original dates (RC4.3.2). The original planned date is shown as the plan set it and is never overwritten;
+ * Collections with their five dates: original planned (with its basis), contractual due, revised expected, received on and
+ * bank cleared on. Collections with their original dates (RC4.3.2). The original planned date is shown as the plan set it and is never overwritten;
  * a revised expected date is shown beside it, with its history. A raised demand past its due date is overdue customer debt; a plan
  * projection past its date that nobody has demanded yet is only behind plan.
  */
@@ -47,7 +55,8 @@ export default function CollectionDates() {
         The original planned date stays as planned. The expected date is where a rolling forecast
         now expects the money (the later of the planned date and the as-of day, plus any scenario
         delay). Overdue applies only to a demand already raised; a projection past its date is
-        behind plan.
+        behind plan. Received on is when the customer paid; bank cleared on is when the bank
+        confirmed it.
       </p>
       <div className="mb-3 grid gap-3 sm:grid-cols-3">
         <FormField label="As of">
@@ -86,9 +95,16 @@ export default function CollectionDates() {
                 id: 'p',
                 header: 'Original planned date',
                 render: (r: Row) =>
-                  r.planned_on
-                    ? `${r.planned_on}${r.planned_on_basis === 'contract' ? ' (from the contract)' : ''}`
-                    : 'Not available',
+                  r.planned_on ? (
+                    <span>
+                      {r.planned_on}
+                      <span className="block text-caption text-foreground-muted">
+                        {BASIS[r.planned_on_basis]}
+                      </span>
+                    </span>
+                  ) : (
+                    'Not available'
+                  ),
               },
               {
                 id: 'c',
@@ -97,7 +113,7 @@ export default function CollectionDates() {
               },
               {
                 id: 'e',
-                header: 'Expected date',
+                header: 'Revised expected date',
                 render: (r: Row) => (
                   <span>
                     {r.expected_on ?? '—'}

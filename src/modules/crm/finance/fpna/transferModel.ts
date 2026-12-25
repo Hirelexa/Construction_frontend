@@ -75,3 +75,54 @@ export function inputProblems(f: {
     f.reason.trim().length < 3 && 'Give the reason.',
   ].filter(Boolean) as string[]
 }
+
+/** The obligation key the server gives a transfer's own cash legs: `transfer:<reference>`. */
+export const transferKey = (t: Pick<rc4_2.Rc42Transfer, 'reference'>): string =>
+  `transfer:${t.reference}`
+
+/**
+ * Whether a cash line belongs to this transfer: its own leg (by cash id) or, where the server gives it, its obligation key.
+ * Other transfers between the same projects are never mixed in.
+ */
+export const isOwnLeg = (
+  t: Pick<rc4_2.Rc42Transfer, 'reference' | 'legs'>,
+  c: { id: string; obligation_key?: string | null },
+): boolean =>
+  t.legs.some((l) => l.cash_id === c.id) ||
+  (!!c.obligation_key && c.obligation_key === transferKey(t))
+
+/** What a reader calls the reversal state of a transfer. */
+export function reversalState(t: rc4_2.Rc42Transfer): string {
+  if (t.status === 'reversed')
+    return `Reversed${t.reversed_at ? ` on ${new Date(t.reversed_at).toLocaleDateString('en-IN')}` : ''}: neither leg counts any more`
+  if (t.status === 'recorded') return 'Not reversed'
+  return 'Not applicable (not recorded at the bank)'
+}
+
+/** A bank match of a leg, with whether it is itself a reversal and whether a later match reversed it. */
+export type LegMatch = {
+  id: string
+  status: string
+  amount: string
+  isReversal: boolean
+  reversedBy: string | null
+}
+export function legMatches(
+  cashId: string | null,
+  matches: readonly {
+    id: string
+    status: string
+    data: { allocations: { cash_id: string; amount: string }[]; reversal_of?: string }
+  }[],
+): LegMatch[] {
+  if (!cashId) return []
+  return matches
+    .filter((m) => m.data.allocations.some((a) => a.cash_id === cashId))
+    .map((m) => ({
+      id: m.id,
+      status: m.status,
+      amount: m.data.allocations.find((a) => a.cash_id === cashId)!.amount,
+      isReversal: Boolean(m.data.reversal_of),
+      reversedBy: matches.find((x) => x.data.reversal_of === m.id)?.id ?? null,
+    }))
+}

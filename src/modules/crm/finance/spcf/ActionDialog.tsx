@@ -18,6 +18,7 @@ export default function ActionDialog({
   confirmLabel = 'Confirm',
   doneMessage = 'Done',
   danger,
+  describeError,
   onClose,
   onDone,
   children,
@@ -31,6 +32,8 @@ export default function ActionDialog({
   confirmLabel?: string
   doneMessage?: string
   danger?: boolean
+  /** Clearer wording for refusals this command knows about; the form stays open with what was entered. */
+  describeError?: (e: unknown) => string | null
   onClose: () => void
   onDone: () => void
   children?: ReactNode
@@ -53,7 +56,7 @@ export default function ActionDialog({
           ? 'This record changed on the server. Close this and reload before acting again.'
           : isPending(e)
             ? 'The server has not confirmed this action yet.'
-            : errorMessage(e),
+            : (describeError?.(e) ?? errorMessage(e)),
       )
     } finally {
       setBusy(false)
