@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Badge,
   Button,
@@ -31,10 +31,17 @@ const addDays = (iso: string, n: number) =>
  * for part of its remaining amount; approval clears only the matched portions, exactly once. An
  * undo is a reviewed compensating reversal, never a deletion. The statement import of the existing
  * reconciliation screen is unchanged and still the way rows arrive.
+ *
+ * RC5: accounts payable opens this screen with `?account=<bank account>&cash=<cash id>&return=<AP path>` for a supplier
+ * settlement's cash record; matching, approval and reversal stay here, and the link back returns to the same AP obligation.
  */
 export default function Matching() {
   const { projectId, today } = useFpna()
-  const [chosen, setChosen] = useState('')
+  const [params] = useSearchParams()
+  const back = params.get('return')
+  const fromAp = back && back.startsWith('/crm/finance/ap/') ? back : null
+  const cashFromAp = fromAp ? params.get('cash') : null
+  const [chosen, setChosen] = useState(() => params.get('account') ?? '')
   // With a single bank account there is nothing to choose: it is used straight away.
   const accounts = useRc2Query(`fpna-bank-accounts:${projectId}`, () =>
     fpna.lookups(projectId, { kind: 'bank_account', limit: 5 }),
@@ -106,6 +113,15 @@ export default function Matching() {
           </Link>
           ; this screen matches those rows to ERP records.
         </p>
+        {fromAp && (
+          <p role="note" className="mt-2 rounded-control bg-info-soft px-3 py-2 text-caption">
+            Opened from accounts payable{cashFromAp ? ` for cash record ${cashFromAp.slice(0, 8)}` : ''}. Matching and
+            approval happen here; the supplier balance updates once the match is approved.{' '}
+            <Link className="text-brand hover:underline" to={fromAp}>
+              Back to accounts payable
+            </Link>
+          </p>
+        )}
       </Card>
       {!valid ? (
         <p className="text-body text-foreground-muted">

@@ -31,3 +31,5 @@ export * as rc4_3_2 from './rc4_3_2.generated'
 export * as rc4_final from './rc4_final.generated'
 export * as rc4_final_1 from './rc4_final_1.generated'
 export * as rc4_final_2 from './rc4_final_2.generated'
+// RC5 procurement and accounts payable: its own namespace; nothing in it replaces an earlier operation.
+export * as rc5 from './rc5.generated'

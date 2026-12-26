@@ -1091,6 +1091,8 @@ export interface Rc2Operation {
   permission: string | null
   /** Any one of these keys opens the route (x-permission-any); permission stays the primary key. */
   permissionAny?: readonly string[]
+  /** The exact key each action needs (x-action-permissions, dispatch by action). */
+  actionPermissions?: Readonly<Record<string, string>>
   idempotent: boolean
   query: string[]
   requiredQuery: string[]

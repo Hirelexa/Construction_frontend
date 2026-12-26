@@ -11,6 +11,7 @@ import { RC4_3_2_OPERATIONS } from './rc4_3_2.generated'
 import { RC4_FINAL_OPERATIONS } from './rc4_final.generated'
 import { RC4_FINAL_1_OPERATIONS } from './rc4_final_1.generated'
 import { RC4_FINAL_2_OPERATIONS } from './rc4_final_2.generated'
+import { RC5_OPERATIONS } from './rc5.generated'
 import type { PlanningOperationId } from './operations'
 
 /**
@@ -69,6 +70,17 @@ const RC4_IDS: ReadonlySet<string> = new Set(
     ...RC4_FINAL_2_OPERATIONS,
   ].map((o) => o.operationId),
 )
+/**
+ * RC5 (procurement and AP) is built from the shared 1.0.0-rc.5.1 contract while the backend implements it, so it is on by default:
+ * a server without the routes answers 404, which the procurement screens show as "not available on this server", never as an
+ * empty register. VITE_RC5_OPERATIONS=off switches them all off (each screen then says it is waiting), and
+ * VITE_SPCF_DISABLED_OPS still switches off single operations.
+ */
+const RC5_IDS: ReadonlySet<string> = new Set(RC5_OPERATIONS.map((o) => o.operationId))
+const rc5Enabled = (): boolean => {
+  const raw = (import.meta.env.VITE_RC5_OPERATIONS as string | undefined)?.trim().toLowerCase()
+  return raw !== 'off' && raw !== 'none'
+}
 let override: Set<string> | null = null
 /** Tests only: pretend these operations are verified. */
 export function setVerifiedOperationsForTests(ids: readonly string[] | null): void {
@@ -77,6 +89,7 @@ export function setVerifiedOperationsForTests(ids: readonly string[] | null): vo
 
 export function isOperationVerified(id: PlanningOperationId): boolean {
   if (override) return override.has(id)
+  if (RC5_IDS.has(id)) return rc5Enabled() && !disabledFromEnv().has(id)
   if (RC4_IDS.has(id)) return rc4Enabled(id) && !disabledFromEnv().has(id)
   return VERIFIED_OPERATIONS.has(id) && !disabledFromEnv().has(id)
 }

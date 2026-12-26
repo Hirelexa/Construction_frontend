@@ -106,12 +106,14 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
   {
     name: 'Procurement',
     desc: 'Material requests, RFQs, purchase orders,\nvendor ratings',
-    implemented: false,
+    implemented: true,
+    to: '/procurement/overview',
   },
   {
     name: 'Store and inventory',
     desc: 'Goods received, issues, stock counts,\ntransfers',
-    implemented: false,
+    implemented: true,
+    to: '/procurement/stock',
   },
   {
     name: 'Finance',

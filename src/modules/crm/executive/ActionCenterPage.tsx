@@ -40,6 +40,7 @@ import { firstBreach, peakGap } from '../finance/spcf/forecastView'
 import { loadConstruction } from './executiveApi'
 import { constructionView } from './kpi'
 import { todayIso } from '@shared/utils/format'
+import { ProcurementQueue } from '@modules/procurement/integration/ProcurementQueue'
 
 const PLANNING_KINDS = new Set(Object.keys(ACTION_KINDS))
 const today = todayIso
@@ -62,6 +63,8 @@ export default function ActionCenterPage() {
         {(id) => (
           <>
             <Waiting projectId={id} />
+            {/* RC5: a separate queue, composed here rather than added to the RC2/RC4 kinds. */}
+            <ProcurementQueue projectId={id} />
             <Signals projectId={id} />
             <Notices projectId={id} />
           </>

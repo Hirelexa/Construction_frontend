@@ -31,6 +31,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
+import { ANY_PROCUREMENT_VIEW, SCREENS as PROCUREMENT_SCREENS } from '@modules/procurement/core/routes'
 
 /**
  * Module label for unit inventory (flats and parking). It clashes in meaning with BOQ Studio's
@@ -222,6 +223,7 @@ export const railItems: readonly RailItem[] = [
       'collections:view',
       'refunds:view',
       'planning:view',
+      'procurement_approval:view',
     ],
   },
   {
@@ -259,6 +261,15 @@ export const railItems: readonly RailItem[] = [
     group: 'Sales Planning & Projections',
     icon: BarChart3,
     permission: 'forecast:view',
+  },
+  // RC5: one link into the procurement and payables workspace, which has its own sidebar.
+  {
+    id: 'procurement',
+    label: 'Procurement & Payables',
+    to: '/procurement/overview',
+    match: '/procurement',
+    icon: ClipboardCheck,
+    anyPermission: ANY_PROCUREMENT_VIEW,
   },
   {
     id: 'commhub',
@@ -878,3 +889,51 @@ export const contractorPortalItems: readonly RailItem[] = [
     icon: ShieldCheck,
   },
 ]
+
+const PROCUREMENT_ICON: Record<string, LucideIcon> = {
+  P01: LayoutGrid,
+  P02: Settings2,
+  P03: Handshake,
+  P04: Layers,
+  P05: ListChecks,
+  P06: BarChart3,
+  P07: MessageSquare,
+  P08: Receipt,
+  P09: CheckCircle2,
+  P10: FileCheck2,
+  P11: Timer,
+  P12: Building2,
+  P13: HardHat,
+  P14: ShieldCheck,
+  P15: Flag,
+  P16: Layers,
+  P17: Receipt,
+  P18: ClipboardCheck,
+  P19: FileCheck2,
+  P20: Wallet,
+  P21: Clock,
+  P22: Wallet,
+  P23: CheckCircle2,
+  P24: Fingerprint,
+  P25: Users,
+  P26: TrendingUp,
+  P27: UserCog,
+  P28: Bell,
+  P29: BarChart3,
+  P30: BarChart3,
+}
+
+/**
+ * The procurement and payables sidebar (RC5): P01–P30 in four sections (Procurement, Site & Stores, Accounts Payable, Approvals &
+ * Reporting), each item once, at its canonical address and behind its own view grants. Shown on /procurement/* and
+ * /crm/finance/ap/*. FP&A's own screens (and its S29 automation) stay in the CRM sidebar.
+ */
+export const procurementItems: readonly RailItem[] = PROCUREMENT_SCREENS.map((s) => ({
+  id: s.id.toLowerCase(),
+  label: s.title,
+  to: s.path,
+  match: s.path,
+  icon: PROCUREMENT_ICON[s.id] ?? ClipboardCheck,
+  anyPermission: s.view,
+  group: s.group,
+}))

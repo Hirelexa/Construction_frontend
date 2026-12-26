@@ -29,6 +29,7 @@ import CompanyMark from '../branding/CompanyMark'
 import {
   contractorPortalItems,
   hrmsItems,
+  procurementItems,
   projectManagementItems,
   railItems,
   sitePortalItems,
@@ -60,6 +61,8 @@ export default function ProjectShell({ children }: PropsWithChildren) {
   // The page a site's QR code opens is a single button, so it gets no section bar.
   const inHrms = pathname.startsWith('/hrms') && !pathname.startsWith('/hrms/scan')
   const inProjectManagement = pathname.startsWith('/project-management')
+  // RC5: procurement and accounts payable share one sidebar, though AP lives under /crm/finance/ap.
+  const inProcurement = pathname.startsWith('/procurement') || pathname.startsWith('/crm/finance/ap')
   const project = useProject()
   const projects = useProjects()
   // Nothing to name yet: the server's list has not arrived and no project was remembered.
@@ -99,8 +102,9 @@ export default function ProjectShell({ children }: PropsWithChildren) {
     : inCrm
       ? CRM_PORTAL_SECTIONS[crmPortal]
       : null
-  const rail =
-    inHrms && portal === 'site'
+  const rail = inProcurement
+    ? procurementItems.filter(allowed)
+    : inHrms && portal === 'site'
       ? sitePortalItems
       : inHrms && portal === 'contractor'
         ? contractorPortalItems
@@ -160,6 +164,17 @@ export default function ProjectShell({ children }: PropsWithChildren) {
           },
         ]
       : []),
+    ...(procurementItems.some(allowed) && crmPortal !== 'partner'
+      ? [
+          {
+            to: '/procurement/overview',
+            match: '/procurement',
+            label: 'Procurement',
+            description: 'Purchasing, stores and supplier payables',
+            icon: FolderKanban,
+          },
+        ]
+      : []),
     ...(hrmsItems.some(allowed) && hasModule('hrms')
       ? [
           {
@@ -173,7 +188,10 @@ export default function ProjectShell({ children }: PropsWithChildren) {
       : []),
   ]
   const showRail =
-    (inCrm && crmPortal !== 'partner') || (inHrms && portal !== 'employee') || inProjectManagement
+    inProcurement ||
+    (inCrm && crmPortal !== 'partner') ||
+    (inHrms && portal !== 'employee') ||
+    inProjectManagement
   const closeMenu = () => setMenuOpen(false)
 
   return (
@@ -224,7 +242,9 @@ export default function ProjectShell({ children }: PropsWithChildren) {
             items={rail}
             pathname={pathname}
             label={
-              inHrms
+              inProcurement
+                ? 'Procurement navigation'
+                : inHrms
                 ? 'HRMS navigation'
                 : inProjectManagement
                   ? 'Project setup navigation'

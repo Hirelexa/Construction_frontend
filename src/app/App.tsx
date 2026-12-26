@@ -34,6 +34,7 @@ import {
   MarketingProjectionsPage,
   ExecutivePage,
   ActionCenterPage,
+  ApModule,
   MilestonesModule,
   ModuleConfigPage,
   NotificationsPage,
@@ -42,6 +43,7 @@ import {
   PartnersModule,
   PreSalesModule,
   ProfilePage,
+  ProcurementModule,
   ProjectManagementModule,
   PublicApplyPage,
   ReportsModule,
@@ -159,6 +161,7 @@ function ProjectApp() {
                         'payment_evidence:view',
                         'collections:view',
                         'refunds:view',
+                        'procurement_approval:view',
                       ]}
                     >
                       <ActionCenterPage />
@@ -178,6 +181,8 @@ function ProjectApp() {
                 <Route path="/crm/campaign/*" element={<CampaignModule />} />
                 <Route path="/crm/bookings/*" element={<BookingsModule />} />
                 <Route path="/crm/inventory/*" element={<InventoryModule />} />
+                {/* RC5 accounts payable beside Finance; the more specific path wins, Finance itself is unchanged. */}
+                <Route path="/crm/finance/ap/*" element={<ApModule />} />
                 <Route path="/crm/finance/*" element={<FinanceModule />} />
                 <Route path="/crm/owners/*" element={<OwnersModule />} />
                 {/* Channel partners promoted to top-level /crm/partners/* with legacy redirect. */}
@@ -209,6 +214,8 @@ function ProjectApp() {
             {/* The platform-level control center is outside CRM navigation. */}
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/project-management/*" element={<ProjectManagementModule />} />
+            {/* RC5 procurement and site stores; each screen checks its own procurement grants. */}
+            <Route path="/procurement/*" element={<ProcurementModule />} />
             <Route path="/overview" element={<OverviewRoute />} />
             <Route path="/overview/configure/:moduleId" element={<ModuleConfigPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />

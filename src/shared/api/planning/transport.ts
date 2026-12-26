@@ -14,6 +14,7 @@ import { RC4_3_2_OPERATIONS } from './rc4_3_2.generated'
 import { RC4_FINAL_OPERATIONS } from './rc4_final.generated'
 import { RC4_FINAL_1_OPERATIONS } from './rc4_final_1.generated'
 import { RC4_FINAL_2_OPERATIONS } from './rc4_final_2.generated'
+import { RC5_OPERATIONS } from './rc5.generated'
 import type { PlanningOperationId } from './operations'
 
 /** Raised when a screen calls an RC2 operation the backend has not been verified to implement. */
@@ -46,6 +47,8 @@ const BY_ID = new Map<string, Rc2Operation>(
     ...RC4_FINAL_1_OPERATIONS,
     // RC4 final.2 replaces 17 operations (exports, automation, budget policies, release rules, transfers, forecast versions).
     ...RC4_FINAL_2_OPERATIONS,
+    // RC5 (procurement and AP): every id is rc5*, so none of them replaces an earlier one.
+    ...RC5_OPERATIONS,
   ].map((o) => [o.operationId, o]),
 )
 export const operationOf = (id: PlanningOperationId): Rc2Operation => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import { Badge, Button, Checkbox, DataTable, Drawer, Segmented } from '@shared/components'
 import { fpna, fromPaise, toPaise, type rc4_3 } from '@shared/api/planning'
@@ -31,11 +31,27 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-IN')
  * S28 Forecast history (RC4.3). Every forecast snapshot, newest first, with how it was made. A snapshot is never
  * edited: a recalculation adds a new one beside it, with this one as its parent. A snapshot made before versions
  * were kept has no engine, scenario fingerprint or trigger, and is shown as "Version unknown", never guessed.
+ * `?version=<forecast id>` (RC5 commitments bridge) opens that snapshot, when the person may read it.
  */
 export default function ForecastHistory() {
   const { projectId, can } = useFpna()
   const [kind, setKind] = useState<Kind>('planning')
   const [open, setOpen] = useState<rc4_3.Rc43Version | null>(null)
+  const [params] = useSearchParams()
+  const linked = params.get('version')
+  useEffect(() => {
+    if (!linked) return
+    let live = true
+    fpna.versions.get(projectId, linked).then(
+      (v) => {
+        if (live) setOpen(v)
+      },
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [projectId, linked])
   const [pick, setPick] = useState<string[]>([])
   const [comparing, setComparing] = useState<[string, string] | null>(null)
   const list = usePagedList(`fpna-versions:${projectId}:${kind}`, (cursor) =>

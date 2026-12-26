@@ -58,6 +58,9 @@ export const ChannelPartnerPortal = page(
   'default',
 )
 export const HrmsModule = page(() => import('@modules/hrms'), 'HrmsModule')
+// RC5 procurement (/procurement/*) and accounts payable (/crm/finance/ap/*): one workspace, two address roots.
+export const ProcurementModule = page(() => import('@modules/procurement'), 'ProcurementModule')
+export const ApModule = page(() => import('@modules/procurement'), 'ApModule')
 export const LinkRedirectPage = page(() => import('@modules/links'), 'LinkRedirectPage')
 export const UnsubscribePage = page(() => import('@modules/unsubscribe'), 'UnsubscribePage')
 export const CaptureFormPage = page(() => import('@modules/capture'), 'CaptureFormPage')

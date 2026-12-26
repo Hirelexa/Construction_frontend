@@ -38,6 +38,8 @@ const PINS = {
   // RC4 final.2 (2026-12-24): 17 operations (export department scope, automation keys, limited budget-policy readers,
   // release-rule location, transfer-leg matches, forecast financing metadata); each replaces the same operationId.
   '3619338ec0be3a6c80cf6d9177ea823cd54d477eae9e3acd63a305e9b1e192f6': 'rc4_final_2',
+  // RC5 (1.0.0-rc.5.1, 2026-12-25): procurement and accounts payable, 118 operations. Its own surface: no schema is shared.
+  '32548abaa5460f7ff7b5f77dace89758c47625a365d5f6c19c79af2301811bc7': 'rc5',
 }
 const KEY = PINS[createHash('sha256').update(readFileSync(SRC)).digest('hex')]
 if (!KEY) throw new Error('Unknown contract file (not a pinned RC2, RC3 or RC3.1 document)')
@@ -147,6 +149,7 @@ for (const [p, item] of Object.entries(spec.paths)) {
       path: p.replace('/api/v1/projects/{project_id}', ''),
       permission: o['x-permission'] ?? null,
       ...(o['x-permission-any'] ? { permissionAny: o['x-permission-any'] } : {}),
+      ...(o['x-action-permissions'] ? { actionPermissions: o['x-action-permissions'] } : {}),
       idempotent: idem,
       query: params.filter((x) => x.in === 'query').map((x) => x.name),
       requiredQuery: params.filter((x) => x.in === 'query' && x.required).map((x) => x.name),
@@ -158,7 +161,7 @@ for (const [p, item] of Object.entries(spec.paths)) {
   }
 }
 if (!SUPP)
-  out += `export interface Rc2Operation {\n  operationId: string\n  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'\n  /** Relative to /projects/{project_id}; pass through authedFetch (it adds /api/v1). */\n  path: string\n  permission: string | null\n  /** Any one of these keys opens the route (x-permission-any); permission stays the primary key. */\n  permissionAny?: readonly string[]\n  idempotent: boolean\n  query: string[]\n  requiredQuery: string[]\n  pathParams: string[]\n  body: string | null\n  status: number\n  response: string\n}\n\n`
+  out += `export interface Rc2Operation {\n  operationId: string\n  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'\n  /** Relative to /projects/{project_id}; pass through authedFetch (it adds /api/v1). */\n  path: string\n  permission: string | null\n  /** Any one of these keys opens the route (x-permission-any); permission stays the primary key. */\n  permissionAny?: readonly string[]\n  /** The exact key each action needs (x-action-permissions, dispatch by action). */\n  actionPermissions?: Readonly<Record<string, string>>\n  idempotent: boolean\n  query: string[]\n  requiredQuery: string[]\n  pathParams: string[]\n  body: string | null\n  status: number\n  response: string\n}\n\n`
 out += SUPP
   ? `import type { Rc2Operation } from './rc2.generated'\nexport const ${CONST}_OPERATIONS = ${JSON.stringify(ops, null, 2)} as const satisfies readonly Rc2Operation[]\n\nexport type ${KEY[0].toUpperCase()}${KEY.slice(1)}OperationId = (typeof ${CONST}_OPERATIONS)[number]['operationId']\n`
   : `export const RC2_OPERATIONS = ${JSON.stringify(ops, null, 2)} as const satisfies readonly Rc2Operation[]\n\nexport type Rc2OperationId = (typeof RC2_OPERATIONS)[number]['operationId']\n`
